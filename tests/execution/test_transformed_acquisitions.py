@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _support.component_fakes import ScalingEncoder
+from _support.component_fixtures import FixedInitializer
 from _support.transform_probes import (
     ProbeAcquisition,
     ProbeSurrogate,
@@ -32,11 +33,14 @@ from saealib import (
     max_fe,
 )
 from saealib.acquisition import CompositeAcquisition, CORSReference
+from saealib.algorithms.base import Algorithm
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Progress
 from saealib.surrogate import (
+    ArchiveObjectiveSet,
     GaussianKernel,
     GlobalSurrogateManager,
+    PredictionChannel,
     SurrogatePrediction,
     product_combine,
 )
@@ -295,3 +299,105 @@ def test_cors_distance_direct_score_still_requires_prediction_x() -> None:
     assert evaluated.scores.shape == (2,)
     np.testing.assert_array_equal(evaluated.scores, [-np.inf, -3.0])
     assert prediction.x is None
+
+
+class _BothChannels(ProbeSurrogate):
+    """Predict fixed objective and value channels with uncertainty."""
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        rows = len(test_x)
+        return SurrogatePrediction(
+            {
+                "objective": PredictionChannel(
+                    np.full((rows, 1), 0.5),
+                    np.full((rows, 1), 2.0),
+                    kind="objective",
+                ),
+                "value": PredictionChannel(
+                    np.full((rows, 1), 1.5),
+                    np.full((rows, 1), 4.0),
+                    kind="objective",
+                ),
+            },
+            x=np.asarray(test_x, dtype=float),
+        )
+
+
+class _BothChannelManager(GlobalSurrogateManager):
+    predicts = {  # noqa: RUF012
+        "objective": "objective",
+        "value": "objective",
+    }
+    provides_uncertainty = {  # noqa: RUF012
+        "objective": True,
+        "value": True,
+    }
+
+    def __init__(self, surrogate: Any) -> None:
+        super().__init__(surrogate, ArchiveObjectiveSet())
+
+
+class _DeclaredProbe(ProbeAcquisition):
+    channel = "value"
+    reads = ("objective",)
+    requires_uncertainty = False
+
+    def evaluate(
+        self, candidates_x, prediction, archive, rng=None, *, progress, **options
+    ) -> AcquisitionResult:
+        objective = np.array(prediction.channels["objective"].value)
+        result = super().evaluate(
+            candidates_x, prediction, archive, rng, progress=progress, **options
+        )
+        self.seen[-1]["objective_value"] = objective
+        return result
+
+
+class _FixedRows(Algorithm):
+    def __init__(self, rows: list[list[float]]) -> None:
+        self.rows = np.asarray(rows, dtype=float)
+
+    def ask(self, population, archive, *, n_offspring, comparator):
+        del archive, n_offspring, comparator
+        candidates = population.empty_like(capacity=len(self.rows))
+        candidates.extend({"x": self.rows})
+        return candidates
+
+    def tell(self, population, offspring, feedback, *, comparator):
+        del population, offspring, feedback, comparator
+
+
+def test_a_value_transform_keeps_the_declared_channel(checked_runtime: Any) -> None:
+    def func(x: Any) -> float:
+        return float(np.asarray(x, dtype=float)[0] ** 2)
+
+    problem = Problem(
+        func,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0],
+        ub=[3.0],
+    )
+    surrogate = _BothChannels().with_transform(f=None)
+    acquisition = _DeclaredProbe().with_transform(f=RangeScaling())
+    strategy = PreSelectionStrategy(
+        2,
+        1,
+        algorithm=_FixedRows([[0.0], [1.0]]),
+        surrogate_manager=_BothChannelManager(surrogate),
+        acquisition=acquisition,
+    )
+    root = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=FixedInitializer([[0.5], [1.0], [2.0], [3.0]]),
+        termination=max_fe(5),
+    )
+    with checked_runtime(root, seed=0) as runtime:
+        runtime.run()
+        seen = runtime.optimizer.strategy.acquisition.seen[0]
+    low, width = 0.25, 9.0 - 0.25
+    assert seen["value"][0, 0] == pytest.approx((1.5 - low) / width)
+    assert seen["objective_value"][0, 0] == pytest.approx((0.5 - low) / width)
+    assert seen["std"][0, 0] == pytest.approx(4.0 / width)

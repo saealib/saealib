@@ -11,7 +11,9 @@ from saealib._rng import _operator_rng
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
+    _reading,
     _require_comparable,
+    _scoring_view,
     direction_to_minimize_sign,
 )
 from saealib.component._direction import _refuse_direction
@@ -24,7 +26,7 @@ if TYPE_CHECKING:
 
 
 def _normal_draws(prediction, rng: np.random.Generator, n_draws: int) -> np.ndarray:
-    channel = prediction.channels["objective"]
+    channel = prediction.channels[getattr(prediction, "_main", "objective")]
     mean = channel.value
     if mean.shape[1] != 1:
         raise ValidationError("joint expected improvement requires one objective")
@@ -95,16 +97,18 @@ class BatchExpectedImprovement(AcquisitionFunction):
         """Return greedy qEI marginal scores from joint normal draws."""
         if prediction is None:
             raise ValidationError("qEI requires a prediction")
-        _require_comparable(self, prediction)
-        draws = _normal_draws(prediction, _operator_rng(self, rng), self.n_draws)
-        sign = float(
-            np.asarray(direction_to_minimize_sign(self.direction)).reshape(-1)[0]
-        )
-        best = float(np.min(_finite_in_bounds_objectives(archive)[:, 0] * sign))
-        order, marginal = _qei_order(draws * sign, best)
-        scores = np.full(len(order), -np.inf, dtype=np.float64)
-        scores[order] = np.arange(len(order), 0, -1, dtype=np.float64)
-        return AcquisitionResult(
-            scores=scores,
-            artifacts={"joint": True, "order": order, "qei": marginal},
-        )
+        prediction = _scoring_view(self, prediction, direction)
+        with _reading(self, prediction):
+            _require_comparable(self, prediction)
+            draws = _normal_draws(prediction, _operator_rng(self, rng), self.n_draws)
+            sign = float(
+                np.asarray(direction_to_minimize_sign(self.direction)).reshape(-1)[0]
+            )
+            best = float(np.min(_finite_in_bounds_objectives(archive)[:, 0] * sign))
+            order, marginal = _qei_order(draws * sign, best)
+            scores = np.full(len(order), -np.inf, dtype=np.float64)
+            scores[order] = np.arange(len(order), 0, -1, dtype=np.float64)
+            return AcquisitionResult(
+                scores=scores,
+                artifacts={"joint": True, "order": order, "qei": marginal},
+            )

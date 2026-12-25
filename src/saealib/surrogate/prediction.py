@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -81,8 +82,8 @@ class SurrogatePrediction:
 
     ``channels`` is the canonical representation: one named
     :class:`PredictionChannel` per prediction output (e.g. ``"objective"``,
-    ``"win_rate"``). ``value``/``std`` are convenience properties delegating
-    to the ``"objective"`` channel and raise ``KeyError`` when it is absent.
+    ``"win_rate"``). ``value``/``std`` delegate to the channel the prediction
+    reads, ``"objective"`` by default, and raise ``KeyError`` when it is absent.
 
     Attributes
     ----------
@@ -108,6 +109,7 @@ class SurrogatePrediction:
     x: np.ndarray | None = None
     label: np.ndarray | None = None
     metadata: dict[str, object] = field(default_factory=dict)
+    _main: str = field(default="objective", init=False, repr=False, compare=False)
     # Values that are conventionally used should be implemented
     # as attributes rather than metadata.
 
@@ -139,18 +141,18 @@ class SurrogatePrediction:
 
     @property
     def value(self) -> np.ndarray:
-        """Return the ``"objective"`` channel's value. Raises KeyError if absent."""
-        return self.channels["objective"].value
+        """Return the value of the channel this prediction reads."""
+        return self.channels[self._main].value
 
     @property
     def std(self) -> np.ndarray | None:
-        """Return the ``"objective"`` channel's std. Raises KeyError if absent."""
-        return self.channels["objective"].std
+        """Return the std of the channel this prediction reads."""
+        return self.channels[self._main].std
 
     @property
     def has_uncertainty(self) -> bool:
-        """Return True if the ``"objective"`` channel provides uncertainty."""
-        channel = self.channels.get("objective")
+        """Return True if the channel this prediction reads provides uncertainty."""
+        channel = self.channels.get(self._main)
         return channel is not None and channel.std is not None
 
     @property
@@ -211,6 +213,17 @@ class SurrogatePrediction:
         )
 
 
+def _reading_channel(prediction: Any, name: str) -> Any:
+    """Return ``prediction`` reading channel ``name`` through ``value``/``std``."""
+    if not isinstance(prediction, SurrogatePrediction) or name == prediction._main:
+        return prediction
+    if name not in prediction.channels:
+        return prediction
+    view = copy.copy(prediction)
+    view._main = name
+    return view
+
+
 def _stored_kind(channel: PredictionChannel) -> str | None:
     """Return the kind recorded on ``channel``."""
     return channel.kind
@@ -229,8 +242,12 @@ def _channel_kind(channel: PredictionChannel) -> str:
 
 
 def _target_kind_of_prediction(prediction: SurrogatePrediction | None) -> str:
-    """Return what the ``"objective"`` channel of ``prediction`` holds."""
-    channel = None if prediction is None else prediction.channels.get("objective")
+    """Return what the channel ``prediction`` reads holds."""
+    channel = (
+        None
+        if prediction is None
+        else prediction.channels.get(getattr(prediction, "_main", "objective"))
+    )
     return _OBJECTIVE_TARGET if channel is None else _channel_kind(channel)
 
 

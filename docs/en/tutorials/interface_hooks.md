@@ -39,7 +39,7 @@ def snap_to_grid(offspring, parents, rng, ctx):
     return np.round(offspring * 10.0) / 10.0
 
 
-mutation = MutationUniform(0.3).with_post(snap_to_grid)
+mutation = MutationUniform(prob_var=0.3).with_post(snap_to_grid)
 ```
 
 For post-processing after a Surrogate fit, pass `fn(train_x, train_y, progress) -> None` to `with_post_fit()`.

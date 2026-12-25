@@ -78,7 +78,7 @@ problem = Problem(
 def make_algorithm():
     return GA(
         crossover=CrossoverBLXAlpha(0.7, 0.4),
-        mutation=MutationUniform(0.3),
+        mutation=MutationUniform(prob_var=0.3),
         parent_selection=SequentialSelection(),
         survivor_selection=TruncationSelection(),
     )

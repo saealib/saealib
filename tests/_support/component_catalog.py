@@ -358,9 +358,9 @@ def _ga_discrete() -> GA:
         SequentialSelection(),
         TruncationSelection(),
         integer_crossover=CrossoverIntegerSBX(0.7, 15.0),
-        integer_mutation=MutationIntegerUniform(0.3),
+        integer_mutation=MutationIntegerUniform(prob=0.3),
         categorical_crossover=CrossoverCategorical(0.7),
-        categorical_mutation=MutationCategorical(0.3),
+        categorical_mutation=MutationCategorical(prob=0.3),
     )
 
 

@@ -69,7 +69,7 @@ def _problem(*, constraints: bool = False) -> Problem:
 def _root(problem: Problem) -> Optimizer:
     algorithm = GA(
         CrossoverBLXAlpha(0.9, 0.4),
-        MutationUniform(0.1),
+        MutationUniform(prob=0.1),
         SequentialSelection(),
         TruncationSelection(),
     )

@@ -178,8 +178,8 @@ class TestGADefaults:
     def test_explicit_typed_operators_keep_their_own_rates(self):
         integer_crossover = CrossoverIntegerSBX(0.4, eta=10.0)
         categorical_crossover = CrossoverCategorical(0.3)
-        integer_mutation = MutationIntegerUniform(0.8, prob_var=0.6)
-        categorical_mutation = MutationCategorical(0.7, prob_var=0.5)
+        integer_mutation = MutationIntegerUniform(prob=0.8, prob_var=0.6)
+        categorical_mutation = MutationCategorical(prob=0.7, prob_var=0.5)
         ga = _make_ga(
             integer_crossover=integer_crossover,
             categorical_crossover=categorical_crossover,
@@ -293,7 +293,7 @@ class TestGADefaults:
         assert ga.integer_crossover is custom
 
     def test_custom_categorical_mutation(self):
-        custom = MutationCategorical(0.3)
+        custom = MutationCategorical(prob=0.3)
         ga = _make_ga(categorical_mutation=custom)
         assert ga.categorical_mutation is custom
 
@@ -428,9 +428,9 @@ class TestRouteCrossover:
 class TestRouteMutation:
     def setup_method(self):
         self.rng = np.random.default_rng(0)
-        self.cont_op = MutationPolynomial(1.0, eta=20.0)
-        self.int_op = MutationIntegerUniform(1.0)
-        self.cat_op = MutationCategorical(1.0)
+        self.cont_op = MutationPolynomial(prob=1.0, eta=20.0)
+        self.int_op = MutationIntegerUniform(prob=1.0)
+        self.cat_op = MutationCategorical(prob=1.0)
 
     def test_fast_path_all_continuous(self):
         problem = _make_problem_continuous()
@@ -577,9 +577,9 @@ class TestGAMixedAsk:
         def make_ga(continuous_prob):
             return GA(
                 crossover=CrossoverSBX(0.0, eta=20.0),
-                mutation=MutationUniform(continuous_prob, prob_var=1.0),
-                integer_mutation=MutationIntegerUniform(0.0, prob_var=1.0),
-                categorical_mutation=MutationCategorical(0.0, prob_var=1.0),
+                mutation=MutationUniform(prob=continuous_prob, prob_var=1.0),
+                integer_mutation=MutationIntegerUniform(prob=0.0, prob_var=1.0),
+                categorical_mutation=MutationCategorical(prob=0.0, prob_var=1.0),
                 parent_selection=TournamentSelection(2),
                 survivor_selection=TruncationSelection(),
             )

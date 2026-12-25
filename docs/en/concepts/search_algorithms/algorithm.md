@@ -76,9 +76,10 @@ Variable types are defined via [Problem](../problem_and_ranking/problem.md)'s `v
 
 ### GA: auxiliary utilities
 
-Passing `DuplicateElimination(atol=1e-16, rtol=0.0, max_retries=100)` to the **`duplicate_elimination`** argument replaces offspring that duplicate the current population by regenerating them.
-The tolerance for duplicate detection is given by `atol`/`rtol`, and the maximum number of regeneration attempts by `max_retries`.
-If omitted (the default `None`), no duplicate elimination is performed.
+Duplicate elimination is off by default: the **`duplicate_elimination`** argument defaults to `None`.
+Pass `DuplicateElimination()` to switch it on, for example `GA(..., duplicate_elimination=DuplicateElimination())`; `atol`/`rtol` set the tolerance for duplicate detection and `max_retries` the maximum regeneration attempts per offspring (defaults `atol=1e-16`, `rtol=0.0`, `max_retries=100`).
+It replaces offspring that duplicate the current population by regenerating them.
+It does not help on very small search spaces: once every candidate duplicates the population, it keeps searching for new candidates up to `max_retries` per offspring and takes longer.
 
 Candidates are repaired through the optimizer's shared repair path: the parts configured with `Optimizer(repair=...)` run in order, then the result is always clipped to the bounds and integer and categorical variables are rounded.
 `GA` calls that path after crossover and after mutation, and `PSO`, `pymoo`, and DEAP use the same path; non-vector genomes refuse `repair=` at preparation.

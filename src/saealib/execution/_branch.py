@@ -329,6 +329,7 @@ def _create_branch(
             retry_limit=limits.retry_limit,
             on_failure=limits.on_failure,
             counts=run._problem_counts,
+            total_count=run._total_count,
         )
     scope = f"{owner.position}/{template_position}/{key!r}"
     if tables.problem_scope is not None:

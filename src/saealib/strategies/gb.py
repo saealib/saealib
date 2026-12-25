@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._argument_checks import _non_negative_int
 from saealib.acquisition.base import _reading
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
@@ -19,7 +20,7 @@ from saealib.feedback import (
 )
 from saealib.planning import (
     EvaluateAll,
-    _validate_non_negative_int,
+    _bounded_bundled_planner,
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
@@ -109,7 +110,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
         feedback_builder: Any = None,
         feature_encoder: Any = None,
     ) -> None:
-        self.gen_ctrl = _validate_non_negative_int(gen_ctrl, "gen_ctrl")
+        self.gen_ctrl = _non_negative_int("gen_ctrl", gen_ctrl)
         self.requires_surrogate = self.gen_ctrl > 0
         self.algorithm = (
             None
@@ -192,7 +193,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
 
     @updates("gen_ctrl")
     def _change_gen_ctrl(self, gen_ctrl: int) -> None:
-        count = _validate_non_negative_int(gen_ctrl, "gen_ctrl")
+        count = _non_negative_int("gen_ctrl", gen_ctrl)
         if count > 0:
             self._require_surrogate_ready()
         self.gen_ctrl = count
@@ -328,7 +329,10 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     scored = self.acquisition.evaluate(
                         final_x, prediction, known, progress=final_progress
                     )
-        plan = self.evaluation_planner.plan(candidates, scored)
+        if _bounded_bundled_planner(self.evaluation_planner):
+            plan = self.evaluation_planner.plan(candidates, scored, limit=limit)
+        else:
+            plan = self.evaluation_planner.plan(candidates, scored)
         _require_plan(
             plan,
             limit,

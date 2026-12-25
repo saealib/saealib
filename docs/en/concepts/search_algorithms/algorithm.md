@@ -62,7 +62,7 @@ What goes into the pool (whether parents are included) is `GA`'s own responsibil
 
 For problems whose design variables mix integer and categorical variables, `GA` uses type-specific operators in addition to the `crossover`/`mutation` for continuous variables.
 If `integer_crossover`/`integer_mutation`/`categorical_crossover`/`categorical_mutation` are omitted, `CrossoverIntegerSBX`/`MutationIntegerUniform`/`CrossoverCategorical`/`MutationCategorical` are supplied automatically, respectively.
-At construction, `GA` copies `crossover.prob` and `mutation.prob_var` into the default integer and categorical operators. It does not copy `mutation.prob`. Later assignments and `SetParameter` calls leave the copied attributes unchanged.
+At construction, `GA` copies `crossover.prob` and `mutation.prob_var` into the default integer and categorical operators when the bundled operators accept those values; otherwise those defaults use `prob=1.0` and `prob_var=None` instead of failing construction. It does not copy `mutation.prob`. Later assignments and `SetParameter` calls leave the copied attributes unchanged. On a problem with integer or categorical variables, `check_problem` warns when an invalid `mutation.prob_var` could not be passed on, naming `integer_mutation` and `categorical_mutation`.
 
 For each parent pair, `GA` uses the current `crossover.prob` to make one crossover decision for all variable types. Changing `prob` on a built-in integer or categorical crossover has no effect on that decision. Pass explicit operators to set per-type mutation rates or the integer crossover’s `prob_var`.
 

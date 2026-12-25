@@ -1374,10 +1374,11 @@ def test_explicit_ratio_planner_ignores_ratio_update_and_budget_limit() -> None:
         hard_max_fe=9,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        submitted = len(evaluator.submitted)
-        with pytest.raises(ValidationError, match="evaluates 2 rows"):
-            run.step()
-        assert run.ledger.charged == 8 and len(evaluator.submitted) == submitted
+        assert run.step() is StepStatus.ADVANCED
+        assert len(evaluator.submitted[-1].candidate_ids) == 1
+        assert run.ledger.charged == 9
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
+        assert run.optimization.finish_reason == "hard_max_fe"
     with strategy_runtime_context(
         problem,
         individual_strategy(problem, ratio=0.0),

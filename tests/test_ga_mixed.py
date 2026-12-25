@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import pickle
 import threading
+import warnings
 
 import numpy as np
 import pytest
@@ -42,6 +43,7 @@ from saealib.crossover import (
 )
 from saealib.crossover.crossover import Crossover
 from saealib.mutation import (
+    Mutation,
     MutationCategorical,
     MutationIntegerUniform,
     MutationPolynomial,
@@ -88,6 +90,27 @@ def _make_problem_continuous():
         lb=[0.0, 0.0, 0.0],
         ub=[1.0, 1.0, 1.0],
     )
+
+
+class _UserCrossover(Crossover):
+    """A user crossover whose probability is left to the user."""
+
+    def __init__(self, prob):
+        self.prob = prob
+
+    def crossover_batch(self, parents_batch, bounds=None, rng=None):
+        return parents_batch.copy()
+
+
+class _UserMutation(Mutation):
+    """A user mutation whose probability is left to the user."""
+
+    def __init__(self, prob_var):
+        self.prob = 1.0
+        self.prob_var = prob_var
+
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        return candidates_batch.copy()
 
 
 # ---------------------------------------------------------------------------
@@ -203,6 +226,64 @@ class TestGADefaults:
         partial.crossover.prob = 0.25
         assert partial.integer_crossover.prob == pytest.approx(0.4)
         assert partial.categorical_crossover.prob == pytest.approx(1.0)
+
+    @pytest.mark.parametrize(
+        "prob",
+        [1.5, np.array(0.5), np.array([0.5]), True, None, "x"],
+        ids=["above-one", "zero-d", "one-d", "bool", "none", "text"],
+    )
+    def test_user_crossover_prob_refused_by_typed_defaults_is_not_passed_on(self, prob):
+        ga = GA(
+            _UserCrossover(prob),
+            MutationUniform(),
+            TournamentSelection(2),
+            TruncationSelection(),
+        )
+        assert ga.crossover.prob is prob
+        assert ga.integer_crossover.prob == 1.0
+        assert ga.categorical_crossover.prob == 1.0
+
+    @pytest.mark.parametrize("prob", [0.0, 0.25, 1.0])
+    def test_accepted_user_crossover_prob_is_passed_to_typed_defaults(self, prob):
+        ga = GA(
+            _UserCrossover(prob),
+            MutationUniform(),
+            TournamentSelection(2),
+            TruncationSelection(),
+        )
+        assert ga.integer_crossover.prob == pytest.approx(prob)
+        assert ga.categorical_crossover.prob == pytest.approx(prob)
+
+    @pytest.mark.parametrize(
+        "prob_var",
+        [2, "auto", np.full((1, 3), 0.1)],
+        ids=["above-one", "text", "two-dimensional"],
+    )
+    def test_user_mutation_prob_var_refused_by_typed_defaults_is_not_passed_on(
+        self, prob_var
+    ):
+        ga = GA(
+            CrossoverSBX(0.9, 15.0),
+            _UserMutation(prob_var),
+            TournamentSelection(2),
+            TruncationSelection(),
+        )
+        assert ga.mutation.prob_var is prob_var
+        assert ga.integer_mutation.prob_var is None
+        assert ga.categorical_mutation.prob_var is None
+
+    @pytest.mark.parametrize("prob_var", [0.25, [0.1, 0.2, 0.3]])
+    def test_accepted_user_mutation_prob_var_is_passed_to_typed_defaults(
+        self, prob_var
+    ):
+        ga = GA(
+            CrossoverSBX(0.9, 15.0),
+            _UserMutation(prob_var),
+            TournamentSelection(2),
+            TruncationSelection(),
+        )
+        np.testing.assert_allclose(ga.integer_mutation.prob_var, prob_var)
+        np.testing.assert_allclose(ga.categorical_mutation.prob_var, prob_var)
 
     def test_serializing_ga_writes_typed_operators_as_construction_values(self):
         ga = _make_ga()
@@ -971,3 +1052,163 @@ def test_inner_lifecycle_hooks_cannot_be_hidden_by_wrapper(role):
     wrapper = PostCrossover if role == "crossover" else PostMutation
     with pytest.raises(ConfigurationError, match="with_post"):
         wrapper(operator)
+
+
+def test_ga_construction_decides_user_probabilities_once(monkeypatch) -> None:
+    import saealib.algorithms.ga as ga_module
+
+    calls: list[str] = []
+    real_probability = ga_module._probability
+    real_variable_probability = ga_module._variable_probability
+
+    def probability(name, value):
+        calls.append("prob")
+        return real_probability(name, value)
+
+    def variable_probability(name, value):
+        calls.append("prob_var")
+        return real_variable_probability(name, value)
+
+    monkeypatch.setattr(ga_module, "_probability", probability, raising=False)
+    monkeypatch.setattr(
+        ga_module, "_variable_probability", variable_probability, raising=False
+    )
+    GA(
+        _UserCrossover(0.5),
+        _UserMutation(0.25),
+        TournamentSelection(2),
+        TruncationSelection(),
+    )
+    assert calls.count("prob") == 1
+    assert calls.count("prob_var") == 1
+
+
+@pytest.mark.parametrize(
+    "prob",
+    [None, "x"],
+    ids=["none", "text"],
+)
+def test_user_crossover_unusable_probability_still_raises_during_the_run(prob) -> None:
+    from saealib import minimize
+
+    ga = GA(
+        _UserCrossover(prob),
+        MutationUniform(),
+        TournamentSelection(2),
+        TruncationSelection(),
+    )
+    assert ga.integer_crossover.prob == 1.0
+    assert ga.categorical_crossover.prob == 1.0
+    with pytest.raises(TypeError):
+        minimize(
+            lambda x: float(np.sum(np.asarray(x) ** 2)),
+            dim=3,
+            lb=0.0,
+            ub=1.0,
+            strategy=DirectStrategy(algorithm=ga),
+            max_fe=20,
+            pop_size=6,
+            seed=0,
+            verbose=False,
+        )
+
+
+def _mixed_ga(prob_var, **options):
+    return GA(
+        CrossoverSBX(0.9, 15.0),
+        _UserMutation(prob_var),
+        TournamentSelection(2),
+        TruncationSelection(),
+        **options,
+    )
+
+
+def _mixed_problem(variable):
+    return Problem(
+        func=lambda x: np.array([float(x[0])]),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[variable],
+    )
+
+
+def _runtime_warnings(ga, problem):
+    from saealib import DirectStrategy, LHSInitializer, Optimizer, max_gen
+
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(algorithm=ga),
+        initializer=LHSInitializer(4, 4),
+        termination=max_gen(1),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with optimizer.create_runtime(seed=0) as runtime:
+            runtime.run()
+    return [
+        str(item.message)
+        for item in caught
+        if issubclass(item.category, RuntimeWarning)
+    ]
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [lambda: MutationUniform(), lambda: _UserMutation(None)],
+    ids=["bundled-default", "user-none"],
+)
+@pytest.mark.parametrize(
+    "variable",
+    [IntegerVariable(0, 9), CategoricalVariable(["a", "b", "c"])],
+    ids=["integer", "categorical"],
+)
+def test_prob_var_none_on_mixed_problem_does_not_warn(mutation, variable):
+    ga = GA(
+        CrossoverSBX(0.9, 15.0),
+        mutation(),
+        TournamentSelection(2),
+        TruncationSelection(),
+    )
+    assert _runtime_warnings(ga, _mixed_problem(variable)) == []
+
+
+@pytest.mark.parametrize("prob_var", ["auto", 2], ids=["text", "above-one"])
+@pytest.mark.parametrize(
+    "variable",
+    [IntegerVariable(0, 9), CategoricalVariable(["a", "b", "c"])],
+    ids=["integer", "categorical"],
+)
+def test_invalid_user_prob_var_warns_once_when_typed_defaults_cannot_receive_it(
+    variable,
+    prob_var,
+):
+    messages = _runtime_warnings(_mixed_ga(prob_var), _mixed_problem(variable))
+    assert len(messages) == 1
+    message = messages[0]
+    assert "_UserMutation" in message
+    assert repr(prob_var) in message
+    assert "integer_mutation" in message
+    assert "categorical_mutation" in message
+
+
+def test_invalid_user_prob_var_does_not_warn_on_a_continuous_problem():
+    assert _runtime_warnings(_mixed_ga(2), _make_problem_continuous()) == []
+
+
+@pytest.mark.parametrize(
+    "variable",
+    [IntegerVariable(0, 9), CategoricalVariable(["a", "b", "c"])],
+    ids=["integer", "categorical"],
+)
+def test_valid_user_prob_var_does_not_warn_on_mixed_problems(variable):
+    assert _runtime_warnings(_mixed_ga(0.25), _mixed_problem(variable)) == []
+
+
+def test_explicit_typed_mutations_do_not_warn_for_user_prob_var():
+    ga = _mixed_ga(
+        2,
+        integer_mutation=MutationIntegerUniform(prob_var=0.2),
+        categorical_mutation=MutationCategorical(prob_var=0.2),
+    )
+    assert _runtime_warnings(ga, _mixed_problem(IntegerVariable(0, 9))) == []

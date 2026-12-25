@@ -60,6 +60,7 @@ Each later step around a strategy fires `GenerationStartEvent` before proposing 
 `PostAskEvent` fires once per `Algorithm.ask()` call that returns dense `x` candidates, so `GenerationBasedStrategy(gen_ctrl)` fires it `gen_ctrl + 1` times per step; `PostCrossoverEvent` and `PostMutationEvent` fire once per crossover or mutation call, so `GA` fires them with `PostAskEvent`, while `PSO` fires only `PostAskEvent`.
 `PostEvaluationEvent` fires once per published evaluation plan and not for evaluations a transition requests; `PostEvaluationRequestEvent` fires once for every counted evaluation request, including the initial request and transition requests.
 `ConfigurationCommittedEvent` fires only on a publication that changes the configuration, and `RoleCallEvent` fires before and after each observed role-method call.
+`RoleCallEvent` notifications are queued until the outermost step commits, so after a failed and retried step, the `violation_aggregator` calls for rows evaluated before the failure still happen, but their `RoleCallEvent` notifications are not delivered.
 
 ## Handler failures and closing
 
@@ -117,7 +118,7 @@ print(len(history) > 0)
 
 ## Tracking hypervolume
 
-`logging_generation_hv(reference_point)` returns a handler that logs the first front's hypervolume relative to the specified reference point, every generation.
+`logging_generation_hv(reference_point)` returns a handler that logs the first front's hypervolume relative to the specified reference point, every generation. When INFO logging is disabled the handler does nothing; otherwise the reference point must have shape `(n_obj,)` (a scalar or 0-d array is accepted for one objective), and another shape raises `ValidationError` naming both shapes.
 
 ```python
 import numpy as np

@@ -57,7 +57,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 ### GA：混合変数問題
 
-設計変数に整数変数とカテゴリ変数が混在する問題では、`GA`は連続変数用の`crossover`/`mutation`に加えて、型ごとの演算子を使います。`integer_crossover`/`integer_mutation`/`categorical_crossover`/`categorical_mutation`を省略すると、それぞれ`CrossoverIntegerSBX`/`MutationIntegerUniform`/`CrossoverCategorical`/`MutationCategorical`が自動的に設定されます。`GA`は構築時に、整数・カテゴリ用の既定の交叉演算子に`crossover.prob`を、突然変異演算子に`mutation.prob_var`をコピーします。`mutation.prob`はコピーしません。構築後に基準値を直接または`SetParameter`で変更しても、コピー済みの属性は変わりません。
+設計変数に整数変数とカテゴリ変数が混在する問題では、`GA`は連続変数用の`crossover`/`mutation`に加えて、型ごとの演算子を使います。`integer_crossover`/`integer_mutation`/`categorical_crossover`/`categorical_mutation`を省略すると、それぞれ`CrossoverIntegerSBX`/`MutationIntegerUniform`/`CrossoverCategorical`/`MutationCategorical`が自動的に設定されます。`GA`は構築時に、整数・カテゴリ用の既定の交叉演算子に`crossover.prob`を、突然変異演算子に`mutation.prob_var`をコピーします。ただし同梱の演算子が値を受け付けない場合は構築を失敗させず、それらの既定値は`prob=1.0`と`prob_var=None`になります。`mutation.prob`はコピーしません。構築後に基準値を直接または`SetParameter`で変更しても、コピー済みの属性は変わりません。整数またはカテゴリ変数を持つ問題で無効な`mutation.prob_var`を渡せなかった場合、`check_problem`は`integer_mutation`と`categorical_mutation`を名指しして警告します。
 
 交叉を行うかどうかは、親の組ごとに、全型に共通の現在の`crossover.prob`で決まります。組み込みの整数・カテゴリ用交叉演算子に別の`prob`を指定しても、この判定は変わりません。型ごとの突然変異確率や整数交叉の`prob_var`を設定するには、対応する演算子を明示的に渡してください。
 

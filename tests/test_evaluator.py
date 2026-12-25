@@ -150,6 +150,21 @@ class TestEvaluatorBoundaryValidation:
                 np.ones((2, 0)),
                 cost=np.ones(1),
             )
+        for bad in (np.nan, np.inf, -np.inf, -1.0):
+            with pytest.raises(ValidationError, match="cost"):
+                EvaluationResult(
+                    np.ones((1, 1)),
+                    np.ones((1, 0)),
+                    cost=np.array([bad]),
+                )
+        valid_cost = EvaluationResult(
+            np.ones((2, 1)),
+            np.ones((2, 0)),
+            cost=np.array([0.0, 2.5]),
+        ).cost
+        assert valid_cost is not None
+        assert valid_cost.tolist() == [0.0, 2.5]
+        assert EvaluationResult(np.ones((1, 1)), np.ones((1, 0))).cost is None
         with pytest.raises(ValidationError, match="noise must have"):
             EvaluationResult(
                 np.ones((2, 1)),

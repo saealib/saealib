@@ -73,7 +73,7 @@ print(result.x, result.f)
 ```
 
 `GA` comes with dedicated crossover and mutation operators for each variable type by default (`CrossoverIntegerSBX`/`MutationIntegerUniform` for integers, `CrossoverCategorical`/`MutationCategorical` for categorical variables), so passing `variables` alone gives you type-aware search.
-At construction, `GA` copies `crossover.prob` and `mutation.prob_var` into the default integer and categorical operators. It does not copy `mutation.prob`. Later assignments and `SetParameter` calls leave the copied attributes unchanged.
+At construction, `GA` copies `crossover.prob` and `mutation.prob_var` into the default integer and categorical operators when the bundled operators accept them; otherwise those defaults use `prob=1.0` and `prob_var=None`. It does not copy `mutation.prob`. Later assignments and `SetParameter` calls leave the copied attributes unchanged.
 
 For each parent pair, `GA` uses the current `crossover.prob` to make one crossover decision for all variable types. Changing `prob` on a built-in integer or categorical crossover has no effect on that decision. To set mutation rates by type, pass `integer_mutation` or `categorical_mutation`. To change the per-variable probability for integer crossover, set `prob_var` on `integer_crossover`.
 

@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.stats import spearmanr
 
+from saealib._argument_checks import _integer_count
 from saealib.component._bindings import _binding_of, _BindingStore
 
 if TYPE_CHECKING:
@@ -254,10 +255,10 @@ class KFoldAccuracyEvaluator(AccuracyEvaluator):
     def __init__(
         self,
         metrics: list[SurrogateAccuracyMetric] | None = None,
-        n_splits: int = 5,
+        n_splits: int | float = 5,
     ):
         super().__init__(metrics)
-        self.n_splits = n_splits
+        self.n_splits = _integer_count("n_splits", n_splits, 2)
 
     def evaluate(
         self,

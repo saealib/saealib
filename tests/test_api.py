@@ -746,3 +746,20 @@ def test_transform_is_what_with_transform_is_given(name: str) -> None:
     assert not np.array_equal(default, points({"x": None}))
     with pytest.raises(ValidationError, match="the keys 'x' and 'f'"):
         points({"y": None})
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1.5, float("nan"), float("inf"), True, "4"])
+def test_minimize_refuses_an_invalid_pop_size(bad) -> None:
+    with pytest.raises(ValidationError) as raised:
+        minimize(
+            lambda x: float(np.sum(np.asarray(x) ** 2)),
+            dim=2,
+            lb=[-1.0, -1.0],
+            ub=[1.0, 1.0],
+            max_fe=10,
+            pop_size=bad,
+            seed=0,
+            verbose=False,
+        )
+    message = str(raised.value)
+    assert "pop_size" in message and repr(bad) in message and ">= 1" in message

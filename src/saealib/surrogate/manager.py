@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
 
+from saealib._argument_checks import _positive_int
 from saealib.algorithms.base import _require_role
 from saealib.component._declared import _MISSING_CODE, _UNKNOWN_CODE, Declared
 from saealib.component._transformed_calls import _search_transform
@@ -804,7 +805,7 @@ class PairwiseSurrogateManager(SurrogateManager):
         self,
         surrogate: ComparisonSurrogate,
         training_set: TrainingSet | None = None,
-        n_ref: int = 10,
+        n_ref: int | float = 10,
     ) -> None:
         if training_set is None:
             training_set = PairwiseComparisonSet()
@@ -817,7 +818,7 @@ class PairwiseSurrogateManager(SurrogateManager):
             TrainingSet,
             _require_role(training_set, "training_set", owner=_MANAGER_OWNER),
         )
-        self.n_ref = n_ref
+        self.n_ref = _positive_int("n_ref", n_ref)
 
     def _fit(self, archive, population, comparator, feature_encoder, progress):
         self._fit_batch(archive, population, comparator, feature_encoder, progress)

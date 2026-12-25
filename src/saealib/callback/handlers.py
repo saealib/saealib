@@ -8,17 +8,24 @@ from typing import Any
 import numpy as np
 
 from saealib.callback.events import GenerationStartEvent, _EventContext
-from saealib.comparators import non_dominated_sort
+from saealib.exceptions import ValidationError
 from saealib.indicators import hypervolume
-from saealib.population.population import _in_bounds_rows
+from saealib.population import population as _population
+from saealib.result import (
+    _default_front_indices,
+    _selection_indices,
+)
 
 logger = logging.getLogger(__name__)
 
 
-def _in_bounds_archive(archive: Any) -> Any:
-    """Return the archive without its rows outside the bounds."""
-    inside = _in_bounds_rows(archive)
-    return archive if inside.all() else archive.extract(np.flatnonzero(inside))
+def _best_front_rows(archive: Any, problem: Any) -> np.ndarray:
+    """Return the objective rows of the default best front."""
+    f = np.asarray(archive.get_array("f"), dtype=float)
+    if not _population._in_bounds_rows(archive).any():
+        return f[:0]
+    indices = _default_front_indices(archive, problem)
+    return f[indices]
 
 
 def logging_generation(event: GenerationStartEvent) -> None:
@@ -44,13 +51,26 @@ def logging_generation(event: GenerationStartEvent) -> None:
         logger.info("Generation %d started. fe: %d", ctx.gen, ctx.fe)
         return
 
+    archive = ctx.archive
+    if len(archive) == 0 or not _population._in_bounds_rows(archive).any():
+        if ctx.n_obj == 1:
+            logger.info(
+                "Generation %d started. fe: %d. Best f: n/a",
+                ctx.gen,
+                ctx.fe,
+            )
+        else:
+            logger.info(
+                "Generation %d started. fe: %d. Front1 size: 0. n/a",
+                ctx.gen,
+                ctx.fe,
+            )
+        return
     if ctx.n_obj == 1:
-        cmp = ctx.comparator
-        archive = _in_bounds_archive(ctx.archive)
-        sorted_idxs = cmp.sort_population(archive)
-        best_f = (
-            archive.get_array("f")[sorted_idxs[0]] if len(sorted_idxs) > 0 else "n/a"
-        )
+        f = np.asarray(archive.get_array("f"), dtype=float)
+        pool = _selection_indices(archive, ctx.problem)
+        scores = f[pool] @ np.asarray(ctx.problem.direction, dtype=float)
+        best_f = f[pool[int(np.argmax(scores))]]
         logger.info(
             "Generation %d started. fe: %d. Best f: %s",
             ctx.gen,
@@ -58,12 +78,9 @@ def logging_generation(event: GenerationStartEvent) -> None:
             best_f,
         )
     else:
-        f = _in_bounds_archive(ctx.archive).get_array("f")
-        _, fronts = non_dominated_sort(f)
-        front1_idxs = fronts[0] if fronts else []
-        front1_size = len(front1_idxs)
+        f_front1 = _best_front_rows(archive, ctx.problem)
+        front1_size = len(f_front1)
         if front1_size > 0:
-            f_front1 = f[front1_idxs]
             f_min = np.min(f_front1, axis=0)
             f_max = np.max(f_front1, axis=0)
             ranges_str = ", ".join(
@@ -85,13 +102,20 @@ def logging_generation_hv(reference_point: np.ndarray):
     Return a handler that logs the hypervolume per generation.
 
     Computes the hypervolume of the first Pareto front in the archive with
-    respect to the given reference point (minimization convention).
+    respect to the given reference point. The front and reference are converted
+    with the direction of the problem, so ``reference_point`` is given in raw
+    objective space on the worse side of the front under that direction.
 
     Parameters
     ----------
     reference_point : np.ndarray
         Reference (nadir) point, shape (n_obj,). Each component should be
-        strictly greater than the best achievable value per objective.
+        strictly greater than the best achievable value per objective. For a
+        single objective, a scalar or 0-d array is also accepted.
+
+    Notes
+    -----
+    The handler does nothing when INFO logging is disabled.
 
     Returns
     -------
@@ -110,14 +134,20 @@ def logging_generation_hv(reference_point: np.ndarray):
     def _callback(event: GenerationStartEvent) -> None:
         if not logger.isEnabledFor(logging.INFO):
             return
-
         ctx: _EventContext = event.ctx
-        f = _in_bounds_archive(ctx.archive).get_array("f")
-        _, fronts = non_dominated_sort(f)
-        if not fronts or not fronts[0]:
+        effective_ref = np.atleast_1d(ref) if ctx.n_obj == 1 and ref.ndim == 0 else ref
+        if effective_ref.shape != (ctx.n_obj,):
+            raise ValidationError(
+                f"reference_point has shape {ref.shape}, but the problem has "
+                f"{ctx.n_obj} objectives; expected shape ({ctx.n_obj},)"
+            )
+        if len(ctx.archive) == 0:
             return
-        f_front1 = f[fronts[0]]
-        hv = hypervolume(f_front1, ref)
+        f_front1 = _best_front_rows(ctx.archive, ctx.problem)
+        if not len(f_front1):
+            return
+        sign = -np.asarray(ctx.problem.direction, dtype=float)
+        hv = hypervolume(f_front1 * sign, effective_ref * sign)
         logger.info("Generation %d. fe: %d. HV: %.6g", ctx.gen, ctx.fe, hv)
 
     return _callback

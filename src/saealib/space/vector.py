@@ -309,8 +309,8 @@ class VectorSpace:
         if not isinstance(dim, int) or dim <= 0:
             raise ValidationError(f"dim must be a positive integer, got {dim!r}")
 
-        lb_arr = np.asarray(lb, dtype=np.float64)
-        ub_arr = np.asarray(ub, dtype=np.float64)
+        lb_arr = np.array(lb, dtype=np.float64, copy=True)
+        ub_arr = np.array(ub, dtype=np.float64, copy=True)
 
         if lb_arr.shape != (dim,) or ub_arr.shape != (dim,):
             raise ValidationError(

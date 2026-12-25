@@ -35,6 +35,7 @@ from saealib.callback import (
     logging_generation_hv,
 )
 from saealib.comparators import SingleObjectiveComparator
+from saealib.exceptions import ValidationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.surrogate.rbf import RBFSurrogate
@@ -432,7 +433,7 @@ class TestLoggingGenerationHandler:
         self, caplog, monkeypatch
     ) -> None:
         sort_spy = MagicMock()
-        monkeypatch.setattr("saealib.callback.handlers.non_dominated_sort", sort_spy)
+        monkeypatch.setattr("saealib.callback.handlers._best_front_rows", sort_spy)
         event = GenerationStartEvent(ctx=self._make_2obj_ctx())
         with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
             logging_generation(event)
@@ -481,3 +482,329 @@ class TestLoggingGenerationHandler:
 
 
 # ---------------------------------------------------------------------------
+
+
+def test_logging_generation_front_uses_problem_direction_and_feasibility(
+    caplog,
+) -> None:
+    from saealib import InequalityConstraint
+
+    attrs = [
+        PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),
+        PopulationAttribute(name="f", dtype=np.float64, shape=(2,)),
+        PopulationAttribute(name="g", dtype=np.float64, shape=(0,)),
+        PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+    ]
+    arc = Archive(attrs, init_capacity=10)
+    rows = (
+        ([0.0, 0.0], [1.0, 1.0], [], 0.0),
+        ([1.0, 1.0], [10.0, 9.0], [], 0.0),
+        ([2.0, 2.0], [9.0, 10.0], [], 0.0),
+    )
+    for x, f, g, cv in rows:
+        arc.add(x=np.asarray(x), f=np.asarray(f), g=np.asarray(g), cv=cv)
+    maximizing = SimpleNamespace(
+        problem=Problem(
+            lambda x: np.array([x[0], x[1]]),
+            dim=DIM,
+            n_obj=2,
+            direction=np.array([1.0, 1.0]),
+            lb=[-5.0] * DIM,
+            ub=[5.0] * DIM,
+        ),
+        n_obj=2,
+        comparator=object(),
+        population=Population(attrs, init_capacity=5),
+        archive=arc,
+        pareto_archive=_make_pareto_archive(),
+        fe=3,
+        gen=1,
+    )
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
+        logging_generation(GenerationStartEvent(ctx=maximizing))
+    assert "Front1 size: 2" in caplog.text
+
+    constraint = InequalityConstraint(lambda x: float(x[0] - 0.5))
+    constrained_archive = Archive(
+        [
+            PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),
+            PopulationAttribute(name="f", dtype=np.float64, shape=(2,)),
+            PopulationAttribute(name="g", dtype=np.float64, shape=(1,)),
+            PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+        ],
+        init_capacity=5,
+    )
+    constrained_archive.add(
+        x=np.zeros(DIM), f=np.array([0.0, 0.0]), g=np.array([1.0]), cv=1.0
+    )
+    constrained_archive.add(
+        x=np.ones(DIM), f=np.array([5.0, 5.0]), g=np.array([0.0]), cv=0.0
+    )
+    constrained = SimpleNamespace(
+        problem=Problem(
+            lambda x: np.array([np.sum(x**2), np.sum((x - 2.0) ** 2)]),
+            dim=DIM,
+            n_obj=2,
+            direction=np.array([-1.0, -1.0]),
+            lb=[-5.0] * DIM,
+            ub=[5.0] * DIM,
+            constraints=[constraint],
+        ),
+        n_obj=2,
+        comparator=object(),
+        population=Population(attrs, init_capacity=5),
+        archive=constrained_archive,
+        pareto_archive=_make_pareto_archive(),
+        fe=3,
+        gen=1,
+    )
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
+        logging_generation(GenerationStartEvent(ctx=constrained))
+    assert "Front1 size: 1" in caplog.text
+    assert "f[0]=[5, 5]" in caplog.text
+    assert "f[1]=[5, 5]" in caplog.text
+
+
+def test_logging_handlers_skip_archives_with_no_in_bounds_rows(
+    caplog, monkeypatch
+) -> None:
+    import saealib.population.population as population_module
+    from saealib.callback import logging_generation as log_generation
+    from saealib.callback import logging_generation_hv as log_hv
+
+    attrs = [
+        PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),
+        PopulationAttribute(name="f", dtype=np.float64, shape=(2,)),
+        PopulationAttribute(name="g", dtype=np.float64, shape=(0,)),
+        PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+    ]
+    arc = Archive(attrs, init_capacity=4)
+    arc.add(
+        x=np.zeros(DIM),
+        f=np.array([1.0, 1.0]),
+        g=np.empty(0),
+        cv=0.0,
+    )
+    problem = Problem(
+        lambda x: np.array([x[0], x[1]]),
+        dim=DIM,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-5.0] * DIM,
+        ub=[5.0] * DIM,
+    )
+    ctx = SimpleNamespace(
+        problem=problem,
+        n_obj=2,
+        comparator=object(),
+        population=Population(attrs, init_capacity=4),
+        archive=arc,
+        pareto_archive=_make_pareto_archive(),
+        fe=1,
+        gen=1,
+    )
+    monkeypatch.setattr(
+        population_module,
+        "_in_bounds_rows",
+        lambda archive: np.zeros(len(archive), bool),
+    )
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
+        log_generation(GenerationStartEvent(ctx=ctx))
+    assert "n/a" in caplog.text
+    caplog.clear()
+    handler = log_hv(np.array([2.0, 2.0]))
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
+        handler(GenerationStartEvent(ctx=ctx))
+    assert caplog.text == ""
+
+
+def test_logging_generation_hv_converts_maximisation_front_and_reference(
+    caplog, monkeypatch
+) -> None:
+    from saealib.callback import logging_generation_hv as log_hv
+
+    attrs = [
+        PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),
+        PopulationAttribute(name="f", dtype=np.float64, shape=(2,)),
+        PopulationAttribute(name="g", dtype=np.float64, shape=(0,)),
+        PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+    ]
+    arc = Archive(attrs, init_capacity=4)
+    for x, f in (([0.0, 0.0], [0.0, 1.0]), ([1.0, 0.0], [1.0, 0.0])):
+        arc.add(
+            x=np.asarray(x),
+            f=np.asarray(f),
+            g=np.empty(0),
+            cv=0.0,
+        )
+    problem = Problem(
+        lambda x: np.array([x[0], x[1]]),
+        dim=DIM,
+        n_obj=2,
+        direction=np.array([1.0, 1.0]),
+        lb=[-5.0] * DIM,
+        ub=[5.0] * DIM,
+    )
+    ctx = SimpleNamespace(
+        problem=problem,
+        n_obj=2,
+        comparator=object(),
+        population=Population(attrs, init_capacity=4),
+        archive=arc,
+        pareto_archive=_make_pareto_archive(),
+        fe=2,
+        gen=1,
+    )
+    seen: list[tuple[np.ndarray, np.ndarray]] = []
+
+    def fake_hypervolume(front, reference):
+        seen.append((np.array(front, copy=True), np.array(reference, copy=True)))
+        return 0.75
+
+    monkeypatch.setattr("saealib.callback.handlers.hypervolume", fake_hypervolume)
+    handler = log_hv(np.array([-1.0, -1.0]))
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
+        handler(GenerationStartEvent(ctx=ctx))
+    assert len(seen) == 1
+    front, reference = seen[0]
+    np.testing.assert_array_equal(front, [[0.0, -1.0], [-1.0, 0.0]])
+    np.testing.assert_array_equal(reference, [1.0, 1.0])
+    assert "HV: 0.75" in caplog.text
+
+
+def _two_objective_ctx() -> SimpleNamespace:
+    attrs = [
+        PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),
+        PopulationAttribute(name="f", dtype=np.float64, shape=(2,)),
+        PopulationAttribute(name="g", dtype=np.float64, shape=(0,)),
+        PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+    ]
+    arc = Archive(attrs, init_capacity=4)
+    arc.add(
+        x=np.zeros(DIM),
+        f=np.array([1.0, 2.0]),
+        g=np.empty(0),
+        cv=0.0,
+    )
+    problem = Problem(
+        lambda x: np.array([x[0], x[1]]),
+        dim=DIM,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-5.0] * DIM,
+        ub=[5.0] * DIM,
+    )
+    return SimpleNamespace(
+        problem=problem,
+        n_obj=2,
+        comparator=object(),
+        population=Population(attrs, init_capacity=4),
+        archive=arc,
+        pareto_archive=_make_pareto_archive(),
+        fe=1,
+        gen=1,
+    )
+
+
+@pytest.mark.parametrize("kind", ("generation", "hv"))
+def test_logging_handlers_do_not_hide_selection_errors(
+    caplog, monkeypatch, kind: str
+) -> None:
+    from saealib.callback import logging_generation as log_generation
+    from saealib.callback import logging_generation_hv as log_hv
+
+    ctx = _two_objective_ctx()
+
+    def fail(*args, **kwargs):
+        del args, kwargs
+        raise ValidationError("selection failed")
+
+    monkeypatch.setattr(
+        "saealib.callback.handlers._default_front_indices",
+        fail,
+    )
+    handler = (
+        log_generation
+        if kind == "generation"
+        else log_hv(np.array([2.0, 2.0], dtype=float))
+    )
+    with (
+        caplog.at_level(logging.INFO, logger="saealib.callback"),
+        pytest.raises(ValidationError, match="selection failed"),
+    ):
+        handler(GenerationStartEvent(ctx=ctx))
+
+
+def test_logging_generation_does_not_hide_single_objective_selection_errors(
+    caplog, monkeypatch
+) -> None:
+    ctx = _make_ctx()
+
+    def fail(*args, **kwargs):
+        del args, kwargs
+        raise ValidationError("selection failed")
+
+    monkeypatch.setattr("saealib.callback.handlers._selection_indices", fail)
+    with (
+        caplog.at_level(logging.INFO, logger="saealib.callback"),
+        pytest.raises(ValidationError, match="selection failed"),
+    ):
+        logging_generation(GenerationStartEvent(ctx=ctx))
+
+
+@pytest.mark.parametrize(
+    "reference",
+    (
+        np.array(1.0),
+        np.array([1.0]),
+        np.array([1.0, 2.0, 3.0]),
+        np.array([[1.0, 2.0]]),
+    ),
+)
+def test_logging_generation_hv_refuses_a_reference_point_of_another_shape(
+    caplog, reference: np.ndarray
+) -> None:
+    from saealib.callback import logging_generation_hv as log_hv
+
+    ctx = _two_objective_ctx()
+    handler = log_hv(reference)
+    with (
+        caplog.at_level(logging.INFO, logger="saealib.callback"),
+        pytest.raises(ValidationError) as raised,
+    ):
+        handler(GenerationStartEvent(ctx=ctx))
+    message = str(raised.value)
+    assert str(reference.shape) in message
+    assert "(2,)" in message
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [200.0, np.array(200.0)],
+    ids=["scalar", "zero-dimensional-array"],
+)
+def test_logging_generation_hv_accepts_one_objective_scalar_reference(
+    caplog, reference
+) -> None:
+    from saealib.callback import logging_generation_hv as log_hv
+
+    ctx = _make_ctx(archive=_make_archive())
+    handler = log_hv(reference)
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
+        handler(GenerationStartEvent(ctx=ctx))
+    assert "HV:" in caplog.text
+
+
+def test_logging_generation_hv_does_nothing_when_info_logging_is_disabled(
+    caplog, monkeypatch
+) -> None:
+    from saealib.callback import logging_generation_hv as log_hv
+
+    ctx = _two_objective_ctx()
+    spy = MagicMock()
+    monkeypatch.setattr("saealib.callback.handlers.hypervolume", spy)
+    handler = log_hv(np.array([1.0, 2.0, 3.0]))
+    with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
+        handler(GenerationStartEvent(ctx=ctx))
+    spy.assert_not_called()

@@ -323,3 +323,34 @@ def test_a_replacement_command_names_the_position_and_component() -> None:
         ReplaceComponent("", "strategy")
     with pytest.raises(ValidationError):
         SetParameter("strategy", "", 1)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"update_rate": float("nan")},
+        {"update_rate": float("inf")},
+        {"update_rate": True},
+        {"gm_max": float("nan")},
+        {"gm_min": float("nan")},
+        {"gm_min": -1},
+        {"gm_max": 1.5},
+        {"gm_min": 3, "gm_max": 2},
+        {"initial_error": float("nan")},
+        {"initial_error": -0.1},
+        {"initial_error": 1.1},
+    ],
+)
+def test_smoothed_controller_refuses_invalid_thresholds(options) -> None:
+    with pytest.raises(ValidationError):
+        SmoothedController(**options)
+
+
+@pytest.mark.parametrize("bad", [0.0, -0.1, 1.1, float("nan"), float("inf"), True])
+def test_smoothed_controller_update_rate_message_names_its_range(bad) -> None:
+    with pytest.raises(ValidationError) as raised:
+        SmoothedController(update_rate=bad)
+    message = str(raised.value)
+    assert "update_rate" in message
+    assert "(0, 1]" in message
+    assert repr(bad) in message

@@ -48,7 +48,7 @@ Use `KFoldAccuracyEvaluator` with `GlobalSurrogateManager` when a threshold deci
 `LocalSurrogateManager` always holds out one row at a time and reads only the metrics of its evaluator.
 :::
 
-`HeldOutAccuracyEvaluator` is used for comparison against recent true evaluation points {cite}`hanawa2025switching`.
+`HeldOutAccuracyEvaluator` is used for comparison against recent true evaluation points {cite}`hanawa2025switching`. `KFoldAccuracyEvaluator` requires an integer `n_splits` of at least 2.
 
 `SurrogateAccuracy` (`metrics: dict[str, float]`, `n_samples: int`) is a simple container holding the evaluation result, with `get(name, default=nan)` to retrieve a value by metric name.
 A metric that cannot be computed is `nan`. K-fold averages over the folds where the metric is defined: a fold with one row, or with equal true or predicted values, has no rank correlation. With two rows in a fold the rank correlation is only `1` or `-1`, so choose `n_splits` to leave several rows in each.
@@ -58,7 +58,7 @@ With fewer than two training rows, `metrics` is empty. Every fold also needs two
 ## Switching with controllers
 
 `ThresholdController(position, levels, metric="spearman", source="strategy.surrogate_manager")` replaces the component at `position` when the metric crosses ascending `(lower_bound, component)` levels. The highest bound that does not exceed the metric wins; a missing or non-finite metric selects the first level as the fallback.
-`SmoothedController` smooths the metric and writes an integer parameter such as `gen_ctrl`; while the metric is missing or `nan` it keeps the smoothed value.
+`SmoothedController` smooths the metric and writes an integer parameter such as `gen_ctrl`; while the metric is missing or `nan` it keeps the smoothed value. Its `gm_max`/`gm_min` are non-negative integers with `gm_min <= gm_max`, `update_rate` is finite in `(0, 1]`, and `initial_error` is finite in `[0, 1]`; invalid values, including NaN, raise `ValidationError`.
 With `gen_ctrl=0` the strategy keeps fitting the surrogate while the manager has an `accuracy_evaluator`, so the controller can raise the value again. A metric name that the report does not contain raises `ValidationError` with the available names.
 Register a controller with `runtime.add_controller(controller)`; it decides once per committed step and returns `ReplaceComponent` or `SetParameter` commands.
 

@@ -148,6 +148,7 @@ from saealib.execution._ledger import (
     _EvaluationLedger,
     _HandleWalk,
     _PlanTicket,
+    _ProblemCount,
     _Request,
     _RequestState,
     _source_chain_budget,
@@ -1108,6 +1109,7 @@ class _Runtime:
         self._infinite_best_side_warned = False
         self._outside_rows = {"initial": 0, "late": 0}
         self._outside_warned: set[str] = set()
+        self._idle: tuple[int | None, int, bool] = (None, 0, False)
         self.callbacks = CallbackManager() if callbacks is None else callbacks
         self._started = False
         self.failed_trial_results = failed_trial_results
@@ -1181,6 +1183,7 @@ class _Runtime:
         self._own_components: dict[int, Callable[[], Any]] = {}
         streams = _RandomStreams(seed)
         self._problem_counts: Any = weakref.WeakKeyDictionary()
+        self._total_count = _ProblemCount()
         ledger = _EvaluationLedger(
             evaluator,
             problem,
@@ -1192,6 +1195,7 @@ class _Runtime:
             retry_limit=limits.retry_limit,
             on_failure=limits.on_failure,
             counts=self._problem_counts,
+            total_count=self._total_count,
         )
         self._tables = _OptimizationTables(
             run=self,
@@ -1926,6 +1930,26 @@ class _Runtime:
                     stacklevel=3,
                 )
 
+    def _warn_without_evaluations(self) -> None:
+        """Warn once per run after 100 committed steps with no new evaluation."""
+        last, steps, warned = self._idle
+        if warned:
+            return
+        charged = self._total_count.value
+        steps = steps + 1 if charged == last and not self.ledger.outstanding() else 0
+        if steps >= 100:
+            self._idle = (charged, steps, True)
+            strategy = getattr(self.optimization.root, "strategy", None)
+            label = "" if strategy is None else f"{type(strategy).__name__}: "
+            warnings.warn(
+                f"{label}{steps} consecutive steps evaluated nothing and the run "
+                "may not end; bound it with max_steps(...) or max_gen(...)",
+                RuntimeWarning,
+                stacklevel=3,
+            )
+            return
+        self._idle = (charged, steps, False)
+
     def _enter_fatal(self, cause: BaseException) -> NoReturn:
         """Record the fatal state and raise it."""
         error = self._record_fatal(cause)
@@ -2443,7 +2467,7 @@ class _Optimization:
         self._generation_started.add(step)
 
     def _refuse_unstarted_empty_proposal(self, trial: _Trial) -> None:
-        """Refuse an empty proposal before any evaluation with an empty archive."""
+        """Refuse an empty proposal with an empty archive or population."""
         if not self._owns_run:
             return
         if any(
@@ -2451,7 +2475,7 @@ class _Optimization:
             for record in self.tables.ledger._problem_records.values()
         ):
             return
-        if len(trial.archive) != 0:
+        if len(trial.archive) != 0 and len(trial.population) != 0:
             return
         strategy = getattr(self.root, "strategy", None)
         name = (
@@ -2460,9 +2484,9 @@ class _Optimization:
             else type(self.root).__name__
         )
         raise ConfigurationError(
-            f"{name}: the population is empty and no candidates were proposed, "
-            "and nothing has been evaluated; use an initializer, or a strategy "
-            "that proposes candidates from an empty population"
+            f"{name}: the archive or the population is empty and no candidates "
+            "were proposed, and nothing has been evaluated; use an initializer, "
+            "or a strategy that proposes candidates from an empty population"
         )
 
     def _open_trial(self) -> StepStatus | None:
@@ -4409,6 +4433,8 @@ class _Optimization:
                 self._committed_events(publication, children)
             )
         self._run._warn_outside_rows()
+        if publication.advances:
+            self._run._warn_without_evaluations()
 
     def _show_publication(self, publication: _Publication) -> None:
         """Show a published state and register the undo of that visible swap."""

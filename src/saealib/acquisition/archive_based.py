@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.spatial.distance import cdist
 
+from saealib._argument_checks import _positive_int
 from saealib.acquisition.base import _UNSET, AcquisitionFunction, AcquisitionResult
 
 if TYPE_CHECKING:
@@ -38,7 +39,7 @@ class NoveltyAcquisition(AcquisitionFunction):
     direction_sensitive: bool = False
 
     def __init__(self, k: int = 1):
-        self.k = k
+        self.k = _positive_int("k", k)
 
     def evaluate(
         self,

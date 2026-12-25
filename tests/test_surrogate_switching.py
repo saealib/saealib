@@ -282,3 +282,38 @@ def test_the_concrete_switchers_name_their_controller_replacement(
 ) -> None:
     with pytest.warns(DeprecationWarning, match=replacement):
         constructor()
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"update_rate": float("nan")},
+        {"update_rate": float("inf")},
+        {"update_rate": True},
+        {"gm_max": float("nan")},
+        {"gm_min": float("nan")},
+        {"gm_min": -1},
+        {"gm_max": 1.5},
+        {"gm_min": 3, "gm_max": 2},
+        {"initial_error": float("nan")},
+        {"initial_error": -0.1},
+        {"initial_error": 1.1},
+    ],
+)
+def test_gen_ctrl_switcher_refuses_invalid_thresholds(options) -> None:
+    from saealib.exceptions import ValidationError
+
+    with pytest.raises(ValidationError):
+        GenCtrlSwitcher(**options)
+
+
+def test_gen_ctrl_switcher_update_rate_message_names_its_range() -> None:
+    from saealib.exceptions import ValidationError
+
+    for bad in (0.0, -0.1, 1.1, float("nan"), float("inf"), True):
+        with pytest.raises(ValidationError) as raised:
+            GenCtrlSwitcher(update_rate=bad)
+        message = str(raised.value)
+        assert "update_rate" in message
+        assert "(0, 1]" in message
+        assert repr(bad) in message

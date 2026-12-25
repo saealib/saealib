@@ -48,7 +48,7 @@ page_type: concept
 `LocalSurrogateManager`は常に1行ずつ抜いて計算し、評価器からは指標だけを読みます。
 :::
 
-`HeldOutAccuracyEvaluator`は、直近の真の評価点との比較用途{cite}`hanawa2025switching`で使います。
+`HeldOutAccuracyEvaluator`は、直近の真の評価点との比較用途{cite}`hanawa2025switching`で使います。`KFoldAccuracyEvaluator`は2以上の整数の`n_splits`を要求します。
 
 `SurrogateAccuracy`（`metrics: dict[str, float]`, `n_samples: int`）は、評価結果を保持する単純なコンテナで、`get(name, default=nan)`で指標名から値を取り出します。
 計算できない指標は`nan`です。k分割では、指標を計算できるfoldだけで平均します。1行だけのfoldや、真値または予測値がすべて等しいfoldでは、順位相関を計算できません。2行のfoldの順位相関は`1`か`-1`にしかならないため、各foldに数行以上残るように`n_splits`を選びます。
@@ -58,7 +58,7 @@ page_type: concept
 ## コントローラーによる切り替え
 
 `ThresholdController(position, levels, metric="spearman", source="strategy.surrogate_manager")`は、指標が昇順の`(lower_bound, component)`レベルを超えたときに`position`のコンポーネントを置き換えます。指標以下で最大の下限が勝ち、指標がないか非有限なら最初のレベルをフォールバックとして選びます。
-`SmoothedController`は指標を平滑化し、`gen_ctrl`のような整数パラメータへ書き込みます。指標がないか`nan`の間は、平滑化した値を保ちます。
+`SmoothedController`は指標を平滑化し、`gen_ctrl`のような整数パラメータへ書き込みます。指標がないか`nan`の間は、平滑化した値を保ちます。`gm_max`/`gm_min`は`gm_min <= gm_max`の非負整数、`update_rate`は`(0, 1]`の有限値、`initial_error`は`[0, 1]`の有限値で、NaNを含む無効な値は`ValidationError`になります。
 `gen_ctrl=0`の間も、マネージャーに`accuracy_evaluator`があれば戦略はサロゲートの学習を続けるため、コントローラーは値を再び上げられます。報告に含まれない指標名を指定すると、使える名前を示す`ValidationError`が発生します。
 コントローラーは`runtime.add_controller(controller)`で登録し、コミット済みステップごとに1回判断して`ReplaceComponent`または`SetParameter`コマンドを返します。
 

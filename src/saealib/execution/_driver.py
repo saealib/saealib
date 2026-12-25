@@ -561,6 +561,7 @@ def _take_from_component(component: Any, result: Any) -> None:
             trial.archive,
             trial.pareto_archive,
             run=run,
+            direction=owner.problem.direction,
         )
         owner._note_work()
 
@@ -1098,6 +1099,9 @@ class _Runtime:
         self.evaluator = evaluator
         self._skipped_failure_warned = False
         self._dropped_generation_warned = False
+        self._reevaluated_point_warned = False
+        self._infinite_training_rows_warned = False
+        self._infinite_best_side_warned = False
         self._outside_rows = {"initial": 0, "late": 0}
         self._outside_warned: set[str] = set()
         self.callbacks = CallbackManager() if callbacks is None else callbacks
@@ -3725,6 +3729,7 @@ class _Optimization:
             trial.archive,
             trial.pareto_archive,
             run=self._run,
+            direction=self.problem.direction,
         )
         return {int(value) for value in ids}
 
@@ -3990,6 +3995,7 @@ class _Optimization:
             trial.pareto_archive,
             columns=None,
             run=self._run,
+            direction=self.problem.direction,
         )
         for candidate_id, archived_id in zip(ledger_ids, archived, strict=True):
             trial.orphan_mapping[(request_id, int(candidate_id))] = int(archived_id)
@@ -5603,6 +5609,7 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
                 trial.population if request.target == _POPULATION_TARGET else None
             ),
             run=optimization._run,
+            direction=optimization.problem.direction,
         )
         optimization._run._check_close()
         optimization._run._check_fatal()

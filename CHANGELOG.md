@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Finite bounds for bundled initializers** (breaking): a bundled vector initializer, or `GenomeInitializer` whose space `sample()` draws between the bounds, raises `ValidationError` before the first evaluation when a variable has no finite bound, naming the variables and suggesting finite bounds or a custom initializer that does not sample them. A custom initializer that does not sample between the bounds keeps working, and `Problem` documentation states the finite-bound requirement.
 - **`Population.extend` with genome mappings** (breaking): a mapping providing only `genome` or `genomes` now works for every genome batch type, with the row count taken from the genomes and a `ValidationError` when another column has a different length.
 - **`PredictedFeedback.evaluated_mask`**: rows returned by `PredictedFeedback` now have `evaluated_mask` false like `MixedFeedback` and the documentation; when predictions are finite, populations and archives of GA and PSO runs in the bundled strategies are unchanged.
+- **Infinite objective values are evaluated values**: a true evaluation returning `+inf` or `-inf` reaches feedback with `evaluated_mask` true, and stays in the archive, evaluation count, and `result()`; only NaN makes a true value unusable, while infinite predictions stay unusable. Numeric training sets (`ArchiveObjectiveSet`, `KNNObjectiveSet`, `ConstraintObjectiveSet`, `KNNConstraintObjectiveSet`) leave out rows with an infinite objective or constraint target before selecting rows, and managers apply the same filter to custom training sets by declared `target_kind` (`"objective"` and `"constraint"` filter; `"score"` keeps rows). Training sets of labels or pairs keep infinite rows. Built-in acquisitions that derive archive references from objectives use finite rows only and raise `ValidationError` saying all objective values are infinite when none remain. Runs warn once for rows left out of learning, with the count and advice to raise an exception or return NaN with `on_failure="skip"`, and once for an infinity on the best side of an objective (whether or not a surrogate is used), which ranks best and becomes the answer.
 
 ### Removed
 
@@ -143,6 +144,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`SklearnClassificationSurrogate`** accepts training labels that are all equal and returns that label, and returns the expected label when there are more than two levels.
 - **`LocalSurrogateManager`** passes rows of shape `(1, n_features)` to `Surrogate.predict()`, and a held-out row whose prediction cannot be read is left out together with its true value.
 - **Controllers that yield commands** have their generator closed when a command is refused with `on_rejection="stop"`.
+- **Crowding distance with infinite objectives**: an infinite objective range is skipped instead of producing NaN for interior rows of an NSGA-II front.
 
 ## [0.1.0] - 2026-09-03
 

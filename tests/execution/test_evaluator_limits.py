@@ -2564,7 +2564,11 @@ def test_infinite_objective_and_constraint_rows_stay_valid(
         seed=23,
     )
     try:
-        assert _settle(runtime) is StepStatus.ADVANCED
+        if channel == "objective" and value < 0:
+            with pytest.warns(RuntimeWarning, match="infinite on its best side"):
+                assert _settle(runtime) is StepStatus.ADVANCED
+        else:
+            assert _settle(runtime) is StepStatus.ADVANCED
         assert runtime.ledger.charged == 3
         observation = runtime.optimization.observation
         assert len(observation.archive) == 3

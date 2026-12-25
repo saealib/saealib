@@ -50,8 +50,9 @@ build(
 ## 真値、予測値、混合、空のフィードバック
 
 `TrueOnlyFeedback`は真の評価で完了した行だけを返します。
+`+inf`または`-inf`を返す真の評価も値として扱われます。`TrueOnlyFeedback`と`MixedFeedback`はその行を`evaluated_mask`がtrue、出所が真の値として保持し、真の値を利用できなくするのはNaNだけです。
 `PredictedFeedback`は候補全体に目的の予測チャンネルを返し、各行の`evaluated_mask`はfalseです。予測に`"objective"`チャンネルが必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
-`MixedFeedback`は真の評価を優先し、残りの行を目的予測で補います。
+`MixedFeedback`は真の評価を優先し、残りの行を目的予測で補います。無限大の予測は利用できない値のままなので`MixedFeedback`は使いません。`PredictedFeedback`は予測値をそのまま返します。
 サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に`"objective"`チャンネルはありません。このとき`IndividualBasedStrategy`は、値を持つ行だけを`Algorithm.tell()`へ渡し、評価した行がなければ呼び出しません。
 `PSO`には、どの戦略とビルダーでも、すべての粒子の行を渡します。ビルダーが値を返さなかった粒子の行は、`f`と`g`がNaN、`cv`が無限大です（[Algorithm](../search_algorithms/algorithm.md)を参照）。
 このようなサロゲートでは、`PymooAlgorithm`と`DeapGenerateUpdateAlgorithm`は、`allow_partial_tell=True`でない限り全候補の評価を必要とするため、評価しない候補が残る計画は拒否されます。DEAPの`cma.Strategy`と`cma.StrategyOnePlusLambda`は候補数が固定されています。組み込みの評価plannerとサロゲートマネージャを使う場合、`create_runtime()`が評価の前に構成を拒否し、実行中の変更は適用時に拒否します。それ以外では、候補が決まった時点で`ConfigurationError`を送出します。このとき初期点の評価は済んでいますが、その世代の候補はまだ評価していません。

@@ -106,6 +106,22 @@ def _in_bounds_objectives(archive: Any) -> Any:
     return archive.f[inside]
 
 
+def _finite_in_bounds_objectives(archive: Any) -> Any:
+    """Return the in-bounds objective rows whose every value is finite."""
+    rows = _in_bounds_objectives(archive)
+    if len(rows) == 0:
+        return rows
+    finite = np.isfinite(rows).all(axis=1)
+    if finite.all():
+        return rows
+    if not finite.any():
+        raise ValidationError(
+            "the archive holds no row with finite objective values, so it has "
+            "no best value; all objective values are infinite or NaN"
+        )
+    return rows[finite]
+
+
 def _same_column_spec(left: PopulationAttribute, right: PopulationAttribute) -> bool:
     """Return whether two column definitions produce equal storage."""
     if np.dtype(left.dtype) != np.dtype(right.dtype):

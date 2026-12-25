@@ -15,6 +15,7 @@ Tests cover:
   archive-based acquisitions
 """
 
+import warnings
 from typing import ClassVar
 
 import numpy as np
@@ -65,6 +66,7 @@ from saealib.surrogate.training_set import (
     KNNObjectiveSet,
     PairwiseComparisonSet,
     TrainingData,
+    TrainingSet,
 )
 
 # ---------------------------------------------------------------------------
@@ -1579,3 +1581,59 @@ def test_local_accuracy_during_predict_holds_out_a_training_row(training_set, ro
     with _standalone(manager, _manager_problem(), seed=0):
         manager.predict(np.array([[2.1, 0.0]]), archive, refit=True)
     np.testing.assert_array_equal(held[1], [[row, 0.0]])
+
+
+class _CaptureTargets(Surrogate):
+    def fit(self, train_x, train_y):
+        self.captured_x = np.array(train_x, copy=True)
+        self.captured_y = np.array(train_y, copy=True)
+
+    def predict(self, test_x):
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
+
+
+class _UserRowsSet(TrainingSet):
+    target_kind = "objective"
+
+    def _build(self, archive, population, candidate_x, comparator, feature_encoder):
+        del population, candidate_x, comparator, feature_encoder
+        return TrainingData(archive.x.copy(), archive.f.copy())
+
+
+class _UserLabelSet(_UserRowsSet):
+    target_kind = "score"
+
+
+def test_manager_filters_infinite_targets_from_user_sets_by_declared_kind() -> None:
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]])
+    archive = archive_from_rows(x, f=np.array([[1.0], [np.inf], [3.0]]))
+    objective_manager = GlobalSurrogateManager(_CaptureTargets(), _UserRowsSet())
+    with (
+        pytest.warns(
+            RuntimeWarning, match="1 rows were left out of surrogate learning"
+        ),
+        _standalone(objective_manager, _manager_problem(), seed=0),
+    ):
+        objective_manager.fit(archive)
+    assert objective_manager.surrogate.captured_x[:, 0].tolist() == [0.0, 2.0]
+    assert objective_manager.surrogate.captured_y[:, 0].tolist() == [1.0, 3.0]
+
+    label_manager = GlobalSurrogateManager(_CaptureTargets(), _UserLabelSet())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with _standalone(label_manager, _manager_problem(), seed=0):
+            label_manager.fit(archive)
+    assert label_manager.surrogate.captured_y[:, 0].tolist() == [1.0, np.inf, 3.0]
+
+
+def test_manager_with_only_infinite_objectives_refuses_all_infinite_message() -> None:
+    archive = archive_from_rows(
+        np.array([[0.0, 0.0], [1.0, 0.0]]),
+        f=np.array([[np.inf], [-np.inf]]),
+    )
+    manager = GlobalSurrogateManager(_CaptureTargets(), ArchiveObjectiveSet())
+    with (
+        _standalone(manager, _manager_problem(), seed=0),
+        pytest.raises(ValidationError, match="all objective values are infinite"),
+    ):
+        manager.fit(archive)

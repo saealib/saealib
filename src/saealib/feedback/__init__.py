@@ -455,7 +455,10 @@ def _materialize_legacy_mixed(
     )
     f, selected_source, evaluated = fallback_policy.initialize(n, n_obj)
     selected_values = values[selected]
-    usable = np.isfinite(selected_values)
+    selected_is_true = sources[selected] == 0
+    usable = ~np.isnan(selected_values) & (
+        selected_is_true | np.isfinite(selected_values)
+    )
     selected_positions = candidate_positions[selected]
     selected_indices = quantity_indices[selected]
     f[selected_positions[usable], selected_indices[usable]] = selected_values[usable]
@@ -615,8 +618,12 @@ def _materialize_feedback(
         selected_index = np.asarray(all_index[selected], dtype=np.intp)
         selected_value = all_values[selected]
         selected_ok = all_status[selected] == OK
-        selected_finite = np.isfinite(selected_value)
-        usable = selected_ok & selected_finite
+        selected_is_true = all_source[selected] == TRUE
+        usable = (
+            selected_ok
+            & ~np.isnan(selected_value)
+            & (selected_is_true | np.isfinite(selected_value))
+        )
         objective = usable & (selected_kind == OBJECTIVE)
         if np.any(selected_index[objective] >= n_obj):
             raise ValidationError("feedback objective index exceeds n_obj")
@@ -938,7 +945,7 @@ class MixedFeedback(FeedbackBuilder):
                 result.g,
                 result.cv,
                 result.evaluated_mask,
-                np.where(np.isfinite(result.f).any(axis=1), result.source, 1),
+                np.where(~np.isnan(result.f).all(axis=1), result.source, 1),
             )
         return result
 

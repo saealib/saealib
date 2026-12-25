@@ -47,6 +47,7 @@ from saealib.component.roles import (
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._active import _current_optimization
 from saealib.execution._archive_rows import (
     _STANDARD_COLUMNS,
     add_owner_rows,
@@ -822,6 +823,7 @@ class Optimizer(Component):
             archive,
             pareto_archive,
             columns=(),
+            direction=self.problem.direction,
         )
         if not unstored.any():
             self._require_row_in_bounds(archive)
@@ -1236,6 +1238,36 @@ def _warn_reevaluated_point(
     )
 
 
+def _warn_infinite_best_side(
+    run: Any, owner: Any, rows: np.ndarray, direction: Any
+) -> None:
+    """Warn once per run that a true objective is infinite on its best side."""
+    if (
+        run is None
+        or direction is None
+        or getattr(run, "_infinite_best_side_warned", False)
+    ):
+        return
+    if "f" not in getattr(owner, "schema", {}) or not len(rows):
+        return
+    values = np.asarray(owner.get_array("f"), dtype=float)[rows]
+    signs = np.asarray(direction, dtype=float)
+    if values.ndim != 2 or values.shape[1] != len(signs):
+        return
+    with np.errstate(invalid="ignore"):
+        best_side = np.isposinf(values * signs)
+    if not best_side.any():
+        return
+    run._infinite_best_side_warned = True
+    warnings.warn(
+        "an objective value is infinite on its best side (-inf for a minimized "
+        "objective, +inf for a maximized one); it ranks best and becomes the "
+        "answer, and probably comes from an error in the objective function",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
 def _intake(
     owner: Population,
     rows: Any,
@@ -1245,6 +1277,7 @@ def _intake(
     population: Population | None = None,
     columns: Iterable[str] | None = (),
     run: Any = None,
+    direction: Any = None,
 ) -> None:
     """Record evaluated rows of ``owner`` in an optimization node's collections.
 
@@ -1270,6 +1303,9 @@ def _intake(
         evaluation the archive drops because it already holds that point with
         different objective or constraint values emits one ``RuntimeWarning``
         per run.
+    direction : array-like or None, optional
+        Per-objective optimization directions.  When given, a true objective
+        value infinite on its best side emits one ``RuntimeWarning`` per run.
 
     Notes
     -----
@@ -1293,6 +1329,10 @@ def _intake(
         columns=columns,
         on_kept_existing=kept_existing if run is not None else None,
     )
+    warning_run = run
+    if warning_run is None:
+        warning_run = getattr(_current_optimization(), "_run", None)
+    _warn_infinite_best_side(warning_run, owner, chosen, direction)
     if population is not None:
         population._extend_internal(owner.extract(chosen), preserve_ids=True)
 

@@ -3645,3 +3645,11 @@ class TestComparatorCacheCriterionKeys:
         pop = _make_pop(f)
         assert list(comparator.sort_population(pop)) == [0, 1, 2]
         assert comparator.compare_population(pop, 0, 2) == -1
+
+
+def test_crowding_distance_with_an_infinite_objective_has_no_nan() -> None:
+    front = np.array([[0.0], [1.0], [np.inf]])
+    distance = crowding_distance(front)
+    assert not np.isnan(distance).any()
+    assert np.isinf(distance[0]) and np.isinf(distance[2])
+    assert distance[1] == 0.0

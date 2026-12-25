@@ -52,6 +52,7 @@ Use `CompositeAcquisition` to evaluate one acquisition per channel and combine t
 `PairwiseSurrogateManager(surrogate, training_set=None, n_ref=10)` uses `PairwiseComparisonSet()` when `training_set` is omitted.
 
 See [TrainingSet](training_set.md) and [Surrogate accuracy evaluation and dynamic switching](surrogate_switching.md), respectively, for details on each manager's `training_set`/`accuracy_evaluator` arguments.
+Before fitting, a manager leaves rows with infinite objective or constraint targets out of data whose training set declares `target_kind` `"objective"` or `"constraint"`, and warns once per run with the count and the advice to raise an exception or return NaN with `on_failure="skip"` for a failed evaluation.
 
 ### Archive-based acquisitions
 

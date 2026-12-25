@@ -16,6 +16,7 @@ from saealib.acquisition import (
     ParEGOAcquisition,
     SMSEGOAcquisition,
 )
+from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
 
 # ---------------------------------------------------------------------------
@@ -398,3 +399,33 @@ class TestEHVIDirectionSensitivity:
         s_better = score_in_direction(af, pred_better, [1.0, 1.0], arc)
         s_worse = score_in_direction(af, pred_worse, [1.0, 1.0], arc)
         assert s_better[0] > s_worse[0]
+
+
+def test_moo_acquisition_references_ignore_infinite_archive_rows() -> None:
+    with_infinities = _archive(
+        [1.0, 2.0], [np.inf, 0.0], [0.0, np.inf], [3.0, 4.0], [2.0, 1.0]
+    )
+    finite_only = _archive([1.0, 2.0], [3.0, 4.0], [2.0, 1.0])
+    for factory in (
+        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
+        lambda: EHVIAcquisition(n_samples=4, rng=np.random.default_rng(0)),
+        lambda: SMSEGOAcquisition(),
+    ):
+        reference_infinite = factory().compute_reference(with_infinities)
+        reference_finite = factory().compute_reference(finite_only)
+        for left, right in zip(reference_infinite, reference_finite, strict=True):
+            np.testing.assert_allclose(left, right)
+
+
+@pytest.mark.parametrize(
+    "factory",
+    (
+        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
+        lambda: EHVIAcquisition(n_samples=4, rng=np.random.default_rng(0)),
+        lambda: SMSEGOAcquisition(),
+    ),
+)
+def test_moo_acquisition_refuses_archive_with_only_infinite_objectives(factory) -> None:
+    archive = _archive([np.inf, np.inf], [-np.inf, np.inf])
+    with pytest.raises(ValidationError, match="all objective values are infinite"):
+        factory().compute_reference(archive)

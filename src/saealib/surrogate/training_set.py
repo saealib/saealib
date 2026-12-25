@@ -31,6 +31,7 @@ Literature patterns covered by this module:
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -174,6 +175,63 @@ def _rows_for_indices(
     )
 
 
+def _finite_target_mask(values: Any) -> np.ndarray:
+    """Return the rows whose target values are all finite."""
+    array = np.asarray(values, dtype=float)
+    if array.ndim <= 1:
+        return np.isfinite(array)
+    return np.asarray(
+        np.isfinite(array).all(axis=tuple(range(1, array.ndim))), dtype=bool
+    )
+
+
+def _warn_excluded_training_rows(count: int) -> None:
+    """Warn once per run that infinite targets were left out of learning."""
+    from saealib.execution._active import _current_optimization
+
+    optimization = _current_optimization()
+    run = getattr(optimization, "_run", None)
+    if run is not None:
+        if getattr(run, "_infinite_training_rows_warned", False):
+            return
+        run._infinite_training_rows_warned = True
+    warnings.warn(
+        f"{count} rows were left out of surrogate learning because their "
+        "objective or constraint target is infinite; if an evaluation failed, "
+        'raise an exception, or return NaN and use on_failure="skip" to skip '
+        "the row",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
+def _exclude_nonfinite_target(collection: Any, target: str) -> Any:
+    """Return collection rows whose target values are all finite."""
+    values = collection.get_array(target)
+    mask = _finite_target_mask(values)
+    if mask.all():
+        return collection
+    dropped = len(mask) - int(np.count_nonzero(mask))
+    if mask.any():
+        _warn_excluded_training_rows(dropped)
+    return collection.extract(np.flatnonzero(mask))
+
+
+def _finite_training_data(data: TrainingData) -> TrainingData:
+    """Leave out training rows whose objective or constraint target is not finite."""
+    values = np.asarray(data.train_y, dtype=float)
+    mask = _finite_target_mask(values)
+    if mask.all():
+        return data
+    dropped = len(mask) - int(np.count_nonzero(mask))
+    if mask.any():
+        _warn_excluded_training_rows(dropped)
+    return TrainingData(
+        train_x=np.asarray(data.train_x)[mask],
+        train_y=np.asarray(data.train_y)[mask],
+    )
+
+
 def _knn_data(
     collection: Archive,
     target: str,
@@ -183,12 +241,15 @@ def _knn_data(
     space: Any,
     feature_encoder: Any,
     owner: str,
+    exclude_nonfinite: bool = True,
 ) -> TrainingData:
     """Return k nearest-neighbour rows in raw or encoded feature space."""
     if candidate_x is None:
         raise ValidationError(f"{owner} requires candidate_x.")
     if target == "g":
         _constraint_values(collection, owner)
+    if exclude_nonfinite:
+        collection = _exclude_nonfinite_target(collection, target)
     effective = _effective_feature_encoder(space, feature_encoder)
     if _dense_feature_path(space, effective):
         idx = np.empty(0, dtype=np.intp)
@@ -217,6 +278,23 @@ def _require_archive_rows(archive: Any, owner: str) -> None:
             "enter its archive; hand rows to the copy's receive() instead, or let the "
             "template's initializer evaluate them."
         )
+
+
+def _require_finite_training_rows(archive: Any, owner: str, kind: str) -> None:
+    """Refuse a non-empty archive whose training target has no finite row."""
+    _require_archive_rows(archive, owner)
+    target = "f" if kind == _OBJECTIVE_TARGET else "g"
+    values = np.asarray(archive.get_array(target), dtype=float)
+    noun = "objective" if kind == _OBJECTIVE_TARGET else "constraint"
+    if len(values) and np.isinf(values).all():
+        raise ValidationError(
+            f"{owner} has nothing to train on: all {noun} values are infinite "
+            "or NaN; a true evaluation keeps an infinite value, but surrogates "
+            "learn only from finite targets."
+        )
+    raise ValidationError(
+        f"{owner} has nothing to train on: no row has finite {noun} values."
+    )
 
 
 def _valued_rows(population: Any) -> Any | None:
@@ -507,6 +585,8 @@ class ArchiveObjectiveSet(TrainingSet):
     target_kind = _OBJECTIVE_TARGET
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
+        if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
+            archive = _exclude_nonfinite_target(archive, "f")
         train_x = _collection_features(archive, self.problem.space, feature_encoder)
         return TrainingData(train_x=train_x, train_y=archive.f)
 
@@ -529,6 +609,8 @@ class KNNObjectiveSet(TrainingSet):
             space=self.problem.space,
             feature_encoder=feature_encoder,
             owner="KNNObjectiveSet",
+            exclude_nonfinite=_target_kind_of(self)
+            in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET),
         )
 
 
@@ -538,11 +620,12 @@ class ConstraintObjectiveSet(TrainingSet):
     target_kind = _CONSTRAINT_TARGET
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
+        g = _constraint_values(archive, "ConstraintObjectiveSet")
+        if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
+            archive = _exclude_nonfinite_target(archive, "g")
+            g = archive.g
         train_x = _collection_features(archive, self.problem.space, feature_encoder)
-        return TrainingData(
-            train_x=train_x,
-            train_y=_constraint_values(archive, "ConstraintObjectiveSet"),
-        )
+        return TrainingData(train_x=train_x, train_y=g)
 
 
 class KNNConstraintObjectiveSet(TrainingSet):
@@ -562,6 +645,8 @@ class KNNConstraintObjectiveSet(TrainingSet):
             space=self.problem.space,
             feature_encoder=feature_encoder,
             owner="KNNConstraintObjectiveSet",
+            exclude_nonfinite=_target_kind_of(self)
+            in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET),
         )
 
 

@@ -13,7 +13,7 @@ from saealib.acquisition.base import (
     direction_to_minimize_sign,
 )
 from saealib.component._direction import _refuse_direction
-from saealib.population.population import _in_bounds_objectives
+from saealib.population.population import _finite_in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -125,7 +125,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
         _require_comparable(self)
         n_obj = archive.f.shape[1]
         s = direction_to_minimize_sign(self.direction)
-        f_conv = _in_bounds_objectives(archive) * s
+        f_conv = _finite_in_bounds_objectives(archive) * s
         z_star = f_conv.min(axis=0)
         weights = (rng if rng is not None else self._rng).dirichlet(np.ones(n_obj))
         f_best = float(self._scalarize(f_conv, weights, z_star).min())

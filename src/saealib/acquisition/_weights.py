@@ -8,12 +8,10 @@ import numpy as np
 
 from saealib._weights import _validate_weights
 from saealib.exceptions import ValidationError
-from saealib.surrogate._prediction_meaning import _channel_read
 from saealib.surrogate.prediction import (
-    _OBJECTIVE_TARGET,
     _SCORE_TARGET,
     SurrogatePrediction,
-    _channel_kind,
+    _target_kind_of_prediction,
 )
 
 
@@ -27,9 +25,7 @@ def _weights_for(
     to them.
     """
     weights = _validate_weights(acquisition, acquisition.weights)
-    channel = prediction.channels.get(_channel_read(acquisition))
-    kind = _OBJECTIVE_TARGET if channel is None else _channel_kind(channel)
-    if weights is None or kind == _SCORE_TARGET:
+    if weights is None or _target_kind_of_prediction(prediction) == _SCORE_TARGET:
         return None
     if len(weights) != values.shape[1]:
         raise ValidationError(

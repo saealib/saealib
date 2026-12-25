@@ -2,29 +2,20 @@
 
 from __future__ import annotations
 
-import warnings
 from typing import Any
 
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.branch_templates import Caller, branch_template
-from _support.driven_runtimes import ScriptedOptimizer, scripted_optimizer_root
+from _support.driven_runtimes import ScriptedOptimizer
 from _support.driven_runtimes import polling_runtime as _make_refill
 from _support.polling_evaluators import PollEvaluator
 from _support.problems import sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import RefillingStrategy, ScriptedStrategy
 
-from saealib import (
-    InequalityConstraint,
-    RandomInitializer,
-    SerialEvaluator,
-    max_fe,
-    max_gen,
-    max_steps,
-    stalled,
-)
+from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
 from saealib.callback import InitialEvaluationStartEvent, PostEvaluationRequestEvent
 from saealib.exceptions import ConfigurationError
 from saealib.execution._driver import _Runtime
@@ -893,223 +884,5 @@ def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:
         assert len(islands[1].observation.archive) == 0
         assert islands[0].observation.finish_reason is not None
         assert calls["n"] == runtime.ledger.charged_for(shared) <= 3
-    finally:
-        runtime.close()
-
-
-def test_hundred_steps_without_evaluation_end_with_no_evaluation() -> None:
-    node = ScriptedStrategy(
-        n=2, plan_factory=lambda strategy, offspring: EvaluationPlan()
-    )
-    runtime = _runtime_configured(
-        scripted_optimizer_root(node, max_fe(1000)),
-        sphere_problem_bounded_by_five(),
-        ScriptedEvaluator(),
-        seed=11,
-    )
-    try:
-        with pytest.warns(
-            RuntimeWarning, match=r"ScriptedStrategy.*100.*max_steps.*max_gen"
-        ):
-            for _ in range(100):
-                status = runtime.step()
-            assert status is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "no_evaluation"
-        assert runtime.optimization.observation.finish_reason == "no_evaluation"
-    finally:
-        runtime.close()
-
-
-def test_a_bounded_or_custom_termination_is_not_changed_by_empty_steps() -> None:
-    for termination in (
-        max_steps(105),
-        max_gen(105),
-        max_fe(1000) | (lambda state: False),
-        ~max_fe(0),
-    ):
-        node = ScriptedStrategy(
-            n=2, plan_factory=lambda strategy, offspring: EvaluationPlan()
-        )
-        runtime = _runtime_configured(
-            scripted_optimizer_root(node, termination),
-            sphere_problem_bounded_by_five(),
-            ScriptedEvaluator(),
-            seed=11,
-        )
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", RuntimeWarning)
-                for _ in range(101):
-                    status = runtime.step()
-                    if status is StepStatus.FINISHED:
-                        break
-            assert runtime.optimization.finish_reason != "no_evaluation"
-        finally:
-            runtime.close()
-
-
-def test_a_failed_step_counts_once_toward_no_evaluation() -> None:
-    def empty(strategy, offspring):
-        return EvaluationPlan()
-
-    node = ScriptedStrategy(n=2, plan_factory=empty)
-    error = RuntimeError("retry this step")
-    node.fail_on_call[2] = error
-    runtime = _runtime_configured(
-        scripted_optimizer_root(node, max_fe(1000)),
-        sphere_problem_bounded_by_five(),
-        ScriptedEvaluator(),
-        seed=11,
-    )
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(RuntimeError):
-            runtime.step()
-        with pytest.warns(RuntimeWarning, match="100"):
-            for _ in range(98):
-                assert runtime.step() is StepStatus.ADVANCED
-            assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "no_evaluation"
-    finally:
-        runtime.close()
-
-
-def test_an_empty_first_proposal_keeps_empty_proposal_reason() -> None:
-    class EmptyAfterOne(ScriptedStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
-                return Proposal(candidates=population.empty_like(capacity=0))
-            return super().propose(
-                population,
-                archive,
-                progress=progress,
-                limit=limit,
-                comparator=comparator,
-            )
-
-    node = EmptyAfterOne(n=2)
-    runtime = _runtime_configured(
-        scripted_optimizer_root(node, max_fe(1000)),
-        sphere_problem_bounded_by_five(),
-        ScriptedEvaluator(),
-        seed=11,
-    )
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
-    finally:
-        runtime.close()
-
-
-def _first_plan_then_empty(rows: int = 2):
-    seen = {"calls": 0}
-
-    def plan(strategy, offspring):
-        del strategy
-        seen["calls"] += 1
-        if seen["calls"] == 1:
-            ids = np.asarray(
-                offspring.get_array("id")[: len(offspring)], dtype=np.int64
-            )
-            return EvaluationPlan.of(ids)
-        return EvaluationPlan()
-
-    return ScriptedStrategy(n=rows, plan_factory=plan)
-
-
-def test_stalled_with_a_feasible_row_runs_to_its_own_window() -> None:
-    runtime = _runtime_configured(
-        scripted_optimizer_root(_first_plan_then_empty(), stalled(150)),
-        sphere_problem_bounded_by_five(),
-        ScriptedEvaluator(),
-        seed=11,
-    )
-    try:
-        statuses = []
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", RuntimeWarning)
-            for _ in range(220):
-                statuses.append(runtime.step())
-                if statuses[-1] is StepStatus.FINISHED:
-                    break
-        assert statuses[-1] is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "termination"
-        assert runtime.optimization.observation.step >= 150
-    finally:
-        runtime.close()
-
-
-def test_stalled_without_a_feasible_row_ends_with_no_evaluation() -> None:
-    problem = Problem(
-        func=lambda x: np.array([0.0]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-5.0, -5.0],
-        ub=[5.0, 5.0],
-        constraints=[InequalityConstraint(lambda x: 1.0)],
-    )
-    runtime = _runtime_configured(
-        scripted_optimizer_root(_first_plan_then_empty(), stalled(50)),
-        problem,
-        ScriptedEvaluator(),
-        seed=11,
-    )
-    try:
-        with pytest.warns(RuntimeWarning, match="100"):
-            for _ in range(102):
-                status = runtime.step()
-                if status is StepStatus.FINISHED:
-                    break
-        assert status is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "no_evaluation"
-    finally:
-        runtime.close()
-
-
-def test_and_requiring_an_unreachable_max_fe_ends_with_no_evaluation() -> None:
-    runtime = _runtime_configured(
-        scripted_optimizer_root(
-            ScriptedStrategy(
-                n=2, plan_factory=lambda strategy, offspring: EvaluationPlan()
-            ),
-            max_fe(50) & max_gen(3),
-        ),
-        sphere_problem_bounded_by_five(),
-        ScriptedEvaluator(),
-        seed=11,
-    )
-    try:
-        with pytest.warns(RuntimeWarning, match="100"):
-            for _ in range(102):
-                status = runtime.step()
-                if status is StepStatus.FINISHED:
-                    break
-        assert status is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "no_evaluation"
-    finally:
-        runtime.close()
-
-
-def test_and_with_a_reached_max_fe_stops_at_its_generation_limit() -> None:
-    runtime = _runtime_configured(
-        scripted_optimizer_root(
-            _first_plan_then_empty(rows=5), max_fe(5) & max_gen(200)
-        ),
-        sphere_problem_bounded_by_five(),
-        ScriptedEvaluator(),
-        seed=11,
-    )
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", RuntimeWarning)
-            for _ in range(220):
-                status = runtime.step()
-                if status is StepStatus.FINISHED:
-                    break
-        assert status is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "termination"
-        assert runtime.optimization.observation.gen == 200
     finally:
         runtime.close()

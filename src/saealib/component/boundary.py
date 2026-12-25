@@ -43,7 +43,6 @@ from __future__ import annotations
 import inspect
 import types
 from collections.abc import Callable, Mapping
-from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import wraps
@@ -325,50 +324,13 @@ def _make_wrapper(contract: _Contract) -> Any:
     return wrapper
 
 
-@contextmanager
-def _acquisition_reading(
-    contract: _Contract,
-    component: Any,
-    args: tuple[Any, ...],
-    kwargs: dict[str, Any],
-) -> Any:
-    """Hand the acquisition a channel view of the prediction it reads."""
-    if contract.role != "acquisition" or contract.method != "evaluate":
-        yield args, kwargs
-        return
-    try:
-        bound = contract.signature.bind_partial(component, *args, **kwargs)
-    except TypeError:
-        yield args, kwargs
-        return
-    prediction = bound.arguments.get("prediction")
-    if prediction is None:
-        yield args, kwargs
-        return
-    from saealib.acquisition.base import _reading
-
-    with _reading(component, prediction) as view:
-        if "prediction" in kwargs:
-            yield args, {**kwargs, "prediction": view}
-            return
-        place = contract.places.get("prediction")
-        if place is not None and place < len(args):
-            yield (*args[:place], view, *args[place + 1 :]), kwargs
-            return
-        yield args, {**kwargs, "prediction": view}
-
-
 def _call(
     contract: _Contract, component: Any, args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> Any:
     binding = _binding_of(component)
     if binding is None:
         _warn_unbound(component, contract.role, contract.method)
-        with _acquisition_reading(contract, component, args, kwargs) as (
-            call_args,
-            call_kwargs,
-        ):
-            return contract.function(component, *call_args, **call_kwargs)
+        return contract.function(component, *args, **kwargs)
     return _invoke(contract, binding, component, args, kwargs)
 
 
@@ -551,20 +513,16 @@ def _run_body(
 ) -> Any:
     """Run the role method on the values its transform setting asks for."""
     outer = _ACTIVE_ROLE.get()
-    with _acquisition_reading(contract, component, args, kwargs) as (
-        call_args,
-        call_kwargs,
-    ):
-        call = _Arguments(contract.places, call_args, call_kwargs)
-        with _RoleFrame(component, contract.method, contract.role, call):
-            adapter = _ADAPTERS.get((contract.role, contract.method))
-            if adapter is None or (outer is not None and outer.owns(component)):
-                return contract.function(component, *call.args, **call.kwargs)
+    call = _Arguments(contract.places, args, kwargs)
+    with _RoleFrame(component, contract.method, contract.role, call):
+        adapter = _ADAPTERS.get((contract.role, contract.method))
+        if adapter is None or (outer is not None and outer.owns(component)):
+            return contract.function(component, *args, **kwargs)
 
-            def run() -> Any:
-                return contract.function(component, *call.args, **call.kwargs)
+        def run() -> Any:
+            return contract.function(component, *call.args, **call.kwargs)
 
-            return adapter(run, component, binding, call, outer)
+        return adapter(run, component, binding, call, outer)
 
 
 def _role_nesting(

@@ -686,9 +686,11 @@ def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
         archive = runtime.optimization.published.archive
         pareto = runtime.optimization.published.pareto_archive
         assert len(archive) == 8
-        assert len(pareto) == 1
-        best_index = int(np.argmin(archive.get_array("f")[:, 0]))
-        assert collection_ids(pareto) == [collection_ids(archive)[best_index]]
+        assert len(pareto) == 3
+        offspring = [8, 9, 10]
+        for candidate_id in offspring[:2]:
+            assert candidate_id not in collection_ids(archive)
+            assert candidate_id in collection_ids(pareto)
     finally:
         runtime.close()
     runtime = algorithm_runtime(
@@ -707,7 +709,7 @@ def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         pareto = runtime.optimization.published.pareto_archive
         assert 0 not in collection_ids(pareto)
-        assert set(collection_ids(pareto)) == {5}
+        assert set(collection_ids(pareto)) == {5, 6}
         assert set(range(5)) <= set(
             collection_ids(runtime.optimization.published.archive)
         )

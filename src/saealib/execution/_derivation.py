@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator, Iterable, Mapping, Sequence
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -16,25 +14,6 @@ from saealib.problem.constraint import (
     _FunctionViolationAggregator,
     violation_amounts,
 )
-
-_AGGREGATION_SCOPE: ContextVar[str] = ContextVar(
-    "saealib_aggregation_scope", default="trial"
-)
-
-
-@contextmanager
-def _aggregation_scope(scope: str) -> Generator[None, None, None]:
-    """Tag aggregator calls made inside the block with their reuse scope."""
-    token = _AGGREGATION_SCOPE.set(scope)
-    try:
-        yield
-    finally:
-        _AGGREGATION_SCOPE.reset(token)
-
-
-def _current_aggregation_scope() -> str:
-    """Return the scope tag of the aggregator call now running."""
-    return _AGGREGATION_SCOPE.get()
 
 
 def _readonly(value: Any) -> Any:

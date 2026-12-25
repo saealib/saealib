@@ -108,9 +108,6 @@ class SurrogatePrediction:
     x: np.ndarray | None = None
     label: np.ndarray | None = None
     metadata: dict[str, object] = field(default_factory=dict)
-    _read_channel: str | None = field(
-        default=None, init=False, repr=False, compare=False
-    )
     # Values that are conventionally used should be implemented
     # as attributes rather than metadata.
 
@@ -140,45 +137,20 @@ class SurrogatePrediction:
                 raise ValidationError("prediction label must have shape (n,)")
             self.label = np.array(label, copy=True)
 
-    def _with_read_channel(self, name: str) -> SurrogatePrediction:
-        """Return a shallow view whose value properties read channel ``name``."""
-        if self._read_channel == name:
-            return self
-        view = copy.copy(self)
-        view._read_channel = name
-        return view
-
-    def _resolved_channel(self) -> PredictionChannel:
-        if self._read_channel is not None:
-            return self.channels[self._read_channel]
-        return self.channels["objective"]
-
     @property
     def value(self) -> np.ndarray:
-        """Return the active channel's value; the ``"objective"`` channel by default."""
-        return self._resolved_channel().value
+        """Return the ``"objective"`` channel's value. Raises KeyError if absent."""
+        return self.channels["objective"].value
 
     @property
     def std(self) -> np.ndarray | None:
-        """Return the active channel's std; the ``"objective"`` channel by default."""
-        return self._resolved_channel().std
-
-    @property
-    def covariance(self) -> np.ndarray | None:
-        """Return the active channel's covariance."""
-        return self._resolved_channel().covariance
-
-    @property
-    def samples(self) -> np.ndarray | None:
-        """Return the active channel's samples."""
-        return self._resolved_channel().samples
+        """Return the ``"objective"`` channel's std. Raises KeyError if absent."""
+        return self.channels["objective"].std
 
     @property
     def has_uncertainty(self) -> bool:
-        """Return True if the active channel provides uncertainty."""
-        channel = self.channels.get(
-            self._read_channel if self._read_channel is not None else "objective"
-        )
+        """Return True if the ``"objective"`` channel provides uncertainty."""
+        channel = self.channels.get("objective")
         return channel is not None and channel.std is not None
 
     @property

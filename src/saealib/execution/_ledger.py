@@ -3330,19 +3330,15 @@ class _EvaluationLedger:
         noise = np.full(f.shape, np.nan, dtype=np.float64)
         valid = [False] * count
         if valid_values:
-            from saealib.execution._derivation import (
-                _aggregation_scope,
-                aggregate_violations,
-            )
+            from saealib.execution._derivation import aggregate_violations
 
             g_rows = np.stack([item[1] for item in valid_values])
-            with _aggregation_scope("ledger"):
-                cv[0 : len(valid_values)] = aggregate_violations(
-                    request.aggregate,
-                    problem.constraints,
-                    g_rows,
-                    _request_x_rows(request, valid_ids),
-                )
+            cv[0 : len(valid_values)] = aggregate_violations(
+                request.aggregate,
+                problem.constraints,
+                g_rows,
+                _request_x_rows(request, valid_ids),
+            )
         for row, (f_row, g_row, cost_row, noise_row) in enumerate(valid_values):
             f[row] = f_row
             g[row] = g_row

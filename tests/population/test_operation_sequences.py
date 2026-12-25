@@ -209,13 +209,6 @@ class _CollectionMachine(RuleBasedStateMachine):
             assert self.collection.add(id=new_id, **values) == -1
             self._finish(False, False)
             return
-        if self._kind == "pareto" and any(
-            np.array_equal(r["x"], values["x"]) and np.array_equal(r["f"], values["f"])
-            for r in self.rows
-        ):
-            assert self.collection.add(id=new_id, **values) == -1
-            self._finish(False, False)
-            return
         candidate = {**values, "id": new_id}
         if any(self._dominates(r, candidate, True) for r in self.rows):
             assert self.collection.add(**candidate) == -1
@@ -257,29 +250,13 @@ class _CollectionMachine(RuleBasedStateMachine):
             self._refused(lambda: self.collection.extend(source), ValidationError)
             return
         self.collection.extend(source)
-        appended = count
         if self._kind == "pareto" and np.isnan(values["f"]).any():
-            appended = 0
-        elif self._kind == "pareto":
-            appended = 0
-            for _ in range(count):
-                candidate = {n: np.array(v, copy=True) for n, v in values.items()} | {
-                    "id": -1
-                }
-                if any(
-                    np.array_equal(r["x"], candidate["x"])
-                    and np.array_equal(r["f"], candidate["f"])
-                    for r in self.rows
-                ):
-                    continue
-                self._append(candidate)
-                appended += 1
-        else:
-            for _ in range(count):
-                self._append(
-                    {n: np.array(v, copy=True) for n, v in values.items()} | {"id": -1}
-                )
-        self._finish(appended > 0, appended > 0)
+            count = 0
+        for _ in range(count):
+            self._append(
+                {n: np.array(v, copy=True) for n, v in values.items()} | {"id": -1}
+            )
+        self._finish(count > 0, count > 0)
 
     @rule(row=_ROW, indices=st.lists(st.integers(0, 7), max_size=2))
     def update_rows_rule(self, row, indices):

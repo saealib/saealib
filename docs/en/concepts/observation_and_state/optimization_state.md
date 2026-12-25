@@ -52,7 +52,6 @@ The runtime creates a new observation at each publication boundary. Use `runtime
 | `"termination"` | The termination condition held |
 | `"hard_max_fe"` | The evaluation limit `Problem.hard_max_fe` left no evaluation for the next step |
 | `"empty_proposal"` | The strategy proposed nothing and no inner optimization advanced |
-| `"no_evaluation"` | 100 consecutive steps issued no evaluation while none was outstanding and the termination can no longer become true without a new evaluation; one `RuntimeWarning` names the strategy and suggests `max_steps` or `max_gen` |
 | `"children_finished"` | An optimization without a strategy of its own has no unfinished inner optimization left |
 | `"enclosing_finished"` | The optimization around this one finished first |
 

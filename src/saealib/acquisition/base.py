@@ -7,8 +7,6 @@ functions used in surrogate-assisted optimization.
 
 from __future__ import annotations
 
-import functools
-import types
 from abc import abstractmethod
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
@@ -49,8 +47,8 @@ from saealib.surrogate._prediction_meaning import (
 from saealib.surrogate.prediction import (
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,
-    _channel_kind,
     _stored_kind,
+    _target_kind_of_prediction,
 )
 
 if TYPE_CHECKING:
@@ -116,16 +114,6 @@ _SCORING: ContextVar[tuple[Any, tuple[_Reader, ...]] | None] = ContextVar(
     "saealib_acquisition_scoring", default=None
 )
 
-# The acquisitions whose outermost evaluate()/score() call is running.
-_ACTIVE: ContextVar[tuple[Any, ...]] = ContextVar(
-    "saealib_acquisition_active", default=()
-)
-
-
-def _is_active(acquisition: Any) -> bool:
-    """Return whether ``acquisition`` is already inside its outermost call."""
-    return any(active is acquisition for active in _ACTIVE.get())
-
 
 def _refuse_kind(text: str, kind: str, reads: tuple[str, ...], hint: str = "") -> None:
     raise ConfigurationError(
@@ -169,18 +157,6 @@ def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) 
         )
 
 
-def _read_channel_of(
-    acquisition: Any, prediction: SurrogatePrediction | None
-) -> tuple[str | None, int]:
-    """Return the kind and width of the channel ``acquisition`` reads."""
-    if prediction is None:
-        return None, 0
-    channel = prediction.channels.get(_channel_read(acquisition))
-    if channel is None:
-        return None, 0
-    return _channel_kind(channel), channel.value.shape[1]
-
-
 def _require_comparable(
     acquisition: Any, prediction: SurrogatePrediction | None = None
 ) -> None:
@@ -190,11 +166,8 @@ def _require_comparable(
     calling it through ``super()`` is covered.  Without ``prediction`` the
     prediction that ``acquisition`` is being evaluated on counts.
     """
-    if prediction is not None:
-        kind, _ = _read_channel_of(acquisition, prediction)
-        kind = kind or _OBJECTIVE_TARGET
-    else:
-        kind = _OBJECTIVE_TARGET
+    kind = _target_kind_of_prediction(prediction)
+    if prediction is None:
         active = _SCORING.get()
         for reader, read_kind, _ in () if active is None else active[1]:
             if reader is acquisition:
@@ -209,16 +182,15 @@ def _readers_of(
     acquisition: Any, prediction: SurrogatePrediction | None
 ) -> tuple[_Reader, ...]:
     """Return ``acquisition`` and those inside it unless they read objectives."""
-    kind, n_output = _read_channel_of(acquisition, prediction)
-    if kind is None or kind == _OBJECTIVE_TARGET:
+    kind = _target_kind_of_prediction(prediction)
+    if prediction is None or kind == _OBJECTIVE_TARGET:
         return ()
-    if _hands_on_channels(acquisition):
-        readers: Any = (acquisition,)
-    elif isinstance(acquisition, Component):
-        readers = build_tree(acquisition).values()
-    else:
-        readers = (acquisition,)
-    return tuple((reader, kind, n_output) for reader in readers)
+    readers = (
+        build_tree(acquisition).values()
+        if isinstance(acquisition, Component)
+        else (acquisition,)
+    )
+    return tuple((reader, kind, prediction.value.shape[1]) for reader in readers)
 
 
 @contextmanager
@@ -230,42 +202,26 @@ def _scoring(prediction: Any, readers: tuple[_Reader, ...]) -> Generator[None]:
         _SCORING.reset(token)
 
 
-def _prediction_view(
-    acquisition: Any, prediction: SurrogatePrediction | None
-) -> SurrogatePrediction | None:
-    """Return the shallow view of ``prediction`` this acquisition reads."""
-    if prediction is None:
-        return None
-    _require_readable(acquisition, prediction)
-    with_channel = getattr(prediction, "_with_read_channel", None)
-    if callable(with_channel):
-        return with_channel(_channel_read(acquisition))
-    return prediction
-
-
 @contextmanager
 def _reading(
     acquisition: Any, prediction: SurrogatePrediction | None
-) -> Generator[SurrogatePrediction | None]:
-    """Give ``acquisition`` the direction and channel of what it reads.
+) -> Generator[None]:
+    """Give ``acquisition`` the direction of what ``prediction`` holds.
 
     A score is better when larger, so the direction of the acquisition and of
-    the acquisitions inside it is +1 per output while it evaluates one.  The
-    yielded shallow view resolves the prediction's value properties through
-    the channel the acquisition declares in ``channel``.  Only the outermost
-    ``evaluate()`` or ``score()`` call of one acquisition instance decides
-    that direction and channel; calls nested inside it keep its decision.
+    the acquisitions inside it is +1 per output while it evaluates one.
     """
-    if _is_active(acquisition):
-        yield prediction
+    _require_readable(acquisition, prediction)
+    active = _SCORING.get()
+    if (
+        active is not None
+        and active[0] is prediction
+        and any(reader is acquisition for reader, _, _ in active[1])
+    ):
+        yield
         return
-    view = _prediction_view(acquisition, prediction)
-    token = _ACTIVE.set((*_ACTIVE.get(), acquisition))
-    try:
-        with _scoring(view, _readers_of(acquisition, view)):
-            yield view
-    finally:
-        _ACTIVE.reset(token)
+    with _scoring(prediction, _readers_of(acquisition, prediction)):
+        yield
 
 
 def _objective_columns(archive: Any) -> int | None:
@@ -360,7 +316,7 @@ class AcquisitionFunction(_Directed, Component):
         prediction = arguments["prediction"]
         if prediction is None:
             return _objective_columns(arguments["archive"])
-        channel = getattr(prediction, "channels", {}).get(_channel_read(self))
+        channel = getattr(prediction, "channels", {}).get("objective")
         return None if channel is None else channel.value.shape[1]
 
     def prepare(
@@ -493,31 +449,6 @@ class PointwiseAcquisition(AcquisitionFunction):
     reads = cast(Any, _READS)
     requires_uncertainty = cast(Any, _REQUIRES_UNCERTAINTY)
 
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-        raw = cls.__dict__.get("score")
-        if not isinstance(raw, types.FunctionType) or getattr(
-            raw, "_reads_declared_channel", False
-        ):
-            return
-
-        @functools.wraps(raw)
-        def score(self: Any, *args: Any, **options: Any) -> Any:
-            if _is_active(self):
-                return raw(self, *args, **options)
-            if args:
-                with _reading(self, args[0]) as prediction:
-                    return raw(self, prediction, *args[1:], **options)
-            if "prediction" in options:
-                forwarded = dict(options)
-                prediction = forwarded.pop("prediction")
-                with _reading(self, prediction) as view:
-                    return raw(self, *args, prediction=view, **forwarded)
-            return raw(self, *args, **options)
-
-        setattr(score, "_reads_declared_channel", True)
-        setattr(cls, "score", score)
-
     @abstractmethod
     def compute_reference(
         self,
@@ -627,14 +558,13 @@ class PointwiseAcquisition(AcquisitionFunction):
         if prediction is None:
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
         rng = _operator_rng(self, rng)
-        with _reading(self, prediction) as read_prediction:
+        with _reading(self, prediction):
             reference = (
                 self.prepare(archive, rng=rng, progress=progress)
                 if prepared is _UNSET
                 else prepared
             )
-            assert read_prediction is not None
-            scores = self.score(read_prediction, reference, rng=rng)
+            scores = self.score(prediction, reference, rng=rng)
         scores = np.array(scores, dtype=np.float64, order="C", copy=True)
         if scores.shape != (len(candidates_x),):
             raise ValidationError(
@@ -784,10 +714,10 @@ class CompositeAcquisition(AcquisitionFunction):
             child_prepared = (
                 prepared_map[name] if isinstance(prepared_map, dict) else _UNSET
             )
-            with _reading(acq, projected) as read_projected:
+            with _reading(acq, projected):
                 result = acq.evaluate(
                     candidates_x,
-                    read_projected,
+                    projected,
                     archive,
                     rng=rng,
                     prepared=child_prepared,

@@ -325,9 +325,9 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 progress=final_progress,
             )
             if self._needs_scores():
-                with _reading(self.acquisition, prediction) as read_prediction:
+                with _reading(self.acquisition, prediction):
                     scored = self.acquisition.evaluate(
-                        final_x, read_prediction, known, progress=final_progress
+                        final_x, prediction, known, progress=final_progress
                     )
         if _bounded_bundled_planner(self.evaluation_planner):
             plan = self.evaluation_planner.plan(candidates, scored, limit=limit)

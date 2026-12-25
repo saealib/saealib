@@ -354,7 +354,10 @@ def test_a_duplicate_genome_keeps_the_first_row_while_pareto_keeps_by_id() -> No
     try:
         assert tied.step() is StepStatus.ADVANCED
         assert len(tied.optimization.published.archive) == 1
-        assert visible_collection_ids(tied.optimization.published.pareto_archive) == [0]
+        assert visible_collection_ids(tied.optimization.published.pareto_archive) == [
+            0,
+            1,
+        ]
     finally:
         tied.close()
 

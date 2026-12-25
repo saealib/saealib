@@ -24,13 +24,14 @@ if TYPE_CHECKING:
 
 
 def _normal_draws(prediction, rng: np.random.Generator, n_draws: int) -> np.ndarray:
-    mean = prediction.value
+    channel = prediction.channels["objective"]
+    mean = channel.value
     if mean.shape[1] != 1:
         raise ValidationError("joint expected improvement requires one objective")
-    if prediction.std is None:
+    if channel.std is None:
         raise ValidationError("joint improvement requires uncertainty")
-    std = prediction.std[:, 0]
-    covariance = prediction.covariance
+    std = channel.std[:, 0]
+    covariance = channel.covariance
     if covariance is None:
         covariance = np.diag(std * std)
     covariance = np.asarray(covariance, dtype=np.float64)

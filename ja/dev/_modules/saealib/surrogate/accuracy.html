@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.accuracy &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>saealib.surrogate.accuracy &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../../../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1035,6 +1035,11 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_has_ranks</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether finite ``values`` differ from each other.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">values</span> <span class="o">!=</span> <span class="n">values</span><span class="p">[:</span><span class="mi">1</span><span class="p">]))</span>
+
+
 <div class="viewcode-block" id="SpearmanCorrelation">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SpearmanCorrelation.html#saealib.SpearmanCorrelation">[ドキュメント]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SpearmanCorrelation</span><span class="p">(</span><span class="n">SurrogateAccuracyMetric</span><span class="p">):</span>
@@ -1042,7 +1047,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Measures whether the surrogate preserves the ranking of candidates,</span>
 <span class="sd">    which is the primary criterion in EA contexts (Yu et al., 2019).</span>
-<span class="sd">    Range: [-1, 1]. Higher is better.</span>
+<span class="sd">    Range: [-1, 1]. Higher is better. An objective whose true or predicted</span>
+<span class="sd">    values are all equal, or not finite, has no rank correlation and is left</span>
+<span class="sd">    out of the average; the metric is ``nan`` when no objective is left.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="nd">@property</span>
@@ -1058,10 +1065,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">y_pred</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
         <span class="n">rhos</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">y_true</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
-            <span class="n">result</span> <span class="o">=</span> <span class="n">spearmanr</span><span class="p">(</span><span class="n">y_true</span><span class="p">[:,</span> <span class="n">j</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">[:,</span> <span class="n">j</span><span class="p">])</span>
-            <span class="n">rho</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">statistic</span><span class="p">)</span>
-            <span class="n">rhos</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">rho</span><span class="p">)</span> <span class="k">else</span> <span class="n">rho</span><span class="p">)</span>
-        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">rhos</span><span class="p">))</span></div>
+            <span class="n">true</span><span class="p">,</span> <span class="n">predicted</span> <span class="o">=</span> <span class="n">y_true</span><span class="p">[:,</span> <span class="n">j</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">_has_ranks</span><span class="p">(</span><span class="n">true</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_has_ranks</span><span class="p">(</span><span class="n">predicted</span><span class="p">)):</span>
+                <span class="k">continue</span>
+            <span class="n">rhos</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">spearmanr</span><span class="p">(</span><span class="n">true</span><span class="p">,</span> <span class="n">predicted</span><span class="p">)</span><span class="o">.</span><span class="n">statistic</span><span class="p">))</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">rhos</span><span class="p">))</span> <span class="k">if</span> <span class="n">rhos</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span></div>
 </div>
 
 
@@ -1093,7 +1101,9 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">R2Score</span><span class="p">(</span><span class="n">SurrogateAccuracyMetric</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Coefficient of determination (R²).</span>
 
-<span class="sd">    Range: (-∞, 1]. Higher is better. 1.0 = perfect fit.</span>
+<span class="sd">    Range: (-∞, 1]. Higher is better. 1.0 = perfect fit. An objective whose</span>
+<span class="sd">    true values are all equal is left out; the metric is ``nan`` when no</span>
+<span class="sd">    objective is left.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="nd">@property</span>
@@ -1105,10 +1115,15 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.R2Score.html#saealib.R2Score.compute">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y_true</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Compute R² between true and predicted values.&quot;&quot;&quot;</span>
+        <span class="n">y_true</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">y_true</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">y_pred</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">varies</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">y_true</span> <span class="o">!=</span> <span class="n">y_true</span><span class="p">[:</span><span class="mi">1</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">varies</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+            <span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span> <span class="o">=</span> <span class="n">y_true</span><span class="p">[:,</span> <span class="n">varies</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">[:,</span> <span class="n">varies</span><span class="p">]</span>
         <span class="n">ss_res</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">y_true</span> <span class="o">-</span> <span class="n">y_pred</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
         <span class="n">ss_tot</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">y_true</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">ss_tot</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">ss_res</span> <span class="o">==</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="mf">0.0</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">ss_res</span> <span class="o">/</span> <span class="n">ss_tot</span><span class="p">)</span></div>
 </div>
 
@@ -1123,9 +1138,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    metrics : dict[str, float]</span>
-<span class="sd">        Mapping from metric name (e.g. ``&quot;spearman&quot;``) to scalar value.</span>
+<span class="sd">        Mapping from metric name (e.g. ``&quot;spearman&quot;``) to scalar value. A</span>
+<span class="sd">        metric that cannot be computed is ``nan``; the mapping is empty when</span>
+<span class="sd">        there are too few rows to hold one out.</span>
 <span class="sd">    n_samples : int</span>
-<span class="sd">        Number of training samples used for evaluation.</span>
+<span class="sd">        Number of samples used for evaluation. K-fold cross-validation counts</span>
+<span class="sd">        the held-out rows of the folds where every metric is defined, so a</span>
+<span class="sd">        number below the training rows means that some fold was left out.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">metrics</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
@@ -1214,9 +1233,15 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">KFoldAccuracyEvaluator</span><span class="p">(</span><span class="n">AccuracyEvaluator</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluates surrogate accuracy via k-fold cross-validation.</span>
 
-<span class="sd">    The training data is split into *n_splits* folds. For each fold, the</span>
-<span class="sd">    surrogate is deep-copied and fitted on the remaining folds, then tested</span>
-<span class="sd">    on the held-out fold. Metrics are averaged across folds.</span>
+<span class="sd">    The training data is shuffled and split into *n_splits* folds whose sizes</span>
+<span class="sd">    differ by at most one row. For each</span>
+<span class="sd">    fold, the surrogate is deep-copied and fitted on the remaining folds, then</span>
+<span class="sd">    predicts the held-out fold. A metric is computed per fold and averaged over</span>
+<span class="sd">    the folds where it is defined; it is ``nan`` when no fold defines it. With</span>
+<span class="sd">    one row per fold the result is that of :class:`LOOAccuracyEvaluator`. The</span>
+<span class="sd">    shuffle follows the surrogate&#39;s</span>
+<span class="sd">    random stream without advancing it, and is fixed outside a run. An</span>
+<span class="sd">    exception from fitting or predicting propagates.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1256,8 +1281,11 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">LOOAccuracyEvaluator</span><span class="p">(</span><span class="n">AccuracyEvaluator</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluates surrogate accuracy via leave-one-out cross-validation.</span>
 
-<span class="sd">    Equivalent to :class:`KFoldAccuracyEvaluator` with ``n_splits=n_samples``.</span>
-<span class="sd">    Each sample is used as a validation set exactly once.</span>
+<span class="sd">    Each sample is predicted once by a model fitted on the others, and the</span>
+<span class="sd">    metrics are computed over all of these predictions together. A model whose</span>
+<span class="sd">    predictions stay close to the mean of its training data then shows too low a</span>
+<span class="sd">    rank correlation, down to -1, because leaving out a high value lowers that</span>
+<span class="sd">    mean. :class:`KFoldAccuracyEvaluator` with fewer folds avoids this.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1328,15 +1356,79 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_accuracy_streams</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span> <span class="n">fold</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return streams derived from a run stream and one fold number.&quot;&quot;&quot;</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_RandomStreams</span>
-
+<span class="k">def</span><span class="w"> </span><span class="nf">_stream_words</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return seed words of a stream without advancing it.&quot;&quot;&quot;</span>
     <span class="n">snapshot</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
-    <span class="n">words</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
         <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">snapshot</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="o">**</span><span class="mi">32</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">)</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="n">_RandomStreams</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="p">(</span><span class="o">*</span><span class="n">words</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">fold</span><span class="p">)))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_accuracy_streams</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return streams derived from a run stream, if any, and one number.&quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._random_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_RandomStreams</span>
+
+    <span class="n">words</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,)</span> <span class="k">if</span> <span class="n">base</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_stream_words</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_RandomStreams</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="p">(</span><span class="o">*</span><span class="n">words</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">number</span><span class="p">)))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_shuffled_rows</span><span class="p">(</span><span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_splits</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the row order the folds are cut from.&quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.position</span><span class="w"> </span><span class="kn">import</span> <span class="n">Position</span>
+
+    <span class="n">binding</span> <span class="o">=</span> <span class="n">_binding_of</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span>
+    <span class="c1"># The folds use the numbers below n_splits.</span>
+    <span class="n">streams</span> <span class="o">=</span> <span class="n">_accuracy_streams</span><span class="p">(</span><span class="kc">None</span> <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">binding</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">n_splits</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">streams</span><span class="o">.</span><span class="n">stream</span><span class="p">(</span><span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">())</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_readable_values</span><span class="p">(</span><span class="n">prediction</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">expected</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the predicted values shaped as ``expected``, or ``None``.&quot;&quot;&quot;</span>
+    <span class="n">channel</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">channel</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">channel</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">expected</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">channel</span><span class="o">.</span><span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pooled_accuracy</span><span class="p">(</span>
+    <span class="n">pairs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]],</span>
+    <span class="n">metrics</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SurrogateAccuracyMetric</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute every metric once over all held-out ``(true, predicted)`` rows.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">pairs</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">metrics</span><span class="o">=</span><span class="p">{</span><span class="n">m</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">metrics</span><span class="p">})</span>
+    <span class="n">y_true</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">true</span> <span class="k">for</span> <span class="n">true</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">])</span>
+    <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">predicted</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">predicted</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span>
+        <span class="n">metrics</span><span class="o">=</span><span class="p">{</span><span class="n">m</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">compute</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">metrics</span><span class="p">},</span>
+        <span class="n">n_samples</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">y_true</span><span class="p">),</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fold_mean_accuracy</span><span class="p">(</span>
+    <span class="n">pairs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]],</span>
+    <span class="n">metrics</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SurrogateAccuracyMetric</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Average every metric over the folds where it is defined.</span>
+
+<span class="sd">    ``n_samples`` counts the rows of the folds that every metric could use.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+        <span class="p">[[</span><span class="n">m</span><span class="o">.</span><span class="n">compute</span><span class="p">(</span><span class="n">true</span><span class="p">,</span> <span class="n">predicted</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">metrics</span><span class="p">]</span> <span class="k">for</span> <span class="n">true</span><span class="p">,</span> <span class="n">predicted</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">],</span>
+        <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">pairs</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">metrics</span><span class="p">))</span>
+    <span class="n">defined</span> <span class="o">=</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span>
+        <span class="n">metrics</span><span class="o">=</span><span class="p">{</span>
+            <span class="n">m</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">used</span><span class="p">,</span> <span class="n">column</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span> <span class="k">if</span> <span class="n">used</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">used</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">metrics</span><span class="p">,</span> <span class="n">defined</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="p">},</span>
+        <span class="n">n_samples</span><span class="o">=</span><span class="nb">sum</span><span class="p">(</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">true</span><span class="p">)</span>
+            <span class="k">for</span> <span class="p">(</span><span class="n">true</span><span class="p">,</span> <span class="n">_</span><span class="p">),</span> <span class="n">used</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">defined</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">used</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
 
 
 <span class="nd">@contextmanager</span>
@@ -1370,43 +1462,36 @@ window.runMermaid = runMermaid;</script>
     <span class="n">metrics</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SurrogateAccuracyMetric</span><span class="p">],</span>
     <span class="n">n_splits</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run cross-validation and return averaged metrics.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run cross-validation and return the metrics of the held-out rows.</span>
 
 <span class="sd">    Shared by :class:`KFoldAccuracyEvaluator` and :class:`LOOAccuracyEvaluator`.</span>
 <span class="sd">    The surrogate is deep-copied per fold and left unmodified.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">()</span>
 
     <span class="n">train_y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">train_y</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
     <span class="n">n_splits</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_splits</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
-    <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
-    <span class="n">fold_size</span> <span class="o">=</span> <span class="n">n</span> <span class="o">//</span> <span class="n">n_splits</span>
-    <span class="n">accumulator</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="n">m</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">metrics</span><span class="p">}</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">if</span> <span class="n">n_splits</span> <span class="o">==</span> <span class="n">n</span> <span class="k">else</span> <span class="n">_shuffled_rows</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">n_splits</span><span class="p">)</span>
+    <span class="n">pairs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
 
-    <span class="k">for</span> <span class="n">fold</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_splits</span><span class="p">):</span>
-        <span class="n">start</span> <span class="o">=</span> <span class="n">fold</span> <span class="o">*</span> <span class="n">fold_size</span>
-        <span class="n">end</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="n">fold_size</span> <span class="k">if</span> <span class="n">fold</span> <span class="o">&lt;</span> <span class="n">n_splits</span> <span class="o">-</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">n</span>
-        <span class="n">val_idx</span> <span class="o">=</span> <span class="n">indices</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span>
-        <span class="n">train_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="n">val_idx</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">fold</span><span class="p">,</span> <span class="n">val_idx</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array_split</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">n_splits</span><span class="p">)):</span>
+        <span class="n">train_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">val_idx</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">train_idx</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
             <span class="k">continue</span>
 
         <span class="k">with</span> <span class="n">_accuracy_copy</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">fold</span><span class="p">)</span> <span class="k">as</span> <span class="n">surrogate_copy</span><span class="p">:</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">surrogate_copy</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">[</span><span class="n">train_idx</span><span class="p">],</span> <span class="n">train_y</span><span class="p">[</span><span class="n">train_idx</span><span class="p">])</span>
-                <span class="n">pred</span> <span class="o">=</span> <span class="n">surrogate_copy</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">train_x</span><span class="p">[</span><span class="n">val_idx</span><span class="p">])</span>
-                <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">metrics</span><span class="p">:</span>
-                    <span class="n">accumulator</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">compute</span><span class="p">(</span><span class="n">train_y</span><span class="p">[</span><span class="n">val_idx</span><span class="p">],</span> <span class="n">pred</span><span class="o">.</span><span class="n">value</span><span class="p">))</span>
-            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-                <span class="k">continue</span>
-
-    <span class="n">averaged</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="n">name</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">vals</span><span class="p">))</span> <span class="k">if</span> <span class="n">vals</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">vals</span> <span class="ow">in</span> <span class="n">accumulator</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-    <span class="p">}</span>
-    <span class="k">return</span> <span class="n">SurrogateAccuracy</span><span class="p">(</span><span class="n">metrics</span><span class="o">=</span><span class="n">averaged</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
+            <span class="n">surrogate_copy</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train_x</span><span class="p">[</span><span class="n">train_idx</span><span class="p">],</span> <span class="n">train_y</span><span class="p">[</span><span class="n">train_idx</span><span class="p">])</span>
+            <span class="n">prediction</span> <span class="o">=</span> <span class="n">surrogate_copy</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">train_x</span><span class="p">[</span><span class="n">val_idx</span><span class="p">])</span>
+        <span class="n">predicted</span> <span class="o">=</span> <span class="n">_readable_values</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">train_y</span><span class="p">[</span><span class="n">val_idx</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">predicted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">pairs</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">train_y</span><span class="p">[</span><span class="n">val_idx</span><span class="p">],</span> <span class="n">predicted</span><span class="p">))</span>
+    <span class="c1"># One row has no rank, so leave-one-out compares all rows at once.  Larger</span>
+    <span class="c1"># folds are scored separately: each has its own training mean, and models that</span>
+    <span class="c1"># predict close to it would look inversely ranked across folds.</span>
+    <span class="n">summarise</span> <span class="o">=</span> <span class="n">_pooled_accuracy</span> <span class="k">if</span> <span class="n">n_splits</span> <span class="o">==</span> <span class="n">n</span> <span class="k">else</span> <span class="n">_fold_mean_accuracy</span>
+    <span class="k">return</span> <span class="n">summarise</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">metrics</span><span class="p">)</span>
 </pre></div>
 
                 </article>

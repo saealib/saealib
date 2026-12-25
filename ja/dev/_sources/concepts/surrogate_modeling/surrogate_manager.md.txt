@@ -63,6 +63,50 @@ page_type: concept
 ## SurrogateManagerとアーカイブベースacquisitionの拡張
 
 独自の予測方式が必要な場合は`SurrogateManager`を継承し、アーカイブと特徴入力に応じて`predict()`と`fit()`を実装します。
+目的値ではない値は、`PairwiseSurrogateManager`が`"win_rate"`を使うように、`"objective"`以外の名前のチャンネルで返します。この名前は目的値として保存されるのを防ぐだけで、読み方は伝えません。
+独自のマネージャーが自分で作ったチャンネルは、`MeanPrediction`や`ExpectedImprovement`など、目的値を読む組み込みの獲得関数では目的値として読まれます。`CompositeAcquisition`が名前で選んだ場合も同じです。問題の方向に従うか、アーカイブの目的値と比べて採点し、拒否もされません。
+このようなチャンネルは、中身の意味を知っている独自の獲得関数で採点します。
+
+```python
+import numpy as np
+from saealib import AcquisitionFunction, AcquisitionResult
+from saealib.surrogate import PredictionChannel, SurrogateManager, SurrogatePrediction
+
+
+class NearestRankManager(SurrogateManager):
+    """Predict the rank of the nearest archive row; larger is better."""
+
+    def fit(self, archive, **options):
+        """Nothing to train."""
+
+    def predict(self, candidates_x, archive, **options):
+        x = archive.get_array("x")
+        gain = archive.get_array("f")[:, 0] * self.problem.direction[0]
+        rank = np.argsort(np.argsort(gain)).astype(float)
+        distance = np.linalg.norm(candidates_x[:, None] - x[None], axis=2)
+        nearest = distance.argmin(axis=1)
+        channel = PredictionChannel(value=rank[nearest, None])
+        return SurrogatePrediction(channels={"rank": channel})
+
+
+class RankAcquisition(AcquisitionFunction):
+    """Prefer candidates with a larger rank."""
+
+    def evaluate(
+        self,
+        candidates_x,
+        prediction,
+        archive,
+        rng=None,
+        *,
+        prepared=None,
+        progress,
+    ):
+        return AcquisitionResult(scores=prediction.channels["rank"].value[:, 0].copy())
+```
+
+両方を戦略に渡します。例：`PreSelectionStrategy(20, 2, surrogate_manager=NearestRankManager(), acquisition=RankAcquisition())`
+
 独自のアーカイブベース基準が必要な場合は`AcquisitionFunction`を継承し、`prepare()`と`evaluate()`を実装します。
 
 ```python

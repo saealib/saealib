@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>既存の契約に独自Componentを追加する &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -591,27 +591,31 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">fit()</span></code>と<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>を返す<code class="docutils literal notranslate"><span class="pre">predict()</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>評価バックエンド</p></td>
+<tr class="row-odd"><td><p>学習データ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">train_y</span></code>の中身を示す<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>と、<code class="docutils literal notranslate"><span class="pre">TrainingData</span></code>を返す<code class="docutils literal notranslate"><span class="pre">build()</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>評価バックエンド</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>違反量を<code class="docutils literal notranslate"><span class="pre">cv</span></code>へ集約する</p></td>
+<tr class="row-odd"><td><p>違反量を<code class="docutils literal notranslate"><span class="pre">cv</span></code>へ集約する</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">aggregate(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>境界切り詰めと丸めの前の候補修復</p></td>
+<tr class="row-even"><td><p>境界切り詰めと丸めの前の候補修復</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Repair</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">*,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>ステップの提案と結果適用</p></td>
+<tr class="row-odd"><td><p>ステップの提案と結果適用</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Proposal</span></code>を返す<code class="docutils literal notranslate"><span class="pre">propose()</span></code>と作業用Populationを更新する<code class="docutils literal notranslate"><span class="pre">apply_results()</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>ステップ0の初期候補</p></td>
+<tr class="row-even"><td><p>ステップ0の初期候補</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">progress,</span> <span class="pre">limit)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>実行時の判断規則</p></td>
+<tr class="row-odd"><td><p>実行時の判断規則</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>/<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>コマンドを返す<code class="docutils literal notranslate"><span class="pre">decide(observation)</span></code></p></td>
 </tr>

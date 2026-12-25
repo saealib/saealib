@@ -42,6 +42,7 @@ Passing an `accuracy_evaluator` to `SurrogateManager` computes accuracy on every
 When a controller is registered, the run also publishes `state.surrogate_accuracy` at generation end.
 
 `LOOAccuracyEvaluator` computes accuracy via leave-one-out cross-validation on the current training data, without preparing any additional held-out data.
+Its rank correlation can be far too low for a model that predicts close to the mean of its training data; see the warning in [AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md).
 
 ```python
 from saealib import (

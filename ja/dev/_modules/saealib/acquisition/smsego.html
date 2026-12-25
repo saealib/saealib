@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.smsego &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>saealib.acquisition.smsego &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../../../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -966,7 +966,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">npt</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span><span class="p">,</span> <span class="n">direction_to_minimize_sign</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">PointwiseAcquisition</span><span class="p">,</span>
+    <span class="n">_require_comparable</span><span class="p">,</span>
+    <span class="n">direction_to_minimize_sign</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.indicators</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_non_dominated</span><span class="p">,</span>
     <span class="n">hypervolume</span><span class="p">,</span>
@@ -1016,6 +1020,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">requires_uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">_compares_with_objectives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="SMSEGOAcquisition.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SMSEGOAcquisition.html#saealib.SMSEGOAcquisition.__init__">[ドキュメント]</a>
@@ -1055,6 +1060,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            ``(pareto_f, ref_point, base_hv)`` — non-dominated objective</span>
 <span class="sd">            matrix, hypervolume reference point, and current hypervolume.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">_require_comparable</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">s</span> <span class="o">=</span> <span class="n">direction_to_minimize_sign</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
         <span class="n">f</span> <span class="o">=</span> <span class="n">_in_bounds_objectives</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="o">*</span> <span class="n">s</span>
         <span class="n">pareto_f</span> <span class="o">=</span> <span class="n">_non_dominated</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
@@ -1098,6 +1104,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        TypeError</span>
 <span class="sd">            If prediction does not contain uncertainty estimates.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">_require_comparable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">prediction</span><span class="o">.</span><span class="n">has_uncertainty</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
                 <span class="s2">&quot;SMSEGOAcquisition requires uncertainty estimates &quot;</span>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>MaxUnc（不確実性サンプリング） &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>MaxUnc（不確実性サンプリング） &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1118,7 +1118,7 @@ window.runMermaid = runMermaid;</script>
 </section>
 <section id="id6">
 <h2>パラメータと変種<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p><strong>weights（複数目的にわたる不確実性の集約）</strong>：<code class="docutils literal notranslate"><span class="pre">MaxUncertainty(weights=...)</span></code>で調整します。多目的問題では各目的の予測標準偏差<span class="math notranslate nohighlight">\(\sigma_1(x), \ldots, \sigma_m(x)\)</span>を単一のスコアに集約します。既定値<code class="docutils literal notranslate"><span class="pre">weights=None</span></code>では目的間の単純平均（<code class="docutils literal notranslate"><span class="pre">std.mean(axis=1)</span></code>）を使い、<code class="docutils literal notranslate"><span class="pre">np.ndarray</span></code>を渡すとその重みによる加重和を使います。</p>
+<p><strong>weights（複数目的にわたる不確実性の集約）</strong>：<code class="docutils literal notranslate"><span class="pre">MaxUncertainty(weights=...)</span></code>で調整します。多目的問題では各目的の予測標準偏差<span class="math notranslate nohighlight">\(\sigma_1(x), \ldots, \sigma_m(x)\)</span>を単一のスコアに集約します。既定値<code class="docutils literal notranslate"><span class="pre">weights=None</span></code>では目的間の単純平均（<code class="docutils literal notranslate"><span class="pre">std.mean(axis=1)</span></code>）を使い、目的ごとに負でない重みを渡すとその重みによる加重和を使います。</p>
 <p><code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code>には探索と活用のトレードオフを調整するEIの<span class="math notranslate nohighlight">\(\xi\)</span>やLCBの<span class="math notranslate nohighlight">\(\kappa\)</span>に相当するパラメータがありません。<span class="math notranslate nohighlight">\(\sigma(x)\)</span>だけを基準に使う設計のため、活用側の重みを持たないからです。重みを連続的に調整するには<a class="reference internal" href="gp_ucb.html"><span class="std std-doc">GP-UCB</span></a>の<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound(kappa=...)</span></code>を使い、<code class="docutils literal notranslate"><span class="pre">kappa</span></code>を大きくする方向へ動かします。</p>
 </section>
 <section id="id7">

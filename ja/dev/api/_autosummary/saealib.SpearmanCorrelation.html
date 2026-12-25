@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SpearmanCorrelation &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>saealib.SpearmanCorrelation &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -864,7 +864,9 @@
 <p>Spearman rank correlation averaged over objectives.</p>
 <p>Measures whether the surrogate preserves the ranking of candidates,
 which is the primary criterion in EA contexts (Yu et al., 2019).
-Range: [-1, 1]. Higher is better.</p>
+Range: [-1, 1]. Higher is better. An objective whose true or predicted
+values are all equal, or not finite, has no rank correlation and is left
+out of the average; the metric is <code class="docutils literal notranslate"><span class="pre">nan</span></code> when no objective is left.</p>
 </dd></dl>
 
 <p class="rubric">Methods</p>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.WeightedSumComparator &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>saealib.WeightedSumComparator &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -862,9 +862,8 @@
 <dd><p>Bases: <a class="reference internal" href="saealib.Comparator.html#saealib.Comparator" title="saealib.comparators.comparators.Comparator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Comparator</span></code></a></p>
 <p>Comparator for multi-objective optimization via weighted scalarization.</p>
 <p>Aggregates multiple objectives into a single scalar using a weighted
-dot product: score = f &#64; weights. The sign convention for weights
-follows the same pattern as SingleObjectiveComparator: use negative
-weights for minimization (e.g., weights=np.array([-1.0, -1.0])).</p>
+dot product: score = f &#64; direction. Use negative entries for
+minimization (e.g., direction=np.array([-1.0, -1.0])).</p>
 <p>Also supports single-objective problems (n_obj == 1).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>

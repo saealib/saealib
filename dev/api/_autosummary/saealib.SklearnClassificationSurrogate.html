@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SklearnClassificationSurrogate &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>saealib.SklearnClassificationSurrogate &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -903,7 +903,7 @@ An unbound fit draws nothing.</p>
 <td><p>Check the problem this component is used with before it enters.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.SklearnClassificationSurrogate.fit" title="saealib.SklearnClassificationSurrogate.fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit</span></code></a></p></td>
-<td><p>Fit the classifier.</p></td>
+<td><p>Fit the classifier, or remember the label when there is only one.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SklearnClassificationSurrogate.post_fit" title="saealib.SklearnClassificationSurrogate.post_fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">post_fit</span></code></a></p></td>
 <td><p>Post-fit lifecycle hook; override to inject custom processing.</p></td>
@@ -912,7 +912,7 @@ An unbound fit draws nothing.</p>
 <td><p>Delegate to <code class="docutils literal notranslate"><span class="pre">predict_proba</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.SklearnClassificationSurrogate.predict_proba" title="saealib.SklearnClassificationSurrogate.predict_proba"><code class="xref py py-obj docutils literal notranslate"><span class="pre">predict_proba</span></code></a></p></td>
-<td><p>Return class-1 probability estimates.</p></td>
+<td><p>Return the probability of the larger of two labels.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.SklearnClassificationSurrogate.set_params" title="saealib.SklearnClassificationSurrogate.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
 <td><p>Change the values the component declares as settable during a run.</p></td>
@@ -1048,12 +1048,13 @@ reported without refusing.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.SklearnClassificationSurrogate.fit">
 <span class="sig-prename descclassname"><span class="pre">SklearnClassificationSurrogate.</span></span><span class="sig-name descname"><span class="pre">fit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">train_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">train_y</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/sklearn_surrogate.html#SklearnClassificationSurrogate.fit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.SklearnClassificationSurrogate.fit" title="Link to this definition">#</a></dt>
-<dd><p>Fit the classifier.</p>
+<dd><p>Fit the classifier, or remember the label when there is only one.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>train_x</strong> (<em>np.ndarray</em>) – Training input data. shape: (n_samples, n_features)</p></li>
-<li><p><strong>train_y</strong> (<em>np.ndarray</em>) – Binary labels. shape: (n_samples,), values in <code class="docutils literal notranslate"><span class="pre">{0,</span> <span class="pre">1}</span></code>.</p></li>
+<li><p><strong>train_y</strong> (<em>np.ndarray</em>) – Binary labels. shape: (n_samples,), values in <code class="docutils literal notranslate"><span class="pre">{0,</span> <span class="pre">1}</span></code>.
+Labels with more levels, larger is better, are accepted too.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -1097,13 +1098,16 @@ reported without refusing.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.SklearnClassificationSurrogate.predict_proba">
 <span class="sig-prename descclassname"><span class="pre">SklearnClassificationSurrogate.</span></span><span class="sig-name descname"><span class="pre">predict_proba</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">test_x</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/sklearn_surrogate.html#SklearnClassificationSurrogate.predict_proba"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.SklearnClassificationSurrogate.predict_proba" title="Link to this definition">#</a></dt>
-<dd><p>Return class-1 probability estimates.</p>
+<dd><p>Return the probability of the larger of two labels.</p>
+<p>After a fit on one label the value is that label for every row, and
+with three or more levels it is the expected label.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>test_x</strong> (<em>np.ndarray</em>) – Input data. shape: (n_samples, n_features) or (n_features,)</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">value</span></code> shape: <code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">1)</span></code>, values in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>.</p>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">value</span></code> shape: <code class="docutils literal notranslate"><span class="pre">(n_samples,</span> <span class="pre">1)</span></code>, values in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code> for
+labels in <code class="docutils literal notranslate"><span class="pre">{0,</span> <span class="pre">1}</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="saealib.SurrogatePrediction.html#saealib.SurrogatePrediction" title="saealib.SurrogatePrediction">SurrogatePrediction</a></p>

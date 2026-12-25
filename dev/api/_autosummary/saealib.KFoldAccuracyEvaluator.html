@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.KFoldAccuracyEvaluator &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>saealib.KFoldAccuracyEvaluator &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -861,9 +861,15 @@
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">KFoldAccuracyEvaluator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">metrics</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_splits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/accuracy.html#KFoldAccuracyEvaluator"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.KFoldAccuracyEvaluator" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="saealib.AccuracyEvaluator.html#saealib.AccuracyEvaluator" title="saealib.surrogate.accuracy.AccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">AccuracyEvaluator</span></code></a></p>
 <p>Evaluates surrogate accuracy via k-fold cross-validation.</p>
-<p>The training data is split into <em>n_splits</em> folds. For each fold, the
-surrogate is deep-copied and fitted on the remaining folds, then tested
-on the held-out fold. Metrics are averaged across folds.</p>
+<p>The training data is shuffled and split into <em>n_splits</em> folds whose sizes
+differ by at most one row. For each
+fold, the surrogate is deep-copied and fitted on the remaining folds, then
+predicts the held-out fold. A metric is computed per fold and averaged over
+the folds where it is defined; it is <code class="docutils literal notranslate"><span class="pre">nan</span></code> when no fold defines it. With
+one row per fold the result is that of <a class="reference internal" href="saealib.LOOAccuracyEvaluator.html#saealib.LOOAccuracyEvaluator" title="saealib.LOOAccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">LOOAccuracyEvaluator</span></code></a>. The
+shuffle follows the surrogate’s
+random stream without advancing it, and is fixed outside a run. An
+exception from fitting or predicting propagates.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

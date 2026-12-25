@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート精度に応じた動的な切り替え &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>サロゲート精度に応じた動的な切り替え &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -589,7 +589,8 @@
 <h2>サロゲートの精度を追跡する<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>に<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>を渡すと、フィットのたびに精度が計算され、<code class="docutils literal notranslate"><span class="pre">surrogate_manager.last_accuracy</span></code>に記録されます。
 コントローラーが登録されている実行では、世代末に<code class="docutils literal notranslate"><span class="pre">state.surrogate_accuracy</span></code>も公開されます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">LOOAccuracyEvaluator</span></code>は、追加の検証用データを用意せず、現在の学習データに対する一個抜き交差検証で精度を求めます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">LOOAccuracyEvaluator</span></code>は、追加の検証用データを用意せず、現在の学習データに対する一個抜き交差検証で精度を求めます。
+学習データの平均に近い値を予測するモデルでは、順位相関が実際より大幅に低く出ることがあります。<a class="reference internal" href="../concepts/surrogate_modeling/surrogate_switching.html"><span class="std std-doc">AccuracyBasedSurrogateSwitcher</span></a>の警告を参照してください。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
     <span class="n">GA</span><span class="p">,</span>

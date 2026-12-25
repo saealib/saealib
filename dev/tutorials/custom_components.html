@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>Add a custom component to an existing contract &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -591,27 +591,31 @@ When you need new search, prediction, evaluation, or generation logic, choose th
 <td><p><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">fit()</span></code> and <code class="docutils literal notranslate"><span class="pre">predict()</span></code> returning <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Evaluation backend</p></td>
+<tr class="row-odd"><td><p>Training data</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">target_kind</span></code>, which states what <code class="docutils literal notranslate"><span class="pre">train_y</span></code> holds, and <code class="docutils literal notranslate"><span class="pre">build()</span></code> returning <code class="docutils literal notranslate"><span class="pre">TrainingData</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Evaluation backend</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluate_batch(x,</span> <span class="pre">problem)</span> <span class="pre">-&gt;</span> <span class="pre">EvaluationResult</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Violation aggregation into <code class="docutils literal notranslate"><span class="pre">cv</span></code></p></td>
+<tr class="row-odd"><td><p>Violation aggregation into <code class="docutils literal notranslate"><span class="pre">cv</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">aggregate(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Candidate repair before bounds clipping and rounding</p></td>
+<tr class="row-even"><td><p>Candidate repair before bounds clipping and rounding</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Repair</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">repair(x,</span> <span class="pre">*,</span> <span class="pre">constraints,</span> <span class="pre">lb,</span> <span class="pre">ub)</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Step proposal and result application</p></td>
+<tr class="row-odd"><td><p>Step proposal and result application</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">OptimizationStrategy</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">propose()</span></code> returning <code class="docutils literal notranslate"><span class="pre">Proposal</span></code>, <code class="docutils literal notranslate"><span class="pre">apply_results()</span></code> updating the working population</p></td>
 </tr>
-<tr class="row-odd"><td><p>Initial candidates of step 0</p></td>
+<tr class="row-even"><td><p>Initial candidates of step 0</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Initializer</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">initial_candidates(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">progress,</span> <span class="pre">limit)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>A runtime decision rule</p></td>
+<tr class="row-odd"><td><p>A runtime decision rule</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Controller</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">decide(observation)</span></code> returning <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> / <code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code> commands</p></td>
 </tr>

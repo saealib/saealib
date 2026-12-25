@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -680,6 +680,7 @@
 <li><p>現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ask()</span></code>に渡した<code class="docutils literal notranslate"><span class="pre">n_offspring</span></code>は無視されます。子個体数はラップしたアルゴリズム自身の設定（例：<code class="docutils literal notranslate"><span class="pre">pop_size</span></code>）で固定されます。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>の上位k件への打ち切りでは、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>が生成したものの一部だけを<code class="docutils literal notranslate"><span class="pre">tell()</span></code>に渡します。既定では<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。インデックスに依存するアルゴリズム（例：差分進化）では、部分的な<code class="docutils literal notranslate"><span class="pre">tell()</span></code>により親と子個体の対応が気付かないままずれるためです。それでも許可する場合は<code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>を渡します。</p></li>
+<li><p>ラベル、順位、制約値を予測するサロゲートを使う<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>では、真に評価しない候補の値がありません。<code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code>と<code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm</span></code>では、評価しない候補が残る計画を拒否します。拒否の時期は<a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>を参照してください。独自のplannerを指定せずに<code class="docutils literal notranslate"><span class="pre">evaluation_ratio=1.0</span></code>にするか、<code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>を指定するか、<code class="docutils literal notranslate"><span class="pre">feedback_builder=ComparatorWorstFallback()</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は、評価しなかった候補に個体群で最も悪い目的値を渡します。</p></li>
 <li><p>ラップしたエンジンに設定した<code class="docutils literal notranslate"><span class="pre">seed</span></code>は、そのエンジンをsaealibの外で直接使う場合にだけ適用されます。saealib内では、非公開の作業コピーの最初のsetupがコンポーネントの位置ストリームから引いた1つの整数シードを受け取り、ラップしたエンジン自体は変更されません。</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm(strategy,</span> <span class="pre">*,</span> <span class="pre">allow_partial_tell=False)</span></code>はDEAPのgenerate/update戦略をラップし、<code class="docutils literal notranslate"><span class="pre">deap</span></code> extraが必要です。

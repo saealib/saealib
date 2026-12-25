@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -744,10 +744,37 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 </section>
 <section id="weights-direction">
 <h2>weights/direction引数の意味<a class="headerlink" href="#weights-direction" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>など一部の獲得関数は、<code class="docutils literal notranslate"><span class="pre">weights</span></code>引数で多目的予測をスカラー化できます。
-<code class="docutils literal notranslate"><span class="pre">weights=np.array([-1.0])</span></code>のように、最小化したい目的には負の重みを使います。</p>
-<p><code class="docutils literal notranslate"><span class="pre">direction</span></code>引数を指定すると、大きさを持たない符号だけのスカラー化になり、<code class="docutils literal notranslate"><span class="pre">weights</span></code>よりも優先されます。
-<code class="docutils literal notranslate"><span class="pre">direction</span></code>を明示しない場合、<code class="docutils literal notranslate"><span class="pre">direction_sensitive</span></code>が<code class="docutils literal notranslate"><span class="pre">True</span></code>の獲得関数には問題の<code class="docutils literal notranslate"><span class="pre">direction</span></code>が自動的に注入されます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">weights</span></code>は各目的の重要度を表し、<code class="docutils literal notranslate"><span class="pre">direction</span></code>は目的を最大化するか（<code class="docutils literal notranslate"><span class="pre">+1</span></code>）最小化するか（<code class="docutils literal notranslate"><span class="pre">-1</span></code>）を表します。
+<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>と<code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code>は、方向 × 重み × 予測平均を全目的について合計します。
+2目的とも最小化する問題で<code class="docutils literal notranslate"><span class="pre">MeanPrediction(weights=[2.0,</span> <span class="pre">1.0])</span></code>を使うと、予測が<code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">4)</span></code>の候補のスコアは<code class="docutils literal notranslate"><span class="pre">-6</span></code>、<code class="docutils literal notranslate"><span class="pre">(3,</span> <span class="pre">1)</span></code>の候補は<code class="docutils literal notranslate"><span class="pre">-7</span></code>となり、前者を優先します。重みがなければ後者を優先します。
+<code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code>は、重み × 標準偏差を合計し、方向は使いません。</p>
+<p>重みは、有限で負でない値を目的ごとに1つ渡します。制約値のチャンネルを読む<code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code>には、制約ごとに1つ渡します。
+重み<code class="docutils literal notranslate"><span class="pre">0</span></code>の目的は、予測が<code class="docutils literal notranslate"><span class="pre">nan</span></code>や無限大でも合計から除かれます。少なくとも1つは正の値にします。
+それ以外の値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。重みの数が違う場合は、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>または変更の適用時に拒否されます。独自のサロゲートマネージャーや、制約値を返す独自の学習データの集合では、最初の採点で予測の列数と比べ、<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。
+予測値がラベルまたは順位の場合、列は目的に対応しないため、重みは使いません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">direction</span></code>を明示しない場合、<code class="docutils literal notranslate"><span class="pre">direction_sensitive</span></code>が<code class="docutils literal notranslate"><span class="pre">True</span></code>の獲得関数には問題の<code class="docutils literal notranslate"><span class="pre">direction</span></code>が自動的に注入されます。
+<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の外で<code class="docutils literal notranslate"><span class="pre">score()</span></code>を直接呼び出す場合は注入元の問題がないため、小さいほど良いときは<code class="docutils literal notranslate"><span class="pre">direction</span></code>を渡します。</p>
+<p>予測値がラベルまたは順位の場合（<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>を参照）、戦略が候補を採点する間の<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は全列で<code class="docutils literal notranslate"><span class="pre">+1</span></code>です。ラベルはどの問題でも大きいほど良いためです。<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>に従う獲得関数は、組み込みでも独自でも、ラベルのために変更する必要はありません。</p>
+<p>これは、獲得関数を呼び出したスレッドで<code class="docutils literal notranslate"><span class="pre">score()</span></code>または<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を実行している間だけ成り立ちます。ほかのスレッドに処理を渡すコードでは、先に<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>を読み、その値を渡します。ほかのスレッドの中で読むと、問題の方向になります。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ThreadedMean</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;候補をいくつかに分け、複数のスレッドで採点する。&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">score</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">direction</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span>
+        <span class="n">blocks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array_split</span><span class="p">(</span><span class="n">prediction</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">()</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">block</span><span class="p">:</span> <span class="n">block</span> <span class="o">@</span> <span class="n">direction</span><span class="p">,</span> <span class="n">blocks</span><span class="p">)))</span>
+</pre></div>
+</div>
 </section>
 <section id="id9">
 <h2>独自AcquisitionFunctionの実装方法<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SurrogateAccuracy &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>saealib.SurrogateAccuracy &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -872,7 +872,9 @@
 <dl class="py attribute">
 <dt class="sig sig-object py" id="saealib.SurrogateAccuracy.metrics">
 <span class="sig-name descname"><span class="pre">metrics</span></span><a class="headerlink" href="#saealib.SurrogateAccuracy.metrics" title="Link to this definition">#</a></dt>
-<dd><p>Mapping from metric name (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;spearman&quot;</span></code>) to scalar value.</p>
+<dd><p>Mapping from metric name (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;spearman&quot;</span></code>) to scalar value. A
+metric that cannot be computed is <code class="docutils literal notranslate"><span class="pre">nan</span></code>; the mapping is empty when
+there are too few rows to hold one out.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>dict[str, float]</p>
@@ -883,7 +885,9 @@
 <dl class="py attribute">
 <dt class="sig sig-object py" id="saealib.SurrogateAccuracy.n_samples">
 <span class="sig-name descname"><span class="pre">n_samples</span></span><a class="headerlink" href="#saealib.SurrogateAccuracy.n_samples" title="Link to this definition">#</a></dt>
-<dd><p>Number of training samples used for evaluation.</p>
+<dd><p>Number of samples used for evaluation. K-fold cross-validation counts
+the held-out rows of the folds where every metric is defined, so a
+number below the training rows means that some fold was left out.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>int</p>

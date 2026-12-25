@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>MaxUnc (Uncertainty Sampling) &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>MaxUnc (Uncertainty Sampling) &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1128,7 +1128,7 @@ The crossover, mutation, parent-selection, and environmental-selection combinati
 <h2>Parameters and variants<a class="headerlink" href="#parameters-and-variants" title="Link to this heading">#</a></h2>
 <p><strong>weights (aggregating uncertainty across multiple objectives)</strong>: Adjusted via <code class="docutils literal notranslate"><span class="pre">MaxUncertainty(weights=...)</span></code>.
 In multi-objective problems, a predictive standard deviation <span class="math notranslate nohighlight">\(\sigma_1(x), \ldots, \sigma_m(x)\)</span> is obtained for each objective, and these need to be aggregated into a single score.
-The default <code class="docutils literal notranslate"><span class="pre">weights=None</span></code> uses the simple average across objectives (<code class="docutils literal notranslate"><span class="pre">std.mean(axis=1)</span></code>); passing an <code class="docutils literal notranslate"><span class="pre">np.ndarray</span></code> uses a weighted sum with those weights.</p>
+The default <code class="docutils literal notranslate"><span class="pre">weights=None</span></code> uses the simple average across objectives (<code class="docutils literal notranslate"><span class="pre">std.mean(axis=1)</span></code>); passing one non-negative weight per objective uses a weighted sum with those weights.</p>
 <p><code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code> has no parameter analogous to EI’s <span class="math notranslate nohighlight">\(\xi\)</span> or LCB’s <span class="math notranslate nohighlight">\(\kappa\)</span> for adjusting the exploration–exploitation trade-off.
 By design, since it uses <span class="math notranslate nohighlight">\(\sigma(x)\)</span> alone as its criterion, it has no weight on the exploitation side.
 To continuously adjust the exploration–exploitation weight, use <a class="reference internal" href="gp_ucb.html"><span class="std std-doc">GP-UCB</span></a>’s <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound(kappa=...)</span></code> and move toward larger <code class="docutils literal notranslate"><span class="pre">kappa</span></code>.</p>

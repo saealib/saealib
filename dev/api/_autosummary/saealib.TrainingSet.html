@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.TrainingSet &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>saealib.TrainingSet &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -861,6 +861,23 @@
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">TrainingSet</span></span><a class="reference internal" href="../../_modules/saealib/surrogate/training_set.html#TrainingSet"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.TrainingSet" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Component</span></code></p>
 <p>Build training data for a driven surrogate manager.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="saealib.TrainingSet.target_kind">
+<span class="sig-name descname"><span class="pre">target_kind</span></span><a class="headerlink" href="#saealib.TrainingSet.target_kind" title="Link to this definition">#</a></dt>
+<dd><p>What <code class="docutils literal notranslate"><span class="pre">train_y</span></code> holds, and therefore how predictions are read.
+<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> is objective values, read in the direction of the
+problem. <code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code> is labels or ranks for which larger is better on
+every problem. <code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code> is constraint values, for
+<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code> or <code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>. There is no
+default: a class that defines <code class="docutils literal notranslate"><span class="pre">build()</span></code> states it, and a subclass that
+leaves <code class="docutils literal notranslate"><span class="pre">build()</span></code> alone inherits it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <p class="rubric">Methods</p>
@@ -1164,7 +1181,10 @@ optimization; its bounds may differ.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet"><code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet"><code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet.target_kind"><code class="docutils literal notranslate"><span class="pre">TrainingSet.target_kind</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet.__init__"><code class="docutils literal notranslate"><span class="pre">TrainingSet.__init__()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet.branch"><code class="docutils literal notranslate"><span class="pre">TrainingSet.branch()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet.build"><code class="docutils literal notranslate"><span class="pre">TrainingSet.build()</span></code></a></li>

@@ -119,11 +119,42 @@ optimizer = Optimizer(
 
 ## The meaning of the weights/direction arguments
 
-Some acquisition functions, such as `MeanPrediction`, can scalarize multi-objective predictions via the `weights` argument.
-Use a negative weight for objectives you want to minimize, e.g. `weights=np.array([-1.0])`.
+`weights` is the importance of each objective, and `direction` says whether an objective is maximized (`+1`) or minimized (`-1`).
+`MeanPrediction` and `CORSDistance` add up direction × weight × predicted mean over the objectives.
+On a problem that minimizes both objectives, `MeanPrediction(weights=[2.0, 1.0])` gives a candidate predicted at `(1, 4)` the score `-6` and one at `(3, 1)` the score `-7`, so the first is preferred; without weights the second is.
+`MaxUncertainty` adds up weight × standard deviation, without a direction.
 
-Specifying the `direction` argument produces a sign-only scalarization with no magnitude, and takes priority over `weights`.
+Pass one finite, non-negative weight per objective. `MaxUncertainty` on a channel of constraint values takes one per constraint.
+An objective with weight `0` is left out of the sum, even where its prediction is `nan` or infinite, and at least one weight must be positive.
+Other values raise `ValidationError`, and a wrong number of weights is refused by `create_runtime()` or when a change is applied. With a custom surrogate manager, or a custom training set of constraint values, the number is compared with the columns of the prediction at the first scoring, which raises `ValidationError`.
+Weights do not apply to predicted labels or ranks, whose columns are not objectives.
+
 If `direction` isn't specified explicitly, the problem's `direction` is injected automatically for acquisition functions where `direction_sensitive` is `True`.
+A direct call to `score()` outside an `Optimizer` has no problem to take it from; pass `direction` there when smaller is better.
+
+When the prediction holds labels or ranks (see [TrainingSet](training_set.md)), `self.direction` is `+1` for every column while the strategy scores the candidates, because larger labels are better on every problem. An acquisition function that follows `self.direction`, built-in or custom, therefore needs no change for labels.
+
+This holds in the thread that called the acquisition function, for as long as `score()` or `evaluate()` runs. Code that hands work to other threads reads `self.direction` first and passes the value on; read inside the other thread, it is the direction of the problem.
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+from saealib import PointwiseAcquisition
+
+
+class ThreadedMean(PointwiseAcquisition):
+    """Scores blocks of candidates in several threads."""
+
+    def compute_reference(self, archive, rng=None):
+        return None
+
+    def score(self, prediction, reference=None, rng=None):
+        direction = self.direction
+        blocks = np.array_split(prediction.value, 4)
+        with ThreadPoolExecutor() as pool:
+            return np.concatenate(list(pool.map(lambda block: block @ direction, blocks)))
+```
 
 ## Implementing a custom AcquisitionFunction
 

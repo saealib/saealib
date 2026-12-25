@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート管理 &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>サロゲート管理 &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -670,7 +670,48 @@
 <section id="surrogatemanageracquisition">
 <h2>SurrogateManagerとアーカイブベースacquisitionの拡張<a class="headerlink" href="#surrogatemanageracquisition" title="Link to this heading">#</a></h2>
 <p>独自の予測方式が必要な場合は<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>を継承し、アーカイブと特徴入力に応じて<code class="docutils literal notranslate"><span class="pre">predict()</span></code>と<code class="docutils literal notranslate"><span class="pre">fit()</span></code>を実装します。
-独自のアーカイブベース基準が必要な場合は<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を実装します。</p>
+目的値ではない値は、<code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager</span></code>が<code class="docutils literal notranslate"><span class="pre">&quot;win_rate&quot;</span></code>を使うように、<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>以外の名前のチャンネルで返します。この名前は目的値として保存されるのを防ぐだけで、読み方は伝えません。
+独自のマネージャーが自分で作ったチャンネルは、<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>や<code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code>など、目的値を読む組み込みの獲得関数では目的値として読まれます。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>が名前で選んだ場合も同じです。問題の方向に従うか、アーカイブの目的値と比べて採点し、拒否もされません。
+このようなチャンネルは、中身の意味を知っている独自の獲得関数で採点します。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionFunction</span><span class="p">,</span> <span class="n">AcquisitionResult</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">PredictionChannel</span><span class="p">,</span> <span class="n">SurrogateManager</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">NearestRankManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Predict the rank of the nearest archive row; larger is better.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Nothing to train.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_x</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">):</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
+        <span class="n">gain</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">rank</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">gain</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">distance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">-</span> <span class="n">x</span><span class="p">[</span><span class="kc">None</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">nearest</span> <span class="o">=</span> <span class="n">distance</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">channel</span> <span class="o">=</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">rank</span><span class="p">[</span><span class="n">nearest</span><span class="p">,</span> <span class="kc">None</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="p">(</span><span class="n">channels</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;rank&quot;</span><span class="p">:</span> <span class="n">channel</span><span class="p">})</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">RankAcquisition</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prefer candidates with a larger rank.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">candidates_x</span><span class="p">,</span>
+        <span class="n">prediction</span><span class="p">,</span>
+        <span class="n">archive</span><span class="p">,</span>
+        <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">prepared</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">progress</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;rank&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
+</pre></div>
+</div>
+<p>両方を戦略に渡します。例：<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy(20,</span> <span class="pre">2,</span> <span class="pre">surrogate_manager=NearestRankManager(),</span> <span class="pre">acquisition=RankAcquisition())</span></code></p>
+<p>独自のアーカイブベース基準が必要な場合は<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を実装します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionFunction</span><span class="p">,</span> <span class="n">AcquisitionResult</span>
 

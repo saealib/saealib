@@ -126,7 +126,7 @@ The crossover, mutation, parent-selection, and environmental-selection combinati
 
 **weights (aggregating uncertainty across multiple objectives)**: Adjusted via `MaxUncertainty(weights=...)`.
 In multi-objective problems, a predictive standard deviation $\sigma_1(x), \ldots, \sigma_m(x)$ is obtained for each objective, and these need to be aggregated into a single score.
-The default `weights=None` uses the simple average across objectives (`std.mean(axis=1)`); passing an `np.ndarray` uses a weighted sum with those weights.
+The default `weights=None` uses the simple average across objectives (`std.mean(axis=1)`); passing one non-negative weight per objective uses a weighted sum with those weights.
 
 `MaxUncertainty` has no parameter analogous to EI's $\xi$ or LCB's $\kappa$ for adjusting the exploration–exploitation trade-off.
 By design, since it uses $\sigma(x)$ alone as its criterion, it has no weight on the exploitation side.

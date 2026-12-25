@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.CORSDistance &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>saealib.CORSDistance &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -912,8 +912,11 @@ value preserves the legacy fixed-scale behavior.</p></li>
 <code class="docutils literal notranslate"><span class="pre">&lt;0.95,</span> <span class="pre">0.25,</span> <span class="pre">0.05,</span> <span class="pre">0.03,</span> <span class="pre">0&gt;</span></code>; reported as the
 stronger of the two search patterns the paper tested on the
 Dixon-Szego benchmark suite.</p></li>
-<li><p><strong>weights</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) – Weights for magnitude-aware scalarization of multi-objective
-predicted means. shape: (n_obj,). See <a class="reference internal" href="saealib.MeanPrediction.html#saealib.MeanPrediction" title="saealib.MeanPrediction"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanPrediction</span></code></a>.</p></li>
+<li><p><strong>weights</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) – Importance of each objective, shape: (n_obj,). The score is the sum of
+direction x weight x predicted mean. Values are finite and not negative;
+an objective with weight 0 is ignored, and at least one weight is
+positive. Not applied to predicted labels or ranks. <code class="docutils literal notranslate"><span class="pre">None</span></code> weighs all
+objectives equally.</p></li>
 <li><p><strong>direction</strong> (<em>np.ndarray</em><em> or </em><em>None</em>) – Per-objective optimization direction (+1 = maximize, -1 =
 minimize). See <a class="reference internal" href="saealib.MeanPrediction.html#saealib.MeanPrediction" title="saealib.MeanPrediction"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanPrediction</span></code></a>. When unset, it is the
 direction of the problem being solved.</p></li>

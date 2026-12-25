@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -681,9 +681,10 @@
 <section id="id4">
 <h2>文脈依存フック<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p>一部のフックは文脈のキーワード引数を受け取ります。
-<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>は<code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">ctx)</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>は<code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>はキーワード専用の<code class="docutils literal notranslate"><span class="pre">progress</span></code>を受け取ります。
+<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>は<code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>は<code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>はキーワード専用の<code class="docutils literal notranslate"><span class="pre">progress</span></code>を受け取ります。
 <code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>と<code class="docutils literal notranslate"><span class="pre">predict</span></code>は<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>、<code class="docutils literal notranslate"><span class="pre">progress</span></code>をキーワード引数として受け取ります。
-独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。</p>
+独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。
+<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/training_set.html"><span class="std std-doc">TrainingSet</span></a>を参照してください。</p>
 <p>純粋な計算であるフック — <code class="docutils literal notranslate"><span class="pre">Surrogate.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>、交叉・変異の本体、<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>、<code class="docutils literal notranslate"><span class="pre">Variable</span></code> — は文脈引数を受け取りません。</p>
 </section>
 <section id="with-post-with-post-fit">

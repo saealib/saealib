@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.IndividualBasedStrategy &#8212; saealib 0.1.1.dev249+g3d44f9979 ドキュメント</title>
+    <title>saealib.IndividualBasedStrategy &#8212; saealib 0.1.1.dev250+gd0425ba46 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=f587b473"></script>
+    <script src="../../_static/documentation_options.js?v=fce1cf0d"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -867,7 +867,9 @@
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>evaluation_ratio</strong> (<em>float</em><em>, </em><em>optional</em>) -- Fraction of offspring selected for true objective evaluation.
 Every offspring is passed to <code class="docutils literal notranslate"><span class="pre">algorithm.tell()</span></code>; candidates without
-true evaluations use their surrogate-predicted objective values.</p></li>
+true evaluations use their surrogate-predicted objective values. A
+surrogate that predicts labels, ranks, or constraint values only
+chooses which offspring to evaluate, and the others are discarded.</p></li>
 <li><p><strong>algorithm</strong> (<em>Any</em>)</p></li>
 <li><p><strong>surrogate_manager</strong> (<em>Any</em>)</p></li>
 <li><p><strong>acquisition</strong> (<em>Any</em>)</p></li>
@@ -899,7 +901,7 @@ configured on the <a class="reference internal" href="saealib.SurrogateManager.h
 <td><p>Return the feature-encoder diagnostics for <code class="docutils literal notranslate"><span class="pre">problem</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.IndividualBasedStrategy.propose" title="saealib.IndividualBasedStrategy.propose"><code class="xref py py-obj docutils literal notranslate"><span class="pre">propose</span></code></a></p></td>
-<td><p>Return the proposal of one step.</p></td>
+<td><p>Refuse a plan that withholds rows from an algorithm that needs them.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.IndividualBasedStrategy.set_params" title="saealib.IndividualBasedStrategy.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
 <td><p>Change the values the component declares as settable during a run.</p></td>
@@ -1039,17 +1041,16 @@ template that keeps its population elsewhere is refused.</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.IndividualBasedStrategy.propose">
-<span class="sig-prename descclassname"><span class="pre">IndividualBasedStrategy.</span></span><span class="sig-name descname"><span class="pre">propose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.IndividualBasedStrategy.propose" title="Link to this definition">#</a></dt>
-<dd><p>Return the proposal of one step.</p>
+<span class="sig-prename descclassname"><span class="pre">IndividualBasedStrategy.</span></span><span class="sig-name descname"><span class="pre">propose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/strategies/ib.html#IndividualBasedStrategy.propose"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.IndividualBasedStrategy.propose" title="Link to this definition">#</a></dt>
+<dd><p>Refuse a plan that withholds rows from an algorithm that needs them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a>) -- Working population of the step.</p></li>
-<li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>) -- Working archive of the step.</p></li>
-<li><p><strong>progress</strong> (<em>Progress</em>) -- Step counters of the run.</p></li>
-<li><p><strong>limit</strong> (<em>int</em><em> or </em><em>None</em>) -- Rows the step may add to the evaluation budget, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when
-the run has no hard budget.</p></li>
-<li><p><strong>comparator</strong> (<em>Component</em><em> or </em><em>None</em>) -- Comparator held by the root and lent to the strategy.</p></li>
+<li><p><strong>population</strong> (<em>Any</em>)</p></li>
+<li><p><strong>archive</strong> (<em>Any</em>)</p></li>
+<li><p><strong>progress</strong> (<em>Any</em>)</p></li>
+<li><p><strong>limit</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>comparator</strong> (<em>Any</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>

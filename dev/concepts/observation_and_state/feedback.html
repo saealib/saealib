@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Feedback &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>Feedback &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -651,8 +651,11 @@ Each row is identified by <code class="docutils literal notranslate"><span class
 <section id="true-predicted-mixed-and-empty-feedback">
 <h2>True, predicted, mixed, and empty feedback<a class="headerlink" href="#true-predicted-mixed-and-empty-feedback" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">TrueOnlyFeedback</span></code> returns only rows completed by true evaluation.
-<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code> returns the objective prediction channel for all candidates and requires an <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> channel in the prediction.
+<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code> returns the objective prediction channel for all candidates and requires an <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> channel in the prediction. A run whose surrogate predicts labels, ranks, or constraint values is refused with it.
 <code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code> gives priority to true evaluation and fills the remaining rows with objective predictions.
+When the surrogate predicts something other than objective values, a builder receives a prediction without the <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> channel. <code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code> then passes only the rows that have a value to <code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>, and calls it for no row if none was evaluated; <code class="docutils literal notranslate"><span class="pre">PSO</span></code>, which needs a row for every particle, still receives them all.
+With such a surrogate, <code class="docutils literal notranslate"><span class="pre">PymooAlgorithm</span></code> and <code class="docutils literal notranslate"><span class="pre">DeapGenerateUpdateAlgorithm</span></code> need every candidate evaluated unless <code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code>, so a plan that skips one is refused. DEAP’s <code class="docutils literal notranslate"><span class="pre">cma.Strategy</span></code> and <code class="docutils literal notranslate"><span class="pre">cma.StrategyOnePlusLambda</span></code> have a fixed number of candidates; with a built-in evaluation planner and a built-in surrogate manager, <code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> refuses the configuration before any evaluation, and a change during a run is refused when it is applied. Otherwise <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> is raised once the candidates are known: the initial points have been evaluated by then, the candidates of that generation have not.
+An explicit <code class="docutils literal notranslate"><span class="pre">evaluation_planner</span></code> takes precedence over <code class="docutils literal notranslate"><span class="pre">evaluation_ratio</span></code>, so with one <code class="docutils literal notranslate"><span class="pre">evaluation_ratio=1.0</span></code> does not evaluate every candidate; use <code class="docutils literal notranslate"><span class="pre">EvaluateAll()</span></code>. <code class="docutils literal notranslate"><span class="pre">allow_partial_tell=True</span></code> on the algorithm or <code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback()</span></code> also resolves the refusal.
 <code class="docutils literal notranslate"><span class="pre">NoFeedback</span></code> returns an empty feedback result.
 <code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code> wraps another builder and fills missing rows with the comparator’s worst population objective.</p>
 <p>These are policies for selecting available observations and placing them in one <code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>, not functions that decide which value is correct.

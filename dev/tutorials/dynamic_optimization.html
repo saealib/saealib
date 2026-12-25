@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Dynamic Switching Based on Surrogate Accuracy &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>Dynamic Switching Based on Surrogate Accuracy &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -588,7 +588,8 @@ This page shows how to register a controller while reading surrogate accuracy.</
 <h2>Track surrogate accuracy<a class="headerlink" href="#track-surrogate-accuracy" title="Link to this heading">#</a></h2>
 <p>Passing an <code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code> to <code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> computes accuracy on every fit and records it in <code class="docutils literal notranslate"><span class="pre">surrogate_manager.last_accuracy</span></code>.
 When a controller is registered, the run also publishes <code class="docutils literal notranslate"><span class="pre">state.surrogate_accuracy</span></code> at generation end.</p>
-<p><code class="docutils literal notranslate"><span class="pre">LOOAccuracyEvaluator</span></code> computes accuracy via leave-one-out cross-validation on the current training data, without preparing any additional held-out data.</p>
+<p><code class="docutils literal notranslate"><span class="pre">LOOAccuracyEvaluator</span></code> computes accuracy via leave-one-out cross-validation on the current training data, without preparing any additional held-out data.
+Its rank correlation can be far too low for a model that predicts close to the mean of its training data; see the warning in <a class="reference internal" href="../concepts/surrogate_modeling/surrogate_switching.html"><span class="std std-doc">AccuracyBasedSurrogateSwitcher</span></a>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CrossoverBLXAlpha</span><span class="p">,</span>
     <span class="n">GA</span><span class="p">,</span>

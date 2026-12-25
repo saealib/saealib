@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev249+g3d44f9979 documentation</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev250+gd0425ba46 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=6c9d0fdd"></script>
+    <script src="../../_static/documentation_options.js?v=65fb74a3"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -743,10 +743,37 @@ The typical usage is to extract training data with <a class="reference internal"
 </section>
 <section id="the-meaning-of-the-weights-direction-arguments">
 <h2>The meaning of the weights/direction arguments<a class="headerlink" href="#the-meaning-of-the-weights-direction-arguments" title="Link to this heading">#</a></h2>
-<p>Some acquisition functions, such as <code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>, can scalarize multi-objective predictions via the <code class="docutils literal notranslate"><span class="pre">weights</span></code> argument.
-Use a negative weight for objectives you want to minimize, e.g. <code class="docutils literal notranslate"><span class="pre">weights=np.array([-1.0])</span></code>.</p>
-<p>Specifying the <code class="docutils literal notranslate"><span class="pre">direction</span></code> argument produces a sign-only scalarization with no magnitude, and takes priority over <code class="docutils literal notranslate"><span class="pre">weights</span></code>.
-If <code class="docutils literal notranslate"><span class="pre">direction</span></code> isn’t specified explicitly, the problem’s <code class="docutils literal notranslate"><span class="pre">direction</span></code> is injected automatically for acquisition functions where <code class="docutils literal notranslate"><span class="pre">direction_sensitive</span></code> is <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">weights</span></code> is the importance of each objective, and <code class="docutils literal notranslate"><span class="pre">direction</span></code> says whether an objective is maximized (<code class="docutils literal notranslate"><span class="pre">+1</span></code>) or minimized (<code class="docutils literal notranslate"><span class="pre">-1</span></code>).
+<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code> and <code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code> add up direction × weight × predicted mean over the objectives.
+On a problem that minimizes both objectives, <code class="docutils literal notranslate"><span class="pre">MeanPrediction(weights=[2.0,</span> <span class="pre">1.0])</span></code> gives a candidate predicted at <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">4)</span></code> the score <code class="docutils literal notranslate"><span class="pre">-6</span></code> and one at <code class="docutils literal notranslate"><span class="pre">(3,</span> <span class="pre">1)</span></code> the score <code class="docutils literal notranslate"><span class="pre">-7</span></code>, so the first is preferred; without weights the second is.
+<code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code> adds up weight × standard deviation, without a direction.</p>
+<p>Pass one finite, non-negative weight per objective. <code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code> on a channel of constraint values takes one per constraint.
+An objective with weight <code class="docutils literal notranslate"><span class="pre">0</span></code> is left out of the sum, even where its prediction is <code class="docutils literal notranslate"><span class="pre">nan</span></code> or infinite, and at least one weight must be positive.
+Other values raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>, and a wrong number of weights is refused by <code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> or when a change is applied. With a custom surrogate manager, or a custom training set of constraint values, the number is compared with the columns of the prediction at the first scoring, which raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.
+Weights do not apply to predicted labels or ranks, whose columns are not objectives.</p>
+<p>If <code class="docutils literal notranslate"><span class="pre">direction</span></code> isn’t specified explicitly, the problem’s <code class="docutils literal notranslate"><span class="pre">direction</span></code> is injected automatically for acquisition functions where <code class="docutils literal notranslate"><span class="pre">direction_sensitive</span></code> is <code class="docutils literal notranslate"><span class="pre">True</span></code>.
+A direct call to <code class="docutils literal notranslate"><span class="pre">score()</span></code> outside an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> has no problem to take it from; pass <code class="docutils literal notranslate"><span class="pre">direction</span></code> there when smaller is better.</p>
+<p>When the prediction holds labels or ranks (see <a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>), <code class="docutils literal notranslate"><span class="pre">self.direction</span></code> is <code class="docutils literal notranslate"><span class="pre">+1</span></code> for every column while the strategy scores the candidates, because larger labels are better on every problem. An acquisition function that follows <code class="docutils literal notranslate"><span class="pre">self.direction</span></code>, built-in or custom, therefore needs no change for labels.</p>
+<p>This holds in the thread that called the acquisition function, for as long as <code class="docutils literal notranslate"><span class="pre">score()</span></code> or <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> runs. Code that hands work to other threads reads <code class="docutils literal notranslate"><span class="pre">self.direction</span></code> first and passes the value on; read inside the other thread, it is the direction of the problem.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ThreadedMean</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Scores blocks of candidates in several threads.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">score</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">direction</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">direction</span>
+        <span class="n">blocks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array_split</span><span class="p">(</span><span class="n">prediction</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">()</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">block</span><span class="p">:</span> <span class="n">block</span> <span class="o">@</span> <span class="n">direction</span><span class="p">,</span> <span class="n">blocks</span><span class="p">)))</span>
+</pre></div>
+</div>
 </section>
 <section id="implementing-a-custom-acquisitionfunction">
 <h2>Implementing a custom AcquisitionFunction<a class="headerlink" href="#implementing-a-custom-acquisitionfunction" title="Link to this heading">#</a></h2>

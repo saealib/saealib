@@ -58,6 +58,8 @@ Feasibility used by these conditions comes from the constraint definitions (each
 
 `max_fe` is a loose limit checked between steps: a step that has begun is finished, so it can exceed `max_fe`, and all initial candidates are evaluated even when there are more of them than `max_fe`. `Problem.hard_max_fe` is never exceeded: evaluations that would go over the remaining hard budget are not run.
 
+After 100 consecutive committed steps of the outermost optimization with no new evaluation charged anywhere in the run (inner optimizations included) and no evaluation outstanding, the run emits one `RuntimeWarning` naming the strategy and the count. The run keeps going, so `max_fe` alone does not end a run whose steps evaluate nothing; bound it with `max_steps(...)` or `max_gen(...)`.
+
 ## Changing a threshold during a run
 
 `value` (on `max_fe`, `max_gen`, `max_steps`, `f_target`) and `window`/`tol` (on `stalled`) are runtime parameters: a controller or `runtime.request` can change them at a commit point, and the change applies from the next observation the run consults.

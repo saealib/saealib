@@ -60,6 +60,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 `PostAskEvent`は密な`x`候補を返す`Algorithm.ask()`呼び出しごとに1回発火するため、`GenerationBasedStrategy(gen_ctrl)`では1ステップに`gen_ctrl + 1`回発火します。`PostCrossoverEvent`と`PostMutationEvent`は交叉または変異の呼び出しごとに1回発火するため、`GA`では`PostAskEvent`とともに発火し、`PSO`では`PostAskEvent`だけが発火します。
 `PostEvaluationEvent`は公開された評価計画ごとに1回発火し、遷移が要求する評価では発火しません。`PostEvaluationRequestEvent`は、初期リクエストと遷移リクエストを含む計上対象の評価リクエストごとに1回発火します。
 `ConfigurationCommittedEvent`は構成を変える公開のときだけ発火し、`RoleCallEvent`は観測対象のロールメソッド呼び出しの前後に1回ずつ発火します。
+`RoleCallEvent`通知は最外側のステップがコミットするまでキューに置かれるため、失敗して再試行されたステップでは、失敗前に評価された行に対する`violation_aggregator`の呼び出しは配信されません。
 
 ## ハンドラーの失敗とクローズ
 

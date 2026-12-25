@@ -60,6 +60,7 @@ Each later step around a strategy fires `GenerationStartEvent` before proposing 
 `PostAskEvent` fires once per `Algorithm.ask()` call that returns dense `x` candidates, so `GenerationBasedStrategy(gen_ctrl)` fires it `gen_ctrl + 1` times per step; `PostCrossoverEvent` and `PostMutationEvent` fire once per crossover or mutation call, so `GA` fires them with `PostAskEvent`, while `PSO` fires only `PostAskEvent`.
 `PostEvaluationEvent` fires once per published evaluation plan and not for evaluations a transition requests; `PostEvaluationRequestEvent` fires once for every counted evaluation request, including the initial request and transition requests.
 `ConfigurationCommittedEvent` fires only on a publication that changes the configuration, and `RoleCallEvent` fires before and after each observed role-method call.
+`RoleCallEvent` notifications are queued until the outermost step commits, so after a failed and retried step, the `violation_aggregator` calls for rows evaluated before the failure are not delivered.
 
 ## Handler failures and closing
 

@@ -8,7 +8,9 @@ functions used in surrogate-assisted optimization.
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -27,7 +29,19 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.exceptions import ValidationError
+from saealib.component.tree import build_tree
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.surrogate._prediction_meaning import (
+    _COMPARES,
+    _WORKING_PAIRS,
+    _acquisition_mismatch,
+    _mismatch_message,
+)
+from saealib.surrogate.prediction import (
+    _OBJECTIVE_TARGET,
+    _SCORE_TARGET,
+    _target_kind_of_prediction,
+)
 
 if TYPE_CHECKING:
     from saealib.execution.driving import Progress
@@ -84,8 +98,100 @@ class AcquisitionResult:
     artifacts: dict[str, Any] = field(default_factory=dict)
 
 
+# An acquisition, what the prediction it reads holds, and the output count.
+_Reader = tuple[Any, str, int]
+
+# The prediction being scored and who reads something other than objectives from it.
+_SCORING: ContextVar[tuple[Any, tuple[_Reader, ...]] | None] = ContextVar(
+    "saealib_acquisition_scoring", default=None
+)
+
+
+def _refuse_kind(reads: str, kind: str) -> None:
+    raise ConfigurationError(
+        _mismatch_message(reads, "the surrogate manager", kind, _WORKING_PAIRS[kind]),
+        code="prediction_kind_mismatch",
+    )
+
+
+def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) -> None:
+    """Refuse a prediction whose values ``acquisition`` would misread."""
+    kind = _target_kind_of_prediction(prediction)
+    reads = _acquisition_mismatch(acquisition, kind)
+    if reads is not None:
+        _refuse_kind(reads, kind)
+
+
+def _require_comparable(
+    acquisition: Any, prediction: SurrogatePrediction | None = None
+) -> None:
+    """Refuse to compare anything but predicted objectives with the archive.
+
+    Every bundled comparison calls this where it starts, so that a subclass
+    calling it through ``super()`` is covered.  Without ``prediction`` the
+    prediction that ``acquisition`` is being evaluated on counts.
+    """
+    kind = _target_kind_of_prediction(prediction)
+    if prediction is None:
+        active = _SCORING.get()
+        for reader, read_kind, _ in () if active is None else active[1]:
+            if reader is acquisition:
+                kind = read_kind
+    if kind != _OBJECTIVE_TARGET:
+        _refuse_kind(f"{type(acquisition).__name__} {_COMPARES}", kind)
+
+
+def _readers_of(
+    acquisition: Any, prediction: SurrogatePrediction | None
+) -> tuple[_Reader, ...]:
+    """Return ``acquisition`` and those inside it unless they read objectives."""
+    kind = _target_kind_of_prediction(prediction)
+    if prediction is None or kind == _OBJECTIVE_TARGET:
+        return ()
+    readers = (
+        build_tree(acquisition).values()
+        if isinstance(acquisition, Component)
+        else (acquisition,)
+    )
+    return tuple((reader, kind, prediction.value.shape[1]) for reader in readers)
+
+
+@contextmanager
+def _scoring(prediction: Any, readers: tuple[_Reader, ...]) -> Generator[None]:
+    token = _SCORING.set((prediction, readers) if readers else None)
+    try:
+        yield
+    finally:
+        _SCORING.reset(token)
+
+
+@contextmanager
+def _reading(
+    acquisition: Any, prediction: SurrogatePrediction | None
+) -> Generator[None]:
+    """Give ``acquisition`` the direction of what ``prediction`` holds.
+
+    A score is better when larger, so the direction of the acquisition and of
+    the acquisitions inside it is +1 per output while it evaluates one.
+    """
+    _require_readable(acquisition, prediction)
+    active = _SCORING.get()
+    if (
+        active is not None
+        and active[0] is prediction
+        and any(reader is acquisition for reader, _, _ in active[1])
+    ):
+        yield
+        return
+    with _scoring(prediction, _readers_of(acquisition, prediction)):
+        yield
+
+
 class _Direction:
-    """Store an explicit direction and resolve an unset one from the bound problem."""
+    """Store an explicit direction and resolve an unset one from the bound problem.
+
+    While the component evaluates a score, the direction is +1 per output.
+    """
 
     def __get__(self, obj: Any, owner: type | None = None) -> Any:
         if obj is None:
@@ -94,6 +200,10 @@ class _Direction:
         frame = _APPLYING.get()
         if frame is not None and frame.suppresses(obj):
             return value
+        scoring = _SCORING.get()
+        for reader, kind, n_output in () if scoring is None else scoring[1]:
+            if reader is obj and kind == _SCORE_TARGET:
+                return np.ones(n_output)
         if value is not None:
             return value
         if _binding_of(obj) is None:
@@ -121,6 +231,15 @@ class AcquisitionFunction(Component):
     # Whether the acquisition's scoring uses problem.direction; specification
     # parameter injection supplies it to functions that opt in via this flag.
     direction_sensitive: bool = True
+
+    # Whether scoring compares the prediction with the objectives in the archive.
+    _compares_with_objectives: bool = False
+
+    # Whether scoring follows the direction of the objectives without comparing.
+    _reads_objective_direction: bool = False
+
+    # Whether ``weights`` holds the importance of each objective.
+    _weighs_objectives: bool = False
 
     direction: Any = _Direction()
 
@@ -347,12 +466,13 @@ class PointwiseAcquisition(AcquisitionFunction):
         if prediction is None:
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
         rng = _operator_rng(self, rng)
-        reference = (
-            self.prepare(archive, rng=rng, progress=progress)
-            if prepared is _UNSET
-            else prepared
-        )
-        scores = self.score(prediction, reference, rng=rng)
+        with _reading(self, prediction):
+            reference = (
+                self.prepare(archive, rng=rng, progress=progress)
+                if prepared is _UNSET
+                else prepared
+            )
+            scores = self.score(prediction, reference, rng=rng)
         scores = np.array(scores, dtype=np.float64, order="C", copy=True)
         if scores.shape != (len(candidates_x),):
             raise ValidationError(
@@ -445,29 +565,36 @@ class CompositeAcquisition(AcquisitionFunction):
         if prediction is None:
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
         n = len(candidates_x)
-        prepared_map = (
-            self.prepare(archive, rng=rng, progress=progress)
-            if prepared is _UNSET
-            else prepared
-        )
-        score_list: list[np.ndarray] = []
-        for name, acq in self.acquisitions.items():
+        projections: dict[str, SurrogatePrediction] = {}
+        for name in self.acquisitions:
             if name not in prediction.channels:
                 raise ValidationError(
                     f"CompositeAcquisition: missing configured channel {name!r}"
                 )
-            projected = prediction.select_channel(name)
+            projections[name] = prediction.select_channel(name)
+        prepared_map = prepared
+        if prepared is _UNSET:
+            readers: tuple[_Reader, ...] = ()
+            for name, acq in self.acquisitions.items():
+                _require_readable(acq, projections[name])
+                readers += _readers_of(acq, projections[name])
+            with _scoring(None, readers):
+                prepared_map = self.prepare(archive, rng=rng, progress=progress)
+        score_list: list[np.ndarray] = []
+        for name, acq in self.acquisitions.items():
+            projected = projections[name]
             child_prepared = (
                 prepared_map[name] if isinstance(prepared_map, dict) else _UNSET
             )
-            result = acq.evaluate(
-                candidates_x,
-                projected,
-                archive,
-                rng=rng,
-                prepared=child_prepared,
-                progress=progress,
-            )
+            with _reading(acq, projected):
+                result = acq.evaluate(
+                    candidates_x,
+                    projected,
+                    archive,
+                    rng=rng,
+                    prepared=child_prepared,
+                    progress=progress,
+                )
             if result.scores is None:
                 raise ValidationError(
                     f"CompositeAcquisition: acquisition {name!r} returned no scores"

@@ -962,9 +962,8 @@ class WeightedSumComparator(Comparator):
     """Comparator for multi-objective optimization via weighted scalarization.
 
     Aggregates multiple objectives into a single scalar using a weighted
-    dot product: score = f @ weights. The sign convention for weights
-    follows the same pattern as SingleObjectiveComparator: use negative
-    weights for minimization (e.g., weights=np.array([-1.0, -1.0])).
+    dot product: score = f @ direction. Use negative entries for
+    minimization (e.g., direction=np.array([-1.0, -1.0])).
 
     Also supports single-objective problems (n_obj == 1).
 

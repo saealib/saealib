@@ -10,6 +10,7 @@ from _support.run_components import (
     AppendingStrategy,
     InjectedError,
     MissingValueError,
+    Part,
     Script,
     scripted_optimizer,
     scripted_problem,
@@ -198,6 +199,19 @@ def test_a_request_handler_failure_does_not_hide_a_failed_transition() -> None:
             runtime.step()
         assert not raised.value.recoverable
         assert "the transition failed after evaluating" in str(raised.value.__cause__)
+
+
+def test_a_replacement_after_an_interrupted_commit_keeps_its_own_value() -> None:
+    run = CheckedRun()
+    run.advance()
+    run.request(Change("set", 0.4))
+    run.request(Change("part", source=Part()))
+    run.fail("commit", KeyboardInterrupt("commit"))
+    assert isinstance(run.advance(), KeyboardInterrupt)
+    run.request(Change("replace", 0.7))
+    run.advance()
+    assert run.runtime.optimizer.strategy.source.scale == 0.7
+    run.finish()
 
 
 @pytest.mark.parametrize("failed", (1, 2, 3))

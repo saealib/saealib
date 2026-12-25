@@ -119,11 +119,42 @@ optimizer = Optimizer(
 
 ## weights/direction引数の意味
 
-`MeanPrediction`など一部の獲得関数は、`weights`引数で多目的予測をスカラー化できます。
-`weights=np.array([-1.0])`のように、最小化したい目的には負の重みを使います。
+`weights`は各目的の重要度を表し、`direction`は目的を最大化するか（`+1`）最小化するか（`-1`）を表します。
+`MeanPrediction`と`CORSDistance`は、方向 × 重み × 予測平均を全目的について合計します。
+2目的とも最小化する問題で`MeanPrediction(weights=[2.0, 1.0])`を使うと、予測が`(1, 4)`の候補のスコアは`-6`、`(3, 1)`の候補は`-7`となり、前者を優先します。重みがなければ後者を優先します。
+`MaxUncertainty`は、重み × 標準偏差を合計し、方向は使いません。
 
-`direction`引数を指定すると、大きさを持たない符号だけのスカラー化になり、`weights`よりも優先されます。
+重みは、有限で負でない値を目的ごとに1つ渡します。制約値のチャンネルを読む`MaxUncertainty`には、制約ごとに1つ渡します。
+重み`0`の目的は、予測が`nan`や無限大でも合計から除かれます。少なくとも1つは正の値にします。
+それ以外の値は`ValidationError`になります。重みの数が違う場合は、`create_runtime()`または変更の適用時に拒否されます。独自のサロゲートマネージャーや、制約値を返す独自の学習データの集合では、最初の採点で予測の列数と比べ、`ValidationError`を送出します。
+予測値がラベルまたは順位の場合、列は目的に対応しないため、重みは使いません。
+
 `direction`を明示しない場合、`direction_sensitive`が`True`の獲得関数には問題の`direction`が自動的に注入されます。
+`Optimizer`の外で`score()`を直接呼び出す場合は注入元の問題がないため、小さいほど良いときは`direction`を渡します。
+
+予測値がラベルまたは順位の場合（[TrainingSet](training_set.md)を参照）、戦略が候補を採点する間の`self.direction`は全列で`+1`です。ラベルはどの問題でも大きいほど良いためです。`self.direction`に従う獲得関数は、組み込みでも独自でも、ラベルのために変更する必要はありません。
+
+これは、獲得関数を呼び出したスレッドで`score()`または`evaluate()`を実行している間だけ成り立ちます。ほかのスレッドに処理を渡すコードでは、先に`self.direction`を読み、その値を渡します。ほかのスレッドの中で読むと、問題の方向になります。
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+from saealib import PointwiseAcquisition
+
+
+class ThreadedMean(PointwiseAcquisition):
+    """候補をいくつかに分け、複数のスレッドで採点する。"""
+
+    def compute_reference(self, archive, rng=None):
+        return None
+
+    def score(self, prediction, reference=None, rng=None):
+        direction = self.direction
+        blocks = np.array_split(prediction.value, 4)
+        with ThreadPoolExecutor() as pool:
+            return np.concatenate(list(pool.map(lambda block: block @ direction, blocks)))
+```
 
 ## 独自AcquisitionFunctionの実装方法
 

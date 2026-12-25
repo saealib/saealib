@@ -26,6 +26,7 @@ from saealib.execution.history import (
     _restore_evaluation_keys,
     _restore_surrogate_accuracy_keys,
 )
+from saealib.surrogate.prediction import _objective_values_only
 
 
 def record_publication(
@@ -244,10 +245,11 @@ def _arrival_surrogate_blocks(
     empty = _empty_surrogate_accuracy_blocks(n_obj)
     if entry is None:
         return empty
-    if entry.predictions is None:
+    predictions = _objective_values_only(entry.predictions)
+    if predictions is None:
         return empty
     candidates = entry.candidates
-    objective_channel = entry.predictions.channels.get("objective")
+    objective_channel = predictions.channels.get("objective")
     if objective_channel is None:
         return empty
     candidate_ids = np.asarray(candidates.get_array("id"))

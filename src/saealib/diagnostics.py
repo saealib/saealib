@@ -225,8 +225,23 @@ for _name, _description in (
     ),
     (
         "objective_count_mismatch",
-        "A comparator's per-objective vector does not match the problem "
-        "objective count.",
+        "A per-objective vector of a comparator or an acquisition function does "
+        "not match the problem objective count.",
+    ),
+    (
+        "constraint_count_mismatch",
+        "The weights of an acquisition function on a constraint channel do not "
+        "match the number of constraints.",
+    ),
+    (
+        "invalid_acquisition_weights",
+        "The weights of an acquisition function are not finite, non-negative "
+        "importances of the objectives.",
+    ),
+    (
+        "prediction_kind_mismatch",
+        "A component needs objective values, but the surrogate predicts labels, "
+        "ranks, or constraint values.",
     ),
     (
         "reference_points_dimension_mismatch",
@@ -737,6 +752,17 @@ for _role_name, _role_description, _role_resolution in (
         "The role boundary could not be installed on the class.",
         "Let ComponentMeta replace the role method attribute, or register the "
         "role on a class whose metaclass permits it.",
+    ),
+    (
+        "missing_declaration",
+        "A class defines a method without declaring what it does.",
+        "Add one of the lines in the message to the class.",
+    ),
+    (
+        "unknown_declared_value",
+        "A class or an instance declares a value that does not exist or cannot be "
+        "read.",
+        "Use one of the values in the message.",
     ),
 ):
     DIAGNOSTIC_CODES.register(

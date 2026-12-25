@@ -563,7 +563,7 @@ class TestSklearnSurrogate:
             with _standalone(surrogate, SingleObjectiveProblemStub(), seed=seed):
                 before = surrogate.rng.bit_generator.state
                 accuracy = KFoldAccuracyEvaluator(
-                    metrics=[RMSE()], n_splits=2
+                    metrics=[RMSE()], n_splits=len(X)
                 ).evaluate(surrogate, X, y)
                 assert surrogate.rng.bit_generator.state == before
             return accuracy.metrics["rmse"]
@@ -857,20 +857,23 @@ class TestSklearnClassificationSurrogate:
         with pytest.raises(NotFittedError):
             check_is_fitted(estimator)
 
+    @pytest.mark.parametrize("levels", (2, 3))
     def test_failed_fit_keeps_last_working_model(
         self,
         single_objective_training_data: tuple[np.ndarray, np.ndarray],
         binary_labels: np.ndarray,
+        levels: int,
     ) -> None:
         X, _ = single_objective_training_data
         sur = SklearnClassificationSurrogate(_FailingEstimator())
         sur.fit(X, binary_labels)
         last_working = sur._model
         prediction = sur.predict_proba(X[:3]).value.copy()
-        last_working.fail_value = float(binary_labels[0])
+        labels = np.arange(len(X)) % levels
+        last_working.fail_value = float(labels[0])
 
         with pytest.raises(RuntimeError, match="fit failed"):
-            sur.fit(X, binary_labels)
+            sur.fit(X, labels)
 
         assert sur._model is last_working
         np.testing.assert_array_equal(sur.predict_proba(X[:3]).value, prediction)
@@ -1074,3 +1077,50 @@ class TestSklearnSVCClassificationSurrogate:
         assert pred.value.shape == (3, 1)
         assert np.all(pred.value >= 0.0)
         assert np.all(pred.value <= 1.0)
+
+
+@pytest.mark.parametrize("label", (0.0, 1.0))
+@pytest.mark.parametrize(
+    "surrogate",
+    (SklearnRFCClassificationSurrogate, SklearnSVCClassificationSurrogate),
+)
+def test_a_classifier_fitted_on_one_label_returns_that_label(surrogate, label) -> None:
+    model = surrogate()
+    x = np.arange(12.0).reshape(6, 2)
+    with _standalone(model, SingleObjectiveProblemStub(), seed=0):
+        model.fit(x, np.full(6, label))
+        np.testing.assert_array_equal(model.predict_proba(x[:3]).value, [[label]] * 3)
+        model.fit(x, np.array([0.0, 0.0, 0.0, 1.0, 1.0, 1.0]))
+        first, last = model.predict_proba(x[[0, 5]]).value[:, 0]
+    if surrogate is SklearnRFCClassificationSurrogate:
+        assert first < last
+
+
+class _FractionOfLargerLabel:
+    """A binary model with fit and predict_proba and nothing else."""
+
+    def get_params(self, deep: bool = False) -> dict:
+        return {}
+
+    def fit(self, x, y):
+        self.fraction = np.mean(y == np.max(y))
+        return self
+
+    def predict_proba(self, x):
+        return np.tile([1 - self.fraction, self.fraction], (len(x), 1))
+
+
+@pytest.mark.parametrize("labels", [(0.0, 1.0), (-1.0, 1.0), (2.0, 5.0)])
+def test_two_labels_give_the_probability_of_the_larger_one(labels) -> None:
+    model = SklearnClassificationSurrogate(_FractionOfLargerLabel())
+    x = np.arange(4.0)[:, None]
+    model.fit(x, np.array([labels[0], labels[1], labels[1], labels[1]]))
+    np.testing.assert_array_equal(model.predict_proba(x[:2]).value, [[0.75]] * 2)
+
+
+def test_a_classifier_ranks_more_than_two_levels() -> None:
+    model = SklearnRFCClassificationSurrogate(n_estimators=30, random_state=0)
+    x = np.repeat([[0.0], [1.0], [2.0], [3.0]], 5, axis=0)
+    model.fit(x, x[:, 0])
+    values = model.predict_proba(np.array([[0.0], [1.0], [2.0], [3.0]])).value[:, 0]
+    assert np.all(np.diff(values) > 0.5)

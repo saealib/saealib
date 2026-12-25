@@ -20,9 +20,9 @@ A run publishes `surrogate_accuracy` at generation end when controllers are regi
 
 | Class | Range | Meaning |
 |---|---|---|
-| `SpearmanCorrelation` | `[-1, 1]`, higher is better | The average per-objective Spearman rank correlation. Based on the view that rank preservation matters for EA {cite}`yu2019spearman` |
+| `SpearmanCorrelation` | `[-1, 1]`, higher is better | The average per-objective Spearman rank correlation. An objective whose true or predicted values are all equal is left out. Based on the view that rank preservation matters for EA {cite}`yu2019spearman` |
 | `RMSE` | `[0, ∞)`, lower is better | Root mean squared error |
-| `R2Score` | `(-∞, 1]`, higher is better | Coefficient of determination |
+| `R2Score` | `(-∞, 1]`, higher is better | Coefficient of determination. `nan` when the true values are all equal |
 
 If `metrics` is omitted from `AccuracyEvaluator`'s constructor, all three metrics are used by default.
 
@@ -32,18 +32,33 @@ If `metrics` is omitted from `AccuracyEvaluator`'s constructor, all three metric
 
 | Class | Parameters | Evaluation method |
 |---|---|---|
-| `KFoldAccuracyEvaluator` | `metrics=None, n_splits=5` | k-fold cross-validation, retraining a copy of the surrogate per fold |
-| `LOOAccuracyEvaluator` | `metrics=None` | Equivalent to `KFoldAccuracyEvaluator` with `n_splits=n_samples` (leave-one-out cross-validation) |
+| `KFoldAccuracyEvaluator` | `metrics=None, n_splits=5` | k-fold cross-validation on shuffled rows, in folds whose sizes differ by at most one, retraining a copy of the surrogate per fold. Each metric is computed per fold and averaged |
+| `LOOAccuracyEvaluator` | `metrics=None` | Leave-one-out cross-validation. One row has no rank, so each metric is computed once over the held-out predictions of all rows |
 | `HeldOutAccuracyEvaluator` | `held_x, held_y, metrics=None` | Evaluates an already-fitted surrogate on the given held-out data, without retraining |
+
+`KFoldAccuracyEvaluator` shuffles with the surrogate's random stream without advancing it, so adding an evaluator does not change the other draws of a run.
+An exception while fitting or predicting a held-out row propagates.
+
+:::{warning}
+Leave-one-out gives too low a rank correlation for a model whose predictions stay close to the mean of its training data: leaving out a high value lowers that mean, so the ranks look inverted.
+A model that always predicts the mean gets `-1`.
+On the 5-dimensional sphere function with 30 training rows, `SklearnGPRSurrogate(normalize_y=True)` had a rank correlation of about 0.5 on new points; `LOOAccuracyEvaluator` reported about -0.9 and `KFoldAccuracyEvaluator` with 5 folds about 0.4.
+`RBFSurrogate` with a Gaussian kernel showed no such difference on the sphere and Rastrigin functions in 2 to 10 dimensions.
+Use `KFoldAccuracyEvaluator` with `GlobalSurrogateManager` when a threshold decides a switch.
+`LocalSurrogateManager` always holds out one row at a time and reads only the metrics of its evaluator.
+:::
 
 `HeldOutAccuracyEvaluator` is used for comparison against recent true evaluation points {cite}`hanawa2025switching`.
 
 `SurrogateAccuracy` (`metrics: dict[str, float]`, `n_samples: int`) is a simple container holding the evaluation result, with `get(name, default=nan)` to retrieve a value by metric name.
+A metric that cannot be computed is `nan`. K-fold averages over the folds where the metric is defined: a fold with one row, or with equal true or predicted values, has no rank correlation. With two rows in a fold the rank correlation is only `1` or `-1`, so choose `n_splits` to leave several rows in each.
+`n_samples` then counts only the rows of folds where every metric is defined, so a number below the training rows shows that some fold was left out.
+With fewer than two training rows, `metrics` is empty. Every fold also needs two rows to train on, so with two rows in total all metrics are `nan` and `n_samples` is `0`.
 
 ## Switching with controllers
 
 `ThresholdController(position, levels, metric="spearman", source="strategy.surrogate_manager")` replaces the component at `position` when the metric crosses ascending `(lower_bound, component)` levels. The highest bound that does not exceed the metric wins; a missing or non-finite metric selects the first level as the fallback.
-`SmoothedController` smooths the metric and writes an integer parameter such as `gen_ctrl`.
+`SmoothedController` smooths the metric and writes an integer parameter such as `gen_ctrl`; while the metric is missing or `nan` it keeps the smoothed value.
 With `gen_ctrl=0` the strategy keeps fitting the surrogate while the manager has an `accuracy_evaluator`, so the controller can raise the value again. A metric name that the report does not contain raises `ValidationError` with the available names.
 Register a controller with `runtime.add_controller(controller)`; it decides once per committed step and returns `ReplaceComponent` or `SetParameter` commands.
 

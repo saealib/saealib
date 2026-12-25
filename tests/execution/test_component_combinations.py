@@ -40,9 +40,7 @@ from _support.component_catalog import (
     public_uncovered_components,
 )
 from _support.known_defects import (
-    excluded_pair,
     matching_defects,
-    matching_exclusions,
 )
 from _support.run_copies import run_copy
 from _support.values import (
@@ -158,13 +156,26 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
     (
         lambda c: c.get("surrogate") == "pairwise" and c.get("strategy") == "gb",
         (
-            "gb.py: GenerationBasedStrategy uses PredictedFeedback internally, "
-            "which requires an objective channel PairwiseSurrogateManager lacks"
+            "strategies.md: GenerationBasedStrategy with gen_ctrl > 0 needs "
+            "objective predictions; ConfigurationError prediction_kind_mismatch"
         ),
     ),
     (
         lambda c: c.get("surrogate") == "pairwise" and c.get("feedback") == "predicted",
         "feedback.md: PredictedFeedback requires an objective prediction channel",
+    ),
+    (
+        lambda c: c.get("training_set") in {"constraint", "knn_constraint"}
+        and (
+            c.get("strategy") == "gb"
+            or c.get("feedback") == "predicted"
+            or c.get("acquisition")
+            in {"mean", "lcb", "ei", *MULTI_OBJECTIVE_ACQUISITIONS}
+        ),
+        (
+            "training_set.md: constraint values are not read as objective values; "
+            "ConfigurationError prediction_kind_mismatch"
+        ),
     ),
     (
         lambda c: c.get("surrogate") == "pairwise"
@@ -249,7 +260,7 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
 
 
 def _allowed(partial: dict[str, Any]) -> bool:
-    return not excluded_pair(partial) and not any(rule(partial) for rule, _ in _RULES)
+    return not any(rule(partial) for rule, _ in _RULES)
 
 
 def valid_config(config: dict[str, Any]) -> bool:
@@ -368,10 +379,7 @@ def completion_cases(*, size: int = 2) -> list[CaseConfig]:
         CaseConfig(**config, seed=1 + index % 3)
         for index, config in enumerate(_cover(size))
     ]
-    assert not any(
-        matching_defects(case.as_dict()) or matching_exclusions(case.as_dict())
-        for case in cases
-    )
+    assert not any(matching_defects(case.as_dict()) for case in cases)
     return cases
 
 
@@ -784,14 +792,16 @@ def _checked_case(case: CaseConfig, checked_runtime: Any) -> None:
         ) from error
 
 
-def test_pairwise_surrogate_manager_runs_with_both_labels(checked_runtime: Any) -> None:
+def test_pairwise_surrogate_manager_runs_with_its_default_training_set(
+    checked_runtime: Any,
+) -> None:
     case = CaseConfig(
         problem="single_min_2d",
         algorithm="ga_blx_uniform",
         strategy="ib",
         surrogate="pairwise",
         acquisition="win_rate",
-        training_set="pairwise_both",
+        training_set="default",
         planner="ratio",
         feedback="true",
         comparator="single",

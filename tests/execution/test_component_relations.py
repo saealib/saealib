@@ -18,7 +18,6 @@ from _support.component_catalog import (
     make_problem,
 )
 from _support.invariants import assert_same_publication
-from _support.known_defects import failure_defect, matching_defects
 from _support.values import recorded_problem
 
 from saealib import (
@@ -564,7 +563,6 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
             ub=[2.0, 2.0],
             constraints=[InequalityConstraint(lambda x: float(x[0]) + 0.7)],
         )
-    label_mode = kind != "objective"
     oracle = _Oracle()
     strategy = PreSelectionStrategy(
         3,
@@ -575,56 +573,39 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
         evaluation_planner=TopKEvaluation(1),
         feedback_builder=TrueOnlyFeedback(),
     )
-    config = {
-        "problem": "single_min_2d" if direction < 0 else "single_max_2d",
-        "classification_labels": label_mode,
-    }
-    defects = matching_defects(config)
-    try:
-        wrapped, recorder = recorded_problem(problem)
-        rebuilt = Optimizer(
-            wrapped,
-            strategy=strategy,
-            initializer=_RowsInitializer(initial),
-            termination=max_steps(2),
+    wrapped, recorder = recorded_problem(problem)
+    rebuilt = Optimizer(
+        wrapped,
+        strategy=strategy,
+        initializer=_RowsInitializer(initial),
+        termination=max_steps(2),
+    )
+    with checked_runtime(
+        rebuilt, seed=1, history_channels=("summary", "front"), recorder=recorder
+    ) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        chosen_rows = np.asarray(observation.archive.get_array("x"), dtype=float).copy()
+        calls = sum(
+            int(component.calls)
+            for position in observation.tree
+            for component in (observation.tree[position],)
+            if isinstance(component, _Oracle)
         )
-        with checked_runtime(
-            rebuilt, seed=1, history_channels=("summary", "front"), recorder=recorder
-        ) as runtime:
-            runtime.run()
-            observation = runtime.optimizer.observation
-            chosen_rows = np.asarray(
-                observation.archive.get_array("x"), dtype=float
-            ).copy()
-            calls = sum(
-                int(component.calls)
-                for position in observation.tree
-                for component in (observation.tree[position],)
-                if isinstance(component, _Oracle)
-            )
-        assert calls > 0
-        chosen = [
-            c for c in candidates if any(np.array_equal(c, row) for row in chosen_rows)
-        ]
-        assert chosen, "oracle selected no fixed candidate"
-        values = np.asarray(_oracle_func(candidates), dtype=float).ravel()
-        if kind == "feasibility":
-            expected = candidates[0]
-        else:
-            expected = candidates[int(np.argmax(values * direction))]
-        if not any(np.array_equal(expected, row) for row in chosen):
-            raise AssertionError(
-                f"oracle selected {chosen[0].tolist()} instead of truly best "
-                f"{expected.tolist()} for label {kind} and direction {direction}"
-            )
-    except Exception as error:
-        matched = failure_defect(config, error)
-        if matched is not None:
-            pytest.xfail(f"{matched.name}: {matched.sentence}")
-        raise
-    if defects:
-        pytest.fail(
-            f"known defect no longer manifests: {[item.name for item in defects]}"
+    assert calls > 0
+    chosen = [
+        c for c in candidates if any(np.array_equal(c, row) for row in chosen_rows)
+    ]
+    assert chosen, "oracle selected no fixed candidate"
+    values = np.asarray(_oracle_func(candidates), dtype=float).ravel()
+    if kind == "feasibility":
+        expected = candidates[0]
+    else:
+        expected = candidates[int(np.argmax(values * direction))]
+    if not any(np.array_equal(expected, row) for row in chosen):
+        raise AssertionError(
+            f"oracle selected {chosen[0].tolist()} instead of truly best "
+            f"{expected.tolist()} for label {kind} and direction {direction}"
         )
 
 

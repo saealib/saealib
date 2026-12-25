@@ -466,6 +466,7 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
             ) from e
         self.estimator = estimator
         self._model: Any = None
+        self._labels: np.ndarray | None = None
 
     @classmethod
     def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
@@ -473,7 +474,7 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """
-        Fit the classifier.
+        Fit the classifier, or remember the label when there is only one.
 
         Parameters
         ----------
@@ -481,6 +482,7 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
             Training input data. shape: (n_samples, n_features)
         train_y : np.ndarray
             Binary labels. shape: (n_samples,), values in ``{0, 1}``.
+            Labels with more levels, larger is better, are accepted too.
         """
         from sklearn.base import clone
 
@@ -499,12 +501,18 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
             from saealib.execution._random_streams import _external_seed
 
             working.set_params(**{name: _external_seed(self.rng) for name in unset})
-        working.fit(train_x, labels)
-        self._model = working
+        distinct = np.unique(labels)
+        if len(distinct) > 1:
+            working.fit(train_x, labels)
+            self._model = working
+        self._labels = distinct
 
     def predict_proba(self, test_x: np.ndarray) -> SurrogatePrediction:
         """
-        Return class-1 probability estimates.
+        Return the probability of the larger of two labels.
+
+        After a fit on one label the value is that label for every row, and
+        with three or more levels it is the expected label.
 
         Parameters
         ----------
@@ -514,13 +522,21 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
         Returns
         -------
         SurrogatePrediction
-            ``value`` shape: ``(n_samples, 1)``, values in ``[0, 1]``.
+            ``value`` shape: ``(n_samples, 1)``, values in ``[0, 1]`` for
+            labels in ``{0, 1}``.
         """
         test = np.asarray(test_x)
         if test.ndim == 1:
             test = test.reshape(1, -1)
+        labels = self._labels
+        if labels is not None and len(labels) == 1:
+            return SurrogatePrediction.objective(
+                value=np.full((len(test), 1), labels[0])
+            )
         assert self._model is not None
         proba = self._model.predict_proba(test)
+        if labels is not None and len(labels) > 2:
+            return SurrogatePrediction.objective(value=(proba @ labels)[:, None])
         return SurrogatePrediction.objective(value=proba[:, 1:2])
 
 

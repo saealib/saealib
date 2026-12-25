@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib.acquisition.base import _reading
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import Diagnostic
@@ -33,6 +34,7 @@ from saealib.strategies.ib import (
     _feature_encoder_diagnostics,
     _select_feature_encoder,
 )
+from saealib.surrogate.prediction import _objective_values_only
 
 if TYPE_CHECKING:
     from saealib.problem.view import ProblemView
@@ -264,12 +266,13 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     feature_encoder=feature_encoder,
                     progress=inner_progress,
                 )
-                self.acquisition.evaluate(
-                    inner_x, inner_pred, archive, progress=inner_progress
-                )
+                with _reading(self.acquisition, inner_pred):
+                    self.acquisition.evaluate(
+                        inner_x, inner_pred, archive, progress=inner_progress
+                    )
                 inner_feedback = inner_builder.build(
                     inner_candidates,
-                    inner_pred,
+                    _objective_values_only(inner_pred),
                     None,
                     _EMPTY_IDS,
                     population=population,
@@ -313,9 +316,10 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 progress=final_progress,
             )
             if self._needs_scores():
-                scored = self.acquisition.evaluate(
-                    final_x, prediction, archive, progress=final_progress
-                )
+                with _reading(self.acquisition, prediction):
+                    scored = self.acquisition.evaluate(
+                        final_x, prediction, archive, progress=final_progress
+                    )
         plan = self.evaluation_planner.plan(candidates, scored)
         _require_plan(
             plan,

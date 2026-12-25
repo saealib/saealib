@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib.acquisition.base import _reading
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import ContractPath, Diagnostic
@@ -16,10 +17,18 @@ from saealib.execution._bindings import (
     _feature_encoder_default_diagnostic,
 )
 from saealib.execution.driving import Proposal
-from saealib.feedback import MixedFeedback
+from saealib.feedback import (
+    ComparatorWorstFallback,
+    FeedbackResult,
+    MixedFeedback,
+    TrueOnlyFeedback,
+)
 from saealib.planning import (
+    RatioEvaluation,
+    TopKEvaluation,
     _StrategyRatioPlanner,
     _validate_ratio,
+    select_ratio,
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
@@ -30,6 +39,7 @@ from saealib.strategies.direct import (
     _requires_full_population,
     _with_candidate_cv,
 )
+from saealib.surrogate.prediction import _objective_values_only
 
 if TYPE_CHECKING:
     from saealib.problem import Problem
@@ -86,6 +96,48 @@ def _feature_encoder_diagnostics(
     )
 
 
+def _without_valueless_rows(feedback: FeedbackResult) -> FeedbackResult:
+    """Drop the rows that were not evaluated and hold no finite objective."""
+    keep = feedback.evaluated_mask | np.isfinite(feedback.f).all(axis=1)
+    if keep.all():
+        return feedback
+    return FeedbackResult(
+        feedback.candidate_ids[keep],
+        feedback.f[keep],
+        None if feedback.g is None else feedback.g[keep],
+        None if feedback.cv is None else feedback.cv[keep],
+        feedback.evaluated_mask[keep],
+        feedback.source[keep],
+        {name: values[keep] for name, values in feedback.artifacts.items()},
+    )
+
+
+def _drops_unevaluated_rows(feedback_builder: Any) -> bool:
+    """Return whether rows without a value are known not to reach the algorithm."""
+    if type(feedback_builder) is ComparatorWorstFallback:
+        return type(feedback_builder.inner) is TrueOnlyFeedback
+    return type(feedback_builder) in (MixedFeedback, TrueOnlyFeedback)
+
+
+def _needs_every_candidate(strategy: Any) -> bool:
+    """Return whether ``strategy`` withholds rows that its algorithm insists on."""
+    return getattr(
+        strategy.algorithm, "allow_partial_tell", True
+    ) is False and _drops_unevaluated_rows(strategy.feedback_builder)
+
+
+def _unevaluated_rows_message(algorithm: Any) -> str:
+    name = type(algorithm).__name__
+    return (
+        f"{name} needs a value for every candidate, but candidates that are not "
+        "evaluated get none when the surrogate predicts no objective values. "
+        "Evaluate every candidate (evaluation_ratio=1.0 without an evaluation "
+        "planner of your own, or EvaluateAll()), pass "
+        f"allow_partial_tell=True to {name}, or use "
+        "feedback_builder=ComparatorWorstFallback()."
+    )
+
+
 def _apply_completed_results(
     *,
     owner: str,
@@ -113,14 +165,21 @@ def _apply_completed_results(
             candidates.get_array("g")[rows],
             candidate_ids=ids[rows],
         )
+    prediction = _objective_values_only(results.predictions)
     feedback = feedback_builder.build(
         candidates,
-        results.predictions,
+        prediction,
         evaluation,
         ids[rows],
         population=population,
         comparator=comparator,
     )
+    if (
+        prediction is not None
+        and "objective" not in prediction.channels
+        and not _requires_full_population(algorithm)
+    ):
+        feedback = _without_valueless_rows(feedback)
     feedback = _with_candidate_cv(feedback, candidates)
     if len(feedback.candidate_ids):
         offspring = _offspring_for_feedback(
@@ -250,9 +309,10 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             feature_encoder=feature_encoder,
             progress=progress,
         )
-        acquisition_result = self.acquisition.evaluate(
-            candidates_x, prediction, archive, progress=progress
-        )
+        with _reading(self.acquisition, prediction):
+            acquisition_result = self.acquisition.evaluate(
+                candidates_x, prediction, archive, progress=progress
+            )
         plan = self._plan(candidates, acquisition_result, limit)
         _require_plan(plan, limit)
         return Proposal(
@@ -292,7 +352,9 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
     evaluation_ratio : float, optional
         Fraction of offspring selected for true objective evaluation.
         Every offspring is passed to ``algorithm.tell()``; candidates without
-        true evaluations use their surrogate-predicted objective values.
+        true evaluations use their surrogate-predicted objective values. A
+        surrogate that predicts labels, ranks, or constraint values only
+        chooses which offspring to evaluate, and the others are discarded.
 
     Notes
     -----
@@ -356,6 +418,67 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
     @updates("evaluation_ratio")
     def _change_evaluation_ratio(self, evaluation_ratio: float) -> None:
         self.evaluation_ratio = _validate_ratio(evaluation_ratio)
+
+    def propose(
+        self,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+        comparator: Any = None,
+    ) -> Proposal:
+        """Refuse a plan that withholds rows from an algorithm that needs them."""
+        proposal = super().propose(
+            population, archive, progress=progress, limit=limit, comparator=comparator
+        )
+        prediction = _objective_values_only(proposal.predictions)
+        if (
+            prediction is None
+            or "objective" in prediction.channels
+            or not _needs_every_candidate(self)
+        ):
+            return proposal
+        ids = np.asarray(proposal.candidates.get_array("id")).tolist()
+        planned = {
+            int(value)
+            for request in proposal.plan.requests
+            for value in request.candidate_ids
+        }
+        if planned.issuperset(ids):
+            return proposal
+        if (
+            limit is not None
+            and isinstance(self.evaluation_planner, _StrategyRatioPlanner)
+            and self._planned_count(len(ids)) == len(ids)
+        ):
+            # Only the budget keeps the plan from covering every candidate.
+            return Proposal(candidates=population.empty_like(capacity=0), generations=0)
+        raise ConfigurationError(
+            _unevaluated_rows_message(self.algorithm), code="prediction_kind_mismatch"
+        )
+
+    def _planned_count(self, n: int) -> int | None:
+        """Return how many of ``n`` candidates a bundled planner evaluates."""
+        planner = self.evaluation_planner
+        if type(planner) is TopKEvaluation:
+            return min(planner.k, n)
+        if isinstance(planner, _StrategyRatioPlanner):
+            ratio = self.evaluation_ratio
+        elif type(planner) is RatioEvaluation:
+            ratio = planner.ratio
+        else:
+            return None
+        return len(select_ratio(np.zeros(n), ratio))
+
+    def _leaves_candidates_unevaluated(self) -> bool:
+        """Return whether the configuration is certain to skip a candidate."""
+        fixed_count = getattr(self.algorithm, "_fixed_candidate_count", None)
+        count: int | None = None if fixed_count is None else fixed_count()
+        if count is None:
+            return False
+        planned = self._planned_count(count)
+        return planned is not None and planned < count
 
     def _candidate_count(self, population: Any) -> int:
         return len(population)

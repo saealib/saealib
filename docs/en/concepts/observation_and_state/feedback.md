@@ -50,8 +50,11 @@ Each row is identified by `candidate_ids`; IDs are unique, and `f`, `g`, `cv`, `
 ## True, predicted, mixed, and empty feedback
 
 `TrueOnlyFeedback` returns only rows completed by true evaluation.
-`PredictedFeedback` returns the objective prediction channel for all candidates and requires an `"objective"` channel in the prediction.
+`PredictedFeedback` returns the objective prediction channel for all candidates and requires an `"objective"` channel in the prediction. A run whose surrogate predicts labels, ranks, or constraint values is refused with it.
 `MixedFeedback` gives priority to true evaluation and fills the remaining rows with objective predictions.
+When the surrogate predicts something other than objective values, a builder receives a prediction without the `"objective"` channel. `IndividualBasedStrategy` then passes only the rows that have a value to `Algorithm.tell()`, and calls it for no row if none was evaluated; `PSO`, which needs a row for every particle, still receives them all.
+With such a surrogate, `PymooAlgorithm` and `DeapGenerateUpdateAlgorithm` need every candidate evaluated unless `allow_partial_tell=True`, so a plan that skips one is refused. DEAP's `cma.Strategy` and `cma.StrategyOnePlusLambda` have a fixed number of candidates; with a built-in evaluation planner and a built-in surrogate manager, `create_runtime()` refuses the configuration before any evaluation, and a change during a run is refused when it is applied. Otherwise `ConfigurationError` is raised once the candidates are known: the initial points have been evaluated by then, the candidates of that generation have not.
+An explicit `evaluation_planner` takes precedence over `evaluation_ratio`, so with one `evaluation_ratio=1.0` does not evaluate every candidate; use `EvaluateAll()`. `allow_partial_tell=True` on the algorithm or `ComparatorWorstFallback()` also resolves the refusal.
 `NoFeedback` returns an empty feedback result.
 `ComparatorWorstFallback` wraps another builder and fills missing rows with the comparator's worst population objective.
 

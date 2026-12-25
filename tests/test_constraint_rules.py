@@ -439,8 +439,10 @@ class TestRuleIntegration:
         training_set = PairwiseComparisonSet(source="archive")
         with _standalone(training_set, problem, seed=0):
             data = training_set.build(arc, None, comparator=comparator)
-        # Row 0 is penalized above row 1 and row 2; row 1 beats row 2.
-        assert data.train_y.tolist() == [0.0, 0.0, 1.0]
+        # The penalty ranks row 1 first, row 2 second, and row 0 last.
+        order = [1.0, 2.0, 0.0]
+        wins = [order.index(a) < order.index(b) for a, b in data.train_x[:, [0, 2]]]
+        assert data.train_y.tolist() == wins
 
 
 class TestOrderOnlyComparator:
@@ -871,7 +873,8 @@ class TestPSOAndPairwiseBatchedRules:
         assert pairwise_sizes == [4]
         pairs = [(i, j) for i in range(4) for j in range(i + 1, 4)]
         expected = []
-        for i, j in pairs:
+        for (i, j), first in zip(pairs, pairwise_data.train_x[:, 0], strict=True):
+            i, j = (i, j) if first == i else (j, i)
             pair = _population([rows[i][1], rows[j][1]], [rows[i][2], rows[j][2]])
             expected.append(
                 1.0

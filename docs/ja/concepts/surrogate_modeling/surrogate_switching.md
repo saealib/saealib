@@ -20,9 +20,9 @@ page_type: concept
 
 | クラス | 範囲 | 意味 |
 |---|---|---|
-| `SpearmanCorrelation` | `[-1, 1]`、高いほど良い | 目的ごとのSpearman順位相関の平均。EAではランクの保存性が重要という観点{cite}`yu2019spearman`に基づく |
+| `SpearmanCorrelation` | `[-1, 1]`、高いほど良い | 目的ごとのSpearman順位相関の平均。真値または予測値がすべて等しい目的は除く。EAではランクの保存性が重要という観点{cite}`yu2019spearman`に基づく |
 | `RMSE` | `[0, ∞)`、低いほど良い | 二乗平均平方根誤差 |
-| `R2Score` | `(-∞, 1]`、高いほど良い | 決定係数 |
+| `R2Score` | `(-∞, 1]`、高いほど良い | 決定係数。真値がすべて等しい場合は`nan` |
 
 `AccuracyEvaluator`のコンストラクタで`metrics`を省略すると、この3指標全てが既定として使われます。
 
@@ -32,18 +32,33 @@ page_type: concept
 
 | クラス | パラメータ | 評価方法 |
 |---|---|---|
-| `KFoldAccuracyEvaluator` | `metrics=None, n_splits=5` | サロゲートをfoldごとに複製して再学習するk分割交差検証 |
-| `LOOAccuracyEvaluator` | `metrics=None` | `n_splits=n_samples`の`KFoldAccuracyEvaluator`と等価（1件抜き交差検証） |
+| `KFoldAccuracyEvaluator` | `metrics=None, n_splits=5` | 行を混ぜ、行数の差が1以内のfoldに分割し、サロゲートをfoldごとに複製して再学習するk分割交差検証。指標はfoldごとに計算して平均する |
+| `LOOAccuracyEvaluator` | `metrics=None` | 1件抜き交差検証。1行では順位が決まらないため、全行の予測をまとめて指標を1回計算する |
 | `HeldOutAccuracyEvaluator` | `held_x, held_y, metrics=None` | 既にfit済みのサロゲートを再学習せず、指定したheld-outデータで評価する |
+
+`KFoldAccuracyEvaluator`は、サロゲートの乱数ストリームを進めずに行の順序を決めます。そのため、評価器を加えても実行中のほかの乱数は変わりません。
+抜いた行のための学習や予測で起きた例外は、そのまま送出されます。
+
+:::{warning}
+予測値が学習データの平均の近くにとどまるモデルでは、1件抜きの順位相関は実際より低く出ます。大きい値を抜くと学習データの平均が下がり、順位が逆に見えるためです。
+常に平均を返すモデルでは`-1`になります。
+5次元のsphere関数で学習データが30行のとき、`SklearnGPRSurrogate(normalize_y=True)`の新しい点での順位相関は約0.5でした。`LOOAccuracyEvaluator`は約-0.9、5分割の`KFoldAccuracyEvaluator`は約0.4を報告しました。
+ガウスカーネルの`RBFSurrogate`では、2〜10次元のsphere関数とRastrigin関数でこのような差は見られませんでした。
+しきい値で切り替えを決めるときは、`GlobalSurrogateManager`で`KFoldAccuracyEvaluator`を使います。
+`LocalSurrogateManager`は常に1行ずつ抜いて計算し、評価器からは指標だけを読みます。
+:::
 
 `HeldOutAccuracyEvaluator`は、直近の真の評価点との比較用途{cite}`hanawa2025switching`で使います。
 
 `SurrogateAccuracy`（`metrics: dict[str, float]`, `n_samples: int`）は、評価結果を保持する単純なコンテナで、`get(name, default=nan)`で指標名から値を取り出します。
+計算できない指標は`nan`です。k分割では、指標を計算できるfoldだけで平均します。1行だけのfoldや、真値または予測値がすべて等しいfoldでは、順位相関を計算できません。2行のfoldの順位相関は`1`か`-1`にしかならないため、各foldに数行以上残るように`n_splits`を選びます。
+このとき`n_samples`は、すべての指標を計算できたfoldの行だけを数えます。学習データの行数より少なければ、除かれたfoldがあります。
+学習データが2行未満の場合、`metrics`は空です。各foldの学習にも2行が必要なので、全体で2行の場合はすべての指標が`nan`、`n_samples`が`0`になります。
 
 ## コントローラーによる切り替え
 
 `ThresholdController(position, levels, metric="spearman", source="strategy.surrogate_manager")`は、指標が昇順の`(lower_bound, component)`レベルを超えたときに`position`のコンポーネントを置き換えます。指標以下で最大の下限が勝ち、指標がないか非有限なら最初のレベルをフォールバックとして選びます。
-`SmoothedController`は指標を平滑化し、`gen_ctrl`のような整数パラメータへ書き込みます。
+`SmoothedController`は指標を平滑化し、`gen_ctrl`のような整数パラメータへ書き込みます。指標がないか`nan`の間は、平滑化した値を保ちます。
 `gen_ctrl=0`の間も、マネージャーに`accuracy_evaluator`があれば戦略はサロゲートの学習を続けるため、コントローラーは値を再び上げられます。報告に含まれない指標名を指定すると、使える名前を示す`ValidationError`が発生します。
 コントローラーは`runtime.add_controller(controller)`で登録し、コミット済みステップごとに1回判断して`ReplaceComponent`または`SetParameter`コマンドを返します。
 

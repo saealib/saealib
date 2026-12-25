@@ -45,16 +45,6 @@ DEFECTS: tuple[Defect, ...] = (
         condition=lambda c: c.get("algorithm") == "pso"
         and c.get("failing_rows") == "missing_row",
     ),
-    Defect(
-        "process_joblib_fails_whole_request",
-        (
-            "process Joblib drops every surviving row of a request when one row "
-            "raises an exception"
-        ),
-        AssertionError,
-        ("process Joblib dropped surviving rows",),
-        condition=lambda c: bool(c.get("process_joblib")),
-    ),
 )
 
 

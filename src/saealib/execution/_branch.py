@@ -320,6 +320,13 @@ def _create_branch(
         enclosing=enclosing,
         call_key=key,
         call_step=run.optimization.step_index,
+        copy_path=(
+            tables.copy_path,
+            owner.position,
+            owner.step_index,
+            template_position,
+            key,
+        ),
     )
     branch_tables.problems_checked = True
     completion, _refill, failure = _driver._mode_facts(

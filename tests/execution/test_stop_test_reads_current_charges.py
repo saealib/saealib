@@ -8,7 +8,7 @@ from _evaluator_limits import _runtime_configured
 from _support.problems import sphere_problem_bounded_by_five as _problem
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import RandomInitializer, SerialEvaluator, max_fe
+from saealib import RandomInitializer, RoleCallEvent, SerialEvaluator, max_fe
 from saealib.execution.driving import (
     Optimizer,
     Proposal,
@@ -162,12 +162,16 @@ def test_a_stop_decision_is_reused_only_while_observation_and_count_are_unchange
         SerialEvaluator(),
         seed=2,
     )
+    runtime.callbacks.register(RoleCallEvent, lambda event: None)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         state = runtime._optimizations[first.observation.position]
         observation = first.observation
         assert state._stop_holds() is False
+        queued = list(runtime._role_events)
+        assert queued
         assert state._stop_holds() is False
+        assert runtime._role_events == queued
         assert calls == [(0, first.observation.fe)]
         assert runtime.step() is StepStatus.ADVANCED
         assert first.observation is observation

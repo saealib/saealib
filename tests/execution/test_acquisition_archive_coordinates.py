@@ -113,7 +113,7 @@ def test_an_encoded_archive_refuses_what_would_hand_out_the_variables(
 
     def read(archive: Any) -> None:
         for name in ("genomes", "extract"):
-            with pytest.raises(AttributeError, match=r"Read the columns.*archive\.x"):
+            with pytest.raises(AttributeError, match=r"are encoded\. Read archive\.x"):
                 getattr(archive, name)
             refused.append(name)
         with pytest.raises(ValueError, match="read-only"):

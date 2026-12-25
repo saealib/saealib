@@ -68,7 +68,11 @@ surrogate.with_transform(f=None)
 | `f=StandardScaling()` | Mean 0 and standard deviation 1 over the evaluated rows |
 
 Steps run in order, and each one measures what the earlier steps left, including the bounds.
-`RangeScaling` and `StandardScaling` measure the archive rows inside the bounds, also for a surrogate that is trained on a few neighbors.
+`RangeScaling` and `StandardScaling` measure the archive rows that are finite and inside the bounds, also for a surrogate that is trained on a few neighbors and for encoded rows.
+Each call of a surrogate manager measures them once.
+
+`columns` counts from 0. For `f`, a setting on the `Optimizer` or on a component above names the objectives of the problem, and a surrogate that learns one objective, as in `PerObjectiveSurrogate`, takes the part that concerns it.
+A setting on that surrogate itself names its own columns, so its only objective is column 0.
 `minimize` and `maximize` take the same setting as `transform={"x": None}`, and a component spec takes it under the key `transform`.
 
 A setting is part of the configuration, so a run does not accept a new one.
@@ -78,7 +82,8 @@ A component called outside a run reads the values as given.
 ## Limits
 
 - `f` takes only steps that subtract and divide, because a predicted mean and standard deviation cannot be changed back exactly through another function. Return the logarithm of an objective from `func` instead.
-- A step that has no finite value inside the bounds, such as a logarithm of 0, is refused before the first evaluation.
+- Before the first evaluation, each step for `x` is tried at 33 evenly spaced values between the bounds of each variable. A step that has no finite value there, such as a logarithm of 0 at a bound, or that is not strictly increasing or decreasing is refused. A gap between these values is found only when a component reads such a value, and stops the run.
+- Every prediction channel that holds objectives is changed back, and one that states no `kind` counts as objectives. For several objectives, `samples` need exactly one axis, besides the first, as long as the number of objectives, and `covariance` cannot be rescaled. The error names the component to call `with_transform(f=None)` on.
 - Labels, ranks, win rates, and constraint values are never transformed.
 - `with_transform` changes what components read, not where candidates are generated. Sampling, crossover, and mutation still work in the units of the problem.
 - Comparators are not affected. `SPEA2Comparator` and `WeightedSumComparator` use the objectives as `func` returns them.
@@ -118,6 +123,7 @@ class MedianScaling(Scaling):
 A width of 0 leaves its column undivided.
 
 An acquisition function receives an archive whose columns are transformed. It reads them with `archive.x`, `archive.f`, `get_array()`, or `get_knn()`; `archive.genomes` and `archive.extract()` are refused, because they would return the original values.
+With a `feature_encoder`, `archive.x` holds the encoded rows, also when the transforms are switched off.
 
 ## References
 

@@ -38,7 +38,7 @@ import numpy as np
 from scipy.spatial import cKDTree  # type: ignore  # cKDTree has no bundled type stubs
 
 from saealib.component._declared import Declared, _stating_class
-from saealib.component._transformed_calls import _search_coordinates
+from saealib.component._transformed_calls import _search_transform, _Source
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -205,32 +205,33 @@ def _knn_data(
         _constraint_values(collection, owner)
     effective = _effective_feature_encoder(space, feature_encoder)
     dense = _dense_feature_path(space, effective)
-    if len(collection):
+    if not len(collection):
         features = _collection_features(collection, space, effective)
-        search = _search_coordinates(component, features, encoded=not dense)
-        if search is not None:
-            idx, _ = _nearest_rows(
-                search.forward(features), search.forward(candidate_x), n_neighbors
-            )
-            return TrainingData(
-                train_x=features[idx], train_y=collection.get_array(target)[idx]
-            )
-    if dense:
-        idx = np.empty(0, dtype=np.intp)
-        if len(collection):
-            idx, _ = collection.get_knn(candidate_x, n_neighbors)
+        return TrainingData(train_x=features, train_y=collection.get_array(target))
+    rows = _Source(collection, component.problem, effective)
+    source, search = _search_transform(component, np.shape(candidate_x)[-1], rows)
+    if dense and search is None:
+        idx, _ = collection.get_knn(candidate_x, n_neighbors)
         return _rows_for_indices(collection, idx, target)
-    features = _encode_features(space, collection.genomes, effective)
-    target_values = collection.get_array(target)
-    if len(features) == 0 or n_neighbors < 1:
-        return TrainingData(train_x=features[:0], train_y=target_values[:0])
-    k = min(n_neighbors, len(features))
-    query = np.asarray(candidate_x, dtype=float)
-    if query.ndim == 2 and query.shape[0] == 1:
-        query = query[0]
-    _, idx = cKDTree(features).query(query, k=k)
-    idx = np.atleast_1d(idx).astype(np.intp)
-    return TrainingData(train_x=features[idx], train_y=target_values[idx])
+    if (
+        source is not None
+        and source.archive is collection
+        and source.encoder is effective
+    ):
+        rows = source
+    if search is not None:
+        idx, _ = _nearest_rows(
+            rows.searched(search), search.forward(candidate_x), n_neighbors
+        )
+    else:
+        k = min(n_neighbors, len(collection))
+        query = np.asarray(candidate_x, dtype=float).reshape(-1)
+        idx = np.empty(0, dtype=np.intp)
+        if k > 0:
+            idx = np.atleast_1d(cKDTree(rows.features).query(query, k=k)[1])
+    return TrainingData(
+        train_x=rows.features[idx], train_y=collection.get_array(target)[idx]
+    )
 
 
 def _require_archive_rows(archive: Any, owner: str) -> None:

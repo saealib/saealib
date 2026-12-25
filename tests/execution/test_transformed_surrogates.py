@@ -19,6 +19,7 @@ from _support.transform_probes import (
 
 from saealib import ConfigurationError, PreSelectionStrategy, ValidationError
 from saealib.surrogate import (
+    GlobalSurrogateManager,
     PairwiseComparisonSet,
     PairwiseSurrogateManager,
 )
@@ -211,3 +212,44 @@ def test_a_call_outside_a_run_uses_the_values_as_given_and_says_so() -> None:
         surrogate.fit(rows, np.zeros((2, 1)))
     np.testing.assert_array_equal(surrogate.fitted[0][0], rows)
     ProbeSurrogate().fit(rows, np.zeros((2, 1)))
+
+
+class _Circular(ProbeSurrogate):
+    def __init__(self) -> None:
+        super().__init__()
+        self.history: list[Any] = []
+        self.history.append({"all": self.history})
+
+
+def test_a_list_that_holds_itself_is_searched_once(checked_runtime: Any) -> None:
+    optimizer = probe_optimizer(_Circular().with_transform(x=BoundsScaling()))
+    with checked_runtime(optimizer, seed=0) as run:
+        run.run()
+        surrogate = run.optimizer.strategy.surrogate_manager.surrogate
+        assert surrogate.fitted[0][0].max() <= 1.0
+
+
+class _ByName(GlobalSurrogateManager):
+    """Call the surrogate with its arguments by name."""
+
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def predict(self, candidates_x, archive, *, refit=True, **options):
+        self.surrogate.fit(train_y=archive.f, train_x=archive.x)
+        return self.surrogate.predict(test_x=candidates_x)
+
+
+@pytest.mark.parametrize("manager", [GlobalSurrogateManager, _ByName])
+def test_arguments_are_replaced_by_place_and_by_name(
+    manager: Any, checked_runtime: Any
+) -> None:
+    surrogate = ProbeSurrogate().with_transform(x=BoundsScaling(), f=RangeScaling())
+    optimizer = probe_optimizer(manager=manager(surrogate))
+    with checked_runtime(optimizer, seed=0) as run:
+        run.run()
+        surrogate = run.optimizer.strategy.surrogate_manager.surrogate
+        train_x, train_y = surrogate.fitted[0]
+    assert train_x.min() >= 0.0 and 0.5 < train_x.max() <= 1.0
+    assert (train_y.min(), train_y.max()) == (0.0, 1.0)
+    assert surrogate.asked[0].min() >= 0.0 and surrogate.asked[0].max() <= 1.0

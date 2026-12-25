@@ -806,6 +806,7 @@ class _RoleFrame:
         "method",
         "parent",
         "role",
+        "source",
         "token",
     )
 
@@ -814,9 +815,10 @@ class _RoleFrame:
         component: Component,
         method: str | None = None,
         role: str | None = None,
-        arguments: Callable[[], Mapping[str, Any]] | None = None,
+        arguments: Any = None,
     ) -> None:
         self.arguments = arguments
+        self.source: Any = None
         self.component: Component | None = component
         self.method = method
         self.role = role
@@ -845,6 +847,7 @@ class _RoleFrame:
         """End the role, so the writes that follow count as external."""
         self._open = False
         self.arguments = None
+        self.source = None
         self.component = None
         self.parent = None
 

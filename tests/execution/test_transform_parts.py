@@ -1,0 +1,134 @@
+"""The check before a run and the calls of a run agree on what a component reads."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from _support.transform_probes import (
+    ProbeSurrogate,
+    probe_optimizer,
+    probe_problem,
+)
+
+from saealib import ConfigurationError, KNNObjectiveSet, SklearnGPRSurrogate
+from saealib.acquisition import MeanPrediction
+from saealib.surrogate import (
+    ArchiveObjectiveSet,
+    GlobalSurrogateManager,
+    LevelBasedSet,
+    LocalSurrogateManager,
+    PerObjectiveSurrogate,
+    PostFitSurrogate,
+    SurrogatePrediction,
+)
+from saealib.transforms import LogTransform, RangeScaling
+
+
+def _found(optimizer: Any, code: str) -> list[str]:
+    return [d.message for d in optimizer.diagnose() if d.code == code]
+
+
+def _spreads(checked_runtime: Any, optimizer: Any) -> list[float]:
+    """Return the spread of the first targets of each child."""
+    with checked_runtime(optimizer, seed=0) as run:
+        run.run()
+        children = run.optimizer.strategy.surrogate_manager.surrogate.surrogates
+        return [float(np.ptp(child.fitted[0][1])) for child in children]
+
+
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_a_child_for_one_objective_is_scaled_by_it_through_any_wrapper(
+    wrapped: bool, checked_runtime: Any
+) -> None:
+    children = [ProbeSurrogate().with_transform(f=RangeScaling()) for _ in range(2)]
+    held = [PostFitSurrogate(child) if wrapped else child for child in children]
+    manager = LocalSurrogateManager(PerObjectiveSurrogate(held), KNNObjectiveSet(3))
+    optimizer = probe_optimizer(manager=manager, problem=probe_problem(2))
+    with checked_runtime(optimizer, seed=0) as run:
+        run.run()
+        value = run.optimizer.strategy.acquisition.seen[0]["value"]
+        f = np.array(run.optimizer.observation.archive.f)[:12]
+    np.testing.assert_allclose(value[0], (f.min(axis=0) + f.max(axis=0)) / 2.0)
+    np.testing.assert_array_equal(value, np.broadcast_to(value[0], value.shape))
+
+
+@pytest.mark.parametrize("column", [0, 1])
+def test_columns_named_above_are_objectives_of_the_problem(
+    column: int, checked_runtime: Any
+) -> None:
+    surrogate = PerObjectiveSurrogate([ProbeSurrogate(), ProbeSurrogate()])
+    optimizer = probe_optimizer(surrogate, problem=probe_problem(2))
+    optimizer.with_transform(f=RangeScaling(columns=[column]))
+    spreads = _spreads(checked_runtime, optimizer)
+    assert spreads[column] == pytest.approx(1.0)
+    assert spreads[1 - column] > 2.0
+
+
+class _Direct(GlobalSurrogateManager):
+    """Fit and ask the child of each objective without its parent."""
+
+    predicts = "objective"
+    provides_uncertainty = True
+
+    def predict(self, candidates_x, archive, *, refit=True, **options):
+        children = self.surrogate.surrogates
+        for column, child in enumerate(children):
+            child.fit(archive.x, archive.f[:, column])
+        found = [child.predict(candidates_x) for child in children]
+        return SurrogatePrediction.objective(
+            np.column_stack([p.value for p in found]),
+            np.column_stack([p.std for p in found]),
+        )
+
+
+def test_the_place_of_a_component_counts_and_not_its_caller(
+    checked_runtime: Any,
+) -> None:
+    surrogate = PerObjectiveSurrogate([ProbeSurrogate(), ProbeSurrogate()])
+    optimizer = probe_optimizer(manager=_Direct(surrogate), problem=probe_problem(2))
+    optimizer.with_transform(f=RangeScaling(columns=[1]))
+    first, second = _spreads(checked_runtime, optimizer)
+    assert first > 2.0 and second == pytest.approx(1.0)
+
+
+def test_columns_named_on_a_child_are_its_own(checked_runtime: Any) -> None:
+    children = [ProbeSurrogate(), ProbeSurrogate()]
+    children[1].with_transform(f=RangeScaling(columns=[0]))
+    optimizer = probe_optimizer(
+        PerObjectiveSurrogate(children), problem=probe_problem(2)
+    )
+    first, second = _spreads(checked_runtime, optimizer)
+    assert first > 2.0 and second == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("place", ["optimizer", "child"])
+def test_an_objective_that_is_not_read_is_refused_before_the_run(place: str) -> None:
+    children = [ProbeSurrogate(), ProbeSurrogate()]
+    optimizer = probe_optimizer(
+        PerObjectiveSurrogate(children), problem=probe_problem(2)
+    )
+    held, column = (optimizer, 2) if place == "optimizer" else (children[1], 1)
+    held.with_transform(f=RangeScaling(columns=[column]))
+    with pytest.raises(ConfigurationError, match=r"at strategy\..*does not fit"):
+        optimizer.create_runtime(seed=0)
+
+
+def test_a_training_set_without_distances_reads_no_transform() -> None:
+    training_set = ArchiveObjectiveSet().with_transform(x=LogTransform())
+    optimizer = probe_optimizer(
+        manager=GlobalSurrogateManager(ProbeSurrogate(), training_set)
+    )
+    assert not _found(optimizer, "transform_not_applicable")
+    ((message),) = _found(optimizer, "transform_without_effect")
+    assert "ArchiveObjectiveSet has no effect" in message
+    (shown,) = _found(optimizer, "transform_selected")
+    assert "training_set" not in shown
+
+
+def test_no_warning_for_a_default_that_labels_would_not_use() -> None:
+    manager = GlobalSurrogateManager(SklearnGPRSurrogate(), LevelBasedSet())
+    optimizer = probe_optimizer(manager=manager, acquisition=MeanPrediction())
+    optimizer.with_transform(f=None)
+    assert not _found(optimizer, "transform_default_switched_off")

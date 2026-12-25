@@ -24,7 +24,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import weakref
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
@@ -94,6 +94,15 @@ class _Binding:
     on_set_params_check: Callable[[], None] | None = None
     pending: Any = None
     settings: Mapping[Position, Any] = field(default_factory=dict)
+    placed: Mapping[Position, Component] = field(default_factory=dict)
+
+    def owners(self) -> Iterator[Component]:
+        """Yield the components around the bound one, the nearest first."""
+        parts = () if self.position is None else self.position.parts
+        for length in range(len(parts) - 1, -1, -1):
+            owner = self.placed.get(Position(*parts[:length]))
+            if owner is not None:
+                yield owner
 
 
 class _AppliedFrame:
@@ -390,9 +399,13 @@ class _BindingStore:
         *,
         hooks: _RoleHooks | None = None,
         settings: Mapping[Position, Any] | None = None,
+        placed: Mapping[Position, Component] | None = None,
     ) -> None:
         self.hooks = hooks
         self.settings: dict[Position, Any] = dict(settings or {})
+        self.placed: weakref.WeakValueDictionary[Position, Component] = (
+            weakref.WeakValueDictionary(placed or {})
+        )
         self._bindings: dict[int, _Binding] = {}
         self._watches: dict[int, weakref.ref[Component]] = {}
         self._problem_views: weakref.WeakValueDictionary[int, Any] = (
@@ -485,8 +498,10 @@ class _BindingStore:
             on_set_params_check=on_set_params_check,
             pending=pending,
             settings=self.settings,
+            placed=self.placed,
         )
         if position is not None:
+            self.placed[position] = component
             self._record_setting(component, position)
         self._watches[key] = weakref.ref(
             component, _component_collected(key, self._ref)

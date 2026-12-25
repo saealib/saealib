@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from functools import cached_property
 from typing import Any, Final
 
 import numpy as np
@@ -126,6 +127,11 @@ class _Chosen:
     def explicit(self) -> bool:
         return self.source not in ("class default", "default")
 
+    @property
+    def own(self) -> bool:
+        """Whether the component or its class says it, not a place above."""
+        return self.source in ("own setting", "class default")
+
 
 def _choose(
     settings: Mapping[Any, _Setting], position: Any, component: Any, name: str
@@ -245,6 +251,7 @@ class _Fitted:
             rows = self._one(step, rows)
         return rows.reshape(values.shape)
 
+    @cached_property
     def shift_and_width(self) -> tuple[np.ndarray, np.ndarray]:
         """Return one shift and width that equal all steps, for scalings only."""
         shift, width = np.zeros(self.columns), np.ones(self.columns)

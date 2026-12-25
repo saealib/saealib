@@ -35,7 +35,7 @@ import numpy as np
 
 from saealib.algorithms.base import _require_role
 from saealib.component._declared import _MISSING_CODE, _UNKNOWN_CODE, Declared
-from saealib.component._transformed_calls import _search_coordinates
+from saealib.component._transformed_calls import _search_transform
 from saealib.component.base import Component, _role_context
 from saealib.component.roles import (
     ParameterKind,
@@ -72,8 +72,6 @@ from saealib.surrogate.training_set import (
     TrainingData,
     TrainingSet,
     _collection_features,
-    _dense_feature_path,
-    _effective_feature_encoder,
     _require_archive_rows,
     _target_kind_of,
     _uses_bundled_objective_kind,
@@ -656,7 +654,7 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
             rows_x, rows_y, n_neighbors = self._accuracy_rows(
                 archive, population, comparator, feature_encoder
             )
-            search = self._search_map(rows_x, feature_encoder)
+            _, search = _search_transform(self.training_set, np.shape(rows_x)[-1])
             self.last_accuracy = _loo_accuracy(
                 self.surrogate,
                 rows_x,
@@ -665,18 +663,6 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
                 self.accuracy_evaluator,
                 rows_x if search is None else search.forward(rows_x),
             )
-
-    def _search_map(self, features, feature_encoder):
-        """Return what maps features to the coordinates neighbours are found in."""
-        if not len(features):
-            return None
-        space = self.problem.space
-        encoder = _effective_feature_encoder(space, feature_encoder)
-        return _search_coordinates(
-            self.training_set,
-            features,
-            encoded=not _dense_feature_path(space, encoder),
-        )
 
     def _accuracy_rows(self, archive, population, comparator, feature_encoder):
         """Return the rows left out one by one, and how many others train."""
@@ -700,7 +686,7 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
         def held_out_row(train_x, x):
             search = None
             if train_x.shape[1:] == np.shape(x):
-                search = self._search_map(train_x, encoder)
+                _, search = _search_transform(self.training_set, len(x))
             if search is not None:
                 train_x, x = search.forward(train_x), search.forward(x)
             return _held_out_row(self._prediction_kind(), train_x, x)

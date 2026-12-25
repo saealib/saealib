@@ -53,9 +53,13 @@ class _ReplacedColumns:
             return getattr(self._rows, name)
         raise AttributeError(
             f"the archive an acquisition function is given has no {name!r}: its "
-            "variables or objectives are transformed or encoded. Read the columns, "
-            "such as archive.x and archive.f, or keep the units of the problem with "
-            "with_transform(x=None, f=None)."
+            + (
+                "variables are encoded. Read archive.x, which holds the encoded rows."
+                if self._encoded
+                else "variables or objectives are transformed. Read the columns, such "
+                "as archive.x and archive.f, or keep the units of the problem with "
+                "with_transform(x=None, f=None)."
+            )
         )
 
     @property

@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import inspect
 import types
-from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -63,7 +62,7 @@ from saealib.component._direction import (
 )
 from saealib.component._transformed_calls import (
     _ADAPTERS,
-    _same_role_inside,
+    _Arguments,
     _warn_unbound,
 )
 from saealib.component.base import (
@@ -73,6 +72,8 @@ from saealib.component.base import (
 )
 from saealib.component.position import Position
 from saealib.component.roles import (
+    ParameterKind,
+    ParameterSpec,
     Role,
     RoleMethod,
     _class_dict,
@@ -233,19 +234,21 @@ class _Contract(NamedTuple):
     keyword_variadic: str | None
     absorbed: frozenset[str]
     directed: bool
+    places: Mapping[str, int]
 
 
 def _make_contract(
     role: str,
     method: str,
     function: Callable[..., Any],
-    parameters: tuple[str, ...],
+    parameters: tuple[ParameterSpec, ...],
 ) -> _Contract:
     """Prepare the wrapper data of one role method.
 
-    ``parameters`` are the role parameter names the role checker accepted for
-    this function, so a name absent from the signature is one the boundary
-    reports under its role name once the call passes it by keyword.
+    ``parameters`` are the role parameters the role checker accepted for this
+    function, which takes the positional ones in the same places. A name absent
+    from the signature is one the boundary reports under its role name once the
+    call passes it by keyword.
     """
     signature = inspect.signature(function, follow_wrapped=False)
     first = next(iter(signature.parameters.values()))
@@ -259,7 +262,7 @@ def _make_contract(
     )
     absorbed = frozenset(
         name
-        for name in parameters
+        for name in (parameter.name for parameter in parameters)
         if name not in signature.parameters
         or (name == first.name and first.kind is inspect.Parameter.POSITIONAL_ONLY)
     )
@@ -273,6 +276,11 @@ def _make_contract(
         keyword_variadic=keyword_variadic,
         absorbed=absorbed,
         directed=method in _DIRECTED_METHODS.get(role, ()),
+        places={
+            parameter.name: place
+            for place, parameter in enumerate(parameters)
+            if parameter.kind is not ParameterKind.KEYWORD_ONLY
+        },
     )
 
 
@@ -351,7 +359,7 @@ def _prepare_wrapper(
         cls,
         method.name,
         _make_wrapper(
-            _make_contract(role.name, method.name, function, method.parameter_names)
+            _make_contract(role.name, method.name, function, method.parameters)
         ),
     )
 
@@ -461,48 +469,16 @@ def _run_body(
 ) -> Any:
     """Run the role method on the values its transform setting asks for."""
     outer = _ACTIVE_ROLE.get()
-
-    def arguments() -> dict[str, Any]:
-        return _bound_arguments(contract, component, args, kwargs)
-
-    with _RoleFrame(component, contract.method, contract.role, arguments):
+    call = _Arguments(contract.places, args, kwargs)
+    with _RoleFrame(component, contract.method, contract.role, call):
         adapter = _ADAPTERS.get((contract.role, contract.method))
-        if (
-            adapter is None
-            or (outer is not None and outer.owns(component))
-            or _same_role_inside(component, contract.role)
-        ):
-            return contract.function(component, *args, **kwargs)
-        try:
-            given = arguments()
-        except TypeError:
+        if adapter is None or (outer is not None and outer.owns(component)):
             return contract.function(component, *args, **kwargs)
 
-        def run(values: dict[str, Any]) -> Any:
-            return _call_with(contract, component, values)
+        def run() -> Any:
+            return contract.function(component, *call.args, **call.kwargs)
 
-        return adapter(run, component, binding, given, outer)
-
-
-def _call_with(
-    contract: _Contract, component: Component, values: dict[str, Any]
-) -> Any:
-    """Call the role method with arguments that ``_bound_arguments`` returned."""
-    values = dict(values)
-    extra = (
-        {}
-        if contract.keyword_variadic is None
-        else dict(values.pop(contract.keyword_variadic))
-    )
-    extra.update({n: values.pop(n) for n in contract.absorbed if n in values})
-    bound = inspect.BoundArguments(
-        contract.signature, OrderedDict({contract.receiver: component, **values})
-    )
-    if contract.variadic_receiver:
-        bound.arguments[contract.receiver] = (component, *values[contract.receiver])
-    if contract.keyword_variadic is not None:
-        bound.arguments[contract.keyword_variadic] = extra
-    return contract.function(*bound.args, **bound.kwargs)
+        return adapter(run, component, binding, call, outer)
 
 
 def _role_nesting(

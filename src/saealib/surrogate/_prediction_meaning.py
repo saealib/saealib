@@ -37,7 +37,8 @@ _CHANNEL_ATTRIBUTE = "channel"
 
 
 def _channel_read(acquisition: Any) -> str:
-    return getattr(acquisition, _CHANNEL_ATTRIBUTE, "objective")
+    value = getattr(acquisition, _CHANNEL_ATTRIBUTE, "objective")
+    return value if isinstance(value, str) else "objective"
 
 
 def _declares(component: Any, flag: str, methods: tuple[str, ...]) -> bool:
@@ -100,8 +101,13 @@ def _mismatch_message(
 def _advice(kind: str, reads: Sequence[str]) -> str:
     """Return a combination that works for a reader of ``reads``."""
     if "objective" in reads:
-        return _WORKING_PAIRS[kind]
+        advice = _WORKING_PAIRS[kind]
+    else:
+        advice = (
+            f"For example, train the surrogate on {_BUNDLED_SETS[reads[0]]}, or use "
+            "an acquisition function that reads what it predicts."
+        )
     return (
-        f"For example, train the surrogate on {_BUNDLED_SETS[reads[0]]}, or use an "
-        "acquisition function that reads what it predicts."
+        f"{advice} If it reads a different prediction channel, write "
+        f"{_CHANNEL_ATTRIBUTE} = '<name>' in the acquisition function."
     )

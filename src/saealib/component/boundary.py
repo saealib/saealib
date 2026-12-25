@@ -441,7 +441,8 @@ def _invoke(
     hooks = binding.hooks
     if hooks is None:
         with _RoleFrame(component, contract.method, contract.role):
-            return contract.function(component, *args, **kwargs)
+            result = contract.function(component, *args, **kwargs)
+        return component._finished_call(contract.method, result)
     return _invoke_with_hooks(hooks, contract, component, binding, args, kwargs)
 
 
@@ -550,6 +551,7 @@ def _invoke_with_hooks(
             if invocation is not None:
                 _ACTIVE_INVOCATION.reset(token)
                 invocation.end()
+        result = component._finished_call(contract.method, result)
         output_ids = _assign_output_ids(hooks, where, result, trace is not None)
         if record is not None:
             record.output = _output_facts(result)

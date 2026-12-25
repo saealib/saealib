@@ -133,6 +133,9 @@ def test_uncertainty_mismatch_is_error_and_valid_roots_have_none() -> None:
     assert "ExpectedImprovement" in mismatch.message
     assert "RBFSurrogate" in mismatch.message
     assert "channel 'objective'" in mismatch.message
+    assert "needs the standard deviation of prediction channel 'objective'" in (
+        mismatch.message
+    )
     assert validate_preparation(root, problem) == [str(mismatch)]
 
     for manager, acquisition in (

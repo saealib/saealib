@@ -16,6 +16,7 @@ from saealib.exceptions import ConfigurationError
 
 _MISSING_CODE = "missing_declaration"
 _UNKNOWN_CODE = "unknown_declared_value"
+_MISSING = object()
 
 
 class Declared:
@@ -121,6 +122,12 @@ class Declared:
             value = getattr(component, self.name)
         except AttributeError as error:
             raise self._unusable(cls, f"cannot be read ({error})") from error
+        if value is None and self.by_channel:
+            raise self._unusable(
+                cls,
+                f"is None; a component that wraps another component states "
+                f"{self.name} = 'unknown'",
+            )
         self.check(cls, value)
         return value
 
@@ -158,7 +165,7 @@ class Declared:
                 f" takes {provider[1]}() from {provider[0].__name__} and "
                 f"{self.name} from {other.__name__}, so it"
             )
-            return self._request(subject)
+            return self._request(subject, cls)
         for definer in cls.__mro__:
             names = [name for name in self.about if name in vars(definer)]
             if vars(definer).get(self.name) is self:
@@ -172,13 +179,16 @@ class Declared:
                 )
                 subject += " but"
                 break
-        return self._request(subject)
+        return self._request(subject, cls)
 
-    def _request(self, subject: str) -> str:
+    def _request(self, subject: str, cls: type | None = None) -> str:
         choices: dict[Any, str] = self.values
         several = ""
         if self.by_channel:
-            example = {"objective": next(iter(self.values))}
+            example_value = (
+                "objective" if "objective" in self.values else next(iter(self.values))
+            )
+            example = {"objective": example_value}
             several = f", or a mapping from channel names like {example}"
         if self.several:
             choices = {(value,): text for value, text in choices.items()}
@@ -187,10 +197,30 @@ class Declared:
         lines = "\n".join(
             f"    {self.name} = {value!r}  # {text}" for value, text in choices.items()
         )
-        return (
+        text = (
             f"{subject} does not declare {self.meaning}. "
             f"Add one of these lines to the class{several}:\n{lines}"
         )
+        inherited = self._inherited_value(cls) if cls is not None else None
+        if inherited is not None:
+            base, value = inherited
+            text += (
+                f"\nIf it keeps what {base.__name__} does, copy the parent's line: "
+                f"{self.name} = {value!r}"
+            )
+        return text
+
+    def _inherited_value(self, cls: type) -> tuple[type, Any] | None:
+        """Return the nearest base class and value this declaration states."""
+        for base in cls.__mro__[1:]:
+            raw = vars(base).get(self.name, _MISSING)
+            if raw is _MISSING or isinstance(raw, Declared) or raw is None:
+                continue
+            if _is_computed(raw):
+                continue
+            if self.accepts(raw):
+                return base, raw
+        return None
 
 
 def _refusal(messages: list[str]) -> ConfigurationError:

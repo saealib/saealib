@@ -90,10 +90,10 @@ _CHANNEL_UNREACHABLE = _Text(
 _UNCERTAINTY_MISSING = _Text(
     Severity.ERROR,
     "surrogate_uncertainty_mismatch",
-    "{reader} requires uncertainty estimates, but {source} does not provide them "
-    "for prediction channel {channel!r}.",
-    "Use a surrogate that provides uncertainty estimates, or choose an acquisition "
-    "function that does not require them.",
+    "{reader} needs the standard deviation of prediction channel {channel!r}, but "
+    "{source} does not provide it.",
+    "Use a surrogate that provides the standard deviation, or choose an acquisition "
+    "function that does not need it.",
 )
 _UNCERTAINTY_UNKNOWN = _Text(
     Severity.WARNING,

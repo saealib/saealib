@@ -1237,8 +1237,25 @@ def _own_build(base: Any, **attributes: Any) -> Any:
     return type("Own", (base,), {"build": _build, **attributes})
 
 
-@pytest.mark.parametrize("base", (TrainingSet, ArchiveObjectiveSet, TopKBipartitionSet))
-def test_a_set_that_builds_without_a_target_kind_is_refused(base: Any) -> None:
+@pytest.mark.parametrize(
+    ("base", "inherited"),
+    (
+        (TrainingSet, ""),
+        (
+            ArchiveObjectiveSet,
+            "\nIf it keeps what ArchiveObjectiveSet does, copy the parent's line: "
+            "target_kind = 'objective'",
+        ),
+        (
+            TopKBipartitionSet,
+            "\nIf it keeps what TopKBipartitionSet does, copy the parent's line: "
+            "target_kind = 'score'",
+        ),
+    ),
+)
+def test_a_set_that_builds_without_a_target_kind_is_refused(
+    base: Any, inherited: str
+) -> None:
     with pytest.raises(ConfigurationError) as refusal:
         _own_build(base)
     assert refusal.value.code == "missing_declaration"
@@ -1247,7 +1264,7 @@ def test_a_set_that_builds_without_a_target_kind_is_refused(base: Any) -> None:
         "Add one of these lines to the class:\n"
         "    target_kind = 'objective'  # objective values\n"
         "    target_kind = 'score'  # labels or ranks, larger is better\n"
-        "    target_kind = 'constraint'  # constraint values"
+        "    target_kind = 'constraint'  # constraint values" + inherited
     )
 
 

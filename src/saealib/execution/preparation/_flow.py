@@ -12,15 +12,16 @@ from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
 from saealib.execution.preparation._common import (
-    _MISSING,
-    _declared_flag,
     _read_declaration,
 )
 from saealib.surrogate._prediction_meaning import _channel_read, _reads
 from saealib.surrogate.manager import (
     _PREDICTS,
-    CompositeSurrogateManager,
     SurrogateManager,
+    _channel_walk,
+    _lacking_objective_in,
+    _providers_of,
+    _uncertainty_of_provider,
 )
 from saealib.surrogate.training_set import (
     ConstraintObjectiveSet,
@@ -92,41 +93,19 @@ def _predicts(manager: Any) -> Any:
 
 def _providers(manager: Any) -> Mapping[str, Any] | None:
     """Return who provides each channel of ``manager``, if the names are known."""
-    predicts = _predicts(manager)
-    if isinstance(predicts, Mapping):
-        return dict.fromkeys(predicts, manager)
-    return _named(manager, "managers") if predicts is None else None
+    return _providers_of(manager)
 
 
 def _lacking_objective(manager: Any) -> Any:
     """Return a manager inside ``manager`` that has no objective channel."""
-    providers = _providers(manager)
-    if providers is None:
-        return None
-    if "objective" not in providers:
-        return manager
-    inner = providers["objective"]
-    return None if inner is manager else _lacking_objective(inner)
+    return _lacking_objective_in(manager)
 
 
 def _uncertainty_of(
     provider: Any, channel: str = "objective"
 ) -> tuple[bool | None, str]:
     """Return whether ``provider`` gives uncertainty and which class says so."""
-    declared, error = _read_declaration(provider, "provides_uncertainty")
-    if isinstance(declared, Mapping):
-        declared = declared.get(channel)
-    if error is not None or (declared is not _MISSING and declared is not None):
-        known = declared if isinstance(declared, bool) else None
-        return known, type(provider).__name__
-    surrogate, error = _read_declaration(provider, "surrogate")
-    if error is None and surrogate is not _MISSING:
-        declared, _ = _declared_flag(surrogate, "provides_uncertainty")
-        return declared, type(surrogate).__name__
-    managers = _named(provider, "managers")
-    if managers is not None and "objective" in managers:
-        return _uncertainty_of(managers["objective"])
-    return None, type(provider).__name__
+    return _uncertainty_of_provider(provider, channel)
 
 
 def _kind_of(manager: Any, channel: str = "objective") -> str | None:
@@ -160,31 +139,16 @@ def _reading(
     kind_known: bool,
     unreachable: tuple[str, ...] = (),
 ) -> _Reading:
-    kind = _kind_of(manager, channel) if kind_known else None
-    named = _providers(manager)
-    providers = {"objective": manager} if named is None else named
-    if named is None and kind:
-        providers = {channel: manager}
-    if channel not in providers:
-        return _Reading(
-            channel,
-            acquisition,
-            manager,
-            None if named is None else False,
-            unreachable=unreachable,
-        )
-    provider = providers[channel]
-    whole = provider is manager
-    uncertainty, source = _uncertainty_of(provider, channel if whole else "objective")
+    step = next(_channel_walk(manager, channel, kind_known=kind_known))
     return _Reading(
         channel,
         acquisition,
-        provider,
-        True,
-        None if whole else _lacking_objective(provider),
-        kind,
-        uncertainty,
-        source,
+        step.provider,
+        step.present,
+        step.lacks_objective,
+        step.kind,
+        step.uncertainty,
+        step.uncertainty_from,
         unreachable,
     )
 
@@ -193,11 +157,9 @@ def _readings(acquisition: Any, manager: Any, kind_known: bool) -> Iterator[_Rea
     """Yield every channel ``acquisition`` or a part of it reads from ``manager``."""
     parts = _named(acquisition, "acquisitions")
     if parts is None:
-        reading = _reading(
+        yield _reading(
             _channel_read(acquisition), acquisition, manager, kind_known=kind_known
         )
-        if reading.present is not None:
-            yield reading
         return
     if _hands_on_channels(acquisition):
         for name, part in parts.items():
@@ -209,11 +171,11 @@ def _readings(acquisition: Any, manager: Any, kind_known: bool) -> Iterator[_Rea
     # How an evaluate of its own uses the parts is not known.
     for name, part in parts.items():
         yield _reading(name, part, manager, kind_known=False)
-    whole = _reading(
-        _channel_read(acquisition), acquisition, manager, kind_known=kind_known
-    )
-    if whole.present:
-        yield whole
+    channel = _channel_read(acquisition)
+    if set(parts) == {channel}:
+        whole = _reading(channel, acquisition, manager, kind_known=kind_known)
+        if whole.present:
+            yield whole
 
 
 def _facts_of(part: _OptimizationPart) -> _Facts:
@@ -243,11 +205,22 @@ def _facts_of(part: _OptimizationPart) -> _Facts:
         if owner is None or _carries_role(part.tree[owner], "surrogate_manager"):
             continue
         manager = part.tree[position]
+        several = any(
+            sum(part.tree.parent_of(at) == owner for at in _role_positions(part, role))
+            > 1
+            for role in ("surrogate_manager", "acquisition")
+        )
+        used = owner.child_attribute("surrogate_manager")
+        read = owner.child_attribute("acquisition")
         beside = {
             role: tuple(
                 at
                 for at in _role_positions(part, role)
                 if part.tree.parent_of(at) == owner
+                and (
+                    not several
+                    or (position == used and (role == "feedback" or at == read))
+                )
             )
             for role in ("acquisition", "feedback")
         }
@@ -270,9 +243,10 @@ def _facts_of(part: _OptimizationPart) -> _Facts:
 
 def _innermost_manager(manager: Any, channel: str) -> Any:
     """Return the manager that predicts ``channel``."""
-    while isinstance(manager, CompositeSurrogateManager) and _predicts(manager) is None:
-        manager, channel = manager.managers[channel], "objective"
-    return manager
+    innermost = manager
+    for step in _channel_walk(manager, channel, kind_known=False):
+        innermost = step.manager
+    return innermost
 
 
 def _has_known_columns(manager: Any, channel: str) -> bool:

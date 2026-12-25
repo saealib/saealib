@@ -210,9 +210,21 @@ class SurrogatePrediction:
         )
 
 
+def _stored_kind(channel: PredictionChannel) -> str | None:
+    """Return the kind recorded on ``channel``."""
+    return channel.kind
+
+
+def _with_stored_kind(channel: PredictionChannel, kind: str) -> PredictionChannel:
+    """Return a copy of ``channel`` whose stored kind is ``kind``."""
+    marked = copy.copy(channel)
+    marked.kind = kind
+    return marked
+
+
 def _channel_kind(channel: PredictionChannel) -> str:
     """Return what ``channel`` holds; one that does not say it counts as objectives."""
-    return channel.kind or _OBJECTIVE_TARGET
+    return _stored_kind(channel) or _OBJECTIVE_TARGET
 
 
 def _target_kind_of_prediction(prediction: SurrogatePrediction | None) -> str:
@@ -227,9 +239,8 @@ def _with_kinds(
     """Return ``prediction`` with the kind of each named channel recorded on it."""
     channels = dict(prediction.channels)
     for name, kind in kinds.items():
-        if name in channels and channels[name].kind != kind:
-            channels[name] = copy.copy(channels[name])
-            channels[name].kind = kind
+        if name in channels and _stored_kind(channels[name]) != kind:
+            channels[name] = _with_stored_kind(channels[name], kind)
     marked = copy.copy(prediction)
     marked.channels = channels
     return marked

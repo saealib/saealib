@@ -73,7 +73,7 @@ page_type: concept
 - `provides_uncertainty`：`True`、`False`、`"unknown"`、またはチャンネル名からの辞書です。
 
 値を1つだけ書いた場合は、`"objective"`チャンネルと、`kind`のないほかのチャンネルの中身を表します。辞書で書くと、どのチャンネルがあるかも`create_runtime()`に伝わり、存在しないチャンネルを読む獲得関数は評価の前に拒否されます。
-組み込みの戦略と`CompositeSurrogateManager`は、`predict()`が返した予測に宣言を当てはめます。ラベルと制約値は、チャンネルの名前にかかわらず、目的値としては保存しません。独自の戦略が`predict()`を直接呼ぶと、返されたままのチャンネルを受け取ります。そのような戦略で使う場合は、チャンネルに`kind`を書きます。`"unknown"`の場合、獲得関数との組み合わせは、開始時ではなく実行中に確認します。
+実行中の`predict()`呼び出しは、独自の戦略が直接呼ぶ場合も含めて予測に宣言を当てはめ、ラベルと制約値はチャンネルの名前にかかわらず目的値としては保存しません。実行外の呼び出しは返されたままのチャンネルを受け取ります。そのような呼び出しで使う場合は、チャンネルに`kind`を書きます。`"unknown"`の場合、獲得関数との組み合わせは、開始時ではなく実行中に確認します。
 
 ```python
 import numpy as np
@@ -118,6 +118,26 @@ class RankAcquisition(AcquisitionFunction):
         progress,
     ):
         return AcquisitionResult(scores=prediction.channels["rank"].value[:, 0].copy())
+```
+
+別のマネージャーを包み、予測をそのまま返すマネージャーでは、2つの宣言に`"unknown"`と書きます。内側のマネージャーが返す各チャンネルには、それぞれの`kind`が付きます。
+
+```python
+class CachedManager(SurrogateManager):
+    """Record fit calls and return the inner manager's predictions."""
+
+    _child_roles = {"inner": "surrogate_manager"}
+    predicts = "unknown"
+    provides_uncertainty = "unknown"
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def fit(self, archive, **options):
+        self.inner.fit(archive, **options)
+
+    def predict(self, candidates_x, archive, **options):
+        return self.inner.predict(candidates_x, archive, **options)
 ```
 
 両方を戦略に渡します。例：`PreSelectionStrategy(20, 2, surrogate_manager=NearestRankManager(), acquisition=RankAcquisition())`

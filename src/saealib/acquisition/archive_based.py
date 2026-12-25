@@ -31,9 +31,10 @@ class NoveltyAcquisition(AcquisitionFunction):
         Number of nearest neighbors to average. Clamped to archive size.
     """
 
-    # Pure x-space distance; no objective-space semantics to auto-inject.
     reads = ()
     requires_uncertainty = False
+
+    # Pure x-space distance; no objective-space semantics to auto-inject.
     direction_sensitive: bool = False
 
     def __init__(self, k: int = 1):

@@ -470,6 +470,11 @@ class Component(metaclass=ComponentMeta):
             return
         _deliver(binding, _ExternalWrite(self, name, value, binding.generation))
 
+    def _finished_call(self, method: str, result: Any) -> Any:
+        """Return ``result`` of a finished role-method call to its caller."""
+        del method
+        return result
+
     def __delattr__(self, name: str) -> None:
         if name in _RESERVED_NAMES:
             _refuse_reserved("delete", self, name)

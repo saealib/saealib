@@ -76,7 +76,7 @@ A class that defines `predict()` declares two class attributes. Without them it 
 - `provides_uncertainty`: `True`, `False`, `"unknown"`, or a mapping from channel names.
 
 A single value describes the channel `"objective"` and every other channel that does not state its own `kind`. The mapping also tells `create_runtime()` which channels exist, so that an acquisition function for a missing one is refused before any evaluation.
-The built-in strategies and `CompositeSurrogateManager` apply the declaration to what `predict()` returns, and do not store labels or constraint values as objective values, whatever the name of their channel. A custom strategy that calls `predict()` gets the channels as they were returned; state `kind` on them for such a strategy. With `"unknown"` the acquisition functions are checked during the run instead of at the start.
+Every call of `predict()` during a run applies the declaration to what it returns, also when a custom strategy calls it directly, and does not store labels or constraint values as objective values, whatever the name of their channel. A call outside a run gets the channels as they were returned; state `kind` on them for such a call. With `"unknown"` the acquisition functions are checked during the run instead of at the start.
 
 ```python
 import numpy as np
@@ -121,6 +121,26 @@ class RankAcquisition(AcquisitionFunction):
         progress,
     ):
         return AcquisitionResult(scores=prediction.channels["rank"].value[:, 0].copy())
+```
+
+A manager that wraps another manager and returns its predictions unchanged states `"unknown"` for both declarations; every channel the inner manager returns then carries its own `kind`.
+
+```python
+class CachedManager(SurrogateManager):
+    """Record fit calls and return the inner manager's predictions."""
+
+    _child_roles = {"inner": "surrogate_manager"}
+    predicts = "unknown"
+    provides_uncertainty = "unknown"
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def fit(self, archive, **options):
+        self.inner.fit(archive, **options)
+
+    def predict(self, candidates_x, archive, **options):
+        return self.inner.predict(candidates_x, archive, **options)
 ```
 
 Pass both to a strategy, for example `PreSelectionStrategy(20, 2, surrogate_manager=NearestRankManager(), acquisition=RankAcquisition())`.

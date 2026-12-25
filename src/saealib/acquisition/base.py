@@ -46,6 +46,7 @@ from saealib.surrogate._prediction_meaning import (
 from saealib.surrogate.prediction import (
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,
+    _stored_kind,
     _target_kind_of_prediction,
 )
 
@@ -124,14 +125,24 @@ def _refuse_kind(text: str, kind: str, reads: tuple[str, ...]) -> None:
 
 def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) -> None:
     """Refuse a prediction whose values ``acquisition`` would misread."""
-    if prediction is None or _hands_on_channels(acquisition):
+    if prediction is None or isinstance(acquisition, CompositeAcquisition):
         return
-    channel = prediction.channels.get(_channel_read(acquisition))
-    if channel is None or channel.kind is None:
+    name = _channel_read(acquisition)
+    channel = prediction.channels.get(name)
+    if channel is None:
+        if _reads(acquisition) in (None, ()):
+            return
+        raise ConfigurationError(
+            f"{type(acquisition).__name__} reads prediction channel {name!r}, but "
+            "the prediction does not provide it",
+            code="missing_acquisition_channel",
+        )
+    kind = _stored_kind(channel)
+    if kind is None:
         return
-    misreading = _misreading(acquisition, channel.kind)
+    misreading = _misreading(acquisition, kind)
     if misreading is not None:
-        _refuse_kind(misreading[0], channel.kind, misreading[1])
+        _refuse_kind(misreading[0], kind, misreading[1])
 
 
 def _require_comparable(
@@ -215,10 +226,10 @@ _READS = Declared(
 _REQUIRES_UNCERTAINTY = Declared(
     {
         False: "works without uncertainty estimates",
-        True: "needs uncertainty estimates (prediction.std)",
+        True: "needs the standard deviation of its prediction channel",
     },
     about=("evaluate", "score"),
-    meaning="whether it needs uncertainty estimates",
+    meaning="whether it needs the standard deviation of its prediction channel",
 )
 
 

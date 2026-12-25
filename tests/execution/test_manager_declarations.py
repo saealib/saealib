@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
+from _support.component_fakes import RecordingComparison
 from _support.problems import optional_constraint_sphere_problem
 from _support.strategy_builders import diagnostics_root, individual_strategy
 
@@ -21,6 +22,7 @@ from saealib import (
     MeanPrediction,
     MutationUniform,
     Optimizer,
+    PairwiseSurrogateManager,
     PointwiseAcquisition,
     PredictedFeedback,
     PreSelectionStrategy,
@@ -40,6 +42,7 @@ from saealib.surrogate.manager import SurrogateManager
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 
 _CODES = {
+    "cannot_verify_acquisition_channel",
     "cannot_verify_surrogate_uncertainty",
     "missing_acquisition_channel",
     "missing_declaration",
@@ -50,6 +53,7 @@ _CODES = {
 }
 MISMATCH = (Severity.ERROR, "prediction_kind_mismatch")
 MISSING = (Severity.ERROR, "missing_acquisition_channel")
+WARN = (Severity.WARNING, "cannot_verify_acquisition_channel")
 
 
 class _Returning(SurrogateManager):
@@ -103,6 +107,15 @@ def _codes(manager: Any, acquisition: Any) -> list[tuple[Severity, str]]:
     return [(d.severity, d.code) for d in diagnostics if d.code in _CODES]
 
 
+def _diagnostics(manager: Any, acquisition: Any) -> list[Any]:
+    problem = optional_constraint_sphere_problem()
+    root = diagnostics_root(
+        individual_strategy(problem, manager=manager, acquisition=acquisition)
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    return list(diagnostics)
+
+
 def _optimizer(manager: Any, acquisition: Any, **options: Any) -> tuple[Any, list]:
     evaluated: list[float] = []
 
@@ -132,9 +145,9 @@ def _optimizer(manager: Any, acquisition: Any, **options: Any) -> tuple[Any, lis
     return root, evaluated
 
 
-def _run(manager: Any, acquisition: Any, **options: Any) -> int:
+def _run(manager: Any, acquisition: Any, checked_runtime: Any, **options: Any) -> int:
     root, evaluated = _optimizer(manager, acquisition, **options)
-    with root.create_runtime(seed=0) as runtime:
+    with checked_runtime(root, seed=0) as runtime:
         runtime.run()
     return len(evaluated)
 
@@ -182,8 +195,8 @@ def test_a_manager_that_leaves_predict_alone_states_nothing() -> None:
         ({"objective": "objective", "rank": "unknown"}, _Ranks, []),
         ({"objective": "score"}, _Ranks, [MISSING]),
         ({"rank": "score"}, MeanPrediction, [MISSING]),
-        ("score", _Ranks, []),
-        ("constraint", _Ranks, []),
+        ("score", _Ranks, [WARN]),
+        ("constraint", _Ranks, [WARN]),
     ],
 )
 def test_declared_predictions_are_checked_at_the_start(
@@ -264,7 +277,7 @@ def test_a_value_set_on_the_instance_is_checked_at_the_start() -> None:
 @pytest.mark.parametrize("inside", [False, True])
 @pytest.mark.parametrize("predicts", ["unknown", {"objective": "unknown"}])
 def test_a_channel_that_states_no_kind_is_refused_before_it_is_scored(
-    predicts: Any, inside: bool
+    predicts: Any, inside: bool, checked_runtime: Any
 ) -> None:
     scored: list[Any] = []
 
@@ -281,7 +294,7 @@ def test_a_channel_that_states_no_kind_is_refused_before_it_is_scored(
         manager = CompositeSurrogateManager({"objective": manager})
     root, evaluated = _optimizer(manager, Watching())
     with (
-        root.create_runtime(seed=0) as runtime,
+        checked_runtime(root, seed=0) as runtime,
         pytest.raises(
             ConfigurationError, match="channel 'objective' does not"
         ) as error,
@@ -292,28 +305,34 @@ def test_a_channel_that_states_no_kind_is_refused_before_it_is_scored(
     assert (len(evaluated), scored) == (8, [])
 
 
-def test_a_generation_without_evaluations_refuses_a_channel_without_a_kind() -> None:
+def test_a_generation_without_evaluations_refuses_a_channel_without_a_kind(
+    checked_runtime: Any,
+) -> None:
     strategy = GenerationBasedStrategy(
         1, surrogate_manager=_stating("unknown"), acquisition=MeanPrediction()
     )
     root, _ = _optimizer(None, None, strategy=strategy)
     with (
-        root.create_runtime(seed=0) as runtime,
+        checked_runtime(root, seed=0) as runtime,
         pytest.raises(ConfigurationError, match="does not state what it holds"),
     ):
         runtime.run()
 
 
-def test_a_channel_that_states_its_kind_is_checked_when_it_is_scored() -> None:
+def test_a_channel_that_states_its_kind_is_checked_when_it_is_scored(
+    checked_runtime: Any,
+) -> None:
     manager = _stating("unknown", "unknown", objective="score")
-    assert _run(manager, _Labels()) > 8
+    assert _run(manager, _Labels(), checked_runtime) > 8
     with pytest.raises(ConfigurationError, match="predicts labels or ranks") as refusal:
-        _run(manager, ExpectedImprovement(reference=0.0))
+        _run(manager, ExpectedImprovement(reference=0.0), checked_runtime)
     assert refusal.value.code == "prediction_kind_mismatch"
 
 
 @pytest.mark.parametrize("predicts", ["score", {"objective": "score"}])
-def test_the_declaration_counts_for_what_is_returned(predicts: Any) -> None:
+def test_the_declaration_counts_for_what_is_returned(
+    predicts: Any, checked_runtime: Any
+) -> None:
     """Labels are larger is better, so the last candidate is preferred."""
     seen: list[np.ndarray] = []
 
@@ -326,12 +345,14 @@ def test_the_declaration_counts_for_what_is_returned(predicts: Any) -> None:
             seen.append(scores)
             return scores
 
-    _run(_stating(predicts, objective="objective"), Watching())
+    _run(_stating(predicts, objective="objective"), Watching(), checked_runtime)
     assert seen
     assert all((np.diff(scores) > 0).all() for scores in seen)
 
 
-def test_one_declared_kind_leaves_the_kind_another_channel_states() -> None:
+def test_one_declared_kind_leaves_the_kind_another_channel_states(
+    checked_runtime: Any,
+) -> None:
     kinds: list[dict[str, str | None]] = []
 
     class Watching(_Labels):
@@ -343,7 +364,7 @@ def test_one_declared_kind_leaves_the_kind_another_channel_states() -> None:
             return super().score(prediction, reference, rng)
 
     manager = _stating("score", objective=None, g="constraint", rank=None)
-    _run(manager, Watching())
+    _run(manager, Watching(), checked_runtime)
     assert kinds[0] == {"objective": "score", "g": "constraint", "rank": "score"}
 
 
@@ -381,3 +402,285 @@ def test_weights_are_not_counted_for_a_manager_with_its_own_columns() -> None:
 def test_a_channel_refuses_an_unknown_kind() -> None:
     with pytest.raises(ValidationError, match="kind is 'labels'; use one of"):
         PredictionChannel(np.zeros((1, 1)), kind="labels")
+
+
+def test_a_declaration_of_objectives_does_not_overwrite_a_marked_channel(
+    checked_runtime: Any,
+) -> None:
+    for marked, stated in (
+        ("score", "objective"),
+        ("constraint", "objective"),
+        ("score", {"objective": "objective"}),
+    ):
+        manager = _stating(stated, objective=marked)
+        with pytest.raises(
+            ConfigurationError, match="predicts = 'training_set' if predict"
+        ) as refusal:
+            _run(manager, MeanPrediction(), checked_runtime)
+        assert refusal.value.code == "prediction_kind_mismatch"
+        assert "new PredictionChannel" in str(refusal.value)
+
+
+def test_training_set_is_the_first_suggested_declaration() -> None:
+    def predict(self: Any, candidates_x: Any, archive: Any, **options: Any) -> Any:
+        return SurrogatePrediction({})
+
+    with pytest.raises(ConfigurationError) as refusal:
+        type("Missing", (SurrogateManager,), {"predict": predict})
+    message = str(refusal.value)
+    assert message.index("predicts = 'training_set'") < message.index(
+        "predicts = 'objective'"
+    )
+    assert "{'objective': 'objective'}" in message
+
+
+class _Rank(PointwiseAcquisition):
+    reads = ("score",)
+    requires_uncertainty = False
+
+    def compute_reference(self, archive, rng=None):
+        return None
+
+    def score(self, prediction, reference=None, rng=None):
+        return prediction.value[:, 0]
+
+
+class _TwoPairs(PreSelectionStrategy):
+    def __init__(self, *args: Any, screen_manager: Any = None, screen: Any = None, **k):
+        super().__init__(*args, **k)
+        self.screen_manager = screen_manager
+        self.screen = screen
+
+
+def test_a_strategy_with_two_managers_and_acquisitions_is_checked_for_the_pair(
+    checked_runtime: Any,
+) -> None:
+    main = _stating("objective", objective="objective")
+    screen = _stating({"objective": "score"}, objective=None)
+    strategy = _TwoPairs(
+        6,
+        2,
+        surrogate_manager=main,
+        acquisition=MeanPrediction(),
+        screen_manager=screen,
+        screen=_Rank(),
+    )
+    root, evaluated = _optimizer(None, None, strategy=strategy)
+    _, diagnostics = preparation_diagnostics(root, optional_constraint_sphere_problem())
+    assert [
+        d.code for d in diagnostics if d.severity is Severity.ERROR and d.code in _CODES
+    ] == []
+    with checked_runtime(root, seed=0) as runtime:
+        runtime.run()
+    assert len(evaluated) > 8
+
+
+class _OwnStrategy(PreSelectionStrategy):
+    observed: ClassVar[list[dict[str, str | None]]] = []
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        candidates = self.algorithm.ask(
+            population, archive, n_offspring=6, comparator=comparator
+        )
+        options = dict(population=population, comparator=comparator, progress=progress)
+        prediction = self.surrogate_manager.predict(
+            candidates.genomes, archive, **options
+        )
+        type(self).observed.append(
+            {
+                name: getattr(channel, "kind", None)
+                for name, channel in prediction.channels.items()
+            }
+        )
+        return super().propose(
+            population,
+            archive,
+            progress=progress,
+            limit=limit,
+            comparator=comparator,
+        )
+
+
+def test_a_custom_strategy_gets_declared_kinds_at_the_predict_boundary(
+    checked_runtime: Any,
+) -> None:
+    _OwnStrategy.observed = []
+    strategy = _OwnStrategy(
+        6,
+        2,
+        surrogate_manager=_stating("score", objective=None),
+        acquisition=_Labels(),
+    )
+    root, evaluated = _optimizer(None, None, strategy=strategy)
+    with checked_runtime(root, seed=0) as runtime:
+        runtime.run()
+    assert len(evaluated) > 8
+    assert _OwnStrategy.observed
+    assert _OwnStrategy.observed[0] == {"objective": "score"}
+
+
+def test_a_custom_strategy_refuses_an_unmarked_unknown_channel(
+    checked_runtime: Any,
+) -> None:
+    _OwnStrategy.observed = []
+    strategy = _OwnStrategy(
+        6,
+        2,
+        surrogate_manager=_stating("unknown", "unknown", objective=None),
+        acquisition=_Labels(),
+    )
+    root, evaluated = _optimizer(None, None, strategy=strategy)
+    with (
+        checked_runtime(root, seed=0) as runtime,
+        pytest.raises(
+            ConfigurationError, match="does not state what it holds"
+        ) as refusal,
+    ):
+        runtime.run()
+    assert refusal.value.code == "missing_declaration"
+    assert _OwnStrategy.observed == []
+    assert len(evaluated) == 8
+
+
+def _labels_on_channel(channel: str, uncertainty: Any = False) -> Any:
+    class ReadChannel(PointwiseAcquisition):
+        reads = ("score",)
+        requires_uncertainty = uncertainty
+        _channel_name = channel
+
+        def __init__(self):
+            self.channel = channel
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            return prediction.channels[channel].value[:, 0]
+
+    return ReadChannel()
+
+
+def test_a_channel_that_cannot_be_verified_warns_and_refuses_a_missing_one(
+    checked_runtime: Any,
+) -> None:
+    single = _stating("objective", objective="objective")
+    assert _codes(single, _labels_on_channel("rank")) == [WARN]
+    root, evaluated = _optimizer(single, _labels_on_channel("rank"))
+    with (
+        checked_runtime(root, seed=0) as runtime,
+        pytest.raises(ConfigurationError, match="prediction channel 'rank'") as refusal,
+    ):
+        runtime.run()
+    assert refusal.value.code == "missing_acquisition_channel"
+    assert len(evaluated) == 8
+
+    declared = _stating(
+        {"objective": "objective", "rank": "score"}, objective="objective"
+    )
+    assert _codes(declared, _labels_on_channel("rank")) == []
+    root, _ = _optimizer(declared, _labels_on_channel("rank"))
+    with (
+        checked_runtime(root, seed=0) as runtime,
+        pytest.raises(ConfigurationError, match="prediction channel 'rank'") as refusal,
+    ):
+        runtime.run()
+    assert refusal.value.code == "missing_acquisition_channel"
+
+
+def test_a_property_of_a_wrapper_names_unknown_in_the_message() -> None:
+    class Cached(SurrogateManager):
+        _child_roles: ClassVar[dict[str, str]] = {"inner": "surrogate_manager"}
+        predicts: Any = property(lambda self: self.inner.predicts)
+        provides_uncertainty = False
+
+        def __init__(self, inner: Any) -> None:
+            self.inner = inner
+
+        def fit(self, archive, **options: Any) -> None:
+            self.inner.fit(archive, **options)
+
+        def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            return self.inner.predict(candidates_x, archive, **options)
+
+    found = [
+        d
+        for d in _diagnostics(
+            Cached(GlobalSurrogateManager(SklearnGPRSurrogate())), MeanPrediction()
+        )
+        if d.code == "unknown_declared_value"
+    ]
+    assert found
+    assert "wraps another component states predicts = 'unknown'" in found[0].message
+
+
+def test_a_wrapper_returning_predictions_unchanged_states_unknown(
+    checked_runtime: Any,
+) -> None:
+    class Cached(SurrogateManager):
+        _child_roles: ClassVar[dict[str, str]] = {"inner": "surrogate_manager"}
+        predicts = "unknown"
+        provides_uncertainty = "unknown"
+
+        def __init__(self, inner: Any) -> None:
+            self.inner = inner
+
+        def fit(self, archive, **options: Any) -> None:
+            self.inner.fit(archive, **options)
+
+        def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            return self.inner.predict(candidates_x, archive, **options)
+
+    inner = _stating("score", objective=None)
+    assert _run(Cached(inner), _Labels(), checked_runtime) > 8
+
+
+def test_a_missing_channel_of_an_uncertainty_mapping_is_not_inferred(
+    checked_runtime: Any,
+) -> None:
+    manager = _stating({"a": "score", "b": "score"}, {"a": True}, a=None, b=None)
+    manager.surrogate = SklearnGPRSurrogate()
+    acquisition = _labels_on_channel("b", uncertainty=True)
+    assert _codes(manager, acquisition) == [
+        (Severity.WARNING, "cannot_verify_surrogate_uncertainty")
+    ]
+
+
+def test_a_pairwise_subclass_declaration_warns_and_refuses_a_missing_channel(
+    checked_runtime: Any,
+) -> None:
+    class Pairs(PairwiseSurrogateManager):
+        predicts = "score"
+        provides_uncertainty = False
+
+        def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            return super().predict(candidates_x, archive, **options)
+
+    manager = Pairs(RecordingComparison())
+    assert _codes(manager, MeanPrediction()) == [WARN]
+    root, evaluated = _optimizer(manager, MeanPrediction())
+    with (
+        checked_runtime(root, seed=0) as runtime,
+        pytest.raises(
+            ConfigurationError, match="prediction channel 'objective'"
+        ) as refusal,
+    ):
+        runtime.run()
+    assert refusal.value.code == "missing_acquisition_channel"
+    assert len(evaluated) == 8
+
+
+def test_a_returned_channel_missing_from_the_mapping_is_refused_after_predict(
+    checked_runtime: Any,
+) -> None:
+    manager = _stating({"objective": "objective"}, objective=None, rank=None)
+    root, evaluated = _optimizer(manager, MeanPrediction())
+    with (
+        checked_runtime(root, seed=0) as runtime,
+        pytest.raises(ConfigurationError, match="'rank'") as refusal,
+    ):
+        runtime.run()
+    message = str(refusal.value)
+    assert refusal.value.code == "prediction_kind_mismatch"
+    assert "Add 'rank': 'objective'" in message
+    assert "predicts = {'objective': 'objective', 'rank': 'objective'}" in message
+    assert len(evaluated) == 8

@@ -228,7 +228,9 @@ def test_an_acquisition_names_the_channel_it_reads() -> None:
 
     for acquisition in (Rate(), WinRateAcquisition()):
         assert _codes(_pairwise(), acquisition) == []
-        assert _codes(_manager("objective"), acquisition) == []
+        assert _codes(_manager("objective"), acquisition) == [
+            (Severity.WARNING, "cannot_verify_acquisition_channel")
+        ]
         named = CompositeSurrogateManager({"win_rate": _manager("score")})
         assert _codes(named, acquisition) == []
         labels = CompositeSurrogateManager({"objective": _manager("score")})
@@ -313,3 +315,139 @@ def test_an_unusable_value_the_class_definition_cannot_see_is_refused(
     assert _codes(_manager("objective"), acquisition) == [
         (Severity.ERROR, "unknown_declared_value")
     ]
+
+
+def test_a_composite_subclass_with_its_own_evaluate_uses_its_parts(
+    checked_runtime: Any,
+) -> None:
+    class Logged(CompositeAcquisition):
+        reads = ("objective", "constraint")
+        requires_uncertainty = True
+
+        def evaluate(  # ty: ignore[incompatible-method-override]
+            self,
+            candidates_x,
+            prediction,
+            archive,
+            rng=None,
+            *,
+            prepared=None,
+            progress,
+        ):
+            return super().evaluate(
+                candidates_x, prediction, archive, rng, progress=progress
+            )
+
+    class OnlyG(CompositeAcquisition):
+        reads = ("constraint",)
+        requires_uncertainty = True
+
+        def evaluate(  # ty: ignore[incompatible-method-override]
+            self,
+            candidates_x,
+            prediction,
+            archive,
+            rng=None,
+            *,
+            prepared=None,
+            progress,
+        ):
+            return super().evaluate(
+                candidates_x, prediction, archive, rng, progress=progress
+            )
+
+    from saealib import (
+        GA,
+        CrossoverBLXAlpha,
+        LHSInitializer,
+        MutationUniform,
+        Optimizer,
+        PreSelectionStrategy,
+        SequentialSelection,
+        Termination,
+        TruncationSelection,
+        max_gen,
+    )
+
+    manager = CompositeSurrogateManager(
+        {"objective": rbf_surrogate_manager(), "g": _manager("constraint")}
+    )
+    problem = optional_constraint_sphere_problem(constrained=True)
+    for acquisition in (
+        Logged(
+            {"objective": MeanPrediction(), "g": ProbabilityOfFeasibility()},
+            product_combine,
+        ),
+        OnlyG({"g": ProbabilityOfFeasibility()}, product_combine),
+    ):
+        found = _found(manager, acquisition)
+        assert [item for item in found if item[0] is Severity.ERROR] == []
+        root = Optimizer(
+            problem,
+            algorithm=GA(
+                CrossoverBLXAlpha(1.0, 0.5),
+                MutationUniform(prob_var=0.3),
+                SequentialSelection(),
+                TruncationSelection(),
+            ),
+            strategy=PreSelectionStrategy(
+                6, 2, surrogate_manager=manager, acquisition=acquisition
+            ),
+            initializer=LHSInitializer(n_init_archive=8, n_init_population=8),
+            termination=Termination(max_gen(2)),
+        )
+        with checked_runtime(root, seed=0) as runtime:
+            runtime.run()
+
+
+def test_an_attribute_that_is_not_a_channel_name_is_the_objective_channel() -> None:
+    class Named(PointwiseAcquisition):
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def __init__(self, channel: Any):
+            self.channel = channel
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            return prediction.value[:, 0]
+
+    assert _codes(_manager("score"), Named(0)) == [MISMATCH]
+    assert _codes(_manager("objective"), Named(0)) == []
+    named = CompositeSurrogateManager({"objective": _manager("objective")})
+    assert _codes(named, Named(0)) == []
+
+
+def test_advice_names_the_channel_to_read_when_the_kind_differs() -> None:
+    class ConstraintReader(PointwiseAcquisition):
+        reads = ("constraint",)
+        requires_uncertainty = False
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            return prediction.value[:, 0]
+
+    manager = CompositeSurrogateManager(
+        {"objective": _manager("objective"), "g": _manager("constraint")}
+    )
+    found = _found(manager, ConstraintReader())
+    assert len(found) == 1
+    message = found[0][2]
+    assert "different prediction channel" in message
+    assert "channel = '<name>'" in message
+
+
+def test_a_missing_declaration_shows_the_parent_value_to_copy() -> None:
+    with pytest.raises(ConfigurationError) as refusal:
+        type(
+            "LoggedEI",
+            (ExpectedImprovement,),
+            {"evaluate": ExpectedImprovement.evaluate},
+        )
+    message = str(refusal.value)
+    assert "copy the parent's line: reads = ('objective',)" in message
+    assert "requires_uncertainty = True" in message

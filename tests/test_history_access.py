@@ -138,3 +138,35 @@ def test_read_only_view_copies_dtypes_without_a_buffer_format(dtype: str) -> Non
     assert not np.shares_memory(view, array)
     with pytest.raises(ValueError):
         view[...] = view
+
+
+def test_unknown_history_channel_lists_the_accepted_names() -> None:
+    accepted = (
+        "decision_candidates, evaluation, front, population, summary, "
+        "surrogate_accuracy"
+    )
+    with pytest.raises(ValidationError) as history_error:
+        History(("summary", "decision"))
+    assert "Unknown history channel(s): decision" in str(history_error.value)
+    assert f"Accepted history channels: {accepted}" in str(history_error.value)
+
+    import numpy as np
+
+    from saealib import LHSInitializer, Optimizer, Problem, max_fe
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0],
+        ub=[1.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(2, 1),
+        termination=max_fe(2),
+    )
+    with pytest.raises(ValidationError) as runtime_error:
+        optimizer.create_runtime(seed=0, history_channels=("summary", "decision"))
+    assert f"Accepted history channels: {accepted}" in str(runtime_error.value)

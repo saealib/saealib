@@ -244,7 +244,7 @@ def test_algorithm_path_cannot_escape_its_problem_directory(tmp_path):
 
 
 def test_invalid_channel_and_worker_count_are_rejected(tmp_path):
-    with pytest.raises(ValidationError, match="channel"):
+    with pytest.raises(ValidationError, match="channel") as channel_error:
         ExperimentConfig(
             problems=(tmp_path / "a.py",),
             algorithms=(AlgorithmEntry("ga"),),
@@ -252,6 +252,10 @@ def test_invalid_channel_and_worker_count_are_rejected(tmp_path):
             output_dir=tmp_path / "out",
             history_channels=("nope",),
         )
+    assert (
+        "Accepted history channels: decision_candidates, evaluation, front, "
+        "population, summary, surrogate_accuracy"
+    ) in str(channel_error.value)
     with pytest.raises(ValidationError, match="n_workers"):
         ExperimentConfig(
             problems=(tmp_path / "a.py",),

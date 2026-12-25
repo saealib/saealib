@@ -319,7 +319,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
                 progress=progress,
             )
         plan = self._plan(candidates, acquisition_result, limit)
-        _require_plan(plan, limit)
+        _require_plan(plan, limit, owner=f"a driven {type(self).__name__}")
         return Proposal(
             candidates=candidates,
             plan=plan,

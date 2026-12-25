@@ -52,6 +52,8 @@ print(result.fe, len(seen) > 0)
 | `runtime.result()` | Returns the current `Result` of the outermost optimization or another long-lived optimization given by argument. |
 | `runtime.close()` | Releases the run's resources and bindings. The context manager calls it. An evaluator passed to `create_runtime(evaluator=...)` stays open; close an `AsyncEvaluator` with its own `close()` when no run needs it any more. |
 
+An evaluation failure with `on_failure="raise"` raises from `step()` or `run()`. Calling `step()` or `run()` again continues from the last published observation: rows that had already been computed keep their candidate IDs and values, while the failing row and rows not yet evaluated are retried and charged again. Until a later call succeeds, `runtime.result()` and the observation still describe the last publication.
+
 `runtime.optimizer` is the run's prepared copy of the optimizer. `runtime.callbacks` is the run's `CallbackManager`. `runtime.histories` returns the recorded histories of the run.
 
 ## Construction time and use time

@@ -11,7 +11,7 @@ page_type: concept
 ## Evaluatorの役割
 
 Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返します。
-リクエストはリクエストID、候補ID、payload（`GenomeBatch`または密な配列）、要求する出力、メタデータを持ちます。Runtimeは返された行を候補IDで対応付けます。`EvaluationResult`の`f`と`g`は行数が一致する必要があり、`candidate_ids`を指定する場合は一意で結果の行数と一致しなければなりません。
+リクエストはリクエストID、候補ID、payload（`GenomeBatch`または密な配列）、要求する出力、メタデータを持ちます。返す行は`request.candidate_ids`と同じ順序でなければならず、`EvaluationResult.f`と`g`の行`i`が`request.candidate_ids[i]`に対応します。`EvaluationResult`の`f`と`g`は行数が一致する必要があり、`candidate_ids`を指定する場合は一意で結果の行数と一致し、`request.candidate_ids`とその順序どおりに等しくなければなりません。Runtimeが候補IDで行を並べ替えることはありません。
 
 `Problem.evaluation_adapter`が設定されている場合、`SerialEvaluator`と`JoblibEvaluator`は呼び出し元プロセスでリクエストごとに1回`EvaluationAdapter.transform(genomes, request)`を呼びます。`SerialEvaluator`はその戻り値を`Problem.evaluate_batch()`に渡し、`JoblibEvaluator`はワーカー内でその行を評価します。未設定でpayloadが`DenseVectorBatch`の場合は`DenseVectorBatch.array`をpayloadとして渡します。
 
@@ -71,6 +71,23 @@ print(result.fe)
 ハード評価予算が複製数より小さい場合は、実行を始める前に`ConfigurationError`になります。
 リクエストの容量、予算、ライフサイクルはRuntimeが所有し、`EvaluationLimits`はEvaluatorがRuntimeに適用を求める上限を表します。
 失敗はその行に留まります。リクエストが計算済みの行は候補ID付きで保持され、残りの行だけが再試行・再課金されます。`on_failure="skip"`または再試行では提出内の後続行も実行され、`on_failure="raise"`かつ`retry_limit=0`では、`SerialEvaluator`は最初の失敗行で停止し、`JoblibEvaluator`はリクエストの全行を評価して計算済みの行を保持したうえで、行の順で最初の失敗を送出します。`SerialEvaluator`と`JoblibEvaluator`では、目的値または制約値の個数が合わない行は失敗になり、1個の目的値が複数の目的に複写されることはありません。値そのもので失敗になるのはNaNだけで、目的値または生の制約値のNaNがその行の失敗となり、正負の無限大は評価器の値としては有効なままで、既定の違反集約は`+inf`の違反を`+inf`のまま保持します。独自の集約も`+inf`は返せますが、NaNや負の値を返してはいけません。自作評価器が成功行を残すには、成功行を候補ID付きで`PARTIAL`更新、またはエラーを伴う終端`FAILED`更新として返します。リクエスト全体の例外は全行の失敗になります。無限大の目的値や生の制約値はフィードバック、アーカイブ、`Result`に値として保持され、最良側の無限大の目的値は最良として並び、制約を満たすときに答えとなり、実行ごとに1回`RuntimeWarning`を送出します。数値の学習データ集合は無限大の目的値を学習から除き、目的値からアーカイブの参照値を求める組み込み獲得関数は境界内にあり目的値が有限の行だけを使います。失敗した評価は無限大を返すのではなく、例外を送出するか、NaNを返して`on_failure="skip"`を使ってください。
+
+`on_failure="raise"`の失敗は`step()`または`run()`から送出されます。もう一度`step()`または`run()`を呼ぶと、最後に公開された観測から続行します。リクエストがすでに計算済みの行は候補IDと値を保ち、失敗した行と未評価の行だけが再試行されて再課金されます。後の呼び出しが成功するまで、`runtime.result()`は最後の公開状態を表します。
+
+### 評価計画
+
+`EvaluationPlan`は順序付きの`PlannedEvaluation`リクエストのタプルと`completion_rule`を持ちます。
+`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)`は`candidate_ids`に対する1つのリクエストを持つ計画を返します。候補IDは一意でなければならず、`request`は`PlannedEvaluation`の項目である`replicates`（正の整数、既定1）、`fidelity`（int、float、文字列、または`None`）、`metadata`（キー`"fidelity"`を含まないpickle可能なマップ）を受け取ります。
+同じ候補IDを1つの計画の2つのリクエストに含めることはできません。
+
+```python
+from saealib import EvaluationPlan
+
+plan = EvaluationPlan.of(
+    [3, 5], replicates=2, fidelity=1, metadata={"source": "docs"}
+)
+print(plan.requests[0].candidate_ids.tolist(), plan.requests[0].replicates)
+```
 
 ## 独自Evaluatorの実装方法
 

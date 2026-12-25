@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -23,12 +25,21 @@ from saealib import (
     LHSInitializer,
     NoveltyAcquisition,
     Optimizer,
+    PreSelectionStrategy,
     Problem,
     RBFSurrogate,
+    SklearnGPRSurrogate,
     max_fe,
 )
-from saealib.acquisition import CompositeAcquisition
-from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, product_combine
+from saealib.acquisition import CompositeAcquisition, CORSReference
+from saealib.exceptions import ValidationError
+from saealib.execution.driving import Progress
+from saealib.surrogate import (
+    GaussianKernel,
+    GlobalSurrogateManager,
+    SurrogatePrediction,
+    product_combine,
+)
 from saealib.transforms import (
     BoundsScaling,
     RangeScaling,
@@ -165,3 +176,122 @@ def test_the_points_do_not_depend_on_the_units_of_a_variable(
             return np.array(run.optimizer.observation.archive.x) / size
 
     np.testing.assert_array_equal(points(1.0), points(1024.0))
+
+
+class _GPRWithX(SklearnGPRSurrogate):
+    """GPR that returns the query coordinates on its prediction."""
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        prediction = super().predict(test_x)
+        result = copy.copy(prediction)
+        result.x = np.array(test_x, dtype=float, copy=True)
+        return result
+
+
+def _cors_problem() -> Problem:
+    def objective(x: Any) -> float:
+        return float(np.sum((np.asarray(x, dtype=float) - [0.5, -8.0]) ** 2))
+
+    return Problem(
+        objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -20.0],
+        ub=[2.0, 2.0],
+    )
+
+
+def _run_cors(checked_runtime: Any, surrogate: Any, **options: Any) -> tuple:
+    strategy = PreSelectionStrategy(
+        8,
+        2,
+        surrogate_manager=GlobalSurrogateManager(surrogate),
+        acquisition=CORSDistance(),
+        **options,
+    )
+    optimizer = Optimizer(
+        _cors_problem(),
+        strategy=strategy,
+        initializer=LHSInitializer(8, 4),
+        termination=max_fe(18),
+    )
+    with checked_runtime(optimizer, seed=4) as run:
+        run.run()
+        result = run.result()
+    archive = result.archive
+    return (
+        np.array(archive.get_array("x")),
+        np.array(archive.get_array("f")),
+        result.fe,
+    )
+
+
+def test_cors_distance_with_gpr_runs_and_scores_like_a_prediction_with_x(
+    checked_runtime: Any,
+) -> None:
+    fallback = _run_cors(checked_runtime, SklearnGPRSurrogate())
+    explicit = _run_cors(checked_runtime, _GPRWithX())
+    for left, right in zip(fallback, explicit, strict=True):
+        np.testing.assert_array_equal(left, right)
+
+
+@pytest.mark.parametrize("mode", ["feature_encoder", "bounds_scaling"])
+def test_cors_distance_gpr_keeps_coordinates_in_the_same_frame(
+    mode: str, checked_runtime: Any
+) -> None:
+    if mode == "feature_encoder":
+        options = {"feature_encoder": ScalingEncoder([2.0, 0.5])}
+        transform = None
+    else:
+        options = {}
+        transform = BoundsScaling()
+
+    def run(surrogate: Any) -> tuple:
+        strategy = PreSelectionStrategy(
+            8,
+            2,
+            surrogate_manager=GlobalSurrogateManager(surrogate),
+            acquisition=CORSDistance(),
+            **options,
+        )
+        optimizer = Optimizer(
+            _cors_problem(),
+            strategy=strategy,
+            initializer=LHSInitializer(8, 4),
+            termination=max_fe(18),
+        )
+        if transform is not None:
+            optimizer.with_transform(x=transform)
+        with checked_runtime(optimizer, seed=4) as runtime:
+            runtime.run()
+            result = runtime.result()
+        archive = result.archive
+        return (
+            np.array(archive.get_array("x")),
+            np.array(archive.get_array("f")),
+            result.fe,
+        )
+
+    for left, right in zip(run(SklearnGPRSurrogate()), run(_GPRWithX()), strict=True):
+        np.testing.assert_array_equal(left, right)
+
+
+def test_cors_distance_direct_score_still_requires_prediction_x() -> None:
+    acquisition = CORSDistance(delta=10.0, search_pattern=(1.0,))
+    prediction = SurrogatePrediction.objective(value=np.array([[2.0], [3.0]]))
+    reference = CORSReference(evaluated_x=np.array([[0.0], [10.0]]), beta=1.0)
+    with pytest.raises(ValidationError, match=r"prediction\.x"):
+        acquisition.score(prediction, reference)
+    progress = Progress(step=1, fe=0, decision_count=0, gen=0)
+    archive = SimpleNamespace(x=np.array([[0.0], [10.0]]))
+    evaluated = acquisition.evaluate(
+        np.array([[1.0], [20.0]]),
+        prediction,
+        archive,
+        rng=np.random.default_rng(0),
+        progress=progress,
+    )
+    assert evaluated.scores.shape == (2,)
+    np.testing.assert_array_equal(evaluated.scores, [-np.inf, -3.0])
+    assert prediction.x is None

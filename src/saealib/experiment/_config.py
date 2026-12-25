@@ -157,7 +157,11 @@ class ExperimentConfig:
             )
         unknown = sorted(set(self.history_channels) - SUPPORTED_HISTORY_CHANNELS)
         if unknown:
-            raise ValidationError(f"Unknown history channel(s): {', '.join(unknown)}.")
+            accepted = ", ".join(sorted(SUPPORTED_HISTORY_CHANNELS))
+            raise ValidationError(
+                f"Unknown history channel(s): {', '.join(unknown)}. "
+                f"Accepted history channels: {accepted}."
+            )
         if self.n_workers < 1:
             raise ValidationError("n_workers must be at least 1.")
         if self.checkpoint_interval is not None:

@@ -49,6 +49,8 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 | `pop[i]` / `pop[a:b]` | 単一intなら`Individual`を、sliceなら部分集合の`Population`を返す |
 | `len(pop)` | 個体数 |
 
+`objective_source`は個体群とアーカイブが持つ`uint8`列です。値はその行の目的値の出所を表します。`0`は真の評価、`1`はサロゲート予測、`2`は利用できる観測がなかったときに使う補完値（固有のコードを持たないフィードバック元にも使う）、`255`は不明または未記録の出所です。`Result.population`は公開された読み取り専用の個体群なので、`result.population.get_array("objective_source")`でその行のコードを読めます。
+
 `set_cache`/`get_cache`によるキャッシュは、`append`/`delete`/`update_array`/`add_columns`/`drop_columns`など個体群を変更する操作を呼ぶたびに自動的に無効化されます。
 `drop_columns`は、設計変数・目的関数・制約・制約違反・候補ID・目的値の出所・`in_bounds`の各列を残し、アーカイブでは`key_attr`列と`append`ポリシーのアーカイブの観測列も残します。これらを削除しようとすると`ValidationError`を送出します。使用中の部品が要求する列を削除すると、その列を読む次の`ask`または`tell`が`KeyError`で失敗します。`append`や`truncate`と同じく、どちらの操作も有効な`Individual`ビューを無効化し、同じ個体群の並行変更は未対応です。
 `extend()`に`genome`または`genomes`を含む列マッピングを渡すと、行数はそのゲノムから数え、長さの異なる列は`ValidationError`になります。

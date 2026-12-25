@@ -11,7 +11,7 @@ page_type: concept
 ## Evaluator's role
 
 An Evaluator receives an `EvaluationRequest` and returns an `EvaluationResult`.
-The request carries a request ID, candidate IDs, a payload (`GenomeBatch` or dense array), requested outputs, and metadata. The Runtime matches returned rows by candidate ID; `EvaluationResult.f` and `g` must have matching row counts, and `candidate_ids` must be unique and match the result row count when present.
+The request carries a request ID, candidate IDs, a payload (`GenomeBatch` or dense array), requested outputs, and metadata. Returned rows must be in the same order as `request.candidate_ids`: row `i` of `EvaluationResult.f` and `g` answers `request.candidate_ids[i]`. `EvaluationResult.f` and `g` must have matching row counts; when `candidate_ids` is present it must be unique, match the result row count, and equal `request.candidate_ids` in that order. The runtime does not reorder rows by candidate ID.
 
 When `Problem.evaluation_adapter` is set, `SerialEvaluator` and `JoblibEvaluator` call `EvaluationAdapter.transform(genomes, request)` once per request in the calling process. `SerialEvaluator` passes that return value to `Problem.evaluate_batch()`; `JoblibEvaluator` evaluates its rows in the workers. When it is unset and the payload is a `DenseVectorBatch`, `SerialEvaluator` passes `DenseVectorBatch.array` as the payload.
 
@@ -75,6 +75,21 @@ When `max_pending` or `max_reserved_fe` splits a request, the candidates are div
 A hard evaluation budget smaller than the number of replicates raises `ConfigurationError` before the run starts.
 The Runtime owns request capacity, budget, and lifecycle; `EvaluationLimits` exposes the limits an evaluator asks it to apply.
 A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With `on_failure="skip"` or retries, later rows of the submission still run; with `on_failure="raise"` and `retry_limit=0`, `SerialEvaluator` stops at the first failing row, while `JoblibEvaluator` evaluates every row of the request, keeps the computed ones, and then raises the first failure in row order. A row with a wrong number of objective or constraint values fails with `SerialEvaluator` and `JoblibEvaluator`; one objective value is not copied to several objectives. Among the values themselves only NaN is a failure, in an objective or raw constraint value; positive and negative infinity remain valid evaluator values, and the default violation aggregator keeps a `+inf` violation as `+inf`; a custom aggregator may return `+inf` but must not return NaN or a negative value. A custom evaluator keeps successful rows by returning them with their candidate IDs in a `PARTIAL` update or a terminal `FAILED` update carrying its error; a whole-request exception fails every row. An infinite objective or raw constraint value is kept in feedback, archives, and results, and an objective infinite on its best side ranks best and becomes the answer when it satisfies the constraints and emits one `RuntimeWarning` per run; numeric training sets leave infinite targets out of learning and built-in acquisitions that derive archive references from objectives use only rows inside the bounds with finite objective values. A failed evaluation should therefore raise an exception, or return NaN together with `on_failure="skip"`, rather than return an infinity.
+
+### Evaluation plans
+
+`EvaluationPlan` holds an ordered tuple of `PlannedEvaluation` requests and a `completion_rule`.
+`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)` returns a plan with one request for `candidate_ids`: the candidate IDs must be unique, and `request` takes the fields of `PlannedEvaluation`, namely `replicates` (a positive integer, default 1), `fidelity` (an int, float, string, or `None`), and `metadata` (a picklable mapping without the key `"fidelity"`).
+The same candidate ID cannot appear in two requests of one plan.
+
+```python
+from saealib import EvaluationPlan
+
+plan = EvaluationPlan.of(
+    [3, 5], replicates=2, fidelity=1, metadata={"source": "docs"}
+)
+print(plan.requests[0].candidate_ids.tolist(), plan.requests[0].replicates)
+```
 
 ## Implementing a custom Evaluator
 

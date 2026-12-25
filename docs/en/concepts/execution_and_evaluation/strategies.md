@@ -164,6 +164,8 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(result.fe)
 ```
 
+`Proposal.candidates` must be a `Population` with an `id` column. The example returns candidates from `self.algorithm.ask()`, whose role boundary assigns a fresh candidate ID to every row, so `propose()` can name those IDs in its `EvaluationPlan`. Rows a custom `propose()` builds itself with the unassigned sentinel `-1` receive IDs only after `propose()` returns; a plan that requests evaluation must therefore name IDs the candidate rows already carry, as rows from `Algorithm.ask()` do.
+
 ## Related components
 
 - [Algorithm](../search_algorithms/algorithm.md): Generates candidates and updates the working population

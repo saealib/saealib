@@ -40,7 +40,7 @@ termination = Termination(max_fe(2000), max_gen(100))
 
 | 関数 | 終了条件 |
 |---|---|
-| `max_fe(value)` | 評価回数が`value`に到達（`state.fe >= value`） |
+| `max_fe(value)` | 評価回数が`value`に到達（`state.fe >= value`）。ステップの合間に確認する緩い上限 |
 | `max_gen(value)` | 世代数が`value`に到達（`state.gen >= value`） |
 | `max_steps(value)` | 完了したステップ数が`value`に到達（`state.step >= value`） |
 | `f_target(value)` | アーカイブの最良の実行可能解の目的値が`value`に到達。単目的向けで、`state.direction`から最小化/最大化を扱う。アーカイブが空の間、または実行可能な行がない間は終了しない |
@@ -55,6 +55,8 @@ termination = Termination(max_fe(2000), max_gen(100))
 実行がまだ実行可能性に到達していない間、これらの条件だけでは停止しないため、`max_fe(...) | f_target(...)`や`max_fe(...) | stalled(...)`のように上限と組み合わせてください。
 `&`や`Termination.all_of`で組み合わせても上限にはなりません。
 これらの条件が使う実行可能性は、探索時の`eps_cv`緩和や独自の`violation_aggregator`ではなく、制約の定義（各制約のしきい値または許容幅）で決まります。
+
+`max_fe`はステップの合間に確認する緩い上限です。始まったステップは最後まで実行されるため`max_fe`を超えることがあり、初期候補が`max_fe`より多い場合もすべての初期候補を評価します。`Problem.hard_max_fe`は決して超えません。残りのハード予算を超える評価は実行しません。
 
 ## 実行中のしきい値の変更
 

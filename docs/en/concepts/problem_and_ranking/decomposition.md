@@ -45,6 +45,8 @@ If `ideal_point` is omitted (`None`), `sort_population` dynamically computes the
 These two computation methods may not fully agree.
 `sort_population` caches scores on the population under the full comparator criterion, including `direction`, `weights`, `eps_obj`, the decomposition object, `ideal_point`, and the constraint rule criterion; changing any of these on an unchanged population recomputes the order, and comparators with different criteria do not share entries.
 
+A custom `Decomposition` is keyed by object identity: changing an array or other attribute inside the same decomposition in place, or assigning a new array to one of its attributes, is not noticed and the cached order is reused. Replace the decomposition with another object, for example with `SetParameter("comparator", "decomposition", new_decomposition)`, to recompute. The comparator's own `weights` and `ideal_point` arrays are keyed by value: changing either in place or assigning a new `weights` array is noticed, and `SetParameter("comparator", "weights", ...)` and `SetParameter("comparator", "ideal_point", ...)` update them; `ideal_point` has no direct setter.
+
 `weights` carries only non-negative magnitude, with the sign (minimize/maximize) expressed by `direction` — a role split corresponding to the `direction`/`weight` role split described in [Problem](problem.md).
 
 ## Implementing a custom Decomposition

@@ -708,14 +708,15 @@ class Component(metaclass=ComponentMeta):
     def take(self, result: Any) -> None:
         """Take the evaluated rows of an inner optimization into this one.
 
-        Every row of ``result.archive`` enters the archive and the Pareto
+        Each row of ``result.archive`` is offered to the archive and the Pareto
         archive of the optimization this component belongs to, in order and with
         its identifier.  A row whose identifier the archive already holds is
         skipped; a genome the archive already holds follows the archive's
-        duplicate policy.  The population does not change: whether a row belongs
-        there is for the strategy to decide.  ``fe`` does not change either,
-        because the rows were counted when they were evaluated.  Call this where
-        :meth:`branch` may be called.
+        duplicate policy.  Under ``keep_first`` a point the archive already
+        holds adds no row to either archive.  The population does not change:
+        whether a row belongs there is for the strategy to decide.  ``fe`` does
+        not change either, because the rows were counted when they were
+        evaluated.  Call this where :meth:`branch` may be called.
 
         Parameters
         ----------

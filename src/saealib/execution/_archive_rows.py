@@ -113,11 +113,12 @@ def append_archive_rows(
     carries no constraint columns, and its entry then holds zero-width ``g`` and
     zero ``cv``; a target that declares constraints needs the values the row
     holds.  The row is added to the archive through the archive's duplicate
-    policy; the Pareto archive receives it only when the archive added it as a
-    new row and the Pareto archive does not carry that candidate ID yet, so an
-    already archived candidate keeps its recorded objective values.  A row
-    outside the bounds of an archive with an ``in_bounds`` column never enters
-    the Pareto archive.
+    policy.  Under ``"keep_first"`` the Pareto archive receives it only when the
+    archive added it as a new row and the Pareto archive does not carry that
+    candidate ID yet, so a point the archive already holds keeps its recorded
+    objective values.  Under the other policies every row whose candidate ID
+    the Pareto archive does not carry yet is offered.  A row outside the bounds
+    of an archive with an ``in_bounds`` column never enters the Pareto archive.
 
     Parameters
     ----------
@@ -157,14 +158,14 @@ def append_archive_rows(
         )
         before = len(archive)
         kept_index = archive.add(entry)
-        kept_existing = kept_index is not None and 0 <= int(kept_index) < before
-        if (
-            on_kept_existing is not None
-            and getattr(archive, "duplicate_policy", None) == "keep_first"
-            and kept_existing
-        ):
-            on_kept_existing(archive, int(kept_index), entry)
-        if kept_existing and getattr(archive, "duplicate_policy", None) == "keep_first":
+        kept_existing = (
+            getattr(archive, "duplicate_policy", None) == "keep_first"
+            and kept_index is not None
+            and 0 <= int(kept_index) < before
+        )
+        if kept_existing:
+            if on_kept_existing is not None:
+                on_kept_existing(archive, int(kept_index), entry)
             continue
         if labelled and not archive._genomes_in_bounds(individual.genome)[0]:
             continue

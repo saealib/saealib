@@ -11,7 +11,11 @@ import numpy as np
 
 from saealib._rng import _operator_rng
 from saealib.acquisition._kernels import lower_confidence_bound_kernel
-from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
+from saealib.acquisition.base import (
+    PointwiseAcquisition,
+    _scoring_direction,
+    direction_to_minimize_sign,
+)
 from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 from saealib.surrogate.prediction import SurrogatePrediction
@@ -172,7 +176,8 @@ class LowerConfidenceBound(PointwiseAcquisition):
             kappa = reference
         else:
             kappa = self.kappa
-        s = direction_to_minimize_sign(self.direction)
+        direction = _scoring_direction(self, prediction, prediction.value.shape[1])
+        s = direction_to_minimize_sign(direction)
         s_idx = s[self.obj_idx] if isinstance(s, np.ndarray) else s
         mu = prediction.value[:, self.obj_idx] * s_idx  # (n_samples,)
         sigma = prediction.std[:, self.obj_idx]  # (n_samples,)

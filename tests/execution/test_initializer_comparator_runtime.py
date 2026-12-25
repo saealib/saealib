@@ -331,35 +331,23 @@ def test_the_pareto_archive_keys_every_built_in_run_by_candidate_id() -> None:
             runtime.close()
 
 
-def test_a_duplicate_genome_keeps_the_first_row_while_pareto_keeps_by_id() -> None:
+def test_a_duplicate_initial_genome_keeps_the_first_row_in_both_archives() -> None:
     x = [1.0, 1.0]
-    _, kept = recording_initializer_runtime(
-        PreparedRows([{"x": x, "f": [99.0]}, {"x": x, "f": [0.0]}])
-    )
-    try:
-        assert kept.step() is StepStatus.ADVANCED
-        assert kept.ledger.charged == 0
-        assert len(kept.optimization.published.archive) == 1
-        assert kept.optimization.published.archive.get_array("f")[:1].tolist() == [
-            [99.0]
-        ]
-        pareto = kept.optimization.published.pareto_archive
-        assert visible_collection_ids(pareto) == [1]
-        assert pareto.get_array("f")[:1].tolist() == [[0.0]]
-    finally:
-        kept.close()
-    _, tied = recording_initializer_runtime(
-        PreparedRows([{"x": x, "f": [99.0]}, {"x": x, "f": [99.0]}])
-    )
-    try:
-        assert tied.step() is StepStatus.ADVANCED
-        assert len(tied.optimization.published.archive) == 1
-        assert visible_collection_ids(tied.optimization.published.pareto_archive) == [
-            0,
-            1,
-        ]
-    finally:
-        tied.close()
+    for second in ([0.0], [99.0]):
+        _, runtime = recording_initializer_runtime(
+            PreparedRows([{"x": x, "f": [99.0]}, {"x": x, "f": second}])
+        )
+        try:
+            assert runtime.step() is StepStatus.ADVANCED
+            assert runtime.ledger.charged == 0
+            archive = runtime.optimization.published.archive
+            pareto = runtime.optimization.published.pareto_archive
+            assert len(archive) == 1
+            assert archive.get_array("f")[:1].tolist() == [[99.0]]
+            assert visible_collection_ids(pareto) == [0]
+            assert pareto.get_array("f")[:1].tolist() == [[99.0]]
+        finally:
+            runtime.close()
 
 
 def test_the_step_zero_reorder_keeps_every_archive_id() -> None:

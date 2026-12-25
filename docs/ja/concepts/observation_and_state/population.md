@@ -91,7 +91,7 @@ pop[0:1]  # a Population containing only the first individual
 
 `Archive`は、`ArchiveMixin`を`Population`にミックスインした具象クラスで、評価済み解を重複なく蓄積する目的で使います。
 
-`add(element, **kwargs)`は`append`とほぼ同じ引数を取りますが、重複解を無視する点が異なります。実行がすでにアーカイブにある点の真の評価を追加し、その`f`または`g`が保存値と異なる場合、実行ごとに1回`RuntimeWarning`を送出します。アーカイブと`result()`は最初の値を保持し、後の値はPopulationまたはParetoアーカイブに残ることがあります。
+`add(element, **kwargs)`は`append`とほぼ同じ引数を取りますが、重複解を無視する点が異なります。実行がすでにアーカイブにある点の真の評価を追加し、その`f`または`g`が保存値と異なる場合、実行ごとに1回`RuntimeWarning`を送出します。アーカイブと`result()`は最初の値を保持します。
 重複判定に使う属性は`key_attr`引数（既定`"x"`）で指定し、`atol`/`rtol`で許容誤差を調整します。
 `get_knn(x, k)`はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を、問題の単位で行います。[LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)の既定`training_set`は、変数を[変換しない](../surrogate_modeling/transforms.md)ときにこれを使います。
 
@@ -109,6 +109,8 @@ idx, dist = arc.get_knn(np.array([0.1, 0.2]), k=1)
 ## ParetoArchive
 
 `ParetoArchive`は、`ParetoMixin`を`Population`にミックスインした具象クラスで、非優越解集合を常時維持します。
+
+実行中の`pareto_archive`は、メインアーカイブの非劣解の行を記録します。同じ点は1回だけ現れ、目的値が等しい異なる点は両方残ります。最終的な答えには`result.front()`を使ってください。
 
 新規解を追加するたびに、その解に支配される既存解を削除し、新規解自体が既存解に支配されている場合はその新規解を破棄します。
 `f`にNaNを含む行は格納されず、`add`は`-1`を返します。無限大の目的値は値として格納され、そのまま順位付けに使われます。

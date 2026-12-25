@@ -7,12 +7,9 @@ from typing import Any
 import numpy as np
 
 from saealib._weights import _validate_weights
+from saealib.acquisition.base import _scoring_direction, _scoring_kind
 from saealib.exceptions import ValidationError
-from saealib.surrogate.prediction import (
-    _SCORE_TARGET,
-    SurrogatePrediction,
-    _target_kind_of_prediction,
-)
+from saealib.surrogate.prediction import _SCORE_TARGET, SurrogatePrediction
 
 
 def _weights_for(
@@ -25,7 +22,7 @@ def _weights_for(
     to them.
     """
     weights = _validate_weights(acquisition, acquisition.weights)
-    if weights is None or _target_kind_of_prediction(prediction) == _SCORE_TARGET:
+    if weights is None or _scoring_kind(acquisition, prediction) == _SCORE_TARGET:
         return None
     if len(weights) != values.shape[1]:
         raise ValidationError(
@@ -39,7 +36,7 @@ def _weights_for(
 def _directed_mean(acquisition: Any, prediction: SurrogatePrediction) -> np.ndarray:
     """Return the predicted mean summed by direction and weight."""
     m = prediction.value  # (n_samples, n_obj)
-    direction = acquisition.direction
+    direction = _scoring_direction(acquisition, prediction, m.shape[1])
     if direction is None:
         direction = np.full(m.shape[1], -1.0)
     weighted = _weights_for(acquisition, prediction, m)

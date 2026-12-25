@@ -32,7 +32,27 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 
 読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、`create_runtime()`と実行中の変更で拒否されます。`CompositeAcquisition`は、2つの値を中の獲得関数から求めます。`evaluate()`を上書きしたサブクラスでは宣言が必要で、そのチャンネルと各部品の両方で検査されます。
 
-省略できる`channel`は、読む予測チャンネルの名前です。既定は`"objective"`です。`WinRateAcquisition`が`"win_rate"`を読むように、独自の`score()`または`evaluate()`が別のチャンネルを読む獲得関数で指定します。サロゲートマネージャーがそのチャンネルを返さないと分かっている構成は拒否されます。組み込みの採点メソッドを継承したサブクラスは、`channel`の値にかかわらずそのメソッドが読むチャンネルを読みます。`CompositeAcquisition`の中の獲得関数は、担当するチャンネルを`"objective"`という名前で受け取るため、既定のままにします。
+省略できる`channel`は、獲得関数が読む予測チャンネルの名前で、既定は`"objective"`です。サロゲートマネージャーがそのチャンネルを返さないと分かっている獲得関数は拒否されます。チャンネルの名前と中身は変わりません。ほかのチャンネルは名前で読めるままです。組み込みの`evaluate()`はどこから呼ばれても宣言チャンネルを読みます。利用者独自の`evaluate()`は、渡された予測が指すチャンネルを読みます。`score()`の直接呼び出しもそのチャンネルを読みます。`CompositeAcquisition`の中の各部品は、担当するチャンネルを`"objective"`という名前で受け取ります。別のチャンネルを宣言した部品は拒否されます。
+
+`score()`の中で`SurrogatePrediction(...)`、`dataclasses.replace(...)`、`select_channel()`から作った予測は新しい予測です。その`value`は新しい予測の`"objective"`を読みます。作ったチャンネルの中身が採点中の予測と種類が違う場合は、そのチャンネルに`kind=`を指定します。
+
+```python
+import numpy as np
+from saealib import MeanPrediction
+from saealib.surrogate import PredictionChannel, SurrogatePrediction
+
+class ValueMean(MeanPrediction):
+    channel = "value"
+
+prediction = SurrogatePrediction({
+    "objective": PredictionChannel(np.array([[10.0], [20.0]])),
+    "value": PredictionChannel(np.array([[2.0], [1.0]])),
+})
+scores = ValueMean().evaluate(
+    np.zeros((2, 1)), prediction, None, progress=None, rng=np.random.default_rng(0)
+).scores
+print(scores)  # [-2. -1.]
+```
 
 `direction_sensitive: bool`（既定`True`）は、スコアが目的の方向に従うかどうかを示します。
 実行可能性確率のように目的の方向という概念を持たない獲得関数は、`direction_sensitive = False`にします。この場合、渡された`direction`の長さは検査しません。

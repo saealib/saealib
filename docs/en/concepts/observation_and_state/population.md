@@ -91,7 +91,7 @@ Individual-attribute arrays share the same individual count and schema, and muta
 
 `Archive` is a concrete class mixing `ArchiveMixin` into `Population`, used to accumulate evaluated solutions without duplicates.
 
-`add(element, **kwargs)` takes almost the same arguments as `append`, but differs in that it ignores duplicate solutions. When a run adds a true evaluation of a point the archive already holds and its `f` or `g` differs from the stored values, the run emits one `RuntimeWarning`; the archive and `result()` keep the first value, and a later value may remain in the population or the Pareto archive.
+`add(element, **kwargs)` takes almost the same arguments as `append`, but differs in that it ignores duplicate solutions. When a run adds a true evaluation of a point the archive already holds and its `f` or `g` differs from the stored values, the run emits one `RuntimeWarning`; the archive and `result()` keep the first value.
 The attribute used for duplicate detection is specified via the `key_attr` argument (default `"x"`), with `atol`/`rtol` adjusting the tolerance.
 `get_knn(x, k)` provides nearest-neighbor search via a kd-tree (lazily built on first call) in the units of the problem. [LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)'s default `training_set` uses it when the variables are [not transformed](../surrogate_modeling/transforms.md).
 
@@ -109,6 +109,8 @@ idx, dist = arc.get_knn(np.array([0.1, 0.2]), k=1)
 ## ParetoArchive
 
 `ParetoArchive` is a concrete class mixing `ParetoMixin` into `Population`, continuously maintaining a non-dominated solution set.
+
+In a run, `pareto_archive` is the record of the non-dominated rows of the main archive during the run. A point appears once, and different points with equal objective values stay. Use `result.front()` for the final answer.
 
 Every time a new solution is added, existing solutions it dominates are removed, and if the new solution is itself dominated by an existing one, the new solution is discarded.
 A row with a NaN in `f` is never stored: `add` returns `-1` for it. Infinite objective values are values and are stored and ranked as such.

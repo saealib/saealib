@@ -1238,7 +1238,7 @@ def _warn_reevaluated_point(
         "a true evaluation of a point the archive already holds was dropped "
         "because its objective or constraint values differ from the stored "
         "values; the archive and result() keep the first value, and a later "
-        "value may remain in the population or the Pareto archive",
+        "value may remain in the population",
         RuntimeWarning,
         stacklevel=3,
     )
@@ -1301,7 +1301,10 @@ def _intake(
     archive : Archive
         Archive that receives every row.
     pareto_archive : Archive or ParetoArchive
-        Pareto archive that receives every row it does not carry yet.
+        Pareto archive that receives every row whose candidate ID it does not
+        carry yet, except that under ``"keep_first"`` it receives only a row the
+        archive added as a new one.  A point the archive already holds adds no
+        row to either archive under ``"keep_first"``.
     population : Population or None, optional
         Population that also receives the rows, each with its candidate ID;
         ``None`` records the rows in the archives only.
@@ -1326,7 +1329,8 @@ def _intake(
     passes the rows it means, and the rows enter in the order given.  Two rows
     with the same genome are not merged here: the archive's duplicate policy
     decides between them, so under ``keep_first`` the row taken in earlier wins
-    the archive's entry.
+    the archive's entry and a point the archive already holds adds no row to
+    either archive.
     """
     chosen = np.asarray(tuple(rows), dtype=np.intp)
 

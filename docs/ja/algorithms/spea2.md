@@ -108,7 +108,7 @@ opt = Optimizer(
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()
     result = runtime.result()
-pareto_f = result.pareto_archive.get_array("f")
+_, pareto_f = result.front()
 ```
 
 `comparator=SPEA2Comparator()`の指定は省略できません。

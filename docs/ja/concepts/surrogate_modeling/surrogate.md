@@ -37,7 +37,7 @@ page_type: concept
 | `metadata` | SHAP値など実装固有の付加情報を格納する`dict` |
 | `x` | 任意のクエリ点。形状`(n_samples, n_features)` |
 
-`value`と`std`は`"objective"`チャンネル向けの便利なプロパティです。`SurrogatePrediction.objective(value, std=None)`で単一目的の予測を作れます。
+`value`と`std`は、予測が指すチャンネル（既定は`"objective"`）の便利なプロパティです。`SurrogatePrediction.objective(value, std=None)`は単一目的の予測を作ります。獲得関数が宣言する[`channel`](acquisition_functions.md)が、読むチャンネルを決めます。
 サロゲートの予測が目的関数値ではない量（新規性スコアなど）を表す場合、この仕組みによってpbestのような値が汚染されるのを防ぎます。
 `NoveltyAcquisition`などのアーカイブベースの基準は、候補とアーカイブの設計点を直接受け取ります。
 

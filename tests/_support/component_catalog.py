@@ -466,7 +466,6 @@ class CaseConfig:
     seed: int = 3
     fidelity_evaluator: bool = False
     failing_rows: str | None = None
-    process_joblib: bool = False
     classification_labels: bool = False
 
     def as_dict(self) -> dict[str, Any]:

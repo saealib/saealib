@@ -37,6 +37,7 @@ from saealib.strategies.ib import (
 )
 from saealib.surrogate.manager import _predicted
 from saealib.surrogate.prediction import _objective_values_only
+from saealib.surrogate.training_set import _archive_like_candidates
 
 if TYPE_CHECKING:
     from saealib.problem.view import ProblemView
@@ -238,6 +239,11 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 feature_encoder=feature_encoder,
                 progress=progress,
             )
+        known = archive
+        if feature_encoder is not None:
+            known = _archive_like_candidates(
+                archive, self.problem.space, feature_encoder
+            )
         if self.gen_ctrl > 0:
             inner_builder = PredictedFeedback()
             for offset in range(1, self.gen_ctrl + 1):
@@ -271,7 +277,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 )
                 with _reading(self.acquisition, inner_pred):
                     self.acquisition.evaluate(
-                        inner_x, inner_pred, archive, progress=inner_progress
+                        inner_x, inner_pred, known, progress=inner_progress
                     )
                 inner_feedback = inner_builder.build(
                     inner_candidates,
@@ -320,7 +326,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
             if self._needs_scores():
                 with _reading(self.acquisition, prediction):
                     scored = self.acquisition.evaluate(
-                        final_x, prediction, archive, progress=final_progress
+                        final_x, prediction, known, progress=final_progress
                     )
         plan = self.evaluation_planner.plan(candidates, scored)
         _require_plan(

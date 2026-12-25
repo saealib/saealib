@@ -56,16 +56,13 @@ W2 = np.array([2.0])
 
 
 # fmt: off
-def _x(n=4):
-    return np.zeros((n, 1))
+def _x(n=4): return np.zeros((n, 1))
 
 
-def _eq(a, b):
-    np.testing.assert_array_equal(a, b)
+def _eq(a, b): np.testing.assert_array_equal(a, b)
 
 
-def _close(a, b):
-    np.testing.assert_allclose(a, b)
+def _close(a, b): np.testing.assert_allclose(a, b)
 
 
 def _a(*rows):
@@ -174,8 +171,7 @@ def _m(sur, name="value", kind="objective"):
                               "provides_uncertainty": unc})(sur, AOS())
 
 
-def _cont():
-    return _m(_Ch(lambda x, rows: 5.0 - x, lambda x, rows: 1.0 + x))
+def _cont(): return _m(_Ch(lambda x, rows: 5.0 - x, lambda x, rows: 1.0 + x))
 
 
 class _Fixed(Algo):
@@ -400,8 +396,7 @@ def test_batch_expected_improvement_accepts_duck():
     ch = {"objective": PC(np.array([[1.], [2.]]), np.ones((2, 1)))}
     duck = type("Duck", (), {"x": None, "value": np.array([[1.], [2.]]),
                              "std": np.ones((2, 1)), "channels": ch})()
-    res = Batch(n_draws=8).evaluate(_x(2), duck, _a([3.]), **_args())
-    _eq(res.scores, [2., 1.])
+    _eq(Batch(n_draws=8).evaluate(_x(2), duck, _a([3.]), **_args()).scores, [2., 1.])
 
 
 def test_part_reading_objectives_evaluates_inside_labels():
@@ -490,3 +485,13 @@ def test_declared_channel_decides_evaluated_candidate(checked_runtime, strategy)
 def test_select_channel_in_score_evaluates_objective_candidate(checked_runtime):
     a = _d(Mean, score=_select("objective"))()
     _eq(_run(checked_runtime, "ib", a, _cont())[0], [3.0])
+
+def test_direction_length_skips_insensitive_acquisitions():
+    sd = np.full((4, 1), .3)
+    g = PC(np.hstack([V, W]) - 2.5, np.hstack([sd, sd]), kind="constraint")
+    pred = SP({"objective": PC(V, sd), "g": g})
+    comp = Comp({"objective": EI(reference=5.), "g": acq.ProbabilityOfFeasibility()},
+                lambda s: s[0] * s[1])
+    expected = np.round(_s(comp, pred, _a(), direction=[-1.]), 3)
+    _eq(expected, [3.99, 2.847, 0.095, 0.])
+    _eq(_s(MaxU(), _p(V, W, os=sd, vs=sd), direction=[1., -1.]), [.3] * 4)

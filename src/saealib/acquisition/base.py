@@ -267,7 +267,7 @@ def _scoring_view(acquisition: Any, prediction: Any, direction: Any) -> Any:
     if channel is None:
         return prediction
     view = _reading_channel(prediction, name)
-    if direction is not None:
+    if direction is not None and acquisition.direction_sensitive:
         _checked_direction(direction, channel.value.shape[1])
     return view
 

@@ -29,9 +29,9 @@ A class that defines `evaluate()` or `score()` declares two class attributes. Wi
 - `reads`: a tuple of the kinds of predictions the scoring can read: `"objective"` for objective values, `"score"` for labels or ranks where larger is better, and `"constraint"` for constraint values. Use `()` when the prediction is not read. The kind comes from `target_kind` of the [TrainingSet](training_set.md).
 - `requires_uncertainty`: whether the scoring needs `SurrogatePrediction.std`.
 
-`create_runtime()` and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. `CompositeAcquisition` takes both values from its parts; a subclass with its own `evaluate()` declares them.
+`create_runtime()` and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. `CompositeAcquisition` takes both values from its parts; a subclass with its own `evaluate()` declares them and is checked on its own channel as well as on its parts.
 
-The optional `channel` names the prediction channel that is read, `"objective"` by default. Set it in an acquisition function that reads another one, as `WinRateAcquisition` does with `"win_rate"`; it is then refused when the surrogate manager is known not to provide that channel. Each part of a `CompositeAcquisition` receives its channel under the name `"objective"` and therefore keeps the default.
+The optional `channel` names the prediction channel that is read, `"objective"` by default. Set it in an acquisition function whose own `score()` or `evaluate()` reads another channel, as `WinRateAcquisition` does with `"win_rate"`; it is then refused when the surrogate manager is known not to provide that channel. A subclass that inherits a built-in scoring method reads the channel that method reads, whatever `channel` says. Each part of a `CompositeAcquisition` receives its channel under the name `"objective"` and therefore keeps the default.
 
 `direction_sensitive: bool` (default `True`) indicates whether the score follows the direction of the objectives.
 Acquisition functions with no notion of objective direction, such as feasibility probability, set `direction_sensitive = False`; the length of a `direction` passed to them is then not checked.

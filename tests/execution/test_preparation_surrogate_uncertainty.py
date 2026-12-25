@@ -379,6 +379,11 @@ def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
     assert warning.related == (_MANAGER,)
     assert "'secondary'" in warning.message
     assert "does not declare its channel names" in warning.message
+    assert warning.resolutions == (
+        "If GlobalSurrogateManager defines predict(), name every channel it returns, "
+        "as in predicts = {'objective': 'objective', 'secondary': 'score'}. "
+        "Otherwise check that its surrogate returns this channel.",
+    )
     assert validate_preparation(root, problem) == []
 
     valid_problem = optional_constraint_sphere_problem()

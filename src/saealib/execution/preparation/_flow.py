@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from saealib.acquisition.base import _hands_on_channels
@@ -157,9 +157,11 @@ def _readings(acquisition: Any, manager: Any, kind_known: bool) -> Iterator[_Rea
     """Yield every channel ``acquisition`` or a part of it reads from ``manager``."""
     parts = _named(acquisition, "acquisitions")
     if parts is None:
-        yield _reading(
+        reading = _reading(
             _channel_read(acquisition), acquisition, manager, kind_known=kind_known
         )
+        if reading.present is not None or _reads(acquisition) != ():
+            yield reading
         return
     if _hands_on_channels(acquisition):
         for name, part in parts.items():
@@ -172,10 +174,11 @@ def _readings(acquisition: Any, manager: Any, kind_known: bool) -> Iterator[_Rea
     for name, part in parts.items():
         yield _reading(name, part, manager, kind_known=False)
     channel = _channel_read(acquisition)
-    if set(parts) == {channel}:
+    if channel in parts:
         whole = _reading(channel, acquisition, manager, kind_known=kind_known)
         if whole.present:
-            yield whole
+            # Another part may be the one that needs the standard deviation.
+            yield whole if len(parts) == 1 else replace(whole, uncertainty=True)
 
 
 def _facts_of(part: _OptimizationPart) -> _Facts:

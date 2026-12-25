@@ -101,13 +101,28 @@ def _mismatch_message(
 def _advice(kind: str, reads: Sequence[str]) -> str:
     """Return a combination that works for a reader of ``reads``."""
     if "objective" in reads:
-        advice = _WORKING_PAIRS[kind]
-    else:
-        advice = (
-            f"For example, train the surrogate on {_BUNDLED_SETS[reads[0]]}, or use "
-            "an acquisition function that reads what it predicts."
+        return _WORKING_PAIRS[kind]
+    return (
+        f"For example, train the surrogate on {_BUNDLED_SETS[reads[0]]}, or use an "
+        "acquisition function that reads what it predicts."
+    )
+
+
+def _channel_hint(acquisition: Any, reads: Sequence[str]) -> str:
+    """Return what to write when a user-written scoring reads another channel."""
+    for cls in type(acquisition).__mro__:
+        if "score" in vars(cls) or "evaluate" in vars(cls):
+            if cls.__module__.partition(".")[0] == __name__.partition(".")[0]:
+                return ""
+            break
+    name = _channel_read(acquisition)
+    if name == "objective":
+        return (
+            f" If {type(acquisition).__name__} reads another prediction channel, "
+            f"write {_CHANNEL_ATTRIBUTE} = '<name>' in it."
         )
     return (
-        f"{advice} If it reads a different prediction channel, write "
-        f"{_CHANNEL_ATTRIBUTE} = '<name>' in the acquisition function."
+        f" If channel {name!r} holds {_KIND_NAMES[reads[0]]}, write "
+        f"predicts = {{{name!r}: {reads[0]!r}, ...}} in the manager class that "
+        "defines predict()."
     )

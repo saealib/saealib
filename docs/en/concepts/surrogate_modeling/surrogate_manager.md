@@ -75,7 +75,7 @@ A class that defines `predict()` declares two class attributes. Without them it 
   - A mapping from the names of all returned channels to these values, such as `{"objective": "objective", "rank": "score"}`.
 - `provides_uncertainty`: `True`, `False`, `"unknown"`, or a mapping from channel names.
 
-A single value describes the channel `"objective"` and every other channel that does not state its own `kind`. The mapping also tells `create_runtime()` which channels exist, so that an acquisition function for a missing one is refused before any evaluation.
+A single value describes the channel `"objective"` and every other channel that does not state its own `kind`. A channel that states a different `kind` from the declaration is refused before it is scored, except a channel marked `"objective"` under a declaration of `"score"`; return a new `PredictionChannel` if `predict()` converts the values. The mapping also tells `create_runtime()` which channels exist, so that an acquisition function for a missing one is refused before any evaluation.
 Every call of `predict()` during a run applies the declaration to what it returns, also when a custom strategy calls it directly, and does not store labels or constraint values as objective values, whatever the name of their channel. A call outside a run gets the channels as they were returned; state `kind` on them for such a call. With `"unknown"` the acquisition functions are checked during the run instead of at the start.
 
 ```python

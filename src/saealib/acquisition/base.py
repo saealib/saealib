@@ -38,6 +38,7 @@ from saealib.surrogate._prediction_meaning import (
     _COMPARES,
     _KIND_NAMES,
     _advice,
+    _channel_hint,
     _channel_read,
     _mismatch_message,
     _misreading,
@@ -114,10 +115,10 @@ _SCORING: ContextVar[tuple[Any, tuple[_Reader, ...]] | None] = ContextVar(
 )
 
 
-def _refuse_kind(text: str, kind: str, reads: tuple[str, ...]) -> None:
+def _refuse_kind(text: str, kind: str, reads: tuple[str, ...], hint: str = "") -> None:
     raise ConfigurationError(
         _mismatch_message(
-            text, "the surrogate manager", kind, _advice(kind, reads), reads
+            text, "the surrogate manager", kind, _advice(kind, reads) + hint, reads
         ),
         code="prediction_kind_mismatch",
     )
@@ -125,16 +126,22 @@ def _refuse_kind(text: str, kind: str, reads: tuple[str, ...]) -> None:
 
 def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) -> None:
     """Refuse a prediction whose values ``acquisition`` would misread."""
-    if prediction is None or isinstance(acquisition, CompositeAcquisition):
+    if prediction is None or _hands_on_channels(acquisition):
         return
     name = _channel_read(acquisition)
+    if (
+        isinstance(acquisition, CompositeAcquisition)
+        and name not in acquisition.acquisitions
+    ):
+        return
     channel = prediction.channels.get(name)
     if channel is None:
         if _reads(acquisition) in (None, ()):
             return
         raise ConfigurationError(
             f"{type(acquisition).__name__} reads prediction channel {name!r}, but "
-            "the prediction does not provide it",
+            f"the prediction has only {sorted(prediction.channels)}. Write "
+            "channel = '<name>' in the acquisition function to read another one",
             code="missing_acquisition_channel",
         )
     kind = _stored_kind(channel)
@@ -142,7 +149,12 @@ def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) 
         return
     misreading = _misreading(acquisition, kind)
     if misreading is not None:
-        _refuse_kind(misreading[0], kind, misreading[1])
+        _refuse_kind(
+            misreading[0],
+            kind,
+            misreading[1],
+            _channel_hint(acquisition, misreading[1]),
+        )
 
 
 def _require_comparable(

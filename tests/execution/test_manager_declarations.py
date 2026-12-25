@@ -12,6 +12,7 @@ from _support.strategy_builders import diagnostics_root, individual_strategy
 
 from saealib import (
     GA,
+    AcquisitionResult,
     CompositeAcquisition,
     CompositeSurrogateManager,
     CrossoverBLXAlpha,
@@ -572,6 +573,11 @@ def test_a_channel_that_cannot_be_verified_warns_and_refuses_a_missing_one(
     ):
         runtime.run()
     assert refusal.value.code == "missing_acquisition_channel"
+    assert "the prediction has only ['objective']" in str(refusal.value)
+    assert (
+        "Write channel = '<name>' in the acquisition function to read another one"
+        in str(refusal.value)
+    )
     assert len(evaluated) == 8
 
     declared = _stating(
@@ -681,6 +687,160 @@ def test_a_returned_channel_missing_from_the_mapping_is_refused_after_predict(
         runtime.run()
     message = str(refusal.value)
     assert refusal.value.code == "prediction_kind_mismatch"
-    assert "Add 'rank': 'objective'" in message
-    assert "predicts = {'objective': 'objective', 'rank': 'objective'}" in message
+    assert (
+        "Add 'rank' with what it holds: 'objective', 'score', 'constraint'" in message
+    )
+    assert "predicts = {'objective': 'objective', 'rank'" not in message
     assert len(evaluated) == 8
+
+
+def test_a_composite_subclass_with_its_own_evaluate_checks_whole_channels(
+    checked_runtime: Any,
+) -> None:
+    class Whole(CompositeAcquisition):
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def evaluate(  # ty: ignore[incompatible-method-override]
+            self,
+            candidates_x,
+            prediction,
+            archive,
+            rng=None,
+            *,
+            prepared=None,
+            progress,
+        ):
+            return AcquisitionResult(scores=prediction.value[:, 0].copy())
+
+    class Logged(CompositeAcquisition):
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def evaluate(  # ty: ignore[incompatible-method-override]
+            self,
+            candidates_x,
+            prediction,
+            archive,
+            rng=None,
+            *,
+            prepared=None,
+            progress,
+        ):
+            return super().evaluate(
+                candidates_x, prediction, archive, rng, progress=progress
+            )
+
+    whole_manager = _stating("unknown", "unknown", objective="score")
+    root, evaluated = _optimizer(
+        whole_manager,
+        Whole({"objective": MeanPrediction()}, product_combine),
+    )
+    with (
+        checked_runtime(root, seed=0) as runtime,
+        pytest.raises(
+            ConfigurationError, match="Whole reads only objective values"
+        ) as refusal,
+    ):
+        runtime.run()
+    assert refusal.value.code == "prediction_kind_mismatch"
+    assert len(evaluated) == 8
+
+    labels = _stating("score", False, objective="score")
+    constraint = _stating("constraint", False, objective="constraint")
+    manager = CompositeSurrogateManager({"objective": labels, "g": constraint})
+    acquisition = Logged(
+        {"objective": MeanPrediction(), "g": MeanPrediction()}, product_combine
+    )
+    root, evaluated = _optimizer(manager, acquisition)
+    with pytest.raises(
+        ConfigurationError, match="Logged reads only objective values"
+    ) as refusal:
+        root.create_runtime(seed=0)
+    assert refusal.value.code == "prediction_kind_mismatch"
+    assert evaluated == []
+
+
+def test_a_declaration_refuses_a_different_marked_kind(
+    checked_runtime: Any,
+) -> None:
+    class ConstraintReader(PointwiseAcquisition):
+        reads = ("constraint",)
+        requires_uncertainty = False
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            return prediction.value[:, 0]
+
+    for declares, marked, acquisition, held in (
+        ("score", "constraint", MeanPrediction(), "constraint values"),
+        ("constraint", "score", ConstraintReader(), "labels or ranks"),
+    ):
+        manager = _stating(declares, True, objective=marked)
+        root, evaluated = _optimizer(manager, acquisition)
+        with (
+            checked_runtime(root, seed=0) as runtime,
+            pytest.raises(ConfigurationError, match=held) as refusal,
+        ):
+            runtime.run()
+        assert refusal.value.code == "prediction_kind_mismatch"
+        assert len(evaluated) == 8
+
+
+def test_a_strategy_ignores_a_spare_manager_in_its_diagnostics(
+    checked_runtime: Any,
+) -> None:
+    class TwoManagers(GenerationBasedStrategy):
+        def __init__(
+            self,
+            *args: Any,
+            screen_manager: Any = None,
+            screen: Any = None,
+            **options: Any,
+        ):
+            super().__init__(*args, **options)
+            self.screen_manager = screen_manager
+            self.screen = screen
+
+    strategy = TwoManagers(
+        1,
+        surrogate_manager=_stating("objective", objective="objective"),
+        acquisition=MeanPrediction(),
+        screen_manager=_stating("score", False, objective="score"),
+        screen=MeanPrediction(),
+    )
+    root, evaluated = _optimizer(None, None, strategy=strategy)
+    _, diagnostics = preparation_diagnostics(root, optional_constraint_sphere_problem())
+    assert [
+        d.code for d in diagnostics if d.severity is Severity.ERROR and d.code in _CODES
+    ] == []
+    with checked_runtime(root, seed=0) as runtime:
+        runtime.run()
+    assert len(evaluated) > 8
+
+
+def test_a_wrapper_declaring_training_set_is_told_to_state_unknown() -> None:
+    class Cached(SurrogateManager):
+        _child_roles: ClassVar[dict[str, str]] = {"inner": "surrogate_manager"}
+        predicts = "training_set"
+        provides_uncertainty = False
+
+        def __init__(self, inner: Any) -> None:
+            self.inner = inner
+
+        def fit(self, archive, **options: Any) -> None:
+            self.inner.fit(archive, **options)
+
+        def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            return self.inner.predict(candidates_x, archive, **options)
+
+    root, _ = _optimizer(
+        Cached(GlobalSurrogateManager(SklearnGPRSurrogate())), MeanPrediction()
+    )
+    with pytest.raises(ConfigurationError) as refusal:
+        root.create_runtime(seed=0)
+    assert "State 'unknown' if it returns the predictions of another manager" in str(
+        refusal.value
+    )

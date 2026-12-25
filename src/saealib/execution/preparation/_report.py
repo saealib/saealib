@@ -28,6 +28,7 @@ from saealib.execution.preparation._flow import (
 from saealib.surrogate._prediction_meaning import (
     _CHANNEL_ATTRIBUTE,
     _advice,
+    _channel_hint,
     _declares,
     _mismatch_message,
     _misreading,
@@ -69,7 +70,9 @@ _CHANNEL_UNKNOWN = _Text(
     "cannot_verify_acquisition_channel",
     "Prediction channel {channel!r} required by {owner} cannot be checked because "
     "{manager} does not declare its channel names.",
-    "Declare the manager's prediction channel names.",
+    "If {manager} defines predict(), name every channel it returns, as in "
+    "predicts = {{'objective': 'objective', {channel!r}: 'score'}}. Otherwise check "
+    "that its surrogate returns this channel.",
 )
 _NESTED_CHANNEL_MISSING = _Text(
     Severity.ERROR,
@@ -136,9 +139,10 @@ def _kind_mismatch(
     kind: str,
     manager: Position,
     reads: tuple[str, ...] = (_OBJECTIVE_TARGET,),
+    hint: str = "",
 ) -> Diagnostic:
     if not isinstance(provider, PairwiseSurrogateManager):
-        advice = _advice(kind, reads)
+        advice = _advice(kind, reads) + hint
     else:
         advice = _PAIRWISE_PAIR if _OBJECTIVE_TARGET in reads else _OWN_WIN_RATE
     return Diagnostic(
@@ -226,7 +230,8 @@ def _missing_diagnostics(
 
 def _kind_diagnostics(part: _OptimizationPart, flow: _Flow) -> Iterator[Diagnostic]:
     """Report everyone who gets predictions of a kind they do not read."""
-    if _kind_is_read((_OBJECTIVE_TARGET,), flow.kind) is False:
+    used = getattr(flow.strategy, "surrogate_manager", flow.manager)
+    if used is flow.manager and _kind_is_read((_OBJECTIVE_TARGET,), flow.kind) is False:
         yield from _objective_reader_diagnostics(part, flow, str(flow.kind))
     for path, readings in flow.readings:
         for reading in readings:
@@ -240,6 +245,7 @@ def _kind_diagnostics(part: _OptimizationPart, flow: _Flow) -> Iterator[Diagnost
                     str(reading.kind),
                     flow.manager_position,
                     reads,
+                    _channel_hint(reading.acquisition, reads),
                 )
 
 

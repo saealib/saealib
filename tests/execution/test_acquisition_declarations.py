@@ -437,8 +437,41 @@ def test_advice_names_the_channel_to_read_when_the_kind_differs() -> None:
     found = _found(manager, ConstraintReader())
     assert len(found) == 1
     message = found[0][2]
-    assert "different prediction channel" in message
-    assert "channel = '<name>'" in message
+    assert (
+        "If ConstraintReader reads another prediction channel, write "
+        "channel = '<name>' in it." in message
+    )
+
+
+def test_a_bundled_acquisition_gets_no_channel_advice() -> None:
+    found = _found(_manager("constraint"), MeanPrediction())
+    assert found
+    message = found[0][2]
+    assert "write channel = '<name>'" not in message
+    assert "reads another prediction channel" not in message
+
+
+def test_a_composite_missing_declaration_names_the_parent_property() -> None:
+    with pytest.raises(ConfigurationError) as refusal:
+        type(
+            "Mine",
+            (CompositeAcquisition,),
+            {"evaluate": CompositeAcquisition.evaluate},
+        )
+    message = str(refusal.value)
+    assert "reads = CompositeAcquisition.reads" in message
+    assert "requires_uncertainty = CompositeAcquisition.requires_uncertainty" in message
+
+
+def test_an_acquisition_that_reads_nothing_has_no_channel_warning() -> None:
+    class Pairs(PairwiseSurrogateManager):
+        predicts = "score"
+        provides_uncertainty = False
+
+        def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            return super().predict(candidates_x, archive, **options)
+
+    assert _codes(Pairs(RecordingComparison()), NoveltyAcquisition()) == []
 
 
 def test_a_missing_declaration_shows_the_parent_value_to_copy() -> None:

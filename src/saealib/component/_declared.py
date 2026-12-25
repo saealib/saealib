@@ -206,20 +206,22 @@ class Declared:
             base, value = inherited
             text += (
                 f"\nIf it keeps what {base.__name__} does, copy the parent's line: "
-                f"{self.name} = {value!r}"
+                f"{self.name} = {value}"
             )
         return text
 
-    def _inherited_value(self, cls: type) -> tuple[type, Any] | None:
+    def _inherited_value(self, cls: type) -> tuple[type, str] | None:
         """Return the nearest base class and value this declaration states."""
         for base in cls.__mro__[1:]:
             raw = vars(base).get(self.name, _MISSING)
             if raw is _MISSING or isinstance(raw, Declared) or raw is None:
                 continue
+            if isinstance(raw, property):
+                return base, f"{base.__name__}.{self.name}"
             if _is_computed(raw):
                 continue
             if self.accepts(raw):
-                return base, raw
+                return base, repr(raw)
         return None
 
 

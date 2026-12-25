@@ -445,7 +445,8 @@ class SurrogateManager(Component):
         if training_set is None:
             raise ConfigurationError(
                 f"{type(self).__name__}.{_PREDICTS.name} is {_FROM_TRAINING_SET!r}, "
-                "but the manager holds no training set",
+                "but the manager holds no training set. State 'unknown' if it returns "
+                "the predictions of another manager",
                 code=_UNKNOWN_CODE,
             )
         return _target_kind_of(training_set)
@@ -470,12 +471,11 @@ def _recorded(manager: Any, prediction: Any) -> Any:
         channel_kind = _stored_kind(channel)
         statement = _stated_kind(stated, name, channel_kind)
         if statement.named is False:
-            suggested = channel_kind or _OBJECTIVE_TARGET
             raise ConfigurationError(
                 f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
                 f"but returns prediction channel {name!r}, which the mapping does "
-                f"not name. Add {name!r}: {suggested!r}, as in "
-                f"{_PREDICTS.name} = {dict(stated, **{name: suggested})!r}",
+                f"not name. Add {name!r} with what it holds: "
+                f"{', '.join(map(repr, _KIND_NAMES))}",
                 code="prediction_kind_mismatch",
             )
         if statement.needs_mark:
@@ -493,7 +493,9 @@ def _recorded(manager: Any, prediction: Any) -> Any:
             continue
         if kind == _FROM_TRAINING_SET:
             kind = manager._prediction_kind()
-        if kind == _OBJECTIVE_TARGET and channel_kind not in (None, kind):
+        if channel_kind not in (None, kind) and (
+            kind == _OBJECTIVE_TARGET or channel_kind != _OBJECTIVE_TARGET
+        ):
             raise ConfigurationError(
                 f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
                 f"but its channel {name!r} holds {_KIND_NAMES[channel_kind]}. Write "

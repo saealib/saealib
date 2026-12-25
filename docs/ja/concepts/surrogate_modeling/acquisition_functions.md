@@ -29,9 +29,9 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 - `reads`：採点で読める予測の種類のタプルです。`"objective"`は目的値、`"score"`は大きいほど良いラベルや順位、`"constraint"`は制約値です。予測を読まない場合は`()`にします。予測の種類は[TrainingSet](training_set.md)の`target_kind`で決まります。
 - `requires_uncertainty`：採点に`SurrogatePrediction.std`が必要かどうかです。
 
-読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、`create_runtime()`と実行中の変更で拒否されます。`CompositeAcquisition`は、2つの値を中の獲得関数から求めます。`evaluate()`を上書きしたサブクラスでは宣言が必要です。
+読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、`create_runtime()`と実行中の変更で拒否されます。`CompositeAcquisition`は、2つの値を中の獲得関数から求めます。`evaluate()`を上書きしたサブクラスでは宣言が必要で、そのチャンネルと各部品の両方で検査されます。
 
-省略できる`channel`は、読む予測チャンネルの名前です。既定は`"objective"`です。`WinRateAcquisition`が`"win_rate"`を読むように、別のチャンネルを読む獲得関数で指定します。サロゲートマネージャーがそのチャンネルを返さないと分かっている構成は拒否されます。`CompositeAcquisition`の中の獲得関数は、担当するチャンネルを`"objective"`という名前で受け取るため、既定のままにします。
+省略できる`channel`は、読む予測チャンネルの名前です。既定は`"objective"`です。`WinRateAcquisition`が`"win_rate"`を読むように、独自の`score()`または`evaluate()`が別のチャンネルを読む獲得関数で指定します。サロゲートマネージャーがそのチャンネルを返さないと分かっている構成は拒否されます。組み込みの採点メソッドを継承したサブクラスは、`channel`の値にかかわらずそのメソッドが読むチャンネルを読みます。`CompositeAcquisition`の中の獲得関数は、担当するチャンネルを`"objective"`という名前で受け取るため、既定のままにします。
 
 `direction_sensitive: bool`（既定`True`）は、スコアが目的の方向に従うかどうかを示します。
 実行可能性確率のように目的の方向という概念を持たない獲得関数は、`direction_sensitive = False`にします。この場合、渡された`direction`の長さは検査しません。

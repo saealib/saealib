@@ -17,11 +17,8 @@ from saealib.execution.preparation._common import (
 from saealib.surrogate._prediction_meaning import _channel_read, _reads
 from saealib.surrogate.manager import (
     _PREDICTS,
-    SurrogateManager,
     _channel_walk,
-    _lacking_objective_in,
-    _providers_of,
-    _uncertainty_of_provider,
+    _predicts_declared,
 )
 from saealib.surrogate.training_set import (
     ConstraintObjectiveSet,
@@ -81,36 +78,7 @@ def _named(component: Any, attribute: str) -> Mapping[str, Any] | None:
     return parts if error is None and isinstance(parts, Mapping) else None
 
 
-def _predicts(manager: Any) -> Any:
-    """Return what ``manager`` declares to predict, ``None`` if nothing usable."""
-    if not isinstance(manager, SurrogateManager):
-        return None
-    try:
-        return _PREDICTS.read(manager)
-    except Exception:
-        return None
-
-
-def _providers(manager: Any) -> Mapping[str, Any] | None:
-    """Return who provides each channel of ``manager``, if the names are known."""
-    return _providers_of(manager)
-
-
-def _lacking_objective(manager: Any) -> Any:
-    """Return a manager inside ``manager`` that has no objective channel."""
-    return _lacking_objective_in(manager)
-
-
-def _uncertainty_of(
-    provider: Any, channel: str = "objective"
-) -> tuple[bool | None, str]:
-    """Return whether ``provider`` gives uncertainty and which class says so."""
-    return _uncertainty_of_provider(provider, channel)
-
-
 def _kind_of(manager: Any, channel: str = "objective") -> str | None:
-    if not isinstance(manager, SurrogateManager):
-        return None
     return manager._channel_kind(channel)
 
 
@@ -257,7 +225,7 @@ def _has_known_columns(manager: Any, channel: str) -> bool:
 
     What a manager with its own ``predict`` returns has any number of them.
     """
-    return _predicts(_innermost_manager(manager, channel)) is None
+    return _predicts_declared(_innermost_manager(manager, channel)) is None
 
 
 def _has_one_column_per_constraint(manager: Any, channel: str) -> bool:

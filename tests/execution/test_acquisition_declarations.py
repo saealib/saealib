@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import cached_property
 from typing import Any
 
 import numpy as np
@@ -484,3 +485,30 @@ def test_a_missing_declaration_shows_the_parent_value_to_copy() -> None:
     message = str(refusal.value)
     assert "copy the parent's line: reads = ('objective',)" in message
     assert "requires_uncertainty = True" in message
+
+
+def test_a_computed_parent_value_is_not_shown_as_a_parent_line() -> None:
+    class Base(PointwiseAcquisition):
+        requires_uncertainty = False
+
+        @cached_property
+        def reads(self) -> tuple[str, ...]:
+            return ("objective",)
+
+        def compute_reference(self, archive: Any, rng: Any = None) -> Any:
+            return None
+
+        def score(self, prediction: Any, reference: Any = None, rng: Any = None) -> Any:
+            return prediction.value[:, 0]
+
+    with pytest.raises(ConfigurationError, match="Child defines score") as refusal:
+
+        class Child(Base):
+            def score(
+                self, prediction: Any, reference: Any = None, rng: Any = None
+            ) -> Any:
+                return super().score(prediction, reference, rng)
+
+    message = str(refusal.value)
+    assert "copy the parent's line: reads" not in message
+    assert "copy the parent's line: requires_uncertainty = False" in message

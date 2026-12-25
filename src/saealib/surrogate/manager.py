@@ -842,8 +842,6 @@ def _field(component: Any, name: str) -> tuple[Any, BaseException | None]:
 
 def _predicts_declared(manager: Any) -> Any:
     """Return what ``manager`` declares to predict, ``None`` if not a manager."""
-    if not isinstance(manager, SurrogateManager):
-        return None
     try:
         return _PREDICTS.read(manager)
     except Exception:
@@ -955,6 +953,8 @@ def _channel_walk(manager: Any, channel: str = "objective", *, kind_known: bool 
                 None if whole else _lacking_objective_in(provider),
             )
         if not (isinstance(current, CompositeSurrogateManager) and predicts is None):
+            return
+        if name not in current.managers:
             return
         child = current.managers[name]
         current, name = child, "objective"

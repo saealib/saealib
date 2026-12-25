@@ -22,6 +22,7 @@ from saealib import (
     LHSInitializer,
     MeanPrediction,
     MutationUniform,
+    NoveltyAcquisition,
     Optimizer,
     PairwiseSurrogateManager,
     PointwiseAcquisition,
@@ -844,3 +845,67 @@ def test_a_wrapper_declaring_training_set_is_told_to_state_unknown() -> None:
     assert "State 'unknown' if it returns the predictions of another manager" in str(
         refusal.value
     )
+
+
+def test_the_innermost_manager_stops_at_a_missing_channel() -> None:
+    from importlib import import_module
+
+    innermost_manager = import_module(
+        "saealib.execution.preparation._flow"
+    )._innermost_manager
+    inner = CompositeSurrogateManager({"g": _stating("constraint")})
+    outer = CompositeSurrogateManager({"objective": inner})
+    assert innermost_manager(outer, "missing") is outer
+    assert innermost_manager(outer, "objective") is inner
+
+
+def test_an_unknown_non_objective_channel_needs_a_mark(checked_runtime: Any) -> None:
+    class Marks(SurrogateManager):
+        predicts = "unknown"
+        provides_uncertainty = False
+
+        def fit(self, archive, **options: Any) -> None:
+            return None
+
+        def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            values = np.arange(float(len(candidates_x)))[:, None]
+            return SurrogatePrediction({"rank": PredictionChannel(values)})
+
+    root, evaluated = _optimizer(Marks(), MeanPrediction())
+    with (
+        checked_runtime(root, seed=0) as runtime,
+        pytest.raises(
+            ConfigurationError, match="channel 'rank' does not state"
+        ) as refusal,
+    ):
+        runtime.run()
+    assert refusal.value.code == "missing_declaration"
+    assert len(evaluated) == 8
+
+
+def test_a_custom_manager_reads_its_training_set_kind_and_records_it(
+    checked_runtime: Any,
+) -> None:
+    class OwnSet(SurrogateManager):
+        predicts = "training_set"
+        provides_uncertainty = False
+
+        def __init__(self, training_set: Any) -> None:
+            self.training_set = training_set
+
+        def fit(self, archive, **options: Any) -> None:
+            return None
+
+        def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            values = np.arange(float(len(candidates_x)))[:, None]
+            return SurrogatePrediction({"objective": PredictionChannel(values)})
+
+    manager = OwnSet(ArchiveObjectiveSet())
+    assert _run(manager, MeanPrediction(), checked_runtime) > 8
+
+
+def test_an_archive_only_acquisition_runs_with_pairwise_predictions(
+    checked_runtime: Any,
+) -> None:
+    manager = PairwiseSurrogateManager(RecordingComparison())
+    assert _run(manager, NoveltyAcquisition(), checked_runtime) > 8

@@ -47,6 +47,7 @@ from saealib.surrogate._prediction_meaning import (
 from saealib.surrogate.prediction import (
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,
+    _reading_channel,
     _stored_kind,
     _target_kind_of_prediction,
 )
@@ -316,7 +317,9 @@ class AcquisitionFunction(_Directed, Component):
         prediction = arguments["prediction"]
         if prediction is None:
             return _objective_columns(arguments["archive"])
-        channel = getattr(prediction, "channels", {}).get("objective")
+        channel = getattr(prediction, "channels", {}).get(
+            getattr(prediction, "_main", "objective")
+        )
         return None if channel is None else channel.value.shape[1]
 
     def prepare(
@@ -558,6 +561,7 @@ class PointwiseAcquisition(AcquisitionFunction):
         if prediction is None:
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
         rng = _operator_rng(self, rng)
+        prediction = _reading_channel(prediction, _channel_read(self))
         with _reading(self, prediction):
             reference = (
                 self.prepare(archive, rng=rng, progress=progress)

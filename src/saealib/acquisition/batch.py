@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 
 def _normal_draws(prediction, rng: np.random.Generator, n_draws: int) -> np.ndarray:
-    channel = prediction.channels["objective"]
+    channel = prediction.channels[getattr(prediction, "_main", "objective")]
     mean = channel.value
     if mean.shape[1] != 1:
         raise ValidationError("joint expected improvement requires one objective")

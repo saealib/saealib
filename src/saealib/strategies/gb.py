@@ -35,8 +35,9 @@ from saealib.strategies.ib import (
     _feature_encoder_diagnostics,
     _select_feature_encoder,
 )
+from saealib.surrogate._prediction_meaning import _channel_read
 from saealib.surrogate.manager import _predicted
-from saealib.surrogate.prediction import _objective_values_only
+from saealib.surrogate.prediction import _objective_values_only, _reading_channel
 from saealib.surrogate.training_set import _archive_like_candidates
 
 if TYPE_CHECKING:
@@ -275,9 +276,10 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     feature_encoder=feature_encoder,
                     progress=inner_progress,
                 )
-                with _reading(self.acquisition, inner_pred):
+                read = _reading_channel(inner_pred, _channel_read(self.acquisition))
+                with _reading(self.acquisition, read):
                     self.acquisition.evaluate(
-                        inner_x, inner_pred, known, progress=inner_progress
+                        inner_x, read, known, progress=inner_progress
                     )
                 inner_feedback = inner_builder.build(
                     inner_candidates,
@@ -324,9 +326,10 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 progress=final_progress,
             )
             if self._needs_scores():
-                with _reading(self.acquisition, prediction):
+                read = _reading_channel(prediction, _channel_read(self.acquisition))
+                with _reading(self.acquisition, read):
                     scored = self.acquisition.evaluate(
-                        final_x, prediction, known, progress=final_progress
+                        final_x, read, known, progress=final_progress
                     )
         plan = self.evaluation_planner.plan(candidates, scored)
         _require_plan(

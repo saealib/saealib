@@ -32,7 +32,25 @@ A class that defines `evaluate()` or `score()` declares two class attributes. Wi
 
 `create_runtime()` and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. `CompositeAcquisition` takes both values from its parts; a subclass with its own `evaluate()` declares them and is checked on its own channel as well as on its parts.
 
-The optional `channel` names the prediction channel that is read, `"objective"` by default. Set it in an acquisition function whose own `score()` or `evaluate()` reads another channel, as `WinRateAcquisition` does with `"win_rate"`; it is then refused when the surrogate manager is known not to provide that channel. A subclass that inherits a built-in scoring method reads the channel that method reads, whatever `channel` says. Each part of a `CompositeAcquisition` receives its channel under the name `"objective"` and therefore keeps the default.
+The optional `channel` names the prediction channel an acquisition function reads, `"objective"` by default, and is refused when the surrogate manager is known not to provide that channel. In a run and in `PointwiseAcquisition.evaluate()`, the acquisition function receives a shallow view of the prediction whose `value`, `std`, and `has_uncertainty` read that channel, while channel names and their contents are never renamed or changed. `CompositeAcquisition` still hands each part its channel under the name `"objective"`, so a part declaring another channel is refused, and `WinRateAcquisition` still reads `"win_rate"`. A direct call of `score()` or of an own `evaluate()` outside a run reads the prediction it is given, whose `value` reads `"objective"` unless it was selected with `select_channel()`.
+
+```python
+import numpy as np
+from saealib import MeanPrediction
+from saealib.surrogate import PredictionChannel, SurrogatePrediction
+
+class ValueMean(MeanPrediction):
+    channel = "value"
+
+prediction = SurrogatePrediction({
+    "objective": PredictionChannel(np.array([[10.0], [20.0]])),
+    "value": PredictionChannel(np.array([[2.0], [1.0]])),
+})
+scores = ValueMean().evaluate(
+    np.zeros((2, 1)), prediction, None, progress=None, rng=np.random.default_rng(0)
+).scores
+print(scores)  # [-2. -1.]
+```
 
 `direction_sensitive: bool` (default `True`) indicates whether the score follows the direction of the objectives.
 Acquisition functions with no notion of objective direction, such as feasibility probability, set `direction_sensitive = False`; the length of a `direction` passed to them is then not checked.

@@ -39,8 +39,9 @@ from saealib.strategies.direct import (
     _tell_algorithm,
     _with_candidate_cv,
 )
+from saealib.surrogate._prediction_meaning import _channel_read
 from saealib.surrogate.manager import _predicted
-from saealib.surrogate.prediction import _objective_values_only
+from saealib.surrogate.prediction import _objective_values_only, _reading_channel
 from saealib.surrogate.training_set import _archive_like_candidates
 
 if TYPE_CHECKING:
@@ -311,10 +312,11 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             feature_encoder=feature_encoder,
             progress=progress,
         )
-        with _reading(self.acquisition, prediction):
+        read = _reading_channel(prediction, _channel_read(self.acquisition))
+        with _reading(self.acquisition, read):
             acquisition_result = self.acquisition.evaluate(
                 candidates_x,
-                prediction,
+                read,
                 _archive_like_candidates(archive, self.problem.space, feature_encoder),
                 progress=progress,
             )

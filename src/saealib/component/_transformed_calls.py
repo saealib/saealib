@@ -161,9 +161,13 @@ def _change_f(values: Any, fitted: _Fitted) -> np.ndarray:
     return (np.asarray(values, dtype=float) - shift) / width
 
 
-def _change_prediction(prediction: Any, names: Any, fitted: _Fitted) -> Any:
-    """Return ``prediction`` with the channels ``names`` in problem units."""
+def _change_prediction(
+    prediction: Any, names: Any, fitted: _Fitted, *, back: bool
+) -> Any:
+    """Return ``prediction`` with the channels ``names`` rescaled."""
     shift, width = fitted.shift_and_width()
+    if not back:
+        shift, width = -shift / width, 1.0 / width
     changed = copy.copy(prediction)
     changed.channels = dict(prediction.channels)
     for name in names:
@@ -276,17 +280,77 @@ def _predict_surrogate(run: Any, component: Any, binding: Any, a: dict, outer: A
         a["test_x"] = fitted_x.forward(given)
     prediction = run(a)
     if fitted_f is not None:
-        prediction = _change_prediction(prediction, (_OBJECTIVE,), fitted_f)
+        prediction = _change_prediction(prediction, (_OBJECTIVE,), fitted_f, back=True)
     if fitted_x is not None and prediction.x is not None:
         prediction = copy.copy(prediction)
         prediction.x = np.atleast_2d(np.asarray(given, dtype=float))
     return prediction
 
 
+def _score(run: Any, component: Any, binding: Any, a: dict, outer: Any) -> Any:
+    """Run ``prepare`` or ``evaluate`` of an acquisition function."""
+    from saealib.population._replaced import _ReplacedColumns
+    from saealib.population.population import _in_bounds_rows
+
+    archive = a.get("archive")
+    if archive is None or not hasattr(archive, "get_array"):
+        return run(a)
+    encoded = getattr(archive, "_encoded", False) or not _has_bounds(binding.problem)
+    chosen = _chosen(component, binding, "x")
+    x = None
+    if chosen.steps and (chosen.explicit or not encoded):
+        x = np.asarray(archive.get_array("x"), dtype=float)
+    fitted_x = None
+    if x is not None:
+        fitted_x = _fit_x(
+            component,
+            binding,
+            lambda: x[_in_bounds_rows(archive)],
+            x.shape[1],
+            encoded=encoded,
+        )
+    fitted_f = None
+    if "f" in archive.schema:
+        fitted_f = _fit_f(component, binding, _finite_objectives(archive))
+    if fitted_x is None and fitted_f is None:
+        return run(a)
+    columns = {}
+    if fitted_x is not None:
+        columns["x"] = fitted_x.forward(archive.get_array("x"))
+        if a.get("candidates_x") is not None and len(a["candidates_x"]):
+            a["candidates_x"] = fitted_x.forward(a["candidates_x"])
+    if fitted_f is not None:
+        columns["f"] = _change_f(archive.get_array("f"), fitted_f)
+    a["archive"] = _ReplacedColumns(archive, columns)
+    prediction = a.get("prediction")
+    if prediction is not None:
+        if fitted_f is not None:
+            prediction = _change_prediction(
+                prediction, _objective_channels(prediction), fitted_f, back=False
+            )
+        if fitted_x is not None and prediction.x is not None:
+            prediction = copy.copy(prediction)
+            prediction.x = fitted_x.forward(prediction.x)
+        a["prediction"] = prediction
+    return run(a)
+
+
+def _objective_channels(prediction: Any) -> list[str]:
+    from saealib.surrogate.prediction import _OBJECTIVE_TARGET, _channel_kind
+
+    return [
+        name
+        for name, channel in prediction.channels.items()
+        if _channel_kind(channel) == _OBJECTIVE_TARGET
+    ]
+
+
 _ADAPTERS: Final = {
     ("surrogate", "fit"): _fit_surrogate,
     ("surrogate", "predict"): _predict_surrogate,
     ("comparison_surrogate", "predict_proba"): _predict_surrogate,
+    ("acquisition", "prepare"): _score,
+    ("acquisition", "evaluate"): _score,
 }
 
 
@@ -300,3 +364,19 @@ def _warn_unbound(component: Any, role: str, method: str) -> None:
             UserWarning,
             stacklevel=4,
         )
+
+
+def _search_coordinates(component: Any, features: np.ndarray, *, encoded: bool) -> Any:
+    """Return what maps rows to the coordinates neighbours are searched in."""
+    from saealib.component._bindings import _binding_of
+
+    binding = _binding_of(component)
+    if binding is None:
+        return None
+    return _fit_x(
+        component,
+        binding,
+        lambda: np.asarray(features, dtype=float),
+        features.shape[1],
+        encoded=encoded,
+    )

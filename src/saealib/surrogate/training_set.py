@@ -38,6 +38,7 @@ import numpy as np
 from scipy.spatial import cKDTree  # type: ignore  # cKDTree has no bundled type stubs
 
 from saealib.component._declared import Declared, _stating_class
+from saealib.component._transformed_calls import _search_coordinates
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -47,7 +48,7 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.exceptions import ValidationError
-from saealib.population._replaced import _ReplacedColumns
+from saealib.population._replaced import _nearest_rows, _ReplacedColumns
 from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import _in_bounds_rows, _rows_with_value
@@ -192,17 +193,29 @@ def _knn_data(
     candidate_x: np.ndarray | None,
     n_neighbors: int,
     *,
-    space: Any,
+    component: Any,
     feature_encoder: Any,
-    owner: str,
 ) -> TrainingData:
     """Return k nearest-neighbour rows in raw or encoded feature space."""
+    owner = type(component).__name__
+    space = component.problem.space
     if candidate_x is None:
         raise ValidationError(f"{owner} requires candidate_x.")
     if target == "g":
         _constraint_values(collection, owner)
     effective = _effective_feature_encoder(space, feature_encoder)
-    if _dense_feature_path(space, effective):
+    dense = _dense_feature_path(space, effective)
+    if len(collection):
+        features = _collection_features(collection, space, effective)
+        search = _search_coordinates(component, features, encoded=not dense)
+        if search is not None:
+            idx, _ = _nearest_rows(
+                search.forward(features), search.forward(candidate_x), n_neighbors
+            )
+            return TrainingData(
+                train_x=features[idx], train_y=collection.get_array(target)[idx]
+            )
+    if dense:
         idx = np.empty(0, dtype=np.intp)
         if len(collection):
             idx, _ = collection.get_knn(candidate_x, n_neighbors)
@@ -538,9 +551,8 @@ class KNNObjectiveSet(TrainingSet):
             "f",
             candidate_x,
             self.n_neighbors,
-            space=self.problem.space,
+            component=self,
             feature_encoder=feature_encoder,
-            owner="KNNObjectiveSet",
         )
 
 
@@ -571,9 +583,8 @@ class KNNConstraintObjectiveSet(TrainingSet):
             "g",
             candidate_x,
             self.n_neighbors,
-            space=self.problem.space,
+            component=self,
             feature_encoder=feature_encoder,
-            owner="KNNConstraintObjectiveSet",
         )
 
 

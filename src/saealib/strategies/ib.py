@@ -41,6 +41,7 @@ from saealib.strategies.direct import (
 )
 from saealib.surrogate.manager import _predicted
 from saealib.surrogate.prediction import _objective_values_only
+from saealib.surrogate.training_set import _archive_like_candidates
 
 if TYPE_CHECKING:
     from saealib.problem import Problem
@@ -312,7 +313,10 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         )
         with _reading(self.acquisition, prediction):
             acquisition_result = self.acquisition.evaluate(
-                candidates_x, prediction, archive, progress=progress
+                candidates_x,
+                prediction,
+                _archive_like_candidates(archive, self.problem.space, feature_encoder),
+                progress=progress,
             )
         plan = self._plan(candidates, acquisition_result, limit)
         _require_plan(plan, limit)

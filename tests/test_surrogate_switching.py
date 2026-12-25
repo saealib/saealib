@@ -305,3 +305,15 @@ def test_gen_ctrl_switcher_refuses_invalid_thresholds(options) -> None:
 
     with pytest.raises(ValidationError):
         GenCtrlSwitcher(**options)
+
+
+def test_gen_ctrl_switcher_update_rate_message_names_its_range() -> None:
+    from saealib.exceptions import ValidationError
+
+    for bad in (0.0, -0.1, 1.1, float("nan"), float("inf"), True):
+        with pytest.raises(ValidationError) as raised:
+            GenCtrlSwitcher(update_rate=bad)
+        message = str(raised.value)
+        assert "update_rate" in message
+        assert "(0, 1]" in message
+        assert repr(bad) in message

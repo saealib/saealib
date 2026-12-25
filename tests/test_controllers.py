@@ -344,3 +344,13 @@ def test_a_replacement_command_names_the_position_and_component() -> None:
 def test_smoothed_controller_refuses_invalid_thresholds(options) -> None:
     with pytest.raises(ValidationError):
         SmoothedController(**options)
+
+
+@pytest.mark.parametrize("bad", [0.0, -0.1, 1.1, float("nan"), float("inf"), True])
+def test_smoothed_controller_update_rate_message_names_its_range(bad) -> None:
+    with pytest.raises(ValidationError) as raised:
+        SmoothedController(update_rate=bad)
+    message = str(raised.value)
+    assert "update_rate" in message
+    assert "(0, 1]" in message
+    assert repr(bad) in message

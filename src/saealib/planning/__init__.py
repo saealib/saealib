@@ -91,19 +91,21 @@ class EvaluateAll(EvaluationPlanner):
         *,
         limit: int | None = None,
     ) -> EvaluationPlan:
-        """Return one request holding the best rows that fit the limit."""
+        """Return one request holding the selected rows in candidate order."""
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         if not len(ids):
             return EvaluationPlan()
         if limit is None:
-            bounded = len(ids)
-        else:
-            bounded = min(_validate_non_negative_int(limit, "limit"), len(ids))
+            return EvaluationPlan.of(ids)
+        bounded = _validate_non_negative_int(limit, "limit")
+        if bounded >= len(ids):
+            return EvaluationPlan.of(ids)
         if not bounded:
             return EvaluationPlan()
         if acquisition is not None and acquisition.scores is not None:
             scores = _scores(acquisition, len(ids), sanitize_nonfinite=True)
-            return EvaluationPlan.of(ids[select_top_k(scores, bounded)])
+            selected = np.sort(select_top_k(scores, bounded))
+            return EvaluationPlan.of(ids[selected])
         return EvaluationPlan.of(ids[:bounded])
 
 

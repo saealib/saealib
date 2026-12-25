@@ -117,7 +117,7 @@ print(len(history) > 0)
 
 ## ハイパーボリュームの追跡
 
-`logging_generation_hv(reference_point)`は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラーを返します。
+`logging_generation_hv(reference_point)`は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラーを返します。参照点の形状は`(n_obj,)`である必要があり、別の形状は両方の形状を示す`ValidationError`になります。
 
 ```python
 import numpy as np

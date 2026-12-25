@@ -92,7 +92,7 @@ result = minimize(
 
 ## 多目的問題のハイパーボリュームを記録する
 
-多目的問題では、`logging_generation_hv(reference_point)`が返すハンドラーを登録すると、世代ごとのハイパーボリュームを記録します。フロントと参照点は問題の方向に合わせて変換されるため、`reference_point`は目的空間でフロントより悪い側の値として渡します。範囲内の行が無い場合は何も記録しません。
+多目的問題では、`logging_generation_hv(reference_point)`が返すハンドラーを登録すると、世代ごとのハイパーボリュームを記録します。フロントと参照点は問題の方向に合わせて変換されるため、`reference_point`は目的空間でフロントより悪い側の値として渡します。形状は`(n_obj,)`でなければならず、別の形状は両方の形状を示す`ValidationError`になります。範囲内の行が無い場合は何も記録しません。
 
 ```python
 import numpy as np

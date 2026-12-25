@@ -19,6 +19,8 @@ import warnings
 
 import numpy as np
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from saealib.comparators import Dominator, EpsilonDominator, ParetoDominator
 from saealib.exceptions import ValidationError
@@ -1730,3 +1732,103 @@ def test_pareto_archive_duplicate_check_runs_after_dominance() -> None:
     assert archive.get_array("cv").tolist() == [0.0]
     assert archive.add(x=x, f=f, cv=0.0) == -1
     assert len(archive) == 1
+
+
+def test_pareto_archive_extend_keeps_rows_that_differ_only_in_cv() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    archive = ParetoArchive(attrs, direction=np.array([-1.0]))
+    assert archive.add(x=np.array([1.0]), f=np.array([1.0]), cv=1.0) == 0
+    archive.extend(
+        {
+            "x": np.array([[1.0]]),
+            "f": np.array([[1.0]]),
+            "cv": np.array([0.0]),
+        }
+    )
+    assert len(archive) == 2
+    np.testing.assert_array_equal(archive.get_array("cv"), [1.0, 0.0])
+    np.testing.assert_array_equal(archive.get_array("x"), [[1.0], [1.0]])
+    same = ParetoArchive(attrs, direction=np.array([-1.0]))
+    same.add(x=np.array([1.0]), f=np.array([1.0]), cv=1.0)
+    same.extend({"x": [[1.0]], "f": [[1.0]], "cv": [1.0]})
+    assert len(same) == 1
+
+
+def test_pareto_archive_add_keeps_rows_that_differ_only_in_cv() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    archive = ParetoArchive(attrs, direction=np.array([-1.0]))
+    assert archive.add(x=np.array([1.0]), f=np.array([1.0]), cv=-1.0) == 0
+    assert archive.add(x=np.array([1.0]), f=np.array([1.0]), cv=0.0) == 1
+    assert archive.add(x=np.array([1.0]), f=np.array([1.0]), cv=0.0) == -1
+    assert len(archive) == 2
+    np.testing.assert_array_equal(archive.get_array("cv"), [-1.0, 0.0])
+
+
+def test_pareto_archive_treats_signed_zeros_as_equal_in_add_and_extend() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("f", np.float64, (1,)),
+    ]
+    added = ParetoArchive(attrs, direction=np.array([-1.0]))
+    assert added.add(x=np.array([0.0]), f=np.array([0.0])) == 0
+    assert added.add(x=np.array([-0.0]), f=np.array([-0.0])) == -1
+    assert len(added) == 1
+    extended = ParetoArchive(attrs, direction=np.array([-1.0]))
+    assert extended.add(x=np.array([0.0]), f=np.array([0.0])) == 0
+    extended.extend({"x": np.array([[-0.0]]), "f": np.array([[-0.0]])})
+    assert len(extended) == 1
+    np.testing.assert_array_equal(added.get_array("x"), extended.get_array("x"))
+    np.testing.assert_array_equal(added.get_array("f"), extended.get_array("f"))
+    large = ParetoArchive(attrs, direction=np.array([-1.0]))
+    assert large.add(x=np.array([0.0]), f=np.array([0.0])) == 0
+    rows = np.array([[1.0], [2.0], [3.0], [4.0], [5.0], [6.0], [7.0], [8.0], [-0.0]])
+    large.extend({"x": rows, "f": rows})
+    assert len(large) == 9
+
+
+_ROW_X = (0.0, -0.0, 0.1, 0.5, 1.0)
+_ROW_F = (-0.0, 0.0, 0.25, 0.5, 0.75, 1.0)
+_ROW_CV = (-2.0, -1.0, -0.0, 0.0)
+
+
+@given(
+    rows=st.lists(
+        st.tuples(
+            st.sampled_from(_ROW_X),
+            st.sampled_from(_ROW_F),
+            st.sampled_from(_ROW_CV),
+        ),
+        min_size=1,
+        max_size=12,
+    )
+)
+def test_pareto_archive_add_and_extend_agree_on_non_dominated_rows(
+    rows: list[tuple[float, float, float]],
+) -> None:
+    attrs = [
+        PopulationAttribute("x", np.float32, (1,)),
+        PopulationAttribute("f", np.float64, (2,)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    added = ParetoArchive(attrs, direction=np.array([-1.0, -1.0]))
+    for x, f, cv in rows:
+        added.add(x=np.array([x]), f=np.array([f, 1.0 - f]), cv=cv)
+    extended = ParetoArchive(attrs, direction=np.array([-1.0, -1.0]))
+    extended.extend(
+        {
+            "x": np.array([[x] for x, _, _ in rows], dtype=np.float64),
+            "f": np.array([[f, 1.0 - f] for _, f, _ in rows], dtype=np.float64),
+            "cv": np.array([cv for _, _, cv in rows], dtype=np.float64),
+        }
+    )
+    assert len(added) == len(extended)
+    for name in ("x", "f", "cv"):
+        np.testing.assert_array_equal(added.get_array(name), extended.get_array(name))

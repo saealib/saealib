@@ -188,6 +188,26 @@ class _RecordingSerial(SerialEvaluator):
         return super().evaluate_batch(x, problem)
 
 
+def test_evaluate_all_keeps_candidate_order_when_rows_fit_or_are_selected() -> None:
+    candidates = Population(
+        [
+            PopulationAttribute("x", np.float64, (1,)),
+            PopulationAttribute("id", np.int64, (), -1),
+        ],
+        init_capacity=4,
+    )
+    candidates._extend_internal(
+        {"x": np.zeros((4, 1)), "id": np.arange(4, dtype=np.int64)},
+        preserve_ids=True,
+    )
+    scores = AcquisitionResult(scores=np.array([0.5, 2.0, 3.0, 1.0]))
+    for limit in (None, 4, 5):
+        plan = EvaluateAll().plan(candidates, scores, limit=limit)
+        assert plan.requests[0].candidate_ids.tolist() == [0, 1, 2, 3]
+    cut = EvaluateAll().plan(candidates, scores, limit=2)
+    assert cut.requests[0].candidate_ids.tolist() == [1, 2]
+
+
 def test_evaluate_all_uses_scores_when_given_and_candidate_order_otherwise() -> None:
     candidates = Population(
         [
@@ -210,7 +230,7 @@ def test_evaluate_all_uses_scores_when_given_and_candidate_order_otherwise() -> 
     )
     assert EvaluateAll().plan(candidates, empty, limit=2).requests[
         0
-    ].candidate_ids.tolist() == [3, 2]
+    ].candidate_ids.tolist() == [2, 3]
 
 
 @pytest.mark.parametrize(

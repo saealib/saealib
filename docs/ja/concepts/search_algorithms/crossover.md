@@ -27,7 +27,7 @@ page_type: concept
 | `CrossoverIntegerSBX` | `prob, eta, *, prob_var=0.5` | `CrossoverSBX`{cite}`deb1995sbx`と同じ計算をしたのち整数に丸める。整数変数向け |
 | `CrossoverCategorical` | `prob` | 各次元を50/50でどちらかの親の値をそのままコピーする。カテゴリ変数向け |
 
-`prob`は`[0, 1]`のスカラー確率です。`prob_var`と`swap_rate`はスカラー、0次元配列、または各要素が`[0, 1]`の変数ごとの1次元配列を受け付け、無効な値は`ValidationError`になります。利用者の`Crossover`サブクラスは独自の`prob`の扱いを保てます。
+`prob`は`[0, 1]`のスカラー確率で、`Fraction`を含む任意の実数スカラーを受け付けます。`prob_var`と`swap_rate`はスカラー、0次元配列、または各要素が`[0, 1]`の変数ごとの1次元配列を受け付け、無効な値は`ValidationError`になります。利用者の`Crossover`サブクラスは独自の`prob`の扱いを保てます。
 
 連続変数だけの問題であれば、この中から1つを選んで`GA(crossover=..., ...)`に渡せばよいです。 `CrossoverBLXAlpha`/`CrossoverUniform`は無制約な問題で素直に使え、境界を活かした交叉が必要なら`CrossoverSBX`を選ぶ、という判断が基本になります。
 

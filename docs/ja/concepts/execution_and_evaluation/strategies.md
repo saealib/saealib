@@ -52,7 +52,7 @@ Optimizerコンストラクタは`algorithm`、`surrogate`、`acquisition`引数
 `GenerationBasedStrategy`は個体単位ではなく世代単位でサロゲートと真の評価を切り替えます。
 Plannerがスコアを必要とする場合（`RatioEvaluation`、`TopKEvaluation`）や、FeedbackBuilderが予測を必要とする場合（`PredictedFeedback`）、`GenerationBasedStrategy`は最後の世代の候補も予測します。スコアを付けるのは、Plannerが必要とする場合だけです。`gen_ctrl > 0`では、サロゲートがラベル、順位、制約値ではなく目的値を予測する必要があります（[TrainingSet](../surrogate_modeling/training_set.md)を参照）。`gen_ctrl=0`では先にサロゲートを学習します。スコアを必要とするPlannerには、サロゲートマネージャーと獲得関数が必要です。
 `PSO`を使う`DirectStrategy`と`GenerationBasedStrategy`は、`Problem.hard_max_fe`の残りが粒子数以上のときだけ次の世代を始めます。Plannerが一部の粒子だけを評価する場合も同じです。そのため、`GenerationBasedStrategy`と`TopKEvaluation`や`RatioEvaluation`の組み合わせでは、最大で粒子数より1少ない評価回数が使われずに残ります。
-それ以外のアルゴリズムでは、明示的に渡した場合も含め、組み込みの`RatioEvaluation`、`TopKEvaluation`、`EvaluateAll`が`Problem.hard_max_fe`の残り予算に収まる最良の行を選び、予算を使い切ると実行は`hard_max_fe`で終了します。独自のPlannerや、`plan()`を上書きしたサブクラスが予算を超える計画を返す場合は拒否されます。
+それ以外のアルゴリズムでは、明示的に渡した場合も含め、組み込みの`RatioEvaluation`、`TopKEvaluation`、`EvaluateAll`が`Problem.hard_max_fe`の残り予算に収まる行だけを選び、予算を使い切ると実行は`hard_max_fe`で終了します。`EvaluateAll`は全候補が収まる場合は候補順を保ち、予算で絞る場合も選んだ最良の行を候補順に並べます。`RatioEvaluation`と`TopKEvaluation`は選んだ行をスコア順に並べます。独自のPlannerや、`plan()`を上書きしたサブクラスが予算を超える計画を返す場合は拒否されます。
 `DirectStrategy`はサロゲートを一切使わない比較対象です。
 定常状態の非同期実行では、`SteadyStateStrategy`と`AsyncEvaluator`を組み合わせ、`Optimizer.create_runtime(evaluator=...)`に渡します。
 

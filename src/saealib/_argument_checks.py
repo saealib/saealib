@@ -89,6 +89,8 @@ def _variable_probability(name: str, value: Any) -> float | np.ndarray:
     """Return a scalar or per-variable probability in ``[0, 1]``."""
     if _is_bool(value):
         raise ValidationError(f"{name} must be a probability in [0, 1], got {value!r}")
+    if isinstance(value, numbers.Real):
+        return _probability(name, value)
     try:
         array = np.asarray(value)
     except (TypeError, ValueError):
@@ -122,8 +124,10 @@ def _variable_probability(name: str, value: Any) -> float | np.ndarray:
 
 def _positive_probability(name: str, value: Any) -> float:
     """Return a finite probability in ``(0, 1]``."""
-    number = _probability(name, value)
-    if number <= 0.0:
+    if _is_bool(value) or not isinstance(value, numbers.Real):
+        raise ValidationError(f"{name} must be in (0, 1], got {value!r}")
+    number = float(value)
+    if not math.isfinite(number) or not 0.0 < number <= 1.0:
         raise ValidationError(f"{name} must be in (0, 1], got {value!r}")
     return number
 

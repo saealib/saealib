@@ -2572,3 +2572,22 @@ def test_integral_float_count_arguments_store_ints() -> None:
     assert type(NoveltyAcquisition(k=2.0).k) is int
     assert BatchExpectedImprovement(n_draws=8.0).n_draws == 8
     assert type(BatchExpectedImprovement(n_draws=8.0).n_draws) is int
+
+
+@pytest.mark.parametrize("value", [0, 0.25, 1], ids=["zero", "quarter", "one"])
+def test_bundled_probabilities_accept_fraction_scalars(value: int | float) -> None:
+    from fractions import Fraction
+
+    fraction = Fraction(value).limit_denominator(4)
+    operators = [
+        (CrossoverSBX(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
+        (CrossoverUniform(prob=0.5, swap_rate=fraction), "swap_rate"),
+        (CrossoverIntegerSBX(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
+        (MutationUniform(prob_var=fraction), "prob_var"),
+        (MutationPolynomial(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
+        (MutationGaussian(prob=0.5, sigma=1.0, prob_var=fraction), "prob_var"),
+        (MutationIntegerUniform(prob_var=fraction), "prob_var"),
+        (MutationCategorical(prob_var=fraction), "prob_var"),
+    ]
+    for operator, name in operators:
+        assert float(getattr(operator, name)) == pytest.approx(float(fraction))

@@ -10,6 +10,7 @@ import numpy as np
 from saealib.callback.events import GenerationStartEvent, _EventContext
 from saealib.exceptions import ValidationError
 from saealib.indicators import hypervolume
+from saealib.population import population as _population
 from saealib.result import (
     _default_front_indices,
     _selection_indices,
@@ -18,14 +19,12 @@ from saealib.result import (
 logger = logging.getLogger(__name__)
 
 
-def _best_front_rows(archive: Any, problem: Any, direction: Any) -> np.ndarray:
+def _best_front_rows(archive: Any, problem: Any) -> np.ndarray:
     """Return the objective rows of the default best front."""
-    del direction
     f = np.asarray(archive.get_array("f"), dtype=float)
-    try:
-        indices = _default_front_indices(archive, problem)
-    except ValidationError:
+    if not _population._in_bounds_rows(archive).any():
         return f[:0]
+    indices = _default_front_indices(archive, problem)
     return f[indices]
 
 
@@ -53,7 +52,7 @@ def logging_generation(event: GenerationStartEvent) -> None:
         return
 
     archive = ctx.archive
-    if len(archive) == 0:
+    if len(archive) == 0 or not _population._in_bounds_rows(archive).any():
         if ctx.n_obj == 1:
             logger.info(
                 "Generation %d started. fe: %d. Best f: n/a",
@@ -69,13 +68,9 @@ def logging_generation(event: GenerationStartEvent) -> None:
         return
     if ctx.n_obj == 1:
         f = np.asarray(archive.get_array("f"), dtype=float)
-        try:
-            pool = _selection_indices(archive, ctx.problem)
-        except ValidationError:
-            best_f: Any = "n/a"
-        else:
-            scores = f[pool] @ np.asarray(ctx.problem.direction, dtype=float)
-            best_f = f[pool[int(np.argmax(scores))]]
+        pool = _selection_indices(archive, ctx.problem)
+        scores = f[pool] @ np.asarray(ctx.problem.direction, dtype=float)
+        best_f = f[pool[int(np.argmax(scores))]]
         logger.info(
             "Generation %d started. fe: %d. Best f: %s",
             ctx.gen,
@@ -83,7 +78,7 @@ def logging_generation(event: GenerationStartEvent) -> None:
             best_f,
         )
     else:
-        f_front1 = _best_front_rows(archive, ctx.problem, ctx.problem.direction)
+        f_front1 = _best_front_rows(archive, ctx.problem)
         front1_size = len(f_front1)
         if front1_size > 0:
             f_min = np.min(f_front1, axis=0)
@@ -132,13 +127,17 @@ def logging_generation_hv(reference_point: np.ndarray):
     ref = np.asarray(reference_point, dtype=float)
 
     def _callback(event: GenerationStartEvent) -> None:
+        ctx: _EventContext = event.ctx
+        if ref.shape != (ctx.n_obj,):
+            raise ValidationError(
+                f"reference_point has shape {ref.shape}, but the problem has "
+                f"{ctx.n_obj} objectives; expected shape ({ctx.n_obj},)"
+            )
         if not logger.isEnabledFor(logging.INFO):
             return
-
-        ctx: _EventContext = event.ctx
         if len(ctx.archive) == 0:
             return
-        f_front1 = _best_front_rows(ctx.archive, ctx.problem, ctx.problem.direction)
+        f_front1 = _best_front_rows(ctx.archive, ctx.problem)
         if not len(f_front1):
             return
         sign = -np.asarray(ctx.problem.direction, dtype=float)

@@ -116,6 +116,16 @@ _SCORING: ContextVar[tuple[Any, tuple[_Reader, ...]] | None] = ContextVar(
     "saealib_acquisition_scoring", default=None
 )
 
+# The acquisitions whose outermost evaluate()/score() call is running.
+_ACTIVE: ContextVar[tuple[Any, ...]] = ContextVar(
+    "saealib_acquisition_active", default=()
+)
+
+
+def _is_active(acquisition: Any) -> bool:
+    """Return whether ``acquisition`` is already inside its outermost call."""
+    return any(active is acquisition for active in _ACTIVE.get())
+
 
 def _refuse_kind(text: str, kind: str, reads: tuple[str, ...], hint: str = "") -> None:
     raise ConfigurationError(
@@ -227,7 +237,10 @@ def _prediction_view(
     if prediction is None:
         return None
     _require_readable(acquisition, prediction)
-    return prediction._with_read_channel(_channel_read(acquisition))
+    with_channel = getattr(prediction, "_with_read_channel", None)
+    if callable(with_channel):
+        return with_channel(_channel_read(acquisition))
+    return prediction
 
 
 @contextmanager
@@ -239,19 +252,20 @@ def _reading(
     A score is better when larger, so the direction of the acquisition and of
     the acquisitions inside it is +1 per output while it evaluates one.  The
     yielded shallow view resolves the prediction's value properties through
-    the channel the acquisition declares in ``channel``.
+    the channel the acquisition declares in ``channel``.  Only the outermost
+    ``evaluate()`` or ``score()`` call of one acquisition instance decides
+    that direction and channel; calls nested inside it keep its decision.
     """
-    view = _prediction_view(acquisition, prediction)
-    active = _SCORING.get()
-    if (
-        active is not None
-        and active[0] is view
-        and any(reader is acquisition for reader, _, _ in active[1])
-    ):
-        yield view
+    if _is_active(acquisition):
+        yield prediction
         return
-    with _scoring(view, _readers_of(acquisition, view)):
-        yield view
+    view = _prediction_view(acquisition, prediction)
+    token = _ACTIVE.set((*_ACTIVE.get(), acquisition))
+    try:
+        with _scoring(view, _readers_of(acquisition, view)):
+            yield view
+    finally:
+        _ACTIVE.reset(token)
 
 
 def _objective_columns(archive: Any) -> int | None:
@@ -489,6 +503,8 @@ class PointwiseAcquisition(AcquisitionFunction):
 
         @functools.wraps(raw)
         def score(self: Any, *args: Any, **options: Any) -> Any:
+            if _is_active(self):
+                return raw(self, *args, **options)
             if args:
                 with _reading(self, args[0]) as prediction:
                     return raw(self, prediction, *args[1:], **options)

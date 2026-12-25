@@ -16,6 +16,7 @@ Tests cover:
 import math
 import pickle
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 import numpy as np
 import pytest
@@ -1694,6 +1695,179 @@ def test_a_missing_declared_channel_raises_from_score_and_evaluate() -> None:
             progress=_progress(0),
         )
     assert direct.value.code == evaluated.value.code == "missing_acquisition_channel"
+
+
+@pytest.mark.parametrize(
+    ("base", "kwargs"),
+    ((MeanPrediction, {}), (LowerConfidenceBound, {"kappa": 0.0})),
+    ids=("mean", "lcb"),
+)
+@pytest.mark.parametrize("call", ("evaluate", "score"))
+def test_a_nested_score_of_the_same_acquisition_keeps_its_decision(
+    base: Any, kwargs: dict[str, Any], call: str
+) -> None:
+    class Clipping(base):  # type: ignore[valid-type, misc]
+        reads = ("objective", "score")
+        requires_uncertainty = True
+
+        def score(self, prediction, reference=None, rng=None):
+            clipped = SurrogatePrediction.objective(
+                np.clip(prediction.value, 0.0, 3.0),
+                std=None if prediction.std is None else np.zeros_like(prediction.std),
+            )
+            return super().score(clipped, reference, rng)
+
+    acquisition = Clipping(**kwargs)
+    prediction = SurrogatePrediction(
+        {
+            "objective": PredictionChannel(
+                np.array([[1.0], [2.0], [3.0], [4.0]]),
+                std=np.zeros((4, 1)),
+                kind="score",
+            )
+        }
+    )
+    problem = _problem_with_constraints([])
+    with _standalone(acquisition, problem, seed=0):
+        if call == "evaluate":
+            scores = acquisition.evaluate(
+                np.zeros((4, 1)),
+                prediction,
+                None,
+                rng=np.random.default_rng(0),
+                prepared=None,
+                progress=_progress(0),
+            ).scores
+        else:
+            scores = acquisition.score(prediction, None)
+    np.testing.assert_array_equal(scores, [1.0, 2.0, 3.0, 3.0])
+
+
+@pytest.mark.parametrize("call", ("evaluate", "score"))
+def test_a_nested_score_keeps_the_outer_channel(call: str) -> None:
+    class SelectedValue(MeanPrediction):
+        channel = "value"
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
+        def score(self, prediction, reference=None, rng=None):
+            return super().score(prediction.select_channel("value"), reference, rng)
+
+    acquisition = SelectedValue()
+    prediction = SurrogatePrediction(
+        {
+            "objective": PredictionChannel(
+                np.array([[10.0], [20.0], [30.0], [40.0]]), kind="score"
+            ),
+            "value": PredictionChannel(
+                np.array([[1.0], [2.0], [3.0], [4.0]]), kind="score"
+            ),
+        }
+    )
+    problem = _problem_with_constraints([])
+    with _standalone(acquisition, problem, seed=0):
+        if call == "evaluate":
+            scores = acquisition.evaluate(
+                np.zeros((4, 1)),
+                prediction,
+                None,
+                rng=np.random.default_rng(0),
+                prepared=None,
+                progress=_progress(0),
+            ).scores
+        else:
+            scores = acquisition.score(prediction, None)
+    np.testing.assert_array_equal(scores, [1.0, 2.0, 3.0, 4.0])
+
+
+def test_a_nested_score_keeps_the_outer_direction_for_objective_kind() -> None:
+    class Relabel(MeanPrediction):
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
+        def score(self, prediction, reference=None, rng=None):
+            relabeled = SurrogatePrediction(
+                {"objective": PredictionChannel(prediction.value, kind="score")}
+            )
+            return super().score(relabeled, reference, rng)
+
+    acquisition = Relabel()
+    prediction = SurrogatePrediction.objective(np.array([[1.0], [2.0], [3.0], [4.0]]))
+    problem = _problem_with_constraints([])
+    with _standalone(acquisition, problem, seed=0):
+        scores = acquisition.evaluate(
+            np.zeros((4, 1)),
+            prediction,
+            None,
+            rng=np.random.default_rng(0),
+            prepared=None,
+            progress=_progress(0),
+        ).scores
+    np.testing.assert_array_equal(scores, [-1.0, -2.0, -3.0, -4.0])
+
+
+def test_another_acquisition_inside_a_score_decides_for_itself() -> None:
+    class ValueMean(MeanPrediction):
+        channel = "value"
+
+    inner = ValueMean()
+    seen: list[np.ndarray] = []
+
+    class Outer(MeanPrediction):
+        reads = ("objective", "score")
+        requires_uncertainty = False
+
+        def score(self, prediction, reference=None, rng=None):
+            seen.append(inner.score(prediction, reference, rng))
+            return super().score(prediction, reference, rng)
+
+    prediction = SurrogatePrediction(
+        {
+            "objective": PredictionChannel(
+                np.array([[1.0], [2.0], [3.0], [4.0]]), kind="score"
+            ),
+            "value": PredictionChannel(
+                np.array([[10.0], [20.0], [30.0], [40.0]]), kind="objective"
+            ),
+        }
+    )
+    acquisition = Outer()
+    problem = _problem_with_constraints([])
+    with _standalone(acquisition, problem, seed=0):
+        scores = acquisition.evaluate(
+            np.zeros((4, 1)),
+            prediction,
+            None,
+            rng=np.random.default_rng(0),
+            prepared=None,
+            progress=_progress(0),
+        ).scores
+    np.testing.assert_array_equal(scores, [1.0, 2.0, 3.0, 4.0])
+    assert len(seen) == 1
+    np.testing.assert_array_equal(seen[0], [-10.0, -20.0, -30.0, -40.0])
+
+
+def test_a_prediction_that_is_not_a_surrogate_prediction_is_accepted() -> None:
+    class DuckPrediction:
+        def __init__(self, value: np.ndarray) -> None:
+            self.channels = {"objective": PredictionChannel(value)}
+            self.value = value
+            self.std = None
+
+    prediction = DuckPrediction(np.array([[1.0], [2.0]]))
+    acquisition = MeanPrediction()
+    problem = _problem_with_constraints([])
+    with _standalone(acquisition, problem, seed=0):
+        scores = acquisition.evaluate(
+            np.zeros((2, 1)),
+            prediction,  # type: ignore[arg-type]
+            None,
+            rng=np.random.default_rng(0),
+            prepared=None,
+            progress=_progress(0),
+        ).scores
+    np.testing.assert_array_equal(scores, [-1.0, -2.0])
+    np.testing.assert_array_equal(acquisition.score(prediction, None), [-1.0, -2.0])
 
 
 def test_a_composite_part_declaring_another_channel_is_refused() -> None:

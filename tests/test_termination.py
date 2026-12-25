@@ -612,10 +612,10 @@ def test_a_stop_iteration_from_a_predicate_propagates() -> None:
 
 
 def test_a_pickled_composition_keeps_its_decision() -> None:
-    condition = stalled(0)
+    condition = stalled(1)
     assert condition(_make_obj_ctx([1.0], gen=0)) is False
     restored = pickle.loads(pickle.dumps(condition | max_fe(100)))
-    assert restored(_make_obj_ctx([1.0], gen=0)) is True
+    assert restored(_make_obj_ctx([1.0], gen=1)) is True
 
 
 # ===========================================================================
@@ -910,7 +910,7 @@ class TestRegistryIntegration:
             )
 
     def test_a_combination_with_a_shared_operand_has_no_spec(self) -> None:
-        condition = stalled(0)
+        condition = stalled(1)
         with pytest.raises(ValidationError, match="shares an object"):
             to_spec(condition | condition)
 
@@ -963,3 +963,74 @@ class TestRegistryIntegration:
         assert rebuilt.is_terminated(_make_ctx(fe=100, gen=50)) is True
         restored = pickle.loads(pickle.dumps(termination))
         assert restored.is_terminated(_make_ctx(fe=100, gen=50)) is True
+
+
+@pytest.mark.parametrize("factory", [max_fe, max_gen, max_steps])
+@pytest.mark.parametrize("bad", [-1, 1.5, float("nan"), float("inf"), True, "1"])
+def test_count_terminations_refuse_invalid_values(factory, bad) -> None:
+    with pytest.raises(ValidationError) as raised:
+        factory(bad)
+    message = str(raised.value)
+    assert factory.__name__ in message
+    assert repr(bad) in message
+    assert ">= 0" in message
+
+
+@pytest.mark.parametrize("factory", [max_fe, max_gen, max_steps])
+def test_count_terminations_accept_integral_floats_and_update_checked(factory) -> None:
+    condition = factory(3.0)
+    assert condition.value == 3
+    with pytest.raises(ValidationError, match=">= 0"):
+        condition.set_params(value=-1)
+    assert condition.value == 3
+
+
+@pytest.mark.parametrize("window", [0, -1, 1.5, float("nan"), float("inf"), True])
+def test_stalled_refuses_invalid_window(window) -> None:
+    with pytest.raises(ValidationError) as raised:
+        stalled(window)
+    assert "window" in str(raised.value) and ">= 1" in str(raised.value)
+
+
+@pytest.mark.parametrize("tol", [float("nan"), float("inf"), -1.0, True])
+def test_stalled_refuses_invalid_tolerance(tol) -> None:
+    with pytest.raises(ValidationError) as raised:
+        stalled(2, tol)
+    assert "tol" in str(raised.value)
+
+
+def test_stalled_runtime_update_is_checked() -> None:
+    condition = cast(_Stalled, stalled(2, 0.5))
+    with pytest.raises(ValidationError, match="window"):
+        condition.set_params(window=0)
+    with pytest.raises(ValidationError, match="tol"):
+        condition.set_params(tol=-1.0)
+    assert (condition.window, condition.tol) == (2, 0.5)
+    condition.set_params(window=3, tol=0.0)
+    assert (condition.window, condition.tol) == (3, 0.0)
+
+
+@pytest.mark.parametrize("value", [float("nan"), True])
+def test_f_target_refuses_nan_and_non_numbers(value) -> None:
+    with pytest.raises(ValidationError, match="f_target"):
+        f_target(value)
+    condition = f_target(1.0)
+    with pytest.raises(ValidationError, match="f_target"):
+        condition.set_params(value=value)
+    assert getattr(condition, "value") == 1.0
+
+
+def test_stalled_accepts_an_integral_float_and_stores_an_int() -> None:
+    condition = cast(_Stalled, stalled(10.0))
+    assert condition.window == 10
+    assert type(condition.window) is int
+
+
+def test_stalled_parameter_change_validates_all_before_assigning() -> None:
+    condition = cast(_Stalled, stalled(2, 0.5))
+    with pytest.raises(ValidationError, match="tol"):
+        condition.set_params(window=3, tol=-1.0)
+    assert (condition.window, condition.tol) == (2, 0.5)
+    with pytest.raises(ValidationError, match="window"):
+        condition.set_params(window=0, tol=0.0)
+    assert (condition.window, condition.tol) == (2, 0.5)

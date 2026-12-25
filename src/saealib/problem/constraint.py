@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -21,6 +21,13 @@ if TYPE_CHECKING:
     pass
 
 
+def _copy_bound(value: float) -> float:
+    """Return a private copy of an array bound, otherwise the bound itself."""
+    if isinstance(value, np.ndarray):
+        return cast(float, np.array(value, copy=True))
+    return value
+
+
 class InequalityConstraint:
     """
     A single inequality constraint: g(x) <= threshold.
@@ -35,7 +42,7 @@ class InequalityConstraint:
 
     def __init__(self, func: Callable[..., Any], threshold: float = 0.0):
         self.func = func
-        self.threshold = threshold
+        self.threshold: float = _copy_bound(threshold)
 
     def evaluate(self, x: np.ndarray) -> float:
         """Return the raw constraint value g(x)."""
@@ -132,7 +139,7 @@ class EqualityConstraint(InequalityConstraint):
 
     def __init__(self, func: Callable[..., Any], tolerance: float = 1e-4):
         super().__init__(func, threshold=0.0)
-        self.tolerance = tolerance
+        self.tolerance: float = _copy_bound(tolerance)
 
     def violation_from_value(self, g: float) -> float:
         """Return equality violation: max(0, abs(h(x)) - tolerance)."""

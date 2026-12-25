@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import numpy.typing as npt
 
+from saealib._argument_checks import _positive_int
 from saealib.acquisition.base import (
     PointwiseAcquisition,
     _require_comparable,
@@ -67,7 +68,7 @@ class EHVIAcquisition(PointwiseAcquisition):
         reference_point: npt.ArrayLike | None = None,
         rng: np.random.Generator | None = None,
     ) -> None:
-        self.n_samples = n_samples
+        self.n_samples = _positive_int("n_samples", n_samples)
         self.reference_point = (
             np.asarray(reference_point, dtype=float)
             if reference_point is not None

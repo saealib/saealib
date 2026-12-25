@@ -7,7 +7,9 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._argument_checks import _non_negative_int
 from saealib.component.base import Component
+from saealib.component.parameters import updates
 from saealib.component.roles import (
     ParameterKind,
     ParameterSpec,
@@ -230,8 +232,12 @@ class GradientRepair(Repair):
     """
 
     def __init__(self, max_iter: int = 1, epsilon: float = 1e-6):
-        self.max_iter = max_iter
+        self.max_iter = _non_negative_int("max_iter", max_iter)
         self.epsilon = epsilon
+
+    @updates("max_iter")
+    def _change_max_iter(self, max_iter: int) -> None:
+        self.max_iter = _non_negative_int("max_iter", max_iter)
 
     def repair(
         self,

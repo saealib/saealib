@@ -355,3 +355,29 @@ def test_gradient_repair_ignores_satisfied_inequalities() -> None:
         ub=np.full(2, 2.0),
     )
     np.testing.assert_allclose(result, [0.5, 0.0], atol=1e-6)
+
+
+@pytest.mark.parametrize("bad", [-1, 1.5, True, float("nan"), "2"])
+def test_gradient_repair_refuses_invalid_max_iter(bad) -> None:
+    with pytest.raises(ValidationError) as raised:
+        GradientRepair(max_iter=bad)
+    message = str(raised.value)
+    assert "max_iter" in message
+    assert repr(bad) in message
+
+
+def test_gradient_repair_max_iter_is_checked_when_set() -> None:
+    repair = GradientRepair(max_iter=2.0)
+    assert type(repair.max_iter) is int
+    assert repair.max_iter == 2
+    assert GradientRepair(max_iter=0).max_iter == 0
+    repair.set_params(max_iter=3.0)
+    assert type(repair.max_iter) is int
+    assert repair.max_iter == 3
+    for bad in (-1, 1.5, True, float("nan"), "2"):
+        with pytest.raises(ValidationError) as raised:
+            repair.set_params(max_iter=bad)
+        message = str(raised.value)
+        assert "max_iter" in message
+        assert repr(bad) in message
+        assert repair.max_iter == 3

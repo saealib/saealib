@@ -6,9 +6,10 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from saealib._argument_checks import _probability
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng
-from saealib.crossover.crossover import Crossover
+from saealib.crossover.crossover import _CheckedProbabilityCrossover
 
 
 class _PymooVariableLike(Protocol):
@@ -44,7 +45,7 @@ class _PymooCrossoverLike(Protocol):
         ...
 
 
-class PymooCrossover(Crossover):
+class PymooCrossover(_CheckedProbabilityCrossover):
     """
     Adapter wrapping a pymoo crossover operator as a saealib ``Crossover``.
 
@@ -99,7 +100,8 @@ class PymooCrossover(Crossover):
         self.n_children = int(
             n_children if n_children is not None else operator.n_offsprings
         )
-        self.prob = float(prob if prob is not None else operator.prob.value)
+        value = prob if prob is not None else operator.prob.value
+        self.prob = _probability("prob", value)
         self._problem: object | None = None
         self._problem_key: tuple[int, bytes, bytes] | None = None
 

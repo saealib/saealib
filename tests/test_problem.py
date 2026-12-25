@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from saealib.exceptions import ValidationError
-from saealib.problem import InequalityConstraint, Problem
+from saealib.problem import EqualityConstraint, InequalityConstraint, Problem
 
 
 def _sphere_problem(constraints=None):
@@ -158,3 +158,65 @@ class TestOverriddenEvaluateBatch:
             assert f_batch[i] == pytest.approx(np.sum(xi**2))
             for j, c in enumerate(constraints):
                 assert g_batch[i, j] == pytest.approx(c.evaluate(xi))
+
+
+def test_problem_copies_direction_and_bounds_and_keeps_user_arrays_writable() -> None:
+    direction = np.array([-1.0])
+    lb = np.array([-2.0, -3.0])
+    ub = np.array([4.0, 5.0])
+    constraints = []
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=direction,
+        lb=lb,
+        ub=ub,
+        constraints=constraints,
+    )
+    constraints.append(InequalityConstraint(lambda x: 0.0))
+    direction[0] = 1.0
+    lb[0] = -100.0
+    ub[0] = 100.0
+    assert np.array_equal(problem.direction, [-1.0])
+    assert np.array_equal(problem.lb, [-2.0, -3.0])
+    assert np.array_equal(problem.ub, [4.0, 5.0])
+    assert problem.n_constraints == 0
+    for array in (direction, lb, ub):
+        assert array.flags.writeable
+        array[0] = array[0]
+    assert not np.shares_memory(problem.direction, direction)
+    assert not np.shares_memory(problem.lb, lb)
+    assert not np.shares_memory(problem.ub, ub)
+
+
+def test_constraint_public_numeric_types_are_float() -> None:
+    from typing import get_type_hints
+
+    assert get_type_hints(InequalityConstraint.__init__)["threshold"] is float
+    assert get_type_hints(EqualityConstraint.__init__)["tolerance"] is float
+    for name in ("violation_from_value", "violation"):
+        for cls in (InequalityConstraint, EqualityConstraint):
+            assert get_type_hints(getattr(cls, name))["return"] is float
+    assert (
+        get_type_hints(InequalityConstraint.evaluate_with_violation)["return"]
+        == tuple[float, float]
+    )
+
+
+def test_constraint_copies_array_thresholds_and_tolerances() -> None:
+    threshold = np.array([0.5])
+    tolerance = np.array([0.1])
+    inequality = InequalityConstraint(
+        lambda x: 0.0,
+        threshold=threshold,  # ty: ignore[invalid-argument-type]
+    )
+    equality = EqualityConstraint(
+        lambda x: 0.0,
+        tolerance=tolerance,  # ty: ignore[invalid-argument-type]
+    )
+    threshold[0] = 9.0
+    tolerance[0] = 9.0
+    assert np.array_equal(np.asarray(inequality.threshold), [0.5])
+    assert np.array_equal(np.asarray(equality.tolerance), [0.1])
+    assert threshold.flags.writeable and tolerance.flags.writeable

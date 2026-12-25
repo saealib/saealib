@@ -22,7 +22,7 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
 from saealib.planning import RatioEvaluation, TopKEvaluation
 from saealib.surrogate.rbf_kernels import GaussianKernel
@@ -194,5 +194,8 @@ def test_explicit_planner_keeps_the_remaining_budget_limit(checked_runtime) -> N
     )
     with checked_runtime(_optimizer(strategy, hard_max_fe=7), seed=41) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(ValidationError, match="may evaluate"):
-            runtime.step()
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.optimizer.observation.fe == 7
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        assert runtime.optimizer.observation.finish_reason == "hard_max_fe"

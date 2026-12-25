@@ -46,7 +46,7 @@ page_type: concept
 
 `CompositeSurrogateManager(managers)`は各名前付きマネージャーの`predict()`を呼び出し、複数チャンネルの`SurrogatePrediction`を返します。`CompositeAcquisition`を使うとチャンネルごとにacquisitionを評価し、結果のスコア配列を`product_combine`または`rank_weighted_combine(weights=None)`で組み合わせられます。
 
-`PairwiseSurrogateManager(surrogate, training_set=None, n_ref=10)`は、`training_set`省略時に`PairwiseComparisonSet()`が使われます。
+`PairwiseSurrogateManager(surrogate, training_set=None, n_ref=10)`は、`training_set`省略時に`PairwiseComparisonSet()`が使われます。`n_ref`は1以上の整数です。
 
 各マネージャーの`training_set`/`accuracy_evaluator`引数の詳細は、それぞれ[TrainingSet](training_set.md)と[サロゲート精度評価と動的切り替え](surrogate_switching.md)を参照してください。
 フィットの前に、マネージャーは`target_kind`が`"objective"`または`"constraint"`の学習データ集合から無限大の目的値を持つ行を除き、実行ごとに1回、その件数と、失敗した評価では例外を送出するかNaNを返して`on_failure="skip"`を使う案内を含む警告を送出します。

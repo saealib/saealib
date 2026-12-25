@@ -6,6 +6,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from saealib._argument_checks import _probability
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng
 from saealib.mutation.mutation import Mutation
@@ -64,7 +65,7 @@ class PymooMutation(Mutation):
     def __init__(self, operator: _PymooMutationLike, *, prob: float = 1.0) -> None:
         super().__init__()
         self.operator = operator
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.prob_var = None
         self._problem: object | None = None
         self._problem_key: tuple[int, bytes, bytes] | None = None

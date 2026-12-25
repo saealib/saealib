@@ -192,6 +192,10 @@ class EvaluationResult:
             )
             if len(self.cost) != n:
                 raise ValidationError("cost length must match result rows")
+            if not np.all(np.isfinite(self.cost)) or np.any(self.cost < 0.0):
+                raise ValidationError(
+                    f"cost must hold finite non-negative values, got {self.cost!r}"
+                )
         if self.noise is not None:
             self.noise = _owned_array(
                 self.noise, dtype=np.dtype(np.float64), ndim=2, name="noise"

@@ -15,8 +15,14 @@ from typing import Any as _Any
 
 import numpy as np
 
+from saealib._argument_checks import (
+    _finite_min,
+    _integer_count,
+    _non_negative_int,
+    _not_nan_real,
+)
 from saealib.component.base import Component as _Component
-from saealib.component.parameters import runtime_parameters as _runtime_parameters
+from saealib.component.parameters import updates as _updates
 from saealib.component.roles import ParameterSpec as _ParameterSpec
 from saealib.component.roles import Role as _Role
 from saealib.component.roles import RoleMethod as _RoleMethod
@@ -184,14 +190,17 @@ class TerminationCondition(_Component):
 _register_role(TerminationCondition, _TERMINATION_ROLE)
 
 
-@_runtime_parameters("value")
 class _MaxFe(TerminationCondition):
     """Stop when the evaluation count reaches ``value``."""
 
-    def __init__(self, value: int) -> None:
-        self.value = value
+    def __init__(self, value: int | float) -> None:
+        self.value = _non_negative_int("max_fe value", value)
         self.__qualname__ = f"max_fe({value})"
         self.__doc__ = f"Terminate when fe >= {value}."
+
+    @_updates("value")
+    def _change_value(self, value: int | float) -> None:
+        self.value = _non_negative_int("max_fe value", value)
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
@@ -201,14 +210,17 @@ class _MaxFe(TerminationCondition):
         return bool(_fe_reached(state, self.value))
 
 
-@_runtime_parameters("value")
 class _MaxGen(TerminationCondition):
     """Stop when the generation count reaches ``value``."""
 
-    def __init__(self, value: int) -> None:
-        self.value = value
+    def __init__(self, value: int | float) -> None:
+        self.value = _non_negative_int("max_gen value", value)
         self.__qualname__ = f"max_gen({value})"
         self.__doc__ = f"Terminate when gen >= {value}."
+
+    @_updates("value")
+    def _change_value(self, value: int | float) -> None:
+        self.value = _non_negative_int("max_gen value", value)
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
@@ -218,14 +230,17 @@ class _MaxGen(TerminationCondition):
         return bool(_gen_reached(state, self.value))
 
 
-@_runtime_parameters("value")
 class _MaxSteps(TerminationCondition):
     """Stop when the completed flow count reaches ``value``."""
 
-    def __init__(self, value: int) -> None:
-        self.value = value
+    def __init__(self, value: int | float) -> None:
+        self.value = _non_negative_int("max_steps value", value)
         self.__qualname__ = f"max_steps({value})"
         self.__doc__ = f"Terminate when step >= {value}."
+
+    @_updates("value")
+    def _change_value(self, value: int | float) -> None:
+        self.value = _non_negative_int("max_steps value", value)
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
@@ -248,7 +263,6 @@ def _best_feasible_score(state: OptimizationState) -> float | None:
     return float(np.sum(np.asarray(f[row], dtype=float) * direction))
 
 
-@_runtime_parameters("value")
 class _FTarget(TerminationCondition):
     """Stop when the best feasible objective in the archive reaches ``value``.
 
@@ -257,9 +271,13 @@ class _FTarget(TerminationCondition):
     """
 
     def __init__(self, value: float) -> None:
-        self.value = value
+        self.value = _not_nan_real("f_target value", value)
         self.__qualname__ = f"f_target({value})"
         self.__doc__ = f"Terminate when the best feasible objective reaches {value}."
+
+    @_updates("value")
+    def _change_value(self, value: float) -> None:
+        self.value = _not_nan_real("f_target value", value)
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
@@ -273,7 +291,6 @@ class _FTarget(TerminationCondition):
         return bool(best_score >= self.value * float(direction[0]))
 
 
-@_runtime_parameters("window", "tol")
 class _Stalled(TerminationCondition):
     """Stop after ``window`` generations without feasible-objective improvement.
 
@@ -281,13 +298,20 @@ class _Stalled(TerminationCondition):
     combine it with a limit such as ``max_fe(...) | stalled(...)``.
     """
 
-    def __init__(self, window: int, tol: float = 1e-8) -> None:
-        self.window = window
-        self.tol = tol
+    def __init__(self, window: int | float, tol: float = 1e-8) -> None:
+        self.window = _integer_count("stalled window", window, 1)
+        self.tol = _finite_min("stalled tol", tol, 0.0)
         self._best: float | None = None
         self._stall_gen: int | None = None
         self.__qualname__ = f"stalled({window})"
         self.__doc__ = f"Terminate after {window} generations without improvement."
+
+    @_updates("window", "tol")
+    def _change_window_tol(self, window: int | float, tol: float) -> None:
+        checked_window = _integer_count("stalled window", window, 1)
+        checked_tol = _finite_min("stalled tol", tol, 0.0)
+        self.window = checked_window
+        self.tol = checked_tol
 
     @property
     def _registry_spec(self) -> dict[str, _Any]:
@@ -513,7 +537,7 @@ class _NotCondition(TerminationCondition):
 
 
 @register()
-def max_fe(value: int) -> TerminationCondition:
+def max_fe(value: int | float) -> TerminationCondition:
     """
     Create a termination condition based on maximum function evaluations.
 
@@ -536,7 +560,7 @@ def max_fe(value: int) -> TerminationCondition:
 
 
 @register()
-def max_gen(value: int) -> TerminationCondition:
+def max_gen(value: int | float) -> TerminationCondition:
     """
     Create a termination condition based on maximum generations.
 
@@ -559,7 +583,7 @@ def max_gen(value: int) -> TerminationCondition:
 
 
 @register()
-def max_steps(value: int) -> TerminationCondition:
+def max_steps(value: int | float) -> TerminationCondition:
     """Create a termination condition based on completed flow executions.
 
     Parameters
@@ -610,7 +634,7 @@ def f_target(value: float) -> TerminationCondition:
 
 
 @register()
-def stalled(window: int, tol: float = 1e-8) -> TerminationCondition:
+def stalled(window: int | float, tol: float = 1e-8) -> TerminationCondition:
     """
     Create a termination condition based on lack of improvement (stagnation).
 

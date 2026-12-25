@@ -31,9 +31,11 @@ page_type: concept
 | `MutationIntegerUniform` | `*, prob=1.0, prob_var=None` | `[lb[i], ub[i]]`（両端含む）の一様整数乱数で置き換える。整数変数向け |
 | `MutationCategorical` | `*, prob=1.0, prob_var=None` | `{0, ..., n_categories-1}`の一様整数乱数でカテゴリインデックスを置き換える。カテゴリ変数向け |
 
+`prob`は`[0, 1]`のスカラー確率で、`Fraction`を含む任意の実数スカラーを受け付けます。`prob_var`は`None`、スカラー、0次元配列、または各要素が`[0, 1]`の変数ごとの1次元配列を受け付け、無効な値は`ValidationError`になります。利用者の`Mutation`サブクラスは独自の`prob`の扱いを保てます。
+
 連続変数だけの問題であれば、この中から1つを選んで`GA(mutation=..., ...)`に渡せばよいです。 探索の荒さを変数の値域そのものに合わせたいなら`MutationUniform`、既存の値の近傍だけを摂動したいなら`MutationGaussian`か`MutationPolynomial`を選ぶ、という判断が基本になります。 `MutationGaussian`は`sigma`で摂動の大きさを直接指定するのに対し、`MutationPolynomial`は`eta`（分布指数）で摂動の集中度を指定し、値域からの相対的な摂動幅が自動的に決まります。 `MutationIntegerUniform`と`MutationCategorical`は、乱数の生成方法（値域内の一様整数乱数への置き換え）を共通の非公開実装で共有しているだけで、公開APIとしては別クラスとして扱います。
 
-設計変数に整数変数とカテゴリ変数が混在する問題では、`GA` は変数型ごとに異なる `Mutation` インスタンスを使います。`GA` コンストラクタの `integer_mutation`/`categorical_mutation` 引数を省略すると、`MutationIntegerUniform`/`MutationCategorical` が自動的に指定されます（`prob_var` は `GA` の構築時に連続変数用 `mutation` からコピーされます）。構築後に連続変数用 `mutation` の確率を直接または `SetParameter` で変更しても、これらの既定演算子には反映されません。型ごとの確率を個別に制御する場合は、その演算子を明示的に渡してください。`GA.ask()` は変数型ごとに個体を列へ分け、対応する列だけに各 `Mutation` を適用して結果を再構成します。既定のバッチモードは各型の列で `mutate_batch()` を呼び、逐次モードは各型の `mutate()` を呼んで、個体ごとの従来の振り分けと乱数列を保持します。変数型と `Mutation` の対応は [Problem](../problem_and_ranking/problem.md) の `variables` 引数で決まります。
+設計変数に整数変数とカテゴリ変数が混在する問題では、`GA` は変数型ごとに異なる `Mutation` インスタンスを使います。`GA` コンストラクタの `integer_mutation`/`categorical_mutation` 引数を省略すると、`MutationIntegerUniform`/`MutationCategorical` が自動的に指定されます（`prob_var` は値が受け付けられるときだけ連続変数用 `mutation` からコピーされ、受け付けられなければ既定値は `None` になり、混合問題でその確率が必要な場合は `check_problem` が警告します）。構築後に連続変数用 `mutation` の確率を直接または `SetParameter` で変更しても、これらの既定演算子には反映されません。型ごとの確率を個別に制御する場合は、その演算子を明示的に渡してください。`GA.ask()` は変数型ごとに個体を列へ分け、対応する列だけに各 `Mutation` を適用して結果を再構成します。既定のバッチモードは各型の列で `mutate_batch()` を呼び、逐次モードは各型の `mutate()` を呼んで、個体ごとの従来の振り分けと乱数列を保持します。変数型と `Mutation` の対応は [Problem](../problem_and_ranking/problem.md) の `variables` 引数で決まります。
 
 ```{note}
 `MutationUniform`のみ`@register()`済みで、他の4クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。

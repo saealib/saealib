@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from typing_extensions import Self
 
+from saealib._argument_checks import _probability, _variable_probability
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -21,7 +22,7 @@ from saealib._wrappers import (
     _wrapper_state,
 )
 from saealib.component.base import Component
-from saealib.component.parameters import runtime_parameters
+from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.roles import (
     ParameterSpec,
     Role,
@@ -270,8 +271,16 @@ register_role(
 )
 
 
+class _CheckedProbabilityCrossover(Crossover):
+    """Crossover whose bundled operator classes validate ``prob`` when set."""
+
+    @updates("prob")
+    def _change_prob(self, prob: float) -> None:
+        self.prob = _probability("prob", prob)
+
+
 @register()
-class CrossoverBLXAlpha(Crossover):
+class CrossoverBLXAlpha(_CheckedProbabilityCrossover):
     """
     BLX-alpha crossover operator.
 
@@ -314,7 +323,7 @@ class CrossoverBLXAlpha(Crossover):
             Alpha parameter for BLX-alpha crossover.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.alpha = alpha
 
     def crossover_batch(
@@ -362,7 +371,7 @@ class CrossoverBLXAlpha(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverSBX(Crossover):
+class CrossoverSBX(_CheckedProbabilityCrossover):
     """
     Simulated Binary Crossover (SBX) operator.
 
@@ -387,7 +396,7 @@ class CrossoverSBX(Crossover):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float, eta: float, *, prob_var: float = 0.5):
+    def __init__(self, prob: float, eta: float, *, prob_var: float | np.ndarray = 0.5):
         """
         Initialize SBX crossover operator.
 
@@ -401,9 +410,9 @@ class CrossoverSBX(Crossover):
             Per-variable crossover probability, by default 0.5.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.eta = eta
-        self.prob_var = prob_var
+        self.prob_var = _variable_probability("prob_var", prob_var)
 
     def crossover_batch(
         self,
@@ -502,7 +511,7 @@ class CrossoverSBX(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverUniform(Crossover):
+class CrossoverUniform(_CheckedProbabilityCrossover):
     """
     Uniform crossover operator.
 
@@ -525,7 +534,7 @@ class CrossoverUniform(Crossover):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float, swap_rate: float = 0.5):
+    def __init__(self, prob: float, swap_rate: float | np.ndarray = 0.5):
         """
         Initialize uniform crossover operator.
 
@@ -537,8 +546,8 @@ class CrossoverUniform(Crossover):
             Per-dimension swap probability, by default 0.5.
         """
         super().__init__()
-        self.prob = prob
-        self.swap_rate = swap_rate
+        self.prob = _probability("prob", prob)
+        self.swap_rate = _variable_probability("swap_rate", swap_rate)
 
     def crossover_batch(
         self,
@@ -585,7 +594,7 @@ class CrossoverUniform(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverOnePoint(Crossover):
+class CrossoverOnePoint(_CheckedProbabilityCrossover):
     """
     One-point crossover operator.
 
@@ -607,7 +616,7 @@ class CrossoverOnePoint(Crossover):
             Individual-level crossover probability.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
 
     def crossover_batch(
         self,
@@ -658,7 +667,7 @@ class CrossoverOnePoint(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverTwoPoint(Crossover):
+class CrossoverTwoPoint(_CheckedProbabilityCrossover):
     """
     Two-point crossover operator.
 
@@ -680,7 +689,7 @@ class CrossoverTwoPoint(Crossover):
             Individual-level crossover probability.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
 
     def crossover_batch(
         self,
@@ -748,7 +757,7 @@ class CrossoverTwoPoint(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverIntegerSBX(Crossover):
+class CrossoverIntegerSBX(_CheckedProbabilityCrossover):
     """
     Simulated Binary Crossover (SBX) for integer-valued dimensions.
 
@@ -771,7 +780,7 @@ class CrossoverIntegerSBX(Crossover):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float, eta: float, *, prob_var: float = 0.5):
+    def __init__(self, prob: float, eta: float, *, prob_var: float | np.ndarray = 0.5):
         """
         Initialize integer SBX crossover operator.
 
@@ -785,9 +794,9 @@ class CrossoverIntegerSBX(Crossover):
             Per-variable crossover probability, by default 0.5.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.eta = eta
-        self.prob_var = prob_var
+        self.prob_var = _variable_probability("prob_var", prob_var)
 
     def crossover_batch(
         self,
@@ -881,7 +890,7 @@ class CrossoverIntegerSBX(Crossover):
         return np.stack([c1, c2], axis=1)
 
 
-class CrossoverCategorical(Crossover):
+class CrossoverCategorical(_CheckedProbabilityCrossover):
     """
     Uniform crossover for categorical dimensions.
 
@@ -907,7 +916,7 @@ class CrossoverCategorical(Crossover):
             Individual-level crossover probability.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
 
     def crossover_batch(
         self,

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._argument_checks import _positive_int
 from saealib.algorithms.base import _require_role
 from saealib.evaluators import EvaluationResult
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -64,8 +65,8 @@ class DirectStrategy(OptimizationStrategy):
         evaluation_planner: Any = None,
         feedback_builder: Any = None,
     ) -> None:
-        if n_offspring is not None and n_offspring < 1:
-            raise ValidationError("n_offspring must be positive")
+        if n_offspring is not None:
+            n_offspring = _positive_int("n_offspring", n_offspring)
         owner = f"a driven {type(self).__name__}"
         strategy_name = type(self).__name__
         provenance: list[tuple[str, str, str, int]] = []

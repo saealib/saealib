@@ -1761,3 +1761,15 @@ def test_local_accuracy_leaves_out_rows_with_infinite_targets() -> None:
     assert accuracy is not None
     assert accuracy.n_samples == 6
     assert accuracy.metrics["rmse"] == pytest.approx(np.sqrt(76.0 / 6.0))
+
+
+def test_pairwise_surrogate_manager_n_ref_is_a_positive_integer() -> None:
+    from saealib.exceptions import ValidationError
+
+    manager = PairwiseSurrogateManager(_CloserToOriginWins(), n_ref=3.0)
+    assert manager.n_ref == 3 and type(manager.n_ref) is int
+    for bad in (0, -1, 1.5, True, float("nan"), None):
+        with pytest.raises(ValidationError) as raised:
+            PairwiseSurrogateManager(_CloserToOriginWins(), n_ref=bad)
+        message = str(raised.value)
+        assert "n_ref" in message and ">= 1" in message

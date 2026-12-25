@@ -500,10 +500,17 @@ def test_logged_values_come_from_the_rows_inside_the_bounds(caplog) -> None:
             archive=single.extract(np.arange(len(single))),
             n_obj=1,
             comparator=SingleObjectiveComparator(),
+            problem=_problem(_distance, direction=(-1.0,)),
             **common,
         )
         logging_generation(GenerationStartEvent(ctx=ctx))
-        ctx = SimpleNamespace(archive=double, n_obj=2, comparator=object(), **common)
+        ctx = SimpleNamespace(
+            archive=double,
+            n_obj=2,
+            comparator=object(),
+            problem=_problem(_two_distances, direction=(-1.0, -1.0)),
+            **common,
+        )
         logging_generation(GenerationStartEvent(ctx=ctx))
         logging_generation_hv(reference)(GenerationStartEvent(ctx=ctx))
     single_text, double_text, volume_text = (r.getMessage() for r in caplog.records)

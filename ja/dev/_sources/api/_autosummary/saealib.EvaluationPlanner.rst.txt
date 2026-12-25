@@ -22,6 +22,7 @@
    ~EvaluationPlanner.set_params
    ~EvaluationPlanner.solve
    ~EvaluationPlanner.take
+   ~EvaluationPlanner.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.EvaluationPlanner.take
+
+
+.. automethod:: saealib.EvaluationPlanner.with_transform
 
 
 

@@ -23,6 +23,7 @@
    ~OptimizationStrategy.set_params
    ~OptimizationStrategy.solve
    ~OptimizationStrategy.take
+   ~OptimizationStrategy.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.OptimizationStrategy.take
+
+
+.. automethod:: saealib.OptimizationStrategy.with_transform
 
 
 

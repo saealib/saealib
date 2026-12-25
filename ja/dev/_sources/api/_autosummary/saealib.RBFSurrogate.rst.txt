@@ -25,6 +25,7 @@
    ~RBFSurrogate.solve
    ~RBFSurrogate.take
    ~RBFSurrogate.with_post_fit
+   ~RBFSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.RBFSurrogate.with_post_fit
+
+
+.. automethod:: saealib.RBFSurrogate.with_transform
 
 
 

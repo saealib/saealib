@@ -22,6 +22,7 @@
    ~SobolInitializer.set_params
    ~SobolInitializer.solve
    ~SobolInitializer.take
+   ~SobolInitializer.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.SobolInitializer.take
+
+
+.. automethod:: saealib.SobolInitializer.with_transform
 
 
 

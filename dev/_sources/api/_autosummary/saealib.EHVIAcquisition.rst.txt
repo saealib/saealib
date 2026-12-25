@@ -25,6 +25,7 @@
    ~EHVIAcquisition.set_params
    ~EHVIAcquisition.solve
    ~EHVIAcquisition.take
+   ~EHVIAcquisition.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.EHVIAcquisition.take
+
+
+.. automethod:: saealib.EHVIAcquisition.with_transform
 
 
 

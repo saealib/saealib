@@ -28,6 +28,7 @@
    ~DecompositionComparator.solve
    ~DecompositionComparator.sort_population
    ~DecompositionComparator.take
+   ~DecompositionComparator.with_transform
 
 
 
@@ -74,6 +75,9 @@
 
 
 .. automethod:: saealib.DecompositionComparator.take
+
+
+.. automethod:: saealib.DecompositionComparator.with_transform
 
 
 

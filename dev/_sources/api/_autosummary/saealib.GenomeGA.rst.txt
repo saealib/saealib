@@ -24,6 +24,7 @@
    ~GenomeGA.solve
    ~GenomeGA.take
    ~GenomeGA.tell
+   ~GenomeGA.with_transform
 
 
 
@@ -58,6 +59,9 @@
 
 
 .. automethod:: saealib.GenomeGA.tell
+
+
+.. automethod:: saealib.GenomeGA.with_transform
 
 
 

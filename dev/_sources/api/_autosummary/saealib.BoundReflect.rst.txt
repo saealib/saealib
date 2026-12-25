@@ -22,6 +22,7 @@
    ~BoundReflect.set_params
    ~BoundReflect.solve
    ~BoundReflect.take
+   ~BoundReflect.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.BoundReflect.take
+
+
+.. automethod:: saealib.BoundReflect.with_transform
 
 
 

@@ -28,6 +28,7 @@
    ~WeightedSumComparator.solve
    ~WeightedSumComparator.sort_population
    ~WeightedSumComparator.take
+   ~WeightedSumComparator.with_transform
 
 
 
@@ -74,6 +75,9 @@
 
 
 .. automethod:: saealib.WeightedSumComparator.take
+
+
+.. automethod:: saealib.WeightedSumComparator.with_transform
 
 
 

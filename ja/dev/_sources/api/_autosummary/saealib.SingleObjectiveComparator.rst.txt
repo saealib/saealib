@@ -28,6 +28,7 @@
    ~SingleObjectiveComparator.solve
    ~SingleObjectiveComparator.sort_population
    ~SingleObjectiveComparator.take
+   ~SingleObjectiveComparator.with_transform
 
 
 
@@ -74,6 +75,9 @@
 
 
 .. automethod:: saealib.SingleObjectiveComparator.take
+
+
+.. automethod:: saealib.SingleObjectiveComparator.with_transform
 
 
 

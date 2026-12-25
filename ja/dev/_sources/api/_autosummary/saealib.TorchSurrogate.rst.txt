@@ -25,6 +25,7 @@
    ~TorchSurrogate.solve
    ~TorchSurrogate.take
    ~TorchSurrogate.with_post_fit
+   ~TorchSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.TorchSurrogate.with_post_fit
+
+
+.. automethod:: saealib.TorchSurrogate.with_transform
 
 
 

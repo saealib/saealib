@@ -22,6 +22,7 @@
    ~SurvivorSelection.set_params
    ~SurvivorSelection.solve
    ~SurvivorSelection.take
+   ~SurvivorSelection.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.SurvivorSelection.take
+
+
+.. automethod:: saealib.SurvivorSelection.with_transform
 
 
 

@@ -23,6 +23,7 @@
    ~BatchExpectedImprovement.set_params
    ~BatchExpectedImprovement.solve
    ~BatchExpectedImprovement.take
+   ~BatchExpectedImprovement.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.BatchExpectedImprovement.take
+
+
+.. automethod:: saealib.BatchExpectedImprovement.with_transform
 
 
 

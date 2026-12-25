@@ -22,6 +22,7 @@
    ~MixedFeedback.set_params
    ~MixedFeedback.solve
    ~MixedFeedback.take
+   ~MixedFeedback.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.MixedFeedback.take
+
+
+.. automethod:: saealib.MixedFeedback.with_transform
 
 
 

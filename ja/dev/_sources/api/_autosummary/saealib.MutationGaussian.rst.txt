@@ -26,6 +26,7 @@
    ~MutationGaussian.solve
    ~MutationGaussian.take
    ~MutationGaussian.with_post
+   ~MutationGaussian.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.MutationGaussian.with_post
+
+
+.. automethod:: saealib.MutationGaussian.with_transform
 
 
 

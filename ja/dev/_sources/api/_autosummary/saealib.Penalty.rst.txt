@@ -23,6 +23,7 @@
    ~Penalty.set_params
    ~Penalty.solve
    ~Penalty.take
+   ~Penalty.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.Penalty.take
+
+
+.. automethod:: saealib.Penalty.with_transform
 
 
 

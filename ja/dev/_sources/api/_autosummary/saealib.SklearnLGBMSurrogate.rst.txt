@@ -25,6 +25,7 @@
    ~SklearnLGBMSurrogate.solve
    ~SklearnLGBMSurrogate.take
    ~SklearnLGBMSurrogate.with_post_fit
+   ~SklearnLGBMSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.SklearnLGBMSurrogate.with_post_fit
+
+
+.. automethod:: saealib.SklearnLGBMSurrogate.with_transform
 
 
 

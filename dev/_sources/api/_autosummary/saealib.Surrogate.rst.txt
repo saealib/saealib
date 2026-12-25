@@ -25,6 +25,7 @@
    ~Surrogate.solve
    ~Surrogate.take
    ~Surrogate.with_post_fit
+   ~Surrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.Surrogate.with_post_fit
+
+
+.. automethod:: saealib.Surrogate.with_transform
 
 
 

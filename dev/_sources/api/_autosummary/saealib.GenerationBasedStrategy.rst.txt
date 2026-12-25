@@ -23,6 +23,7 @@
    ~GenerationBasedStrategy.set_params
    ~GenerationBasedStrategy.solve
    ~GenerationBasedStrategy.take
+   ~GenerationBasedStrategy.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.GenerationBasedStrategy.take
+
+
+.. automethod:: saealib.GenerationBasedStrategy.with_transform
 
 
 

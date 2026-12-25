@@ -33,6 +33,7 @@
    ~Islands.step_once
    ~Islands.take
    ~Islands.validate
+   ~Islands.with_transform
 
 
 
@@ -94,6 +95,9 @@
 
 
 .. automethod:: saealib.Islands.validate
+
+
+.. automethod:: saealib.Islands.with_transform
 
 
 

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
+    <title>Problem &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
+    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -509,6 +509,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/transforms.html">値の変換</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -667,7 +668,7 @@
 <code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>が受け取る<code class="docutils literal notranslate"><span class="pre">weights</span></code>は、複数の目的をスカラー値へ集約する非負の重みであり、方向とは独立しています。
 <code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code>と、<code class="docutils literal notranslate"><span class="pre">weights</span></code>を取る獲得関数も同様に、<code class="docutils literal notranslate"><span class="pre">weights</span></code>を負でない重要度として読みます。独自の方向を保持するcomparatorや獲得関数はありません（<a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>を参照）。</p>
 <p><code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>では<code class="docutils literal notranslate"><span class="pre">weights</span></code>が集約時の配分を表します。
-目的関数値のスケールを調整したい場合は<code class="docutils literal notranslate"><span class="pre">func</span></code>の内部でスケーリングします。
+比較器が使う目的関数値のスケールを調整したい場合は、<code class="docutils literal notranslate"><span class="pre">func</span></code>の内部でスケーリングします。サロゲートと獲得関数では、<a class="reference internal" href="../surrogate_modeling/transforms.html"><span class="std std-doc">部品ごとに変換</span></a>できます。
 <code class="docutils literal notranslate"><span class="pre">direction</span></code>は符号を、<code class="docutils literal notranslate"><span class="pre">DecompositionComparator</span></code>の<code class="docutils literal notranslate"><span class="pre">weights</span></code>は集約配分を表します。</p>
 </section>
 <section id="id3">

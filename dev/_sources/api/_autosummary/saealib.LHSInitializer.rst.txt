@@ -22,6 +22,7 @@
    ~LHSInitializer.set_params
    ~LHSInitializer.solve
    ~LHSInitializer.take
+   ~LHSInitializer.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.LHSInitializer.take
+
+
+.. automethod:: saealib.LHSInitializer.with_transform
 
 
 

@@ -22,6 +22,7 @@
    ~Repair.set_params
    ~Repair.solve
    ~Repair.take
+   ~Repair.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.Repair.take
+
+
+.. automethod:: saealib.Repair.with_transform
 
 
 

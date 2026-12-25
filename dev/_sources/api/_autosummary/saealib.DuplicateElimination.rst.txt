@@ -22,6 +22,7 @@
    ~DuplicateElimination.set_params
    ~DuplicateElimination.solve
    ~DuplicateElimination.take
+   ~DuplicateElimination.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.DuplicateElimination.take
+
+
+.. automethod:: saealib.DuplicateElimination.with_transform
 
 
 

@@ -28,6 +28,7 @@
    ~EpsilonDominanceComparator.solve
    ~EpsilonDominanceComparator.sort_population
    ~EpsilonDominanceComparator.take
+   ~EpsilonDominanceComparator.with_transform
 
 
 
@@ -74,6 +75,9 @@
 
 
 .. automethod:: saealib.EpsilonDominanceComparator.take
+
+
+.. automethod:: saealib.EpsilonDominanceComparator.with_transform
 
 
 

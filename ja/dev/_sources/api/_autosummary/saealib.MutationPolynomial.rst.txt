@@ -26,6 +26,7 @@
    ~MutationPolynomial.solve
    ~MutationPolynomial.take
    ~MutationPolynomial.with_post
+   ~MutationPolynomial.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.MutationPolynomial.with_post
+
+
+.. automethod:: saealib.MutationPolynomial.with_transform
 
 
 

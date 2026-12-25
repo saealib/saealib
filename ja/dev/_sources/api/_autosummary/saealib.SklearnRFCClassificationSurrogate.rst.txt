@@ -26,6 +26,7 @@
    ~SklearnRFCClassificationSurrogate.solve
    ~SklearnRFCClassificationSurrogate.take
    ~SklearnRFCClassificationSurrogate.with_post_fit
+   ~SklearnRFCClassificationSurrogate.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.SklearnRFCClassificationSurrogate.with_post_fit
+
+
+.. automethod:: saealib.SklearnRFCClassificationSurrogate.with_transform
 
 
 

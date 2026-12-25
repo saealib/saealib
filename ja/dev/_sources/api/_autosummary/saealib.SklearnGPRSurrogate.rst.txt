@@ -25,6 +25,7 @@
    ~SklearnGPRSurrogate.solve
    ~SklearnGPRSurrogate.take
    ~SklearnGPRSurrogate.with_post_fit
+   ~SklearnGPRSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.SklearnGPRSurrogate.with_post_fit
+
+
+.. automethod:: saealib.SklearnGPRSurrogate.with_transform
 
 
 

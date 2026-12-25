@@ -1,0 +1,35 @@
+﻿saealib.RangeScaling
+====================
+
+.. currentmodule:: saealib
+
+.. autoclass:: RangeScaling
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~RangeScaling.__init__
+   ~RangeScaling.fit
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.RangeScaling.__init__
+
+
+.. automethod:: saealib.RangeScaling.fit
+
+
+

@@ -22,6 +22,7 @@
    ~TopKBipartitionSet.set_params
    ~TopKBipartitionSet.solve
    ~TopKBipartitionSet.take
+   ~TopKBipartitionSet.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.TopKBipartitionSet.take
+
+
+.. automethod:: saealib.TopKBipartitionSet.with_transform
 
 
 

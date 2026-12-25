@@ -25,6 +25,7 @@
    ~MeanPrediction.set_params
    ~MeanPrediction.solve
    ~MeanPrediction.take
+   ~MeanPrediction.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.MeanPrediction.take
+
+
+.. automethod:: saealib.MeanPrediction.with_transform
 
 
 

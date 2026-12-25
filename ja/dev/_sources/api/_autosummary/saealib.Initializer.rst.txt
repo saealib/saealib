@@ -22,6 +22,7 @@
    ~Initializer.set_params
    ~Initializer.solve
    ~Initializer.take
+   ~Initializer.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.Initializer.take
+
+
+.. automethod:: saealib.Initializer.with_transform
 
 
 

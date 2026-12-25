@@ -28,6 +28,7 @@
    ~HypervolumeComparator.solve
    ~HypervolumeComparator.sort_population
    ~HypervolumeComparator.take
+   ~HypervolumeComparator.with_transform
 
 
 
@@ -74,6 +75,9 @@
 
 
 .. automethod:: saealib.HypervolumeComparator.take
+
+
+.. automethod:: saealib.HypervolumeComparator.with_transform
 
 
 

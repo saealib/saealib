@@ -33,6 +33,7 @@
    ~Optimizer.step_once
    ~Optimizer.take
    ~Optimizer.validate
+   ~Optimizer.with_transform
 
 
 
@@ -94,6 +95,9 @@
 
 
 .. automethod:: saealib.Optimizer.validate
+
+
+.. automethod:: saealib.Optimizer.with_transform
 
 
 

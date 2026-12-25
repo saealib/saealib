@@ -25,6 +25,7 @@
    ~PSO.solve
    ~PSO.take
    ~PSO.tell
+   ~PSO.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.PSO.tell
+
+
+.. automethod:: saealib.PSO.with_transform
 
 
 

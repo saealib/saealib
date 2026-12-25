@@ -26,6 +26,7 @@
    ~SklearnClassificationSurrogate.solve
    ~SklearnClassificationSurrogate.take
    ~SklearnClassificationSurrogate.with_post_fit
+   ~SklearnClassificationSurrogate.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.SklearnClassificationSurrogate.with_post_fit
+
+
+.. automethod:: saealib.SklearnClassificationSurrogate.with_transform
 
 
 

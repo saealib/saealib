@@ -25,6 +25,7 @@
    ~RegressionSurrogate.solve
    ~RegressionSurrogate.take
    ~RegressionSurrogate.with_post_fit
+   ~RegressionSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.RegressionSurrogate.with_post_fit
+
+
+.. automethod:: saealib.RegressionSurrogate.with_transform
 
 
 

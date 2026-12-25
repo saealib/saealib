@@ -1,0 +1,35 @@
+﻿saealib.transforms.Scaling
+==========================
+
+.. currentmodule:: saealib.transforms
+
+.. autoclass:: Scaling
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Scaling.__init__
+   ~Scaling.fit
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.transforms.Scaling.__init__
+
+
+.. automethod:: saealib.transforms.Scaling.fit
+
+
+

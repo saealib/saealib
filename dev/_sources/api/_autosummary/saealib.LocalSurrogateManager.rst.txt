@@ -24,6 +24,7 @@
    ~LocalSurrogateManager.set_params
    ~LocalSurrogateManager.solve
    ~LocalSurrogateManager.take
+   ~LocalSurrogateManager.with_transform
 
 
 
@@ -58,6 +59,9 @@
 
 
 .. automethod:: saealib.LocalSurrogateManager.take
+
+
+.. automethod:: saealib.LocalSurrogateManager.with_transform
 
 
 

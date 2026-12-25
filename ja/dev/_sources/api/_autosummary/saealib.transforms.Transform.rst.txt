@@ -1,0 +1,35 @@
+﻿saealib.transforms.Transform
+============================
+
+.. currentmodule:: saealib.transforms
+
+.. autoclass:: Transform
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~Transform.__init__
+   ~Transform.apply
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.transforms.Transform.__init__
+
+
+.. automethod:: saealib.transforms.Transform.apply
+
+
+

@@ -25,6 +25,7 @@
    ~ExpectedImprovement.set_params
    ~ExpectedImprovement.solve
    ~ExpectedImprovement.take
+   ~ExpectedImprovement.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.ExpectedImprovement.take
+
+
+.. automethod:: saealib.ExpectedImprovement.with_transform
 
 
 

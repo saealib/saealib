@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
+    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -511,6 +511,7 @@
 <li class="toctree-l2"><a class="reference internal" href="training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="acquisition_functions.html">AcquisitionFunction</a></li>
 <li class="toctree-l2"><a class="reference internal" href="surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
+<li class="toctree-l2"><a class="reference internal" href="transforms.html">値の変換</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -666,7 +667,7 @@
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">kernel</span></code>と<code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code>は設定した値そのものです。<code class="docutils literal notranslate"><span class="pre">resolved_kernel</span></code>と<code class="docutils literal notranslate"><span class="pre">resolved_polynomial_degree</span></code>は、<code class="docutils literal notranslate"><span class="pre">fit()</span></code>が実際に解決して使う値を公開し、設定した<code class="docutils literal notranslate"><span class="pre">RBFKernel</span></code>インスタンス自体は不変に保ちます。
 <code class="docutils literal notranslate"><span class="pre">kernel</span></code>/<code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code>/<code class="docutils literal notranslate"><span class="pre">solver</span></code>/<code class="docutils literal notranslate"><span class="pre">alpha</span></code>を再設定すると、fit済みの状態は無効になり、次の<code class="docutils literal notranslate"><span class="pre">fit()</span></code>まで<code class="docutils literal notranslate"><span class="pre">predict()</span></code>は<code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>を送出します。</p>
-<p><code class="docutils literal notranslate"><span class="pre">length_scale</span></code>フィールドを持つカーネル（入力データと同じ距離単位）は、<code class="docutils literal notranslate"><span class="pre">None</span></code>のままにすると訓練点間のペアワイズ距離の中央値へ自動的に解決されます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">length_scale</span></code>フィールドを持つカーネル（<a class="reference internal" href="transforms.html"><span class="std std-doc">変換後の変数</span></a>の単位で、既定では上下限の幅が1）は、<code class="docutils literal notranslate"><span class="pre">None</span></code>のままにすると訓練点間のペアワイズ距離の中央値へ自動的に解決されます。</p>
 <p>各カーネルは独立した2つの次数を宣言します。<code class="docutils literal notranslate"><span class="pre">min_polynomial_degree</span></code>はそのカーネルが受け付ける最小の次数で、これを下回る値（<code class="docutils literal notranslate"><span class="pre">None</span></code>を含む）を渡すと<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。<code class="docutils literal notranslate"><span class="pre">auto_polynomial_degree</span></code>は<code class="docutils literal notranslate"><span class="pre">polynomial_degree=&quot;auto&quot;</span></code>の解決先で、最小次数より高いことがあります。</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>

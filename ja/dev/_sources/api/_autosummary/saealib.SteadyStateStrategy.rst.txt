@@ -23,6 +23,7 @@
    ~SteadyStateStrategy.set_params
    ~SteadyStateStrategy.solve
    ~SteadyStateStrategy.take
+   ~SteadyStateStrategy.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.SteadyStateStrategy.take
+
+
+.. automethod:: saealib.SteadyStateStrategy.with_transform
 
 
 

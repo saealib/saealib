@@ -22,6 +22,7 @@
    ~RepeatedEvaluation.set_params
    ~RepeatedEvaluation.solve
    ~RepeatedEvaluation.take
+   ~RepeatedEvaluation.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.RepeatedEvaluation.take
+
+
+.. automethod:: saealib.RepeatedEvaluation.with_transform
 
 
 

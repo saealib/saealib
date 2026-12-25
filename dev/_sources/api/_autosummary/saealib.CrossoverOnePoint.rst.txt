@@ -26,6 +26,7 @@
    ~CrossoverOnePoint.solve
    ~CrossoverOnePoint.take
    ~CrossoverOnePoint.with_post
+   ~CrossoverOnePoint.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.CrossoverOnePoint.with_post
+
+
+.. automethod:: saealib.CrossoverOnePoint.with_transform
 
 
 

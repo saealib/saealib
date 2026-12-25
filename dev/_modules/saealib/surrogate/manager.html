@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
+    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=7f34e31d"></script>
+    <script src="../../../_static/documentation_options.js?v=17caa7b4"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -993,6 +993,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_require_role</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._declared</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MISSING_CODE</span><span class="p">,</span> <span class="n">_UNKNOWN_CODE</span><span class="p">,</span> <span class="n">Declared</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._transformed_calls</span><span class="w"> </span><span class="kn">import</span> <span class="n">_search_transform</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span><span class="p">,</span> <span class="n">_role_context</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ParameterKind</span><span class="p">,</span>
@@ -1110,8 +1111,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">rows_y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="n">n_neighbors</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span><span class="p">,</span>
+    <span class="n">search_x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogateAccuracy</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute leave-one-out accuracy with self-exclusion.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compute leave-one-out accuracy with self-exclusion.</span>
+
+<span class="sd">    ``search_x`` holds the rows in the coordinates neighbours are searched in.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">rows_y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">rows_y</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows_x</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
@@ -1123,7 +1128,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">mask</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="n">loo_x</span> <span class="o">=</span> <span class="n">rows_x</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
         <span class="n">loo_y</span> <span class="o">=</span> <span class="n">rows_y</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
-        <span class="n">dists</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">loo_x</span> <span class="o">-</span> <span class="n">rows_x</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">dists</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">search_x</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span> <span class="o">-</span> <span class="n">search_x</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">dists</span><span class="p">)[:</span><span class="n">k</span><span class="p">]</span>
         <span class="k">with</span> <span class="n">_accuracy_copy</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">as</span> <span class="n">surrogate_copy</span><span class="p">:</span>
             <span class="n">surrogate_copy</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">loo_x</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">loo_y</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
@@ -1646,8 +1651,14 @@ window.runMermaid = runMermaid;</script>
             <span class="n">rows_x</span><span class="p">,</span> <span class="n">rows_y</span><span class="p">,</span> <span class="n">n_neighbors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_accuracy_rows</span><span class="p">(</span>
                 <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span>
             <span class="p">)</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">search</span> <span class="o">=</span> <span class="n">_search_transform</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">rows_x</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">_loo_accuracy</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">rows_x</span><span class="p">,</span> <span class="n">rows_y</span><span class="p">,</span> <span class="n">n_neighbors</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span>
+                <span class="n">rows_x</span><span class="p">,</span>
+                <span class="n">rows_y</span><span class="p">,</span>
+                <span class="n">n_neighbors</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="p">,</span>
+                <span class="n">rows_x</span> <span class="k">if</span> <span class="n">search</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">search</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">rows_x</span><span class="p">),</span>
             <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_accuracy_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">):</span>
@@ -1674,12 +1685,20 @@ window.runMermaid = runMermaid;</script>
         <span class="k">def</span><span class="w"> </span><span class="nf">build_data</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_training_data</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">)</span>
 
+        <span class="k">def</span><span class="w"> </span><span class="nf">held_out_row</span><span class="p">(</span><span class="n">train_x</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+            <span class="n">search</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">train_x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+                <span class="n">_</span><span class="p">,</span> <span class="n">search</span> <span class="o">=</span> <span class="n">_search_transform</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training_set</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">search</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">train_x</span><span class="p">,</span> <span class="n">x</span> <span class="o">=</span> <span class="n">search</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">train_x</span><span class="p">),</span> <span class="n">search</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">_held_out_row</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_prediction_kind</span><span class="p">(),</span> <span class="n">train_x</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
+
         <span class="n">prediction</span><span class="p">,</span> <span class="n">accuracy</span> <span class="o">=</span> <span class="n">_local_predict</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span>
             <span class="n">xs</span><span class="p">,</span>
             <span class="n">build_data</span><span class="p">,</span>
             <span class="k">lambda</span> <span class="n">tx</span><span class="p">,</span> <span class="n">ty</span><span class="p">:</span> <span class="n">_call_post_fit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">tx</span><span class="p">,</span> <span class="n">ty</span><span class="p">,</span> <span class="n">progress</span><span class="p">),</span>
-            <span class="k">lambda</span> <span class="n">tx</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">_held_out_row</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_prediction_kind</span><span class="p">(),</span> <span class="n">tx</span><span class="p">,</span> <span class="n">x</span><span class="p">),</span>
+            <span class="n">held_out_row</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="k">if</span> <span class="n">refit</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">accuracy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>

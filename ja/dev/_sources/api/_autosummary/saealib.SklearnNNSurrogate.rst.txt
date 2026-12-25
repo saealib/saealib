@@ -25,6 +25,7 @@
    ~SklearnNNSurrogate.solve
    ~SklearnNNSurrogate.take
    ~SklearnNNSurrogate.with_post_fit
+   ~SklearnNNSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.SklearnNNSurrogate.with_post_fit
+
+
+.. automethod:: saealib.SklearnNNSurrogate.with_transform
 
 
 

@@ -25,6 +25,7 @@
    ~CORSDistance.set_params
    ~CORSDistance.solve
    ~CORSDistance.take
+   ~CORSDistance.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.CORSDistance.take
+
+
+.. automethod:: saealib.CORSDistance.with_transform
 
 
 

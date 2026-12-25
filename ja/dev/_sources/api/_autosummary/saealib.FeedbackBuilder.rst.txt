@@ -22,6 +22,7 @@
    ~FeedbackBuilder.set_params
    ~FeedbackBuilder.solve
    ~FeedbackBuilder.take
+   ~FeedbackBuilder.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.FeedbackBuilder.take
+
+
+.. automethod:: saealib.FeedbackBuilder.with_transform
 
 
 

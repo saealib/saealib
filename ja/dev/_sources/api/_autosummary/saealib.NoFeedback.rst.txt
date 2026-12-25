@@ -22,6 +22,7 @@
    ~NoFeedback.set_params
    ~NoFeedback.solve
    ~NoFeedback.take
+   ~NoFeedback.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.NoFeedback.take
+
+
+.. automethod:: saealib.NoFeedback.with_transform
 
 
 

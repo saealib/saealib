@@ -25,6 +25,7 @@
    ~PymooAlgorithm.solve
    ~PymooAlgorithm.take
    ~PymooAlgorithm.tell
+   ~PymooAlgorithm.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.PymooAlgorithm.tell
+
+
+.. automethod:: saealib.PymooAlgorithm.with_transform
 
 
 

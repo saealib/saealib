@@ -22,6 +22,7 @@
    ~KNNObjectiveSet.set_params
    ~KNNObjectiveSet.solve
    ~KNNObjectiveSet.take
+   ~KNNObjectiveSet.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.KNNObjectiveSet.take
+
+
+.. automethod:: saealib.KNNObjectiveSet.with_transform
 
 
 

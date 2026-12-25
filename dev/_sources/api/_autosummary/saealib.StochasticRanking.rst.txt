@@ -23,6 +23,7 @@
    ~StochasticRanking.set_params
    ~StochasticRanking.solve
    ~StochasticRanking.take
+   ~StochasticRanking.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.StochasticRanking.take
+
+
+.. automethod:: saealib.StochasticRanking.with_transform
 
 
 

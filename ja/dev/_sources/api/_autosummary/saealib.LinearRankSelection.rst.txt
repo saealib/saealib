@@ -22,6 +22,7 @@
    ~LinearRankSelection.set_params
    ~LinearRankSelection.solve
    ~LinearRankSelection.take
+   ~LinearRankSelection.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.LinearRankSelection.take
+
+
+.. automethod:: saealib.LinearRankSelection.with_transform
 
 
 

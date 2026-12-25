@@ -1,0 +1,35 @@
+﻿saealib.StandardScaling
+=======================
+
+.. currentmodule:: saealib
+
+.. autoclass:: StandardScaling
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~StandardScaling.__init__
+   ~StandardScaling.fit
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.StandardScaling.__init__
+
+
+.. automethod:: saealib.StandardScaling.fit
+
+
+

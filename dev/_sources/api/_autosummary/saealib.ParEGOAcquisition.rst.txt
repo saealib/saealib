@@ -25,6 +25,7 @@
    ~ParEGOAcquisition.set_params
    ~ParEGOAcquisition.solve
    ~ParEGOAcquisition.take
+   ~ParEGOAcquisition.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.ParEGOAcquisition.take
+
+
+.. automethod:: saealib.ParEGOAcquisition.with_transform
 
 
 

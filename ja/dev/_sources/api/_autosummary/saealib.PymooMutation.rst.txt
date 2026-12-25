@@ -26,6 +26,7 @@
    ~PymooMutation.solve
    ~PymooMutation.take
    ~PymooMutation.with_post
+   ~PymooMutation.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.PymooMutation.with_post
+
+
+.. automethod:: saealib.PymooMutation.with_transform
 
 
 

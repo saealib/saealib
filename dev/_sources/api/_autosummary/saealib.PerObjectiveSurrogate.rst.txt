@@ -25,6 +25,7 @@
    ~PerObjectiveSurrogate.solve
    ~PerObjectiveSurrogate.take
    ~PerObjectiveSurrogate.with_post_fit
+   ~PerObjectiveSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.PerObjectiveSurrogate.with_post_fit
+
+
+.. automethod:: saealib.PerObjectiveSurrogate.with_transform
 
 
 

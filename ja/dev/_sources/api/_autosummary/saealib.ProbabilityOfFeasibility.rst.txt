@@ -25,6 +25,7 @@
    ~ProbabilityOfFeasibility.set_params
    ~ProbabilityOfFeasibility.solve
    ~ProbabilityOfFeasibility.take
+   ~ProbabilityOfFeasibility.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.ProbabilityOfFeasibility.take
+
+
+.. automethod:: saealib.ProbabilityOfFeasibility.with_transform
 
 
 

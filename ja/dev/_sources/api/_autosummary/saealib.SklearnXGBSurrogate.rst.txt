@@ -25,6 +25,7 @@
    ~SklearnXGBSurrogate.solve
    ~SklearnXGBSurrogate.take
    ~SklearnXGBSurrogate.with_post_fit
+   ~SklearnXGBSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.SklearnXGBSurrogate.with_post_fit
+
+
+.. automethod:: saealib.SklearnXGBSurrogate.with_transform
 
 
 

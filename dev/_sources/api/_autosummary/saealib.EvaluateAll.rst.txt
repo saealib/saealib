@@ -22,6 +22,7 @@
    ~EvaluateAll.set_params
    ~EvaluateAll.solve
    ~EvaluateAll.take
+   ~EvaluateAll.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.EvaluateAll.take
+
+
+.. automethod:: saealib.EvaluateAll.with_transform
 
 
 

@@ -25,6 +25,7 @@
    ~ProductOfFeasibility.set_params
    ~ProductOfFeasibility.solve
    ~ProductOfFeasibility.take
+   ~ProductOfFeasibility.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.ProductOfFeasibility.take
+
+
+.. automethod:: saealib.ProductOfFeasibility.with_transform
 
 
 

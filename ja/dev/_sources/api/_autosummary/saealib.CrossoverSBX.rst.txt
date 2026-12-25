@@ -26,6 +26,7 @@
    ~CrossoverSBX.solve
    ~CrossoverSBX.take
    ~CrossoverSBX.with_post
+   ~CrossoverSBX.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.CrossoverSBX.with_post
+
+
+.. automethod:: saealib.CrossoverSBX.with_transform
 
 
 

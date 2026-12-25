@@ -26,6 +26,7 @@
    ~MutationCategorical.solve
    ~MutationCategorical.take
    ~MutationCategorical.with_post
+   ~MutationCategorical.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.MutationCategorical.with_post
+
+
+.. automethod:: saealib.MutationCategorical.with_transform
 
 
 

@@ -22,6 +22,7 @@
    ~RandomInitializer.set_params
    ~RandomInitializer.solve
    ~RandomInitializer.take
+   ~RandomInitializer.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.RandomInitializer.take
+
+
+.. automethod:: saealib.RandomInitializer.with_transform
 
 
 

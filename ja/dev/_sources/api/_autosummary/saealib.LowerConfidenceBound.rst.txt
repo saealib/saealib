@@ -25,6 +25,7 @@
    ~LowerConfidenceBound.set_params
    ~LowerConfidenceBound.solve
    ~LowerConfidenceBound.take
+   ~LowerConfidenceBound.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.LowerConfidenceBound.take
+
+
+.. automethod:: saealib.LowerConfidenceBound.with_transform
 
 
 

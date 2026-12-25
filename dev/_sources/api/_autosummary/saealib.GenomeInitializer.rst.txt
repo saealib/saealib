@@ -22,6 +22,7 @@
    ~GenomeInitializer.set_params
    ~GenomeInitializer.solve
    ~GenomeInitializer.take
+   ~GenomeInitializer.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.GenomeInitializer.take
+
+
+.. automethod:: saealib.GenomeInitializer.with_transform
 
 
 

@@ -23,6 +23,7 @@
    ~PreSelectionStrategy.set_params
    ~PreSelectionStrategy.solve
    ~PreSelectionStrategy.take
+   ~PreSelectionStrategy.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.PreSelectionStrategy.take
+
+
+.. automethod:: saealib.PreSelectionStrategy.with_transform
 
 
 

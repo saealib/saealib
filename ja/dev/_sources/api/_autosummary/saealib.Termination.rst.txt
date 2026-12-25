@@ -25,6 +25,7 @@
    ~Termination.set_params
    ~Termination.solve
    ~Termination.take
+   ~Termination.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.Termination.take
+
+
+.. automethod:: saealib.Termination.with_transform
 
 
 

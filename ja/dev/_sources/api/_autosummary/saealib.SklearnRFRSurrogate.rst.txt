@@ -25,6 +25,7 @@
    ~SklearnRFRSurrogate.solve
    ~SklearnRFRSurrogate.take
    ~SklearnRFRSurrogate.with_post_fit
+   ~SklearnRFRSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.SklearnRFRSurrogate.with_post_fit
+
+
+.. automethod:: saealib.SklearnRFRSurrogate.with_transform
 
 
 

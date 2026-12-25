@@ -1,0 +1,35 @@
+﻿saealib.LogTransform
+====================
+
+.. currentmodule:: saealib
+
+.. autoclass:: LogTransform
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~LogTransform.__init__
+   ~LogTransform.apply
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.LogTransform.__init__
+
+
+.. automethod:: saealib.LogTransform.apply
+
+
+

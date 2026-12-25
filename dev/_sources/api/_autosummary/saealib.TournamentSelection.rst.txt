@@ -22,6 +22,7 @@
    ~TournamentSelection.set_params
    ~TournamentSelection.solve
    ~TournamentSelection.take
+   ~TournamentSelection.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.TournamentSelection.take
+
+
+.. automethod:: saealib.TournamentSelection.with_transform
 
 
 

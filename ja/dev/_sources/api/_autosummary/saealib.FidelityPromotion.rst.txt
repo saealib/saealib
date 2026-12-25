@@ -22,6 +22,7 @@
    ~FidelityPromotion.set_params
    ~FidelityPromotion.solve
    ~FidelityPromotion.take
+   ~FidelityPromotion.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.FidelityPromotion.take
+
+
+.. automethod:: saealib.FidelityPromotion.with_transform
 
 
 

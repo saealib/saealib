@@ -22,6 +22,7 @@
    ~RatioEvaluation.set_params
    ~RatioEvaluation.solve
    ~RatioEvaluation.take
+   ~RatioEvaluation.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.RatioEvaluation.take
+
+
+.. automethod:: saealib.RatioEvaluation.with_transform
 
 
 

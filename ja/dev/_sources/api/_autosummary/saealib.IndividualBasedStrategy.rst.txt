@@ -23,6 +23,7 @@
    ~IndividualBasedStrategy.set_params
    ~IndividualBasedStrategy.solve
    ~IndividualBasedStrategy.take
+   ~IndividualBasedStrategy.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.IndividualBasedStrategy.take
+
+
+.. automethod:: saealib.IndividualBasedStrategy.with_transform
 
 
 

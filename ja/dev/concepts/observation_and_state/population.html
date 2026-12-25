@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev257+g1d8c39fd9 ドキュメント</title>
+    <title>Population &#8212; saealib 0.1.1.dev258+g0693c06b8 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=e62e58b3"></script>
+    <script src="../../_static/documentation_options.js?v=8ed01c1a"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -509,6 +509,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/training_set.html">学習データ集合</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/acquisition_functions.html">AcquisitionFunction</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/surrogate_switching.html">サロゲート精度に基づく動的切り替え</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../surrogate_modeling/transforms.html">値の変換</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">実行と評価</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -703,7 +704,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <p><code class="docutils literal notranslate"><span class="pre">Archive</span></code>は、<code class="docutils literal notranslate"><span class="pre">ArchiveMixin</span></code>を<code class="docutils literal notranslate"><span class="pre">Population</span></code>にミックスインした具象クラスで、評価済み解を重複なく蓄積する目的で使います。</p>
 <p><code class="docutils literal notranslate"><span class="pre">add(element,</span> <span class="pre">**kwargs)</span></code>は<code class="docutils literal notranslate"><span class="pre">append</span></code>とほぼ同じ引数を取りますが、重複解を無視する点が異なります。実行がすでにアーカイブにある点の真の評価を追加し、その<code class="docutils literal notranslate"><span class="pre">f</span></code>または<code class="docutils literal notranslate"><span class="pre">g</span></code>が保存値と異なる場合、実行ごとに1回<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>を送出します。アーカイブと<code class="docutils literal notranslate"><span class="pre">result()</span></code>は最初の値を保持し、後の値はPopulationまたはParetoアーカイブに残ることがあります。
 重複判定に使う属性は<code class="docutils literal notranslate"><span class="pre">key_attr</span></code>引数（既定<code class="docutils literal notranslate"><span class="pre">&quot;x&quot;</span></code>）で指定し、<code class="docutils literal notranslate"><span class="pre">atol</span></code>/<code class="docutils literal notranslate"><span class="pre">rtol</span></code>で許容誤差を調整します。
-<code class="docutils literal notranslate"><span class="pre">get_knn(x,</span> <span class="pre">k)</span></code>はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を提供し、<a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">LocalSurrogateManager</span></a>の既定<code class="docutils literal notranslate"><span class="pre">training_set</span></code>が候補ごとの局所学習データを集める際に使います。</p>
+<code class="docutils literal notranslate"><span class="pre">get_knn(x,</span> <span class="pre">k)</span></code>はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を、問題の単位で行います。<a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">LocalSurrogateManager</span></a>の既定<code class="docutils literal notranslate"><span class="pre">training_set</span></code>は、変数を<a class="reference internal" href="../surrogate_modeling/transforms.html"><span class="std std-doc">変換しない</span></a>ときにこれを使います。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
 
 <span class="n">arc</span> <span class="o">=</span> <span class="n">Archive</span><span class="p">(</span><span class="n">attrs</span><span class="p">,</span> <span class="n">init_capacity</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">key_attr</span><span class="o">=</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>
@@ -741,7 +742,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 <li><p><a class="reference internal" href="../search_algorithms/algorithm.html"><span class="std std-doc">Algorithm</span></a>：作業用Populationと<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>を消費する</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">set_cache</span></code>/<code class="docutils literal notranslate"><span class="pre">get_cache</span></code>によるソート結果の使い回し</p></li>
 <li><p><a class="reference internal" href="../problem_and_ranking/dominance.html"><span class="std std-doc">Dominance</span></a>：<code class="docutils literal notranslate"><span class="pre">ParetoArchive</span></code>が非優越解判定に使う<code class="docutils literal notranslate"><span class="pre">Dominator</span></code></p></li>
-<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>：<code class="docutils literal notranslate"><span class="pre">Archive.get_knn</span></code>を使う局所学習データの収集</p></li>
+<li><p><a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>：アーカイブからの局所学習データの収集</p></li>
 </ul>
 </section>
 <section id="id6">

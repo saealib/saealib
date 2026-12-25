@@ -23,6 +23,7 @@
    ~DirectStrategy.set_params
    ~DirectStrategy.solve
    ~DirectStrategy.take
+   ~DirectStrategy.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.DirectStrategy.take
+
+
+.. automethod:: saealib.DirectStrategy.with_transform
 
 
 

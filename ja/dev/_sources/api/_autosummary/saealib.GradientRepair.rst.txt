@@ -22,6 +22,7 @@
    ~GradientRepair.set_params
    ~GradientRepair.solve
    ~GradientRepair.take
+   ~GradientRepair.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.GradientRepair.take
+
+
+.. automethod:: saealib.GradientRepair.with_transform
 
 
 

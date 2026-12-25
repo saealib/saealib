@@ -22,6 +22,7 @@
    ~TerminationCondition.set_params
    ~TerminationCondition.solve
    ~TerminationCondition.take
+   ~TerminationCondition.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.TerminationCondition.take
+
+
+.. automethod:: saealib.TerminationCondition.with_transform
 
 
 

@@ -23,6 +23,7 @@
    ~FeasibilityFirst.set_params
    ~FeasibilityFirst.solve
    ~FeasibilityFirst.take
+   ~FeasibilityFirst.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.FeasibilityFirst.take
+
+
+.. automethod:: saealib.FeasibilityFirst.with_transform
 
 
 

@@ -28,6 +28,7 @@
    ~NSGA3Comparator.solve
    ~NSGA3Comparator.sort_population
    ~NSGA3Comparator.take
+   ~NSGA3Comparator.with_transform
 
 
 
@@ -74,6 +75,9 @@
 
 
 .. automethod:: saealib.NSGA3Comparator.take
+
+
+.. automethod:: saealib.NSGA3Comparator.with_transform
 
 
 

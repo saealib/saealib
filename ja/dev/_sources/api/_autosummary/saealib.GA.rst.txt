@@ -24,6 +24,7 @@
    ~GA.solve
    ~GA.take
    ~GA.tell
+   ~GA.with_transform
 
 
 
@@ -58,6 +59,9 @@
 
 
 .. automethod:: saealib.GA.tell
+
+
+.. automethod:: saealib.GA.with_transform
 
 
 

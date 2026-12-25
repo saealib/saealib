@@ -25,6 +25,7 @@
    ~SMSEGOAcquisition.set_params
    ~SMSEGOAcquisition.solve
    ~SMSEGOAcquisition.take
+   ~SMSEGOAcquisition.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.SMSEGOAcquisition.take
+
+
+.. automethod:: saealib.SMSEGOAcquisition.with_transform
 
 
 

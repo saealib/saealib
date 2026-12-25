@@ -22,6 +22,7 @@
    ~FidelityEvaluation.set_params
    ~FidelityEvaluation.solve
    ~FidelityEvaluation.take
+   ~FidelityEvaluation.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.FidelityEvaluation.take
+
+
+.. automethod:: saealib.FidelityEvaluation.with_transform
 
 
 

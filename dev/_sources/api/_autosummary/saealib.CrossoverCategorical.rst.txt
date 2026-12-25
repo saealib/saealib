@@ -26,6 +26,7 @@
    ~CrossoverCategorical.solve
    ~CrossoverCategorical.take
    ~CrossoverCategorical.with_post
+   ~CrossoverCategorical.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.CrossoverCategorical.with_post
+
+
+.. automethod:: saealib.CrossoverCategorical.with_transform
 
 
 

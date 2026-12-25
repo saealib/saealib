@@ -22,6 +22,7 @@
    ~ArchiveObjectiveSet.set_params
    ~ArchiveObjectiveSet.solve
    ~ArchiveObjectiveSet.take
+   ~ArchiveObjectiveSet.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.ArchiveObjectiveSet.take
+
+
+.. automethod:: saealib.ArchiveObjectiveSet.with_transform
 
 
 

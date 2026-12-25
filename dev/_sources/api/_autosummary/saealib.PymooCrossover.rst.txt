@@ -26,6 +26,7 @@
    ~PymooCrossover.solve
    ~PymooCrossover.take
    ~PymooCrossover.with_post
+   ~PymooCrossover.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.PymooCrossover.with_post
+
+
+.. automethod:: saealib.PymooCrossover.with_transform
 
 
 

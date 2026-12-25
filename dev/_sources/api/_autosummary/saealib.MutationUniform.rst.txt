@@ -26,6 +26,7 @@
    ~MutationUniform.solve
    ~MutationUniform.take
    ~MutationUniform.with_post
+   ~MutationUniform.with_transform
 
 
 
@@ -66,6 +67,9 @@
 
 
 .. automethod:: saealib.MutationUniform.with_post
+
+
+.. automethod:: saealib.MutationUniform.with_transform
 
 
 

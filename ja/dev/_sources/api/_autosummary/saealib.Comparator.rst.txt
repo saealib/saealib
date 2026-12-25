@@ -28,6 +28,7 @@
    ~Comparator.solve
    ~Comparator.sort_population
    ~Comparator.take
+   ~Comparator.with_transform
 
 
 
@@ -74,6 +75,9 @@
 
 
 .. automethod:: saealib.Comparator.take
+
+
+.. automethod:: saealib.Comparator.with_transform
 
 
 

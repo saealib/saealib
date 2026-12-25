@@ -22,6 +22,7 @@
    ~TrainingSet.set_params
    ~TrainingSet.solve
    ~TrainingSet.take
+   ~TrainingSet.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.TrainingSet.take
+
+
+.. automethod:: saealib.TrainingSet.with_transform
 
 
 

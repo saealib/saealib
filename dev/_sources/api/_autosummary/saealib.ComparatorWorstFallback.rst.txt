@@ -22,6 +22,7 @@
    ~ComparatorWorstFallback.set_params
    ~ComparatorWorstFallback.solve
    ~ComparatorWorstFallback.take
+   ~ComparatorWorstFallback.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.ComparatorWorstFallback.take
+
+
+.. automethod:: saealib.ComparatorWorstFallback.with_transform
 
 
 

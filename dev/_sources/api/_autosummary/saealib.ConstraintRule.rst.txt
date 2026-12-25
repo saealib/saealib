@@ -23,6 +23,7 @@
    ~ConstraintRule.set_params
    ~ConstraintRule.solve
    ~ConstraintRule.take
+   ~ConstraintRule.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.ConstraintRule.take
+
+
+.. automethod:: saealib.ConstraintRule.with_transform
 
 
 

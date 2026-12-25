@@ -22,6 +22,7 @@
    ~TruncationSelection.set_params
    ~TruncationSelection.solve
    ~TruncationSelection.take
+   ~TruncationSelection.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.TruncationSelection.take
+
+
+.. automethod:: saealib.TruncationSelection.with_transform
 
 
 

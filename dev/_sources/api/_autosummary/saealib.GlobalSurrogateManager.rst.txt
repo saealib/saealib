@@ -24,6 +24,7 @@
    ~GlobalSurrogateManager.set_params
    ~GlobalSurrogateManager.solve
    ~GlobalSurrogateManager.take
+   ~GlobalSurrogateManager.with_transform
 
 
 
@@ -58,6 +59,9 @@
 
 
 .. automethod:: saealib.GlobalSurrogateManager.take
+
+
+.. automethod:: saealib.GlobalSurrogateManager.with_transform
 
 
 

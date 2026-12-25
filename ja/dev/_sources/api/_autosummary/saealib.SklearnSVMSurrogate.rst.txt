@@ -25,6 +25,7 @@
    ~SklearnSVMSurrogate.solve
    ~SklearnSVMSurrogate.take
    ~SklearnSVMSurrogate.with_post_fit
+   ~SklearnSVMSurrogate.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.SklearnSVMSurrogate.with_post_fit
+
+
+.. automethod:: saealib.SklearnSVMSurrogate.with_transform
 
 
 

@@ -22,6 +22,7 @@
    ~ConstraintObjectiveSet.set_params
    ~ConstraintObjectiveSet.solve
    ~ConstraintObjectiveSet.take
+   ~ConstraintObjectiveSet.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.ConstraintObjectiveSet.take
+
+
+.. automethod:: saealib.ConstraintObjectiveSet.with_transform
 
 
 

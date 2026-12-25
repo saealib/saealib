@@ -28,6 +28,7 @@
    ~RNSGA2Comparator.solve
    ~RNSGA2Comparator.sort_population
    ~RNSGA2Comparator.take
+   ~RNSGA2Comparator.with_transform
 
 
 
@@ -74,6 +75,9 @@
 
 
 .. automethod:: saealib.RNSGA2Comparator.take
+
+
+.. automethod:: saealib.RNSGA2Comparator.with_transform
 
 
 

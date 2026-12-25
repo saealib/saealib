@@ -23,6 +23,7 @@
    ~AcquisitionFunction.set_params
    ~AcquisitionFunction.solve
    ~AcquisitionFunction.take
+   ~AcquisitionFunction.with_transform
 
 
 
@@ -54,6 +55,9 @@
 
 
 .. automethod:: saealib.AcquisitionFunction.take
+
+
+.. automethod:: saealib.AcquisitionFunction.with_transform
 
 
 

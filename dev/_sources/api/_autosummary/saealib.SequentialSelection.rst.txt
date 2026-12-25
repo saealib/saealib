@@ -22,6 +22,7 @@
    ~SequentialSelection.set_params
    ~SequentialSelection.solve
    ~SequentialSelection.take
+   ~SequentialSelection.with_transform
 
 
 
@@ -50,6 +51,9 @@
 
 
 .. automethod:: saealib.SequentialSelection.take
+
+
+.. automethod:: saealib.SequentialSelection.with_transform
 
 
 

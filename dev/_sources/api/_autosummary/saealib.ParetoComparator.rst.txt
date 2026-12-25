@@ -28,6 +28,7 @@
    ~ParetoComparator.solve
    ~ParetoComparator.sort_population
    ~ParetoComparator.take
+   ~ParetoComparator.with_transform
 
 
 
@@ -74,6 +75,9 @@
 
 
 .. automethod:: saealib.ParetoComparator.take
+
+
+.. automethod:: saealib.ParetoComparator.with_transform
 
 
 

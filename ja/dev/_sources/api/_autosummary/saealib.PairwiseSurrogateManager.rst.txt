@@ -24,6 +24,7 @@
    ~PairwiseSurrogateManager.set_params
    ~PairwiseSurrogateManager.solve
    ~PairwiseSurrogateManager.take
+   ~PairwiseSurrogateManager.with_transform
 
 
 
@@ -58,6 +59,9 @@
 
 
 .. automethod:: saealib.PairwiseSurrogateManager.take
+
+
+.. automethod:: saealib.PairwiseSurrogateManager.with_transform
 
 
 

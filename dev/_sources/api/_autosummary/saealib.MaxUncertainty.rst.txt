@@ -25,6 +25,7 @@
    ~MaxUncertainty.set_params
    ~MaxUncertainty.solve
    ~MaxUncertainty.take
+   ~MaxUncertainty.with_transform
 
 
 
@@ -62,6 +63,9 @@
 
 
 .. automethod:: saealib.MaxUncertainty.take
+
+
+.. automethod:: saealib.MaxUncertainty.with_transform
 
 
 

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev257+g1d8c39fd9 documentation</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev258+g0693c06b8 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=7f34e31d"></script>
+    <script src="../../_static/documentation_options.js?v=17caa7b4"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -510,6 +510,7 @@
 <li class="toctree-l2"><a class="reference internal" href="training_set.html">TrainingSet</a></li>
 <li class="toctree-l2"><a class="reference internal" href="acquisition_functions.html">AcquisitionFunction</a></li>
 <li class="toctree-l2"><a class="reference internal" href="surrogate_switching.html">AccuracyBasedSurrogateSwitcher</a></li>
+<li class="toctree-l2"><a class="reference internal" href="transforms.html">Transforming values</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../execution_and_evaluation.html">Execution and evaluation</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -665,7 +666,7 @@ Archive-based criteria such as <code class="docutils literal notranslate"><span 
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">kernel</span></code> and <code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code> are the values as configured; <code class="docutils literal notranslate"><span class="pre">resolved_kernel</span></code> and <code class="docutils literal notranslate"><span class="pre">resolved_polynomial_degree</span></code> expose what a <code class="docutils literal notranslate"><span class="pre">fit()</span></code> call actually resolves and uses, keeping the configured <code class="docutils literal notranslate"><span class="pre">RBFKernel</span></code> instance itself immutable.
 Reassigning <code class="docutils literal notranslate"><span class="pre">kernel</span></code>/<code class="docutils literal notranslate"><span class="pre">polynomial_degree</span></code>/<code class="docutils literal notranslate"><span class="pre">solver</span></code>/<code class="docutils literal notranslate"><span class="pre">alpha</span></code> invalidates any fitted state; <code class="docutils literal notranslate"><span class="pre">predict()</span></code> then raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> until the next <code class="docutils literal notranslate"><span class="pre">fit()</span></code>.</p>
-<p>Kernels carrying a <code class="docutils literal notranslate"><span class="pre">length_scale</span></code> field (in the same distance units as the input data) resolve it automatically to the median pairwise training-point distance when left <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<p>Kernels carrying a <code class="docutils literal notranslate"><span class="pre">length_scale</span></code> field (in the units of the <a class="reference internal" href="transforms.html"><span class="std std-doc">transformed variables</span></a>: by default 1 is the width of the bounds) resolve it automatically to the median pairwise training-point distance when left <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 <p>Each kernel declares two independent degrees. <code class="docutils literal notranslate"><span class="pre">min_polynomial_degree</span></code> is the lowest degree the kernel accepts — passing anything below it, <code class="docutils literal notranslate"><span class="pre">None</span></code> included, raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>. <code class="docutils literal notranslate"><span class="pre">auto_polynomial_degree</span></code> is what <code class="docutils literal notranslate"><span class="pre">polynomial_degree=&quot;auto&quot;</span></code> resolves to, which may be higher than the minimum.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>

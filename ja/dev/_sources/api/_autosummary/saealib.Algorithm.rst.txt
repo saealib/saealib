@@ -24,6 +24,7 @@
    ~Algorithm.solve
    ~Algorithm.take
    ~Algorithm.tell
+   ~Algorithm.with_transform
 
 
 
@@ -58,6 +59,9 @@
 
 
 .. automethod:: saealib.Algorithm.tell
+
+
+.. automethod:: saealib.Algorithm.with_transform
 
 
 

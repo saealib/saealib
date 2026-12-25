@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.gb &#8212; saealib 0.1.1.dev255+g8c36a3240 ドキュメント</title>
+    <title>saealib.strategies.gb &#8212; saealib 0.1.1.dev256+g00cfc14e4 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=83ad584f"></script>
+    <script src="../../../_static/documentation_options.js?v=b1716315"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -996,6 +996,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.manager</span><span class="w"> </span><span class="kn">import</span> <span class="n">_predicted</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_objective_values_only</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.training_set</span><span class="w"> </span><span class="kn">import</span> <span class="n">_archive_like_candidates</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProblemView</span>
@@ -1207,6 +1208,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
                 <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
             <span class="p">)</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="n">archive</span>
+        <span class="k">if</span> <span class="n">feature_encoder</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">known</span> <span class="o">=</span> <span class="n">_archive_like_candidates</span><span class="p">(</span>
+                <span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">feature_encoder</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">inner_builder</span> <span class="o">=</span> <span class="n">PredictedFeedback</span><span class="p">()</span>
             <span class="k">for</span> <span class="n">offset</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
@@ -1240,7 +1246,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
                 <span class="k">with</span> <span class="n">_reading</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">inner_pred</span><span class="p">):</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
-                        <span class="n">inner_x</span><span class="p">,</span> <span class="n">inner_pred</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">inner_progress</span>
+                        <span class="n">inner_x</span><span class="p">,</span> <span class="n">inner_pred</span><span class="p">,</span> <span class="n">known</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">inner_progress</span>
                     <span class="p">)</span>
                 <span class="n">inner_feedback</span> <span class="o">=</span> <span class="n">inner_builder</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
                     <span class="n">inner_candidates</span><span class="p">,</span>
@@ -1289,7 +1295,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_needs_scores</span><span class="p">():</span>
                 <span class="k">with</span> <span class="n">_reading</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">prediction</span><span class="p">):</span>
                     <span class="n">scored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
-                        <span class="n">final_x</span><span class="p">,</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">final_progress</span>
+                        <span class="n">final_x</span><span class="p">,</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">known</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">final_progress</span>
                     <span class="p">)</span>
         <span class="n">plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">scored</span><span class="p">)</span>
         <span class="n">_require_plan</span><span class="p">(</span>

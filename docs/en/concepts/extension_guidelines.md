@@ -67,6 +67,8 @@ Some hooks take context keyword arguments.
 `SurrogateManager.fit` and `predict` take `population`, `comparator`, `feature_encoder`, and `progress` as keyword arguments.
 Custom overrides declare the same names and keyword-only kinds; check the base-class signature before overriding.
 A class that defines `TrainingSet.build` also declares `target_kind`; see [TrainingSet](surrogate_modeling/training_set.md).
+A class that defines `SurrogateManager.predict` also declares `predicts` and `provides_uncertainty`; see [SurrogateManager](surrogate_modeling/surrogate_manager.md).
+A class that defines `AcquisitionFunction.evaluate` or `PointwiseAcquisition.score` also declares `reads` and `requires_uncertainty`; see [AcquisitionFunction](surrogate_modeling/acquisition_functions.md).
 
 Hooks that stay pure computation — `Surrogate.fit`/`predict`, crossover/mutation bodies, `Comparator`, `Decomposition`, `Variable` — take no context argument.
 

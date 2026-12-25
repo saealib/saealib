@@ -12,11 +12,12 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
 from saealib._rng import _operator_rng
+from saealib.component._declared import Declared
 from saealib.component._direction import (
     _Directed,
     _passed_to,
@@ -35,9 +36,12 @@ from saealib.component.tree import build_tree
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.surrogate._prediction_meaning import (
     _COMPARES,
-    _WORKING_PAIRS,
-    _acquisition_mismatch,
+    _KIND_NAMES,
+    _advice,
+    _channel_read,
     _mismatch_message,
+    _misreading,
+    _reads,
 )
 from saealib.surrogate.prediction import (
     _OBJECTIVE_TARGET,
@@ -109,19 +113,25 @@ _SCORING: ContextVar[tuple[Any, tuple[_Reader, ...]] | None] = ContextVar(
 )
 
 
-def _refuse_kind(reads: str, kind: str) -> None:
+def _refuse_kind(text: str, kind: str, reads: tuple[str, ...]) -> None:
     raise ConfigurationError(
-        _mismatch_message(reads, "the surrogate manager", kind, _WORKING_PAIRS[kind]),
+        _mismatch_message(
+            text, "the surrogate manager", kind, _advice(kind, reads), reads
+        ),
         code="prediction_kind_mismatch",
     )
 
 
 def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) -> None:
     """Refuse a prediction whose values ``acquisition`` would misread."""
-    kind = _target_kind_of_prediction(prediction)
-    reads = _acquisition_mismatch(acquisition, kind)
-    if reads is not None:
-        _refuse_kind(reads, kind)
+    if prediction is None or _hands_on_channels(acquisition):
+        return
+    channel = prediction.channels.get(_channel_read(acquisition))
+    if channel is None or channel.kind is None:
+        return
+    misreading = _misreading(acquisition, channel.kind)
+    if misreading is not None:
+        _refuse_kind(misreading[0], channel.kind, misreading[1])
 
 
 def _require_comparable(
@@ -140,7 +150,9 @@ def _require_comparable(
             if reader is acquisition:
                 kind = read_kind
     if kind != _OBJECTIVE_TARGET:
-        _refuse_kind(f"{type(acquisition).__name__} {_COMPARES}", kind)
+        _refuse_kind(
+            f"{type(acquisition).__name__} {_COMPARES}", kind, (_OBJECTIVE_TARGET,)
+        )
 
 
 def _readers_of(
@@ -194,6 +206,22 @@ def _objective_columns(archive: Any) -> int | None:
     return f.shape[1] if f.ndim == 2 else None
 
 
+_READS = Declared(
+    _KIND_NAMES,
+    about=("evaluate", "score"),
+    meaning="which predictions it reads",
+    several=True,
+)
+_REQUIRES_UNCERTAINTY = Declared(
+    {
+        False: "works without uncertainty estimates",
+        True: "needs uncertainty estimates (prediction.std)",
+    },
+    about=("evaluate", "score"),
+    meaning="whether it needs uncertainty estimates",
+)
+
+
 class AcquisitionFunction(_Directed, Component):
     """
     Abstract base class for acquisition functions (infill criteria).
@@ -211,21 +239,29 @@ class AcquisitionFunction(_Directed, Component):
         ``direction`` passed to the current call, else +1 per output while labels
         or ranks are scored, else the direction of the problem being solved.
         None, outside a run, minimizes every objective.
+    reads : tuple of str
+        The kinds of predictions the scoring can read: ``"objective"`` for
+        objective values, ``"score"`` for labels or ranks, and ``"constraint"``
+        for constraint values. ``()`` reads no prediction. There is no default: a
+        class that defines ``evaluate()`` or ``score()`` states it, and a subclass
+        that leaves both alone inherits it.
+    requires_uncertainty : bool
+        Whether the scoring needs uncertainty estimates. Stated like ``reads``.
+    channel : str
+        Name of the prediction channel the scoring reads.
     direction_sensitive : bool
         Whether scoring reads ``direction``. Only then is the length of a
         direction passed to a call checked.
     """
 
-    # Validation reports declared mismatches as errors per prediction channel.
-    requires_uncertainty: bool = False
+    reads: tuple[str, ...] = cast(Any, _READS)
+    requires_uncertainty: bool = cast(Any, _REQUIRES_UNCERTAINTY)
+    channel: str = "objective"
 
     direction_sensitive: bool = True
 
-    # Whether scoring compares the prediction with the objectives in the archive.
+    # Whether the reference is taken from the objectives in the archive.
     _compares_with_objectives: bool = False
-
-    # Whether scoring follows the direction of the objectives without comparing.
-    _reads_objective_direction: bool = False
 
     # Whether ``weights`` holds the importance of each objective.
     _weighs_objectives: bool = False
@@ -385,6 +421,10 @@ class PointwiseAcquisition(AcquisitionFunction):
     Concrete subclasses implement ``compute_reference()`` (once per prepared
     reference) and ``score()`` (per candidate batch, given that reference).
     """
+
+    # The evaluate() below is the same for all, so that score() is described.
+    reads = cast(Any, _READS)
+    requires_uncertainty = cast(Any, _REQUIRES_UNCERTAINTY)
 
     @abstractmethod
     def compute_reference(
@@ -551,6 +591,19 @@ class CompositeAcquisition(AcquisitionFunction):
         self.acquisitions = acquisitions
         self.combine_fn = combine_fn
 
+    @property
+    def reads(self) -> tuple[str, ...]:  # ty: ignore[incompatible-property-override]
+        """The kinds of predictions that at least one part reads."""
+        held = [_reads(part) or () for part in self.acquisitions.values()]
+        return tuple(kind for kind in _KIND_NAMES if any(kind in r for r in held))
+
+    @property
+    def requires_uncertainty(self) -> bool:  # ty: ignore[incompatible-property-override]
+        """Whether at least one part needs uncertainty estimates."""
+        return any(
+            part.requires_uncertainty is True for part in self.acquisitions.values()
+        )
+
     def _direction_columns(
         self, method: str, arguments: Mapping[str, Any]
     ) -> int | None:
@@ -665,3 +718,12 @@ class CompositeAcquisition(AcquisitionFunction):
                 f"expected ({n},)"
             )
         return AcquisitionResult(scores=combined)
+
+
+def _hands_on_channels(acquisition: Any) -> bool:
+    """Return whether each part of ``acquisition`` gets the channel of its name."""
+    return (
+        isinstance(acquisition, CompositeAcquisition)
+        and type(acquisition).evaluate is CompositeAcquisition.evaluate
+        and isinstance(acquisition.acquisitions, Mapping)
+    )

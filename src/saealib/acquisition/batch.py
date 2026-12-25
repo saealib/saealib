@@ -72,6 +72,7 @@ def _qei_order(values: np.ndarray, best: float) -> tuple[np.ndarray, np.ndarray]
 class BatchExpectedImprovement(AcquisitionFunction):
     """Monte Carlo qEI with candidate-joint covariance and greedy set utility."""
 
+    reads = ("objective",)
     requires_uncertainty = True
     _compares_with_objectives = True
 

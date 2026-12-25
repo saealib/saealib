@@ -12,6 +12,7 @@ from saealib.acquisition.base import (
     AcquisitionResult,
 )
 from saealib.registry import register
+from saealib.surrogate._prediction_meaning import _channel_read
 
 if TYPE_CHECKING:
     from saealib.execution.driving import Progress
@@ -39,6 +40,9 @@ class WinRateAcquisition(AcquisitionFunction):
     them itself.
     """
 
+    reads = ("score",)
+    requires_uncertainty = False
+    channel = "win_rate"
     # Win rate is not an objective-space quantity; it has no direction.
     direction_sensitive: bool = False
 
@@ -77,7 +81,7 @@ class WinRateAcquisition(AcquisitionFunction):
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
         return AcquisitionResult(
             scores=np.array(
-                prediction.channels["win_rate"].value[:, 0],
+                prediction.channels[_channel_read(self)].value[:, 0],
                 dtype=np.float64,
                 copy=True,
             )

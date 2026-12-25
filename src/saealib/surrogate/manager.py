@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 import numpy as np
 
 from saealib.algorithms.base import _require_role
+from saealib.component._declared import _MISSING_CODE, _UNKNOWN_CODE, Declared
 from saealib.component.base import Component, _role_context
 from saealib.component.roles import (
     ParameterKind,
@@ -40,8 +41,9 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import register
+from saealib.surrogate._prediction_meaning import _KIND_NAMES
 from saealib.surrogate.accuracy import (
     AccuracyEvaluator,
     SurrogateAccuracy,
@@ -56,8 +58,7 @@ from saealib.surrogate.prediction import (
     _SCORE_TARGET,
     PredictionChannel,
     SurrogatePrediction,
-    _target_kind_of_prediction,
-    _with_target_kind,
+    _with_kinds,
 )
 from saealib.surrogate.training_set import (
     ArchiveObjectiveSet,
@@ -244,6 +245,32 @@ def _pairwise_win_rates(
     return win_rates
 
 
+_FROM_TRAINING_SET = "training_set"
+_NOT_STATED = "unknown"
+_PREDICTS = Declared(
+    {
+        **_KIND_NAMES,
+        _FROM_TRAINING_SET: "what the training set holds",
+        _NOT_STATED: "each PredictionChannel states its kind",
+    },
+    about=("predict",),
+    meaning="what its predictions hold",
+    by_channel=True,
+    derived=True,
+)
+_PROVIDES_UNCERTAINTY = Declared(
+    {
+        True: "returns uncertainty estimates (std)",
+        False: "returns none",
+        _NOT_STATED: "not known in advance",
+    },
+    about=("predict",),
+    meaning="whether it returns uncertainty estimates",
+    by_channel=True,
+    derived=True,
+)
+
+
 class SurrogateManager(Component):
     """Fit surrogates and predict candidates for a driven run.
 
@@ -256,12 +283,26 @@ class SurrogateManager(Component):
         the component's position.
     last_accuracy : SurrogateAccuracy or None
         Accuracy metrics computed after the most recent fit or prediction.
+    predicts : str or mapping
+        What the predictions hold: ``"objective"``, ``"score"``, or
+        ``"constraint"``, ``"training_set"`` for the ``target_kind`` of the
+        training set, ``"unknown"`` when every returned channel states its
+        ``kind``, or a mapping from the names of the returned channels to these. A
+        class that defines ``predict()`` states it. ``None`` as long as ``predict()``
+        is the one of this class: the value follows from the parts.
+    provides_uncertainty : bool, str, or mapping
+        Whether the predictions have uncertainty estimates: ``True``, ``False``,
+        ``"unknown"``, or a mapping from channel names. Stated like ``predicts``.
     """
 
     reports_surrogate_accuracy: ClassVar[bool] = True
     last_accuracy: SurrogateAccuracy | None = None
     surrogate: Any
     training_set: Any
+    predicts: str | Mapping[str, str] | None = cast(Any, _PREDICTS)
+    provides_uncertainty: bool | str | Mapping[str, bool | str] | None = cast(
+        Any, _PROVIDES_UNCERTAINTY
+    )
 
     def fit(
         self,
@@ -344,8 +385,66 @@ class SurrogateManager(Component):
         ``None`` means that the manager does not tell, and ``""`` that it
         returns no ``"objective"`` channel.
         """
+        stated = _PREDICTS.read(self)
+        if stated is None:
+            return self._derived_channel_kind(name)
+        if isinstance(stated, Mapping):
+            if name not in stated:
+                return "" if name == "objective" else None
+            kind = stated[name]
+        else:
+            kind = stated if name == "objective" else None
+        if kind == _FROM_TRAINING_SET:
+            return self._prediction_kind()
+        return None if kind == _NOT_STATED else kind
+
+    def _derived_channel_kind(self, name: str) -> str | None:
+        """Return the kind of ``name`` when only the parts tell it."""
         del name
         return None
+
+    def _prediction_kind(self) -> str:
+        """Return what a surrogate fitted on the training set predicts."""
+        training_set = getattr(self, "training_set", None)
+        if training_set is None:
+            raise ConfigurationError(
+                f"{type(self).__name__}.{_PREDICTS.name} is {_FROM_TRAINING_SET!r}, "
+                "but the manager holds no training set",
+                code=_UNKNOWN_CODE,
+            )
+        return _target_kind_of(training_set)
+
+
+def _predicted(manager: Any, *arguments: Any, **options: Any) -> SurrogatePrediction:
+    """Return what ``manager`` predicts, with the kinds it declares recorded.
+
+    A single declared kind describes ``"objective"`` and every other channel that
+    does not state its own.
+    """
+    prediction = manager.predict(*arguments, **options)
+    stated = _PREDICTS.read(manager) if isinstance(manager, SurrogateManager) else None
+    if stated is None or not isinstance(prediction, SurrogatePrediction):
+        return prediction
+    kinds: dict[str, str] = {}
+    for name, channel in prediction.channels.items():
+        if isinstance(stated, Mapping):
+            kind = stated.get(name)
+        else:
+            kind = stated if name == "objective" or channel.kind is None else None
+        if kind == _FROM_TRAINING_SET:
+            kind = manager._prediction_kind()
+        if kind == _NOT_STATED:
+            if channel.kind is None:
+                raise ConfigurationError(
+                    f"{type(manager).__name__} declares {_PREDICTS.name} = "
+                    f"{stated!r}, but its channel {name!r} does not state what it "
+                    "holds. Return PredictionChannel(value, kind=...) with one of "
+                    f"{', '.join(map(repr, _KIND_NAMES))}",
+                    code=_MISSING_CODE,
+                )
+        elif kind is not None:
+            kinds[name] = kind
+    return _with_kinds(prediction, kinds)
 
 
 _KW = ParameterKind.KEYWORD_ONLY
@@ -422,7 +521,7 @@ class _SingleSurrogateManagerComponent(SurrogateManager):
             return _SCORE_TARGET
         return kind
 
-    def _channel_kind(self, name: str = "objective") -> str | None:
+    def _derived_channel_kind(self, name: str) -> str | None:
         own = type(self)
         if (
             name != "objective"
@@ -462,7 +561,9 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
 
     def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
         self._maybe_fit(refit, archive, population, comparator, encoder, progress)
-        return _with_target_kind(self.surrogate.predict(xs), self._prediction_kind())
+        return _with_kinds(
+            self.surrogate.predict(xs), {"objective": self._prediction_kind()}
+        )
 
 
 @register()
@@ -521,7 +622,7 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
         )
         if accuracy is not None:
             self.last_accuracy = accuracy
-        return _with_target_kind(prediction, self._prediction_kind())
+        return _with_kinds(prediction, {"objective": self._prediction_kind()})
 
 
 class CompositeSurrogateManager(SurrogateManager):
@@ -557,7 +658,8 @@ class CompositeSurrogateManager(SurrogateManager):
     def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
         channels: dict[str, PredictionChannel] = {}
         for name, manager in self.managers.items():
-            child_pred = manager.predict(
+            child_pred = _predicted(
+                manager,
                 xs,
                 archive,
                 refit=refit,
@@ -566,12 +668,14 @@ class CompositeSurrogateManager(SurrogateManager):
                 feature_encoder=encoder,
                 progress=progress,
             )
-            channel = PredictionChannel(value=child_pred.value, std=child_pred.std)
-            channel._target_kind = _target_kind_of_prediction(child_pred)
-            channels[name] = channel
+            channels[name] = PredictionChannel(
+                value=child_pred.value,
+                std=child_pred.std,
+                kind=child_pred.channels["objective"].kind,
+            )
         return SurrogatePrediction(channels=channels)
 
-    def _channel_kind(self, name: str = "objective") -> str | None:
+    def _derived_channel_kind(self, name: str) -> str | None:
         own = type(self)
         if (
             own.predict is not SurrogateManager.predict
@@ -630,11 +734,10 @@ class PairwiseSurrogateManager(SurrogateManager):
         win_rates = _pairwise_win_rates(
             self.surrogate, xs, archive_x, self.n_ref, self.rng
         )
-        channel = PredictionChannel(value=win_rates[:, None])
-        channel._target_kind = _SCORE_TARGET
+        channel = PredictionChannel(value=win_rates[:, None], kind=_SCORE_TARGET)
         return SurrogatePrediction(channels={"win_rate": channel})
 
-    def _channel_kind(self, name: str = "objective") -> str | None:
+    def _derived_channel_kind(self, name: str) -> str | None:
         own = type(self)
         if (
             own.predict is not SurrogateManager.predict
@@ -669,6 +772,7 @@ def _split_prediction(prediction: SurrogatePrediction) -> list[SurrogatePredicti
                 covariance=channel.covariance,
                 samples=channel.samples,
                 metadata=channel.metadata,
+                kind=channel.kind,
             )
             for name, channel in prediction.channels.items()
         }
@@ -731,7 +835,9 @@ def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePredi
                 "predictions but not others."
             )
         channels[name] = PredictionChannel(
-            value=np.concatenate(values, axis=0), std=std
+            value=np.concatenate(values, axis=0),
+            std=std,
+            kind=predictions[0].channels[name].kind,
         )
 
     x = None

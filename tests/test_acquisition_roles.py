@@ -145,6 +145,9 @@ def test_the_role_parameters_are_the_borrowed_values() -> None:
 
 def test_omitting_prepared_prepares_and_an_explicit_none_does_not() -> None:
     class Counting(PointwiseAcquisition):
+        reads = ()
+        requires_uncertainty = False
+
         def __init__(self) -> None:
             self.prepares = 0
 
@@ -328,6 +331,9 @@ def test_a_renamed_role_parameter_is_refused() -> None:
     with pytest.raises(ConfigurationError) as refused:
 
         class Renamed(AcquisitionFunction):
+            reads = ()
+            requires_uncertainty = False
+
             def evaluate(  # ty: ignore[incompatible-method-override]
                 self,
                 candidates,
@@ -346,6 +352,9 @@ def test_a_renamed_role_parameter_is_refused() -> None:
 
 def test_an_override_with_trailing_kwargs_is_accepted() -> None:
     class Trailing(PointwiseAcquisition):
+        reads = ()
+        requires_uncertainty = False
+
         def compute_reference(self, archive, rng=None, **kwargs):
             return None
 
@@ -366,6 +375,9 @@ def test_an_override_with_trailing_kwargs_is_accepted() -> None:
 class PrepareCounter(PointwiseAcquisition):
     """Acquisition that counts how often it prepares a reference."""
 
+    reads = ()
+    requires_uncertainty = False
+
     def __init__(self) -> None:
         self.prepared_count = 0
 
@@ -379,6 +391,9 @@ class PrepareCounter(PointwiseAcquisition):
 
 def test_an_acquisition_may_absorb_the_optional_prepared_argument() -> None:
     class Forwarding(PrepareCounter):
+        reads = ()
+        requires_uncertainty = False
+
         def evaluate(
             self,
             candidates_x,
@@ -394,6 +409,9 @@ def test_an_acquisition_may_absorb_the_optional_prepared_argument() -> None:
             )
 
     class Naming(PrepareCounter):
+        reads = ()
+        requires_uncertainty = False
+
         def evaluate(  # ty: ignore[incompatible-method-override]
             self,
             candidates_x,

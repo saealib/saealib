@@ -67,6 +67,8 @@ class MySelection(ParentSelection):
 `SurrogateManager.fit`と`predict`は`population`、`comparator`、`feature_encoder`、`progress`をキーワード引数として受け取ります。
 独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。
 `TrainingSet.build`を定義するクラスは、`target_kind`も宣言します。[TrainingSet](surrogate_modeling/training_set.md)を参照してください。
+`SurrogateManager.predict`を定義するクラスは、`predicts`と`provides_uncertainty`も宣言します。[SurrogateManager](surrogate_modeling/surrogate_manager.md)を参照してください。
+`AcquisitionFunction.evaluate`か`PointwiseAcquisition.score`を定義するクラスは、`reads`と`requires_uncertainty`も宣言します。[AcquisitionFunction](surrogate_modeling/acquisition_functions.md)を参照してください。
 
 純粋な計算であるフック — `Surrogate.fit`/`predict`、交叉・変異の本体、`Comparator`、`Decomposition`、`Variable` — は文脈引数を受け取りません。
 

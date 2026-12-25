@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -12,6 +13,7 @@ from saealib.exceptions import ValidationError
 _OBJECTIVE_TARGET = "objective"
 _SCORE_TARGET = "score"
 _CONSTRAINT_TARGET = "constraint"
+_KINDS = (_OBJECTIVE_TARGET, _SCORE_TARGET, _CONSTRAINT_TARGET)
 
 
 @dataclass
@@ -34,6 +36,10 @@ class PredictionChannel:
         Shape is implementation-specific.
     metadata : dict
         Implementation-specific additional information for this channel.
+    kind : str or None
+        What the values are: ``"objective"``, ``"score"`` for labels or ranks
+        where larger is better, or ``"constraint"``. ``None`` does not say it.
+        A surrogate manager that declares ``predicts = "unknown"`` states it here.
     """
 
     value: np.ndarray
@@ -41,12 +47,13 @@ class PredictionChannel:
     covariance: np.ndarray | None = None
     samples: np.ndarray | None = None
     metadata: dict[str, object] = field(default_factory=dict)
-    # What the values mean; the surrogate manager that fitted the model sets it.
-    _target_kind: str = field(
-        default=_OBJECTIVE_TARGET, init=False, repr=False, compare=False
-    )
+    kind: str | None = None
 
     def __post_init__(self) -> None:
+        if self.kind not in (None, *_KINDS):
+            raise ValidationError(
+                f"kind is {self.kind!r}; use one of {', '.join(map(repr, _KINDS))}"
+            )
         self.value = _owned_matrix(self.value, "value")
         if self.std is not None:
             self.std = _owned_matrix(self.std, "std", self.value.shape)
@@ -203,23 +210,28 @@ class SurrogatePrediction:
         )
 
 
+def _channel_kind(channel: PredictionChannel) -> str:
+    """Return what ``channel`` holds; one that does not say it counts as objectives."""
+    return channel.kind or _OBJECTIVE_TARGET
+
+
 def _target_kind_of_prediction(prediction: SurrogatePrediction | None) -> str:
     """Return what the ``"objective"`` channel of ``prediction`` holds."""
     channel = None if prediction is None else prediction.channels.get("objective")
-    return _OBJECTIVE_TARGET if channel is None else channel._target_kind
+    return _OBJECTIVE_TARGET if channel is None else _channel_kind(channel)
 
 
-def _with_target_kind(
-    prediction: SurrogatePrediction, kind: str
+def _with_kinds(
+    prediction: SurrogatePrediction, kinds: Mapping[str, str]
 ) -> SurrogatePrediction:
-    """Return ``prediction`` with ``kind`` recorded on its ``"objective"`` channel."""
-    channel = prediction.channels.get("objective")
-    if channel is None or channel._target_kind == kind:
-        return prediction
+    """Return ``prediction`` with the kind of each named channel recorded on it."""
+    channels = dict(prediction.channels)
+    for name, kind in kinds.items():
+        if name in channels and channels[name].kind != kind:
+            channels[name] = copy.copy(channels[name])
+            channels[name].kind = kind
     marked = copy.copy(prediction)
-    marked_channel = copy.copy(channel)
-    marked_channel._target_kind = kind
-    marked.channels = {**prediction.channels, "objective": marked_channel}
+    marked.channels = channels
     return marked
 
 

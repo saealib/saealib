@@ -25,21 +25,19 @@ from saealib.execution.preparation._components import (
     _problem_component_checks,
 )
 from saealib.execution.preparation._delivery import _delivery_checks
-from saealib.execution.preparation._prediction_kind import _check_prediction_kind
 from saealib.execution.preparation._provenance import (
     _check_default_component_provenance,
 )
+from saealib.execution.preparation._report import _check_predictions
 from saealib.execution.preparation._representation import _check_representation
 from saealib.execution.preparation._requirements import _requirement_checks
-from saealib.execution.preparation._uncertainty import _check_acquisition_uncertainty
 
 _Check = Callable[[_OptimizationPart], Iterable[Diagnostic]]
 _ProblemCheck = Callable[[_OptimizationPart, Any], Iterable[Diagnostic]]
 
 _CHECKS: tuple[_Check, ...] = (
     _component_checks,
-    _check_acquisition_uncertainty,
-    _check_prediction_kind,
+    _check_predictions,
     _check_default_component_provenance,
     _requirement_checks,
     _delivery_checks,

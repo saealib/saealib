@@ -112,6 +112,8 @@ class _RecordingTrainingSet(ArchiveObjectiveSet):
 
 
 class _RecordingManager(GlobalSurrogateManager):
+    predicts = "training_set"
+    provides_uncertainty = "unknown"
     calls = 0
 
     def predict(

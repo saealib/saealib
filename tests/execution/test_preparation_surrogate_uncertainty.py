@@ -62,7 +62,7 @@ class _UnreadableProviderManager(SurrogateManager):
         self.surrogate = SklearnGPRSurrogate()
 
     @property
-    def provides_uncertainty(self):
+    def provides_uncertainty(self):  # ty: ignore[incompatible-property-override]
         raise RuntimeError("provider lookup failed")
 
 
@@ -267,6 +267,69 @@ def test_nested_composite_surrogate_uncertainty_mismatch_is_error() -> None:
     assert "RBFSurrogate" in mismatch.message
     assert "channel 'objective'" in mismatch.message
     assert validate_preparation(root, problem) == [str(mismatch)]
+
+
+def _inside(acquisition: Any, name: str = "objective") -> CompositeAcquisition:
+    return CompositeAcquisition(
+        {"objective": CompositeAcquisition({name: acquisition}, product_combine)},
+        product_combine,
+    )
+
+
+@pytest.mark.parametrize(
+    ("surrogate", "expected"),
+    [
+        (
+            RBFSurrogate(GaussianKernel()),
+            [(Severity.ERROR, "surrogate_uncertainty_mismatch")],
+        ),
+        (
+            _UndeclaredSurrogate(GaussianKernel()),
+            [(Severity.WARNING, "cannot_verify_surrogate_uncertainty")],
+        ),
+        (SklearnGPRSurrogate(), []),
+    ],
+    ids=("without", "undeclared", "with"),
+)
+def test_uncertainty_is_checked_for_the_acquisition_inside_nested_composites(
+    surrogate: Any, expected: list[tuple[Severity, str]]
+) -> None:
+    _, diagnostics = _rooted(
+        optional_constraint_sphere_problem(),
+        rbf_surrogate_manager(surrogate),
+        _inside(ExpectedImprovement()),
+    )
+
+    selected = _selected(diagnostics)
+    assert [(item.severity, item.code) for item in selected] == expected
+
+
+@pytest.mark.parametrize("outer", ["objective", "absent"])
+def test_a_channel_a_nested_composite_cannot_get_is_always_an_error(
+    outer: str,
+) -> None:
+    acquisition = CompositeAcquisition(
+        {
+            outer: CompositeAcquisition(
+                {"objective": MeanPrediction(), "secondary": MeanPrediction()},
+                product_combine,
+            )
+        },
+        product_combine,
+    )
+    _, diagnostics = _rooted(
+        optional_constraint_sphere_problem(),
+        _composite_manager({"objective": _gpr_manager(), "secondary": _gpr_manager()}),
+        acquisition,
+    )
+
+    selected = _selected(diagnostics)
+    names = ["'secondary'"] if outer == "objective" else ["'absent'", "'secondary'"]
+    assert [(item.severity, item.code) for item in selected] == [
+        (Severity.ERROR, "missing_acquisition_channel")
+    ] * len(names)
+    for name in names:
+        assert any(f"requires prediction channel {name}" in i.message for i in selected)
 
 
 def test_manager_uncertainty_declaration_takes_precedence_over_surrogate() -> None:

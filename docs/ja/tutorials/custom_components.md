@@ -24,7 +24,7 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 | 変更 | 拡張点 | 最小実装境界 |
 |---|---|---|
 | 候補を生成し、作業用Populationを更新する | `Algorithm` | `ask(population, archive, *, n_offspring, comparator)`と`tell(population, offspring, feedback, *, comparator)` |
-| 予測値を候補スコアへ変換する | `AcquisitionFunction` | `prepare()`と`evaluate()`、または`PointwiseAcquisition.compute_reference()`と`score()` |
+| 予測値を候補スコアへ変換する | `AcquisitionFunction` | `reads`と`requires_uncertainty`、および`prepare()`と`evaluate()`、または`PointwiseAcquisition.compute_reference()`と`score()` |
 | 予測モデル | `Surrogate` | `fit()`と`SurrogatePrediction`を返す`predict()` |
 | 学習データ | `TrainingSet` | `train_y`の中身を示す`target_kind`と、`TrainingData`を返す`build()` |
 | 評価バックエンド | `Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |

@@ -1,15 +1,17 @@
-"""Which parts can read labels, ranks, and constraint values, and what to advise."""
+"""Who reads which kind of prediction, and what to advise."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
+from saealib._rules import _kind_is_read
 from saealib.component._declared import _stating_class
 
 _KIND_NAMES = {
-    "": "no objective values",
-    "score": "labels or ranks instead of objective values",
-    "constraint": "constraint values instead of objective values",
+    "objective": "objective values",
+    "score": "labels or ranks",
+    "constraint": "constraint values",
 }
 _COMPARES = "compares predictions with the objective values of the archive"
 _WORKING_PAIRS = {
@@ -28,6 +30,14 @@ _WORKING_PAIRS = {
         "or train the surrogate on ArchiveObjectiveSet."
     ),
 }
+_BUNDLED_SETS = {"score": "TopKBipartitionSet", "constraint": "ConstraintObjectiveSet"}
+
+# The attribute of an acquisition function that names the channel it reads.
+_CHANNEL_ATTRIBUTE = "channel"
+
+
+def _channel_read(acquisition: Any) -> str:
+    return getattr(acquisition, _CHANNEL_ATTRIBUTE, "objective")
 
 
 def _declares(component: Any, flag: str, methods: tuple[str, ...]) -> bool:
@@ -43,32 +53,55 @@ def _declares(component: Any, flag: str, methods: tuple[str, ...]) -> bool:
     return cls is not None and vars(cls)[flag] is True
 
 
-def _compares(acquisition: Any) -> bool:
-    """Return whether scoring is certain to run a bundled comparison.
+def _reads(acquisition: Any) -> tuple[str, ...] | None:
+    """Return the kinds ``acquisition`` declares to read, ``None`` if unusable."""
+    try:
+        reads = acquisition.reads
+        usable = isinstance(reads, tuple) and all(kind in _KIND_NAMES for kind in reads)
+    except Exception:
+        return None
+    return reads if usable else None
 
-    Either the bundled score or the bundled reference from the archive is enough.
+
+def _misreading(
+    acquisition: Any, kind: str | None
+) -> tuple[str, tuple[str, ...]] | None:
+    """Return how ``acquisition`` misreads predictions of ``kind``, if it does.
+
+    The kinds it can read come second. The bundled reference value is compared
+    with the prediction whatever the scoring declares.
     """
-    flag = "_compares_with_objectives"
-    return _declares(acquisition, flag, ("evaluate", "score")) or (
-        _declares(acquisition, flag, ("evaluate", "prepare", "compute_reference"))
+    if (
+        _declares(
+            acquisition,
+            "_compares_with_objectives",
+            ("evaluate", "prepare", "compute_reference"),
+        )
         and getattr(acquisition, "reference", None) is None
-    )
-
-
-def _acquisition_mismatch(acquisition: Any, kind: str | None) -> str | None:
-    """Return how ``acquisition`` misreads predictions of ``kind``, if it does."""
-    if kind not in _KIND_NAMES:
-        return None
-    if _compares(acquisition):
-        reads = _COMPARES
-    elif kind == "constraint" and _declares(
-        acquisition, "_reads_objective_direction", ("evaluate", "score")
+        and _kind_is_read(("objective",), kind) is False
     ):
-        reads = "reads predictions in the direction of the objectives"
-    else:
+        return f"{type(acquisition).__name__} {_COMPARES}", ("objective",)
+    reads = _reads(acquisition)
+    if reads is None or _kind_is_read(reads, kind) is not False:
         return None
-    return f"{type(acquisition).__name__} {reads}"
+    names = " and ".join(_KIND_NAMES[read] for read in reads)
+    return f"{type(acquisition).__name__} reads only {names}", reads
 
 
-def _mismatch_message(reads: str, provider: str, kind: str, resolution: str) -> str:
-    return f"{reads}, but {provider} predicts {_KIND_NAMES[kind]}. {resolution}"
+def _mismatch_message(
+    text: str, provider: str, kind: str, advice: str, reads: Sequence[str]
+) -> str:
+    held = _KIND_NAMES.get(kind, "no objective values")
+    if kind and "objective" in reads:
+        held += " instead of objective values"
+    return f"{text}, but {provider} predicts {held}. {advice}"
+
+
+def _advice(kind: str, reads: Sequence[str]) -> str:
+    """Return a combination that works for a reader of ``reads``."""
+    if "objective" in reads:
+        return _WORKING_PAIRS[kind]
+    return (
+        f"For example, train the surrogate on {_BUNDLED_SETS[reads[0]]}, or use an "
+        "acquisition function that reads what it predicts."
+    )

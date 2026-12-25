@@ -32,7 +32,7 @@ There are two marker base classes between `Surrogate` and `predict()`.
 
 | Field | Content |
 |---|---|
-| `channels` | Named `PredictionChannel` values; each channel holds `value` of shape `(n_samples, n_output)` and optional `std` |
+| `channels` | Named `PredictionChannel` values; each channel holds `value` of shape `(n_samples, n_output)` and optional `std`; `kind` optionally states what the values are |
 | `label` | Class labels, only present for classification models |
 | `metadata` | A `dict` holding implementation-specific auxiliary information, such as SHAP values |
 | `x` | Optional query points, shape `(n_samples, n_features)` |

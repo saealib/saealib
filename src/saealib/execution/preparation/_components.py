@@ -17,6 +17,7 @@ from saealib.execution.preparation._common import (
     _declaration,
     _read_declaration,
 )
+from saealib.execution.preparation._report import _check_weights
 
 __all__ = ["_component_checks"]
 
@@ -391,19 +392,6 @@ def _comparator_diagnostics(
     return tuple(diagnostics)
 
 
-def _acquisition_diagnostics(
-    part: _OptimizationPart, problem: object
-) -> tuple[Diagnostic, ...]:
-    from saealib.execution.preparation._prediction_kind import (
-        _unknown_target_kinds,
-        _weights_diagnostics,
-    )
-
-    if _unknown_target_kinds(part):
-        return ()
-    return _weights_diagnostics(part, problem)
-
-
 def _evaluator_lifecycle_status(evaluator: object) -> bool | None:
     checker, error = _read_declaration(evaluator, "has_partial_lifecycle_override")
     if error is None and callable(checker):
@@ -548,6 +536,6 @@ def _problem_component_checks(
     return (
         *_comparator_diagnostics(part, problem),
         *_pymoo_constraint_rule_diagnostics(part),
-        *_acquisition_diagnostics(part, problem),
+        *_check_weights(part, problem),
         *_repair_diagnostics(part, problem),
     )

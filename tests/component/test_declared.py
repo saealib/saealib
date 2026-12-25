@@ -79,6 +79,100 @@ def test_the_message_names_every_missing_attribute_with_its_lines() -> None:
     ]
 
 
+class _Mixture(Component):
+    holds = Declared(
+        {"rows": "rows of numbers", "names": "names"},
+        about=("mix",),
+        meaning="what it holds",
+        several=True,
+    )
+
+    def mix(self) -> Any:
+        raise NotImplementedError
+
+
+def test_the_message_for_several_values_shows_tuples() -> None:
+    message = _refused(lambda: type("Own", (_Mixture,), {"mix": _build}))
+    assert message.splitlines() == [
+        "Own defines mix() but does not declare what it holds. Add one of these "
+        "lines to the class, or several values in one tuple like ('rows', 'names'):",
+        "    holds = ('rows',)  # rows of numbers",
+        "    holds = ('names',)  # names",
+        "    holds = ()  # none of these",
+    ]
+
+
+@pytest.mark.parametrize("value", [(), ("rows",), ("names", "rows")])
+def test_any_number_of_known_values_is_accepted(value: Any) -> None:
+    own: Any = type("Own", (_Mixture,), {"mix": _build, "holds": value})
+    assert own().holds == value
+
+
+@pytest.mark.parametrize("value", ["columns", ["rows"], ("rows", "columns"), None])
+def test_anything_but_a_tuple_of_known_values_is_refused(value: Any) -> None:
+    message = _refused(
+        lambda: type("Own", (_Mixture,), {"mix": _build, "holds": value}),
+        "unknown_declared_value",
+    )
+    assert message == f"Own.holds is {value!r}; use a tuple of 'rows', 'names'"
+
+
+def test_a_single_value_without_a_tuple_is_shown_as_one() -> None:
+    message = _refused(
+        lambda: type("Own", (_Mixture,), {"mix": _build, "holds": "rows"}),
+        "unknown_declared_value",
+    )
+    assert "Own.holds is 'rows', which is written holds = ('rows',)" in message
+
+
+class _Source(Component):
+    gives = Declared(
+        {"rows": "rows of numbers", "names": "names"},
+        about=("give",),
+        meaning="what it gives",
+        by_channel=True,
+        derived=True,
+    )
+
+    def give(self) -> Any:
+        return "default"
+
+
+def test_a_derived_value_is_asked_for_only_with_the_method_replaced() -> None:
+    class Kept(_Source):
+        pass
+
+    assert Kept().gives is None
+    message = _refused(lambda: type("Own", (Kept,), {"give": _build}))
+    assert message.splitlines() == [
+        "Own defines give() but does not declare what it gives. Add one of these "
+        "lines to the class, or a mapping from channel names like "
+        "{'objective': 'rows'}:",
+        "    gives = 'rows'  # rows of numbers",
+        "    gives = 'names'  # names",
+    ]
+
+
+@pytest.mark.parametrize("value", ["rows", {"a": "rows", "b": "names"}])
+def test_one_value_or_one_per_channel_is_accepted(value: Any) -> None:
+    own: Any = type("Own", (_Source,), {"give": _build, "gives": value})
+    assert own().gives == value
+
+
+@pytest.mark.parametrize(
+    "value", ["columns", {}, {"a": "columns"}, {1: "rows"}, {"": "rows"}, None]
+)
+def test_an_unknown_value_or_channel_name_is_refused(value: Any) -> None:
+    message = _refused(
+        lambda: type("Own", (_Source,), {"give": _build, "gives": value}),
+        "unknown_declared_value",
+    )
+    assert message == (
+        f"Own.gives is {value!r}; use one of 'rows', 'names', or a mapping from "
+        "channel names to them"
+    )
+
+
 def test_a_value_is_inherited_only_with_the_methods_it_is_about() -> None:
     class Tuned(_Rows):
         def helper(self) -> None: ...

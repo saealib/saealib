@@ -24,27 +24,35 @@ As with saealib's overall convention, a higher score is better.
 
 `compute_reference()` receives no `progress`, so a subclass that needs the decision's counters (such as `LowerConfidenceBound`'s optional `beta_schedule`, which reads `progress.decision_count`) overrides `prepare(archive, rng=None, *, progress)` directly instead; whatever it returns still flows into `score()` as `reference`.
 
-The class attribute `requires_uncertainty: bool` indicates whether this acquisition function needs `SurrogatePrediction.std` (uncertainty).
+A class that defines `evaluate()` or `score()` declares two class attributes. Without them it raises `ConfigurationError` when it is defined, and the message contains the lines to choose from. A subclass that leaves both methods alone inherits the values.
+
+- `reads`: a tuple of the kinds of predictions the scoring can read: `"objective"` for objective values, `"score"` for labels or ranks where larger is better, and `"constraint"` for constraint values. Use `()` when the prediction is not read. The kind comes from `target_kind` of the [TrainingSet](training_set.md).
+- `requires_uncertainty`: whether the scoring needs `SurrogatePrediction.std`.
+
+`create_runtime()` and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. `CompositeAcquisition` takes both values from its parts; a subclass with its own `evaluate()` declares them.
+
+The optional `channel` names the prediction channel that is read, `"objective"` by default. Set it in an acquisition function that reads another one, as `WinRateAcquisition` does with `"win_rate"`; it is then refused when the surrogate manager is known not to provide that channel. Each part of a `CompositeAcquisition` receives its channel under the name `"objective"` and therefore keeps the default.
+
 `direction_sensitive: bool` (default `True`) indicates whether the score follows the direction of the objectives.
 Acquisition functions with no notion of objective direction, such as feasibility probability, set `direction_sensitive = False`; the length of a `direction` passed to them is then not checked.
 
 ## Built-in AcquisitionFunctions
 
-| Class | Characteristics | `requires_uncertainty` |
-|---|---|---|
-| `MeanPrediction` | The simplest acquisition function, using only the predictive mean | `False` |
-| `ExpectedImprovement` | Expected Improvement (EI) {cite}`jones1998ego` | `True` |
-| `BatchExpectedImprovement` | Joint EI with batch diversity for qEI-style selection | `True` |
-| `LowerConfidenceBound` | Lower Confidence Bound (LCB) {cite}`srinivas2012gpucb` | `True` |
-| `MaxUncertainty` | The larger the predictive uncertainty, the better (exploration-leaning) | `True` |
-| `EHVIAcquisition` | Expected Hypervolume Improvement {cite}`emmerich2006ehvi,hupkens2015ehvi,daulton2020ehvi`. For multi-objective use | `True` |
-| `SMSEGOAcquisition` | An SMS-EMOA-style hypervolume indicator (SMS-EGO, proposed by Ponweiser et al., 2008). For multi-objective use | `True` |
-| `ParEGOAcquisition` | ParEGO via random scalarization {cite}`knowles2006parego,chugh2020scalarizing`. For multi-objective use | `True` |
-| `ProbabilityOfFeasibility` | Feasibility probability for a single constraint {cite}`schonlau1997pof,gelbart2014pof` | `True` |
-| `ProductOfFeasibility` | Product of feasibility probabilities across multiple constraints {cite}`gelbart2014pof` | `True` |
-| `NoveltyAcquisition` | Mean distance to the nearest archive points | `False` |
-| `InverseDensityAcquisition` | Inverse archive neighborhood density | `False` |
-| `MaximinDistanceAcquisition` | Candidate and archive diversity criterion | `False` |
+| Class | Characteristics | `reads` | `requires_uncertainty` |
+|---|---|---|---|
+| `MeanPrediction` | The simplest acquisition function, using only the predictive mean | objective, score | `False` |
+| `ExpectedImprovement` | Expected Improvement (EI) {cite}`jones1998ego` | objective | `True` |
+| `BatchExpectedImprovement` | Joint EI with batch diversity for qEI-style selection | objective | `True` |
+| `LowerConfidenceBound` | Lower Confidence Bound (LCB) {cite}`srinivas2012gpucb` | objective, score | `True` |
+| `MaxUncertainty` | The larger the predictive uncertainty, the better (exploration-leaning) | all three | `True` |
+| `EHVIAcquisition` | Expected Hypervolume Improvement {cite}`emmerich2006ehvi,hupkens2015ehvi,daulton2020ehvi`. For multi-objective use | objective | `True` |
+| `SMSEGOAcquisition` | An SMS-EMOA-style hypervolume indicator (SMS-EGO, proposed by Ponweiser et al., 2008). For multi-objective use | objective | `True` |
+| `ParEGOAcquisition` | ParEGO via random scalarization {cite}`knowles2006parego,chugh2020scalarizing`. For multi-objective use | objective | `True` |
+| `ProbabilityOfFeasibility` | Feasibility probability for a single constraint {cite}`schonlau1997pof,gelbart2014pof` | all three | `True` |
+| `ProductOfFeasibility` | Product of feasibility probabilities across multiple constraints {cite}`gelbart2014pof` | all three | `True` |
+| `NoveltyAcquisition` | Mean distance to the nearest archive points | — | `False` |
+| `InverseDensityAcquisition` | Inverse archive neighborhood density | — | `False` |
+| `MaximinDistanceAcquisition` | Candidate and archive diversity criterion | — | `False` |
 
 The uncertainty-based acquisitions in the table have `requires_uncertainty=True`.
 Archive-based acquisitions (`NoveltyAcquisition`, `InverseDensityAcquisition`, and `MaximinDistanceAcquisition`) do not require predictive uncertainty.
@@ -146,6 +154,9 @@ from saealib import PointwiseAcquisition
 class ThreadedMean(PointwiseAcquisition):
     """Scores blocks of candidates in several threads."""
 
+    reads = ("objective", "score")
+    requires_uncertainty = False
+
     def compute_reference(self, archive, rng=None):
         return None
 
@@ -168,6 +179,9 @@ from saealib import PointwiseAcquisition
 
 class ThresholdAcquisition(PointwiseAcquisition):
     """Gives a higher score to candidates whose predictive mean falls further below a threshold (assumes minimization)."""
+
+    reads = ("objective",)
+    requires_uncertainty = False
 
     def __init__(self, threshold: float = 0.0):
         self.threshold = threshold

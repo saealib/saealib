@@ -32,6 +32,8 @@ class NoveltyAcquisition(AcquisitionFunction):
     """
 
     # Pure x-space distance; no objective-space semantics to auto-inject.
+    reads = ()
+    requires_uncertainty = False
     direction_sensitive: bool = False
 
     def __init__(self, k: int = 1):
@@ -70,6 +72,8 @@ class InverseDensityAcquisition(AcquisitionFunction):
         Radius for counting archive neighbors.
     """
 
+    reads = ()
+    requires_uncertainty = False
     direction_sensitive: bool = False
 
     def __init__(self, eps: float = 1.0):
@@ -107,6 +111,8 @@ class MaximinDistanceAcquisition(AcquisitionFunction):
     variance among candidates will be low -- this is expected behavior.
     """
 
+    reads = ()
+    requires_uncertainty = False
     direction_sensitive: bool = False
 
     def evaluate(

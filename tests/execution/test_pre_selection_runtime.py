@@ -119,6 +119,8 @@ from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
 class _ScoreAcquisition(AcquisitionFunction):
+    reads = ()
+    requires_uncertainty = False
     direction_sensitive = False
 
     def __init__(self, scores: list[float]) -> None:

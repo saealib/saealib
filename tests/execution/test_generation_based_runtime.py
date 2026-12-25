@@ -74,7 +74,6 @@ from saealib.acquisition import (
     ProductOfFeasibility,
     WinRateAcquisition,
 )
-from saealib.acquisition.base import _UNSET
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
@@ -122,13 +121,15 @@ from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
 class _RecordingAcquisition(AcquisitionFunction):
+    reads = ("objective",)
+    requires_uncertainty = False
     direction_sensitive = False
 
     def __init__(self) -> None:
         self.calls: list[tuple[int, int, int, int, int]] = []
 
     def evaluate(  # ty: ignore[incompatible-method-override]
-        self, candidates_x, prediction, archive, rng=None, *, prepared=_UNSET, progress
+        self, candidates_x, prediction, archive, rng=None, *, prepared=None, progress
     ) -> AcquisitionResult:
         del archive, rng, prepared
         self.calls.append(
@@ -144,6 +145,9 @@ class _RecordingAcquisition(AcquisitionFunction):
 
 
 class _RecordingGlobalManager(FaultyGlobalManager):
+    predicts = "training_set"
+    provides_uncertainty = "unknown"
+
     def __init__(
         self,
         *,
@@ -153,7 +157,7 @@ class _RecordingGlobalManager(FaultyGlobalManager):
     ) -> None:
         super().__init__(end_failures=end_failures, **options)
         self.fits: list[tuple[int, int, int, int, int, int | None]] = []
-        self.predicts: list[tuple[int, int, int, int, bool, int, int | None]] = []
+        self.predict_calls: list[tuple[int, int, int, int, bool, int, int | None]] = []
         self.predict_failures = list(predict_failures)
 
     def fit(
@@ -196,7 +200,7 @@ class _RecordingGlobalManager(FaultyGlobalManager):
         progress=None,
     ):
         assert progress is not None
-        self.predicts.append(
+        self.predict_calls.append(
             (
                 progress.step,
                 progress.fe,
@@ -207,7 +211,7 @@ class _RecordingGlobalManager(FaultyGlobalManager):
                 None if population is None else len(population),
             )
         )
-        ordinal = len(self.predicts)
+        ordinal = len(self.predict_calls)
         if self.predict_failures and self.predict_failures[0] == ordinal:
             self.predict_failures.pop(0)
             raise RuntimeError("predict failed")
@@ -322,7 +326,7 @@ def test_builtin_ga_rbf_run_completes_with_counts_and_hooks() -> None:
         (3, 18, 2, 7, 5),
         (3, 18, 2, 8, 5),
     ]
-    assert [entry[3] for entry in manager.predicts] == [1, 2, 4, 5, 7, 8]
+    assert [entry[3] for entry in manager.predict_calls] == [1, 2, 4, 5, 7, 8]
     assert manager.ends == [(3, 13), (6, 18), (9, 23)]
 
 
@@ -342,7 +346,7 @@ def test_gen_ctrl_zero_with_and_without_surrogate_children() -> None:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert (run.optimization.observation.gen, run.ledger.charged) == (2, 18)
     assert manager.fits == []
-    assert manager.predicts == []
+    assert manager.predict_calls == []
     assert acquisition.calls == []
     assert manager.ends == [(1, 13), (2, 18)]
     with strategy_runtime_context(
@@ -523,7 +527,7 @@ def test_inner_predict_and_acquisition_receive_inner_progress_and_population() -
     ) as run:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
     assert manager.fits == [(1, 8, 0, 0, 8, 5)]
-    assert manager.predicts == [
+    assert manager.predict_calls == [
         (1, 8, 0, 1, False, 5, 5),
         (1, 8, 0, 2, False, 5, 5),
     ]
@@ -746,7 +750,7 @@ def test_waiting_reuses_inner_loop_and_defers_queued_gen_ctrl() -> None:
         assert run.step() is StepStatus.ADVANCED
         assert (run.optimization.gen, manager.ends) == (4, [(3, 13), (4, 18)])
     assert manager.fits == [(1, 8, 0, 0, 8, 5)]
-    assert len(manager.predicts) == 2
+    assert len(manager.predict_calls) == 2
 
 
 @pytest.mark.parametrize("kind", ["ga", "pso"])
@@ -959,7 +963,7 @@ def test_hard_budget_ga_and_pso() -> None:
         assert run.ledger.charged == 8
         assert acquisition.calls == []
         assert manager.fits == []
-        assert manager.predicts == []
+        assert manager.predict_calls == []
         np.testing.assert_array_equal(
             run.optimization.published.population.get_array("x"), population_x
         )
@@ -1018,7 +1022,7 @@ def test_hard_budget_ga_and_pso() -> None:
         assert proposal.generations == 0 and len(proposal.candidates) == 0
         assert algorithm.asks == []
         assert manager.fits == []
-        assert manager.predicts == []
+        assert manager.predict_calls == []
         assert acquisition.calls == []
 
 
@@ -1285,7 +1289,7 @@ def test_empty_population_and_empty_candidates_end_with_empty_proposal() -> None
         assert proposal.generations == 0 and len(proposal.candidates) == 0
     assert algorithm.asks == []
     assert manager.fits == []
-    assert manager.predicts == []
+    assert manager.predict_calls == []
     assert acquisition.calls == []
 
 
@@ -1376,7 +1380,7 @@ def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None
             assert len(evaluator.submitted) == submitted_before + 1
             assert run.streams.export_state() == reference_streams
             assert len(manager.fits) == 2
-            assert len(manager.predicts) == (2 if stage == "fit_post_fit" else 4)
+            assert len(manager.predict_calls) == (2 if stage == "fit_post_fit" else 4)
             assert manager.ends == [(3, 13)]
             assert_same_collections(
                 run.optimization.observation.population,
@@ -1982,7 +1986,7 @@ def test_full_population_row_count_mismatch_is_refused_before_predict_and_issue(
             assert run.ledger.charged == 8
             assert run.optimization.decision_count == 0
             assert len(evaluator.submitted) == submitted
-            assert manager.predicts == []
+            assert manager.predict_calls == []
             assert len(manager.fits) == (1 if gen_ctrl == 2 else 0)
 
 
@@ -2011,7 +2015,7 @@ def test_missing_acquisition_and_gen_ctrl_zero_manager_removal() -> None:
         assert "GenerationBasedStrategy" in str(refused.value)
         assert strategy.acquisition is not None
         assert manager.fits == []
-        assert manager.predicts == []
+        assert manager.predict_calls == []
         assert run.ledger.charged == charged
         assert len(evaluator.submitted) == submitted
     strategy = generation_strategy(
@@ -2106,7 +2110,7 @@ def test_inner_empty_candidates_continue_to_next_generation() -> None:
     assert algorithm.asks == [0, 5, 5]
     assert len(algorithm.tells) == 2
     assert len(manager.fits) == 1
-    assert [entry[3] for entry in manager.predicts] == [2]
+    assert [entry[3] for entry in manager.predict_calls] == [2]
     assert manager.ends == [(3, 13)]
 
 

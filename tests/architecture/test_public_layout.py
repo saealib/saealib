@@ -48,6 +48,7 @@ PUBLIC_PACKAGES = {
 PRIVATE_MODULES = (
     "saealib._defaults",
     "saealib._observations",
+    "saealib._rules",
     "saealib._rng",
     "saealib._wrappers",
     "saealib.acquisition._kernels",
@@ -67,11 +68,12 @@ PRIVATE_MODULES = (
     "saealib.execution._random_streams",
     "saealib.execution.preparation._components",
     "saealib.execution.preparation._delivery",
+    "saealib.execution.preparation._flow",
     "saealib.execution.preparation._problem_hooks",
     "saealib.execution.preparation._provenance",
+    "saealib.execution.preparation._report",
     "saealib.execution.preparation._representation",
     "saealib.execution.preparation._requirements",
-    "saealib.execution.preparation._uncertainty",
 )
 
 REMOVED_PUBLIC_MODULES = (

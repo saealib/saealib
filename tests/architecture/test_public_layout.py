@@ -41,6 +41,7 @@ PUBLIC_PACKAGES = {
     "space": "VectorSpace",
     "strategies": "DirectStrategy",
     "surrogate": "RBFSurrogate",
+    "transforms": "BoundsScaling",
     "variables": "ContinuousVariable",
     "viz": "plot_result",
 }

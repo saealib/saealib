@@ -56,6 +56,7 @@ optimizer
 exceptions
 registry
 problem
+transforms
 variables
 comparators
 decomposition

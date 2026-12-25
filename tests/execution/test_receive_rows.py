@@ -909,6 +909,8 @@ def test_pso_receiver_initialises_the_personal_best_of_the_received_row() -> Non
 
 def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
     class RecordingRBF(RBFSurrogate):
+        default_transform: ClassVar = {"x": None}
+
         def __init__(self) -> None:
             super().__init__(GaussianKernel())
             self.train_x: list[np.ndarray] = []

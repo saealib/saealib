@@ -52,4 +52,5 @@ candidate to true evaluation per decision, for example with
 
 With `delta=None`, the distance scale is approximated from the current
 candidate pool as the maximum minimum distance to the evaluated archive. A
-finite positive `delta` can be supplied for a fixed scale.
+finite positive `delta` can be supplied for a fixed scale, in the units of the
+transformed variables (by default 1 is the width of the bounds).

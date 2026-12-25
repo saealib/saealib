@@ -26,6 +26,7 @@ from saealib.surrogate.manager import (
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.surrogate.sklearn_surrogate import SklearnRFCClassificationSurrogate
+from saealib.transforms import BoundsScaling
 
 
 class _ResolvedConfigurationError(Exception):
@@ -719,3 +720,29 @@ class TestSurrogateResolution:
         assert isinstance(manager2, LocalSurrogateManager)
         assert manager1.surrogate is not manager2.surrogate
         assert default_spec == default_spec_snapshot
+
+
+@pytest.mark.parametrize("name", ["minimize", "maximize"])
+def test_transform_is_what_with_transform_is_given(name: str) -> None:
+    entry = {"minimize": minimize, "maximize": maximize}[name]
+    size = np.array([1.0, 1000.0])
+
+    def points(transform: Any) -> np.ndarray:
+        result = entry(
+            lambda x: float(np.sum((np.asarray(x) / size - 0.3) ** 2)),
+            dim=2,
+            lb=[0.0, 0.0],
+            ub=list(size),
+            max_fe=40,
+            pop_size=8,
+            seed=0,
+            transform=transform,
+            verbose=False,
+        )
+        return np.array(result.ctx.archive.x)
+
+    default = points(None)
+    np.testing.assert_array_equal(default, points({"x": BoundsScaling()}))
+    assert not np.array_equal(default, points({"x": None}))
+    with pytest.raises(ValidationError, match="the keys 'x' and 'f'"):
+        points({"y": None})

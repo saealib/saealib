@@ -102,7 +102,7 @@ No comparator or acquisition function stores a direction of its own; see [Compar
 Weights are a separate concept: `WeightedSumComparator`, `DecompositionComparator`, and the acquisition functions that take `weights` read them as the non-negative importance of each objective.
 
 With `DecompositionComparator`, `weights` represents the allocation used for aggregation.
-To adjust the scale of objective values, scale them inside `func`.
+To adjust the scale of objective values for a comparator, scale them inside `func`. Surrogates and acquisition functions can [scale them on their own](../surrogate_modeling/transforms.md).
 
 ## Read-only problem views
 

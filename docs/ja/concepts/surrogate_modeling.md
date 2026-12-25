@@ -36,6 +36,11 @@ ArchiveまたはPopulationから学習用の入力とラベルを構築します
 :link-type: doc
 サロゲートの精度を評価し、実行中に使う構成を切り替えます。
 :::
+:::{grid-item-card} {fa}`ruler;sd-mr-1` 値の変換
+:link: surrogate_modeling/transforms
+:link-type: doc
+部品が読む直前に、変数と目的の大きさをそろえます。
+:::
 
 ::::
 
@@ -47,4 +52,5 @@ surrogate_modeling/surrogate_manager
 surrogate_modeling/training_set
 surrogate_modeling/acquisition_functions
 surrogate_modeling/surrogate_switching
+surrogate_modeling/transforms
 ```

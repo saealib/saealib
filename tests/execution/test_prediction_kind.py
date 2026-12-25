@@ -103,6 +103,8 @@ def _distance(x: Any) -> np.ndarray:
 class _RankOracle(Surrogate):
     """Predict the target of the next worse training row, judged by the true value."""
 
+    default_transform: ClassVar = {"x": None}
+
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         order = np.argsort(_distance(train_x), kind="stable")
         self.known = _distance(train_x)[order]
@@ -116,6 +118,8 @@ class _RankOracle(Surrogate):
 
 
 class _WinnerOracle(ComparisonSurrogate):
+    default_transform: ClassVar = {"x": None}
+
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         left, right = np.split(np.asarray(train_x), 2, axis=1)
         assert np.array_equal(train_y == 1.0, _distance(left) <= _distance(right))
@@ -1483,6 +1487,8 @@ def test_a_declared_label_set_guides_a_regression_surrogate(
 class _TwoRows(Surrogate):
     """Predict (1, 4) and (3, 1) for the two candidates it is asked about."""
 
+    default_transform: ClassVar = {"x": None}
+
     def __init__(self) -> None:
         self.asked: list[np.ndarray] = []
 
@@ -1708,6 +1714,8 @@ def test_the_bundled_neighbors_count_as_labels_with_a_comparison_surrogate() -> 
 
 class _TwoProbabilities(ComparisonSurrogate):
     """Predict 0.1 and 0.9 for the two candidates it is asked about."""
+
+    default_transform: ClassVar = {"x": None}
 
     def __init__(self) -> None:
         self.asked: list[np.ndarray] = []

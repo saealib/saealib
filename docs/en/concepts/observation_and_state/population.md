@@ -89,7 +89,7 @@ Individual-attribute arrays share the same individual count and schema, and muta
 
 `add(element, **kwargs)` takes almost the same arguments as `append`, but differs in that it ignores duplicate solutions.
 The attribute used for duplicate detection is specified via the `key_attr` argument (default `"x"`), with `atol`/`rtol` adjusting the tolerance.
-`get_knn(x, k)` provides nearest-neighbor search via a kd-tree (lazily built on first call), used by [LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)'s default `training_set` when gathering per-candidate local training data.
+`get_knn(x, k)` provides nearest-neighbor search via a kd-tree (lazily built on first call) in the units of the problem. [LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)'s default `training_set` uses it when the variables are [not transformed](../surrogate_modeling/transforms.md).
 
 ```python
 from saealib import Archive
@@ -130,7 +130,7 @@ You can also override [Algorithm](../search_algorithms/algorithm.md)'s `populati
 - [Algorithm](../search_algorithms/algorithm.md): Swaps the concrete classes via `population_class`/`archive_class`
 - [Comparator](../problem_and_ranking/comparators.md): Reuses sort results via `set_cache`/`get_cache`
 - [Dominance](../problem_and_ranking/dominance.md): The `Dominator` `ParetoArchive` uses to judge non-dominated solutions
-- [SurrogateManager](../surrogate_modeling/surrogate_manager.md): Gathering local training data via `Archive.get_knn`
+- [SurrogateManager](../surrogate_modeling/surrogate_manager.md): Gathers local training data from the archive
 
 ## References
 

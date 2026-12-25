@@ -229,6 +229,7 @@ def _run(
     comparator: Any = None,
     repair: Any = None,
     violation_aggregator: Any = None,
+    transform: Mapping[str, Any] | None = None,
 ) -> Result:
     dim = problem.dim
 
@@ -372,6 +373,13 @@ def _run(
             opt = Optimizer(problem, **optimizer_kwargs)
         except ConfigurationError as error:
             raise ValidationError(str(error)) from error
+    if transform is not None:
+        if not isinstance(transform, Mapping) or not set(transform) <= {"x", "f"}:
+            raise ValidationError(
+                "transform must be a dict with the keys 'x' and 'f', such as "
+                f"{{'x': None}}, got {transform!r}"
+            )
+        opt.with_transform(**transform)
     with opt.create_runtime(
         seed=seed,
         evaluator=evaluator,
@@ -411,6 +419,7 @@ def minimize(
     comparator: Any = None,
     repair: Any = None,
     violation_aggregator: Any = None,
+    transform: Mapping[str, Any] | None = None,
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted minimization.
@@ -484,6 +493,10 @@ def minimize(
     violation_aggregator : ViolationAggregator, callable, or None
         Aggregation of per-constraint violations into one value per row.  The
         callable receives ``(violations, x, g)``; ``None`` uses the default sum.
+    transform : dict or None
+        What :meth:`Optimizer.with_transform` is given: ``{"x": steps}`` for the
+        variables, ``{"f": steps}`` for the objectives, or both. ``{"x": None}``
+        keeps the variables in the units of the problem.
     verbose : bool
         If ``True``, keep the per-generation log handler registered; output
         appears only when the program configures ``logging`` for INFO level.
@@ -520,6 +533,7 @@ def minimize(
         comparator,
         repair,
         violation_aggregator,
+        transform,
     )
 
 
@@ -546,6 +560,7 @@ def maximize(
     comparator: Any = None,
     repair: Any = None,
     violation_aggregator: Any = None,
+    transform: Mapping[str, Any] | None = None,
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted maximization.
@@ -623,6 +638,10 @@ def maximize(
     violation_aggregator : ViolationAggregator, callable, or None
         Aggregation of per-constraint violations into one value per row.  The
         callable receives ``(violations, x, g)``; ``None`` uses the default sum.
+    transform : dict or None
+        What :meth:`Optimizer.with_transform` is given: ``{"x": steps}`` for the
+        variables, ``{"f": steps}`` for the objectives, or both. ``{"x": None}``
+        keeps the variables in the units of the problem.
     verbose : bool
         If ``True``, keep the per-generation log handler registered; output
         appears only when the program configures ``logging`` for INFO level.
@@ -659,4 +678,5 @@ def maximize(
         comparator,
         repair,
         violation_aggregator,
+        transform,
     )

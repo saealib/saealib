@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 from scipy.stats import norm
@@ -15,6 +15,7 @@ from saealib.acquisition.base import (
 from saealib.component._direction import _refuse_direction
 from saealib.population.population import _in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.transforms import RangeScaling
 
 if TYPE_CHECKING:
     from saealib.population import Archive
@@ -73,6 +74,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
     reads = ("objective",)
     requires_uncertainty = True
     _compares_with_objectives: bool = True
+    default_transform: ClassVar = {"f": RangeScaling()}
 
     @_refuse_direction(2)
     def __init__(

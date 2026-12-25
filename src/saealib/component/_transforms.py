@@ -16,7 +16,7 @@ from saealib.transforms import BoundsScaling, Scaling, _Step
 _KEY: Final = "_transform_setting"
 _ABOVE: Final = None
 _DEFAULT: Final[dict[str, tuple[Any, ...]]] = {
-    "x": (),
+    "x": (BoundsScaling(),),
     "f": (),
 }
 

@@ -38,6 +38,7 @@ __all__ = [
     "BatchExpectedImprovement",
     "BoundReflect",
     "BoundReinit",
+    "BoundsScaling",
     "CORSDistance",
     "CallbackManager",
     "CategoricalVariable",
@@ -134,6 +135,7 @@ __all__ = [
     "LinearKernel",
     "LinearRankSelection",
     "LocalSurrogateManager",
+    "LogTransform",
     "LowerConfidenceBound",
     "ManagerSwitcher",
     "MaternKernel",
@@ -198,6 +200,7 @@ __all__ = [
     "RBFSurrogate",
     "RNSGA2Comparator",
     "RandomInitializer",
+    "RangeScaling",
     "RatioEvaluation",
     "ReferencePointComparisonSet",
     "RegressionSurrogate",
@@ -237,6 +240,7 @@ __all__ = [
     "SpearmanCorrelation",
     "StagedColumns",
     "StagnationController",
+    "StandardScaling",
     "SteadyStateStrategy",
     "StochasticRanking",
     "StrategySwitcher",
@@ -329,6 +333,7 @@ __all__ = [
     "stalled",
     "strategies",
     "surrogate",
+    "transforms",
     "uniform_weight_vectors",
     "variables",
     "viz",
@@ -410,6 +415,9 @@ from saealib import (
 )
 from saealib import (
     surrogate as surrogate,
+)
+from saealib import (
+    transforms as transforms,
 )
 from saealib import (
     variables as variables,
@@ -1273,6 +1281,18 @@ from saealib.termination import (
 )
 from saealib.termination import (
     stalled as stalled,
+)
+from saealib.transforms import (
+    BoundsScaling as BoundsScaling,
+)
+from saealib.transforms import (
+    LogTransform as LogTransform,
+)
+from saealib.transforms import (
+    RangeScaling as RangeScaling,
+)
+from saealib.transforms import (
+    StandardScaling as StandardScaling,
 )
 from saealib.variables import (
     CategoricalVariable as CategoricalVariable,

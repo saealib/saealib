@@ -1,0 +1,130 @@
+---
+primary_layer: layer2
+related_layers: [layer3]
+page_type: concept
+---
+
+# 値の変換
+
+サロゲート、学習データ集合、獲得関数は距離や大きさを比べるため、範囲の広い変数が範囲の狭い変数より強く効きます。
+そこでsaealibは、これらの部品が値を読む直前に値を変換します。
+部品の外側にある値は、アーカイブ、候補、予測、コールバック、結果のすべてが問題の単位のままです。
+
+## 既定
+
+- 変数は、上下限が0と1になるように割られます。すべてのサロゲート、最近傍の学習データ集合、獲得関数が対象です。
+- 目的は、`ParEGOAcquisition`では範囲で、`SklearnGPRSurrogate`では平均0と標準偏差1になるように割られます。ほかの部品は目的をそのまま読みます。
+- `feature_encoder`で符号化した行と、上下限のない変数はそのままです。
+
+部品に渡す長さや距離は、変換後の単位で数えます。
+`GaussianKernel(length_scale=0.2)`は変数の範囲の5分の1を表し、`CORSDistance`の`delta=0.2`も同じです。
+
+`Optimizer.diagnose()`は、効いている変換とその出どころを`transform_selected`というコードで示します。
+
+## 変え方
+
+`with_transform`は、変数（`x`）、目的（`f`）、またはその両方の手順を決めます。
+`Optimizer`に付けると実行全体に、部品に付けるとその部品とその下のすべてに効きます。
+`x`と`f`のそれぞれについて、最も近い指定が使われます。
+
+```python
+import numpy as np
+from saealib import (
+    BoundsScaling,
+    GlobalSurrogateManager,
+    IndividualBasedStrategy,
+    LogTransform,
+    Optimizer,
+    Problem,
+    SklearnGPRSurrogate,
+)
+
+problem = Problem(
+    func=lambda x: (np.log10(x[0]) + 2.0) ** 2 + (x[1] - 3.0) ** 2,
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[1e-5, 0.0],
+    ub=[1.0, 10.0],
+)
+surrogate = SklearnGPRSurrogate()
+optimizer = Optimizer(
+    problem,
+    strategy=IndividualBasedStrategy(
+        surrogate_manager=GlobalSurrogateManager(surrogate)
+    ),
+)
+optimizer.with_transform(x=[LogTransform(columns=[0]), BoundsScaling()])
+surrogate.with_transform(f=None)
+```
+
+| 指定 | 効果 |
+|---|---|
+| `x=BoundsScaling()` | 上下限が0と1になる（既定） |
+| `x=LogTransform(columns=[0])` | 0列目が常用対数になり、1の差が10倍を表す |
+| `x=[LogTransform(columns=[0]), BoundsScaling()]` | 対数にしてから、対数の上下限が0と1になる |
+| `x=None` | 問題の単位のまま |
+| `f=RangeScaling()` | 評価済みの最小値と最大値が0と1になる |
+| `f=StandardScaling()` | 評価済みの行の平均が0、標準偏差が1になる |
+
+手順は書いた順に適用され、それぞれが前の手順を終えた値と上下限を測ります。
+`RangeScaling`と`StandardScaling`は、上下限の内側にあるアーカイブの行を測ります。少数の近傍で学習するサロゲートでも同じです。
+`minimize`と`maximize`には同じ指定を`transform={"x": None}`として渡せます。部品のspecでは`transform`というキーに書きます。
+
+指定は構成の一部なので、実行中に付け直すことはできません。
+変えるときは、新しい指定を持つ部品に置き換えます。
+実行の外で部品を直接呼ぶと、渡した値がそのまま使われます。
+
+## 制限
+
+- `f`に使えるのは、引いて割る手順だけです。ほかの関数を通すと、予測の平均と標準偏差を正確に戻せません。目的の対数を使いたいときは、`func`から対数を返します。
+- 0の対数のように、上下限の内側で有限の値にならない手順は、最初の評価の前に拒否されます。
+- ラベル、順位、勝率、制約値は変換されません。
+- `with_transform`が変えるのは部品が読む値であり、候補の作り方ではありません。サンプリング、交叉、突然変異は問題の単位で動きます。
+- 比較器には効きません。`SPEA2Comparator`と`WeightedSumComparator`は、`func`が返した目的をそのまま使います。
+- `ExpectedImprovement(xi=...)`は、獲得関数に`f`の手順がない限り、目的の単位で数えます。
+
+## 自分の手順を書く
+
+部品の側に変換のコードは要りません。クラスの既定は1行で書けます。
+
+```python
+from saealib import RBFSurrogate, RangeScaling
+
+
+class ScaledRBF(RBFSurrogate):
+    default_transform = {"f": RangeScaling()}
+```
+
+1つの値の関数には`Transform`を、引く値と割る幅を決める手順には`Scaling`を継承します。
+
+```python
+import numpy as np
+from saealib.transforms import Scaling, Transform
+
+
+class SquareRoot(Transform):
+    def apply(self, values):
+        return np.sqrt(values)
+
+
+class MedianScaling(Scaling):
+    def fit(self, values, bounds):
+        shift = np.median(values, axis=0)
+        return shift, np.median(np.abs(values - shift), axis=0)
+```
+
+`apply`は、上下限の間で単調に増えるか、単調に減る必要があります。
+幅が0の列は割られません。
+
+獲得関数が受け取るアーカイブは、列が変換されています。`archive.x`、`archive.f`、`get_array()`、`get_knn()`で読みます。`archive.genomes`と`archive.extract()`は元の値を返すことになるため、拒否されます。
+
+## 参照
+
+- {py:meth}`saealib.Optimizer.with_transform`
+- {py:class}`saealib.BoundsScaling`
+- {py:class}`saealib.RangeScaling`
+- {py:class}`saealib.StandardScaling`
+- {py:class}`saealib.LogTransform`
+- {py:class}`saealib.transforms.Transform`
+- {py:class}`saealib.transforms.Scaling`

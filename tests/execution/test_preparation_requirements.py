@@ -228,6 +228,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
         "info",
         "strategy",
     )
+    transform_info = ("transform_selected", "info", "")
     planner_info = (
         "component_binding_selected",
         "info",
@@ -243,6 +244,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
     explicit_feedback_expected = [*root_warnings, planner_info, *termination]
     feature_expected = [
         *root_warnings,
+        transform_info,
         feature_info,
         planner_info,
         feedback_info,
@@ -318,6 +320,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
             _with_extra(problem, wrapped_surrogate),
             [
                 *root_warnings,
+                transform_info,
                 planner_info,
                 *extra_warnings,
                 *inner_warnings,

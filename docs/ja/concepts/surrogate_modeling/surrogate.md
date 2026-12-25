@@ -56,7 +56,7 @@ page_type: concept
 `kernel`と`polynomial_degree`は設定した値そのものです。`resolved_kernel`と`resolved_polynomial_degree`は、`fit()`が実際に解決して使う値を公開し、設定した`RBFKernel`インスタンス自体は不変に保ちます。
 `kernel`/`polynomial_degree`/`solver`/`alpha`を再設定すると、fit済みの状態は無効になり、次の`fit()`まで`predict()`は`RuntimeError`を送出します。
 
-`length_scale`フィールドを持つカーネル（入力データと同じ距離単位）は、`None`のままにすると訓練点間のペアワイズ距離の中央値へ自動的に解決されます。
+`length_scale`フィールドを持つカーネル（[変換後の変数](transforms.md)の単位で、既定では上下限の幅が1）は、`None`のままにすると訓練点間のペアワイズ距離の中央値へ自動的に解決されます。
 
 各カーネルは独立した2つの次数を宣言します。`min_polynomial_degree`はそのカーネルが受け付ける最小の次数で、これを下回る値（`None`を含む）を渡すと`ValidationError`になります。`auto_polynomial_degree`は`polynomial_degree="auto"`の解決先で、最小次数より高いことがあります。
 

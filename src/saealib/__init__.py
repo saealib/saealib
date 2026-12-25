@@ -156,6 +156,12 @@ from saealib.termination import (
     max_steps,
     stalled,
 )
+from saealib.transforms import (
+    BoundsScaling,
+    LogTransform,
+    RangeScaling,
+    StandardScaling,
+)
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -199,6 +205,7 @@ __all__ = [
     "BatchExpectedImprovement",
     "BoundReflect",
     "BoundReinit",
+    "BoundsScaling",
     "CORSDistance",
     "CallbackManager",
     "CategoricalVariable",
@@ -295,6 +302,7 @@ __all__ = [
     "LinearKernel",
     "LinearRankSelection",
     "LocalSurrogateManager",
+    "LogTransform",
     "LowerConfidenceBound",
     "ManagerSwitcher",
     "MaternKernel",
@@ -359,6 +367,7 @@ __all__ = [
     "RBFSurrogate",
     "RNSGA2Comparator",
     "RandomInitializer",
+    "RangeScaling",
     "RatioEvaluation",
     "ReferencePointComparisonSet",
     "RegressionSurrogate",
@@ -398,6 +407,7 @@ __all__ = [
     "SpearmanCorrelation",
     "StagedColumns",
     "StagnationController",
+    "StandardScaling",
     "SteadyStateStrategy",
     "StochasticRanking",
     "StrategySwitcher",
@@ -490,6 +500,7 @@ __all__ = [
     "stalled",
     "strategies",
     "surrogate",
+    "transforms",
     "uniform_weight_vectors",
     "variables",
     "viz",
@@ -701,6 +712,7 @@ _SUBPACKAGES = frozenset(
         "space",
         "strategies",
         "surrogate",
+        "transforms",
         "variables",
         "viz",
     }

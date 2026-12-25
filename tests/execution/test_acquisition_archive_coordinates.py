@@ -59,7 +59,7 @@ class _Reader(AcquisitionFunction):
 def _optimizer(strategy: type, encoder: Any, also: Any = None) -> Optimizer:
     options: dict[str, Any] = {
         "surrogate_manager": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
-        "acquisition": _Reader(also),
+        "acquisition": _Reader(also).with_transform(x=None),
         "feature_encoder": encoder,
     }
     built: dict[type, Any] = {

@@ -89,7 +89,7 @@ pop[0:1]  # a Population containing only the first individual
 
 `add(element, **kwargs)`は`append`とほぼ同じ引数を取りますが、重複解を無視する点が異なります。
 重複判定に使う属性は`key_attr`引数（既定`"x"`）で指定し、`atol`/`rtol`で許容誤差を調整します。
-`get_knn(x, k)`はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を提供し、[LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)の既定`training_set`が候補ごとの局所学習データを集める際に使います。
+`get_knn(x, k)`はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を、問題の単位で行います。[LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)の既定`training_set`は、変数を[変換しない](../surrogate_modeling/transforms.md)ときにこれを使います。
 
 ```python
 from saealib import Archive
@@ -130,7 +130,7 @@ idx, dist = arc.get_knn(np.array([0.1, 0.2]), k=1)
 - [Algorithm](../search_algorithms/algorithm.md)：`population_class`/`archive_class`で具象クラスを差し替える
 - [Comparator](../problem_and_ranking/comparators.md)：`set_cache`/`get_cache`によるソート結果の使い回し
 - [Dominance](../problem_and_ranking/dominance.md)：`ParetoArchive`が非優越解判定に使う`Dominator`
-- [SurrogateManager](../surrogate_modeling/surrogate_manager.md)：`Archive.get_knn`を使う局所学習データの収集
+- [SurrogateManager](../surrogate_modeling/surrogate_manager.md)：アーカイブからの局所学習データの収集
 
 ## 参照
 

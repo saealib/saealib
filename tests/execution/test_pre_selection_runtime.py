@@ -10,6 +10,7 @@ import pytest
 from _support.collection_helpers import (
     SURROGATE_SOURCE_CODE,
     TRUE_SOURCE_CODE,
+    UNKNOWN_SOURCE_CODE,
     assert_same_collections,
     collection_ids,
     objective_source_codes,
@@ -471,12 +472,15 @@ def test_pso_tell_rules_and_candidate_pool_cap() -> None:
         assert run.step() is StepStatus.ADVANCED
         before = collection_ids(run.optimization.observation.population)
         assert run.step() is StepStatus.ADVANCED
-        assert swarm.tells == 0
-        assert collection_ids(run.optimization.observation.population) == before
+        assert swarm.tells == 1
+        population = run.optimization.observation.population
+        assert set(before).isdisjoint(collection_ids(population))
+        assert np.isnan(population.f).sum() == 3
         assert len(evaluator.submitted[1].candidate_ids) == 2
-        assert set(objective_source_codes(run.optimization.observation.population)) == {
-            TRUE_SOURCE_CODE
-        }
+        assert sorted(objective_source_codes(population)) == [
+            *[TRUE_SOURCE_CODE] * 2,
+            *[UNKNOWN_SOURCE_CODE] * 3,
+        ]
         assert len(run.optimization.observation.archive) == 10
         assert manager.ends == [(1, 10)]
     swarm = _recording_swarm(problem)

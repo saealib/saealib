@@ -14,7 +14,11 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     TRUE,
 )
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN, _in_bounds_rows
+from saealib.population.population import (
+    OBJECTIVE_SOURCE_COLUMN,
+    _in_bounds_rows,
+    _rows_with_value,
+)
 from saealib.problem.constraint import _best_feasible_row, _feasible_rows
 from saealib.space import DenseNumericView
 from saealib.surrogate.prediction import _objective_values_only
@@ -599,11 +603,11 @@ def _empty_surrogate_accuracy_blocks(n_obj: int) -> dict[str, np.ndarray]:
 def _truly_evaluated_rows(population: Any) -> np.ndarray:
     """Mark the rows whose objectives come from a true evaluation.
 
-    A population without an ``objective_source`` column marks every row as
-    truly evaluated.
+    A population without an ``objective_source`` column marks every row that
+    holds a value as truly evaluated.
     """
     if OBJECTIVE_SOURCE_COLUMN not in population.schema:
-        return np.ones(len(population), dtype=bool)
+        return _rows_with_value(population)
     codes = np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))
     return codes == OBJECTIVE_SOURCE_CODES[TRUE]
 

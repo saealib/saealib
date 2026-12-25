@@ -547,7 +547,9 @@ class Component(metaclass=ComponentMeta):
             They are not evaluated or counted, also when
             the copy solves another problem, and they do not enter the copy's
             archives, which start empty.  A surrogate that trains on the archive
-            needs rows given with the copy's ``receive()``.  A row without a
+            needs rows given with the copy's ``receive()``.  A particle
+            without a value starts from its personal best, or as it is when the
+            copy runs a swarm too.  Any other row without a
             value is refused: hand rows that are to be evaluated to
             ``receive()`` too.  A
             template that keeps its population elsewhere is refused.

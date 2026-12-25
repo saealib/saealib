@@ -49,7 +49,7 @@ from saealib.component.roles import (
 from saealib.exceptions import ValidationError
 from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import _in_bounds_rows
+from saealib.population.population import _in_bounds_rows, _rows_with_value
 from saealib.problem.constraint import _feasible_rows
 from saealib.registry import register
 from saealib.space.space import _encode_features
@@ -219,14 +219,28 @@ def _require_archive_rows(archive: Any, owner: str) -> None:
         )
 
 
+def _valued_rows(population: Any) -> Any | None:
+    """Return the rows that hold a value, or ``None`` when rows exist but none does."""
+    mask = _rows_with_value(population)
+    if mask.all():
+        return population
+    return population.extract(np.flatnonzero(mask)) if mask.any() else None
+
+
 def _source_collection(
     archive: Archive, population: Population | None, source: str, *, owner: str
 ) -> Any:
-    """Return the archive or population a training set reads from."""
+    """Return the archive or population a training set reads from.
+
+    Rows of the population without a value are left out, and the archive stands
+    in when no row has one.
+    """
     if source == "population":
         if population is None:
             raise ValidationError(f"{owner}: source='population' requires population.")
-        return population
+        valued = _valued_rows(population)
+        if valued is not None:
+            return valued
     _require_archive_rows(archive, owner)
     return archive
 
@@ -375,7 +389,8 @@ def _reference_point_data(
                 "ReferencePointComparisonSet: ref_source='population_best' "
                 "requires population."
             )
-        ref_src = population
+        valued = _valued_rows(population)
+        ref_src = archive if valued is None else valued
     else:
         ref_src = archive
     if len(ref_src) == 0:

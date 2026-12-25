@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from typing import Any
 
 import numpy as np
@@ -9,14 +10,18 @@ import numpy as np
 from saealib.algorithms.base import _require_role
 from saealib.evaluators import EvaluationResult
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution._active import _current_optimization
 from saealib.execution.driving import Proposal
 from saealib.feedback import (
+    FeedbackResult,
     TrueOnlyFeedback,
     _set_objective_source,
 )
 from saealib.planning import EvaluateAll
+from saealib.population.population import UNKNOWN_SOURCE_CODE
 from saealib.registry import register
 from saealib.strategies.base import OptimizationStrategy
+from saealib.surrogate._prediction_meaning import _declares
 
 _OWNER = "a driven Direct strategy"
 _REFILL_ALGORITHM_REFUSAL = (
@@ -158,7 +163,9 @@ class DirectStrategy(OptimizationStrategy):
             plan,
             limit,
             ids=(
-                np.asarray(candidates.get_array("id"), dtype=np.int64) if full else None
+                np.asarray(candidates.get_array("id"), dtype=np.int64)
+                if _needs_every_value(self.algorithm)
+                else None
             ),
         )
         return Proposal(candidates=candidates, plan=plan, generations=1)
@@ -181,9 +188,12 @@ class DirectStrategy(OptimizationStrategy):
             )
         candidates = results.candidates
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
-        arrived = np.asarray(results.arrived, dtype=bool) & np.asarray(
-            results.evaluated, dtype=bool
-        )
+        arrived = np.asarray(results.evaluated, dtype=bool)
+        if _requires_full_population(self.algorithm):
+            if not results.final:
+                return
+        else:
+            arrived = arrived & np.asarray(results.arrived, dtype=bool)
         rows = np.flatnonzero(arrived)
         evaluation = None
         if len(rows):
@@ -200,15 +210,15 @@ class DirectStrategy(OptimizationStrategy):
             population=population,
             comparator=comparator,
         )
-        feedback = _with_candidate_cv(feedback, candidates)
-        if not len(feedback.candidate_ids):
-            return
-        offspring = _offspring_for_feedback(candidates, ids, rows, feedback)
-        if _requires_full_population(self.algorithm) and len(
-            feedback.candidate_ids
-        ) != len(candidates):
-            return
-        self.algorithm.tell(population, offspring, feedback, comparator=comparator)
+        _tell_algorithm(
+            self.algorithm,
+            population,
+            candidates,
+            rows,
+            _with_candidate_cv(feedback, candidates),
+            comparator=comparator,
+            final=results.final,
+        )
 
 
 @register()
@@ -298,6 +308,110 @@ def _requires_full_population(algorithm: Any) -> bool:
     return bool(getattr(algorithm, "_requires_full_population", False))
 
 
+def _takes_rows_without_value(algorithm: Any) -> bool:
+    """Return whether ``algorithm`` updates from candidates that hold no value.
+
+    A subclass that overrides ``tell`` without repeating the declaration needs
+    every value.
+    """
+    return _declares(algorithm, "_takes_rows_without_value", ("tell",))
+
+
+def _needs_every_value(algorithm: Any) -> bool:
+    """Return whether ``algorithm`` cannot update when one candidate has no value."""
+    return _requires_full_population(algorithm) and not _takes_rows_without_value(
+        algorithm
+    )
+
+
+def _tell_algorithm(
+    algorithm: Any,
+    population: Any,
+    candidates: Any,
+    rows: np.ndarray,
+    feedback: Any,
+    *,
+    comparator: Any,
+    final: bool = True,
+) -> None:
+    """Hand the rows of ``feedback`` to ``algorithm``.
+
+    ``rows`` are the candidates the feedback may name.  An algorithm that takes
+    rows without a value receives every candidate; one that needs every value
+    keeps its population when a value is missing.
+    """
+    ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+    if _takes_rows_without_value(algorithm):
+        feedback = _covering_every_candidate(feedback, candidates, ids, rows)
+        rows = np.arange(len(ids))
+    offspring = _offspring_for_feedback(candidates, ids, rows, feedback)
+    missing = len(candidates) - len(feedback.candidate_ids)
+    if missing and _requires_full_population(algorithm):
+        if final:
+            _warn_dropped_generation(algorithm, missing, len(candidates))
+        return
+    if not len(feedback.candidate_ids):
+        return
+    algorithm.tell(population, offspring, feedback, comparator=comparator)
+
+
+def _warn_dropped_generation(algorithm: Any, missing: int, total: int) -> None:
+    """Warn once per run that a generation left the population unchanged."""
+    run = getattr(_current_optimization(), "_run", None)
+    if run is not None:
+        if run._dropped_generation_warned:
+            return
+        run._dropped_generation_warned = True
+    warnings.warn(
+        f"{type(algorithm).__name__} needs a value for every candidate, and "
+        f"{missing} of {total} candidates got none, so the population stays as it "
+        "was; later generations of this run are not reported. Evaluate every "
+        "candidate and retry failed evaluations, or use "
+        "feedback_builder=ComparatorWorstFallback() with a surrogate strategy.",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+
+
+def _covering_every_candidate(
+    feedback: Any, candidates: Any, ids: np.ndarray, evaluated_rows: np.ndarray
+) -> Any:
+    """Return ``feedback`` with a row for every candidate.
+
+    A candidate the feedback gives no value holds NaN in ``f`` and ``g`` and an
+    infinite ``cv``, which ranks it after every row that has a value.  A value for
+    a candidate outside ``evaluated_rows`` is refused.
+    """
+    valued = ~np.isnan(feedback.f).any(axis=1)
+    named = feedback.candidate_ids
+    allowed = np.where(valued, np.isin(named, ids[evaluated_rows]), np.isin(named, ids))
+    if not allowed.all():
+        raise ValidationError(
+            f"the feedback builder returned candidate {named[~allowed][0]}, which "
+            "the delivery did not evaluate"
+        )
+    if valued.all() and len(named) == len(ids):
+        return feedback
+    row_of = {int(value): row for row, value in enumerate(ids)}
+    rows = np.asarray([row_of[int(value)] for value in named[valued]], dtype=np.intp)
+    f = np.full((len(ids), feedback.f.shape[1]), np.nan)
+    f[rows] = feedback.f[valued]
+    g = cv = None
+    if "g" in candidates.schema:
+        g = np.full((len(ids), *candidates.schema["g"].shape), np.nan)
+        source = candidates.get_array("g")[rows]
+        g[rows] = source if feedback.g is None else feedback.g[valued]
+    if "cv" in candidates.schema:
+        cv = np.full(len(ids), np.inf)
+        source = candidates.get_array("cv")[rows]
+        cv[rows] = source if feedback.cv is None else feedback.cv[valued]
+    evaluated = np.zeros(len(ids), dtype=bool)
+    evaluated[rows] = feedback.evaluated_mask[valued]
+    codes = np.full(len(ids), UNKNOWN_SOURCE_CODE, dtype=np.uint8)
+    codes[rows] = feedback.source[valued]
+    return FeedbackResult(ids, f, g, cv, evaluated, codes)
+
+
 def _allows_refill(algorithm: Any) -> bool:
     """Return whether ``algorithm`` can run while an earlier ask is in flight."""
     return not _requires_full_population(algorithm) and bool(
@@ -306,7 +420,10 @@ def _allows_refill(algorithm: Any) -> bool:
 
 
 def _with_candidate_cv(feedback: Any, candidates: Any) -> Any:
-    """Fill missing feedback cv from the delivered candidates' derived cv."""
+    """Fill missing feedback cv from the delivered candidates' derived cv.
+
+    A row without a value gets an infinite ``cv``.
+    """
     if feedback.cv is not None or "cv" not in candidates.schema:
         return feedback
     ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
@@ -316,8 +433,7 @@ def _with_candidate_cv(feedback: Any, candidates: Any) -> Any:
         [lookup.get(int(value), 0.0) for value in feedback.candidate_ids],
         dtype=np.float64,
     )
-    from saealib.feedback import FeedbackResult
-
+    cv[np.isnan(feedback.f).any(axis=1)] = np.inf
     return FeedbackResult(
         feedback.candidate_ids,
         feedback.f,

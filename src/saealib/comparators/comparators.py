@@ -515,6 +515,30 @@ class Comparator(_Directed, Component, ABC):
                 )
         return tier, values, values_are_f
 
+    def _tiers(
+        self, population: Population, problem: Any
+    ) -> tuple[np.ndarray, np.ndarray, bool]:
+        """Return the rule's result with the rows without a value in a last tier.
+
+        The rule sees only the rows that have a value, so the others change
+        neither their order nor the random numbers it draws.
+        """
+        f = population.get_array("f") if "f" in population.schema else None
+        # The minimum is NaN when any entry is.
+        if f is None or not f.size or not np.isnan(np.min(f)):
+            return self._evaluate_rule(population, problem)
+        rows = np.flatnonzero(~np.isnan(f).any(axis=1))
+        if not len(rows):
+            return self._evaluate_rule(population, problem)
+        known_tier, known, _ = self._evaluate_rule(population.extract(rows), problem)
+        if np.isinf(known_tier).any():
+            known_tier = np.unique(known_tier, return_inverse=True)[1]
+        tier = np.full(len(population), np.inf)
+        tier[rows] = known_tier
+        values = np.full((len(population), known.shape[1]), np.nan)
+        values[rows] = known
+        return tier, values, False
+
     def _ranking(self, population: Population, problem: Any = None) -> _Ranking:
         """Return the one cached ranking object for ``population``."""
         key = self._ranking_key()
@@ -524,7 +548,7 @@ class Comparator(_Directed, Component, ABC):
             cached = None
         if isinstance(cached, _Ranking):
             return cached
-        tier, values, values_are_f = self._evaluate_rule(population, problem)
+        tier, values, values_are_f = self._tiers(population, problem)
         ranking = _Ranking(population, tier, values, values_are_f)
         with contextlib.suppress(AttributeError):
             population.set_cache(key, ranking)

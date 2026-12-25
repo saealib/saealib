@@ -54,6 +54,14 @@ def _in_bounds_rows(collection: Any) -> np.ndarray:
     return np.asarray(collection.get_array(IN_BOUNDS_COLUMN), dtype=bool)
 
 
+def _rows_with_value(collection: Any) -> np.ndarray:
+    """Return the mask of rows that hold an objective value."""
+    if "f" not in getattr(collection, "schema", {}):
+        return np.ones(len(collection), dtype=bool)
+    f = np.asarray(collection.get_array("f"), dtype=float)
+    return np.asarray(~np.isnan(f).any(axis=tuple(range(1, f.ndim))))
+
+
 def _in_bounds_objectives(archive: Any) -> Any:
     """Return the objective rows an incumbent may be taken from."""
     if IN_BOUNDS_COLUMN not in getattr(archive, "schema", {}):

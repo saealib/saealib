@@ -25,9 +25,10 @@ from saealib.registry import register
 from saealib.space.space import _encode_features
 from saealib.strategies.base import OptimizationStrategy
 from saealib.strategies.direct import (
-    _offspring_for_feedback,
+    _needs_every_value,
     _require_plan,
     _requires_full_population,
+    _tell_algorithm,
 )
 from saealib.strategies.ib import (
     _apply_completed_results,
@@ -278,15 +279,13 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     population=population,
                     comparator=comparator,
                 )
-                inner_ids = np.asarray(inner_candidates.get_array("id"), dtype=np.int64)
-                inner_offspring = _offspring_for_feedback(
+                _tell_algorithm(
+                    self.algorithm,
+                    population,
                     inner_candidates,
-                    inner_ids,
-                    np.arange(len(inner_ids)),
+                    np.arange(len(inner_candidates)),
                     inner_feedback,
-                )
-                self.algorithm.tell(
-                    population, inner_offspring, inner_feedback, comparator=comparator
+                    comparator=comparator,
                 )
 
         candidates = self.algorithm.ask(
@@ -325,7 +324,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
             plan,
             limit,
             ids=np.asarray(candidates.get_array("id"), dtype=np.int64)
-            if full
+            if _needs_every_value(self.algorithm)
             else None,
         )
         return Proposal(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -28,6 +29,7 @@ from saealib import (
 )
 from saealib.comparators import (
     Comparator,
+    EpsilonDominanceComparator,
     HypervolumeComparator,
     NSGA3Comparator,
     ParetoComparator,
@@ -1274,3 +1276,82 @@ def test_changing_a_nested_value_of_a_rule_reorders_the_same_population() -> Non
     assert comparator.sort_population(pop).tolist() == [0, 1, 2]
     rule.scale = np.float32(-1.0)
     assert comparator.sort_population(pop).tolist() == [2, 1, 0]
+
+
+_REFERENCE_POINTS = np.array([[1.0, 0.0], [0.0, 1.0], [0.5, 0.5]])
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        lambda: FeasibilityFirst(),
+        lambda: FeasibilityFirst(eps_cv=0.5),
+        lambda: FeasibilityFirst(eps_cv=np.inf),
+        lambda: Penalty(),
+        lambda: Penalty(weight=0.0),
+        lambda: StochasticRanking(seed=0),
+    ],
+    ids=["feasibility", "eps", "eps_inf", "penalty", "no_penalty", "stochastic"],
+)
+@pytest.mark.parametrize(
+    ("n_obj", "comparator"),
+    [
+        (1, SingleObjectiveComparator),
+        (1, SPEA2Comparator),
+        (2, WeightedSumComparator),
+        (2, ParetoComparator),
+        (2, NSGA2Comparator),
+        (2, SPEA2Comparator),
+        (2, HypervolumeComparator),
+        (2, partial(EpsilonDominanceComparator, eps=0.1)),
+        (2, partial(NSGA3Comparator, _REFERENCE_POINTS, seed=0)),
+        (2, partial(RNSGA2Comparator, _REFERENCE_POINTS)),
+        (
+            2,
+            partial(
+                DecompositionComparator,
+                TchebycheffDecomposition(),
+                np.array([0.5, 0.5]),
+            ),
+        ),
+    ],
+)
+def test_rows_without_value_rank_last_and_leave_the_other_rows_in_order(
+    n_obj: int, comparator: Any, rule: Any
+) -> None:
+    rng = np.random.default_rng(3)
+    f = rng.normal(size=(14, n_obj))
+    cv = np.where(rng.random(14) < 0.5, rng.random(14) * 2.0, 0.0)
+    missing = np.zeros(14, dtype=bool)
+    missing[[0, 4, 9, 13]] = True
+    f[missing], cv[missing] = np.nan, np.inf
+    direction = -np.ones(n_obj)
+    valued = np.flatnonzero(~missing)
+
+    ranked = comparator(constraint_rule=rule())
+    population = _rows(f, cv)
+    order = ranked.sort_population(population, direction=direction)
+    alone = comparator(constraint_rule=rule()).sort_population(
+        _rows(f[valued], cv[valued]), direction=direction
+    )
+    assert order[: len(valued)].tolist() == valued[alone].tolist()
+    for row in valued:
+        assert ranked.compare_population(population, row, 0, direction=direction) == -1
+
+
+def test_a_row_without_value_ranks_behind_an_infinite_violation() -> None:
+    f = np.array([[np.nan], [5.0], [1.0], [2.0]])
+    population = _rows(f, np.array([np.inf, np.inf, 0.5, 0.0]))
+    comparator = SPEA2Comparator()
+    assert comparator.sort_population(population).tolist() == [3, 2, 1, 0]
+    assert comparator.compare_population(population, 1, 0) == -1
+
+
+def _rows(f: np.ndarray, cv: np.ndarray) -> Population:
+    attrs = [
+        PopulationAttribute("f", np.float64, (f.shape[1],)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    population = Population(attrs, len(f))
+    population.extend({"f": f, "cv": cv})
+    return population

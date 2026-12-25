@@ -92,6 +92,7 @@ A channel that a custom manager builds itself does not say what it holds: it is 
 
 Classes with a `source` argument (`FeasibilityClassificationSet`/`TopKBipartitionSet`/`LevelBasedSet`/`PairwiseComparisonSet`) all raise `ValidationError` if `source="population"` is specified while `population=None`.
 Ranking-based sets also raise `ValidationError` when no comparator is available.
+Population rows without a value, such as `PSO` particles that were not evaluated, are left out of `source="population"` and `ref_source="population_best"`; when no row has a value, the archive is used.
 
 `PairwiseComparisonSet` builds an array of shape `(n_pairs, 2*dim)` by concatenating `train_x = [x_a, x_b]` for each pair `(a, b)`, applying the constraint rule once to the source rows, deciding pairs in different tiers by tier, and comparing two rows of one tier as a two-row group; it labels `1` if a beats or ties b and `0` otherwise.
 The order inside each pair is drawn from the component's random stream, so the labels do not depend on the order of the source rows. With ties or a small `n_pairs`, all labels can still be equal.

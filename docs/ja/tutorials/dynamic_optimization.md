@@ -42,6 +42,7 @@ SEED = 0
 コントローラーが登録されている実行では、世代末に`state.surrogate_accuracy`も公開されます。
 
 `LOOAccuracyEvaluator`は、追加の検証用データを用意せず、現在の学習データに対する一個抜き交差検証で精度を求めます。
+学習データの平均に近い値を予測するモデルでは、順位相関が実際より大幅に低く出ることがあります。[AccuracyBasedSurrogateSwitcher](../concepts/surrogate_modeling/surrogate_switching.md)の警告を参照してください。
 
 ```python
 from saealib import (

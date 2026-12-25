@@ -89,6 +89,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 - 現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。
 - `ask()`に渡した`n_offspring`は無視されます。子個体数はラップしたアルゴリズム自身の設定（例：`pop_size`）で固定されます。
 - `PreSelectionStrategy`の上位k件への打ち切りでは、`ask()`が生成したものの一部だけを`tell()`に渡します。既定では`ConfigurationError`を送出します。インデックスに依存するアルゴリズム（例：差分進化）では、部分的な`tell()`により親と子個体の対応が気付かないままずれるためです。それでも許可する場合は`allow_partial_tell=True`を渡します。
+- ラベル、順位、制約値を予測するサロゲートを使う`IndividualBasedStrategy`では、真に評価しない候補の値がありません。`PymooAlgorithm`と`DeapGenerateUpdateAlgorithm`では、評価しない候補が残る計画を拒否します。拒否の時期は[Feedback](../observation_and_state/feedback.md)を参照してください。独自のplannerを指定せずに`evaluation_ratio=1.0`にするか、`allow_partial_tell=True`を指定するか、`feedback_builder=ComparatorWorstFallback()`を使います。`ComparatorWorstFallback`は、評価しなかった候補に個体群で最も悪い目的値を渡します。
 - ラップしたエンジンに設定した`seed`は、そのエンジンをsaealibの外で直接使う場合にだけ適用されます。saealib内では、非公開の作業コピーの最初のsetupがコンポーネントの位置ストリームから引いた1つの整数シードを受け取り、ラップしたエンジン自体は変更されません。
 
 `DeapGenerateUpdateAlgorithm(strategy, *, allow_partial_tell=False)`はDEAPのgenerate/update戦略をラップし、`deap` extraが必要です。

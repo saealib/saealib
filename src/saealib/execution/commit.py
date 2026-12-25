@@ -2044,6 +2044,9 @@ class _CommitPoint:
     def _check_final_values(self) -> None:
         """Check what depends on the parameters in effect after this commit point."""
         from saealib.execution.preparation._delivery import _delivery_checks
+        from saealib.execution.preparation._prediction_kind import (
+            _check_prediction_kind,
+        )
         from saealib.execution.preparation._requirements import _requirement_checks
         from saealib.execution.preparation._uncertainty import (
             _check_acquisition_uncertainty,
@@ -2055,6 +2058,7 @@ class _CommitPoint:
             for check in (
                 _requirement_checks,
                 _check_acquisition_uncertainty,
+                _check_prediction_kind,
                 _delivery_checks,
             ):
                 refusals.extend(self._error_refusals(check(part), root_position))

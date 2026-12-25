@@ -63,9 +63,10 @@ class MySelection(ParentSelection):
 ## 文脈依存フック
 
 一部のフックは文脈のキーワード引数を受け取ります。
-`TrainingSet.build`は`(archive, population, candidate_x=None, *, ctx)`、`EvaluationPlanner.plan`は`(candidates, acquisition)`、`AcquisitionFunction.prepare` / `evaluate`はキーワード専用の`progress`を受け取ります。
+`TrainingSet.build`は`(archive, population, candidate_x=None, *, comparator=None, feature_encoder=None)`、`EvaluationPlanner.plan`は`(candidates, acquisition)`、`AcquisitionFunction.prepare` / `evaluate`はキーワード専用の`progress`を受け取ります。
 `SurrogateManager.fit`と`predict`は`population`、`comparator`、`feature_encoder`、`progress`をキーワード引数として受け取ります。
 独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。
+`TrainingSet.build`を定義するクラスは、`target_kind`も宣言します。[TrainingSet](surrogate_modeling/training_set.md)を参照してください。
 
 純粋な計算であるフック — `Surrogate.fit`/`predict`、交叉・変異の本体、`Comparator`、`Decomposition`、`Variable` — は文脈引数を受け取りません。
 

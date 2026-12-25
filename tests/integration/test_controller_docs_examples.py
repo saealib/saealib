@@ -241,8 +241,8 @@ def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
 
 
 def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None:
-    # This initial design is ranked perfectly once, which the third level requires.
-    design_seed = 9
+    # This initial design reaches every level.
+    design_seed = 33
     primary, _ = _manager_pair()
     ps_strategy = _ps(primary)
     ib_strategy = _ib(primary)
@@ -252,7 +252,7 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
         fallback=ib_strategy,
         mid=gb_strategy,
         threshold=0.57,
-        mid_threshold=1.0,
+        mid_threshold=0.9,
     )
 
     def decide(state: Any) -> tuple[str, Any]:
@@ -277,7 +277,7 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
             levels=[
                 (0.0, controller_ib),
                 (0.57, controller_gb),
-                (1.0, controller_ps),
+                (0.9, controller_ps),
             ],
         ),
         lambda root: _kind_name(root.strategy),

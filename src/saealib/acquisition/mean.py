@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.spatial import distance
 
+from saealib.acquisition._weights import _directed_mean, _validate_weights
 from saealib.acquisition.base import PointwiseAcquisition
 from saealib.exceptions import ValidationError
 from saealib.registry import register
@@ -24,27 +25,26 @@ class MeanPrediction(PointwiseAcquisition):
     """
     Acquisition function based on predicted mean value (exploitation).
 
-    For single-objective problems, returns the predicted mean directly.
-    For multi-objective problems, returns a weighted scalarization of the
-    predicted mean.
-
-    A higher score indicates a more promising candidate.
-    The sign convention follows the weight: use a negative weight for
-    minimization (e.g., weights=np.array([-1.0])) so that lower objective
-    values yield higher scores.
+    The score is the sum over the objectives of direction x weight x predicted
+    mean, so a higher score indicates a more promising candidate.
 
     Parameters
     ----------
     weights : np.ndarray or None
-        Weights for magnitude-aware scalarization of multi-objective predictions.
-        shape: (n_obj,). If None and direction is also None, uses the first
-        objective only.
+        Importance of each objective, shape: (n_obj,). The score is the sum of
+        direction x weight x predicted mean. Values are finite and not negative;
+        an objective with weight 0 is ignored, and at least one weight is
+        positive. Not applied to predicted labels or ranks. ``None`` weighs all
+        objectives equally.
     direction : np.ndarray or None
         Per-objective optimization directions (+1 = maximize, -1 = minimize).
-        Used for direction-only scalarization when magnitude does not matter.
-        Takes precedence over weights when both are provided. When unset,
-        it is the direction of the problem being solved.
+        When unset, it is the direction of the problem being solved. Outside a
+        run nothing sets it: with ``weights`` larger predictions then score
+        higher, and without them the first objective is the score.
     """
+
+    _reads_objective_direction: bool = True
+    _weighs_objectives: bool = True
 
     def __init__(
         self,
@@ -52,6 +52,7 @@ class MeanPrediction(PointwiseAcquisition):
         reference: Any = None,
         direction: np.ndarray | None = None,
     ):
+        _validate_weights(self, weights)
         self.weights = weights
         self.direction = direction
         self.reference = reference
@@ -83,12 +84,7 @@ class MeanPrediction(PointwiseAcquisition):
         np.ndarray
             Scores. shape: (n_samples,)
         """
-        m = prediction.value  # (n_samples, n_obj)
-        if self.direction is not None:
-            return m @ np.asarray(self.direction)  # (n_samples,)
-        if self.weights is not None:
-            return m @ np.asarray(self.weights)  # (n_samples,)
-        return m[:, 0]  # single-objective default
+        return _directed_mean(self, prediction)
 
 
 @dataclass(frozen=True)
@@ -160,8 +156,11 @@ class CORSDistance(PointwiseAcquisition):
         stronger of the two search patterns the paper tested on the
         Dixon-Szego benchmark suite.
     weights : np.ndarray or None
-        Weights for magnitude-aware scalarization of multi-objective
-        predicted means. shape: (n_obj,). See :class:`MeanPrediction`.
+        Importance of each objective, shape: (n_obj,). The score is the sum of
+        direction x weight x predicted mean. Values are finite and not negative;
+        an objective with weight 0 is ignored, and at least one weight is
+        positive. Not applied to predicted labels or ranks. ``None`` weighs all
+        objectives equally.
     direction : np.ndarray or None
         Per-objective optimization direction (+1 = maximize, -1 =
         minimize). See :class:`MeanPrediction`. When unset, it is the
@@ -174,6 +173,9 @@ class CORSDistance(PointwiseAcquisition):
     radial basis functions. *Journal of Global Optimization*, 31(1),
     153-171.
     """
+
+    _reads_objective_direction: bool = True
+    _weighs_objectives: bool = True
 
     def __init__(
         self,
@@ -206,6 +208,7 @@ class CORSDistance(PointwiseAcquisition):
                 "between 0 and 1"
             )
         self.search_pattern = pattern
+        _validate_weights(self, weights)
         self.weights = weights
         self.direction = direction
 
@@ -284,13 +287,7 @@ class CORSDistance(PointwiseAcquisition):
             )
         evaluated_x = reference.evaluated_x
         beta = reference.beta
-        m = prediction.value  # (n_samples, n_obj)
-        if self.direction is not None:
-            base = m @ np.asarray(self.direction)  # (n_samples,)
-        elif self.weights is not None:
-            base = m @ np.asarray(self.weights)  # (n_samples,)
-        else:
-            base = m[:, 0]  # single-objective default
+        base = _directed_mean(self, prediction)
         scores = np.array(base, dtype=float, copy=True)  # never mutate prediction.value
 
         evaluated_x = (

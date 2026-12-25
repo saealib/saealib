@@ -10,6 +10,7 @@ from _support.run_components import (
     AppendingStrategy,
     InjectedError,
     MissingValueError,
+    Part,
     Script,
     scripted_optimizer,
     scripted_problem,
@@ -176,6 +177,19 @@ def test_a_failing_handler_keeps_no_other_handler_from_its_events(place, kind) -
     run.fail(place, kind(place))
     outcomes = [run.advance() for _ in range(5)]
     assert sum(isinstance(outcome, kind) for outcome in outcomes) == 1
+    run.finish()
+
+
+def test_a_replacement_after_an_interrupted_commit_keeps_its_own_value() -> None:
+    run = CheckedRun()
+    run.advance()
+    run.request(Change("set", 0.4))
+    run.request(Change("part", source=Part()))
+    run.fail("commit", KeyboardInterrupt("commit"))
+    assert isinstance(run.advance(), KeyboardInterrupt)
+    run.request(Change("replace", 0.7))
+    run.advance()
+    assert run.runtime.optimizer.strategy.source.scale == 0.7
     run.finish()
 
 

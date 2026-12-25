@@ -517,7 +517,13 @@ def _fill_optimization_defaults(
 
     if strategy_omitted:
         _ensure_comparator(component, problem)
-        resolved = compose(None, _strategy_slots({}, component))
+        from saealib.surrogate.manager import SurrogateManager
+
+        given = pending.get("surrogate")
+        children = (
+            {"surrogate_manager": given} if isinstance(given, SurrogateManager) else {}
+        )
+        resolved = compose(None, _strategy_slots(children, component))
         selected = _selected(resolved, "strategy")
         if selected is not None:
             copied = copy(selected)

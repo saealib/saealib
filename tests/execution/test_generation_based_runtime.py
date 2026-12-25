@@ -105,6 +105,7 @@ from saealib.planning import (
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.surrogate import (
+    ArchiveObjectiveSet,
     CompositeSurrogateManager,
     ConstraintObjectiveSet,
     GlobalSurrogateManager,
@@ -113,7 +114,6 @@ from saealib.surrogate import (
     PairwiseSurrogateManager,
     RBFSurrogate,
     SklearnGPRSurrogate,
-    TopKBipartitionSet,
 )
 from saealib.surrogate.accuracy import KFoldAccuracyEvaluator, LOOAccuracyEvaluator
 from saealib.surrogate.manager import product_combine
@@ -2070,9 +2070,7 @@ def test_fit_receives_population_comparator_and_outer_progress() -> None:
     problem = optional_constraint_sphere_problem()
     seen: list[tuple[int, int]] = []
     surrogate = FaultyRBF(GaussianKernel(), progress_log=seen)
-    manager = GlobalSurrogateManager(
-        surrogate, TopKBipartitionSet(source="population", top_ratio=0.5)
-    )
+    manager = GlobalSurrogateManager(surrogate, ArchiveObjectiveSet())
     with strategy_runtime_context(
         problem,
         generation_strategy(problem, manager=manager),

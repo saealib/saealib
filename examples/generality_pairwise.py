@@ -30,7 +30,7 @@ def main():
         surrogate=manager,
         acquisition=WinRateAcquisition(),
         strategy=IndividualBasedStrategy(0.5),
-        termination=max_fe(6),
+        termination=max_fe(20),
     )
     with optimizer.create_runtime(seed=37) as runtime:
         return runtime.run()

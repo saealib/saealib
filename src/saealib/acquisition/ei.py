@@ -7,7 +7,11 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib.acquisition._kernels import expected_improvement_kernel
-from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
+from saealib.acquisition.base import (
+    PointwiseAcquisition,
+    _require_comparable,
+    direction_to_minimize_sign,
+)
 from saealib.population.population import _in_bounds_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -54,6 +58,7 @@ class ExpectedImprovement(PointwiseAcquisition):
     """
 
     requires_uncertainty: bool = True
+    _compares_with_objectives: bool = True
 
     def __init__(
         self,
@@ -75,6 +80,7 @@ class ExpectedImprovement(PointwiseAcquisition):
             return np.asarray(self.reference, dtype=float) * direction_to_minimize_sign(
                 self.direction
             )
+        _require_comparable(self)
         s = direction_to_minimize_sign(self.direction)
         return (_in_bounds_objectives(archive) * s).min(axis=0)
 
@@ -105,6 +111,7 @@ class ExpectedImprovement(PointwiseAcquisition):
         TypeError
             If prediction does not contain uncertainty estimates.
         """
+        _require_comparable(self, prediction)
         if not prediction.has_uncertainty:
             raise TypeError(
                 "ExpectedImprovement requires a surrogate with uncertainty "

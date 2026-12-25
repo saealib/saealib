@@ -200,6 +200,14 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         self._fitness_class: type | None = None
         self._last_individuals: list[_DeapIndividual] | None = None
 
+    def _fixed_candidate_count(self) -> int | None:
+        """Return the size of every proposal when the strategy fixes it."""
+        from deap import cma
+
+        if type(self.strategy) in (cma.Strategy, cma.StrategyOnePlusLambda):
+            return int(getattr(self.strategy, "lambda_"))
+        return None
+
     def check_problem(
         self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:

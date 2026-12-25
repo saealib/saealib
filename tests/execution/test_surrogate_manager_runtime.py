@@ -318,14 +318,15 @@ def test_global_manager_fit_predict_and_accuracy_on_driver() -> None:
         manager.predict(candidates, archive, refit=False, progress=progress)
         unchanged = manager.last_accuracy
         manager.predict(candidates, archive, refit=True, progress=progress)
-        return progress, first, unchanged, manager.last_accuracy
+        expected = evaluator.evaluate(manager.surrogate, archive.x, archive.f)
+        return progress, first, unchanged, manager.last_accuracy, expected
 
-    progress, first, unchanged, refit_acc = _step(action, manager=manager).outcomes[0]
+    progress, first, unchanged, refit_acc, expected = _step(
+        action, manager=manager
+    ).outcomes[0]
     assert first is not None and first.n_samples == len(archive) and unchanged is first
     assert refit_acc is not None and refit_acc is not first
-    assert (
-        refit_acc.metrics == evaluator.evaluate(surrogate, archive.x, archive.f).metrics
-    )
+    assert refit_acc == expected and refit_acc.n_samples == len(archive)
     assert [e[0] for e in events] == ["fit", "post_fit", "predict"] * 2
     posts = [e for e in events if e[0] == "post_fit"]
     _arr(posts[0][1], archive.x)
@@ -578,7 +579,7 @@ def _pairs(rng, n: int, count: int) -> list[tuple[int, int]]:
         key = (int(min(idx[0], idx[1])), int(max(idx[0], idx[1])))
         if key not in seen:
             seen.add(key)
-            pairs.append(key)
+            pairs.append((int(idx[0]), int(idx[1])))
     return pairs
 
 
@@ -818,9 +819,13 @@ def _make_ts(name: str):
     return _TRAINING_SET_FACTORIES[name]()
 
 
-def _exp_pair(px, population, comparator):
+def _exp_pair(px, population, comparator, train_x):
     pairs = [
         (i, j) for i in range(len(population)) for j in range(i + 1, len(population))
+    ]
+    pairs = [
+        (i, j) if np.array_equal(row, np.concatenate([px[i], px[j]])) else (j, i)
+        for (i, j), row in zip(pairs, train_x, strict=True)
     ]
     labels = [
         1.0 if comparator.compare_population(population, i, j) <= 0 else 0.0
@@ -868,7 +873,7 @@ def _check_data(name, data, archive, population, comparator, cx, ax, px, encoded
         labels = np.repeat(np.arange(2, -1, -1), n // 3)
         exp = (px[order], np.concatenate([labels, np.zeros(n - len(labels))]))
     elif name == "pairwise":
-        exp = _exp_pair(px, population, comparator)
+        exp = _exp_pair(px, population, comparator, data.train_x)
     else:
         exp = _exp_ref(ax, archive, population, comparator)
     _arr(data.train_x, exp[0])

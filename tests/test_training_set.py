@@ -965,3 +965,23 @@ class TestReferencePointComparisonSet:
         assert scores is not None
         assert scores.shape == (5,)
         assert prediction.value.shape == (5, 1)
+
+
+@pytest.mark.parametrize("n_pairs", (None, 60), ids=("all_pairs", "sampled"))
+@pytest.mark.parametrize("best_first", (True, False))
+def test_pairwise_labels_do_not_follow_the_row_order(best_first, n_pairs) -> None:
+    archive = Archive(_ATTRS, init_capacity=30)
+    values = np.arange(30.0) if best_first else np.arange(30.0)[::-1]
+    for value in values:
+        archive.add(x=np.full(DIM, value), f=np.array([value]), g=np.zeros(0), cv=0.0)
+    training_set = PairwiseComparisonSet(source="archive", n_pairs=n_pairs)
+    with _standalone(training_set, _make_problem(), seed=0):
+        data = training_set.build(
+            archive, None, comparator=SingleObjectiveComparator(direction=-1.0)
+        )
+    np.testing.assert_array_equal(
+        data.train_y, data.train_x[:, 0] < data.train_x[:, DIM]
+    )
+    assert 0.3 < data.train_y.mean() < 0.7
+    pairs = {tuple(sorted(row)) for row in data.train_x[:, [0, DIM]].tolist()}
+    assert len(pairs) == len(data.train_y) == (n_pairs or 435)

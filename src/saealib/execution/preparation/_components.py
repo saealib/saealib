@@ -441,8 +441,13 @@ def _comparator_diagnostics(
 def _acquisition_diagnostics(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
+    from saealib.execution.preparation._prediction_kind import (
+        _unknown_target_kinds,
+        _weights_diagnostics,
+    )
+
     n_obj, _ = _read_declaration(problem, "n_obj")
-    return tuple(
+    directions = tuple(
         diagnostic
         for position in part.positions
         if _carries_role(part.tree[position], "acquisition")
@@ -450,6 +455,9 @@ def _acquisition_diagnostics(
             part.tree[position], position, n_obj
         )
     )
+    if _unknown_target_kinds(part):
+        return directions
+    return (*directions, *_weights_diagnostics(part, problem))
 
 
 def _evaluator_lifecycle_status(evaluator: object) -> bool | None:

@@ -79,7 +79,7 @@ def main():
     )
     acquisition = CompositeAcquisition(
         acquisitions={
-            "objective": MeanPrediction(weights=np.array([-1.0])),
+            "objective": MeanPrediction(),
             "novelty": NoveltyAcquisition(k=novelty_k),
         },
         combine_fn=rank_weighted_combine(

@@ -32,11 +32,12 @@ Literature patterns covered by this module:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from scipy.spatial import cKDTree  # type: ignore  # cKDTree has no bundled type stubs
 
+from saealib.component._declared import Declared, _stating_class
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -53,6 +54,11 @@ from saealib.problem.constraint import _feasible_rows
 from saealib.registry import register
 from saealib.space.space import _encode_features
 from saealib.space.vector import VectorSpace, _VectorFeatureEncoder
+from saealib.surrogate.prediction import (
+    _CONSTRAINT_TARGET,
+    _OBJECTIVE_TARGET,
+    _SCORE_TARGET,
+)
 
 if TYPE_CHECKING:
     from saealib.population import Archive, Population
@@ -74,6 +80,27 @@ class TrainingData:
 
     train_x: np.ndarray
     train_y: np.ndarray
+
+
+def _target_kind_of(training_set: Any) -> str:
+    """Return what the targets of ``training_set`` mean.
+
+    ``"objective"`` is an objective value, ``"score"`` a label or rank for which
+    larger is better, and ``"constraint"`` a constraint value. An object that is no
+    training set, which the role checks report, counts as ``"objective"``.
+    """
+    if not isinstance(training_set, TrainingSet) and not hasattr(
+        training_set, "target_kind"
+    ):
+        return _OBJECTIVE_TARGET
+    return _TARGET_KIND.read(training_set)
+
+
+def _uses_bundled_objective_kind(training_set: Any) -> bool:
+    """Return whether the kind is the one a bundled set of objective values states."""
+    return "target_kind" not in vars(training_set) and _stating_class(
+        type(training_set), "target_kind", ()
+    ) in (ArchiveObjectiveSet, KNNObjectiveSet)
 
 
 def _canonical_dense_archive_data(archive: Archive) -> dict[str, np.ndarray] | None:
@@ -302,13 +329,19 @@ def _pairwise_data(
     n_pairs: int | None,
     rng: np.random.Generator,
 ) -> TrainingData:
-    """Build pairwise comparison labels over concatenated feature pairs."""
+    """Build pairwise comparison labels over concatenated feature pairs.
+
+    The order inside a pair is random, so the share of each label does not
+    depend on the order of the rows.
+    """
     x = train_x
     n = len(x)
     n_all = n * (n - 1) // 2
     if n_pairs is None or n_pairs >= n_all:
         rows, columns = np.triu_indices(n, 1)
         pairs = np.column_stack([rows, columns]).astype(np.intp)
+        swapped = rng.random(len(pairs)) < 0.5
+        pairs[swapped] = pairs[swapped, ::-1]
     else:
         chosen: list[tuple[int, int]] = []
         seen: set[tuple[int, int]] = set()
@@ -317,7 +350,7 @@ def _pairwise_data(
             key = (int(min(idx[0], idx[1])), int(max(idx[0], idx[1])))
             if key not in seen:
                 seen.add(key)
-                chosen.append(key)
+                chosen.append((int(idx[0]), int(idx[1])))
         pairs = np.asarray(chosen, dtype=np.intp).reshape(-1, 2)
     if len(pairs):
         train_x_pairs = np.concatenate([x[pairs[:, 0]], x[pairs[:, 1]]], axis=1)
@@ -378,11 +411,35 @@ def _reference_point_data(
     return TrainingData(train_x=train_x, train_y=labels)
 
 
+_TARGET_KIND = Declared(
+    {
+        _OBJECTIVE_TARGET: "objective values",
+        _SCORE_TARGET: "labels or ranks, larger is better",
+        _CONSTRAINT_TARGET: "constraint values",
+    },
+    about=("build", "_build"),
+    meaning="what train_y holds",
+)
+
+
 class TrainingSet(Component):
-    """Build training data for a driven surrogate manager."""
+    """Build training data for a driven surrogate manager.
+
+    Attributes
+    ----------
+    target_kind : str
+        What ``train_y`` holds, and therefore how predictions are read.
+        ``"objective"`` is objective values, read in the direction of the
+        problem. ``"score"`` is labels or ranks for which larger is better on
+        every problem. ``"constraint"`` is constraint values, for
+        ``ProbabilityOfFeasibility`` or ``ProductOfFeasibility``. There is no
+        default: a class that defines ``build()`` states it, and a subclass that
+        leaves ``build()`` alone inherits it.
+    """
 
     source: Any
     _label: str
+    target_kind: str = cast(Any, _TARGET_KIND)
 
     def build(
         self,
@@ -432,6 +489,8 @@ register_role(
 class ArchiveObjectiveSet(TrainingSet):
     """Use all archive rows with raw objective values."""
 
+    target_kind = _OBJECTIVE_TARGET
+
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         train_x = _collection_features(archive, self.problem.space, feature_encoder)
         return TrainingData(train_x=train_x, train_y=archive.f)
@@ -440,6 +499,8 @@ class ArchiveObjectiveSet(TrainingSet):
 @register()
 class KNNObjectiveSet(TrainingSet):
     """Retrieve the nearest archive rows around one candidate in feature space."""
+
+    target_kind = _OBJECTIVE_TARGET
 
     def __init__(self, n_neighbors: int = 50) -> None:
         self.n_neighbors = n_neighbors
@@ -459,6 +520,8 @@ class KNNObjectiveSet(TrainingSet):
 class ConstraintObjectiveSet(TrainingSet):
     """Use all archive rows with raw constraint values."""
 
+    target_kind = _CONSTRAINT_TARGET
+
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         train_x = _collection_features(archive, self.problem.space, feature_encoder)
         return TrainingData(
@@ -469,6 +532,8 @@ class ConstraintObjectiveSet(TrainingSet):
 
 class KNNConstraintObjectiveSet(TrainingSet):
     """Retrieve nearest archive rows with raw constraint values."""
+
+    target_kind = _CONSTRAINT_TARGET
 
     def __init__(self, n_neighbors: int = 50) -> None:
         self.n_neighbors = n_neighbors
@@ -489,6 +554,7 @@ class FeasibilityClassificationSet(TrainingSet):
     """Label feasible and infeasible rows of the selected collection."""
 
     _label = "FeasibilityClassificationSet"
+    target_kind = _SCORE_TARGET
 
     def __init__(self, source: str = "archive") -> None:
         self.source = source
@@ -502,6 +568,7 @@ class TopKBipartitionSet(TrainingSet):
     """Label the top fraction of comparator-sorted rows."""
 
     _label = "TopKBipartitionSet"
+    target_kind = _SCORE_TARGET
 
     def __init__(self, source: str = "archive", top_ratio: float = 0.5) -> None:
         self.source = source
@@ -517,6 +584,7 @@ class LevelBasedSet(TrainingSet):
     """Label comparator-sorted rows in equal quality levels."""
 
     _label = "LevelBasedSet"
+    target_kind = _SCORE_TARGET
 
     def __init__(self, source: str = "population", n_levels: int = 5) -> None:
         self.source = source
@@ -532,6 +600,7 @@ class PairwiseComparisonSet(TrainingSet):
     """Pairwise comparison labels over encoded feature pairs."""
 
     _label = "PairwiseComparisonSet"
+    target_kind = _SCORE_TARGET
 
     def __init__(self, source: str = "archive", n_pairs: int | None = None) -> None:
         self.source = source
@@ -545,6 +614,8 @@ class PairwiseComparisonSet(TrainingSet):
 
 class ReferencePointComparisonSet(TrainingSet):
     """Label archive rows against the best point of the reference collection."""
+
+    target_kind = _SCORE_TARGET
 
     def __init__(self, ref_source: str = "population_best") -> None:
         self.ref_source = ref_source

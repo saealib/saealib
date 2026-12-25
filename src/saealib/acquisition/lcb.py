@@ -71,6 +71,7 @@ class LowerConfidenceBound(PointwiseAcquisition):
     """
 
     requires_uncertainty: bool = True
+    _reads_objective_direction: bool = True
 
     def __init__(
         self,

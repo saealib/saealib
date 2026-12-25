@@ -17,6 +17,7 @@ from saealib.feedback import (
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN, _in_bounds_rows
 from saealib.problem.constraint import _best_feasible_row, _feasible_rows
 from saealib.space import DenseNumericView
+from saealib.surrogate.prediction import _objective_values_only
 
 SUPPORTED_HISTORY_CHANNELS = frozenset(
     {
@@ -467,6 +468,7 @@ def _decision_blocks(
             acquisition_scores[:, 0] = score_values
     prediction_mean = np.full((size, n_obj), np.nan, dtype=np.float64)
     prediction_std = np.full((size, n_obj), np.nan, dtype=np.float64)
+    predictions = _objective_values_only(predictions)
     if predictions is not None:
         objective_channel = predictions.channels.get("objective")
         if objective_channel is not None:

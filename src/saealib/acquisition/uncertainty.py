@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib.acquisition._weights import _validate_weights, _weights_for
 from saealib.acquisition.base import PointwiseAcquisition
 from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -35,8 +36,11 @@ class MaxUncertainty(PointwiseAcquisition):
     Parameters
     ----------
     weights : np.ndarray or None
-        Weights for aggregating uncertainty across objectives.
-        shape: (n_obj,). If None, uses the mean across objectives.
+        Importance of the uncertainty of each objective, shape: (n_obj,). Values
+        are finite and not negative; an objective with weight 0 is ignored, and
+        at least one weight is positive. Not applied to predicted labels or
+        ranks. On a channel of constraint values, one entry per constraint.
+        If None, uses the mean across objectives.
 
     References
     ----------
@@ -57,8 +61,10 @@ class MaxUncertainty(PointwiseAcquisition):
     requires_uncertainty: bool = True
     # Uncertainty magnitude has no notion of objective direction.
     direction_sensitive: bool = False
+    _weighs_objectives: bool = True
 
     def __init__(self, weights: np.ndarray | None = None, reference: Any = None):
+        _validate_weights(self, weights)
         self.weights = weights
         self.reference = reference
 
@@ -101,6 +107,8 @@ class MaxUncertainty(PointwiseAcquisition):
             )
         std = prediction.std  # (n_samples, n_obj)
         assert std is not None
-        if self.weights is not None:
-            return std @ np.asarray(self.weights)
+        weighted = _weights_for(self, prediction, std)
+        if weighted is not None:
+            weights, columns = weighted
+            return std[:, columns] @ weights
         return std.mean(axis=1)  # mean uncertainty across objectives

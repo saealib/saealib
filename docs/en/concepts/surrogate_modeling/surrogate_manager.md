@@ -66,6 +66,50 @@ These acquisitions score candidate geometry directly against the archive and do 
 ## Extending SurrogateManager and archive-based acquisitions
 
 If you need a custom prediction scheme, subclass `SurrogateManager` and implement `predict()` and `fit()` for the archive and feature inputs it uses.
+Return values that are not objective values in a channel with a name other than `"objective"`, as `PairwiseSurrogateManager` does with `"win_rate"`. The name only keeps them from being stored as objective values; it does not say how to read them.
+A channel that a custom manager builds itself is read as objective values by `MeanPrediction`, `ExpectedImprovement`, and the other built-in acquisitions for objectives, also when a `CompositeAcquisition` selects it by name: they follow the direction of the problem or compare with the archive, and nothing is refused.
+Score such a channel with a custom acquisition function that knows what it holds:
+
+```python
+import numpy as np
+from saealib import AcquisitionFunction, AcquisitionResult
+from saealib.surrogate import PredictionChannel, SurrogateManager, SurrogatePrediction
+
+
+class NearestRankManager(SurrogateManager):
+    """Predict the rank of the nearest archive row; larger is better."""
+
+    def fit(self, archive, **options):
+        """Nothing to train."""
+
+    def predict(self, candidates_x, archive, **options):
+        x = archive.get_array("x")
+        gain = archive.get_array("f")[:, 0] * self.problem.direction[0]
+        rank = np.argsort(np.argsort(gain)).astype(float)
+        distance = np.linalg.norm(candidates_x[:, None] - x[None], axis=2)
+        nearest = distance.argmin(axis=1)
+        channel = PredictionChannel(value=rank[nearest, None])
+        return SurrogatePrediction(channels={"rank": channel})
+
+
+class RankAcquisition(AcquisitionFunction):
+    """Prefer candidates with a larger rank."""
+
+    def evaluate(
+        self,
+        candidates_x,
+        prediction,
+        archive,
+        rng=None,
+        *,
+        prepared=None,
+        progress,
+    ):
+        return AcquisitionResult(scores=prediction.channels["rank"].value[:, 0].copy())
+```
+
+Pass both to a strategy, for example `PreSelectionStrategy(20, 2, surrogate_manager=NearestRankManager(), acquisition=RankAcquisition())`.
+
 For a custom archive-based criterion, subclass `AcquisitionFunction` and implement `prepare()` and `evaluate()`.
 
 ```python

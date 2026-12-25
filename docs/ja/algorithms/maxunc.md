@@ -115,7 +115,7 @@ MaxUncは`GA`が生成した候補プールから候補を選ぶため、saealib
 
 ## パラメータと変種
 
-**weights（複数目的にわたる不確実性の集約）**：`MaxUncertainty(weights=...)`で調整します。多目的問題では各目的の予測標準偏差$\sigma_1(x), \ldots, \sigma_m(x)$を単一のスコアに集約します。既定値`weights=None`では目的間の単純平均（`std.mean(axis=1)`）を使い、`np.ndarray`を渡すとその重みによる加重和を使います。
+**weights（複数目的にわたる不確実性の集約）**：`MaxUncertainty(weights=...)`で調整します。多目的問題では各目的の予測標準偏差$\sigma_1(x), \ldots, \sigma_m(x)$を単一のスコアに集約します。既定値`weights=None`では目的間の単純平均（`std.mean(axis=1)`）を使い、目的ごとに負でない重みを渡すとその重みによる加重和を使います。
 
 `MaxUncertainty`には探索と活用のトレードオフを調整するEIの$\xi$やLCBの$\kappa$に相当するパラメータがありません。$\sigma(x)$だけを基準に使う設計のため、活用側の重みを持たないからです。重みを連続的に調整するには[GP-UCB](gp_ucb.md)の`LowerConfidenceBound(kappa=...)`を使い、`kappa`を大きくする方向へ動かします。
 

@@ -88,7 +88,6 @@ from saealib.crossover.deap_crossover import DeapCrossover
 from saealib.mutation.deap_mutation import DeapMutation
 from saealib.problem import Problem
 from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.surrogate.training_set import TrainingSet
 
 CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
     "acquisition": (
@@ -649,46 +648,12 @@ def build_algorithm(name: str, problem: Problem) -> Any:
     return GA(cross, mut, parent, survivor, duplicate_elimination=dedup)
 
 
-class PairwiseBothLabelsSet(TrainingSet):
-    """Pair archive rows in both directions so both labels are present."""
-
-    source = "archive"
-    _label = "PairwiseBothLabelsSet"
-
-    def __init__(self) -> None:
-        self.source = "archive"
-
-    def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        from saealib.surrogate.training_set import TrainingData
-
-        x = np.asarray(archive.get_array("x"), dtype=float)
-        pairs: list[np.ndarray] = []
-        labels: list[float] = []
-        order = np.asarray(comparator.sort_population(archive), dtype=np.intp)
-        rank = np.empty(len(x), dtype=np.intp)
-        rank[order] = np.arange(len(order), dtype=np.intp)
-        for left in range(len(x)):
-            for right in range(len(x)):
-                if left == right:
-                    continue
-                pairs.append(np.concatenate([x[left], x[right]]))
-                labels.append(1.0 if rank[left] < rank[right] else 0.0)
-        width = 2 * x.shape[1]
-        train_x = (
-            np.asarray(pairs, dtype=float)
-            if pairs
-            else np.empty((0, width), dtype=float)
-        )
-        return TrainingData(train_x=train_x, train_y=np.asarray(labels, dtype=float))
-
-
 def build_surrogate_manager(name: str, training_set: str) -> Any:
     ts = {
         "default": None,
         "archive": lambda: ArchiveObjectiveSet(),
         "knn": lambda: KNNObjectiveSet(3),
         "constraint": lambda: ConstraintObjectiveSet(),
-        "pairwise_both": lambda: PairwiseBothLabelsSet(),
     }[training_set]
     selected = ts() if ts is not None else None
     if name == "global_rbf":

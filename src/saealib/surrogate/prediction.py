@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from saealib.exceptions import ValidationError
+
+_OBJECTIVE_TARGET = "objective"
+_SCORE_TARGET = "score"
+_CONSTRAINT_TARGET = "constraint"
 
 
 @dataclass
@@ -36,6 +41,10 @@ class PredictionChannel:
     covariance: np.ndarray | None = None
     samples: np.ndarray | None = None
     metadata: dict[str, object] = field(default_factory=dict)
+    # What the values mean; the surrogate manager that fitted the model sets it.
+    _target_kind: str = field(
+        default=_OBJECTIVE_TARGET, init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         self.value = _owned_matrix(self.value, "value")
@@ -192,6 +201,42 @@ class SurrogatePrediction:
             x=x,
             metadata=metadata if metadata is not None else {},
         )
+
+
+def _target_kind_of_prediction(prediction: SurrogatePrediction | None) -> str:
+    """Return what the ``"objective"`` channel of ``prediction`` holds."""
+    channel = None if prediction is None else prediction.channels.get("objective")
+    return _OBJECTIVE_TARGET if channel is None else channel._target_kind
+
+
+def _with_target_kind(
+    prediction: SurrogatePrediction, kind: str
+) -> SurrogatePrediction:
+    """Return ``prediction`` with ``kind`` recorded on its ``"objective"`` channel."""
+    channel = prediction.channels.get("objective")
+    if channel is None or channel._target_kind == kind:
+        return prediction
+    marked = copy.copy(prediction)
+    marked_channel = copy.copy(channel)
+    marked_channel._target_kind = kind
+    marked.channels = {**prediction.channels, "objective": marked_channel}
+    return marked
+
+
+def _objective_values_only(
+    prediction: SurrogatePrediction | None,
+) -> SurrogatePrediction | None:
+    """Return ``prediction`` without an ``"objective"`` channel of other values."""
+    if _target_kind_of_prediction(prediction) == _OBJECTIVE_TARGET:
+        return prediction
+    assert prediction is not None
+    remaining = copy.copy(prediction)
+    remaining.channels = {
+        name: channel
+        for name, channel in prediction.channels.items()
+        if name != "objective"
+    }
+    return remaining
 
 
 def _owned_matrix(

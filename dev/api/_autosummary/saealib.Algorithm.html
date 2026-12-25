@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Algorithm &#8212; saealib 0.1.1.dev252+g618e11e05 documentation</title>
+    <title>saealib.Algorithm &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d066b6bd"></script>
+    <script src="../../_static/documentation_options.js?v=1fed5635"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -912,7 +912,9 @@ earlier proposal is still in flight.</p>
 <dd><p>Return the new candidates of one generation.</p>
 <p><code class="docutils literal notranslate"><span class="pre">n_offspring</span></code> is the count the run asks for, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for the
 component’s own count.  The returned rows carry the schema of the
-parent population and no candidate IDs; the role boundary assigns them.</p>
+parent population and no candidate IDs; the role boundary assigns them.
+A parent row without a value holds NaN in <code class="docutils literal notranslate"><span class="pre">f</span></code> and an infinite <code class="docutils literal notranslate"><span class="pre">cv</span></code>;
+<code class="docutils literal notranslate"><span class="pre">comparator</span></code> ranks it last.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -978,7 +980,9 @@ populations declare; a row without an identifier gets a new one.
 They are not evaluated or counted, also when
 the copy solves another problem, and they do not enter the copy’s
 archives, which start empty.  A surrogate that trains on the archive
-needs rows given with the copy’s <code class="docutils literal notranslate"><span class="pre">receive()</span></code>.  A row without a
+needs rows given with the copy’s <code class="docutils literal notranslate"><span class="pre">receive()</span></code>.  A particle
+without a value starts from its personal best, or as it is when the
+copy runs a swarm too.  Any other row without a
 value is refused: hand rows that are to be evaluated to
 <code class="docutils literal notranslate"><span class="pre">receive()</span></code> too.  A
 template that keeps its population elsewhere is refused.</p></li>
@@ -1150,7 +1154,9 @@ optimization; its bounds may differ.</p>
 <dd><p>Write the next population into the working population.</p>
 <p><code class="docutils literal notranslate"><span class="pre">offspring</span></code> holds the evaluated rows in the order the feedback
 builder returned them, and <code class="docutils literal notranslate"><span class="pre">feedback</span></code> the values fed back with the
-same candidate IDs.</p>
+same candidate IDs.  Most algorithms receive only rows that have a
+value.  <cite>PSO</cite> receives every candidate; one without a value holds NaN in
+<code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> and an infinite <code class="docutils literal notranslate"><span class="pre">cv</span></code>, and is not marked as evaluated.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

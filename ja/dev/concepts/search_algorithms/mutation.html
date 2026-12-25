@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mutation &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
+    <title>Mutation &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=497c0d13"></script>
+    <script src="../../_static/documentation_options.js?v=86f7ed9b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -595,8 +595,32 @@
 <section id="id1">
 <h2>Mutationの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Mutation</span></code>が実装する必要があるメソッドは<code class="docutils literal notranslate"><span class="pre">mutate_batch(candidates_batch,</span> <span class="pre">mutate_range,</span> <span class="pre">rng=...)</span></code>の1つだけです。形状<code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">dim)</span></code>の候補個体を受け取り、同じ形状の変異後個体を返します。<code class="docutils literal notranslate"><span class="pre">mutate_range</span></code>には設計変数の下限と上限が<code class="docutils literal notranslate"><span class="pre">(lb,</span> <span class="pre">ub)</span></code>タプルとして渡されます。基底クラスは<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>を1行で呼び出すことで、便利メソッド<code class="docutils literal notranslate"><span class="pre">mutate(p,</span> <span class="pre">mutate_range,</span> <span class="pre">rng=...)</span></code>を導出します。<code class="docutils literal notranslate"><span class="pre">GA</span></code>は<code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>のときこのメソッドを使います。<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>だけを上書きしても既定のバッチモードには影響しません。<code class="docutils literal notranslate"><span class="pre">variation_execution</span></code>については<a class="reference internal" href="algorithm.html"><span class="std std-doc">Algorithm</span></a>と<code class="docutils literal notranslate"><span class="pre">GA</span></code>のAPIリファレンスを参照してください。</p>
-<p>個体レベルの変異確率はクラス属性<code class="docutils literal notranslate"><span class="pre">prob</span></code>が保持します。<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>では交叉を実行するかどうかを<code class="docutils literal notranslate"><span class="pre">GA</span></code>が判定しますが、各<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>実装は変異の判定を自ら行います。すべての<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>実装は行ごとに1つのゲートを抽選し、通過しなかった行を変更せずに残す必要があります。これが、継承した1行用の<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>に対する自己ゲートにもなります。そのため<code class="docutils literal notranslate"><span class="pre">GA</span></code>は候補を事前に絞らず、選択された変異メソッドを無条件に呼びます。独自の<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>でも、この<code class="docutils literal notranslate"><span class="pre">prob</span></code>ゲートを実装する必要があります。</p>
-<p>もう1つのクラス属性<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>は変数レベルの変異確率です。<code class="docutils literal notranslate"><span class="pre">None</span></code>の場合、組み込みMutationは<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>の呼び出し時に<code class="docutils literal notranslate"><span class="pre">min(0.5,</span> <span class="pre">1/dim)</span></code>へ解決します。</p>
+<p>クラス属性<code class="docutils literal notranslate"><span class="pre">prob</span></code>と<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>は2つのゲートを設定し、組み込みMutationの構築子はどちらもキーワード引数として受け取ります。<code class="docutils literal notranslate"><span class="pre">prob=</span></code>は個体のうち変異する割合、<code class="docutils literal notranslate"><span class="pre">prob_var=</span></code>は変数ごとの変異確率です。
+各<code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>実装は行ごとに1つのゲートを抽選して通過しない行を変更せずに残し、通過した行では次元ごとに1つのゲートを抽選して通過しない次元を変更せずに残します。
+<code class="docutils literal notranslate"><span class="pre">GA</span></code>は選択したMutationメソッドを無条件に呼び、候補を事前に絞らないため、独自の<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>は行ゲートを自ら実装する必要があり、継承した単一行用の<code class="docutils literal notranslate"><span class="pre">mutate()</span></code>も同じゲートを使います。
+<code class="docutils literal notranslate"><span class="pre">prob</span></code>を位置引数で渡すと、両方のキーワードを示す<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>になります。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>属性</p></th>
+<th class="head"><p>意味</p></th>
+<th class="head"><p>既定値</p></th>
+<th class="head"><p>既定値での動作</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">prob</span></code></p></td>
+<td><p>変異する個体の割合（行ごとに1ゲート）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1.0</span></code></p></td>
+<td><p>すべての行が行ゲートを通過する</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">prob_var</span></code></p></td>
+<td><p>変異する変数ごとの確率（次元ごとに1ゲート）</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>呼び出し時に<code class="docutils literal notranslate"><span class="pre">min(0.5,</span> <span class="pre">1/dim)</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </section>
 <section id="id2">
 <h2>組み込みMutation<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -609,23 +633,23 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MutationUniform</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>選ばれた次元を<code class="docutils literal notranslate"><span class="pre">[lb,</span> <span class="pre">ub]</span></code>の一様乱数で置き換える</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">sigma,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">sigma,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>選ばれた次元に<code class="docutils literal notranslate"><span class="pre">N(0,</span> <span class="pre">sigma)</span></code>のガウス摂動を加える<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id18" title="Ingo Rechenberg. Evolutionsstrategie: Optimierung technischer Systeme nach Prinzipien der biologischen Evolution. Frommann-Holzboog, 1973.">12</a>]</span></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">eta,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">eta,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>多項式変異<span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id17" title="Kalyanmoy Deb. Multi-Objective Optimization Using Evolutionary Algorithms. John Wiley &amp; Sons, 2001.">13</a>]</span>。<code class="docutils literal notranslate"><span class="pre">eta</span></code>が大きいほど摂動が小さくなる</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[lb[i],</span> <span class="pre">ub[i]]</span></code>（両端含む）の一様整数乱数で置き換える。整数変数向け</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">{0,</span> <span class="pre">...,</span> <span class="pre">n_categories-1}</span></code>の一様整数乱数でカテゴリインデックスを置き換える。カテゴリ変数向け</p></td>
 </tr>
 </tbody>
@@ -676,7 +700,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="n">prob_var</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
         <span class="n">candidates_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span>
         <span class="n">p_var</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">dim</span><span class="p">)</span>

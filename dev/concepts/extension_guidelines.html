@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Extension guidelines &#8212; saealib 0.1.1.dev252+g618e11e05 documentation</title>
+    <title>Extension guidelines &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=d066b6bd"></script>
+    <script src="../_static/documentation_options.js?v=1fed5635"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -699,7 +699,8 @@ Each component page’s “Extension hooks” section has concrete examples per 
 <code class="docutils literal notranslate"><span class="pre">Controller.decide(state)</span></code> runs once per committed step and returns <code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition=None)</span></code> commands. Register it with <code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>.
 Positions are shown by <code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>, for example <code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>.</p>
 <p>Use <code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code> or <code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code> for a one-off change, or <code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code> for a pending value.
-A replacement transition can stage population, archive, and Pareto-archive columns and request true evaluations with <code class="docutils literal notranslate"><span class="pre">EvaluateRequest</span></code>.</p>
+A replacement transition can stage population, archive, and Pareto-archive columns and request true evaluations with <code class="docutils literal notranslate"><span class="pre">EvaluateRequest</span></code>.
+When the replaced algorithm is a <code class="docutils literal notranslate"><span class="pre">PSO</span></code>, a particle without a value is handed over as its personal best after the transition; a row the transition evaluated keeps its new value.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">PSO</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">ReplaceComponent</span><span class="p">,</span> <span class="n">max_fe</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">StepStatus</span>
 

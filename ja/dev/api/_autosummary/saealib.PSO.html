@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.PSO &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
+    <title>saealib.PSO &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=497c0d13"></script>
+    <script src="../../_static/documentation_options.js?v=86f7ed9b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -865,6 +865,10 @@
 <p>The global best (leader) is selected from the personal bests of all
 particles using <code class="docutils literal notranslate"><span class="pre">ctx.comparator</span></code>, so the ranking adapts automatically
 to any single-objective Comparator.</p>
+<p>A particle that got no value still moves. It keeps its personal best, and
+its row holds NaN in <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> and an infinite <code class="docutils literal notranslate"><span class="pre">cv</span></code>. A subclass that
+overrides <a class="reference internal" href="#saealib.PSO.tell" title="saealib.PSO.tell"><code class="xref py py-meth docutils literal notranslate"><span class="pre">tell()</span></code></a> receives only generations in which the feedback
+builder returns a row for every particle.</p>
 <p>Multi-objective PSO (MOPSO) requires a dedicated subclass with a
 separate Pareto archive for leader selection.</p>
 <dl class="field-list simple">
@@ -988,6 +992,9 @@ the inertia weight <code class="docutils literal notranslate"><span class="pre">
 <dt class="sig sig-object py" id="saealib.PSO.ask">
 <span class="sig-prename descclassname"><span class="pre">PSO.</span></span><span class="sig-name descname"><span class="pre">ask</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_offspring</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/algorithms/pso.html#PSO.ask"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.PSO.ask" title="Link to this definition">#</a></dt>
 <dd><p>Return one moved particle per row of the working population.</p>
+<p>Particles without a value hold NaN in <code class="docutils literal notranslate"><span class="pre">f</span></code> and an infinite <code class="docutils literal notranslate"><span class="pre">cv</span></code>, so
+an override ranks rows with <code class="docutils literal notranslate"><span class="pre">comparator</span></code>; <code class="docutils literal notranslate"><span class="pre">np.argmin</span></code> of <code class="docutils literal notranslate"><span class="pre">f</span></code> would
+return such a row.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1053,7 +1060,9 @@ populations declare; a row without an identifier gets a new one.
 They are not evaluated or counted, also when
 the copy solves another problem, and they do not enter the copy's
 archives, which start empty.  A surrogate that trains on the archive
-needs rows given with the copy's <code class="docutils literal notranslate"><span class="pre">receive()</span></code>.  A row without a
+needs rows given with the copy's <code class="docutils literal notranslate"><span class="pre">receive()</span></code>.  A particle
+without a value starts from its personal best, or as it is when the
+copy runs a swarm too.  Any other row without a
 value is refused: hand rows that are to be evaluated to
 <code class="docutils literal notranslate"><span class="pre">receive()</span></code> too.  A
 template that keeps its population elsewhere is refused.</p></li>
@@ -1217,6 +1226,8 @@ optimization; its bounds may differ.</p>
 <dt class="sig sig-object py" id="saealib.PSO.tell">
 <span class="sig-prename descclassname"><span class="pre">PSO.</span></span><span class="sig-name descname"><span class="pre">tell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offspring</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">feedback</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/algorithms/pso.html#PSO.tell"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.PSO.tell" title="Link to this definition">#</a></dt>
 <dd><p>Write the next particle state in particle order into the population.</p>
+<p>A particle without a value takes its new position and velocity and keeps
+its personal best.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

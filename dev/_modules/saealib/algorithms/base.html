@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.base &#8212; saealib 0.1.1.dev252+g618e11e05 documentation</title>
+    <title>saealib.algorithms.base &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=d066b6bd"></script>
+    <script src="../../../_static/documentation_options.js?v=1fed5635"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1011,6 +1011,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``n_offspring`` is the count the run asks for, or ``None`` for the</span>
 <span class="sd">        component&#39;s own count.  The returned rows carry the schema of the</span>
 <span class="sd">        parent population and no candidate IDs; the role boundary assigns them.</span>
+<span class="sd">        A parent row without a value holds NaN in ``f`` and an infinite ``cv``;</span>
+<span class="sd">        ``comparator`` ranks it last.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 
@@ -1029,7 +1031,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        ``offspring`` holds the evaluated rows in the order the feedback</span>
 <span class="sd">        builder returned them, and ``feedback`` the values fed back with the</span>
-<span class="sd">        same candidate IDs.</span>
+<span class="sd">        same candidate IDs.  Most algorithms receive only rows that have a</span>
+<span class="sd">        value.  `PSO` receives every candidate; one without a value holds NaN in</span>
+<span class="sd">        ``f`` and ``g`` and an infinite ``cv``, and is not marked as evaluated.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 

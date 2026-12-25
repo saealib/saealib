@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.api &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
+    <title>saealib.api &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=497c0d13"></script>
+    <script src="../../_static/documentation_options.js?v=86f7ed9b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1446,7 +1446,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Aggregation of per-constraint violations into one value per row.  The</span>
 <span class="sd">        callable receives ``(violations, x, g)``; ``None`` uses the default sum.</span>
 <span class="sd">    verbose : bool</span>
-<span class="sd">        If ``False``, suppress per-generation log output. Default: ``True``.</span>
+<span class="sd">        If ``True``, keep the per-generation log handler registered; output</span>
+<span class="sd">        appears only when the program configures ``logging`` for INFO level.</span>
+<span class="sd">        If ``False``, unregister the handler. Default: ``True``.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1586,7 +1588,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Aggregation of per-constraint violations into one value per row.  The</span>
 <span class="sd">        callable receives ``(violations, x, g)``; ``None`` uses the default sum.</span>
 <span class="sd">    verbose : bool</span>
-<span class="sd">        If ``False``, suppress per-generation log output. Default: ``True``.</span>
+<span class="sd">        If ``True``, keep the per-generation log handler registered; output</span>
+<span class="sd">        appears only when the program configures ``logging`` for INFO level.</span>
+<span class="sd">        If ``False``, unregister the handler. Default: ``True``.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>

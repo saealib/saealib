@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mutation &#8212; saealib 0.1.1.dev252+g618e11e05 documentation</title>
+    <title>Mutation &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d066b6bd"></script>
+    <script src="../../_static/documentation_options.js?v=1fed5635"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -600,13 +600,32 @@ It receives candidate individuals with shape <code class="docutils literal notra
 The base class derives the convenience method <code class="docutils literal notranslate"><span class="pre">mutate(p,</span> <span class="pre">mutate_range,</span> <span class="pre">rng=...)</span></code> from a single-row call to <code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code>.
 <code class="docutils literal notranslate"><span class="pre">GA</span></code> uses this convenience method under <code class="docutils literal notranslate"><span class="pre">variation_execution=&quot;sequential&quot;</span></code>.
 Overriding only <code class="docutils literal notranslate"><span class="pre">mutate()</span></code> has no effect in the default batch mode; see <a class="reference internal" href="algorithm.html"><span class="std std-doc">Algorithm</span></a> and the <code class="docutils literal notranslate"><span class="pre">GA</span></code> API reference for <code class="docutils literal notranslate"><span class="pre">variation_execution</span></code>.</p>
-<p>The individual-level mutation probability is held by the class attribute <code class="docutils literal notranslate"><span class="pre">prob</span></code>.
-Whereas for <code class="docutils literal notranslate"><span class="pre">Crossover</span></code> the decision of whether to perform crossover is <code class="docutils literal notranslate"><span class="pre">GA</span></code>’s responsibility, each <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> implementation makes its own mutation decision.
-Every <code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code> implementation must draw one gate per row and leave ungated rows unchanged.
-This also supplies the self-gate for the inherited single-row <code class="docutils literal notranslate"><span class="pre">mutate()</span></code>.
-<code class="docutils literal notranslate"><span class="pre">GA</span></code> therefore calls the selected mutation method unconditionally and doesn’t pre-filter candidates; a custom <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> must implement this <code class="docutils literal notranslate"><span class="pre">prob</span></code> gate itself.</p>
-<p>The other class attribute, <code class="docutils literal notranslate"><span class="pre">prob_var</span></code>, is the per-variable mutation probability.
-When <code class="docutils literal notranslate"><span class="pre">None</span></code>, built-in mutations resolve it to <code class="docutils literal notranslate"><span class="pre">min(0.5,</span> <span class="pre">1/dim)</span></code> when <code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code> is called.</p>
+<p>The class attributes <code class="docutils literal notranslate"><span class="pre">prob</span></code> and <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> set two gates, and the bundled mutation constructors take both as keyword arguments: <code class="docutils literal notranslate"><span class="pre">prob=</span></code> is the share of individuals and <code class="docutils literal notranslate"><span class="pre">prob_var=</span></code> is the chance per variable.
+Each <code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code> implementation draws one row gate per individual, leaves ungated rows unchanged, and then draws one variable gate per dimension of a gated row, leaving dimensions that fail unchanged.
+<code class="docutils literal notranslate"><span class="pre">GA</span></code> calls the selected mutation method unconditionally and does not pre-filter candidates, so a custom <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> must implement the row gate itself, and the inherited single-row <code class="docutils literal notranslate"><span class="pre">mutate()</span></code> uses the same gate.
+Passing <code class="docutils literal notranslate"><span class="pre">prob</span></code> by position raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> naming both keywords.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Meaning</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Effect of the default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">prob</span></code></p></td>
+<td><p>Share of individuals mutated (one gate per row)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1.0</span></code></p></td>
+<td><p>Every row passes the row gate</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">prob_var</span></code></p></td>
+<td><p>Chance per variable mutated (one gate per dimension)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">min(0.5,</span> <span class="pre">1/dim)</span></code> at <code class="docutils literal notranslate"><span class="pre">mutate_batch()</span></code> call time</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </section>
 <section id="built-in-mutations">
 <h2>Built-in Mutations<a class="headerlink" href="#built-in-mutations" title="Link to this heading">#</a></h2>
@@ -619,23 +638,23 @@ When <code class="docutils literal notranslate"><span class="pre">None</span></c
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MutationUniform</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>Replaces a chosen dimension with a uniform random value from <code class="docutils literal notranslate"><span class="pre">[lb,</span> <span class="pre">ub]</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">sigma,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">sigma,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>Adds <code class="docutils literal notranslate"><span class="pre">N(0,</span> <span class="pre">sigma)</span></code> Gaussian perturbation to a chosen dimension <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id17" title="Ingo Rechenberg. Evolutionsstrategie: Optimierung technischer Systeme nach Prinzipien der biologischen Evolution. Frommann-Holzboog, 1973.">12</a>]</span></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">eta,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">eta,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>Polynomial mutation <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id16" title="Kalyanmoy Deb. Multi-Objective Optimization Using Evolutionary Algorithms. John Wiley &amp; Sons, 2001.">13</a>]</span>. Larger <code class="docutils literal notranslate"><span class="pre">eta</span></code> gives a smaller perturbation</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>Replaces with a uniform random integer in <code class="docutils literal notranslate"><span class="pre">[lb[i],</span> <span class="pre">ub[i]]</span></code> (inclusive). For integer variables</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">prob,</span> <span class="pre">*,</span> <span class="pre">prob_var=None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*,</span> <span class="pre">prob=1.0,</span> <span class="pre">prob_var=None</span></code></p></td>
 <td><p>Replaces the category index with a uniform random integer from <code class="docutils literal notranslate"><span class="pre">{0,</span> <span class="pre">...,</span> <span class="pre">n_categories-1}</span></code>. For categorical variables</p></td>
 </tr>
 </tbody>
@@ -703,7 +722,8 @@ The following example replaces selected dimensions with the midpoint of their va
         <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="n">prob_var</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">()):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mutate_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_batch</span><span class="p">,</span> <span class="n">mutate_range</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
         <span class="n">candidates_batch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates_batch</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">n</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">candidates_batch</span><span class="o">.</span><span class="n">shape</span>
         <span class="n">p_var</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">dim</span><span class="p">)</span>

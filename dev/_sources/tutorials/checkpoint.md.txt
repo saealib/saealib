@@ -61,7 +61,7 @@ problem = Problem(
 def build_optimizer(max_fe_value):
     algorithm = GA(
         crossover=CrossoverBLXAlpha(0.7, 0.4),
-        mutation=MutationUniform(0.3),
+        mutation=MutationUniform(prob_var=0.3),
         parent_selection=SequentialSelection(),
         survivor_selection=TruncationSelection(),
     )

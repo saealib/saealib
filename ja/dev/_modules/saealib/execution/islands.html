@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
+    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=497c0d13"></script>
+    <script src="../../../_static/documentation_options.js?v=86f7ed9b"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -970,6 +970,10 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_tree</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span><span class="p">,</span> <span class="n">Severity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._derivation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">hand_over_personal_bests</span><span class="p">,</span>
+    <span class="n">handover_columns</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.commit</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ReplaceInPopulation</span><span class="p">,</span>
     <span class="n">position_problems</span><span class="p">,</span>
@@ -983,6 +987,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">StepStatus</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.observation</span><span class="w"> </span><span class="kn">import</span> <span class="n">OptimizationState</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_rows_with_value</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 
@@ -1044,8 +1049,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Migration is checked after every single advance of an island.  The events of</span>
 <span class="sd">    an island&#39;s generation show its population as that generation left it, also</span>
 <span class="sd">    when rows move into it later in the same round; its ``observation`` shows</span>
-<span class="sd">    the rows that arrived.  The target keeps its values in the columns the</span>
-<span class="sd">    source does not have, and its archives do not change.  A round proposes no</span>
+<span class="sd">    the rows that arrived.  A column of the target that the source does</span>
+<span class="sd">    not have returns to its declared default, and the target&#39;s archives do not</span>
+<span class="sd">    change.  A round proposes no</span>
 <span class="sd">    candidates, so ``apply_results`` is not called.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
@@ -1304,12 +1310,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">generation</span> <span class="o">-=</span> <span class="n">generation</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">migration_interval</span>
             <span class="n">edge</span> <span class="o">=</span> <span class="p">(</span><span class="n">source_index</span><span class="p">,</span> <span class="n">target_index</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">generation</span> <span class="o">&gt;</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">edge</span><span class="p">,</span> <span class="mi">0</span><span class="p">):</span>
-                <span class="n">source_population</span> <span class="o">=</span> <span class="n">_copy_population</span><span class="p">(</span>
-                    <span class="n">observations</span><span class="p">[</span><span class="n">source_index</span><span class="p">]</span><span class="o">.</span><span class="n">population</span>
-                <span class="p">)</span>
-                <span class="n">target_population</span> <span class="o">=</span> <span class="n">_copy_population</span><span class="p">(</span>
-                    <span class="n">observations</span><span class="p">[</span><span class="n">target_index</span><span class="p">]</span><span class="o">.</span><span class="n">population</span>
-                <span class="p">)</span>
+                <span class="n">source_population</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_handed_over_population</span><span class="p">(</span><span class="n">source_index</span><span class="p">)</span>
+                <span class="n">target_population</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_handed_over_population</span><span class="p">(</span><span class="n">target_index</span><span class="p">)</span>
                 <span class="n">target_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
                     <span class="n">target_population</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span>
                 <span class="p">)</span>
@@ -1321,15 +1323,17 @@ window.runMermaid = runMermaid;</script>
                     <span class="p">[</span><span class="n">idx</span> <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">ranked_target</span> <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">target_ids</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">used</span><span class="p">],</span>
                     <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">,</span>
                 <span class="p">)</span>
+                <span class="n">valued</span> <span class="o">=</span> <span class="n">_rows_with_value</span><span class="p">(</span><span class="n">source_population</span><span class="p">)</span>
                 <span class="n">count</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">migration_size</span><span class="p">,</span>
-                    <span class="nb">len</span><span class="p">(</span><span class="n">source_population</span><span class="p">),</span>
+                    <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">valued</span><span class="p">)),</span>
                     <span class="nb">len</span><span class="p">(</span><span class="n">available</span><span class="p">),</span>
                 <span class="p">)</span>
                 <span class="k">if</span> <span class="n">count</span><span class="p">:</span>
-                    <span class="n">best</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">[</span><span class="n">source_index</span><span class="p">]</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span>
+                    <span class="n">ranked</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">[</span><span class="n">source_index</span><span class="p">]</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span>
                         <span class="n">source_population</span>
-                    <span class="p">)[:</span><span class="n">count</span><span class="p">]</span>
+                    <span class="p">)</span>
+                    <span class="n">best</span> <span class="o">=</span> <span class="n">ranked</span><span class="p">[</span><span class="n">valued</span><span class="p">[</span><span class="n">ranked</span><span class="p">]][:</span><span class="n">count</span><span class="p">]</span>
                     <span class="n">worst</span> <span class="o">=</span> <span class="n">available</span><span class="p">[</span><span class="o">-</span><span class="n">count</span><span class="p">:]</span>
                     <span class="n">rows</span> <span class="o">=</span> <span class="n">source_population</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">best</span><span class="p">)</span>
                     <span class="n">ids</span> <span class="o">=</span> <span class="n">target_ids</span><span class="p">[</span><span class="n">worst</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
@@ -1342,7 +1346,13 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_last_migrations</span> <span class="o">=</span> <span class="n">last</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">migration_events</span> <span class="o">=</span> <span class="n">events</span>
         <span class="k">for</span> <span class="n">target_index</span><span class="p">,</span> <span class="n">command</span> <span class="ow">in</span> <span class="n">migrations</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">[</span><span class="n">target_index</span><span class="p">]</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">command</span><span class="p">)</span></div>
+            <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">[</span><span class="n">target_index</span><span class="p">]</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_handed_over_population</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return an island&#39;s rows, those without a value as their personal best.&quot;&quot;&quot;</span>
+        <span class="n">population</span> <span class="o">=</span> <span class="n">_copy_population</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">observation</span><span class="o">.</span><span class="n">population</span><span class="p">)</span>
+        <span class="n">hand_over_personal_bests</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">handover_columns</span><span class="p">(</span><span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">population</span></div>
 
 
 

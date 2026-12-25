@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>高レベルAPI &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
+    <title>高レベルAPI &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=497c0d13"></script>
+    <script src="../_static/documentation_options.js?v=86f7ed9b"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -909,7 +909,9 @@ problem's objective count and direction.</p></li>
 rounding; <code class="docutils literal notranslate"><span class="pre">None</span></code> applies the projection alone.</p></li>
 <li><p><strong>violation_aggregator</strong> (<a class="reference internal" href="_autosummary/saealib.ViolationAggregator.html#saealib.ViolationAggregator" title="saealib.ViolationAggregator"><em>ViolationAggregator</em></a><em>, </em><em>callable</em><em>, or </em><em>None</em>) -- Aggregation of per-constraint violations into one value per row.  The
 callable receives <code class="docutils literal notranslate"><span class="pre">(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> uses the default sum.</p></li>
-<li><p><strong>verbose</strong> (<em>bool</em>) -- If <code class="docutils literal notranslate"><span class="pre">False</span></code>, suppress per-generation log output. Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p></li>
+<li><p><strong>verbose</strong> (<em>bool</em>) -- If <code class="docutils literal notranslate"><span class="pre">True</span></code>, keep the per-generation log handler registered; output
+appears only when the program configures <code class="docutils literal notranslate"><span class="pre">logging</span></code> for INFO level.
+If <code class="docutils literal notranslate"><span class="pre">False</span></code>, unregister the handler. Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>
@@ -984,7 +986,9 @@ problem's objective count and direction.</p></li>
 rounding; <code class="docutils literal notranslate"><span class="pre">None</span></code> applies the projection alone.</p></li>
 <li><p><strong>violation_aggregator</strong> (<a class="reference internal" href="_autosummary/saealib.ViolationAggregator.html#saealib.ViolationAggregator" title="saealib.ViolationAggregator"><em>ViolationAggregator</em></a><em>, </em><em>callable</em><em>, or </em><em>None</em>) -- Aggregation of per-constraint violations into one value per row.  The
 callable receives <code class="docutils literal notranslate"><span class="pre">(violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> uses the default sum.</p></li>
-<li><p><strong>verbose</strong> (<em>bool</em>) -- If <code class="docutils literal notranslate"><span class="pre">False</span></code>, suppress per-generation log output. Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p></li>
+<li><p><strong>verbose</strong> (<em>bool</em>) -- If <code class="docutils literal notranslate"><span class="pre">True</span></code>, keep the per-generation log handler registered; output
+appears only when the program configures <code class="docutils literal notranslate"><span class="pre">logging</span></code> for INFO level.
+If <code class="docutils literal notranslate"><span class="pre">False</span></code>, unregister the handler. Default: <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>

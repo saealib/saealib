@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
+    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=497c0d13"></script>
+    <script src="../_static/documentation_options.js?v=86f7ed9b"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -700,7 +700,8 @@
 <code class="docutils literal notranslate"><span class="pre">Controller.decide(state)</span></code>はコミット済みステップごとに1回実行され、<code class="docutils literal notranslate"><span class="pre">SetParameter(position,</span> <span class="pre">name,</span> <span class="pre">value)</span></code>または<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(position,</span> <span class="pre">component,</span> <span class="pre">transition=None)</span></code>コマンドを返します。<code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>で登録します。
 位置は<code class="docutils literal notranslate"><span class="pre">Optimizer.describe()</span></code>が示し、例えば<code class="docutils literal notranslate"><span class="pre">&quot;strategy.algorithm.crossover&quot;</span></code>です。</p>
 <p>一度だけの変更には<code class="docutils literal notranslate"><span class="pre">runtime.request(SetParameter(...))</span></code>や<code class="docutils literal notranslate"><span class="pre">runtime.request(ReplaceComponent(...))</span></code>、保留値には<code class="docutils literal notranslate"><span class="pre">component.pending.name</span> <span class="pre">=</span> <span class="pre">value</span></code>を使います。
-置換時の遷移はPopulation、Archive、ParetoArchiveの列を準備でき、<code class="docutils literal notranslate"><span class="pre">EvaluateRequest</span></code>で真の評価を要求できます。</p>
+置換時の遷移はPopulation、Archive、ParetoArchiveの列を準備でき、<code class="docutils literal notranslate"><span class="pre">EvaluateRequest</span></code>で真の評価を要求できます。
+置き換えるアルゴリズムが<code class="docutils literal notranslate"><span class="pre">PSO</span></code>のとき、値のない粒子は遷移の後にpbestの位置と値で渡されます。遷移が評価した行は、新しい値のまま渡されます。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">PSO</span><span class="p">,</span> <span class="n">Problem</span><span class="p">,</span> <span class="n">ReplaceComponent</span><span class="p">,</span> <span class="n">max_fe</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">StepStatus</span>
 

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Hook、Controller、Callbackを選ぶ &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
+    <title>Hook、Controller、Callbackを選ぶ &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=497c0d13"></script>
+    <script src="../_static/documentation_options.js?v=86f7ed9b"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -624,7 +624,7 @@
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">offspring</span> <span class="o">*</span> <span class="mf">10.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">10.0</span>
 
 
-<span class="n">mutation</span> <span class="o">=</span> <span class="n">MutationUniform</span><span class="p">(</span><span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">with_post</span><span class="p">(</span><span class="n">snap_to_grid</span><span class="p">)</span>
+<span class="n">mutation</span> <span class="o">=</span> <span class="n">MutationUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">with_post</span><span class="p">(</span><span class="n">snap_to_grid</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Surrogateのfit後処理は、<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>を<code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>に渡します。このHookを使う具体的な契約は<a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogateの概念</span></a>を参照してください。</p>

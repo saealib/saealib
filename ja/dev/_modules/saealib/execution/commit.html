@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
+    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=497c0d13"></script>
+    <script src="../../../_static/documentation_options.js?v=86f7ed9b"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1232,7 +1232,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Each ID must be unique and present in the target population.</span>
 <span class="sd">    rows : Population</span>
 <span class="sd">        Evaluated rows from a source optimization, in the same order as</span>
-<span class="sd">        ``ids``.  The target rows keep their candidate IDs.</span>
+<span class="sd">        ``ids``.  The target rows keep their candidate IDs, and a column the</span>
+<span class="sd">        given rows do not have returns to its declared default.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">ids</span><span class="p">:</span> <span class="n">Any</span>
@@ -1558,6 +1559,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">declared</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
         <span class="n">first</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Position</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._derivation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">_rows_to_hand_over</span><span class="p">,</span>
+            <span class="n">hand_over_personal_bests</span><span class="p">,</span>
+            <span class="n">handover_columns</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
 
         <span class="n">declared_now</span> <span class="o">=</span> <span class="p">(</span>
@@ -1570,6 +1576,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">continue</span>
             <span class="n">declared_before</span> <span class="o">|=</span> <span class="bp">self</span><span class="o">.</span><span class="n">owner</span><span class="o">.</span><span class="n">_declared_names</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">())</span>
         <span class="n">leaving</span> <span class="o">=</span> <span class="n">declared_before</span> <span class="o">-</span> <span class="n">declared_now</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="n">handover_columns</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">owner</span><span class="o">.</span><span class="n">published</span><span class="o">.</span><span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">leaving</span><span class="o">.</span><span class="n">issuperset</span><span class="p">(</span><span class="n">columns</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+            <span class="n">columns</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">copies</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
         <span class="n">replaced</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="s2">&quot;pareto_archive&quot;</span><span class="p">):</span>
@@ -1582,8 +1591,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">staged</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">staged</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">slot</span><span class="p">)</span>
             <span class="n">operations</span> <span class="o">=</span> <span class="p">()</span> <span class="k">if</span> <span class="n">staged</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">staged</span><span class="o">.</span><span class="n">_operations</span>
             <span class="n">copy</span> <span class="o">=</span> <span class="kc">None</span>
-            <span class="k">if</span> <span class="n">operations</span><span class="p">:</span>
+            <span class="n">handed_over</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">if</span> <span class="n">operations</span> <span class="ow">or</span> <span class="p">(</span>
+                <span class="n">slot</span> <span class="o">==</span> <span class="s2">&quot;population&quot;</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">_rows_to_hand_over</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">columns</span><span class="p">))</span>
+            <span class="p">):</span>
                 <span class="n">copy</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">slot</span> <span class="o">==</span> <span class="s2">&quot;population&quot;</span><span class="p">:</span>
+                    <span class="n">handed_over</span> <span class="o">=</span> <span class="n">hand_over_personal_bests</span><span class="p">(</span><span class="n">copy</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_apply_staged_operations</span><span class="p">(</span><span class="n">operations</span><span class="p">,</span> <span class="n">copy</span><span class="p">,</span> <span class="n">declared_now</span><span class="p">)</span>
             <span class="n">schema</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">schema</span><span class="p">)</span> <span class="k">if</span> <span class="n">copy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">copy</span><span class="o">.</span><span class="n">schema</span>
             <span class="n">add</span><span class="p">,</span> <span class="n">drop</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_merge_declarations</span><span class="p">(</span>
@@ -1612,7 +1626,11 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">kind</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_ADD</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">name</span> <span class="ow">in</span> <span class="n">base_schema</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">payload</span><span class="p">)</span>
                     <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">payload</span><span class="p">,</span> <span class="n">_position</span> <span class="ow">in</span> <span class="n">operations</span>
                 <span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">dropped</span> <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">copy</span><span class="o">.</span><span class="n">schema</span><span class="p">)</span> <span class="o">==</span> <span class="nb">set</span><span class="p">(</span><span class="n">base_schema</span><span class="p">):</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="ow">not</span> <span class="n">dropped</span>
+                    <span class="ow">and</span> <span class="ow">not</span> <span class="n">handed_over</span>
+                    <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">copy</span><span class="o">.</span><span class="n">schema</span><span class="p">)</span> <span class="o">==</span> <span class="nb">set</span><span class="p">(</span><span class="n">base_schema</span><span class="p">)</span>
+                <span class="p">):</span>
                     <span class="n">copy</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">copy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">replaced</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span> <span class="o">=</span> <span class="n">copy</span>
@@ -3313,8 +3331,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">aggregator</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;violation_aggregator&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="n">constraints</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">constraints</span>
             <span class="n">derived</span> <span class="o">=</span> <span class="n">derived_cv_columns</span><span class="p">(</span>
-                <span class="n">parts</span><span class="p">[</span><span class="n">owner_position</span><span class="p">]</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
-                <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">[</span><span class="n">owner_position</span><span class="p">]</span><span class="o">.</span><span class="n">positions</span>
+                <span class="p">[</span>
+                    <span class="o">*</span><span class="p">(</span>
+                        <span class="n">parts</span><span class="p">[</span><span class="n">owner_position</span><span class="p">]</span><span class="o">.</span><span class="n">tree</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
+                        <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">[</span><span class="n">owner_position</span><span class="p">]</span><span class="o">.</span><span class="n">positions</span>
+                    <span class="p">),</span>
+                    <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">leaving</span><span class="p">,</span>
+                <span class="p">]</span>
             <span class="p">)</span>
 
             <span class="k">def</span><span class="w"> </span><span class="nf">base</span><span class="p">(</span><span class="n">slot</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>

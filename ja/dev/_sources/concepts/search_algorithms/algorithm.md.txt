@@ -67,7 +67,10 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 ### GA：補助ユーティリティ
 
-**`duplicate_elimination`**引数に`DuplicateElimination(atol=1e-16, rtol=0.0, max_retries=100)`を渡すと、現在の個体群と重複する子個体を再生成して置き換えます。重複検出の許容誤差は`atol`/`rtol`で、再生成の最大試行回数は`max_retries`で指定します。省略した場合（既定値は`None`）、重複除去は行われません。
+重複除去は既定で無効で、**`duplicate_elimination`**引数の既定値は`None`です。
+有効にするには`DuplicateElimination()`を渡します（例：`GA(..., duplicate_elimination=DuplicateElimination())`）。重複検出の許容誤差は`atol`/`rtol`、子個体ごとの再生成の最大試行回数は`max_retries`で指定し、既定値は`atol=1e-16`、`rtol=0.0`、`max_retries=100`です。
+現在の個体群と重複する子個体を再生成して置き換えます。
+非常に小さな探索空間では効果がありません。すべての候補が個体群と重複するようになると、子個体ごとに最大`max_retries`回まで新しい候補を探し続けるため、実行時間が長くなります。
 
 候補は最適化の共通の修復経路で修復されます。`Optimizer(repair=...)`で設定した部品が順番に適用され、その後に必ず境界への切り詰めと整数・カテゴリ変数の丸めが入ります。`GA`は交叉後と突然変異後にこの経路を呼び、`PSO`、`pymoo`、DEAPも同じ経路を使います。非ベクトルゲノムでは準備時に`repair=`が拒否されます。
 `saealib.repair_clipping(candidates, bounds)`は、候補集合を`(lb, ub)`に単純に`np.clip`する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。
@@ -77,6 +80,10 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 `PSO(w=0.7, c1=1.5, c2=1.5, v_max=None)`は、慣性項`w`、個体最良値への誘引`c1`、群最良値への誘引`c2`の重みを使って速度を更新し、その速度で位置を進めます。`v_max`を指定すると、各次元の速度の大きさをその値に制限します。
 
 `GA`と異なり、演算子を注入して組み立てるものではありません。`ask()`/`tell()`が速度と位置の更新を直接行い、各粒子のpbestを追跡します。群最良値（リーダー）は、ロールメソッドに渡された比較器を使って全粒子のpbestから選ぶため、任意の単目的`Comparator`を自動的に利用できます。多目的PSO（MOPSO）には、非劣解集合を管理する専用サブクラスが必要です。組み込みの`PSO`は単目的の連続問題を対象とします。
+
+評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`チャンネルには入ることがあります。多くの戦略の既定である`TrueOnlyFeedback`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback_builder=MixedFeedback()`を渡します。`gen_ctrl > 0`の`GenerationBasedStrategy`は例外です。内側の世代が予測値を`tell()`に渡すため、フィードバックビルダーに関係なく、pbestに予測値が入ることがあります。
+
+別のアルゴリズムが`PSO`を置き換えるとき、島の間で行が移住するとき、`branch()`や`solve()`がその行から始めるときは、値のない粒子をpbestの位置と値で渡します。同じ粒子を続ける群には、そのまま渡します。
 
 ### 外部ライブラリアダプタ
 
@@ -103,6 +110,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 追加のPopulation列が必要な組み込みアルゴリズムは`get_required_attrs(problem)`をオーバーライドして`PopulationAttribute`定義を返します。標準の`x`/`f`/`g`/`cv`/`id`スキーマは実行準備とInitializerが構築します。
 
 新しい実装では、`ask()`は候補IDを持たない候補行の`Population`を返し、`tell()`は`offspring`と`feedback`から作業用`Population`を直接更新します。
+`tell()`が受け取るのは、値のある行だけです。`PSO`は値のない行も受け取り、`PSO`のサブクラスも`tell()`をオーバーライドしなければ同じです。`tell()`をオーバーライドしたサブクラスには、フィードバックビルダーがすべての粒子の行を返した世代だけが渡ります。それ以外の世代は捨てられ、実行ごとに1回警告が出ます。独自の`ask()`では`comparator`で行を順位付けします。`f`の`np.argmin`は値のない行を返すためです。
 PSOのpbestのような永続的な補助情報は、`get_required_attrs()`で宣言した`Population`属性として扱います。PSOは各pbestの目的値の由来も`pbest_source`に記録するため、集約変更時は真の評価由来のパーソナルベストだけを再導出します。
 
 次の例は、現在のPopulationの行を再評価のため再提出し、フィードバック後も作業用Populationを保つ最小アルゴリズムです。

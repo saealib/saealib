@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>TrainingSet &#8212; saealib 0.1.1.dev252+g618e11e05 documentation</title>
+    <title>TrainingSet &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d066b6bd"></script>
+    <script src="../../_static/documentation_options.js?v=1fed5635"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -747,7 +747,8 @@ A channel that a custom manager builds itself does not say what it holds: it is 
 <p><code class="docutils literal notranslate"><span class="pre">ConstraintObjectiveSet</span></code>/<code class="docutils literal notranslate"><span class="pre">KNNConstraintObjectiveSet</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> if the problem has no constraints (<code class="docutils literal notranslate"><span class="pre">archive.g</span></code> has 0 columns).</p>
 <p><code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code> labels a sample feasible when every per-constraint violation in <code class="docutils literal notranslate"><span class="pre">g</span></code> is zero after its own tolerance, the same decision <code class="docutils literal notranslate"><span class="pre">Result</span></code> and the summary history use. When the bound problem exposes no constraints, it falls back to <code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>.</p>
 <p>Classes with a <code class="docutils literal notranslate"><span class="pre">source</span></code> argument (<code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>/<code class="docutils literal notranslate"><span class="pre">TopKBipartitionSet</span></code>/<code class="docutils literal notranslate"><span class="pre">LevelBasedSet</span></code>/<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code>) all raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> if <code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code> is specified while <code class="docutils literal notranslate"><span class="pre">population=None</span></code>.
-Ranking-based sets also raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> when no comparator is available.</p>
+Ranking-based sets also raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> when no comparator is available.
+Population rows without a value, such as <code class="docutils literal notranslate"><span class="pre">PSO</span></code> particles that were not evaluated, are left out of <code class="docutils literal notranslate"><span class="pre">source=&quot;population&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">ref_source=&quot;population_best&quot;</span></code>; when no row has a value, the archive is used.</p>
 <p><code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet</span></code> builds an array of shape <code class="docutils literal notranslate"><span class="pre">(n_pairs,</span> <span class="pre">2*dim)</span></code> by concatenating <code class="docutils literal notranslate"><span class="pre">train_x</span> <span class="pre">=</span> <span class="pre">[x_a,</span> <span class="pre">x_b]</span></code> for each pair <code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b)</span></code>, applying the constraint rule once to the source rows, deciding pairs in different tiers by tier, and comparing two rows of one tier as a two-row group; it labels <code class="docutils literal notranslate"><span class="pre">1</span></code> if a beats or ties b and <code class="docutils literal notranslate"><span class="pre">0</span></code> otherwise.
 The order inside each pair is drawn from the component’s random stream, so the labels do not depend on the order of the source rows. With ties or a small <code class="docutils literal notranslate"><span class="pre">n_pairs</span></code>, all labels can still be equal.
 This keeps crowding elsewhere in the set from deciding a pair’s label.

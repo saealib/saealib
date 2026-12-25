@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.training_set &#8212; saealib 0.1.1.dev252+g618e11e05 documentation</title>
+    <title>saealib.surrogate.training_set &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=d066b6bd"></script>
+    <script src="../../../_static/documentation_options.js?v=1fed5635"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1007,7 +1007,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.archive</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.genome</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseVectorBatch</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span><span class="p">,</span> <span class="n">_rows_with_value</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">_feasible_rows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.space.space</span><span class="w"> </span><span class="kn">import</span> <span class="n">_encode_features</span>
@@ -1180,14 +1180,28 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_valued_rows</span><span class="p">(</span><span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the rows that hold a value, or ``None`` when rows exist but none does.&quot;&quot;&quot;</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">_rows_with_value</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">population</span>
+    <span class="k">return</span> <span class="n">population</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">mask</span><span class="p">))</span> <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_source_collection</span><span class="p">(</span>
     <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">population</span><span class="p">:</span> <span class="n">Population</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the archive or population a training set reads from.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the archive or population a training set reads from.</span>
+
+<span class="sd">    Rows of the population without a value are left out, and the archive stands</span>
+<span class="sd">    in when no row has one.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">source</span> <span class="o">==</span> <span class="s2">&quot;population&quot;</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">population</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">: source=&#39;population&#39; requires population.&quot;</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">population</span>
+        <span class="n">valued</span> <span class="o">=</span> <span class="n">_valued_rows</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">valued</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">valued</span>
     <span class="n">_require_archive_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">archive</span>
 
@@ -1336,7 +1350,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">&quot;ReferencePointComparisonSet: ref_source=&#39;population_best&#39; &quot;</span>
                 <span class="s2">&quot;requires population.&quot;</span>
             <span class="p">)</span>
-        <span class="n">ref_src</span> <span class="o">=</span> <span class="n">population</span>
+        <span class="n">valued</span> <span class="o">=</span> <span class="n">_valued_rows</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="n">ref_src</span> <span class="o">=</span> <span class="n">archive</span> <span class="k">if</span> <span class="n">valued</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">valued</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">ref_src</span> <span class="o">=</span> <span class="n">archive</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ref_src</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>

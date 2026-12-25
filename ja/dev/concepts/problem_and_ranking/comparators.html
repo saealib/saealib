@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Comparator &#8212; saealib 0.1.1.dev252+g618e11e05 ドキュメント</title>
+    <title>Comparator &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=497c0d13"></script>
+    <script src="../../_static/documentation_options.js?v=86f7ed9b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -634,7 +634,7 @@ comparatorはProblemの<code class="docutils literal notranslate"><span class="p
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">order(group)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>: 1つの段の<code class="docutils literal notranslate"><span class="pre">group</span></code>を最良から最悪へ並べます。<code class="docutils literal notranslate"><span class="pre">group.f</span></code>に規則が返した比較値が入ります</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">compare(group,</span> <span class="pre">idx_a,</span> <span class="pre">idx_b)</span> <span class="pre">-&gt;</span> <span class="pre">int</span></code></strong>: 同じ段の2行を比較します。既定は<code class="docutils literal notranslate"><span class="pre">order</span></code>での位置です</p></li>
 </ul>
-<p>1行だけの段では<code class="docutils literal notranslate"><span class="pre">order</span></code>を呼びません。<code class="docutils literal notranslate"><span class="pre">order</span></code>だけを実装した自作comparatorはどの規則でも動きます。自作規則は<code class="docutils literal notranslate"><span class="pre">apply(population)</span></code>で<code class="docutils literal notranslate"><span class="pre">(tier,</span> <span class="pre">values)</span></code>を返すだけで、先頭<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>列より右の列は小さいほど良い値です。基底のキャッシュ鍵はcomparator自身の属性と制約規則を含むため、<code class="docutils literal notranslate"><span class="pre">self.k</span></code>のような属性を変えると<code class="docutils literal notranslate"><span class="pre">_criterion_key</span></code>を上書きせずに新しい順位になります。目的列より右の追加の比較列は既定では拒否され、<code class="docutils literal notranslate"><span class="pre">order</span></code>や<code class="docutils literal notranslate"><span class="pre">compare</span></code>で使う自作comparatorはクラス属性<code class="docutils literal notranslate"><span class="pre">accepts_extra_values</span> <span class="pre">=</span> <span class="pre">True</span></code>を設定します。</p>
+<p>1行だけの段では<code class="docutils literal notranslate"><span class="pre">order</span></code>を呼びません。<code class="docutils literal notranslate"><span class="pre">order</span></code>だけを実装した自作comparatorはどの規則でも動きます。自作規則は<code class="docutils literal notranslate"><span class="pre">apply(population)</span></code>で<code class="docutils literal notranslate"><span class="pre">(tier,</span> <span class="pre">values)</span></code>を返すだけで、先頭<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>列より右の列は小さいほど良い値です。基底のキャッシュ鍵はcomparator自身の属性と制約規則を含むため、<code class="docutils literal notranslate"><span class="pre">self.k</span></code>のような属性を変えると<code class="docutils literal notranslate"><span class="pre">_criterion_key</span></code>を上書きせずに新しい順位になります。目的列より右の追加の比較列は既定では拒否され、<code class="docutils literal notranslate"><span class="pre">order</span></code>や<code class="docutils literal notranslate"><span class="pre">compare</span></code>で使う自作comparatorはクラス属性<code class="docutils literal notranslate"><span class="pre">accepts_extra_values</span> <span class="pre">=</span> <span class="pre">True</span></code>を設定します。<code class="docutils literal notranslate"><span class="pre">f</span></code>にNaNがある行は、値のあるすべての行より後ろに並びます。規則には値のある行だけを渡し、残りの行を最後の段に置きます。値のある行が1つもないときは、すべての行を規則に渡します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">__init__</span></code>が抽象メソッドである点は、他のコンポーネントと異なります。
 独自の<code class="docutils literal notranslate"><span class="pre">Comparator</span></code>を実装するサブクラスは、必ず<code class="docutils literal notranslate"><span class="pre">super().__init__(weights,</span> <span class="pre">eps_obj,</span> <span class="pre">constraint_rule=...)</span></code>を呼び出さなければなりません。重みを使わない場合は、<code class="docutils literal notranslate"><span class="pre">weights</span></code>に空の配列を渡します。</p>
 <p>また、選択をまたいで永続化すべきpopulation相対的なランキング状態のために、3つの具象メソッドを提供します。

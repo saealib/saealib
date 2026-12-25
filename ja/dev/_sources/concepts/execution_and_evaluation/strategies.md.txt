@@ -51,6 +51,7 @@ Optimizerコンストラクタは`algorithm`、`surrogate`、`acquisition`引数
 `IndividualBasedStrategy`は個体の割合、`PreSelectionStrategy`は個体の件数で選抜します。
 `GenerationBasedStrategy`は個体単位ではなく世代単位でサロゲートと真の評価を切り替えます。
 Plannerがスコアを必要とする場合（`RatioEvaluation`、`TopKEvaluation`）や、FeedbackBuilderが予測を必要とする場合（`PredictedFeedback`）、`GenerationBasedStrategy`は最後の世代の候補も予測します。スコアを付けるのは、Plannerが必要とする場合だけです。`gen_ctrl > 0`では、サロゲートがラベル、順位、制約値ではなく目的値を予測する必要があります（[TrainingSet](../surrogate_modeling/training_set.md)を参照）。`gen_ctrl=0`では先にサロゲートを学習します。スコアを必要とするPlannerには、サロゲートマネージャーと獲得関数が必要です。
+`PSO`を使う`DirectStrategy`と`GenerationBasedStrategy`は、`Problem.hard_max_fe`の残りが粒子数以上のときだけ次の世代を始めます。Plannerが一部の粒子だけを評価する場合も同じです。そのため、`GenerationBasedStrategy`と`TopKEvaluation`や`RatioEvaluation`の組み合わせでは、最大で粒子数より1少ない評価回数が使われずに残ります。
 `DirectStrategy`はサロゲートを一切使わない比較対象です。
 定常状態の非同期実行では、`SteadyStateStrategy`と`AsyncEvaluator`を組み合わせ、`Optimizer.create_runtime(evaluator=...)`に渡します。
 

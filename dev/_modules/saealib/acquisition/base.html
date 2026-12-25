@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.base &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
+    <title>saealib.acquisition.base &#8212; saealib 0.1.1.dev255+g8c36a3240 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=1fed5635"></script>
+    <script src="../../../_static/documentation_options.js?v=1ab7e3e1"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -970,11 +970,12 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextvars</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContextVar</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">_operator_rng</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._declared</span><span class="w"> </span><span class="kn">import</span> <span class="n">Declared</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_Directed</span><span class="p">,</span>
     <span class="n">_passed_to</span><span class="p">,</span>
@@ -993,13 +994,18 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate._prediction_meaning</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_COMPARES</span><span class="p">,</span>
-    <span class="n">_WORKING_PAIRS</span><span class="p">,</span>
-    <span class="n">_acquisition_mismatch</span><span class="p">,</span>
+    <span class="n">_KIND_NAMES</span><span class="p">,</span>
+    <span class="n">_advice</span><span class="p">,</span>
+    <span class="n">_channel_hint</span><span class="p">,</span>
+    <span class="n">_channel_read</span><span class="p">,</span>
     <span class="n">_mismatch_message</span><span class="p">,</span>
+    <span class="n">_misreading</span><span class="p">,</span>
+    <span class="n">_reads</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span>
     <span class="n">_SCORE_TARGET</span><span class="p">,</span>
+    <span class="n">_stored_kind</span><span class="p">,</span>
     <span class="n">_target_kind_of_prediction</span><span class="p">,</span>
 <span class="p">)</span>
 
@@ -1067,19 +1073,46 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_refuse_kind</span><span class="p">(</span><span class="n">reads</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_refuse_kind</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">reads</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">hint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
-        <span class="n">_mismatch_message</span><span class="p">(</span><span class="n">reads</span><span class="p">,</span> <span class="s2">&quot;the surrogate manager&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">_WORKING_PAIRS</span><span class="p">[</span><span class="n">kind</span><span class="p">]),</span>
+        <span class="n">_mismatch_message</span><span class="p">(</span>
+            <span class="n">text</span><span class="p">,</span> <span class="s2">&quot;the surrogate manager&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">_advice</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">reads</span><span class="p">)</span> <span class="o">+</span> <span class="n">hint</span><span class="p">,</span> <span class="n">reads</span>
+        <span class="p">),</span>
         <span class="n">code</span><span class="o">=</span><span class="s2">&quot;prediction_kind_mismatch&quot;</span><span class="p">,</span>
     <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_readable</span><span class="p">(</span><span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">prediction</span><span class="p">:</span> <span class="n">SurrogatePrediction</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse a prediction whose values ``acquisition`` would misread.&quot;&quot;&quot;</span>
-    <span class="n">kind</span> <span class="o">=</span> <span class="n">_target_kind_of_prediction</span><span class="p">(</span><span class="n">prediction</span><span class="p">)</span>
-    <span class="n">reads</span> <span class="o">=</span> <span class="n">_acquisition_mismatch</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">reads</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_refuse_kind</span><span class="p">(</span><span class="n">reads</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">prediction</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_hands_on_channels</span><span class="p">(</span><span class="n">acquisition</span><span class="p">):</span>
+        <span class="k">return</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">_channel_read</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">CompositeAcquisition</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">acquisition</span><span class="o">.</span><span class="n">acquisitions</span>
+    <span class="p">):</span>
+        <span class="k">return</span>
+    <span class="n">channel</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">channel</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">_reads</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="p">()):</span>
+            <span class="k">return</span>
+        <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> reads prediction channel </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, but &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;the prediction has only </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">)</span><span class="si">}</span><span class="s2">. Write &quot;</span>
+            <span class="s2">&quot;channel = &#39;&lt;name&gt;&#39; in the acquisition function to read another one&quot;</span><span class="p">,</span>
+            <span class="n">code</span><span class="o">=</span><span class="s2">&quot;missing_acquisition_channel&quot;</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="n">_stored_kind</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">misreading</span> <span class="o">=</span> <span class="n">_misreading</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">misreading</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_refuse_kind</span><span class="p">(</span>
+            <span class="n">misreading</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+            <span class="n">kind</span><span class="p">,</span>
+            <span class="n">misreading</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+            <span class="n">_channel_hint</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">misreading</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
+        <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_comparable</span><span class="p">(</span>
@@ -1098,7 +1131,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">reader</span> <span class="ow">is</span> <span class="n">acquisition</span><span class="p">:</span>
                 <span class="n">kind</span> <span class="o">=</span> <span class="n">read_kind</span>
     <span class="k">if</span> <span class="n">kind</span> <span class="o">!=</span> <span class="n">_OBJECTIVE_TARGET</span><span class="p">:</span>
-        <span class="n">_refuse_kind</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_COMPARES</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
+        <span class="n">_refuse_kind</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_COMPARES</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="p">(</span><span class="n">_OBJECTIVE_TARGET</span><span class="p">,)</span>
+        <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_readers_of</span><span class="p">(</span>
@@ -1152,6 +1187,22 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">None</span>
 
 
+<span class="n">_READS</span> <span class="o">=</span> <span class="n">Declared</span><span class="p">(</span>
+    <span class="n">_KIND_NAMES</span><span class="p">,</span>
+    <span class="n">about</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;evaluate&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">),</span>
+    <span class="n">meaning</span><span class="o">=</span><span class="s2">&quot;which predictions it reads&quot;</span><span class="p">,</span>
+    <span class="n">several</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_REQUIRES_UNCERTAINTY</span> <span class="o">=</span> <span class="n">Declared</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="kc">False</span><span class="p">:</span> <span class="s2">&quot;works without uncertainty estimates&quot;</span><span class="p">,</span>
+        <span class="kc">True</span><span class="p">:</span> <span class="s2">&quot;needs the standard deviation of its prediction channel&quot;</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="n">about</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;evaluate&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">),</span>
+    <span class="n">meaning</span><span class="o">=</span><span class="s2">&quot;whether it needs the standard deviation of its prediction channel&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+
+
 <div class="viewcode-block" id="AcquisitionFunction">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.AcquisitionFunction.html#saealib.AcquisitionFunction">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AcquisitionFunction</span><span class="p">(</span><span class="n">_Directed</span><span class="p">,</span> <span class="n">Component</span><span class="p">):</span>
@@ -1171,21 +1222,29 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``direction`` passed to the current call, else +1 per output while labels</span>
 <span class="sd">        or ranks are scored, else the direction of the problem being solved.</span>
 <span class="sd">        None, outside a run, minimizes every objective.</span>
+<span class="sd">    reads : tuple of str</span>
+<span class="sd">        The kinds of predictions the scoring can read: ``&quot;objective&quot;`` for</span>
+<span class="sd">        objective values, ``&quot;score&quot;`` for labels or ranks, and ``&quot;constraint&quot;``</span>
+<span class="sd">        for constraint values. ``()`` reads no prediction. There is no default: a</span>
+<span class="sd">        class that defines ``evaluate()`` or ``score()`` states it, and a subclass</span>
+<span class="sd">        that leaves both alone inherits it.</span>
+<span class="sd">    requires_uncertainty : bool</span>
+<span class="sd">        Whether the scoring needs uncertainty estimates. Stated like ``reads``.</span>
+<span class="sd">    channel : str</span>
+<span class="sd">        Name of the prediction channel the scoring reads.</span>
 <span class="sd">    direction_sensitive : bool</span>
 <span class="sd">        Whether scoring reads ``direction``. Only then is the length of a</span>
 <span class="sd">        direction passed to a call checked.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
-    <span class="c1"># Validation reports declared mismatches as errors per prediction channel.</span>
-    <span class="n">requires_uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">reads</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_READS</span><span class="p">)</span>
+    <span class="n">requires_uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_REQUIRES_UNCERTAINTY</span><span class="p">)</span>
+    <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;objective&quot;</span>
 
     <span class="n">direction_sensitive</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
 
-    <span class="c1"># Whether scoring compares the prediction with the objectives in the archive.</span>
+    <span class="c1"># Whether the reference is taken from the objectives in the archive.</span>
     <span class="n">_compares_with_objectives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-
-    <span class="c1"># Whether scoring follows the direction of the objectives without comparing.</span>
-    <span class="n">_reads_objective_direction</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="c1"># Whether ``weights`` holds the importance of each objective.</span>
     <span class="n">_weighs_objectives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1353,6 +1412,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    reference) and ``score()`` (per candidate batch, given that reference).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
+    <span class="c1"># The evaluate() below is the same for all, so that score() is described.</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_READS</span><span class="p">)</span>
+    <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_REQUIRES_UNCERTAINTY</span><span class="p">)</span>
+
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1518,6 +1581,19 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">acquisitions</span> <span class="o">=</span> <span class="n">acquisitions</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">combine_fn</span> <span class="o">=</span> <span class="n">combine_fn</span>
 
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">reads</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>  <span class="c1"># ty: ignore[incompatible-property-override]</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The kinds of predictions that at least one part reads.&quot;&quot;&quot;</span>
+        <span class="n">held</span> <span class="o">=</span> <span class="p">[</span><span class="n">_reads</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisitions</span><span class="o">.</span><span class="n">values</span><span class="p">()]</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">kind</span> <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">_KIND_NAMES</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">kind</span> <span class="ow">in</span> <span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">held</span><span class="p">))</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">requires_uncertainty</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>  <span class="c1"># ty: ignore[incompatible-property-override]</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Whether at least one part needs uncertainty estimates.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">part</span><span class="o">.</span><span class="n">requires_uncertainty</span> <span class="ow">is</span> <span class="kc">True</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisitions</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_direction_columns</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">arguments</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1632,6 +1708,15 @@ window.runMermaid = runMermaid;</script>
                 <span class="sa">f</span><span class="s2">&quot;expected (</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">,)&quot;</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">combined</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_hands_on_channels</span><span class="p">(</span><span class="n">acquisition</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether each part of ``acquisition`` gets the channel of its name.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">CompositeAcquisition</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">acquisition</span><span class="p">)</span><span class="o">.</span><span class="n">evaluate</span> <span class="ow">is</span> <span class="n">CompositeAcquisition</span><span class="o">.</span><span class="n">evaluate</span>
+        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">acquisition</span><span class="o">.</span><span class="n">acquisitions</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
+    <span class="p">)</span>
 </pre></div>
 
                 </article>

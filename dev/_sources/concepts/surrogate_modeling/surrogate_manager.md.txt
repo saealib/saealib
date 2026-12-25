@@ -66,9 +66,17 @@ These acquisitions score candidate geometry directly against the archive and do 
 ## Extending SurrogateManager and archive-based acquisitions
 
 If you need a custom prediction scheme, subclass `SurrogateManager` and implement `predict()` and `fit()` for the archive and feature inputs it uses.
-Return values that are not objective values in a channel with a name other than `"objective"`, as `PairwiseSurrogateManager` does with `"win_rate"`. The name only keeps them from being stored as objective values; it does not say how to read them.
-A channel that a custom manager builds itself is read as objective values by `MeanPrediction`, `ExpectedImprovement`, and the other built-in acquisitions for objectives, also when a `CompositeAcquisition` selects it by name: they follow the direction of the problem or compare with the archive, and nothing is refused.
-Score such a channel with a custom acquisition function that knows what it holds:
+A class that defines `predict()` declares two class attributes. Without them it raises `ConfigurationError` when it is defined, also when its base class is a built-in manager, and the message contains the lines to choose from. A manager that leaves `predict()` alone needs neither.
+
+- `predicts`: what the predictions hold.
+  - `"objective"`, `"score"` for labels or ranks where larger is better, or `"constraint"`.
+  - `"training_set"`: the `target_kind` of the manager's `training_set`, for a `predict()` that passes on the predictions of a built-in manager.
+  - `"unknown"`: not known in advance. Every returned channel then states it, as in `PredictionChannel(value, kind="score")`; a channel without `kind` raises `ConfigurationError` before it is scored.
+  - A mapping from the names of all returned channels to these values, such as `{"objective": "objective", "rank": "score"}`.
+- `provides_uncertainty`: `True`, `False`, `"unknown"`, or a mapping from channel names.
+
+A single value describes the channel `"objective"` and every other channel that does not state its own `kind`. A channel that states a different `kind` from the declaration is refused before it is scored, except a channel marked `"objective"` under a declaration of `"score"`; return a new `PredictionChannel` if `predict()` converts the values. The mapping also tells `create_runtime()` which channels exist, so that an acquisition function for a missing one is refused before any evaluation.
+Every call of `predict()` during a run applies the declaration to what it returns, also when a custom strategy calls it directly, and does not store labels or constraint values as objective values, whatever the name of their channel. A call outside a run gets the channels as they were returned; state `kind` on them for such a call. With `"unknown"` the acquisition functions are checked during the run instead of at the start.
 
 ```python
 import numpy as np
@@ -78,6 +86,9 @@ from saealib.surrogate import PredictionChannel, SurrogateManager, SurrogatePred
 
 class NearestRankManager(SurrogateManager):
     """Predict the rank of the nearest archive row; larger is better."""
+
+    predicts = {"rank": "score"}
+    provides_uncertainty = False
 
     def fit(self, archive, **options):
         """Nothing to train."""
@@ -95,6 +106,10 @@ class NearestRankManager(SurrogateManager):
 class RankAcquisition(AcquisitionFunction):
     """Prefer candidates with a larger rank."""
 
+    reads = ("score",)
+    requires_uncertainty = False
+    channel = "rank"
+
     def evaluate(
         self,
         candidates_x,
@@ -108,6 +123,26 @@ class RankAcquisition(AcquisitionFunction):
         return AcquisitionResult(scores=prediction.channels["rank"].value[:, 0].copy())
 ```
 
+A manager that wraps another manager and returns its predictions unchanged states `"unknown"` for both declarations; every channel the inner manager returns then carries its own `kind`.
+
+```python
+class CachedManager(SurrogateManager):
+    """Record fit calls and return the inner manager's predictions."""
+
+    _child_roles = {"inner": "surrogate_manager"}
+    predicts = "unknown"
+    provides_uncertainty = "unknown"
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def fit(self, archive, **options):
+        self.inner.fit(archive, **options)
+
+    def predict(self, candidates_x, archive, **options):
+        return self.inner.predict(candidates_x, archive, **options)
+```
+
 Pass both to a strategy, for example `PreSelectionStrategy(20, 2, surrogate_manager=NearestRankManager(), acquisition=RankAcquisition())`.
 
 For a custom archive-based criterion, subclass `AcquisitionFunction` and implement `prepare()` and `evaluate()`.
@@ -119,6 +154,9 @@ from saealib import AcquisitionFunction, AcquisitionResult
 
 class ConstantAcquisition(AcquisitionFunction):
     """A minimal acquisition that assigns every candidate the same score."""
+
+    reads = ()
+    requires_uncertainty = False
 
     def evaluate(
         self,

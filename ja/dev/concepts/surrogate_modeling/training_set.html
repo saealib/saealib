@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>学習データ集合 &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
+    <title>学習データ集合 &#8212; saealib 0.1.1.dev255+g8c36a3240 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=86f7ed9b"></script>
+    <script src="../../_static/documentation_options.js?v=83ad584f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -652,10 +652,9 @@
 <code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>または<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>と組み合わせ、ラベルには<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>などを、制約値には<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>または<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>を使います。
 <code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>、<code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code>、<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>と制約値の組み合わせは拒否されます。<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>が既定で使われる場合も同じです。目的の方向に従うため、最大化問題では違反が最も大きい候補を選んでしまうからです。
 <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>の中では、獲得関数ごとに、読むチャンネルとの組み合わせを確認します。目的値のチャンネルに<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>、制約値のチャンネルに<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>を使う組み合わせは動きます。
-独自の獲得関数は拒否されません。<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>、<code class="docutils literal notranslate"><span class="pre">CORSDistance</span></code>、<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">score()</span></code>か<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を上書きしたものも同じです。制約値を読む場合は、小さい値ほど高いスコアを返すようにします。
-アーカイブと比べる獲得関数を継承したものは、組み込みの<code class="docutils literal notranslate"><span class="pre">score()</span></code>か、アーカイブから求める組み込みの基準値を使う限り、<code class="docutils literal notranslate"><span class="pre">super()</span></code>経由でも拒否されます。<code class="docutils literal notranslate"><span class="pre">score()</span></code>と<code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>の両方を上書きし、組み込みの処理を呼ばなければ、独自の獲得関数として扱います。
-独自のサロゲートマネージャーが組み込みのマネージャーの予測をそのまま渡す場合は、採点の前に確認し、実行中に<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。
-独自のマネージャーが自分で作ったチャンネルからは、中身の意味が分かりません。名前にかかわらず目的値として読まれ、拒否もされません。<a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>の例のように、独自の獲得関数で採点します。</p>
+独自の獲得関数は、読める種類を<a class="reference internal" href="acquisition_functions.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">reads</span></code></span></a>で宣言し、それ以外の種類との組み合わせは拒否されます。制約値を読む場合は、小さい値ほど高いスコアを返すようにします。
+アーカイブと比べる獲得関数を継承したものは、組み込みの<code class="docutils literal notranslate"><span class="pre">score()</span></code>か、アーカイブから求める組み込みの基準値を使う限り、<code class="docutils literal notranslate"><span class="pre">super()</span></code>経由でも、<code class="docutils literal notranslate"><span class="pre">reads</span></code>の値にかかわらず拒否されます。<code class="docutils literal notranslate"><span class="pre">score()</span></code>と<code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>の両方を上書きし、組み込みの処理を呼ばなければ、独自の獲得関数として扱います。
+<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を上書きした独自のサロゲートマネージャーは、返す予測の中身を<code class="docutils literal notranslate"><span class="pre">predicts</span></code>で宣言し、同じように確認されます。<a class="reference internal" href="surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>を参照してください。<code class="docutils literal notranslate"><span class="pre">predicts</span> <span class="pre">=</span> <span class="pre">&quot;unknown&quot;</span></code>の場合は、採点の前に確認し、実行中に<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。</p>
 </section>
 <section id="id3">
 <h2>文献パターンとの対応<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>

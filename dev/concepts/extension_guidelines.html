@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Extension guidelines &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
+    <title>Extension guidelines &#8212; saealib 0.1.1.dev255+g8c36a3240 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=1fed5635"></script>
+    <script src="../_static/documentation_options.js?v=1ab7e3e1"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -683,7 +683,9 @@ To change only part of an existing component, use the following lightweight exte
 <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code> takes <code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>, <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code> takes <code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>, and <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code> take <code class="docutils literal notranslate"><span class="pre">progress</span></code> as a keyword-only argument.
 <code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code> and <code class="docutils literal notranslate"><span class="pre">predict</span></code> take <code class="docutils literal notranslate"><span class="pre">population</span></code>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>, and <code class="docutils literal notranslate"><span class="pre">progress</span></code> as keyword arguments.
 Custom overrides declare the same names and keyword-only kinds; check the base-class signature before overriding.
-A class that defines <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code> also declares <code class="docutils literal notranslate"><span class="pre">target_kind</span></code>; see <a class="reference internal" href="surrogate_modeling/training_set.html"><span class="std std-doc">TrainingSet</span></a>.</p>
+A class that defines <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code> also declares <code class="docutils literal notranslate"><span class="pre">target_kind</span></code>; see <a class="reference internal" href="surrogate_modeling/training_set.html"><span class="std std-doc">TrainingSet</span></a>.
+A class that defines <code class="docutils literal notranslate"><span class="pre">SurrogateManager.predict</span></code> also declares <code class="docutils literal notranslate"><span class="pre">predicts</span></code> and <code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code>; see <a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>.
+A class that defines <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.evaluate</span></code> or <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition.score</span></code> also declares <code class="docutils literal notranslate"><span class="pre">reads</span></code> and <code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>; see <a class="reference internal" href="surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>.</p>
 <p>Hooks that stay pure computation — <code class="docutils literal notranslate"><span class="pre">Surrogate.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>, crossover/mutation bodies, <code class="docutils literal notranslate"><span class="pre">Comparator</span></code>, <code class="docutils literal notranslate"><span class="pre">Decomposition</span></code>, <code class="docutils literal notranslate"><span class="pre">Variable</span></code> — take no context argument.</p>
 </section>
 <section id="with-post-with-post-fit">

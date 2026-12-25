@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SurrogateManager &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
+    <title>saealib.SurrogateManager &#8212; saealib 0.1.1.dev255+g8c36a3240 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=86f7ed9b"></script>
+    <script src="../../_static/documentation_options.js?v=83ad584f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -887,6 +887,34 @@ the component's position.</p>
 </dl>
 </dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="saealib.SurrogateManager.predicts">
+<span class="sig-name descname"><span class="pre">predicts</span></span><a class="headerlink" href="#saealib.SurrogateManager.predicts" title="Link to this definition">#</a></dt>
+<dd><p>What the predictions hold: <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;training_set&quot;</span></code> for the <code class="docutils literal notranslate"><span class="pre">target_kind</span></code> of the
+training set, <code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code> when every returned channel states its
+<code class="docutils literal notranslate"><span class="pre">kind</span></code>, or a mapping from the names of the returned channels to these. A
+class that defines <code class="docutils literal notranslate"><span class="pre">predict()</span></code> states it. <code class="docutils literal notranslate"><span class="pre">None</span></code> as long as <code class="docutils literal notranslate"><span class="pre">predict()</span></code>
+is the one of this class: the value follows from the parts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str or mapping</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="saealib.SurrogateManager.provides_uncertainty">
+<span class="sig-name descname"><span class="pre">provides_uncertainty</span></span><a class="headerlink" href="#saealib.SurrogateManager.provides_uncertainty" title="Link to this definition">#</a></dt>
+<dd><p>Whether the predictions have uncertainty estimates: <code class="docutils literal notranslate"><span class="pre">True</span></code>, <code class="docutils literal notranslate"><span class="pre">False</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code>, or a mapping from channel names. Stated like <code class="docutils literal notranslate"><span class="pre">predicts</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>bool, str, or mapping</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <p class="rubric">Methods</p>
@@ -1240,6 +1268,8 @@ optimization; its bounds may differ.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SurrogateManager"><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SurrogateManager.reports_surrogate_accuracy"><code class="docutils literal notranslate"><span class="pre">SurrogateManager.reports_surrogate_accuracy</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SurrogateManager.last_accuracy"><code class="docutils literal notranslate"><span class="pre">SurrogateManager.last_accuracy</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SurrogateManager.predicts"><code class="docutils literal notranslate"><span class="pre">SurrogateManager.predicts</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SurrogateManager.provides_uncertainty"><code class="docutils literal notranslate"><span class="pre">SurrogateManager.provides_uncertainty</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.SurrogateManager.__init__"><code class="docutils literal notranslate"><span class="pre">SurrogateManager.__init__()</span></code></a></li>

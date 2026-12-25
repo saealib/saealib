@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート管理 &#8212; saealib 0.1.1.dev254+g0c96f0ae3 ドキュメント</title>
+    <title>サロゲート管理 &#8212; saealib 0.1.1.dev255+g8c36a3240 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=86f7ed9b"></script>
+    <script src="../../_static/documentation_options.js?v=83ad584f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -670,9 +670,20 @@
 <section id="surrogatemanageracquisition">
 <h2>SurrogateManagerとアーカイブベースacquisitionの拡張<a class="headerlink" href="#surrogatemanageracquisition" title="Link to this heading">#</a></h2>
 <p>独自の予測方式が必要な場合は<code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code>を継承し、アーカイブと特徴入力に応じて<code class="docutils literal notranslate"><span class="pre">predict()</span></code>と<code class="docutils literal notranslate"><span class="pre">fit()</span></code>を実装します。
-目的値ではない値は、<code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager</span></code>が<code class="docutils literal notranslate"><span class="pre">&quot;win_rate&quot;</span></code>を使うように、<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>以外の名前のチャンネルで返します。この名前は目的値として保存されるのを防ぐだけで、読み方は伝えません。
-独自のマネージャーが自分で作ったチャンネルは、<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code>や<code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code>など、目的値を読む組み込みの獲得関数では目的値として読まれます。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>が名前で選んだ場合も同じです。問題の方向に従うか、アーカイブの目的値と比べて採点し、拒否もされません。
-このようなチャンネルは、中身の意味を知っている独自の獲得関数で採点します。</p>
+<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を定義するクラスは、クラス属性を2つ宣言します。組み込みのマネージャーを継承した場合も同じです。宣言がなければ、クラスを定義した時点で<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になり、選べる行がメッセージに表示されます。<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を上書きしないマネージャーでは、どちらも不要です。</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">predicts</span></code>：予測の中身です。</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>、大きいほど良いラベルや順位なら<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>、制約値なら<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;training_set&quot;</span></code>：マネージャーが持つ<code class="docutils literal notranslate"><span class="pre">training_set</span></code>の<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>と同じです。組み込みのマネージャーの予測をそのまま渡す<code class="docutils literal notranslate"><span class="pre">predict()</span></code>で使います。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code>：事前には決まりません。返すすべてのチャンネルに、<code class="docutils literal notranslate"><span class="pre">PredictionChannel(value,</span> <span class="pre">kind=&quot;score&quot;)</span></code>のように中身を書きます。<code class="docutils literal notranslate"><span class="pre">kind</span></code>のないチャンネルは、採点の前に<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。</p></li>
+<li><p>返すすべてのチャンネルの名前から上の値への辞書。例：<code class="docutils literal notranslate"><span class="pre">{&quot;objective&quot;:</span> <span class="pre">&quot;objective&quot;,</span> <span class="pre">&quot;rank&quot;:</span> <span class="pre">&quot;score&quot;}</span></code></p></li>
+</ul>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code>：<code class="docutils literal notranslate"><span class="pre">True</span></code>、<code class="docutils literal notranslate"><span class="pre">False</span></code>、<code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code>、またはチャンネル名からの辞書です。</p></li>
+</ul>
+<p>値を1つだけ書いた場合は、<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>チャンネルと、<code class="docutils literal notranslate"><span class="pre">kind</span></code>のないほかのチャンネルの中身を表します。宣言と異なる<code class="docutils literal notranslate"><span class="pre">kind</span></code>を書いたチャンネルは、採点の前に拒否されます。ただし、<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>の宣言の下で<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>と書いたチャンネルは除きます。<code class="docutils literal notranslate"><span class="pre">predict()</span></code>が値を変換する場合は、新しい<code class="docutils literal notranslate"><span class="pre">PredictionChannel</span></code>を返します。辞書で書くと、どのチャンネルがあるかも<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>に伝わり、存在しないチャンネルを読む獲得関数は評価の前に拒否されます。
+実行中の<code class="docutils literal notranslate"><span class="pre">predict()</span></code>呼び出しは、独自の戦略が直接呼ぶ場合も含めて予測に宣言を当てはめ、ラベルと制約値はチャンネルの名前にかかわらず目的値としては保存しません。実行外の呼び出しは返されたままのチャンネルを受け取ります。そのような呼び出しで使う場合は、チャンネルに<code class="docutils literal notranslate"><span class="pre">kind</span></code>を書きます。<code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code>の場合、獲得関数との組み合わせは、開始時ではなく実行中に確認します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionFunction</span><span class="p">,</span> <span class="n">AcquisitionResult</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">PredictionChannel</span><span class="p">,</span> <span class="n">SurrogateManager</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>
@@ -680,6 +691,9 @@
 
 <span class="k">class</span><span class="w"> </span><span class="nc">NearestRankManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Predict the rank of the nearest archive row; larger is better.&quot;&quot;&quot;</span>
+
+    <span class="n">predicts</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;rank&quot;</span><span class="p">:</span> <span class="s2">&quot;score&quot;</span><span class="p">}</span>
+    <span class="n">provides_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Nothing to train.&quot;&quot;&quot;</span>
@@ -697,6 +711,10 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">RankAcquisition</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Prefer candidates with a larger rank.&quot;&quot;&quot;</span>
 
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;score&quot;</span><span class="p">,)</span>
+    <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">channel</span> <span class="o">=</span> <span class="s2">&quot;rank&quot;</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">candidates_x</span><span class="p">,</span>
@@ -710,6 +728,24 @@
         <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;rank&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
 </pre></div>
 </div>
+<p>別のマネージャーを包み、予測をそのまま返すマネージャーでは、2つの宣言に<code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code>と書きます。内側のマネージャーが返す各チャンネルには、それぞれの<code class="docutils literal notranslate"><span class="pre">kind</span></code>が付きます。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">CachedManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Record fit calls and return the inner manager&#39;s predictions.&quot;&quot;&quot;</span>
+
+    <span class="n">_child_roles</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;inner&quot;</span><span class="p">:</span> <span class="s2">&quot;surrogate_manager&quot;</span><span class="p">}</span>
+    <span class="n">predicts</span> <span class="o">=</span> <span class="s2">&quot;unknown&quot;</span>
+    <span class="n">provides_uncertainty</span> <span class="o">=</span> <span class="s2">&quot;unknown&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inner</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">inner</span> <span class="o">=</span> <span class="n">inner</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">candidates_x</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span>
+</pre></div>
+</div>
 <p>両方を戦略に渡します。例：<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy(20,</span> <span class="pre">2,</span> <span class="pre">surrogate_manager=NearestRankManager(),</span> <span class="pre">acquisition=RankAcquisition())</span></code></p>
 <p>独自のアーカイブベース基準が必要な場合は<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">prepare()</span></code>と<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を実装します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -718,6 +754,9 @@
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ConstantAcquisition</span><span class="p">(</span><span class="n">AcquisitionFunction</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;A minimal acquisition that assigns every candidate the same score.&quot;&quot;&quot;</span>
+
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
+    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev255+g8c36a3240 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=1fed5635"></script>
+    <script src="../../../_static/documentation_options.js?v=1ab7e3e1"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -985,11 +985,14 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">inspect</span><span class="w"> </span><span class="kn">import</span> <span class="n">getattr_static</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_require_role</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._declared</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MISSING_CODE</span><span class="p">,</span> <span class="n">_UNKNOWN_CODE</span><span class="p">,</span> <span class="n">Declared</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span><span class="p">,</span> <span class="n">_role_context</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ParameterKind</span><span class="p">,</span>
@@ -998,8 +1001,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">RoleMethod</span><span class="p">,</span>
     <span class="n">register_role</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate._prediction_meaning</span><span class="w"> </span><span class="kn">import</span> <span class="n">_KIND_NAMES</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.accuracy</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">AccuracyEvaluator</span><span class="p">,</span>
     <span class="n">SurrogateAccuracy</span><span class="p">,</span>
@@ -1014,8 +1018,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_SCORE_TARGET</span><span class="p">,</span>
     <span class="n">PredictionChannel</span><span class="p">,</span>
     <span class="n">SurrogatePrediction</span><span class="p">,</span>
-    <span class="n">_target_kind_of_prediction</span><span class="p">,</span>
-    <span class="n">_with_target_kind</span><span class="p">,</span>
+    <span class="n">_stored_kind</span><span class="p">,</span>
+    <span class="n">_with_kinds</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.training_set</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ArchiveObjectiveSet</span><span class="p">,</span>
@@ -1208,6 +1212,63 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">win_rates</span>
 
 
+<span class="n">_FROM_TRAINING_SET</span> <span class="o">=</span> <span class="s2">&quot;training_set&quot;</span>
+<span class="n">_NOT_STATED</span> <span class="o">=</span> <span class="s2">&quot;unknown&quot;</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_StatedKind</span><span class="p">:</span>
+    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">needs_mark</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">named</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_stated_kind</span><span class="p">(</span>
+    <span class="n">stated</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">channel_kind</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_StatedKind</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Interpret ``predicts`` for one channel ``name``.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">stated</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stated</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_StatedKind</span><span class="p">(</span><span class="n">named</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">stated</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="o">==</span> <span class="n">_NOT_STATED</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_StatedKind</span><span class="p">(</span><span class="n">needs_mark</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">named</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_StatedKind</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="n">value</span><span class="p">,</span> <span class="n">named</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;objective&quot;</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">stated</span> <span class="o">==</span> <span class="n">_NOT_STATED</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_StatedKind</span><span class="p">(</span><span class="n">needs_mark</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">named</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_StatedKind</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="n">stated</span><span class="p">,</span> <span class="n">named</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">channel_kind</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">stated</span> <span class="o">==</span> <span class="n">_NOT_STATED</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_StatedKind</span><span class="p">(</span><span class="n">needs_mark</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">named</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_StatedKind</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="n">stated</span><span class="p">,</span> <span class="n">named</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_StatedKind</span><span class="p">(</span><span class="n">named</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+
+<span class="n">_PREDICTS</span> <span class="o">=</span> <span class="n">Declared</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="n">_FROM_TRAINING_SET</span><span class="p">:</span> <span class="s2">&quot;what the training set holds&quot;</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">_KIND_NAMES</span><span class="p">,</span>
+        <span class="n">_NOT_STATED</span><span class="p">:</span> <span class="s2">&quot;each PredictionChannel states its kind&quot;</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="n">about</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;predict&quot;</span><span class="p">,),</span>
+    <span class="n">meaning</span><span class="o">=</span><span class="s2">&quot;what its predictions hold&quot;</span><span class="p">,</span>
+    <span class="n">by_channel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_PROVIDES_UNCERTAINTY</span> <span class="o">=</span> <span class="n">Declared</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="kc">True</span><span class="p">:</span> <span class="s2">&quot;returns uncertainty estimates (std)&quot;</span><span class="p">,</span>
+        <span class="kc">False</span><span class="p">:</span> <span class="s2">&quot;returns none&quot;</span><span class="p">,</span>
+        <span class="n">_NOT_STATED</span><span class="p">:</span> <span class="s2">&quot;not known in advance&quot;</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="n">about</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;predict&quot;</span><span class="p">,),</span>
+    <span class="n">meaning</span><span class="o">=</span><span class="s2">&quot;whether it returns uncertainty estimates&quot;</span><span class="p">,</span>
+    <span class="n">by_channel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+
+
 <div class="viewcode-block" id="SurrogateManager">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SurrogateManager</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
@@ -1222,12 +1283,26 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        the component&#39;s position.</span>
 <span class="sd">    last_accuracy : SurrogateAccuracy or None</span>
 <span class="sd">        Accuracy metrics computed after the most recent fit or prediction.</span>
+<span class="sd">    predicts : str or mapping</span>
+<span class="sd">        What the predictions hold: ``&quot;objective&quot;``, ``&quot;score&quot;``, or</span>
+<span class="sd">        ``&quot;constraint&quot;``, ``&quot;training_set&quot;`` for the ``target_kind`` of the</span>
+<span class="sd">        training set, ``&quot;unknown&quot;`` when every returned channel states its</span>
+<span class="sd">        ``kind``, or a mapping from the names of the returned channels to these. A</span>
+<span class="sd">        class that defines ``predict()`` states it. ``None`` as long as ``predict()``</span>
+<span class="sd">        is the one of this class: the value follows from the parts.</span>
+<span class="sd">    provides_uncertainty : bool, str, or mapping</span>
+<span class="sd">        Whether the predictions have uncertainty estimates: ``True``, ``False``,</span>
+<span class="sd">        ``&quot;unknown&quot;``, or a mapping from channel names. Stated like ``predicts``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">reports_surrogate_accuracy</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">last_accuracy</span><span class="p">:</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">surrogate</span><span class="p">:</span> <span class="n">Any</span>
     <span class="n">training_set</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">predicts</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_PREDICTS</span><span class="p">)</span>
+    <span class="n">provides_uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
+        <span class="n">Any</span><span class="p">,</span> <span class="n">_PROVIDES_UNCERTAINTY</span>
+    <span class="p">)</span>
 
 <div class="viewcode-block" id="SurrogateManager.fit">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.SurrogateManager.html#saealib.SurrogateManager.fit">[docs]</a>
@@ -1313,15 +1388,99 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;End-of-generation hook; subclasses may forward or update state.&quot;&quot;&quot;</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_finished_call</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_recorded</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span> <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">&quot;predict&quot;</span> <span class="k">else</span> <span class="n">result</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_channel_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;objective&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return what the prediction channel ``name`` will hold.</span>
 
 <span class="sd">        ``None`` means that the manager does not tell, and ``&quot;&quot;`` that it</span>
 <span class="sd">        returns no ``&quot;objective&quot;`` channel.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">del</span> <span class="n">name</span>
-        <span class="k">return</span> <span class="kc">None</span></div>
+        <span class="n">stated</span> <span class="o">=</span> <span class="n">_PREDICTS</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">stated</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_derived_channel_kind</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">statement</span> <span class="o">=</span> <span class="n">_stated_kind</span><span class="p">(</span><span class="n">stated</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">statement</span><span class="o">.</span><span class="n">named</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">&quot;&quot;</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;objective&quot;</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">statement</span><span class="o">.</span><span class="n">named</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">statement</span><span class="o">.</span><span class="n">needs_mark</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">statement</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="n">_FROM_TRAINING_SET</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prediction_kind</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">statement</span><span class="o">.</span><span class="n">kind</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_derived_channel_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the kind of ``name`` when only the parts tell it.&quot;&quot;&quot;</span>
+        <span class="k">del</span> <span class="n">name</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_prediction_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return what a surrogate fitted on the training set predicts.&quot;&quot;&quot;</span>
+        <span class="n">training_set</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;training_set&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">_PREDICTS</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">_FROM_TRAINING_SET</span><span class="si">!r}</span><span class="s2">, &quot;</span>
+                <span class="s2">&quot;but the manager holds no training set. State &#39;unknown&#39; if it returns &quot;</span>
+                <span class="s2">&quot;the predictions of another manager&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="n">_UNKNOWN_CODE</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">_target_kind_of</span><span class="p">(</span><span class="n">training_set</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_predicted</span><span class="p">(</span><span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="n">arguments</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SurrogatePrediction</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return what ``manager`` predicts, with the kinds it declares recorded.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_recorded</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="n">manager</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="o">*</span><span class="n">arguments</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_recorded</span><span class="p">(</span><span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">prediction</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Record the kinds ``manager`` declares on ``prediction``.</span>
+
+<span class="sd">    A single declared kind describes ``&quot;objective&quot;`` and every other channel that</span>
+<span class="sd">    does not state its own.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">stated</span> <span class="o">=</span> <span class="n">_PREDICTS</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="n">SurrogateManager</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">stated</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">SurrogatePrediction</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">prediction</span>
+    <span class="n">kinds</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">channel_kind</span> <span class="o">=</span> <span class="n">_stored_kind</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
+        <span class="n">statement</span> <span class="o">=</span> <span class="n">_stated_kind</span><span class="p">(</span><span class="n">stated</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">channel_kind</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">statement</span><span class="o">.</span><span class="n">named</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> declares </span><span class="si">{</span><span class="n">_PREDICTS</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">stated</span><span class="si">!r}</span><span class="s2">, &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;but returns prediction channel </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, which the mapping does &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;not name. Add </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> with what it holds: &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span><span class="w"> </span><span class="n">_KIND_NAMES</span><span class="p">))</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;prediction_kind_mismatch&quot;</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">statement</span><span class="o">.</span><span class="n">needs_mark</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">channel_kind</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> declares </span><span class="si">{</span><span class="n">_PREDICTS</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> = &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">stated</span><span class="si">!r}</span><span class="s2">, but its channel </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> does not state what it &quot;</span>
+                    <span class="s2">&quot;holds. Return PredictionChannel(value, kind=...) with one of &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span><span class="w"> </span><span class="n">_KIND_NAMES</span><span class="p">))</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                    <span class="n">code</span><span class="o">=</span><span class="n">_MISSING_CODE</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">kind</span> <span class="o">=</span> <span class="n">statement</span><span class="o">.</span><span class="n">kind</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="n">_FROM_TRAINING_SET</span><span class="p">:</span>
+            <span class="n">kind</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">_prediction_kind</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">channel_kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">kind</span> <span class="o">==</span> <span class="n">_OBJECTIVE_TARGET</span> <span class="ow">or</span> <span class="n">channel_kind</span> <span class="o">!=</span> <span class="n">_OBJECTIVE_TARGET</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> declares </span><span class="si">{</span><span class="n">_PREDICTS</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">stated</span><span class="si">!r}</span><span class="s2">, &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;but its channel </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> holds </span><span class="si">{</span><span class="n">_KIND_NAMES</span><span class="p">[</span><span class="n">channel_kind</span><span class="p">]</span><span class="si">}</span><span class="s2">. Write &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_PREDICTS</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">_FROM_TRAINING_SET</span><span class="si">!r}</span><span class="s2"> if predict() passes on &quot;</span>
+                <span class="s2">&quot;a prediction, or return a new PredictionChannel if it converts one&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;prediction_kind_mismatch&quot;</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">kinds</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">kind</span>
+    <span class="k">return</span> <span class="n">_with_kinds</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">kinds</span><span class="p">)</span>
 
 
 <span class="n">_KW</span> <span class="o">=</span> <span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span>
@@ -1398,7 +1557,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">_SCORE_TARGET</span>
         <span class="k">return</span> <span class="n">kind</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_channel_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;objective&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_derived_channel_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">own</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">name</span> <span class="o">!=</span> <span class="s2">&quot;objective&quot;</span>
@@ -1443,7 +1602,9 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_maybe_fit</span><span class="p">(</span><span class="n">refit</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">_with_target_kind</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">xs</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prediction_kind</span><span class="p">())</span></div>
+        <span class="k">return</span> <span class="n">_with_kinds</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">xs</span><span class="p">),</span> <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prediction_kind</span><span class="p">()}</span>
+        <span class="p">)</span></div>
 
 
 
@@ -1508,7 +1669,7 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">accuracy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="n">accuracy</span>
-        <span class="k">return</span> <span class="n">_with_target_kind</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prediction_kind</span><span class="p">())</span></div>
+        <span class="k">return</span> <span class="n">_with_kinds</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prediction_kind</span><span class="p">()})</span></div>
 
 
 
@@ -1550,7 +1711,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">,</span> <span class="n">progress</span><span class="p">):</span>
         <span class="n">channels</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">PredictionChannel</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">manager</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">managers</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">child_pred</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span>
+            <span class="n">child_pred</span> <span class="o">=</span> <span class="n">_predicted</span><span class="p">(</span>
+                <span class="n">manager</span><span class="p">,</span>
                 <span class="n">xs</span><span class="p">,</span>
                 <span class="n">archive</span><span class="p">,</span>
                 <span class="n">refit</span><span class="o">=</span><span class="n">refit</span><span class="p">,</span>
@@ -1559,12 +1721,14 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">feature_encoder</span><span class="o">=</span><span class="n">encoder</span><span class="p">,</span>
                 <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="n">channel</span> <span class="o">=</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">child_pred</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">std</span><span class="o">=</span><span class="n">child_pred</span><span class="o">.</span><span class="n">std</span><span class="p">)</span>
-            <span class="n">channel</span><span class="o">.</span><span class="n">_target_kind</span> <span class="o">=</span> <span class="n">_target_kind_of_prediction</span><span class="p">(</span><span class="n">child_pred</span><span class="p">)</span>
-            <span class="n">channels</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">channel</span>
+            <span class="n">channels</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">PredictionChannel</span><span class="p">(</span>
+                <span class="n">value</span><span class="o">=</span><span class="n">child_pred</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
+                <span class="n">std</span><span class="o">=</span><span class="n">child_pred</span><span class="o">.</span><span class="n">std</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="n">_stored_kind</span><span class="p">(</span><span class="n">child_pred</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">]),</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="p">(</span><span class="n">channels</span><span class="o">=</span><span class="n">channels</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_channel_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;objective&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_derived_channel_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">own</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">own</span><span class="o">.</span><span class="n">predict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">SurrogateManager</span><span class="o">.</span><span class="n">predict</span>
@@ -1632,11 +1796,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">win_rates</span> <span class="o">=</span> <span class="n">_pairwise_win_rates</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive_x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_ref</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span>
         <span class="p">)</span>
-        <span class="n">channel</span> <span class="o">=</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">win_rates</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span>
-        <span class="n">channel</span><span class="o">.</span><span class="n">_target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
+        <span class="n">channel</span> <span class="o">=</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">win_rates</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="n">_SCORE_TARGET</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="p">(</span><span class="n">channels</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;win_rate&quot;</span><span class="p">:</span> <span class="n">channel</span><span class="p">})</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_channel_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;objective&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_derived_channel_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">own</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">own</span><span class="o">.</span><span class="n">predict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">SurrogateManager</span><span class="o">.</span><span class="n">predict</span>
@@ -1645,6 +1808,159 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="s2">&quot;win_rate&quot;</span><span class="p">:</span> <span class="n">_SCORE_TARGET</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span></div>
 
+
+
+<span class="n">_MISSING_FIELD</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_ChannelStep</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;What one level of a composite manager says about a channel.&quot;&quot;&quot;</span>
+
+    <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">manager</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">provider</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">present</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">whole</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">uncertainty</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">uncertainty_from</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">providers</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">lacks_objective</span><span class="p">:</span> <span class="n">Any</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_field</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read ``name`` from ``component`` without running a failing descriptor.&quot;&quot;&quot;</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">getattr_static</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_MISSING_FIELD</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_MISSING_FIELD</span><span class="p">,</span> <span class="n">error</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">),</span> <span class="kc">None</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_MISSING_FIELD</span><span class="p">,</span> <span class="n">error</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_predicts_declared</span><span class="p">(</span><span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return what ``manager`` declares to predict, ``None`` if not a manager.&quot;&quot;&quot;</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_PREDICTS</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_providers_of</span><span class="p">(</span><span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return who provides each channel of ``manager``, if the names are known.&quot;&quot;&quot;</span>
+    <span class="n">predicts</span> <span class="o">=</span> <span class="n">_predicts_declared</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">predicts</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="n">manager</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">predicts</span>
+            <span class="k">if</span> <span class="n">_stated_kind</span><span class="p">(</span><span class="n">predicts</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">named</span> <span class="ow">is</span> <span class="kc">True</span>
+        <span class="p">}</span>
+    <span class="k">if</span> <span class="n">predicts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">managers</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_field</span><span class="p">(</span><span class="n">manager</span><span class="p">,</span> <span class="s2">&quot;managers&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">managers</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">managers</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_uncertainty_of_provider</span><span class="p">(</span>
+    <span class="n">provider</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;objective&quot;</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``provider`` gives uncertainty and which class says so.&quot;&quot;&quot;</span>
+    <span class="n">declared</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_field</span><span class="p">(</span><span class="n">provider</span><span class="p">,</span> <span class="s2">&quot;provides_uncertainty&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">declared</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">channel</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">declared</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">provider</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+        <span class="n">declared</span> <span class="o">=</span> <span class="n">declared</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="n">declared</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_MISSING_FIELD</span> <span class="ow">and</span> <span class="n">declared</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="n">declared</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">declared</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">known</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">provider</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+    <span class="n">surrogate</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_field</span><span class="p">(</span><span class="n">provider</span><span class="p">,</span> <span class="s2">&quot;surrogate&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">surrogate</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_MISSING_FIELD</span><span class="p">:</span>
+        <span class="n">declared</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_field</span><span class="p">(</span><span class="n">surrogate</span><span class="p">,</span> <span class="s2">&quot;provides_uncertainty&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">declared</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">declared</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">type</span><span class="p">(</span>
+            <span class="n">surrogate</span>
+        <span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+    <span class="n">managers</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="n">_field</span><span class="p">(</span><span class="n">provider</span><span class="p">,</span> <span class="s2">&quot;managers&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">managers</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">&quot;objective&quot;</span> <span class="ow">in</span> <span class="n">managers</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_uncertainty_of_provider</span><span class="p">(</span><span class="n">managers</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">])</span>
+    <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">provider</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_lacking_objective_in</span><span class="p">(</span><span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a manager inside ``manager`` that has no objective channel.&quot;&quot;&quot;</span>
+    <span class="n">providers</span> <span class="o">=</span> <span class="n">_providers_of</span><span class="p">(</span><span class="n">manager</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">providers</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="s2">&quot;objective&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">providers</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">manager</span>
+    <span class="n">inner</span> <span class="o">=</span> <span class="n">providers</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">]</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">inner</span> <span class="ow">is</span> <span class="n">manager</span> <span class="k">else</span> <span class="n">_lacking_objective_in</span><span class="p">(</span><span class="n">inner</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_channel_walk</span><span class="p">(</span><span class="n">manager</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">kind_known</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Yield channel, provider, kind and uncertainty from a manager inward.&quot;&quot;&quot;</span>
+    <span class="n">current</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">manager</span><span class="p">,</span> <span class="n">channel</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">predicts</span> <span class="o">=</span> <span class="n">_predicts_declared</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+        <span class="n">providers</span> <span class="o">=</span> <span class="n">_providers_of</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+        <span class="n">kind</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">current</span><span class="o">.</span><span class="n">_channel_kind</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">kind_known</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">SurrogateManager</span><span class="p">)</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="n">chosen</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">current</span><span class="p">}</span> <span class="k">if</span> <span class="n">providers</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">providers</span>
+        <span class="k">if</span> <span class="n">providers</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">kind</span><span class="p">:</span>
+            <span class="n">chosen</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">current</span><span class="p">}</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">providers</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">PairwiseSurrogateManager</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">predicts</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;objective&quot;</span>
+        <span class="p">):</span>
+            <span class="n">chosen</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">chosen</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">_ChannelStep</span><span class="p">(</span>
+                <span class="n">name</span><span class="p">,</span>
+                <span class="n">current</span><span class="p">,</span>
+                <span class="n">current</span><span class="p">,</span>
+                <span class="kc">None</span> <span class="k">if</span> <span class="n">providers</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">False</span><span class="p">,</span>
+                <span class="kc">True</span><span class="p">,</span>
+                <span class="kc">None</span><span class="p">,</span>
+                <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                <span class="n">providers</span><span class="p">,</span>
+                <span class="kc">None</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">provider</span> <span class="o">=</span> <span class="n">chosen</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+            <span class="n">whole</span> <span class="o">=</span> <span class="n">provider</span> <span class="ow">is</span> <span class="n">current</span>
+            <span class="n">uncertainty</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">_uncertainty_of_provider</span><span class="p">(</span>
+                <span class="n">provider</span><span class="p">,</span> <span class="n">name</span> <span class="k">if</span> <span class="n">whole</span> <span class="k">else</span> <span class="s2">&quot;objective&quot;</span>
+            <span class="p">)</span>
+            <span class="k">yield</span> <span class="n">_ChannelStep</span><span class="p">(</span>
+                <span class="n">name</span><span class="p">,</span>
+                <span class="n">current</span><span class="p">,</span>
+                <span class="n">provider</span><span class="p">,</span>
+                <span class="kc">True</span><span class="p">,</span>
+                <span class="n">whole</span><span class="p">,</span>
+                <span class="n">kind</span><span class="p">,</span>
+                <span class="n">uncertainty</span><span class="p">,</span>
+                <span class="n">source</span><span class="p">,</span>
+                <span class="n">providers</span><span class="p">,</span>
+                <span class="kc">None</span> <span class="k">if</span> <span class="n">whole</span> <span class="k">else</span> <span class="n">_lacking_objective_in</span><span class="p">(</span><span class="n">provider</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">current</span><span class="p">,</span> <span class="n">CompositeSurrogateManager</span><span class="p">)</span> <span class="ow">and</span> <span class="n">predicts</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">current</span><span class="o">.</span><span class="n">managers</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">child</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">managers</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+        <span class="n">current</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">child</span><span class="p">,</span> <span class="s2">&quot;objective&quot;</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_split_prediction</span><span class="p">(</span><span class="n">prediction</span><span class="p">:</span> <span class="n">SurrogatePrediction</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">SurrogatePrediction</span><span class="p">]:</span>
@@ -1672,6 +1988,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">covariance</span><span class="o">=</span><span class="n">channel</span><span class="o">.</span><span class="n">covariance</span><span class="p">,</span>
                 <span class="n">samples</span><span class="o">=</span><span class="n">channel</span><span class="o">.</span><span class="n">samples</span><span class="p">,</span>
                 <span class="n">metadata</span><span class="o">=</span><span class="n">channel</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="n">_stored_kind</span><span class="p">(</span><span class="n">channel</span><span class="p">),</span>
             <span class="p">)</span>
             <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
         <span class="p">}</span>
@@ -1734,7 +2051,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">&quot;predictions but not others.&quot;</span>
             <span class="p">)</span>
         <span class="n">channels</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">PredictionChannel</span><span class="p">(</span>
-            <span class="n">value</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">std</span><span class="o">=</span><span class="n">std</span>
+            <span class="n">value</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+            <span class="n">std</span><span class="o">=</span><span class="n">std</span><span class="p">,</span>
+            <span class="n">kind</span><span class="o">=</span><span class="n">_stored_kind</span><span class="p">(</span><span class="n">predictions</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="n">name</span><span class="p">]),</span>
         <span class="p">)</span>
 
     <span class="n">x</span> <span class="o">=</span> <span class="kc">None</span>

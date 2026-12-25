@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev254+g0c96f0ae3 documentation</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev255+g8c36a3240 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=1fed5635"></script>
+    <script src="../../_static/documentation_options.js?v=1ab7e3e1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -604,8 +604,14 @@ An acquisition function that doesn’t use a reference value may return <code cl
 <p><strong><code class="docutils literal notranslate"><span class="pre">score(prediction,</span> <span class="pre">reference,</span> <span class="pre">rng=None)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code></strong>: On <code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>, computes a score from <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code> and the reference value.
 As with saealib’s overall convention, a higher score is better.</p>
 <p><code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code> receives no <code class="docutils literal notranslate"><span class="pre">progress</span></code>, so a subclass that needs the decision’s counters (such as <code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>’s optional <code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>, which reads <code class="docutils literal notranslate"><span class="pre">progress.decision_count</span></code>) overrides <code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">progress)</span></code> directly instead; whatever it returns still flows into <code class="docutils literal notranslate"><span class="pre">score()</span></code> as <code class="docutils literal notranslate"><span class="pre">reference</span></code>.</p>
-<p>The class attribute <code class="docutils literal notranslate"><span class="pre">requires_uncertainty:</span> <span class="pre">bool</span></code> indicates whether this acquisition function needs <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.std</span></code> (uncertainty).
-<code class="docutils literal notranslate"><span class="pre">direction_sensitive:</span> <span class="pre">bool</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) indicates whether the score follows the direction of the objectives.
+<p>A class that defines <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> or <code class="docutils literal notranslate"><span class="pre">score()</span></code> declares two class attributes. Without them it raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> when it is defined, and the message contains the lines to choose from. A subclass that leaves both methods alone inherits the values.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">reads</span></code>: a tuple of the kinds of predictions the scoring can read: <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> for objective values, <code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code> for labels or ranks where larger is better, and <code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code> for constraint values. Use <code class="docutils literal notranslate"><span class="pre">()</span></code> when the prediction is not read. The kind comes from <code class="docutils literal notranslate"><span class="pre">target_kind</span></code> of the <a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>: whether the scoring needs <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.std</span></code>.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code> and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code> takes both values from its parts; a subclass with its own <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> declares them and is checked on its own channel as well as on its parts.</p>
+<p>The optional <code class="docutils literal notranslate"><span class="pre">channel</span></code> names the prediction channel that is read, <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> by default. Set it in an acquisition function whose own <code class="docutils literal notranslate"><span class="pre">score()</span></code> or <code class="docutils literal notranslate"><span class="pre">evaluate()</span></code> reads another channel, as <code class="docutils literal notranslate"><span class="pre">WinRateAcquisition</span></code> does with <code class="docutils literal notranslate"><span class="pre">&quot;win_rate&quot;</span></code>; it is then refused when the surrogate manager is known not to provide that channel. A subclass that inherits a built-in scoring method reads the channel that method reads, whatever <code class="docutils literal notranslate"><span class="pre">channel</span></code> says. Each part of a <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code> receives its channel under the name <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> and therefore keeps the default.</p>
+<p><code class="docutils literal notranslate"><span class="pre">direction_sensitive:</span> <span class="pre">bool</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) indicates whether the score follows the direction of the objectives.
 Acquisition functions with no notion of objective direction, such as feasibility probability, set <code class="docutils literal notranslate"><span class="pre">direction_sensitive</span> <span class="pre">=</span> <span class="pre">False</span></code>; the length of a <code class="docutils literal notranslate"><span class="pre">direction</span></code> passed to them is then not checked.</p>
 </section>
 <section id="built-in-acquisitionfunctions">
@@ -614,60 +620,74 @@ Acquisition functions with no notion of objective direction, such as feasibility
 <thead>
 <tr class="row-odd"><th class="head"><p>Class</p></th>
 <th class="head"><p>Characteristics</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">reads</span></code></p></th>
 <th class="head"><p><code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code></p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code></p></td>
 <td><p>The simplest acquisition function, using only the predictive mean</p></td>
+<td><p>objective, score</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code></p></td>
 <td><p>Expected Improvement (EI) <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id8" title="Donald R. Jones, Matthias Schonlau, and William J. Welch. Efficient global optimization of expensive black-box functions. Journal of Global Optimization, 13(4):455–492, 1998. doi:10.1023/A:1008306431147.">24</a>]</span></p></td>
+<td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">BatchExpectedImprovement</span></code></p></td>
 <td><p>Joint EI with batch diversity for qEI-style selection</p></td>
+<td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code></p></td>
 <td><p>Lower Confidence Bound (LCB) <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id43" title="Niranjan Srinivas, Andreas Krause, Sham M. Kakade, and Matthias W. Seeger. Information-theoretic regret bounds for gaussian process optimization in the bandit setting. IEEE Transactions on Information Theory, 58(5):3250–3265, 2012. doi:10.1109/TIT.2011.2182033.">25</a>]</span></p></td>
+<td><p>objective, score</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MaxUncertainty</span></code></p></td>
 <td><p>The larger the predictive uncertainty, the better (exploration-leaning)</p></td>
+<td><p>all three</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code></p></td>
 <td><p>Expected Hypervolume Improvement <span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id50" title="Michael T. M. Emmerich, Kyriakos C. Giannakoglou, and Boris Naujoks. Single- and multiobjective evolutionary optimization assisted by gaussian random field metamodels. IEEE Transactions on Evolutionary Computation, 10(4):421–439, 2006. doi:10.1109/TEVC.2005.859463.">26</a>, <a class="reference internal" href="../../references.html#id51" title="Iris Hupkens, Andre H. Deutz, Kaifeng Yang, and Michael Emmerich. Faster exact algorithms for computing expected hypervolume improvement. In Evolutionary Multi-Criterion Optimization (EMO 2015), volume 9018 of LNCS, 65–79. 2015. doi:10.1007/978-3-319-15892-1_5.">27</a>, <a class="reference internal" href="../../references.html#id52" title="Samuel Daulton, Maximilian Balandat, and Eytan Bakshy. Differentiable expected hypervolume improvement for parallel multi-objective bayesian optimization. Advances in Neural Information Processing Systems, 33:9851–9864, 2020.">28</a>]</span>. For multi-objective use</p></td>
+<td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SMSEGOAcquisition</span></code></p></td>
 <td><p>An SMS-EMOA-style hypervolume indicator (SMS-EGO, proposed by Ponweiser et al., 2008). For multi-objective use</p></td>
+<td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code></p></td>
 <td><p>ParEGO via random scalarization <span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id47" title="Joshua Knowles. Parego: a hybrid algorithm with on-line landscape approximation for expensive multiobjective optimization problems. IEEE Transactions on Evolutionary Computation, 10(1):50–66, 2006. doi:10.1109/TEVC.2005.851274.">29</a>, <a class="reference internal" href="../../references.html#id48" title="Tinkle Chugh. Scalarizing functions in bayesian multiobjective optimization. In 2020 IEEE Congress on Evolutionary Computation (CEC), 1–8. 2020. doi:10.1109/CEC48606.2020.9185706.">30</a>]</span>. For multi-objective use</p></td>
+<td><p>objective</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code></p></td>
 <td><p>Feasibility probability for a single constraint <span class="bibtex-citation" id="id5">[<a class="reference internal" href="../../references.html#id45" title="Matthias Schonlau. Computer Experiments and Global Optimization. PhD thesis, University of Waterloo, 1997.">31</a>, <a class="reference internal" href="../../references.html#id44" title="Michael A. Gelbart, Jasper Snoek, and Ryan P. Adams. Bayesian optimization with unknown constraints. In Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence (UAI). 2014.">32</a>]</span></p></td>
+<td><p>all three</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code></p></td>
 <td><p>Product of feasibility probabilities across multiple constraints <span class="bibtex-citation" id="id6">[<a class="reference internal" href="../../references.html#id44" title="Michael A. Gelbart, Jasper Snoek, and Ryan P. Adams. Bayesian optimization with unknown constraints. In Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence (UAI). 2014.">32</a>]</span></p></td>
+<td><p>all three</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NoveltyAcquisition</span></code></p></td>
 <td><p>Mean distance to the nearest archive points</p></td>
+<td><p>—</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">InverseDensityAcquisition</span></code></p></td>
 <td><p>Inverse archive neighborhood density</p></td>
+<td><p>—</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MaximinDistanceAcquisition</span></code></p></td>
 <td><p>Candidate and archive diversity criterion</p></td>
+<td><p>—</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
 </tr>
 </tbody>
@@ -764,6 +784,9 @@ An acquisition function you create and call yourself has no problem: <code class
 <span class="k">class</span><span class="w"> </span><span class="nc">ThreadedMean</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Scores blocks of candidates in several threads.&quot;&quot;&quot;</span>
 
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">)</span>
+    <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
 
@@ -785,6 +808,9 @@ The following example is a simple acquisition function that gives a higher score
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ThresholdAcquisition</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Gives a higher score to candidates whose predictive mean falls further below a threshold (assumes minimization).&quot;&quot;&quot;</span>
+
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,)</span>
+    <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="o">=</span> <span class="n">threshold</span>

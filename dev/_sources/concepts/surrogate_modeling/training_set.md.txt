@@ -56,10 +56,9 @@ Labels and constraint values guide which candidates are evaluated, but they are 
 Use them with `PreSelectionStrategy` or `IndividualBasedStrategy`: labels with an acquisition such as `MeanPrediction`, and constraint values with `ProbabilityOfFeasibility` or `ProductOfFeasibility`.
 `MeanPrediction`, `CORSDistance`, and `LowerConfidenceBound` are refused for constraint values, also when `MeanPrediction` is only the default: they follow the direction of the objectives, which on a maximization problem prefers the largest violation.
 Inside a `CompositeAcquisition` each acquisition is checked against the channel it reads, so `MeanPrediction` on an objective channel and `ProbabilityOfFeasibility` on a constraint channel work together.
-A custom acquisition is not refused, nor is a subclass of `MeanPrediction`, `CORSDistance`, or `LowerConfidenceBound` that overrides `score()` or `evaluate()`; one for constraint values gives higher scores to smaller values.
-A subclass of an acquisition that compares with the archive is refused as long as it uses the built-in `score()` or the built-in reference from the archive, also through `super()`; overriding both `score()` and `compute_reference()` without calling them makes it a custom one.
-When a custom surrogate manager passes on the prediction of a built-in one, the check runs before the scoring and raises `ConfigurationError` during the run.
-A channel that a custom manager builds itself does not say what it holds: it is read as objective values and not refused, whatever its name. Score it with a custom acquisition function, as shown in [SurrogateManager](surrogate_manager.md).
+A custom acquisition states the kinds it reads with [`reads`](acquisition_functions.md) and is refused for the others; one for constraint values gives higher scores to smaller values.
+A subclass of an acquisition that compares with the archive is refused as long as it uses the built-in `score()` or the built-in reference from the archive, also through `super()` and whatever `reads` says; overriding both `score()` and `compute_reference()` without calling them makes it a custom one.
+A custom surrogate manager with its own `predict()` declares what it returns with `predicts`, and is checked the same way; see [SurrogateManager](surrogate_manager.md). With `predicts = "unknown"` the check runs before the scoring and raises `ConfigurationError` during the run.
 
 ## Correspondence with literature patterns
 

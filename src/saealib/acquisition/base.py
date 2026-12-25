@@ -19,6 +19,7 @@ import numpy as np
 from saealib._rng import _operator_rng
 from saealib.component._declared import Declared
 from saealib.component._direction import (
+    _checked_direction,
     _Directed,
     _passed_to,
     _running_calls,
@@ -171,7 +172,7 @@ def _require_comparable(
     if prediction is None:
         active = _SCORING.get()
         for reader, read_kind, _ in () if active is None else active[1]:
-            if reader is acquisition:
+            if reader is acquisition and _reads_kind(acquisition, read_kind):
                 kind = read_kind
     if kind != _OBJECTIVE_TARGET:
         _refuse_kind(
@@ -203,6 +204,11 @@ def _scoring(prediction: Any, readers: tuple[_Reader, ...]) -> Generator[None]:
         _SCORING.reset(token)
 
 
+def _reads_kind(acquisition: Any, kind: str) -> bool:
+    reads = _reads(acquisition)
+    return reads is not None and kind in reads
+
+
 def _scoring_kind(acquisition: Any, prediction: Any) -> str:
     """Return what the prediction handed to the scoring holds."""
     channel = getattr(prediction, "channels", {}).get(
@@ -213,7 +219,7 @@ def _scoring_kind(acquisition: Any, prediction: Any) -> str:
         return kind
     active = _SCORING.get()
     for reader, read_kind, _ in () if active is None else active[1]:
-        if reader is acquisition:
+        if reader is acquisition and _reads_kind(acquisition, read_kind):
             return read_kind
     return _OBJECTIVE_TARGET
 
@@ -228,12 +234,6 @@ def _scoring_direction(
     if _scoring_kind(acquisition, prediction) == _SCORE_TARGET:
         return np.ones(columns)
     return _unpassed_direction(acquisition)
-
-
-def _reads_declared_channel(function: Any) -> Any:
-    """Mark a bundled evaluate() that reads the declared channel first."""
-    setattr(function, "_reads_declared_channel", True)
-    return function
 
 
 @contextmanager
@@ -256,6 +256,20 @@ def _reading(
         return
     with _scoring(prediction, _readers_of(acquisition, prediction)):
         yield
+
+
+def _scoring_view(acquisition: Any, prediction: Any, direction: Any) -> Any:
+    """Return the view of the declared channel and check a passed direction."""
+    if prediction is None:
+        return None
+    name = _channel_read(acquisition)
+    channel = getattr(prediction, "channels", {}).get(name)
+    if channel is None:
+        return prediction
+    view = _reading_channel(prediction, name)
+    if direction is not None:
+        _checked_direction(direction, channel.value.shape[1])
+    return view
 
 
 def _objective_columns(archive: Any) -> int | None:
@@ -329,7 +343,11 @@ class AcquisitionFunction(_Directed, Component):
             return passed
         scoring = _SCORING.get()
         for reader, kind, n_output in () if scoring is None else scoring[1]:
-            if reader is self and kind == _SCORE_TARGET:
+            if (
+                reader is self
+                and kind == _SCORE_TARGET
+                and _reads_kind(self, _SCORE_TARGET)
+            ):
                 return np.ones(n_output)
         return _unpassed_direction(self)
 
@@ -350,9 +368,9 @@ class AcquisitionFunction(_Directed, Component):
         prediction = arguments["prediction"]
         if prediction is None:
             return _objective_columns(arguments["archive"])
-        name = getattr(prediction, "_main", "objective")
-        if getattr(type(self).evaluate, "_reads_declared_channel", False):
-            name = _channel_read(self)
+        name = _channel_read(self)
+        if name != getattr(prediction, "_main", "objective"):
+            return None
         channel = getattr(prediction, "channels", {}).get(name)
         return None if channel is None else channel.value.shape[1]
 
@@ -568,7 +586,6 @@ class PointwiseAcquisition(AcquisitionFunction):
         """
         return self.compute_reference(archive, rng=_operator_rng(self, rng))
 
-    @_reads_declared_channel
     def evaluate(
         self,
         candidates_x: np.ndarray,
@@ -596,7 +613,7 @@ class PointwiseAcquisition(AcquisitionFunction):
         if prediction is None:
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
         rng = _operator_rng(self, rng)
-        prediction = _reading_channel(prediction, _channel_read(self))
+        prediction = _scoring_view(self, prediction, direction)
         with _reading(self, prediction):
             reference = (
                 self.prepare(archive, rng=rng, progress=progress)

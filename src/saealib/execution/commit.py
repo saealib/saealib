@@ -602,15 +602,13 @@ class _PreparedOptimization:
             frozenset().union(*declared.values()) if declared else frozenset()
         )
         declared_before: set[str] = set()
-        outgoing: list[Any] = []
         for component in self.commit.leaving:
             position = self.tables.tree.position_of(component)
             if self.tables.position_owners.get(position) != self.position:
                 continue
             declared_before |= self.owner._declared_names.get(position, frozenset())
-            outgoing.append(component)
         leaving = declared_before - declared_now
-        columns = handover_columns(outgoing, self.owner.published.population.schema)
+        columns = handover_columns(self.owner.published.population.schema)
         if not leaving.issuperset(columns.values()):
             columns = {}
         copies = bool(self.values)

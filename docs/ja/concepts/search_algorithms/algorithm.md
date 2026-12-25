@@ -78,7 +78,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 `GA`と異なり、演算子を注入して組み立てるものではありません。`ask()`/`tell()`が速度と位置の更新を直接行い、各粒子のpbestを追跡します。群最良値（リーダー）は、ロールメソッドに渡された比較器を使って全粒子のpbestから選ぶため、任意の単目的`Comparator`を自動的に利用できます。多目的PSO（MOPSO）には、非劣解集合を管理する専用サブクラスが必要です。組み込みの`PSO`は単目的の連続問題を対象とします。
 
-評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`チャンネルには入ることがあります。多くの戦略の既定である`TrueOnlyFeedback`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback_builder=MixedFeedback()`を渡します。
+評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`チャンネルには入ることがあります。多くの戦略の既定である`TrueOnlyFeedback`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback_builder=MixedFeedback()`を渡します。`gen_ctrl > 0`の`GenerationBasedStrategy`は例外です。内側の世代が予測値を`tell()`に渡すため、フィードバックビルダーに関係なく、pbestに予測値が入ることがあります。
 
 別のアルゴリズムが`PSO`を置き換えるとき、島の間で行が移住するとき、`branch()`や`solve()`がその行から始めるときは、値のない粒子をpbestの位置と値で渡します。同じ粒子を続ける群には、そのまま渡します。
 

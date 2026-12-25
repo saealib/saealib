@@ -88,8 +88,9 @@ class Islands(Optimizer):
     Migration is checked after every single advance of an island.  The events of
     an island's generation show its population as that generation left it, also
     when rows move into it later in the same round; its ``observation`` shows
-    the rows that arrived.  The target keeps its values in the columns the
-    source does not have, and its archives do not change.  A round proposes no
+    the rows that arrived.  A column of the target that the source does
+    not have returns to its declared default, and the target's archives do not
+    change.  A round proposes no
     candidates, so ``apply_results`` is not called.
     """
 
@@ -370,12 +371,8 @@ class Islands(Optimizer):
 
     def _handed_over_population(self, index: int) -> Any:
         """Return an island's rows, those without a value as their personal best."""
-        island = self.islands[index]
-        population = _copy_population(island.observation.population)
-        hand_over_personal_bests(
-            population,
-            handover_columns(build_tree(island).values(), population.schema),
-        )
+        population = _copy_population(self.islands[index].observation.population)
+        hand_over_personal_bests(population, handover_columns(population.schema))
         return population
 
 

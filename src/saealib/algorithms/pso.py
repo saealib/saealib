@@ -204,14 +204,6 @@ class PSO(Algorithm):
         "pbest_cv": ("pbest_g", "pbest_x", "pbest_f", "pbest_source")
     }
 
-    _handover_columns: ClassVar[dict[str, str]] = {
-        "x": "pbest_x",
-        "f": "pbest_f",
-        "g": "pbest_g",
-        "cv": "pbest_cv",
-        "objective_source": "pbest_source",
-    }
-
     def __init__(
         self,
         w: float = 0.7,
@@ -241,6 +233,7 @@ class PSO(Algorithm):
 
     _requires_full_population = True
     _takes_rows_without_value = True
+    _keeps_personal_bests = True
     _representation_requirement = RepresentationSpec(kind="vector")
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:

@@ -420,7 +420,10 @@ def _allows_refill(algorithm: Any) -> bool:
 
 
 def _with_candidate_cv(feedback: Any, candidates: Any) -> Any:
-    """Fill missing feedback cv from the delivered candidates' derived cv."""
+    """Fill missing feedback cv from the delivered candidates' derived cv.
+
+    A row without a value gets an infinite ``cv``.
+    """
     if feedback.cv is not None or "cv" not in candidates.schema:
         return feedback
     ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
@@ -430,6 +433,7 @@ def _with_candidate_cv(feedback: Any, candidates: Any) -> Any:
         [lookup.get(int(value), 0.0) for value in feedback.candidate_ids],
         dtype=np.float64,
     )
+    cv[np.isnan(feedback.f).any(axis=1)] = np.inf
     return FeedbackResult(
         feedback.candidate_ids,
         feedback.f,

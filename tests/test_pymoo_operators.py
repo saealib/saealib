@@ -499,6 +499,7 @@ class TestGABatchDispatch:
         )
         ctx = _make_continuous_ctx(n_pop=10)
         offspring = algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=10)
+        offspring.update_array("f", np.sum(offspring.x**2, axis=1, keepdims=True))
 
         def fail_extract(*args, **kwargs):
             pytest.fail("dense GA.tell should not extract survivors")

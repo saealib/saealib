@@ -391,6 +391,43 @@ def _swarm_state(checked_runtime: Any) -> tuple[Any, Any]:
         return rows, state.archive.extract(np.arange(len(state.archive)))
 
 
+def test_only_rows_with_a_value_are_marked_as_evaluated(checked_runtime: Any) -> None:
+    marks: list[tuple[Any, np.ndarray]] = []
+
+    class Recording(PSO):
+        _takes_rows_without_value = True
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            marks.append((feedback.evaluated_mask, ~_without_value(offspring)))
+            super().tell(population, offspring, feedback, comparator=comparator)
+
+    with checked_runtime(_optimizer(_swarm(algorithm=Recording())), seed=1) as runtime:
+        runtime.run()
+    assert len(marks) == 4
+    for evaluated, valued in marks:
+        assert evaluated.sum() == 3
+        np.testing.assert_array_equal(evaluated, valued)
+
+
+def test_an_own_tell_gets_an_infinite_cv_for_rows_without_a_value(
+    checked_runtime: Any,
+) -> None:
+    strategy = _scored(
+        IndividualBasedStrategy,
+        0.4,
+        algorithm=_OwnTell(),
+        training_set=TopKBipartitionSet(),
+    )
+    with checked_runtime(_optimizer(strategy), seed=1) as runtime:
+        states = list(runtime.iterate())
+    for state in states[1:]:
+        rows = state.population
+        missing = _without_value(rows)
+        assert missing.sum() == N - 3
+        assert np.isposinf(rows.cv[missing]).all()
+        assert np.isfinite(rows.cv[~missing]).all()
+
+
 @pytest.mark.parametrize(
     ("takes_missing", "deliveries"),
     [(True, ([1], [4])), (False, ([0, 1, 2, 3, 4], [5, 6, 7]))],
@@ -654,6 +691,15 @@ def test_migrating_particles_carry_and_rank_by_their_personal_bests() -> None:
     np.testing.assert_array_equal(after.pbest_x[kept], target.pbest_x[kept])
 
 
+def test_the_receiving_island_ranks_its_particles_by_their_personal_bests() -> None:
+    _, target, after = _islands_run(_swarm(8), _swarm(6), generations=4)
+    replaced = _ranks(target)[-2:]
+    missing = np.flatnonzero(_without_value(target))
+    assert len(missing) == 2 and set(missing) != set(replaced)
+    changed = np.flatnonzero((target.x != after.x).any(axis=1))
+    assert set(changed) == set(replaced)
+
+
 def test_a_row_from_a_genetic_algorithm_starts_as_a_fresh_particle() -> None:
     problem = _problem()
     _, target, after = _islands_run(
@@ -674,18 +720,22 @@ def test_rows_without_value_and_personal_best_do_not_migrate() -> None:
 
 
 class _Caller(OptimizationStrategy):
-    """Branch from the rows of a swarm in the first step."""
+    """Copy a template from the rows of another run's swarm in the first step."""
 
     _required_children = ("template", "algorithm")
 
-    def __init__(self, template: Any, rows: Any) -> None:
+    def __init__(self, template: Any, rows: Any, solve: bool = False) -> None:
         self.template = template
-        self.algorithm = PSO()
+        self.algorithm = baseline_ga(_problem())
         self.rows = rows
+        self.solves = solve
         self.found: list[Any] = []
 
     def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step == 1:
+        if progress.step == 1 and self.solves:
+            state = self.solve(self.template, key=0, population=self.rows)
+            self.found.append(state.population)
+        elif progress.step == 1:
             child = self.branch(self.template, key=0, population=self.rows)
             child.step_once()
             self.found.append(child.observation.population)
@@ -699,23 +749,26 @@ class _Caller(OptimizationStrategy):
         return None
 
 
-def _branch_from(rows: Any, algorithm: Any, checked_runtime: Any) -> list[Any]:
+def _branch_from(
+    rows: Any, algorithm: Any, checked_runtime: Any, *, solve: bool = False
+) -> list[Any]:
     template = Optimizer(
         strategy=_swarm(algorithm=algorithm),
         initializer=LHSInitializer(N, N),
-        termination=max_gen(1),
+        termination=max_gen(0 if solve else 1),
     )
-    caller = _Caller(template, rows)
+    caller = _Caller(template, rows, solve)
     with checked_runtime(_optimizer(caller, steps=1), seed=2) as runtime:
         runtime.run()
         return runtime.optimizer.strategy.found
 
 
-def test_a_branch_without_a_swarm_starts_from_personal_bests(
-    checked_runtime: Any,
+@pytest.mark.parametrize("solve", [False, True], ids=["branch", "solve"])
+def test_a_copy_without_a_swarm_starts_from_personal_bests(
+    solve: bool, checked_runtime: Any
 ) -> None:
     rows, _ = _swarm_state(checked_runtime)
-    start, _ = _branch_from(rows, baseline_ga(_problem()), checked_runtime)
+    start = _branch_from(rows, baseline_ga(_problem()), checked_runtime, solve=solve)[0]
     np.testing.assert_array_equal(
         np.hstack([start.x, start.f]), _personal_best_rows(rows)
     )

@@ -101,16 +101,19 @@ def derived_cv_columns(
     return derived
 
 
-def handover_columns(components: Iterable[Any], schema: Any) -> dict[str, str]:
-    """Return which columns of ``schema`` hold a row's personal best.
+_PERSONAL_BEST_COLUMNS = {
+    "x": "pbest_x",
+    "f": "pbest_f",
+    "g": "pbest_g",
+    "cv": "pbest_cv",
+    "objective_source": "pbest_source",
+}
 
-    The mapping of the first component whose columns ``schema`` all holds counts;
-    it is empty when no component declares one.
-    """
-    for component in components:
-        mapping = getattr(component, "_handover_columns", None)
-        if mapping and all(name in schema for name in mapping.values()):
-            return dict(mapping)
+
+def handover_columns(schema: Any) -> dict[str, str]:
+    """Return which columns of ``schema`` hold a row's personal best, if any do."""
+    if all(name in schema for name in _PERSONAL_BEST_COLUMNS.values()):
+        return dict(_PERSONAL_BEST_COLUMNS)
     return {}
 
 

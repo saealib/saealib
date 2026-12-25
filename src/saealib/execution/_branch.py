@@ -112,7 +112,7 @@ def _resolved_problem(template: Any, owner: Any, problem: Any) -> Any:
 
 
 def _start_rows(
-    population: Any, problem: Any, position: Position, tree: Any, part: Any
+    population: Any, problem: Any, position: Position, part: Any
 ) -> Population:
     """Return a copy of the rows a copied optimization starts from.
 
@@ -125,11 +125,15 @@ def _start_rows(
             f"observation, not {type(population).__name__}"
         )
     rows = population.extract(np.arange(len(population), dtype=np.intp))
-    components = [part.tree[place] for place in part.positions]
-    kept = handover_columns(components, rows.schema)
-    pending = _rows_to_hand_over(rows, kept)
-    if not kept:
-        hand_over_personal_bests(rows, handover_columns(tree.values(), rows.schema))
+    columns = handover_columns(rows.schema)
+    if any(
+        getattr(part.tree[place], "_keeps_personal_bests", False)
+        for place in part.positions
+    ):
+        pending = _rows_to_hand_over(rows, columns)
+    else:
+        hand_over_personal_bests(rows, columns)
+        pending = np.empty(0, dtype=np.intp)
     checked = np.setdiff1d(np.arange(len(rows)), pending)
     for name in ("f", "g", "cv"):
         if name not in rows.schema or np.isnan(rows.get_array(name)[checked]).any():
@@ -266,7 +270,7 @@ def _create_branch(
                 "from the rows of its caller",
                 "optimization_takes_no_rows",
             )
-        rows = _start_rows(population, resolved, template_position, tables.tree, part)
+        rows = _start_rows(population, resolved, template_position, part)
     outer_problems = _driver.position_problems(tables.tree, tables.optimization.problem)
     enclosing = (
         *_driver._enclosing_problems(tables.tree, template_position, outer_problems),

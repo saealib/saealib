@@ -37,13 +37,15 @@ Passing `prob` by position raises `TypeError` naming both keywords.
 | `MutationIntegerUniform` | `*, prob=1.0, prob_var=None` | Replaces with a uniform random integer in `[lb[i], ub[i]]` (inclusive). For integer variables |
 | `MutationCategorical` | `*, prob=1.0, prob_var=None` | Replaces the category index with a uniform random integer from `{0, ..., n_categories-1}`. For categorical variables |
 
+`prob` is a scalar probability in `[0, 1]`; any real scalar, including `Fraction`, is accepted. `prob_var` accepts `None`, a scalar, a 0-d array, or a per-variable 1-D array with every element in `[0, 1]`; invalid values raise `ValidationError`. User `Mutation` subclasses keep their own `prob` semantics.
+
 For problems with only continuous variables, pick one of these and pass it to `GA(mutation=..., ...)`.
 The basic decision is: choose `MutationUniform` if you want the search's coarseness matched to the variable's own value range, or `MutationGaussian` or `MutationPolynomial` if you want to perturb only the neighborhood of the existing value.
 `MutationGaussian` specifies the perturbation magnitude directly via `sigma`, whereas `MutationPolynomial` specifies the concentration of the perturbation via `eta` (the distribution index), with the perturbation width relative to the value range determined automatically.
 `MutationIntegerUniform` and `MutationCategorical` merely share a common private implementation for how the random number is generated (replacement with a uniform random integer within the value range), but are treated as separate classes in the public API.
 
 For problems where design variables mix integer and categorical variables, `GA` uses a different `Mutation` instance per variable type.
-If the `GA` constructor's `integer_mutation`/`categorical_mutation` arguments are omitted, `MutationIntegerUniform`/`MutationCategorical` are supplied automatically (with `prob_var` copied from the continuous-variable `mutation` when the `GA` is constructed). Changing the continuous-variable `mutation` probability later, directly or through `SetParameter`, does not update these default operators. Pass per-type operators explicitly to control their probabilities.
+If the `GA` constructor's `integer_mutation`/`categorical_mutation` arguments are omitted, `MutationIntegerUniform`/`MutationCategorical` are supplied automatically (with `prob_var` copied from the continuous-variable `mutation` when it is accepted; otherwise the defaults use `None`, and `check_problem` warns when a mixed problem needs the rate). Changing the continuous-variable `mutation` probability later, directly or through `SetParameter`, does not update these default operators. Pass per-type operators explicitly to control their probabilities.
 `GA.ask()` splits individuals into columns by variable type, applies each `Mutation` only to its corresponding columns, and then reassembles the results.
 The default batch mode calls each type's `mutate_batch()` on its columns; sequential mode calls each type's `mutate()` and preserves the earlier per-individual routing and random-number sequence.
 The correspondence between variable types and `Mutation` is determined by [Problem](../problem_and_ranking/problem.md)'s `variables` argument.

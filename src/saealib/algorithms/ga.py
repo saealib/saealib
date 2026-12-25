@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import math
+import warnings
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 import numpy as np
 
+from saealib._argument_checks import _probability, _variable_probability
 from saealib._rng import _operator_rng
 from saealib.algorithms.base import (
     Algorithm,
@@ -20,7 +22,7 @@ from saealib.crossover.crossover import (
     CrossoverIntegerSBX,
 )
 from saealib.diagnostics import Diagnostic
-from saealib.exceptions import ConfigurationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.mutation.mutation import (
     Mutation,
     MutationCategorical,
@@ -73,6 +75,24 @@ def _resolve_variation_execution(
             "mapping 'crossover' and/or 'mutation' to one of those modes"
         )
     return variation_execution.get(kind, "batch")
+
+
+def _accepted_probability(value: Any) -> tuple[bool, float]:
+    """Return whether the bundled crossovers accept ``value`` and its default."""
+    try:
+        return True, _probability("prob", value)
+    except ValidationError:
+        return False, 1.0
+
+
+def _accepted_prob_var(value: Any) -> tuple[bool, float | np.ndarray | None]:
+    """Return whether the typed mutations accept ``value`` and its default."""
+    if value is None:
+        return True, None
+    try:
+        return True, _variable_probability("prob_var", value)
+    except ValidationError:
+        return False, None
 
 
 def _route_crossover(
@@ -459,6 +479,13 @@ def _select_survivors(
         rng=rng,
         comparator=comparator,
     )
+    asked = min(popsize, len(pool))
+    returned = len(survivor_idx)
+    if returned != asked:
+        raise ValidationError(
+            f"{type(survivor_selection).__name__} returned {returned} survivor(s) "
+            f"for {asked} asked"
+        )
 
     if not population._replace_from_population(pool, survivor_idx, preserve_ids=True):
         population.clear()
@@ -587,9 +614,11 @@ class GA(Algorithm):
 
         Notes
         -----
-        The default integer and categorical mutations copy only
-        ``mutation.prob_var``. Later assignments and ``SetParameter`` calls
-        leave the copied attributes unchanged.
+        The bundled default integer and categorical operators receive
+        ``crossover.prob`` and ``mutation.prob_var`` only when those values
+        pass their own checks; otherwise they use ``prob=1.0`` and
+        ``prob_var=None``. Later assignments and ``SetParameter`` calls leave
+        the copied attributes unchanged.
 
         For each parent pair, ``GA`` uses the current ``crossover.prob`` to
         decide whether to cross over all variable types together. The
@@ -606,27 +635,29 @@ class GA(Algorithm):
         self.variation_execution = variation_execution
         _resolve_variation_execution(self.variation_execution, "crossover")
 
-        _cr = getattr(crossover, "prob", 1.0)
-        _pv = getattr(mutation, "prob_var", None)
+        prob_ok, prob = _accepted_probability(getattr(crossover, "prob", 1.0))
+        prob_var_ok, prob_var = _accepted_prob_var(getattr(mutation, "prob_var", None))
+        typed_prob = prob if prob_ok else 1.0
+        typed_prob_var = prob_var if prob_var_ok else None
         self.integer_crossover: Crossover = (
             integer_crossover
             if integer_crossover is not None
-            else CrossoverIntegerSBX(_cr, eta=20.0)
+            else CrossoverIntegerSBX(typed_prob, eta=20.0)
         )
         self.integer_mutation: Mutation = (
             integer_mutation
             if integer_mutation is not None
-            else MutationIntegerUniform(prob_var=_pv)
+            else MutationIntegerUniform(prob_var=typed_prob_var)
         )
         self.categorical_crossover: Crossover = (
             categorical_crossover
             if categorical_crossover is not None
-            else CrossoverCategorical(_cr)
+            else CrossoverCategorical(typed_prob)
         )
         self.categorical_mutation: Mutation = (
             categorical_mutation
             if categorical_mutation is not None
-            else MutationCategorical(prob_var=_pv)
+            else MutationCategorical(prob_var=typed_prob_var)
         )
 
         _require_typed_crossover(
@@ -655,6 +686,38 @@ class GA(Algorithm):
                     raise ConfigurationError(
                         f"{name} has post hooks but no matching variables"
                     )
+        affected: list[tuple[str, type[Mutation]]] = []
+        for mask, typed, option, bundled in (
+            (
+                problem.integer_mask,
+                self.integer_mutation,
+                "integer_mutation",
+                MutationIntegerUniform,
+            ),
+            (
+                problem.categorical_mask,
+                self.categorical_mutation,
+                "categorical_mutation",
+                MutationCategorical,
+            ),
+        ):
+            if mask.any() and type(typed) is bundled and typed.prob_var is None:
+                affected.append((option, bundled))
+        if affected:
+            accepted, _ = _accepted_prob_var(self.mutation.prob_var)
+            if not accepted:
+                value = self.mutation.prob_var
+                targets = ", ".join(
+                    f"{option} ({cls.__name__})" for option, cls in affected
+                )
+                warnings.warn(
+                    f"{type(self.mutation).__name__}.prob_var={value!r} could not be "
+                    f"passed to the default {targets}, which use prob_var=None; set "
+                    "integer_mutation= or categorical_mutation= on GA to set the "
+                    "per-variable mutation rate",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
         return ()
 
     def ask(

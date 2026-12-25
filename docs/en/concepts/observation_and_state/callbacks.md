@@ -117,7 +117,7 @@ print(len(history) > 0)
 
 ## Tracking hypervolume
 
-`logging_generation_hv(reference_point)` returns a handler that logs the first front's hypervolume relative to the specified reference point, every generation.
+`logging_generation_hv(reference_point)` returns a handler that logs the first front's hypervolume relative to the specified reference point, every generation. When INFO logging is disabled the handler does nothing; otherwise the reference point must have shape `(n_obj,)` (a scalar or 0-d array is accepted for one objective), and another shape raises `ValidationError` naming both shapes.
 
 ```python
 import numpy as np

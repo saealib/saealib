@@ -433,6 +433,71 @@ class TestKNNObjectiveSet:
         )
 
 
+@pytest.mark.parametrize(
+    ("factory", "name", "bad", "minimum"),
+    [
+        pytest.param(
+            lambda value: KNNObjectiveSet(value),
+            "n_neighbors",
+            bad,
+            ">= 0",
+            id=f"knn-{bad!r}",
+        )
+        for bad in (-1, 1.5, True, "4", np.nan, np.inf)
+    ]
+    + [
+        pytest.param(
+            lambda value: KNNConstraintObjectiveSet(value),
+            "n_neighbors",
+            bad,
+            ">= 0",
+            id=f"knn-c-{bad!r}",
+        )
+        for bad in (-1, 1.5, True, "4", np.nan, np.inf)
+    ]
+    + [
+        pytest.param(
+            lambda value: LevelBasedSet(n_levels=value),
+            "n_levels",
+            bad,
+            ">= 1",
+            id=f"levels-{bad!r}",
+        )
+        for bad in (-1, 0, 1.5, True, "4", np.nan, np.inf)
+    ]
+    + [
+        pytest.param(
+            lambda value: PairwiseComparisonSet(n_pairs=value),
+            "n_pairs",
+            bad,
+            ">= 1",
+            id=f"pairs-{bad!r}",
+        )
+        for bad in (-1, 0, 1.5, True, "4", np.nan, np.inf)
+    ],
+)
+def test_training_set_sizes_refuse_invalid_values(factory, name, bad, minimum) -> None:
+    with pytest.raises(ValidationError) as raised:
+        factory(bad)
+    message = str(raised.value)
+    assert name in message and repr(bad) in message and minimum in message
+
+
+@pytest.mark.parametrize("factory", [KNNObjectiveSet, KNNConstraintObjectiveSet])
+def test_knn_zero_neighbors_is_allowed(factory) -> None:
+    assert factory(0).n_neighbors == 0
+
+
+@pytest.mark.parametrize("bad", [-0.1, 1.1, np.nan, np.inf, True, "0.5"])
+def test_top_k_ratio_refuses_invalid_probabilities(bad) -> None:
+    with pytest.raises(ValidationError) as raised:
+        TopKBipartitionSet(top_ratio=bad)
+    message = str(raised.value)
+    assert "top_ratio" in message and repr(bad) in message and "[0, 1]" in message
+    assert TopKBipartitionSet(top_ratio=0.0).top_ratio == 0.0
+    assert TopKBipartitionSet(top_ratio=1.0).top_ratio == 1.0
+
+
 # ===========================================================================
 # ConstraintObjectiveSet
 # ===========================================================================

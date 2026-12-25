@@ -49,7 +49,7 @@ Because it reuses and refits the same `surrogate` instance across candidates, it
 `CompositeSurrogateManager(managers)` calls each named manager's `predict()` and returns a multi-channel `SurrogatePrediction`.
 Use `CompositeAcquisition` to evaluate one acquisition per channel and combine the resulting score arrays with `product_combine` or `rank_weighted_combine(weights=None)`.
 
-`PairwiseSurrogateManager(surrogate, training_set=None, n_ref=10)` uses `PairwiseComparisonSet()` when `training_set` is omitted.
+`PairwiseSurrogateManager(surrogate, training_set=None, n_ref=10)` uses `PairwiseComparisonSet()` when `training_set` is omitted. `n_ref` is a positive integer.
 
 See [TrainingSet](training_set.md) and [Surrogate accuracy evaluation and dynamic switching](surrogate_switching.md), respectively, for details on each manager's `training_set`/`accuracy_evaluator` arguments.
 Before fitting, a manager leaves rows with infinite objective or constraint targets out of data whose training set declares `target_kind` `"objective"` or `"constraint"`, and warns once per run with the count and the advice to raise an exception or return NaN with `on_failure="skip"` for a failed evaluation.

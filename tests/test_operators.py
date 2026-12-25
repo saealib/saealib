@@ -21,7 +21,13 @@ from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 from _support.operator_fixtures import two_parent_rows
 
-from saealib import GA, SequentialSelection, TruncationSelection, minimize
+from saealib import (
+    GA,
+    OrderCrossover,
+    SequentialSelection,
+    TruncationSelection,
+    minimize,
+)
 from saealib.comparators import NSGA2Comparator
 from saealib.crossover.crossover import (
     Crossover,
@@ -2352,3 +2358,298 @@ class TestGABatchedCrossoverSmoke:
         assert np.isfinite(result.f).all()
         assert result.x is not None
         assert np.all(result.x >= lb) and np.all(result.x <= ub)
+
+
+@pytest.mark.parametrize("bad", [-0.1, 1.1, float("nan"), float("inf"), True, "0.5"])
+def test_bundled_operator_probabilities_are_refused_outside_the_unit_interval(
+    bad,
+) -> None:
+    from saealib import OrderCrossover
+    from saealib.exceptions import ValidationError
+    from saealib.mutation.mutation import (
+        MutationUniform,
+    )
+
+    constructors = [
+        (lambda: CrossoverBLXAlpha(prob=bad, alpha=0.4), "prob"),
+        (lambda: CrossoverSBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
+        (lambda: CrossoverUniform(prob=0.5, swap_rate=bad), "swap_rate"),
+        (lambda: CrossoverIntegerSBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
+        (lambda: CrossoverCategorical(prob=bad), "prob"),
+        (lambda: OrderCrossover(prob=bad), "prob"),
+        (lambda: MutationUniform(prob=bad), "prob"),
+        (lambda: MutationUniform(prob_var=bad), "prob_var"),
+        (lambda: MutationPolynomial(prob=bad, eta=2.0), "prob"),
+        (lambda: MutationPolynomial(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
+        (lambda: MutationGaussian(prob=bad, sigma=1.0), "prob"),
+        (lambda: MutationIntegerUniform(prob_var=bad), "prob_var"),
+        (lambda: MutationCategorical(prob=bad), "prob"),
+    ]
+    for build, name in constructors:
+        with pytest.raises(ValidationError) as raised:
+            build()
+        message = str(raised.value)
+        assert name in message
+        assert repr(bad) in message
+        assert "[0, 1]" in message
+
+
+def test_crossover_probability_runtime_update_is_checked() -> None:
+    from _support.driven_runtimes import strategy_runtime_context
+    from _support.problems import sphere_problem_bounded_by_five
+    from _support.scripted_evaluators import ScriptedEvaluator
+
+    from saealib import (
+        GA,
+        DirectStrategy,
+        MutationUniform,
+        SetParameter,
+        TruncationSelection,
+    )
+
+    problem = sphere_problem_bounded_by_five()
+    algorithm = GA(
+        CrossoverSBX(prob=0.9, eta=2.0, prob_var=0.5),
+        MutationUniform(prob_var=0.5),
+        SequentialSelection(),
+        TruncationSelection(),
+    )
+    strategy = DirectStrategy(algorithm=algorithm)
+    with strategy_runtime_context(
+        problem, strategy, ScriptedEvaluator(), seed=1
+    ) as run:
+        assert run.step() is not None
+        crossover = algorithm.crossover
+        for name, bad in (("prob", 1.5), ("prob_var", -0.1)):
+            before = getattr(crossover, name)
+            with pytest.raises(Exception) as raised:
+                run.request(SetParameter(run.tree.position_of(crossover), name, bad))
+                run.step()
+            assert name in str(raised.value)
+            assert getattr(crossover, name) == before
+
+
+def test_mutation_probability_runtime_update_is_checked() -> None:
+    from _support.driven_runtimes import strategy_runtime_context
+    from _support.problems import sphere_problem_bounded_by_five
+    from _support.scripted_evaluators import ScriptedEvaluator
+    from _support.strategy_builders import baseline_ga
+
+    from saealib import DirectStrategy, SetParameter
+
+    problem = sphere_problem_bounded_by_five()
+    algorithm = baseline_ga(problem)
+    strategy = DirectStrategy(algorithm=algorithm)
+    with strategy_runtime_context(
+        problem, strategy, ScriptedEvaluator(), seed=1
+    ) as run:
+        assert run.step() is not None
+        mutation = algorithm.mutation
+        for name, bad in (("prob", 1.5), ("prob_var", -0.1)):
+            before = getattr(mutation, name)
+            with pytest.raises(Exception) as raised:
+                run.request(SetParameter(run.tree.position_of(mutation), name, bad))
+                run.step()
+            assert name in str(raised.value)
+            assert getattr(mutation, name) == before
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1.5, True, float("nan"), None])
+def test_count_argument_constructors_refuse_invalid_values(bad) -> None:
+    from saealib.acquisition import BatchExpectedImprovement, NoveltyAcquisition
+    from saealib.exceptions import ValidationError
+
+    builders = [
+        (lambda: TournamentSelection(bad), "tournament_size"),
+        (lambda: NoveltyAcquisition(k=bad), "k"),
+        (lambda: BatchExpectedImprovement(n_draws=bad), "n_draws"),
+    ]
+    for build, name in builders:
+        with pytest.raises(ValidationError) as raised:
+            build()
+        message = str(raised.value)
+        assert name in message and repr(bad) in message and ">= 1" in message
+
+
+@pytest.mark.parametrize("bad", [-1, 1.5, True, float("nan"), None])
+def test_sequence_mutation_refuses_invalid_min_length(bad) -> None:
+    from saealib.exceptions import ValidationError
+    from saealib.mutation import SequenceMutation
+
+    with pytest.raises(ValidationError) as raised:
+        SequenceMutation(alphabet=("a", "b"), min_length=bad, max_length=None)
+    assert "min_length" in str(raised.value)
+
+
+@pytest.mark.parametrize("bad", [-1, 1.5, True, float("nan")])
+def test_sequence_mutation_refuses_invalid_max_length(bad) -> None:
+    from saealib.exceptions import ValidationError
+    from saealib.mutation import SequenceMutation
+
+    with pytest.raises(ValidationError) as raised:
+        SequenceMutation(alphabet=("a", "b"), min_length=0, max_length=bad)
+    assert "max_length" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [0.3, np.array(0.3), np.array([0.1, 0.5, 1.0])],
+    ids=["scalar", "zero-d", "per-variable"],
+)
+def test_bundled_variable_probabilities_accept_scalars_and_arrays(value) -> None:
+    from saealib.mutation import MutationPolynomial
+    from saealib.mutation.mutation import (
+        MutationGaussian,
+        MutationIntegerUniform,
+        MutationUniform,
+    )
+
+    operators = [
+        (CrossoverSBX(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
+        (CrossoverUniform(prob=0.5, swap_rate=value), "swap_rate"),
+        (CrossoverIntegerSBX(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
+        (MutationUniform(prob_var=value), "prob_var"),
+        (MutationPolynomial(prob=0.5, eta=2.0, prob_var=value), "prob_var"),
+        (MutationGaussian(prob=0.5, sigma=1.0, prob_var=value), "prob_var"),
+        (MutationIntegerUniform(prob_var=value), "prob_var"),
+        (MutationCategorical(prob_var=value), "prob_var"),
+    ]
+    for operator, name in operators:
+        np.testing.assert_allclose(getattr(operator, name), value)
+
+
+def test_crossover_uniform_uses_per_variable_swap_rates() -> None:
+    op = CrossoverUniform(prob=1.0, swap_rate=np.array([0.0, 1.0, 0.0]))
+    parents = np.array([[[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]])
+    children = op.crossover_batch(parents, rng=np.random.default_rng(0))
+    np.testing.assert_array_equal(children[0, 0], [0.0, 1.0, 0.0])
+    np.testing.assert_array_equal(children[0, 1], [1.0, 0.0, 1.0])
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [-0.1, 0.5],
+        [0.5, 1.1],
+        [np.nan, 0.5],
+        [np.inf, 0.5],
+        [True, 0.5],
+        [],
+        np.ones((2, 2)),
+    ],
+)
+def test_bundled_variable_probabilities_refuse_invalid_arrays(bad) -> None:
+    from saealib.exceptions import ValidationError
+    from saealib.mutation.mutation import MutationUniform
+
+    for build, name in (
+        (lambda: CrossoverSBX(prob=0.5, eta=2.0, prob_var=bad), "prob_var"),
+        (lambda: CrossoverUniform(prob=0.5, swap_rate=bad), "swap_rate"),
+        (lambda: MutationUniform(prob_var=bad), "prob_var"),
+    ):
+        with pytest.raises(ValidationError) as raised:
+            build()
+        message = str(raised.value)
+        assert name in message and "[0, 1]" in message
+
+
+def test_user_crossover_subclass_keeps_its_probability_freedom() -> None:
+    from saealib.crossover.crossover import Crossover
+
+    class CustomCrossover(Crossover):
+        def __init__(self) -> None:
+            super().__init__()
+            self.prob = 2.0
+
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            return parents_batch
+
+    operator = CustomCrossover()
+    operator.set_params(prob=-1.0)
+    assert operator.prob == -1.0
+
+
+def test_integral_float_count_arguments_store_ints() -> None:
+    from saealib.acquisition import BatchExpectedImprovement, NoveltyAcquisition
+
+    assert TournamentSelection(3.0).tournament_size == 3
+    assert type(TournamentSelection(3.0).tournament_size) is int
+    assert NoveltyAcquisition(k=2.0).k == 2
+    assert type(NoveltyAcquisition(k=2.0).k) is int
+    assert BatchExpectedImprovement(n_draws=8.0).n_draws == 8
+    assert type(BatchExpectedImprovement(n_draws=8.0).n_draws) is int
+
+
+@pytest.mark.parametrize("value", [0, 0.25, 1], ids=["zero", "quarter", "one"])
+def test_bundled_probabilities_accept_fraction_scalars(value: int | float) -> None:
+    from fractions import Fraction
+
+    fraction = Fraction(value).limit_denominator(4)
+    operators = [
+        (CrossoverSBX(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
+        (CrossoverUniform(prob=0.5, swap_rate=fraction), "swap_rate"),
+        (CrossoverIntegerSBX(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
+        (MutationUniform(prob_var=fraction), "prob_var"),
+        (MutationPolynomial(prob=0.5, eta=2.0, prob_var=fraction), "prob_var"),
+        (MutationGaussian(prob=0.5, sigma=1.0, prob_var=fraction), "prob_var"),
+        (MutationIntegerUniform(prob_var=fraction), "prob_var"),
+        (MutationCategorical(prob_var=fraction), "prob_var"),
+    ]
+    for operator, name in operators:
+        assert float(getattr(operator, name)) == pytest.approx(float(fraction))
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda prob: CrossoverBLXAlpha(prob=prob, alpha=0.4),
+        lambda prob: CrossoverSBX(prob=prob, eta=15.0),
+        lambda prob: CrossoverUniform(prob=prob),
+        lambda prob: CrossoverOnePoint(prob=prob),
+        lambda prob: CrossoverTwoPoint(prob=prob),
+        lambda prob: CrossoverIntegerSBX(prob=prob, eta=2.0),
+        lambda prob: CrossoverCategorical(prob=prob),
+        lambda prob: OrderCrossover(prob=prob),
+    ],
+    ids=[
+        "blx",
+        "sbx",
+        "uniform",
+        "one-point",
+        "two-point",
+        "integer-sbx",
+        "categorical",
+        "order",
+    ],
+)
+def test_bundled_crossovers_check_prob_in_constructor_and_set_params(build) -> None:
+    from saealib.exceptions import ValidationError
+
+    for bad in (1.5, float("nan"), -0.1, True):
+        with pytest.raises(ValidationError, match="prob"):
+            build(bad)
+        operator = build(0.5)
+        with pytest.raises(ValidationError, match="prob"):
+            operator.set_params(prob=bad)
+        assert operator.prob == 0.5
+        operator.set_params(prob=np.float64(0.75))
+        assert operator.prob == pytest.approx(0.75)
+        assert type(operator.prob) is float
+
+
+def test_bundled_crossover_subclass_checks_prob_in_constructor_and_set_params() -> None:
+    from saealib.exceptions import ValidationError
+
+    class Derived(CrossoverSBX):
+        pass
+
+    for bad in (1.5, float("nan"), True):
+        with pytest.raises(ValidationError, match="prob"):
+            Derived(bad, 15.0)
+        operator = Derived(0.5, 15.0)
+        with pytest.raises(ValidationError, match="prob"):
+            operator.set_params(prob=bad)
+        assert operator.prob == 0.5
+    operator = Derived(0.5, 15.0)
+    operator.set_params(prob=0.75)
+    assert operator.prob == pytest.approx(0.75)

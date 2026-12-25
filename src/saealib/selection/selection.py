@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from saealib._argument_checks import _positive_int
 from saealib._rng import _operator_rng
 from saealib.component.base import Component
 from saealib.component.roles import (
@@ -100,7 +101,7 @@ class TournamentSelection(ParentSelection):
 
     def __init__(self, tournament_size: int):
         super().__init__()
-        self.tournament_size = tournament_size
+        self.tournament_size = _positive_int("tournament_size", tournament_size)
 
     def select(
         self,

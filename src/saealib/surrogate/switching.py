@@ -19,6 +19,11 @@ import math
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Generic, TypeVar
 
+from saealib._argument_checks import (
+    _non_negative_int,
+    _positive_probability,
+    _probability,
+)
 from saealib._deprecation import _stacklevel_outside_package, warn_deprecated
 from saealib.exceptions import ValidationError
 
@@ -275,23 +280,25 @@ class GenCtrlSwitcher(AccuracyBasedSurrogateSwitcher[int]):
         metric: str = "spearman",
         initial_error: float = 0.5,
     ) -> None:
-        if not (0 < update_rate <= 1.0):
-            raise ValidationError("update_rate must be in (0, 1]")
-        if gm_min < 0:
-            raise ValidationError("gm_min must be >= 0")
-        if gm_max < gm_min:
-            raise ValidationError("gm_max must be >= gm_min")
+        checked_max = _non_negative_int("gm_max", gm_max)
+        checked_min = _non_negative_int("gm_min", gm_min)
+        if checked_max < checked_min:
+            raise ValidationError(
+                f"gm_max must be >= gm_min, got {gm_max!r} and {gm_min!r}"
+            )
+        checked_rate = _positive_probability("update_rate", update_rate)
+        checked_error = _probability("initial_error", initial_error)
         warn_deprecated(
             "GenCtrlSwitcher",
             since="0.2.0",
             replacement="SmoothedController(position='strategy', name='gen_ctrl')",
             stacklevel=_stacklevel_outside_package(),
         )
-        self.gm_max = gm_max
-        self.gm_min = gm_min
-        self.update_rate = update_rate
+        self.gm_max = checked_max
+        self.gm_min = checked_min
+        self.update_rate = checked_rate
         self.metric = metric
-        self.smoothed_error: float = float(initial_error)
+        self.smoothed_error: float = checked_error
 
     def switch(self, accuracy: SurrogateAccuracy | None) -> int:
         """Update smoothed error and return new gen_ctrl."""

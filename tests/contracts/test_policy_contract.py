@@ -150,6 +150,37 @@ def test_plan_and_score_validation_covers_invalid_policy_inputs():
     assert len(ratio.requests[0].candidate_ids) == 1
 
 
+def test_planner_counts_accept_integral_floats_and_store_ints():
+    state = _state()
+    scores = AcquisitionResult(np.array([1.0, 3.0], dtype=np.float64))
+    top = TopKEvaluation(3.0)
+    assert top.k == 3 and type(top.k) is int
+    assert top.plan(state.offspring, scores, k=2.0, limit=1.0).requests[
+        0
+    ].candidate_ids.tolist() == [state.offspring.id[1]]
+    repeated = RepeatedEvaluation(2.0)
+    assert repeated.replicates == 2 and type(repeated.replicates) is int
+    fidelity = FidelityEvaluation(3.0)
+    assert fidelity.fidelity == 3 and type(fidelity.fidelity) is int
+    promotion = FidelityPromotion(0.0, 2.0, promotion_count=1.0)
+    assert type(promotion.fidelity) is int and type(promotion.next_fidelity) is int
+    assert type(promotion.promotion_count) is int
+    assert (
+        EvaluateAll()
+        .plan(state.offspring, None, limit=2.0)
+        .requests[0]
+        .candidate_ids.tolist()
+        == state.offspring.id[:2].tolist()
+    )
+    ratio = RatioEvaluation(0.5).plan(state.offspring, scores, ratio=0.5, limit=1.0)
+    assert ratio.requests[0].candidate_ids.tolist() == [state.offspring.id[1]]
+    more_scores = np.array([1.0, 3.0, 2.0, 0.0], dtype=np.float64)
+    np.testing.assert_array_equal(
+        select_top_k(more_scores, 2.0),  # ty: ignore[invalid-argument-type]
+        [1, 2],
+    )
+
+
 def test_repeated_and_fidelity_planners_validate_and_annotate_requests():
     state = _state()
     with pytest.raises(ValidationError, match="positive integer"):

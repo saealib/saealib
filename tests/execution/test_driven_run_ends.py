@@ -165,6 +165,101 @@ def test_an_unstarted_empty_proposal_with_stored_rows_finishes(
     assert len(state.archive) == 2
 
 
+def test_an_unstarted_empty_proposal_with_archived_rows_only_is_refused(
+    checked_runtime,
+) -> None:
+    class ArchiveOnly(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del progress, limit
+            for i, x in enumerate(([0.0, 0.0], [1.0, 1.0])):
+                archive.add(
+                    x=np.asarray(x, dtype=float),
+                    f=[float(np.sum(np.asarray(x) ** 2))],
+                    cv=0.0,
+                    id=1000 + i,
+                )
+            return population.empty_like(capacity=0)
+
+    problem = sphere_problem_bounded_by_five()
+    node = ScriptedStrategy(
+        n=0, plan_factory=lambda strategy, offspring: EvaluationPlan()
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=node,
+        initializer=ArchiveOnly(),
+        termination=max_gen(2),
+    )
+    with (
+        pytest.raises(
+            ConfigurationError,
+            match=r"ScriptedStrategy.*population is empty.*no candidates were "
+            r"proposed",
+        ),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+
+
+def test_a_nonempty_archive_and_a_strategy_that_proposes_still_runs(
+    checked_runtime,
+) -> None:
+    class StoredArchive(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del progress, limit
+            for i, x in enumerate(([0.0, 0.0], [1.0, 1.0])):
+                archive.add(
+                    x=np.asarray(x, dtype=float),
+                    f=[float(np.sum(np.asarray(x) ** 2))],
+                    cv=0.0,
+                    id=1000 + i,
+                )
+            return population.empty_like(capacity=0)
+
+    problem = sphere_problem_bounded_by_five()
+    node = ScriptedStrategy(n=2)
+    optimizer = Optimizer(
+        problem,
+        strategy=node,
+        initializer=StoredArchive(),
+        termination=max_fe(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 2
+    assert len(state.archive) >= 2
+
+
+def test_an_unstarted_empty_proposal_with_population_only_is_refused(
+    checked_runtime,
+) -> None:
+    class PopulationOnly(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del archive, progress, limit
+            for _ in range(2):
+                population.append({"x": np.zeros(2), "f": np.array([1.0]), "cv": 0.0})
+            return population.empty_like(capacity=0)
+
+    problem = sphere_problem_bounded_by_five()
+    node = ScriptedStrategy(
+        n=0, plan_factory=lambda strategy, offspring: EvaluationPlan()
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=node,
+        initializer=PopulationOnly(),
+        termination=max_gen(2),
+    )
+    with (
+        pytest.raises(
+            ConfigurationError,
+            match=r"ScriptedStrategy.*empty.*no candidates were proposed",
+        ),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+
+
 @pytest.mark.parametrize(
     "mode", ["empty_inner", "own_problem", "own_problem_with_population"]
 )

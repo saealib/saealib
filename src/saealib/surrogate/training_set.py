@@ -37,6 +37,11 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from saealib._argument_checks import (
+    _non_negative_int,
+    _positive_int,
+    _probability,
+)
 from saealib.component._declared import Declared, _stating_class
 from saealib.component._transformed_calls import (
     _running_source,
@@ -667,7 +672,7 @@ class KNNObjectiveSet(TrainingSet):
     target_kind = _OBJECTIVE_TARGET
 
     def __init__(self, n_neighbors: int = 50) -> None:
-        self.n_neighbors = n_neighbors
+        self.n_neighbors = _non_negative_int("n_neighbors", n_neighbors)
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         return _knn_data(
@@ -705,7 +710,7 @@ class KNNConstraintObjectiveSet(TrainingSet):
     target_kind = _CONSTRAINT_TARGET
 
     def __init__(self, n_neighbors: int = 50) -> None:
-        self.n_neighbors = n_neighbors
+        self.n_neighbors = _non_negative_int("n_neighbors", n_neighbors)
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         return _knn_data(
@@ -742,7 +747,7 @@ class TopKBipartitionSet(TrainingSet):
 
     def __init__(self, source: str = "archive", top_ratio: float = 0.5) -> None:
         self.source = source
-        self.top_ratio = top_ratio
+        self.top_ratio = _probability("top_ratio", top_ratio)
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         comparator = _require_comparator(comparator, self._label)
@@ -758,7 +763,7 @@ class LevelBasedSet(TrainingSet):
 
     def __init__(self, source: str = "population", n_levels: int = 5) -> None:
         self.source = source
-        self.n_levels = n_levels
+        self.n_levels = _positive_int("n_levels", n_levels)
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         comparator = _require_comparator(comparator, self._label)
@@ -774,7 +779,7 @@ class PairwiseComparisonSet(TrainingSet):
 
     def __init__(self, source: str = "archive", n_pairs: int | None = None) -> None:
         self.source = source
-        self.n_pairs = n_pairs
+        self.n_pairs = None if n_pairs is None else _positive_int("n_pairs", n_pairs)
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
         comparator = _require_comparator(comparator, self._label)

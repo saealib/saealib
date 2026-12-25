@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from saealib._argument_checks import _positive_int
 from saealib._rng import _operator_rng
 from saealib.acquisition.base import (
     AcquisitionFunction,
@@ -78,9 +79,7 @@ class BatchExpectedImprovement(AcquisitionFunction):
 
     @_refuse_direction(1)
     def __init__(self, n_draws: int = 4096):
-        if n_draws < 1:
-            raise ValidationError("n_draws must be positive")
-        self.n_draws = n_draws
+        self.n_draws = _positive_int("n_draws", n_draws)
 
     def evaluate(
         self,

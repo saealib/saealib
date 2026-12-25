@@ -7,6 +7,7 @@ from typing import Any, cast
 import numpy as np
 import scipy.stats
 
+from saealib._argument_checks import _non_negative_int
 from saealib.exceptions import ValidationError
 from saealib.initializers.base import Initializer
 from saealib.population import Population
@@ -84,12 +85,12 @@ class GenomeInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ) -> None:
-        if n_init_archive < 0 or n_init_population < 0:
-            raise ValidationError("initial sizes must be non-negative")
-        if n_init_population > n_init_archive:
+        archive = _non_negative_int("n_init_archive", n_init_archive)
+        population = _non_negative_int("n_init_population", n_init_population)
+        if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
-        self.n_init_archive = n_init_archive
-        self.n_init_population = n_init_population
+        self.n_init_archive = archive
+        self.n_init_population = population
         self.seed = seed
 
     def initial_candidates(
@@ -129,12 +130,12 @@ class LHSInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
-        if n_init_archive < 0 or n_init_population < 0:
-            raise ValidationError("initial sizes must be non-negative")
-        if n_init_population > n_init_archive:
+        archive = _non_negative_int("n_init_archive", n_init_archive)
+        population = _non_negative_int("n_init_population", n_init_population)
+        if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
-        self.n_init_archive = n_init_archive
-        self.n_init_population = n_init_population
+        self.n_init_archive = archive
+        self.n_init_population = population
         self.seed = seed
 
     def initial_candidates(
@@ -173,12 +174,12 @@ class RandomInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
-        if n_init_archive < 0 or n_init_population < 0:
-            raise ValidationError("initial sizes must be non-negative")
-        if n_init_population > n_init_archive:
+        archive = _non_negative_int("n_init_archive", n_init_archive)
+        population = _non_negative_int("n_init_population", n_init_population)
+        if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
-        self.n_init_archive = n_init_archive
-        self.n_init_population = n_init_population
+        self.n_init_archive = archive
+        self.n_init_population = population
         self.seed = seed
 
     def initial_candidates(
@@ -216,12 +217,12 @@ class SobolInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
-        if n_init_archive < 0 or n_init_population < 0:
-            raise ValidationError("initial sizes must be non-negative")
-        if n_init_population > n_init_archive:
+        archive = _non_negative_int("n_init_archive", n_init_archive)
+        population = _non_negative_int("n_init_population", n_init_population)
+        if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
-        self.n_init_archive = n_init_archive
-        self.n_init_population = n_init_population
+        self.n_init_archive = archive
+        self.n_init_population = population
         self.seed = seed
 
     def initial_candidates(

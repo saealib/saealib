@@ -954,6 +954,7 @@ class _EvaluationLedger:
         retry_limit: int = 0,
         on_failure: str = "raise",
         counts: Any = None,
+        total_count: _ProblemCount | None = None,
     ) -> None:
         if not isinstance(namespace, str) or not namespace:
             raise ValidationError("namespace must be a non-empty string")
@@ -1006,6 +1007,7 @@ class _EvaluationLedger:
         self.retry_limit = int(retry_limit)
         self.on_failure = on_failure
         self._counts: Any = {} if counts is None else counts
+        self._total_count = _ProblemCount() if total_count is None else total_count
         self._problem_records: dict[_ProblemIdentity, _ProblemRecord] = {}
         self._key_records: dict[tuple[str, int], _ProblemRecord] = {}
         self._next_request_id = 1
@@ -2749,6 +2751,7 @@ class _EvaluationLedger:
         charged_before = problem_record.charged
         for node in self._chain(problem_record):
             node.charged += len(rows)
+        self._total_count.value += len(rows)
         request.external_id = external_id
         request.charged_before = charged_before
         request.charged_after = problem_record.charged

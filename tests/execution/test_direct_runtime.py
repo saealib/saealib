@@ -2288,8 +2288,8 @@ def test_replacing_each_typed_operator_slot() -> None:
         replacements = {
             "integer_crossover": CrossoverIntegerSBX(0.3, eta=10.0),
             "categorical_crossover": CrossoverCategorical(0.4),
-            "integer_mutation": MutationIntegerUniform(0.2, prob_var=0.5),
-            "categorical_mutation": MutationCategorical(0.25, prob_var=0.5),
+            "integer_mutation": MutationIntegerUniform(prob=0.2, prob_var=0.5),
+            "categorical_mutation": MutationCategorical(prob=0.25, prob_var=0.5),
         }
         for name, operator in replacements.items():
             position = runtime.tree.position_of(getattr(bound, name))

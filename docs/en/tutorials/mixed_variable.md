@@ -100,13 +100,13 @@ from saealib import (
 
 ga = GA(
     crossover=CrossoverBLXAlpha(0.7, 0.4),
-    mutation=MutationUniform(0.3),
+    mutation=MutationUniform(prob_var=0.3),
     parent_selection=SequentialSelection(),
     survivor_selection=TruncationSelection(),
     integer_crossover=CrossoverIntegerSBX(0.7, eta=15.0),
-    integer_mutation=MutationIntegerUniform(0.3),
+    integer_mutation=MutationIntegerUniform(prob_var=0.3),
     categorical_crossover=CrossoverCategorical(0.7),
-    categorical_mutation=MutationCategorical(0.3),
+    categorical_mutation=MutationCategorical(prob_var=0.3),
 )
 
 result = minimize(problem, algorithm=ga, max_fe=500, seed=0)

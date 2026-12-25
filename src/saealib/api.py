@@ -485,7 +485,9 @@ def minimize(
         Aggregation of per-constraint violations into one value per row.  The
         callable receives ``(violations, x, g)``; ``None`` uses the default sum.
     verbose : bool
-        If ``False``, suppress per-generation log output. Default: ``True``.
+        If ``True``, keep the per-generation log handler registered; output
+        appears only when the program configures ``logging`` for INFO level.
+        If ``False``, unregister the handler. Default: ``True``.
 
     Returns
     -------
@@ -622,7 +624,9 @@ def maximize(
         Aggregation of per-constraint violations into one value per row.  The
         callable receives ``(violations, x, g)``; ``None`` uses the default sum.
     verbose : bool
-        If ``False``, suppress per-generation log output. Default: ``True``.
+        If ``True``, keep the per-generation log handler registered; output
+        appears only when the program configures ``logging`` for INFO level.
+        If ``False``, unregister the handler. Default: ``True``.
 
     Returns
     -------

@@ -102,7 +102,7 @@ def main():
         initializer=LHSInitializer(n_init_archive=5 * dim, n_init_population=4 * dim),
         algorithm=GA(
             crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-            mutation=MutationUniform(prob=0.3),
+            mutation=MutationUniform(prob_var=0.3),
             parent_selection=SequentialSelection(),
             survivor_selection=TruncationSelection(),
         ),

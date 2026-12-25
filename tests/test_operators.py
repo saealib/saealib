@@ -1403,6 +1403,27 @@ class TestCrossoverSBXBounded:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("mutation_type", "kwargs"),
+    [
+        pytest.param(MutationUniform, {}, id="uniform"),
+        pytest.param(MutationPolynomial, {"eta": 20.0}, id="polynomial"),
+        pytest.param(MutationGaussian, {"sigma": 1.0}, id="gaussian"),
+        pytest.param(MutationIntegerUniform, {}, id="integer_uniform"),
+        pytest.param(MutationCategorical, {}, id="categorical"),
+    ],
+)
+def test_bundled_mutations_require_prob_by_keyword(mutation_type, kwargs):
+    with pytest.raises(TypeError) as error:
+        mutation_type(0.3, **kwargs)
+    message = str(error.value)
+    assert "prob=" in message
+    assert "prob_var=" in message
+    assert "share of individuals" in message
+    assert "chance per variable" in message
+    assert mutation_type(prob=0.3, **kwargs).prob == 0.3
+
+
 class TestMutationProbGate:
     def _range(self):
         lb = np.zeros(5)

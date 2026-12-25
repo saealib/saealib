@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from abc import abstractmethod
 from collections.abc import Callable, Sequence
+from functools import wraps
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -261,6 +262,21 @@ register_role(
 )
 
 
+def _keyword_only_prob_init(init: Callable[..., None]) -> Callable[..., None]:
+    """Reject positional ``prob`` with advice naming both probability keywords."""
+
+    @wraps(init)
+    def checked(self: Any, *args: Any, **kwargs: Any) -> None:
+        if args:
+            raise TypeError(
+                f"{type(self).__name__} takes prob= as the share of individuals "
+                "and prob_var= as the chance per variable; pass them by keyword"
+            )
+        return init(self, **kwargs)
+
+    return checked
+
+
 @register()
 class MutationUniform(Mutation):
     """
@@ -277,7 +293,8 @@ class MutationUniform(Mutation):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float = 1.0, *, prob_var: float | None = None):
+    @_keyword_only_prob_init
+    def __init__(self, *, prob: float = 1.0, prob_var: float | None = None):
         """
         Initialize uniform mutation operator.
 
@@ -411,7 +428,8 @@ class MutationPolynomial(Mutation):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float = 1.0, *, eta: float, prob_var: float | None = None):
+    @_keyword_only_prob_init
+    def __init__(self, *, prob: float = 1.0, eta: float, prob_var: float | None = None):
         """
         Initialize polynomial mutation operator.
 
@@ -552,8 +570,9 @@ class MutationGaussian(Mutation):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
+    @_keyword_only_prob_init
     def __init__(
-        self, prob: float = 1.0, *, sigma: float, prob_var: float | None = None
+        self, *, prob: float = 1.0, sigma: float, prob_var: float | None = None
     ):
         """
         Initialize Gaussian mutation operator.
@@ -659,7 +678,7 @@ class _MutationDiscreteUniform(Mutation):
     from ``[lb[i], ub[i]]`` (both inclusive).
     """
 
-    def __init__(self, prob: float = 1.0, *, prob_var: float | None = None):
+    def __init__(self, *, prob: float = 1.0, prob_var: float | None = None):
         super().__init__()
         self.prob = prob
         self.prob_var = prob_var
@@ -763,7 +782,8 @@ class MutationIntegerUniform(_MutationDiscreteUniform):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float = 1.0, *, prob_var: float | None = None):
+    @_keyword_only_prob_init
+    def __init__(self, *, prob: float = 1.0, prob_var: float | None = None):
         """
         Initialize integer uniform mutation operator.
 
@@ -774,7 +794,7 @@ class MutationIntegerUniform(_MutationDiscreteUniform):
         prob_var : float or None, optional
             Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.
         """
-        super().__init__(prob, prob_var=prob_var)
+        super().__init__(prob=prob, prob_var=prob_var)
 
 
 class MutationCategorical(_MutationDiscreteUniform):
@@ -796,7 +816,8 @@ class MutationCategorical(_MutationDiscreteUniform):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
-    def __init__(self, prob: float = 1.0, *, prob_var: float | None = None):
+    @_keyword_only_prob_init
+    def __init__(self, *, prob: float = 1.0, prob_var: float | None = None):
         """
         Initialize categorical mutation operator.
 
@@ -807,7 +828,7 @@ class MutationCategorical(_MutationDiscreteUniform):
         prob_var : float or None, optional
             Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.
         """
-        super().__init__(prob, prob_var=prob_var)
+        super().__init__(prob=prob, prob_var=prob_var)
 
 
 class PostMutation(Mutation):

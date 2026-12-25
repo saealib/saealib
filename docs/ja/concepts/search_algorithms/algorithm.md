@@ -67,7 +67,10 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 ### GA：補助ユーティリティ
 
-**`duplicate_elimination`**引数に`DuplicateElimination(atol=1e-16, rtol=0.0, max_retries=100)`を渡すと、現在の個体群と重複する子個体を再生成して置き換えます。重複検出の許容誤差は`atol`/`rtol`で、再生成の最大試行回数は`max_retries`で指定します。省略した場合（既定値は`None`）、重複除去は行われません。
+重複除去は既定で無効で、**`duplicate_elimination`**引数の既定値は`None`です。
+有効にするには`DuplicateElimination()`を渡します（例：`GA(..., duplicate_elimination=DuplicateElimination())`）。重複検出の許容誤差は`atol`/`rtol`、子個体ごとの再生成の最大試行回数は`max_retries`で指定し、既定値は`atol=1e-16`、`rtol=0.0`、`max_retries=100`です。
+現在の個体群と重複する子個体を再生成して置き換えます。
+非常に小さな探索空間では効果がありません。すべての候補が個体群と重複するようになると、子個体ごとに最大`max_retries`回まで新しい候補を探し続けるため、実行時間が長くなります。
 
 候補は最適化の共通の修復経路で修復されます。`Optimizer(repair=...)`で設定した部品が順番に適用され、その後に必ず境界への切り詰めと整数・カテゴリ変数の丸めが入ります。`GA`は交叉後と突然変異後にこの経路を呼び、`PSO`、`pymoo`、DEAPも同じ経路を使います。非ベクトルゲノムでは準備時に`repair=`が拒否されます。
 `saealib.repair_clipping(candidates, bounds)`は、候補集合を`(lb, ub)`に単純に`np.clip`する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。

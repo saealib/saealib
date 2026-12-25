@@ -38,7 +38,7 @@ def snap_to_grid(offspring, parents, rng, ctx):
     return np.round(offspring * 10.0) / 10.0
 
 
-mutation = MutationUniform(0.3).with_post(snap_to_grid)
+mutation = MutationUniform(prob_var=0.3).with_post(snap_to_grid)
 ```
 
 Surrogateのfit後処理は、`fn(train_x, train_y, progress) -> None`を`with_post_fit()`に渡します。このHookを使う具体的な契約は[Surrogateの概念](../concepts/surrogate_modeling/surrogate.md)を参照してください。

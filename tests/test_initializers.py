@@ -176,7 +176,7 @@ def test_driven_initializer_sizes_and_bounds(checked_runtime, initializer_type):
 
     algorithm = GA(
         CrossoverBLXAlpha(0.9, 0.4),
-        MutationUniform(0.1),
+        MutationUniform(prob=0.1),
         SequentialSelection(),
         TruncationSelection(),
     )
@@ -203,7 +203,7 @@ def test_driven_initializer_seed_reproducibility(checked_runtime):
     def run_once():
         algorithm = GA(
             CrossoverBLXAlpha(0.9, 0.4),
-            MutationUniform(0.1),
+            MutationUniform(prob=0.1),
             SequentialSelection(),
             TruncationSelection(),
         )

@@ -11,19 +11,25 @@ page_type: concept
 
 `Mutation`が実装する必要があるメソッドは`mutate_batch(candidates_batch, mutate_range, rng=...)`の1つだけです。形状`(n, dim)`の候補個体を受け取り、同じ形状の変異後個体を返します。`mutate_range`には設計変数の下限と上限が`(lb, ub)`タプルとして渡されます。基底クラスは`mutate_batch()`を1行で呼び出すことで、便利メソッド`mutate(p, mutate_range, rng=...)`を導出します。`GA`は`variation_execution="sequential"`のときこのメソッドを使います。`mutate()`だけを上書きしても既定のバッチモードには影響しません。`variation_execution`については[Algorithm](algorithm.md)と`GA`のAPIリファレンスを参照してください。
 
-個体レベルの変異確率はクラス属性`prob`が保持します。`Crossover`では交叉を実行するかどうかを`GA`が判定しますが、各`Mutation`実装は変異の判定を自ら行います。すべての`mutate_batch()`実装は行ごとに1つのゲートを抽選し、通過しなかった行を変更せずに残す必要があります。これが、継承した1行用の`mutate()`に対する自己ゲートにもなります。そのため`GA`は候補を事前に絞らず、選択された変異メソッドを無条件に呼びます。独自の`Mutation`でも、この`prob`ゲートを実装する必要があります。
+クラス属性`prob`と`prob_var`は2つのゲートを設定し、組み込みMutationの構築子はどちらもキーワード引数として受け取ります。`prob=`は個体のうち変異する割合、`prob_var=`は変数ごとの変異確率です。
+各`mutate_batch()`実装は行ごとに1つのゲートを抽選して通過しない行を変更せずに残し、通過した行では次元ごとに1つのゲートを抽選して通過しない次元を変更せずに残します。
+`GA`は選択したMutationメソッドを無条件に呼び、候補を事前に絞らないため、独自の`Mutation`は行ゲートを自ら実装する必要があり、継承した単一行用の`mutate()`も同じゲートを使います。
+`prob`を位置引数で渡すと、両方のキーワードを示す`TypeError`になります。
 
-もう1つのクラス属性`prob_var`は変数レベルの変異確率です。`None`の場合、組み込みMutationは`mutate_batch()`の呼び出し時に`min(0.5, 1/dim)`へ解決します。
+| 属性 | 意味 | 既定値 | 既定値での動作 |
+|---|---|---|---|
+| `prob` | 変異する個体の割合（行ごとに1ゲート） | `1.0` | すべての行が行ゲートを通過する |
+| `prob_var` | 変異する変数ごとの確率（次元ごとに1ゲート） | `None` | `mutate_batch()`呼び出し時に`min(0.5, 1/dim)` |
 
 ## 組み込みMutation
 
 | クラス | パラメータ | 特徴 |
 |---|---|---|
-| `MutationUniform` | `prob, *, prob_var=None` | 選ばれた次元を`[lb, ub]`の一様乱数で置き換える |
-| `MutationGaussian` | `prob, *, sigma, prob_var=None` | 選ばれた次元に`N(0, sigma)`のガウス摂動を加える{cite}`rechenberg1973es` |
-| `MutationPolynomial` | `prob, *, eta, prob_var=None` | 多項式変異{cite}`deb2001mooea`。`eta`が大きいほど摂動が小さくなる |
-| `MutationIntegerUniform` | `prob, *, prob_var=None` | `[lb[i], ub[i]]`（両端含む）の一様整数乱数で置き換える。整数変数向け |
-| `MutationCategorical` | `prob, *, prob_var=None` | `{0, ..., n_categories-1}`の一様整数乱数でカテゴリインデックスを置き換える。カテゴリ変数向け |
+| `MutationUniform` | `*, prob=1.0, prob_var=None` | 選ばれた次元を`[lb, ub]`の一様乱数で置き換える |
+| `MutationGaussian` | `*, prob=1.0, sigma, prob_var=None` | 選ばれた次元に`N(0, sigma)`のガウス摂動を加える{cite}`rechenberg1973es` |
+| `MutationPolynomial` | `*, prob=1.0, eta, prob_var=None` | 多項式変異{cite}`deb2001mooea`。`eta`が大きいほど摂動が小さくなる |
+| `MutationIntegerUniform` | `*, prob=1.0, prob_var=None` | `[lb[i], ub[i]]`（両端含む）の一様整数乱数で置き換える。整数変数向け |
+| `MutationCategorical` | `*, prob=1.0, prob_var=None` | `{0, ..., n_categories-1}`の一様整数乱数でカテゴリインデックスを置き換える。カテゴリ変数向け |
 
 連続変数だけの問題であれば、この中から1つを選んで`GA(mutation=..., ...)`に渡せばよいです。 探索の荒さを変数の値域そのものに合わせたいなら`MutationUniform`、既存の値の近傍だけを摂動したいなら`MutationGaussian`か`MutationPolynomial`を選ぶ、という判断が基本になります。 `MutationGaussian`は`sigma`で摂動の大きさを直接指定するのに対し、`MutationPolynomial`は`eta`（分布指数）で摂動の集中度を指定し、値域からの相対的な摂動幅が自動的に決まります。 `MutationIntegerUniform`と`MutationCategorical`は、乱数の生成方法（値域内の一様整数乱数への置き換え）を共通の非公開実装で共有しているだけで、公開APIとしては別クラスとして扱います。
 
@@ -78,7 +84,8 @@ class MidpointMutation(Mutation):
         self.prob = prob
         self.prob_var = prob_var
 
-    def mutate_batch(self, candidates_batch, mutate_range, rng=np.random.default_rng()):
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        rng = rng if rng is not None else self.rng
         candidates_batch = np.asarray(candidates_batch, dtype=float)
         n, dim = candidates_batch.shape
         p_var = self.prob_var if self.prob_var is not None else min(0.5, 1.0 / dim)

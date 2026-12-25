@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev261+gf06b376a3 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=fe9bf641"></script>
+    <script src="../../_static/documentation_options.js?v=fee3466f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -712,7 +712,8 @@ Each later step around a strategy fires <code class="docutils literal notranslat
 <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy(gen_ctrl)</span></code> with <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> fits once per step, predicts and evaluates the acquisition once for each of its <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code> inner generations, and does so once more for the last generation when it predicts or scores it; with <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">=</span> <span class="pre">0</span></code> it fits, predicts, or scores only when its planner, feedback builder, or accuracy measurement needs it. <code class="docutils literal notranslate"><span class="pre">PostSurrogateFitEvent</span></code> also fires after a prediction that refits.
 <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code> fires once per <code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> call that returns dense <code class="docutils literal notranslate"><span class="pre">x</span></code> candidates, so <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy(gen_ctrl)</span></code> fires it <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">+</span> <span class="pre">1</span></code> times per step; <code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code> fire once per crossover or mutation call, so <code class="docutils literal notranslate"><span class="pre">GA</span></code> fires them with <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>, while <code class="docutils literal notranslate"><span class="pre">PSO</span></code> fires only <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>.
 <code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code> fires once per published evaluation plan and not for evaluations a transition requests; <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> fires once for every counted evaluation request, including the initial request and transition requests.
-<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> fires only on a publication that changes the configuration, and <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> fires before and after each observed role-method call.</p>
+<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> fires only on a publication that changes the configuration, and <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> fires before and after each observed role-method call.
+<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications are queued until the outermost step commits, so after a failed and retried step, the <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code> calls for rows evaluated before the failure still happen, but their <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications are not delivered.</p>
 </section>
 <section id="handler-failures-and-closing">
 <h2>Handler failures and closing<a class="headerlink" href="#handler-failures-and-closing" title="Link to this heading">#</a></h2>
@@ -767,7 +768,7 @@ To record convergence history, register a handler holding a list accumulated via
 </section>
 <section id="tracking-hypervolume">
 <h2>Tracking hypervolume<a class="headerlink" href="#tracking-hypervolume" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code> returns a handler that logs the first front’s hypervolume relative to the specified reference point, every generation.</p>
+<p><code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code> returns a handler that logs the first front’s hypervolume relative to the specified reference point, every generation. When INFO logging is disabled the handler does nothing; otherwise the reference point must have shape <code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code> (a scalar or 0-d array is accepted for one objective), and another shape raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> naming both shapes.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">GenerationStartEvent</span><span class="p">,</span>

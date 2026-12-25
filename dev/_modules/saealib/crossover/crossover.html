@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.crossover.crossover &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
+    <title>saealib.crossover.crossover &#8212; saealib 0.1.1.dev261+gf06b376a3 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=fe9bf641"></script>
+    <script src="../../../_static/documentation_options.js?v=fee3466f"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -968,6 +968,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing_extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Self</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._argument_checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">_probability</span><span class="p">,</span> <span class="n">_variable_probability</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">_operator_rng</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._wrappers</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_checked_hook_result</span><span class="p">,</span>
@@ -979,7 +980,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_wrapper_state</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">runtime_parameters</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">runtime_parameters</span><span class="p">,</span> <span class="n">updates</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ParameterSpec</span><span class="p">,</span>
     <span class="n">Role</span><span class="p">,</span>
@@ -1246,10 +1247,18 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_CheckedProbabilityCrossover</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Crossover whose bundled operator classes validate ``prob`` when set.&quot;&quot;&quot;</span>
+
+    <span class="nd">@updates</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_change_prob</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="CrossoverBLXAlpha">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverBLXAlpha.html#saealib.CrossoverBLXAlpha">[docs]</a>
 <span class="nd">@register</span><span class="p">()</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverBLXAlpha</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverBLXAlpha</span><span class="p">(</span><span class="n">_CheckedProbabilityCrossover</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    BLX-alpha crossover operator.</span>
 
@@ -1294,7 +1303,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Alpha parameter for BLX-alpha crossover.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha</span></div>
 
 
@@ -1349,7 +1358,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CrossoverSBX">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverSBX.html#saealib.CrossoverSBX">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverSBX</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverSBX</span><span class="p">(</span><span class="n">_CheckedProbabilityCrossover</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Simulated Binary Crossover (SBX) operator.</span>
 
@@ -1376,7 +1385,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CrossoverSBX.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverSBX.html#saealib.CrossoverSBX.__init__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">eta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">eta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Initialize SBX crossover operator.</span>
 
@@ -1390,9 +1399,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Per-variable crossover probability, by default 0.5.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">eta</span> <span class="o">=</span> <span class="n">eta</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="n">prob_var</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">&quot;prob_var&quot;</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="CrossoverSBX.crossover_batch">
@@ -1498,7 +1507,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CrossoverUniform">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverUniform.html#saealib.CrossoverUniform">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverUniform</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverUniform</span><span class="p">(</span><span class="n">_CheckedProbabilityCrossover</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Uniform crossover operator.</span>
 
@@ -1523,7 +1532,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CrossoverUniform.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverUniform.html#saealib.CrossoverUniform.__init__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">swap_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">swap_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Initialize uniform crossover operator.</span>
 
@@ -1535,8 +1544,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Per-dimension swap probability, by default 0.5.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">swap_rate</span> <span class="o">=</span> <span class="n">swap_rate</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">swap_rate</span> <span class="o">=</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">&quot;swap_rate&quot;</span><span class="p">,</span> <span class="n">swap_rate</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="CrossoverUniform.crossover_batch">
@@ -1590,7 +1599,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CrossoverOnePoint">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverOnePoint.html#saealib.CrossoverOnePoint">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverOnePoint</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverOnePoint</span><span class="p">(</span><span class="n">_CheckedProbabilityCrossover</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    One-point crossover operator.</span>
 
@@ -1614,7 +1623,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Individual-level crossover probability.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="CrossoverOnePoint.crossover_batch">
@@ -1672,7 +1681,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CrossoverTwoPoint">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverTwoPoint.html#saealib.CrossoverTwoPoint">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverTwoPoint</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverTwoPoint</span><span class="p">(</span><span class="n">_CheckedProbabilityCrossover</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Two-point crossover operator.</span>
 
@@ -1696,7 +1705,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Individual-level crossover probability.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="CrossoverTwoPoint.crossover_batch">
@@ -1771,7 +1780,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CrossoverIntegerSBX">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverIntegerSBX.html#saealib.CrossoverIntegerSBX">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverIntegerSBX</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverIntegerSBX</span><span class="p">(</span><span class="n">_CheckedProbabilityCrossover</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Simulated Binary Crossover (SBX) for integer-valued dimensions.</span>
 
@@ -1796,7 +1805,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CrossoverIntegerSBX.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverIntegerSBX.html#saealib.CrossoverIntegerSBX.__init__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">eta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">eta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Initialize integer SBX crossover operator.</span>
 
@@ -1810,9 +1819,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Per-variable crossover probability, by default 0.5.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">eta</span> <span class="o">=</span> <span class="n">eta</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="n">prob_var</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob_var</span> <span class="o">=</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">&quot;prob_var&quot;</span><span class="p">,</span> <span class="n">prob_var</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="CrossoverIntegerSBX.crossover_batch">
@@ -1913,7 +1922,7 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="CrossoverCategorical">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.CrossoverCategorical.html#saealib.CrossoverCategorical">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverCategorical</span><span class="p">(</span><span class="n">Crossover</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CrossoverCategorical</span><span class="p">(</span><span class="n">_CheckedProbabilityCrossover</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    Uniform crossover for categorical dimensions.</span>
 
@@ -1941,7 +1950,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Individual-level crossover probability.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">prob</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob</span> <span class="o">=</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">prob</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="CrossoverCategorical.crossover_batch">

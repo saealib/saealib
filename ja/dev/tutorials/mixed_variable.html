@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>混合変数最適化 &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>混合変数最適化 &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=67814def"></script>
+    <script src="../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -629,7 +629,7 @@
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">GA</span></code>は、変数の型ごとに専用の交叉と突然変異の演算子（整数用の<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code>、カテゴリ変数用の<code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>/<code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code>）を既定で備えており、<code class="docutils literal notranslate"><span class="pre">variables</span></code>を渡すだけで型に応じた探索が行われます。
-<code class="docutils literal notranslate"><span class="pre">GA</span></code>は構築時に、整数・カテゴリ用の既定の交叉演算子に<code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code>を、突然変異演算子に<code class="docutils literal notranslate"><span class="pre">mutation.prob_var</span></code>をコピーします。<code class="docutils literal notranslate"><span class="pre">mutation.prob</span></code>はコピーしません。構築後に基準値を直接または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>で変更しても、コピー済みの属性は変わりません。</p>
+<code class="docutils literal notranslate"><span class="pre">GA</span></code>は構築時に、整数・カテゴリ用の既定の交叉演算子に<code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code>を、突然変異演算子に<code class="docutils literal notranslate"><span class="pre">mutation.prob_var</span></code>をコピーします。ただし同梱の演算子が値を受け付けない場合、それらの既定値は<code class="docutils literal notranslate"><span class="pre">prob=1.0</span></code>と<code class="docutils literal notranslate"><span class="pre">prob_var=None</span></code>になります。<code class="docutils literal notranslate"><span class="pre">mutation.prob</span></code>はコピーしません。構築後に基準値を直接または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>で変更しても、コピー済みの属性は変わりません。</p>
 <p>交叉を行うかどうかは、親の組ごとに、全型に共通の現在の<code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code>で決まります。組み込みの整数・カテゴリ用交叉演算子に別の<code class="docutils literal notranslate"><span class="pre">prob</span></code>を指定しても、この判定は変わりません。型ごとの突然変異確率を設定するには、<code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code>や<code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code>を明示的に渡してください。整数交叉の変数ごとの確率は、<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>に渡す演算子の<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>で設定します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">PSO</span></code>は速度に基づく更新方式のため、整数変数とカテゴリ変数を正しく扱えません。</p>
 <p>混合変数問題では<code class="docutils literal notranslate"><span class="pre">algorithm='GA'</span></code>（既定）のまま使ってください。</p>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Crossover &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>Crossover &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=67814def"></script>
+    <script src="../../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -640,6 +640,7 @@
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>のスカラー確率で、<code class="docutils literal notranslate"><span class="pre">Fraction</span></code>を含む任意の実数スカラーを受け付けます。<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>と<code class="docutils literal notranslate"><span class="pre">swap_rate</span></code>はスカラー、0次元配列、または各要素が<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>の変数ごとの1次元配列を受け付け、無効な値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。基底の<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>を直接継承したサブクラスは独自の<code class="docutils literal notranslate"><span class="pre">prob</span></code>の扱いを保てますが、同梱の交叉演算子を継承したサブクラスは構築時と<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>の検査を引き継ぎます。</p>
 <p>連続変数だけの問題であれば、この中から1つを選んで<code class="docutils literal notranslate"><span class="pre">GA(crossover=...,</span> <span class="pre">...)</span></code>に渡せばよいです。 <code class="docutils literal notranslate"><span class="pre">CrossoverBLXAlpha</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverUniform</span></code>は無制約な問題で素直に使え、境界を活かした交叉が必要なら<code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code>を選ぶ、という判断が基本になります。</p>
 <p>設計変数に整数変数やカテゴリ変数が混在する問題では、<code class="docutils literal notranslate"><span class="pre">GA</span></code>は変数の型ごとに異なる<code class="docutils literal notranslate"><span class="pre">Crossover</span></code>インスタンスを使い分けます。<code class="docutils literal notranslate"><span class="pre">GA</span></code>コンストラクタの<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>/<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code>引数を省略すると、<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverCategorical</span></code>が自動的に補われます（<code class="docutils literal notranslate"><span class="pre">prob</span></code>は<code class="docutils literal notranslate"><span class="pre">GA</span></code>の構築時に連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>からコピーされます）。構築後に連続変数用の<code class="docutils literal notranslate"><span class="pre">crossover</span></code>の確率を直接または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>で変更しても、コピー済みの<code class="docutils literal notranslate"><span class="pre">prob</span></code>の値は変わりません。</p>
 <p>交叉を行うかどうかは、親の組ごとに、全型に共通の現在の<code class="docutils literal notranslate"><span class="pre">crossover.prob</span></code>で決まります。組み込みの整数・カテゴリ用交叉演算子に別の<code class="docutils literal notranslate"><span class="pre">prob</span></code>を指定しても、この判定は変わりません。整数交叉の変数ごとの確率を設定するには、<code class="docutils literal notranslate"><span class="pre">prob_var</span></code>を指定した<code class="docutils literal notranslate"><span class="pre">CrossoverIntegerSBX</span></code>を<code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>に渡してください。</p>

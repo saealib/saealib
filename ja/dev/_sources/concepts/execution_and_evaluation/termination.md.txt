@@ -58,9 +58,11 @@ termination = Termination(max_fe(2000), max_gen(100))
 
 `max_fe`はステップの合間に確認する緩い上限です。始まったステップは最後まで実行されるため`max_fe`を超えることがあり、初期候補が`max_fe`より多い場合もすべての初期候補を評価します。`Problem.hard_max_fe`は決して超えません。残りのハード予算を超える評価は実行しません。
 
+最外側の最適化が評価を計上しないコミット済みステップを100回連続で経過し、run全体（内側の最適化を含むすべての問題）の評価回数が変わらず、実行中の評価もないとき、runは戦略名と回数を示す`RuntimeWarning`を1回出します。runはそのまま続くため、ステップが何も評価しないrunは`max_fe`だけでは終わらず、`max_steps(...)`または`max_gen(...)`で上限を決める必要があります。
+
 ## 実行中のしきい値の変更
 
-`max_fe`、`max_gen`、`max_steps`、`f_target`の`value`と、`stalled`の`window`/`tol`はruntime parameterです。コントローラーや`runtime.request`が確定点で変更でき、変更はrunが次に参照する観測から適用されます。
+`max_fe`、`max_gen`、`max_steps`、`f_target`の`value`と、`stalled`の`window`/`tol`はruntime parameterです。コントローラーや`runtime.request`が確定点で変更でき、変更はrunが次に参照する観測から適用されます。回数は整数または整数値の浮動小数を受け付けて整数として保存します。`max_fe`、`max_gen`、`max_steps`は0以上、`stalled`は1以上の`window`と0以上の有限の`tol`を要求し、`f_target`はNaNを拒否します。複数パラメータの変更は、どれも代入する前にすべてを検証します。無効な構築値やパラメータ書き込みは、パラメータ名、値、許容範囲を示す`ValidationError`になります。
 
 ```python
 from saealib import SetParameter

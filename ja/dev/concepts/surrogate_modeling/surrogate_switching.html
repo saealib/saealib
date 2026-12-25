@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート精度に基づく動的切り替え &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>サロゲート精度に基づく動的切り替え &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=67814def"></script>
+    <script src="../../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -665,7 +665,7 @@
 しきい値で切り替えを決めるときは、<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>で<code class="docutils literal notranslate"><span class="pre">KFoldAccuracyEvaluator</span></code>を使います。
 <code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>は常に1行ずつ抜いて計算し、評価器からは指標だけを読みます。</p>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">HeldOutAccuracyEvaluator</span></code>は、直近の真の評価点との比較用途<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id55" title="Yuki Hanawa, Tomohiro Harada, and Yukiya Miura. Impact of surrogate model accuracy on performance and model management strategy in surrogate-assisted evolutionary algorithms. Array, 27:100461, 2025. doi:10.1016/j.array.2025.100461.">34</a>]</span>で使います。</p>
+<p><code class="docutils literal notranslate"><span class="pre">HeldOutAccuracyEvaluator</span></code>は、直近の真の評価点との比較用途<span class="bibtex-citation" id="id3">[<a class="reference internal" href="../../references.html#id55" title="Yuki Hanawa, Tomohiro Harada, and Yukiya Miura. Impact of surrogate model accuracy on performance and model management strategy in surrogate-assisted evolutionary algorithms. Array, 27:100461, 2025. doi:10.1016/j.array.2025.100461.">34</a>]</span>で使います。<code class="docutils literal notranslate"><span class="pre">KFoldAccuracyEvaluator</span></code>は2以上の整数の<code class="docutils literal notranslate"><span class="pre">n_splits</span></code>を要求します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">SurrogateAccuracy</span></code>（<code class="docutils literal notranslate"><span class="pre">metrics:</span> <span class="pre">dict[str,</span> <span class="pre">float]</span></code>, <code class="docutils literal notranslate"><span class="pre">n_samples:</span> <span class="pre">int</span></code>）は、評価結果を保持する単純なコンテナで、<code class="docutils literal notranslate"><span class="pre">get(name,</span> <span class="pre">default=nan)</span></code>で指標名から値を取り出します。
 計算できない指標は<code class="docutils literal notranslate"><span class="pre">nan</span></code>です。k分割では、指標を計算できるfoldだけで平均します。1行だけのfoldや、真値または予測値がすべて等しいfoldでは、順位相関を計算できません。2行のfoldの順位相関は<code class="docutils literal notranslate"><span class="pre">1</span></code>か<code class="docutils literal notranslate"><span class="pre">-1</span></code>にしかならないため、各foldに数行以上残るように<code class="docutils literal notranslate"><span class="pre">n_splits</span></code>を選びます。
 このとき<code class="docutils literal notranslate"><span class="pre">n_samples</span></code>は、すべての指標を計算できたfoldの行だけを数えます。学習データの行数より少なければ、除かれたfoldがあります。
@@ -674,7 +674,7 @@
 <section id="id4">
 <h2>コントローラーによる切り替え<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">ThresholdController(position,</span> <span class="pre">levels,</span> <span class="pre">metric=&quot;spearman&quot;,</span> <span class="pre">source=&quot;strategy.surrogate_manager&quot;)</span></code>は、指標が昇順の<code class="docutils literal notranslate"><span class="pre">(lower_bound,</span> <span class="pre">component)</span></code>レベルを超えたときに<code class="docutils literal notranslate"><span class="pre">position</span></code>のコンポーネントを置き換えます。指標以下で最大の下限が勝ち、指標がないか非有限なら最初のレベルをフォールバックとして選びます。
-<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>は指標を平滑化し、<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>のような整数パラメータへ書き込みます。指標がないか<code class="docutils literal notranslate"><span class="pre">nan</span></code>の間は、平滑化した値を保ちます。
+<code class="docutils literal notranslate"><span class="pre">SmoothedController</span></code>は指標を平滑化し、<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>のような整数パラメータへ書き込みます。指標がないか<code class="docutils literal notranslate"><span class="pre">nan</span></code>の間は、平滑化した値を保ちます。<code class="docutils literal notranslate"><span class="pre">gm_max</span></code>/<code class="docutils literal notranslate"><span class="pre">gm_min</span></code>は<code class="docutils literal notranslate"><span class="pre">gm_min</span> <span class="pre">&lt;=</span> <span class="pre">gm_max</span></code>の非負整数、<code class="docutils literal notranslate"><span class="pre">update_rate</span></code>は<code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1]</span></code>の有限値、<code class="docutils literal notranslate"><span class="pre">initial_error</span></code>は<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>の有限値で、NaNを含む無効な値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。
 <code class="docutils literal notranslate"><span class="pre">gen_ctrl=0</span></code>の間も、マネージャーに<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>があれば戦略はサロゲートの学習を続けるため、コントローラーは値を再び上げられます。報告に含まれない指標名を指定すると、使える名前を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>が発生します。
 コントローラーは<code class="docutils literal notranslate"><span class="pre">runtime.add_controller(controller)</span></code>で登録し、コミット済みステップごとに1回判断して<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>または<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>コマンドを返します。</p>
 <p>次の例は<code class="docutils literal notranslate"><span class="pre">ThresholdController</span></code>でサロゲートマネージャーを置き換えます。</p>

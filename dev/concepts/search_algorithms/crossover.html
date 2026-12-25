@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Crossover &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
+    <title>Crossover &#8212; saealib 0.1.1.dev261+gf06b376a3 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=fe9bf641"></script>
+    <script src="../../_static/documentation_options.js?v=fee3466f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -648,6 +648,7 @@ Groups that fail the gate simply duplicate the parents as children, so both meth
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">prob</span></code> is a scalar probability in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>; any real scalar, including <code class="docutils literal notranslate"><span class="pre">Fraction</span></code>, is accepted. <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> and <code class="docutils literal notranslate"><span class="pre">swap_rate</span></code> accept a scalar, a 0-d array, or a per-variable 1-D array with every element in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>; invalid values raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>. Direct subclasses of the base <code class="docutils literal notranslate"><span class="pre">Crossover</span></code> keep their own <code class="docutils literal notranslate"><span class="pre">prob</span></code> semantics; subclasses that inherit a bundled crossover keep its constructor and <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> checks.</p>
 <p>For problems with only continuous variables, pick one of these and pass it to <code class="docutils literal notranslate"><span class="pre">GA(crossover=...,</span> <span class="pre">...)</span></code>.
 The basic decision is: <code class="docutils literal notranslate"><span class="pre">CrossoverBLXAlpha</span></code>/<code class="docutils literal notranslate"><span class="pre">CrossoverUniform</span></code> work well for unconstrained problems, and <code class="docutils literal notranslate"><span class="pre">CrossoverSBX</span></code> when you need crossover that takes advantage of the bounds.</p>
 <p>For problems where design variables mix integer and categorical variables, <code class="docutils literal notranslate"><span class="pre">GA</span></code> uses a different <code class="docutils literal notranslate"><span class="pre">Crossover</span></code> instance per variable type.

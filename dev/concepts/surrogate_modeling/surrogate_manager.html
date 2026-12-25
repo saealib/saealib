@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SurrogateManager &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
+    <title>SurrogateManager &#8212; saealib 0.1.1.dev261+gf06b376a3 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=fe9bf641"></script>
+    <script src="../../_static/documentation_options.js?v=fee3466f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -640,7 +640,7 @@ Inspect diagnostics with <code class="docutils literal notranslate"><span class=
 Because it reuses and refits the same <code class="docutils literal notranslate"><span class="pre">surrogate</span></code> instance across candidates, it isn’t thread-safe.</p>
 <p><code class="docutils literal notranslate"><span class="pre">CompositeSurrogateManager(managers)</span></code> calls each named manager’s <code class="docutils literal notranslate"><span class="pre">predict()</span></code> and returns a multi-channel <code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>.
 Use <code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code> to evaluate one acquisition per channel and combine the resulting score arrays with <code class="docutils literal notranslate"><span class="pre">product_combine</span></code> or <code class="docutils literal notranslate"><span class="pre">rank_weighted_combine(weights=None)</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">n_ref=10)</span></code> uses <code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet()</span></code> when <code class="docutils literal notranslate"><span class="pre">training_set</span></code> is omitted.</p>
+<p><code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">n_ref=10)</span></code> uses <code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet()</span></code> when <code class="docutils literal notranslate"><span class="pre">training_set</span></code> is omitted. <code class="docutils literal notranslate"><span class="pre">n_ref</span></code> is a positive integer.</p>
 <p>See <a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a> and <a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>, respectively, for details on each manager’s <code class="docutils literal notranslate"><span class="pre">training_set</span></code>/<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code> arguments.
 Before fitting, a manager leaves rows with infinite objective or constraint targets out of data whose training set declares <code class="docutils literal notranslate"><span class="pre">target_kind</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>, and warns once per run with the count and the advice to raise an exception or return NaN with <code class="docutils literal notranslate"><span class="pre">on_failure=&quot;skip&quot;</span></code> for a failed evaluation.</p>
 <section id="archive-based-acquisitions">

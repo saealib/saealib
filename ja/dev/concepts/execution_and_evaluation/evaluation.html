@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluator &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>Evaluator &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=67814def"></script>
+    <script src="../../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -603,7 +603,7 @@
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">f</span></code></strong>：生の目的値。形状は<code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_obj)</span></code>。</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">g</span></code></strong>：生の制約値。形状は<code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n_constraints)</span></code>。制約がない場合は<code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">0)</span></code>。</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">candidate_ids</span></code></strong>：指定した場合の結果各行の候補ID。</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">cost</span></code></strong>、<strong><code class="docutils literal notranslate"><span class="pre">noise</span></code></strong>、<strong><code class="docutils literal notranslate"><span class="pre">outputs</span></code></strong>：任意の評価コスト、ノイズ、追加出力配列。</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">cost</span></code></strong>、<strong><code class="docutils literal notranslate"><span class="pre">noise</span></code></strong>、<strong><code class="docutils literal notranslate"><span class="pre">outputs</span></code></strong>：任意の評価コスト、ノイズ、追加出力配列。指定した<code class="docutils literal notranslate"><span class="pre">cost</span></code>は有限の非負値である必要があり、NaN、無限大、負の値は<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>に<code class="docutils literal notranslate"><span class="pre">cv</span></code>フィールドはなく、実行側がすべての評価経路で最適化の<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>を使って生の<code class="docutils literal notranslate"><span class="pre">g</span></code>から<code class="docutils literal notranslate"><span class="pre">cv</span></code>を導出します。</p>
 </section>

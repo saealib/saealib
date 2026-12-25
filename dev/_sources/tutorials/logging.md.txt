@@ -55,7 +55,7 @@ result = minimize(
 # ...
 ```
 
-`logging_generation` switches what it records based on the number of objectives: for single-objective it records the best objective value, and for multi-objective it records the size of the first non-dominated front and the range of values per objective.
+`logging_generation` switches what it records based on the number of objectives: for single-objective it records the best feasible objective value, and for multi-objective it records the size of the best feasible first front and the range of values per objective, using the problem direction as `Result` does. With no row inside the bounds it logs `n/a`.
 
 If you don't want progress recorded at all, specify `verbose=False` to leave the handler unregistered.
 
@@ -92,7 +92,7 @@ result = minimize(
 
 ## Log hypervolume for multi-objective problems
 
-For multi-objective problems, registering the handler returned by `logging_generation_hv(reference_point)` records the hypervolume for each generation.
+For multi-objective problems, registering the handler returned by `logging_generation_hv(reference_point)` records the hypervolume for each generation. The front and reference point are converted with the problem direction, so pass `reference_point` in raw objective space on the worse side of the front; its shape must be `(n_obj,)` (a scalar or 0-d array is accepted for one objective), and another shape raises `ValidationError` naming both shapes when INFO logging is enabled. With logging disabled the handler does nothing, and it logs nothing when no row is inside the bounds.
 
 ```python
 import numpy as np

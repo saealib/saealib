@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.callback.handlers &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>saealib.callback.handlers &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=67814def"></script>
+    <script src="../../../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -967,17 +967,24 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.callback.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">_EventContext</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.comparators</span><span class="w"> </span><span class="kn">import</span> <span class="n">non_dominated_sort</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.indicators</span><span class="w"> </span><span class="kn">import</span> <span class="n">hypervolume</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">population</span> <span class="k">as</span> <span class="n">_population</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.result</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_default_front_indices</span><span class="p">,</span>
+    <span class="n">_selection_indices</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_in_bounds_archive</span><span class="p">(</span><span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the archive without its rows outside the bounds.&quot;&quot;&quot;</span>
-    <span class="n">inside</span> <span class="o">=</span> <span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">archive</span> <span class="k">if</span> <span class="n">inside</span><span class="o">.</span><span class="n">all</span><span class="p">()</span> <span class="k">else</span> <span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">inside</span><span class="p">))</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_best_front_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the objective rows of the default best front.&quot;&quot;&quot;</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_population</span><span class="o">.</span><span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">f</span><span class="p">[:</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">indices</span> <span class="o">=</span> <span class="n">_default_front_indices</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">f</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="logging_generation">
@@ -1005,13 +1012,26 @@ window.runMermaid = runMermaid;</script>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Generation </span><span class="si">%d</span><span class="s2"> started. fe: </span><span class="si">%d</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">)</span>
         <span class="k">return</span>
 
+    <span class="n">archive</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">archive</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_population</span><span class="o">.</span><span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                <span class="s2">&quot;Generation </span><span class="si">%d</span><span class="s2"> started. fe: </span><span class="si">%d</span><span class="s2">. Best f: n/a&quot;</span><span class="p">,</span>
+                <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span>
+                <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                <span class="s2">&quot;Generation </span><span class="si">%d</span><span class="s2"> started. fe: </span><span class="si">%d</span><span class="s2">. Front1 size: 0. n/a&quot;</span><span class="p">,</span>
+                <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span>
+                <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span>
     <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="n">cmp</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">comparator</span>
-        <span class="n">archive</span> <span class="o">=</span> <span class="n">_in_bounds_archive</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span>
-        <span class="n">sorted_idxs</span> <span class="o">=</span> <span class="n">cmp</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
-        <span class="n">best_f</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[</span><span class="n">sorted_idxs</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sorted_idxs</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">&quot;n/a&quot;</span>
-        <span class="p">)</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">pool</span> <span class="o">=</span> <span class="n">_selection_indices</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">pool</span><span class="p">]</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">best_f</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">pool</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">scores</span><span class="p">))]]</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
             <span class="s2">&quot;Generation </span><span class="si">%d</span><span class="s2"> started. fe: </span><span class="si">%d</span><span class="s2">. Best f: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span>
             <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span>
@@ -1019,12 +1039,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">best_f</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">_in_bounds_archive</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">_</span><span class="p">,</span> <span class="n">fronts</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
-        <span class="n">front1_idxs</span> <span class="o">=</span> <span class="n">fronts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">fronts</span> <span class="k">else</span> <span class="p">[]</span>
-        <span class="n">front1_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">front1_idxs</span><span class="p">)</span>
+        <span class="n">f_front1</span> <span class="o">=</span> <span class="n">_best_front_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
+        <span class="n">front1_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">f_front1</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">front1_size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">f_front1</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">front1_idxs</span><span class="p">]</span>
             <span class="n">f_min</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">f_front1</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
             <span class="n">f_max</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">f_front1</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
             <span class="n">ranges_str</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
@@ -1049,13 +1066,20 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Return a handler that logs the hypervolume per generation.</span>
 
 <span class="sd">    Computes the hypervolume of the first Pareto front in the archive with</span>
-<span class="sd">    respect to the given reference point (minimization convention).</span>
+<span class="sd">    respect to the given reference point. The front and reference are converted</span>
+<span class="sd">    with the direction of the problem, so ``reference_point`` is given in raw</span>
+<span class="sd">    objective space on the worse side of the front under that direction.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    reference_point : np.ndarray</span>
 <span class="sd">        Reference (nadir) point, shape (n_obj,). Each component should be</span>
-<span class="sd">        strictly greater than the best achievable value per objective.</span>
+<span class="sd">        strictly greater than the best achievable value per objective. For a</span>
+<span class="sd">        single objective, a scalar or 0-d array is also accepted.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    The handler does nothing when INFO logging is disabled.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -1074,14 +1098,20 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_callback</span><span class="p">(</span><span class="n">event</span><span class="p">:</span> <span class="n">GenerationStartEvent</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">logger</span><span class="o">.</span><span class="n">isEnabledFor</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">):</span>
             <span class="k">return</span>
-
         <span class="n">ctx</span><span class="p">:</span> <span class="n">_EventContext</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">ctx</span>
-        <span class="n">f</span> <span class="o">=</span> <span class="n">_in_bounds_archive</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span>
-        <span class="n">_</span><span class="p">,</span> <span class="n">fronts</span> <span class="o">=</span> <span class="n">non_dominated_sort</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">fronts</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">fronts</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+        <span class="n">effective_ref</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span> <span class="k">if</span> <span class="n">ctx</span><span class="o">.</span><span class="n">n_obj</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">ref</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">ref</span>
+        <span class="k">if</span> <span class="n">effective_ref</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">n_obj</span><span class="p">,):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;reference_point has shape </span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, but the problem has &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">n_obj</span><span class="si">}</span><span class="s2"> objectives; expected shape (</span><span class="si">{</span><span class="n">ctx</span><span class="o">.</span><span class="n">n_obj</span><span class="si">}</span><span class="s2">,)&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span>
-        <span class="n">f_front1</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">fronts</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
-        <span class="n">hv</span> <span class="o">=</span> <span class="n">hypervolume</span><span class="p">(</span><span class="n">f_front1</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
+        <span class="n">f_front1</span> <span class="o">=</span> <span class="n">_best_front_rows</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">archive</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">f_front1</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">sign</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">hv</span> <span class="o">=</span> <span class="n">hypervolume</span><span class="p">(</span><span class="n">f_front1</span> <span class="o">*</span> <span class="n">sign</span><span class="p">,</span> <span class="n">effective_ref</span> <span class="o">*</span> <span class="n">sign</span><span class="p">)</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Generation </span><span class="si">%d</span><span class="s2">. fe: </span><span class="si">%d</span><span class="s2">. HV: </span><span class="si">%.6g</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">gen</span><span class="p">,</span> <span class="n">ctx</span><span class="o">.</span><span class="n">fe</span><span class="p">,</span> <span class="n">hv</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">_callback</span></div>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Logging Progress &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
+    <title>Logging Progress &#8212; saealib 0.1.1.dev261+gf06b376a3 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=fe9bf641"></script>
+    <script src="../_static/documentation_options.js?v=fee3466f"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -601,7 +601,7 @@ This page shows how to configure the destination and level for standard logging 
 <span class="c1"># ...</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">logging_generation</span></code> switches what it records based on the number of objectives: for single-objective it records the best objective value, and for multi-objective it records the size of the first non-dominated front and the range of values per objective.</p>
+<p><code class="docutils literal notranslate"><span class="pre">logging_generation</span></code> switches what it records based on the number of objectives: for single-objective it records the best feasible objective value, and for multi-objective it records the size of the best feasible first front and the range of values per objective, using the problem direction as <code class="docutils literal notranslate"><span class="pre">Result</span></code> does. With no row inside the bounds it logs <code class="docutils literal notranslate"><span class="pre">n/a</span></code>.</p>
 <p>If you don’t want progress recorded at all, specify <code class="docutils literal notranslate"><span class="pre">verbose=False</span></code> to leave the handler unregistered.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
     <span class="n">expensive_func</span><span class="p">,</span>
@@ -635,7 +635,7 @@ This page shows how to configure the destination and level for standard logging 
 </section>
 <section id="log-hypervolume-for-multi-objective-problems">
 <h2>Log hypervolume for multi-objective problems<a class="headerlink" href="#log-hypervolume-for-multi-objective-problems" title="Link to this heading">#</a></h2>
-<p>For multi-objective problems, registering the handler returned by <code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code> records the hypervolume for each generation.</p>
+<p>For multi-objective problems, registering the handler returned by <code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code> records the hypervolume for each generation. The front and reference point are converted with the problem direction, so pass <code class="docutils literal notranslate"><span class="pre">reference_point</span></code> in raw objective space on the worse side of the front; its shape must be <code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code> (a scalar or 0-d array is accepted for one objective), and another shape raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> naming both shapes when INFO logging is enabled. With logging disabled the handler does nothing, and it logs nothing when no row is inside the bounds.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">GenerationStartEvent</span><span class="p">,</span>

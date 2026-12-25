@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=67814def"></script>
+    <script src="../../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -655,6 +655,7 @@
 <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>は個体単位ではなく世代単位でサロゲートと真の評価を切り替えます。
 Plannerがスコアを必要とする場合（<code class="docutils literal notranslate"><span class="pre">RatioEvaluation</span></code>、<code class="docutils literal notranslate"><span class="pre">TopKEvaluation</span></code>）や、FeedbackBuilderが予測を必要とする場合（<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>）、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>は最後の世代の候補も予測します。スコアを付けるのは、Plannerが必要とする場合だけです。<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>では、サロゲートがラベル、順位、制約値ではなく目的値を予測する必要があります（<a class="reference internal" href="../surrogate_modeling/training_set.html"><span class="std std-doc">TrainingSet</span></a>を参照）。<code class="docutils literal notranslate"><span class="pre">gen_ctrl=0</span></code>では先にサロゲートを学習します。スコアを必要とするPlannerには、サロゲートマネージャーと獲得関数が必要です。
 <code class="docutils literal notranslate"><span class="pre">PSO</span></code>を使う<code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>と<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>は、<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>の残りが粒子数以上のときだけ次の世代を始めます。Plannerが一部の粒子だけを評価する場合も同じです。そのため、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>と<code class="docutils literal notranslate"><span class="pre">TopKEvaluation</span></code>や<code class="docutils literal notranslate"><span class="pre">RatioEvaluation</span></code>の組み合わせでは、最大で粒子数より1少ない評価回数が使われずに残ります。
+それ以外のアルゴリズムでは、明示的に渡した場合も含め、組み込みの<code class="docutils literal notranslate"><span class="pre">RatioEvaluation</span></code>、<code class="docutils literal notranslate"><span class="pre">TopKEvaluation</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluateAll</span></code>が<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>の残り予算に収まる行だけを選び、予算を使い切ると実行は<code class="docutils literal notranslate"><span class="pre">hard_max_fe</span></code>で終了します。<code class="docutils literal notranslate"><span class="pre">EvaluateAll</span></code>は全候補が収まる場合は候補順を保ち、予算で絞る場合も選んだ最良の行を候補順に並べます。<code class="docutils literal notranslate"><span class="pre">RatioEvaluation</span></code>と<code class="docutils literal notranslate"><span class="pre">TopKEvaluation</span></code>は選んだ行をスコア順に並べます。独自のPlannerや、<code class="docutils literal notranslate"><span class="pre">plan()</span></code>を上書きしたサブクラスが予算を超える計画を返す場合は拒否されます。
 <code class="docutils literal notranslate"><span class="pre">DirectStrategy</span></code>はサロゲートを一切使わない比較対象です。
 定常状態の非同期実行では、<code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>と<code class="docutils literal notranslate"><span class="pre">AsyncEvaluator</span></code>を組み合わせ、<code class="docutils literal notranslate"><span class="pre">Optimizer.create_runtime(evaluator=...)</span></code>に渡します。</p>
 </section>

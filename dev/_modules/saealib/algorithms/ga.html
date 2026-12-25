@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.ga &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
+    <title>saealib.algorithms.ga &#8212; saealib 0.1.1.dev261+gf06b376a3 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=fe9bf641"></script>
+    <script src="../../../_static/documentation_options.js?v=fee3466f"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -961,11 +961,13 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib._argument_checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">_probability</span><span class="p">,</span> <span class="n">_variable_probability</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">_operator_rng</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Algorithm</span><span class="p">,</span>
@@ -978,7 +980,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">CrossoverIntegerSBX</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Diagnostic</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.mutation.mutation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Mutation</span><span class="p">,</span>
     <span class="n">MutationCategorical</span><span class="p">,</span>
@@ -1031,6 +1033,24 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">&quot;mapping &#39;crossover&#39; and/or &#39;mutation&#39; to one of those modes&quot;</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">variation_execution</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="s2">&quot;batch&quot;</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_accepted_probability</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether the bundled crossovers accept ``value`` and its default.&quot;&quot;&quot;</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="n">_probability</span><span class="p">(</span><span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">ValidationError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="mf">1.0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_accepted_prob_var</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether the typed mutations accept ``value`` and its default.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="n">_variable_probability</span><span class="p">(</span><span class="s2">&quot;prob_var&quot;</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">ValidationError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_route_crossover</span><span class="p">(</span>
@@ -1417,6 +1437,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">,</span>
         <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">asked</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">popsize</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">pool</span><span class="p">))</span>
+    <span class="n">returned</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">survivor_idx</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">returned</span> <span class="o">!=</span> <span class="n">asked</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">survivor_selection</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> returned </span><span class="si">{</span><span class="n">returned</span><span class="si">}</span><span class="s2"> survivor(s) &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;for </span><span class="si">{</span><span class="n">asked</span><span class="si">}</span><span class="s2"> asked&quot;</span>
+        <span class="p">)</span>
 
     <span class="k">if</span> <span class="ow">not</span> <span class="n">population</span><span class="o">.</span><span class="n">_replace_from_population</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="n">survivor_idx</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
         <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
@@ -1549,9 +1576,11 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
-<span class="sd">        The default integer and categorical mutations copy only</span>
-<span class="sd">        ``mutation.prob_var``. Later assignments and ``SetParameter`` calls</span>
-<span class="sd">        leave the copied attributes unchanged.</span>
+<span class="sd">        The bundled default integer and categorical operators receive</span>
+<span class="sd">        ``crossover.prob`` and ``mutation.prob_var`` only when those values</span>
+<span class="sd">        pass their own checks; otherwise they use ``prob=1.0`` and</span>
+<span class="sd">        ``prob_var=None``. Later assignments and ``SetParameter`` calls leave</span>
+<span class="sd">        the copied attributes unchanged.</span>
 
 <span class="sd">        For each parent pair, ``GA`` uses the current ``crossover.prob`` to</span>
 <span class="sd">        decide whether to cross over all variable types together. The</span>
@@ -1568,27 +1597,29 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">variation_execution</span> <span class="o">=</span> <span class="n">variation_execution</span>
         <span class="n">_resolve_variation_execution</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">variation_execution</span><span class="p">,</span> <span class="s2">&quot;crossover&quot;</span><span class="p">)</span>
 
-        <span class="n">_cr</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-        <span class="n">_pv</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">mutation</span><span class="p">,</span> <span class="s2">&quot;prob_var&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">prob_ok</span><span class="p">,</span> <span class="n">prob</span> <span class="o">=</span> <span class="n">_accepted_probability</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="s2">&quot;prob&quot;</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+        <span class="n">prob_var_ok</span><span class="p">,</span> <span class="n">prob_var</span> <span class="o">=</span> <span class="n">_accepted_prob_var</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">mutation</span><span class="p">,</span> <span class="s2">&quot;prob_var&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+        <span class="n">typed_prob</span> <span class="o">=</span> <span class="n">prob</span> <span class="k">if</span> <span class="n">prob_ok</span> <span class="k">else</span> <span class="mf">1.0</span>
+        <span class="n">typed_prob_var</span> <span class="o">=</span> <span class="n">prob_var</span> <span class="k">if</span> <span class="n">prob_var_ok</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="p">:</span> <span class="n">Crossover</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">integer_crossover</span>
             <span class="k">if</span> <span class="n">integer_crossover</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">CrossoverIntegerSBX</span><span class="p">(</span><span class="n">_cr</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">CrossoverIntegerSBX</span><span class="p">(</span><span class="n">typed_prob</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mf">20.0</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">integer_mutation</span><span class="p">:</span> <span class="n">Mutation</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">integer_mutation</span>
             <span class="k">if</span> <span class="n">integer_mutation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">MutationIntegerUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="n">_pv</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">MutationIntegerUniform</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="n">typed_prob_var</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span><span class="p">:</span> <span class="n">Crossover</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">categorical_crossover</span>
             <span class="k">if</span> <span class="n">categorical_crossover</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">CrossoverCategorical</span><span class="p">(</span><span class="n">_cr</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">CrossoverCategorical</span><span class="p">(</span><span class="n">typed_prob</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">categorical_mutation</span><span class="p">:</span> <span class="n">Mutation</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">categorical_mutation</span>
             <span class="k">if</span> <span class="n">categorical_mutation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">MutationCategorical</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="n">_pv</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">MutationCategorical</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="n">typed_prob_var</span><span class="p">)</span>
         <span class="p">)</span>
 
         <span class="n">_require_typed_crossover</span><span class="p">(</span>
@@ -1620,6 +1651,38 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
                         <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has post hooks but no matching variables&quot;</span>
                     <span class="p">)</span>
+        <span class="n">affected</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">type</span><span class="p">[</span><span class="n">Mutation</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">mask</span><span class="p">,</span> <span class="n">typed</span><span class="p">,</span> <span class="n">option</span><span class="p">,</span> <span class="n">bundled</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span>
+                <span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">integer_mutation</span><span class="p">,</span>
+                <span class="s2">&quot;integer_mutation&quot;</span><span class="p">,</span>
+                <span class="n">MutationIntegerUniform</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="p">(</span>
+                <span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">categorical_mutation</span><span class="p">,</span>
+                <span class="s2">&quot;categorical_mutation&quot;</span><span class="p">,</span>
+                <span class="n">MutationCategorical</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">typed</span><span class="p">)</span> <span class="ow">is</span> <span class="n">bundled</span> <span class="ow">and</span> <span class="n">typed</span><span class="o">.</span><span class="n">prob_var</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">affected</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">option</span><span class="p">,</span> <span class="n">bundled</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">affected</span><span class="p">:</span>
+            <span class="n">accepted</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_accepted_prob_var</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">prob_var</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">accepted</span><span class="p">:</span>
+                <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="o">.</span><span class="n">prob_var</span>
+                <span class="n">targets</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">option</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)&quot;</span> <span class="k">for</span> <span class="n">option</span><span class="p">,</span> <span class="bp">cls</span> <span class="ow">in</span> <span class="n">affected</span>
+                <span class="p">)</span>
+                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mutation</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.prob_var=</span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2"> could not be &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;passed to the default </span><span class="si">{</span><span class="n">targets</span><span class="si">}</span><span class="s2">, which use prob_var=None; set &quot;</span>
+                    <span class="s2">&quot;integer_mutation= or categorical_mutation= on GA to set the &quot;</span>
+                    <span class="s2">&quot;per-variable mutation rate&quot;</span><span class="p">,</span>
+                    <span class="ne">RuntimeWarning</span><span class="p">,</span>
+                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                <span class="p">)</span>
         <span class="k">return</span> <span class="p">()</span></div>
 
 

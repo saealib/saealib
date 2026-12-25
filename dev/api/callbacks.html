@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Callbacks &#8212; saealib 0.1.1.dev259+g1342feb02 documentation</title>
+    <title>Callbacks &#8212; saealib 0.1.1.dev261+gf06b376a3 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=fe9bf641"></script>
+    <script src="../_static/documentation_options.js?v=fee3466f"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -964,17 +964,27 @@ evaluation count.</p>
 <span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">logging_generation_hv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference_point</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/saealib/callback/handlers.html#logging_generation_hv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.logging_generation_hv" title="Link to this definition">#</a></dt>
 <dd><p>Return a handler that logs the hypervolume per generation.</p>
 <p>Computes the hypervolume of the first Pareto front in the archive with
-respect to the given reference point (minimization convention).</p>
+respect to the given reference point. The front and reference are converted
+with the direction of the problem, so <code class="docutils literal notranslate"><span class="pre">reference_point</span></code> is given in raw
+objective space on the worse side of the front under that direction.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>reference_point</strong> (<em>np.ndarray</em>) – Reference (nadir) point, shape (n_obj,). Each component should be
-strictly greater than the best achievable value per objective.</p>
+strictly greater than the best achievable value per objective. For a
+single objective, a scalar or 0-d array is also accepted.</p>
 </dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A handler compatible with <code class="docutils literal notranslate"><span class="pre">CallbackManager.register</span></code>.</p>
+</dl>
+<p class="rubric">Notes</p>
+<p>The handler does nothing when INFO logging is disabled.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A handler compatible with <code class="docutils literal notranslate"><span class="pre">CallbackManager.register</span></code>.</p>
 </dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Callable[[<a class="reference internal" href="_autosummary/saealib.GenerationStartEvent.html#saealib.GenerationStartEvent" title="saealib.GenerationStartEvent">GenerationStartEvent</a>], None]</p>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>Callable[[<a class="reference internal" href="_autosummary/saealib.GenerationStartEvent.html#saealib.GenerationStartEvent" title="saealib.GenerationStartEvent">GenerationStartEvent</a>], None]</p>
+</dd>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>reference_point</strong> (<em>ndarray</em>)</p>
 </dd>
 </dl>
 <p class="rubric">Examples</p>

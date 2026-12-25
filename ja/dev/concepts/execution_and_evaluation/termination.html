@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Termination &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>Termination &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=67814def"></script>
+    <script src="../../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -666,10 +666,11 @@
 <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>や<code class="docutils literal notranslate"><span class="pre">Termination.all_of</span></code>で組み合わせても上限にはなりません。
 これらの条件が使う実行可能性は、探索時の<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>緩和や独自の<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>ではなく、制約の定義（各制約のしきい値または許容幅）で決まります。</p>
 <p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code>はステップの合間に確認する緩い上限です。始まったステップは最後まで実行されるため<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>を超えることがあり、初期候補が<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>より多い場合もすべての初期候補を評価します。<code class="docutils literal notranslate"><span class="pre">Problem.hard_max_fe</span></code>は決して超えません。残りのハード予算を超える評価は実行しません。</p>
+<p>最外側の最適化が評価を計上しないコミット済みステップを100回連続で経過し、run全体（内側の最適化を含むすべての問題）の評価回数が変わらず、実行中の評価もないとき、runは戦略名と回数を示す<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>を1回出します。runはそのまま続くため、ステップが何も評価しないrunは<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>だけでは終わらず、<code class="docutils literal notranslate"><span class="pre">max_steps(...)</span></code>または<code class="docutils literal notranslate"><span class="pre">max_gen(...)</span></code>で上限を決める必要があります。</p>
 </section>
 <section id="id3">
 <h2>実行中のしきい値の変更<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code>、<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>、<code class="docutils literal notranslate"><span class="pre">max_steps</span></code>、<code class="docutils literal notranslate"><span class="pre">f_target</span></code>の<code class="docutils literal notranslate"><span class="pre">value</span></code>と、<code class="docutils literal notranslate"><span class="pre">stalled</span></code>の<code class="docutils literal notranslate"><span class="pre">window</span></code>/<code class="docutils literal notranslate"><span class="pre">tol</span></code>はruntime parameterです。コントローラーや<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>が確定点で変更でき、変更はrunが次に参照する観測から適用されます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code>、<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>、<code class="docutils literal notranslate"><span class="pre">max_steps</span></code>、<code class="docutils literal notranslate"><span class="pre">f_target</span></code>の<code class="docutils literal notranslate"><span class="pre">value</span></code>と、<code class="docutils literal notranslate"><span class="pre">stalled</span></code>の<code class="docutils literal notranslate"><span class="pre">window</span></code>/<code class="docutils literal notranslate"><span class="pre">tol</span></code>はruntime parameterです。コントローラーや<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>が確定点で変更でき、変更はrunが次に参照する観測から適用されます。回数は整数または整数値の浮動小数を受け付けて整数として保存します。<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>、<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>、<code class="docutils literal notranslate"><span class="pre">max_steps</span></code>は0以上、<code class="docutils literal notranslate"><span class="pre">stalled</span></code>は1以上の<code class="docutils literal notranslate"><span class="pre">window</span></code>と0以上の有限の<code class="docutils literal notranslate"><span class="pre">tol</span></code>を要求し、<code class="docutils literal notranslate"><span class="pre">f_target</span></code>はNaNを拒否します。複数パラメータの変更は、どれも代入する前にすべてを検証します。無効な構築値やパラメータ書き込みは、パラメータ名、値、許容範囲を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">SetParameter</span>
 
 <span class="c1"># Termination(max_fe(100) | stalled(10)) placed on the root optimizer</span>

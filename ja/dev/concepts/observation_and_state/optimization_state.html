@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationState &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>OptimizationState &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=67814def"></script>
+    <script src="../../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -708,7 +708,7 @@
 </tbody>
 </table>
 </div>
-<p>評価を1回も行わず、空のアーカイブのまま<code class="docutils literal notranslate"><span class="pre">&quot;empty_proposal&quot;</span></code>で終了する実行は、代わりに<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。Initializerを使うか、空のPopulationから候補を提案する戦略を使ってください。</p>
+<p>評価を1回も行わず、アーカイブまたはPopulationが空のまま<code class="docutils literal notranslate"><span class="pre">&quot;empty_proposal&quot;</span></code>で終了する実行は、代わりに<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。Initializerを使うか、空のPopulationから候補を提案する戦略を使ってください。</p>
 <p>既定では、各コンポーネント位置が実行エントロピー、位置、置換番号、branchキーから独自のストリームを導出します。コンポーネントに明示した<code class="docutils literal notranslate"><span class="pre">seed</span></code>はその導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。1つの最適化が同じステップの中で同じ<code class="docutils literal notranslate"><span class="pre">common</span></code>を渡して作ったbranchは、キーが異なっても同じ乱数を引きます。branchごとに独立したストリームが必要なら、<code class="docutils literal notranslate"><span class="pre">seed</span></code>と<code class="docutils literal notranslate"><span class="pre">common</span></code>をどちらも省略し、異なるキーを使ってください。</p>
 <p>記録された実行の<code class="docutils literal notranslate"><span class="pre">History</span></code>は、観測とは別に<code class="docutils literal notranslate"><span class="pre">runtime.histories</span></code>から参照できます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">history_channels</span></code>が受け付ける名前は次のとおりです。<code class="docutils literal notranslate"><span class="pre">&quot;summary&quot;</span></code>（進んだ公開ごとに1行のカウンターと要約統計）、<code class="docutils literal notranslate"><span class="pre">&quot;front&quot;</span></code>（Paretoアーカイブの目的値）、<code class="docutils literal notranslate"><span class="pre">&quot;population&quot;</span></code>（公開された個体群の目的値、可能なら密な<code class="docutils literal notranslate"><span class="pre">x</span></code>）、<code class="docutils literal notranslate"><span class="pre">&quot;surrogate_accuracy&quot;</span></code>（予測を伴う戦略ステップの確定した評価リクエストごとの予測値と真値）、<code class="docutils literal notranslate"><span class="pre">&quot;decision_candidates&quot;</span></code>（評価計画ごとの候補、選択マスク、獲得スコア、予測、可能なら密な候補行）、<code class="docutils literal notranslate"><span class="pre">&quot;evaluation&quot;</span></code>（確定した評価リクエストごとの候補ID、生の<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>、<code class="docutils literal notranslate"><span class="pre">cv</span></code>、<code class="docutils literal notranslate"><span class="pre">cost</span></code>、<code class="docutils literal notranslate"><span class="pre">noise</span></code>、状態、カウンター）。<code class="docutils literal notranslate"><span class="pre">None</span></code>は<code class="docutils literal notranslate"><span class="pre">(&quot;summary&quot;,)</span></code>を記録し、<code class="docutils literal notranslate"><span class="pre">()</span></code>は何も記録しません。未知の名前は受け付ける名前の一覧を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>

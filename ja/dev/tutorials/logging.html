@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>進捗のログ記録 &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>進捗のログ記録 &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=67814def"></script>
+    <script src="../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -602,7 +602,7 @@
 <span class="c1"># ...</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>は目的数に応じて記録内容を切り替えます。単目的では最良目的値を記録し、多目的では最初の非劣フロントのサイズと目的ごとの値の範囲を記録します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">logging_generation</span></code>は目的数に応じて記録内容を切り替えます。単目的では実行可能な最良目的値を記録し、多目的では問題の方向に従う最良の実行可能フロントのサイズと目的ごとの値の範囲を、<code class="docutils literal notranslate"><span class="pre">Result</span></code>と同じ規則で記録します。範囲内の行が無い場合は<code class="docutils literal notranslate"><span class="pre">n/a</span></code>を記録します。</p>
 <p>進捗をまったく記録したくない場合は、<code class="docutils literal notranslate"><span class="pre">verbose=False</span></code>を指定してハンドラーを登録しないようにします。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
     <span class="n">expensive_func</span><span class="p">,</span>
@@ -636,7 +636,7 @@
 </section>
 <section id="id4">
 <h2>多目的問題のハイパーボリュームを記録する<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
-<p>多目的問題では、<code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code>が返すハンドラーを登録すると、世代ごとのハイパーボリュームを記録します。</p>
+<p>多目的問題では、<code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code>が返すハンドラーを登録すると、世代ごとのハイパーボリュームを記録します。フロントと参照点は問題の方向に合わせて変換されるため、<code class="docutils literal notranslate"><span class="pre">reference_point</span></code>は目的空間でフロントより悪い側の値として渡します。形状は<code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>でなければならず（1目的ではスカラーまたは0次元配列も受理します）、INFOログが有効なときに別の形状なら両方の形状を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。ログが無効なときは何もしません。範囲内の行が無い場合も何も記録しません。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">GenerationStartEvent</span><span class="p">,</span>

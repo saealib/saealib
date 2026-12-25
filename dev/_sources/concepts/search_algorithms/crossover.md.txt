@@ -36,6 +36,8 @@ Groups that fail the gate simply duplicate the parents as children, so both meth
 | `CrossoverIntegerSBX` | `prob, eta, *, prob_var=0.5` | Performs the same computation as `CrossoverSBX` {cite}`deb1995sbx` and then rounds to an integer. For integer variables |
 | `CrossoverCategorical` | `prob` | Copies each dimension's value directly from one parent or the other, 50/50. For categorical variables |
 
+`prob` is a scalar probability in `[0, 1]`; any real scalar, including `Fraction`, is accepted. `prob_var` and `swap_rate` accept a scalar, a 0-d array, or a per-variable 1-D array with every element in `[0, 1]`; invalid values raise `ValidationError`. Direct subclasses of the base `Crossover` keep their own `prob` semantics; subclasses that inherit a bundled crossover keep its constructor and `SetParameter` checks.
+
 For problems with only continuous variables, pick one of these and pass it to `GA(crossover=..., ...)`.
 The basic decision is: `CrossoverBLXAlpha`/`CrossoverUniform` work well for unconstrained problems, and `CrossoverSBX` when you need crossover that takes advantage of the bounds.
 

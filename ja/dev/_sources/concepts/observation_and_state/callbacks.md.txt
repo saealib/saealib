@@ -60,6 +60,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 `PostAskEvent`は密な`x`候補を返す`Algorithm.ask()`呼び出しごとに1回発火するため、`GenerationBasedStrategy(gen_ctrl)`では1ステップに`gen_ctrl + 1`回発火します。`PostCrossoverEvent`と`PostMutationEvent`は交叉または変異の呼び出しごとに1回発火するため、`GA`では`PostAskEvent`とともに発火し、`PSO`では`PostAskEvent`だけが発火します。
 `PostEvaluationEvent`は公開された評価計画ごとに1回発火し、遷移が要求する評価では発火しません。`PostEvaluationRequestEvent`は、初期リクエストと遷移リクエストを含む計上対象の評価リクエストごとに1回発火します。
 `ConfigurationCommittedEvent`は構成を変える公開のときだけ発火し、`RoleCallEvent`は観測対象のロールメソッド呼び出しの前後に1回ずつ発火します。
+`RoleCallEvent`通知は最外側のステップがコミットするまでキューに置かれるため、失敗して再試行されたステップでは、失敗前に評価された行に対する`violation_aggregator`の呼び出し自体は行われますが、その`RoleCallEvent`通知は配信されません。
 
 ## ハンドラーの失敗とクローズ
 
@@ -117,7 +118,7 @@ print(len(history) > 0)
 
 ## ハイパーボリュームの追跡
 
-`logging_generation_hv(reference_point)`は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラーを返します。
+`logging_generation_hv(reference_point)`は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラーを返します。INFOログが無効なときは何もしません。有効なときは参照点の形状が`(n_obj,)`である必要があり（1目的ではスカラーまたは0次元配列も受理します）、別の形状は両方の形状を示す`ValidationError`になります。
 
 ```python
 import numpy as np

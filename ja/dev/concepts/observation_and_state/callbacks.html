@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev259+g1342feb02 ドキュメント</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev261+gf06b376a3 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=67814def"></script>
+    <script src="../../_static/documentation_options.js?v=67f9fdc1"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -713,7 +713,8 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy(gen_ctrl)</span></code>は<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>のときステップごとに1回フィットし、内側の<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span></code>世代それぞれで予測と獲得関数の評価を1回行い、最後の世代を予測または採点する場合はもう1回行います。<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">=</span> <span class="pre">0</span></code>のときは、Planner、フィードバックビルダー、または精度計測が必要とする場合だけフィット・予測・採点します。予測の中で再フィットする場合も<code class="docutils literal notranslate"><span class="pre">PostSurrogateFitEvent</span></code>が発火します。
 <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>は密な<code class="docutils literal notranslate"><span class="pre">x</span></code>候補を返す<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>呼び出しごとに1回発火するため、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy(gen_ctrl)</span></code>では1ステップに<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">+</span> <span class="pre">1</span></code>回発火します。<code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code>と<code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code>は交叉または変異の呼び出しごとに1回発火するため、<code class="docutils literal notranslate"><span class="pre">GA</span></code>では<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>とともに発火し、<code class="docutils literal notranslate"><span class="pre">PSO</span></code>では<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>だけが発火します。
 <code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code>は公開された評価計画ごとに1回発火し、遷移が要求する評価では発火しません。<code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>は、初期リクエストと遷移リクエストを含む計上対象の評価リクエストごとに1回発火します。
-<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>は構成を変える公開のときだけ発火し、<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>は観測対象のロールメソッド呼び出しの前後に1回ずつ発火します。</p>
+<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>は構成を変える公開のときだけ発火し、<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>は観測対象のロールメソッド呼び出しの前後に1回ずつ発火します。
+<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>通知は最外側のステップがコミットするまでキューに置かれるため、失敗して再試行されたステップでは、失敗前に評価された行に対する<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>の呼び出し自体は行われますが、その<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>通知は配信されません。</p>
 </section>
 <section id="id3">
 <h2>ハンドラーの失敗とクローズ<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
@@ -768,7 +769,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 </section>
 <section id="id6">
 <h2>ハイパーボリュームの追跡<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code>は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラーを返します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">logging_generation_hv(reference_point)</span></code>は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラーを返します。INFOログが無効なときは何もしません。有効なときは参照点の形状が<code class="docutils literal notranslate"><span class="pre">(n_obj,)</span></code>である必要があり（1目的ではスカラーまたは0次元配列も受理します）、別の形状は両方の形状を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">GenerationStartEvent</span><span class="p">,</span>

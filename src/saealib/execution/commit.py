@@ -1093,7 +1093,13 @@ class _CommitPoint:
                 )
                 self.current = []
                 self.refusals = []
-                self._take_commands(controller.decide(self.optimization.observation))
+                from saealib.controllers import _drawing
+
+                stream = self.tables.streams.stream(Position.root().child_index(index))
+                with _drawing(stream):
+                    self._take_commands(
+                        controller.decide(self.optimization.observation)
+                    )
                 if self.refusals:
                     notices.append(self._refuse_controller_commands())
                 else:

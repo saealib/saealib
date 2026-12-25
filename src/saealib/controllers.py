@@ -8,9 +8,12 @@ Command positions are the positions of the run's component tree, such as
 ``"strategy.algorithm"``.
 
 A controller keeps its own state in its attributes.  ``decide`` is called once
-per committed step, and a retried step does not call it again.  A surrogate
-accuracy reported by a component is read from ``state.surrogate_accuracy``, a
-read-only mapping from the component's position to its last accuracy.
+per committed step, and a retried step does not call it again.  While ``decide``
+runs, and while the commands it returns are read, ``self.rng`` is the random
+generator the run derives from its seed and the controller's registration
+position.  A surrogate accuracy reported by a component is read from
+``state.surrogate_accuracy``, a read-only mapping from the component's position
+to its last accuracy.
 
 Supported
 ---------
@@ -42,7 +45,9 @@ from __future__ import annotations
 import itertools
 import math
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 from saealib._argument_checks import (
@@ -50,7 +55,7 @@ from saealib._argument_checks import (
     _positive_probability,
     _probability,
 )
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 
 if TYPE_CHECKING:
@@ -66,6 +71,18 @@ __all__ = [
 ]
 
 _MISSING = object()
+
+_STREAM: ContextVar[Any] = ContextVar("saealib_controller_stream", default=None)
+
+
+@contextmanager
+def _drawing(stream: Any) -> Generator[None]:
+    """Give controllers the stream of the run that consults them."""
+    token = _STREAM.set(stream)
+    try:
+        yield
+    finally:
+        _STREAM.reset(token)
 
 
 class Controller(ABC):
@@ -85,7 +102,55 @@ class Controller(ABC):
     with ``Runtime.add_controller``.  What the framework supports today, what
     the seam is meant to allow later, and what a controller cannot do are
     stated in the module documentation.
+
+    ``self.rng`` is available inside ``decide`` and while the returned commands
+    are read; reading it outside a run's call of ``decide`` raises
+    ``ConfigurationError`` with the code ``component_unbound``, and assigning or
+    defining ``rng`` raises ``ConfigurationError`` with the code
+    ``reserved_attribute``.  The stream belongs to the run's call of ``decide``,
+    not to the controller object, so a controller that calls the ``decide`` of
+    another controller shares its stream with it.  The run derives one stream
+    per controller from its seed and the controller's registration position and
+    keeps the generator, so the controller does not store it and adding a
+    controller does not change component streams.
     """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if cls.rng is not Controller.rng:
+            raise ConfigurationError(
+                f"{cls.__name__} defines rng; a run provides every controller "
+                "its random stream inside decide()",
+                code="reserved_attribute",
+            )
+
+    @property
+    def rng(self) -> Any:
+        """Return the generator of the run consulting this controller."""
+        stream = _STREAM.get()
+        if stream is None:
+            raise ConfigurationError(
+                f"{type(self).__name__}.rng is available only while a run "
+                "calls decide()",
+                code="component_unbound",
+            )
+        return stream
+
+    @rng.setter
+    def rng(self, value: Any) -> None:
+        raise ConfigurationError(
+            f"{type(self).__name__} cannot assign 'rng': a run gives every "
+            "controller its random stream",
+            code="reserved_attribute",
+        )
+
+    @rng.deleter
+    def rng(self) -> None:
+        raise ConfigurationError(
+            f"{type(self).__name__} cannot delete 'rng': a run gives every "
+            "controller its random stream",
+            code="reserved_attribute",
+        )
 
     @abstractmethod
     def decide(

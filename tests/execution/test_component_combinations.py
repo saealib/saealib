@@ -225,15 +225,6 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         ),
     ),
     (
-        lambda c: c.get("planner") in {"ratio", "topk"}
-        and c.get("strategy") == "gb"
-        and c.get("algorithm") == "pso",
-        (
-            "an algorithm that updates every row needs one evaluated row per "
-            "candidate; ValidationError from GenerationBasedStrategy"
-        ),
-    ),
-    (
         lambda c: c.get("feedback") == "predicted"
         and c.get("strategy") in {"direct", "steady"},
         "feedback.md: PredictedFeedback requires an objective prediction channel",

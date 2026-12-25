@@ -44,7 +44,7 @@ class _PayloadMutation(MutationUniform):
     """Mutation with a declared mutable runtime value."""
 
     def __init__(self, prob: float = 1.0, *, payload: Any = None) -> None:
-        super().__init__(prob)
+        super().__init__(prob=prob)
         self.payload = payload
 
 
@@ -65,7 +65,7 @@ class _ScaledUniform(MutationUniform):
     ) -> None:
         if scale <= 0.0:
             raise ValueError("scale must be positive")
-        super().__init__(prob, prob_var=prob_var)
+        super().__init__(prob=prob, prob_var=prob_var)
         self.scale = scale
         self.offset = offset
         self.doubled = scale * 2.0
@@ -536,7 +536,7 @@ def test_parent_rebuild_then_child_placement_applies_in_order(
 def test_unmappable_constructor_record_is_refused(checked_runtime, path: str) -> None:
     class _AliasedMutation(MutationUniform):
         def __init__(self, child: Component, scale: float = 1.0) -> None:
-            super().__init__(1.0)
+            super().__init__(prob=1.0)
             self.sibling = child
             self.scale = scale
 

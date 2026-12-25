@@ -274,7 +274,7 @@ def _surrogate_parts(accuracy):
     def ga():
         return GA(
             crossover=CrossoverBLXAlpha(0.7, 0.4),
-            mutation=MutationUniform(0.3),
+            mutation=MutationUniform(prob=0.3),
             parent_selection=SequentialSelection(),
             survivor_selection=TruncationSelection(),
         )

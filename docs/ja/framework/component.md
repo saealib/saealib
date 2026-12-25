@@ -40,7 +40,7 @@ class ScaledMutation(Mutation):
         self.step_scale = 1.0
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
-        rng = rng if rng is not None else np.random.default_rng()
+        rng = rng if rng is not None else self.rng
         span = np.asarray(mutate_range[1]) - np.asarray(mutate_range[0])
         noise = rng.normal(0.0, self.base_scale * self.step_scale * span, candidates_batch.shape)
         return np.clip(candidates_batch + noise, *mutate_range)

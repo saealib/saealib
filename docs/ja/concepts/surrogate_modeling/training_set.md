@@ -90,6 +90,7 @@ build(
 
 `source`引数を持つクラス（`FeasibilityClassificationSet`/`TopKBipartitionSet`/`LevelBasedSet`/`PairwiseComparisonSet`）は、`source="population"`を指定したときに`population=None`であれば、いずれも`ValidationError`を送出します。
 順位付けを使う集合は、比較器が利用できない場合も`ValidationError`を送出します。
+`source="population"`と`ref_source="population_best"`では、評価されなかった`PSO`の粒子のように値のない行を除きます。値のある行が1つもないときは、アーカイブを使います。
 
 `PairwiseComparisonSet`は、各ペア`(a, b)`について`train_x = [x_a, x_b]`を連結し、形状`(n_pairs, 2*dim)`の配列を構築します。元の行全体に制約規則を1回適用し、段が異なる組は段で決め、同じ段の2行はその2行だけの集団として比較します。aがbに勝つか同点なら`1`、それ以外は`0`とラベル付けします。
 ペア内の順序はコンポーネントの乱数ストリームで決めるため、ラベルは元の行の並びに左右されません。同点の場合や`n_pairs`が小さい場合は、すべて同じラベルになることもあります。

@@ -298,6 +298,27 @@ def test_mixed_missing_rows_are_available_to_explicit_fallback():
     np.testing.assert_array_equal(result.source, [0, 2])
 
 
+@pytest.mark.parametrize(
+    ("values", "expected_f"),
+    [([1.0, np.nan], [4.0, 1.0]), ([np.nan, np.nan], [4.0, np.nan])],
+)
+def test_worst_fallback_ignores_population_rows_without_value(values, expected_f):
+    state = _state()
+    state.population.update_rows(np.array([0, 1]), {"f": np.array(values)[:, None]})
+    result = ComparatorWorstFallback().build(
+        state.offspring,
+        SurrogatePrediction({"win_rate": PredictionChannel(np.ones((2, 1)))}),
+        EvaluationResult(
+            np.array([[4.0]]),
+            np.empty((1, 0)),
+            candidate_ids=np.array([10], dtype=np.int64),
+        ),
+        np.array([10]),
+        **feedback_call_arguments(state),
+    )
+    np.testing.assert_array_equal(result.f[:, 0], expected_f)
+
+
 def test_feedback_result_rejects_misaligned_and_object_arrays():
     with pytest.raises(ValidationError):
         from saealib.feedback import FeedbackResult

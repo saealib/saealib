@@ -14,6 +14,7 @@ from _support.values_flows import (
 )
 from _support.values_recording import NON_TRUE_CODES, TRUE_CODE
 from _support.values_recording import recorded_problem as recorded_problem
+from saealib.population.population import UNKNOWN_SOURCE_CODE as UNKNOWN_CODE
 from saealib.problem import EqualityConstraint, InequalityConstraint
 
 
@@ -158,6 +159,14 @@ class _Checker:
         for row in range(len(collection)):
             code = int(src[row])
             if code != TRUE_CODE:
+                if (
+                    code == UNKNOWN_CODE
+                    and not require_true
+                    and np.isnan(fs[row]).all()
+                ):
+                    if cvs[row] != np.inf or not np.isnan(gs[row]).all():
+                        self.fail(label, ids[row], "cv", cvs[row], "inf without value")
+                    continue
                 if require_true or code not in NON_TRUE_CODES:
                     true = TRUE_CODE if require_true else sorted(NON_TRUE_CODES)
                     self.fail(label, ids[row], "objective_source", code, true)

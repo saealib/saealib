@@ -20,6 +20,11 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution import _driver
+from saealib.execution._derivation import (
+    _rows_to_hand_over,
+    hand_over_personal_bests,
+    handover_columns,
+)
 from saealib.execution._ledger import _EvaluationLedger
 from saealib.execution._optimization_parts import (
     _carries_optimization_role,
@@ -106,16 +111,32 @@ def _resolved_problem(template: Any, owner: Any, problem: Any) -> Any:
     return owner.problem
 
 
-def _start_rows(population: Any, problem: Any, position: Position) -> Population:
-    """Return a copy of the rows a copied optimization starts from."""
+def _start_rows(
+    population: Any, problem: Any, position: Position, part: Any
+) -> Population:
+    """Return a copy of the rows a copied optimization starts from.
+
+    A row without a value whose personal best has one starts from the personal
+    best, or as it is when the copy keeps personal bests itself.
+    """
     if not hasattr(population, "extract"):
         raise ValidationError(
             f"{position}: population must be a Population or the population of an "
             f"observation, not {type(population).__name__}"
         )
     rows = population.extract(np.arange(len(population), dtype=np.intp))
+    columns = handover_columns(rows.schema)
+    if any(
+        getattr(part.tree[place], "_keeps_personal_bests", False)
+        for place in part.positions
+    ):
+        pending = _rows_to_hand_over(rows, columns)
+    else:
+        hand_over_personal_bests(rows, columns)
+        pending = np.empty(0, dtype=np.intp)
+    checked = np.setdiff1d(np.arange(len(rows)), pending)
     for name in ("f", "g", "cv"):
-        if name not in rows.schema or np.isnan(rows.get_array(name)).any():
+        if name not in rows.schema or np.isnan(rows.get_array(name)[checked]).any():
             raise ValidationError(
                 f"{position}: every starting row needs a value in {name!r}; hand "
                 "rows that are to be evaluated to receive() instead"
@@ -239,9 +260,8 @@ def _create_branch(
         )
     rows = None
     if population is not None:
-        refusing = _refuses_injected_rows(
-            _driver._optimization_parts(tables.tree)[template_position]
-        )
+        part = _driver._optimization_parts(tables.tree)[template_position]
+        refusing = _refuses_injected_rows(part)
         if refusing is not None:
             _refuse(
                 template_position,
@@ -250,7 +270,7 @@ def _create_branch(
                 "from the rows of its caller",
                 "optimization_takes_no_rows",
             )
-        rows = _start_rows(population, resolved, template_position)
+        rows = _start_rows(population, resolved, template_position, part)
     outer_problems = _driver.position_problems(tables.tree, tables.optimization.problem)
     enclosing = (
         *_driver._enclosing_problems(tables.tree, template_position, outer_problems),

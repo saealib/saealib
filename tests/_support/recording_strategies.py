@@ -91,6 +91,8 @@ class CountingSwarm(PSO):
 
 
 class RecordingSwarm(PSO):
+    _takes_rows_without_value = True
+
     def __init__(self, **options: Any) -> None:
         super().__init__(**options)
         self.tells = 0

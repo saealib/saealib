@@ -607,7 +607,7 @@ def test_migration_values_columns_follow_source_and_target_schemas() -> None:
     values = _replace_row_values(source.extract(np.asarray([1])), target, 1)
     assert "id" not in values
     assert "x" not in values
-    assert "extra" not in values
+    assert values["extra"].tolist() == [5]
     assert values[OBJECTIVE_SOURCE_COLUMN].tolist() == [UNKNOWN_SOURCE_CODE]
     assert values["f"].tolist() == [[1.5]]
     bad_attrs = [

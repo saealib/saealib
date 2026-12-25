@@ -49,6 +49,8 @@ class Algorithm(Component):
         ``n_offspring`` is the count the run asks for, or ``None`` for the
         component's own count.  The returned rows carry the schema of the
         parent population and no candidate IDs; the role boundary assigns them.
+        A parent row without a value holds NaN in ``f`` and an infinite ``cv``;
+        ``comparator`` ranks it last.
         """
         raise NotImplementedError
 
@@ -64,7 +66,9 @@ class Algorithm(Component):
 
         ``offspring`` holds the evaluated rows in the order the feedback
         builder returned them, and ``feedback`` the values fed back with the
-        same candidate IDs.
+        same candidate IDs.  Most algorithms receive only rows that have a
+        value.  `PSO` receives every candidate; one without a value holds NaN in
+        ``f`` and ``g`` and an infinite ``cv``, and is not marked as evaluated.
         """
         raise NotImplementedError
 

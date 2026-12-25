@@ -17,24 +17,25 @@ The base class derives the convenience method `mutate(p, mutate_range, rng=...)`
 `GA` uses this convenience method under `variation_execution="sequential"`.
 Overriding only `mutate()` has no effect in the default batch mode; see [Algorithm](algorithm.md) and the `GA` API reference for `variation_execution`.
 
-The individual-level mutation probability is held by the class attribute `prob`.
-Whereas for `Crossover` the decision of whether to perform crossover is `GA`'s responsibility, each `Mutation` implementation makes its own mutation decision.
-Every `mutate_batch()` implementation must draw one gate per row and leave ungated rows unchanged.
-This also supplies the self-gate for the inherited single-row `mutate()`.
-`GA` therefore calls the selected mutation method unconditionally and doesn't pre-filter candidates; a custom `Mutation` must implement this `prob` gate itself.
+The class attributes `prob` and `prob_var` set two gates, and the bundled mutation constructors take both as keyword arguments: `prob=` is the share of individuals and `prob_var=` is the chance per variable.
+Each `mutate_batch()` implementation draws one row gate per individual, leaves ungated rows unchanged, and then draws one variable gate per dimension of a gated row, leaving dimensions that fail unchanged.
+`GA` calls the selected mutation method unconditionally and does not pre-filter candidates, so a custom `Mutation` must implement the row gate itself, and the inherited single-row `mutate()` uses the same gate.
+Passing `prob` by position raises `TypeError` naming both keywords.
 
-The other class attribute, `prob_var`, is the per-variable mutation probability.
-When `None`, built-in mutations resolve it to `min(0.5, 1/dim)` when `mutate_batch()` is called.
+| Attribute | Meaning | Default | Effect of the default |
+|---|---|---|---|
+| `prob` | Share of individuals mutated (one gate per row) | `1.0` | Every row passes the row gate |
+| `prob_var` | Chance per variable mutated (one gate per dimension) | `None` | `min(0.5, 1/dim)` at `mutate_batch()` call time |
 
 ## Built-in Mutations
 
 | Class | Parameters | Characteristics |
 |---|---|---|
-| `MutationUniform` | `prob, *, prob_var=None` | Replaces a chosen dimension with a uniform random value from `[lb, ub]` |
-| `MutationGaussian` | `prob, *, sigma, prob_var=None` | Adds `N(0, sigma)` Gaussian perturbation to a chosen dimension {cite}`rechenberg1973es` |
-| `MutationPolynomial` | `prob, *, eta, prob_var=None` | Polynomial mutation {cite}`deb2001mooea`. Larger `eta` gives a smaller perturbation |
-| `MutationIntegerUniform` | `prob, *, prob_var=None` | Replaces with a uniform random integer in `[lb[i], ub[i]]` (inclusive). For integer variables |
-| `MutationCategorical` | `prob, *, prob_var=None` | Replaces the category index with a uniform random integer from `{0, ..., n_categories-1}`. For categorical variables |
+| `MutationUniform` | `*, prob=1.0, prob_var=None` | Replaces a chosen dimension with a uniform random value from `[lb, ub]` |
+| `MutationGaussian` | `*, prob=1.0, sigma, prob_var=None` | Adds `N(0, sigma)` Gaussian perturbation to a chosen dimension {cite}`rechenberg1973es` |
+| `MutationPolynomial` | `*, prob=1.0, eta, prob_var=None` | Polynomial mutation {cite}`deb2001mooea`. Larger `eta` gives a smaller perturbation |
+| `MutationIntegerUniform` | `*, prob=1.0, prob_var=None` | Replaces with a uniform random integer in `[lb[i], ub[i]]` (inclusive). For integer variables |
+| `MutationCategorical` | `*, prob=1.0, prob_var=None` | Replaces the category index with a uniform random integer from `{0, ..., n_categories-1}`. For categorical variables |
 
 For problems with only continuous variables, pick one of these and pass it to `GA(mutation=..., ...)`.
 The basic decision is: choose `MutationUniform` if you want the search's coarseness matched to the variable's own value range, or `MutationGaussian` or `MutationPolynomial` if you want to perturb only the neighborhood of the existing value.
@@ -106,7 +107,8 @@ class MidpointMutation(Mutation):
         self.prob = prob
         self.prob_var = prob_var
 
-    def mutate_batch(self, candidates_batch, mutate_range, rng=np.random.default_rng()):
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        rng = rng if rng is not None else self.rng
         candidates_batch = np.asarray(candidates_batch, dtype=float)
         n, dim = candidates_batch.shape
         p_var = self.prob_var if self.prob_var is not None else min(0.5, 1.0 / dim)

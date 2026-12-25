@@ -34,17 +34,6 @@ DEFECTS: tuple[Defect, ...] = (
         ("fidelity 0 value was stored as true",),
         condition=lambda c: bool(c.get("fidelity_evaluator")),
     ),
-    Defect(
-        "pso_drops_generation_on_missing_row",
-        (
-            "PSO drops a whole generation with its successful rows when one row of "
-            "the request is missing"
-        ),
-        AssertionError,
-        ("PSO generation with a missing row",),
-        condition=lambda c: c.get("algorithm") == "pso"
-        and c.get("failing_rows") == "missing_row",
-    ),
 )
 
 

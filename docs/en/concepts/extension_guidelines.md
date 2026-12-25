@@ -88,6 +88,7 @@ Positions are shown by `Optimizer.describe()`, for example `"strategy.algorithm.
 
 Use `runtime.request(SetParameter(...))` or `runtime.request(ReplaceComponent(...))` for a one-off change, or `component.pending.name = value` for a pending value.
 A replacement transition can stage population, archive, and Pareto-archive columns and request true evaluations with `EvaluateRequest`.
+When the replaced algorithm is a `PSO`, a particle without a value is handed over as its personal best after the transition; a row the transition evaluated keeps its new value.
 
 ```python
 from saealib import Optimizer, PSO, Problem, ReplaceComponent, max_fe

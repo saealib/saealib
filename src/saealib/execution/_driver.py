@@ -1091,6 +1091,7 @@ class _Runtime:
         refilling = bool(refill) and limits.max_pending is not None
         self.evaluator = evaluator
         self._skipped_failure_warned = False
+        self._dropped_generation_warned = False
         self._outside_rows = {"initial": 0, "late": 0}
         self._outside_warned: set[str] = set()
         self.callbacks = CallbackManager() if callbacks is None else callbacks
@@ -5289,12 +5290,13 @@ def _replace_row_values(
         if name in {"id", "x"}:
             continue
         if name not in source.schema:
-            if name == OBJECTIVE_SOURCE_COLUMN:
-                values[name] = np.full(
-                    (count, *target_attr.shape),
-                    UNKNOWN_SOURCE_CODE,
-                    dtype=target_attr.dtype,
-                )
+            values[name] = np.full(
+                (count, *target_attr.shape),
+                UNKNOWN_SOURCE_CODE
+                if name == OBJECTIVE_SOURCE_COLUMN
+                else target_attr.default,
+                dtype=target_attr.dtype,
+            )
             continue
         source_values = source.get_array(name)
         expected_shape = (count, *target_attr.shape)

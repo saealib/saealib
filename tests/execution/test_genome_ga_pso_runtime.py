@@ -834,7 +834,7 @@ def test_a_remaining_budget_of_the_swarm_size_completes_a_generation() -> None:
 def test_a_plan_that_does_not_cover_the_swarm_is_refused_before_issuing(
     fault: str,
 ) -> None:
-    """Refuse a plan whose evaluated rows are not exactly the swarm's rows.
+    """Refuse a plan that skips rows of an algorithm that needs every value.
 
     A plan that repeats a candidate is refused by ``PlannedEvaluation`` and
     ``EvaluationPlan`` themselves, before a strategy sees it.
@@ -853,7 +853,8 @@ def test_a_plan_that_does_not_cover_the_swarm_is_refused_before_issuing(
         problem,
         evaluator,
         direct_strategy_for_algorithm(
-            configured_swarm(problem), evaluation_planner=_ContractPlanner(build)
+            configured_swarm(problem, cls=_FailingSwarm),
+            evaluation_planner=_ContractPlanner(build),
         ),
     )
     try:
@@ -1006,7 +1007,7 @@ def _expected_positions(
 
 
 @allows_skipped_evaluation
-def test_a_failed_terminal_row_leaves_the_swarm_and_keeps_the_true_values() -> None:
+def test_a_failed_terminal_row_moves_the_swarm_and_keeps_the_true_values() -> None:
     problem = repeated_sphere_problem()
     evaluator = ScriptedEvaluator()
     runtime = algorithm_runtime(
@@ -1023,12 +1024,16 @@ def test_a_failed_terminal_row_leaves_the_swarm_and_keeps_the_true_values() -> N
         before = _swarm_population(runtime)
         evaluator.script[3] = [("fail", 0)]
         assert runtime.step() is StepStatus.ADVANCED
-        assert _swarm_population(runtime) == before
+        after = _swarm_population(runtime)
+        assert after["x"] != before["x"]
         assert (runtime.optimization.gen, runtime.optimization.decision_count) == (1, 1)
         assert runtime.ledger.charged == 13
         succeeded = set(int(value) for value in evaluator.submitted[1].candidate_ids)
         failed = set(int(value) for value in evaluator.submitted[2].candidate_ids)
         assert (len(succeeded), len(failed)) == (3, 2)
+        rows = runtime.optimization.published.population
+        without_value = rows.get_array("id")[np.isnan(rows.get_array("f")[:, 0])]
+        assert set(without_value.tolist()) == failed
         archived_ids = set(
             int(value)
             for value in runtime.optimization.published.archive.get_array("id")
@@ -1043,7 +1048,7 @@ def test_a_failed_terminal_row_leaves_the_swarm_and_keeps_the_true_values() -> N
 
 
 @pytest.mark.parametrize("builder", ["subset", "none"])
-def test_a_builder_that_returns_less_than_the_swarm_leaves_it_unchanged(
+def test_an_algorithm_that_needs_every_value_ignores_a_shorter_feedback(
     builder: str,
 ) -> None:
     problem = repeated_sphere_problem()
@@ -1059,13 +1064,14 @@ def test_a_builder_that_returns_less_than_the_swarm_leaves_it_unchanged(
         problem,
         evaluator,
         direct_strategy_for_algorithm(
-            configured_swarm(problem), feedback_builder=feedback
+            configured_swarm(problem, cls=_FailingSwarm), feedback_builder=feedback
         ),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         before = _swarm_population(runtime)
-        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.warns(RuntimeWarning, match="_FailingSwarm needs a value"):
+            assert runtime.step() is StepStatus.ADVANCED
         assert _swarm_population(runtime) == before
         assert (runtime.optimization.gen, runtime.optimization.decision_count) == (1, 1)
         assert runtime.ledger.charged == 13

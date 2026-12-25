@@ -7,6 +7,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from saealib._argument_checks import _probability
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng, seeded_global_random
 from saealib.crossover.crossover import Crossover
@@ -53,7 +54,7 @@ class DeapCrossover(Crossover):
                 "pip install 'saealib[deap]'"
             ) from exc
         self.operator = operator
-        self.prob = prob
+        self.prob = _probability("prob", prob)
 
     @classmethod
     def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:

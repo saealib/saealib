@@ -432,7 +432,7 @@ class TestLoggingGenerationHandler:
         self, caplog, monkeypatch
     ) -> None:
         sort_spy = MagicMock()
-        monkeypatch.setattr("saealib.callback.handlers.non_dominated_sort", sort_spy)
+        monkeypatch.setattr("saealib.callback.handlers._best_front_rows", sort_spy)
         event = GenerationStartEvent(ctx=self._make_2obj_ctx())
         with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
             logging_generation(event)
@@ -481,3 +481,85 @@ class TestLoggingGenerationHandler:
 
 
 # ---------------------------------------------------------------------------
+
+
+def test_logging_generation_front_uses_problem_direction_and_feasibility(
+    caplog,
+) -> None:
+    from saealib import InequalityConstraint
+
+    attrs = [
+        PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),
+        PopulationAttribute(name="f", dtype=np.float64, shape=(2,)),
+        PopulationAttribute(name="g", dtype=np.float64, shape=(0,)),
+        PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+    ]
+    arc = Archive(attrs, init_capacity=10)
+    rows = (
+        ([0.0, 0.0], [1.0, 1.0], [], 0.0),
+        ([1.0, 1.0], [10.0, 9.0], [], 0.0),
+        ([2.0, 2.0], [9.0, 10.0], [], 0.0),
+    )
+    for x, f, g, cv in rows:
+        arc.add(x=np.asarray(x), f=np.asarray(f), g=np.asarray(g), cv=cv)
+    maximizing = SimpleNamespace(
+        problem=Problem(
+            lambda x: np.array([x[0], x[1]]),
+            dim=DIM,
+            n_obj=2,
+            direction=np.array([1.0, 1.0]),
+            lb=[-5.0] * DIM,
+            ub=[5.0] * DIM,
+        ),
+        n_obj=2,
+        comparator=object(),
+        population=Population(attrs, init_capacity=5),
+        archive=arc,
+        pareto_archive=_make_pareto_archive(),
+        fe=3,
+        gen=1,
+    )
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
+        logging_generation(GenerationStartEvent(ctx=maximizing))
+    assert "Front1 size: 2" in caplog.text
+
+    constraint = InequalityConstraint(lambda x: float(x[0] - 0.5))
+    constrained_archive = Archive(
+        [
+            PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),
+            PopulationAttribute(name="f", dtype=np.float64, shape=(2,)),
+            PopulationAttribute(name="g", dtype=np.float64, shape=(1,)),
+            PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+        ],
+        init_capacity=5,
+    )
+    constrained_archive.add(
+        x=np.zeros(DIM), f=np.array([0.0, 0.0]), g=np.array([1.0]), cv=1.0
+    )
+    constrained_archive.add(
+        x=np.ones(DIM), f=np.array([5.0, 5.0]), g=np.array([0.0]), cv=0.0
+    )
+    constrained = SimpleNamespace(
+        problem=Problem(
+            lambda x: np.array([np.sum(x**2), np.sum((x - 2.0) ** 2)]),
+            dim=DIM,
+            n_obj=2,
+            direction=np.array([-1.0, -1.0]),
+            lb=[-5.0] * DIM,
+            ub=[5.0] * DIM,
+            constraints=[constraint],
+        ),
+        n_obj=2,
+        comparator=object(),
+        population=Population(attrs, init_capacity=5),
+        archive=constrained_archive,
+        pareto_archive=_make_pareto_archive(),
+        fe=3,
+        gen=1,
+    )
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
+        logging_generation(GenerationStartEvent(ctx=constrained))
+    assert "Front1 size: 1" in caplog.text
+    assert "f[0]=[5, 5]" in caplog.text
+    assert "f[1]=[5, 5]" in caplog.text

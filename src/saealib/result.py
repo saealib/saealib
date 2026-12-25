@@ -26,6 +26,84 @@ _HISTORY_X_NAMES = {
 _HISTORY_X = frozenset(_HISTORY_X_NAMES)
 
 
+def _in_bounds_indices(archive: Any) -> np.ndarray:
+    """Return the archive rows inside the bounds."""
+    from saealib.population.population import _in_bounds_rows
+
+    indices = np.flatnonzero(_in_bounds_rows(archive))
+    if not len(indices):
+        raise ValidationError(
+            "Cannot select solutions from a result whose archive holds no row "
+            "inside the bounds."
+        )
+    return indices
+
+
+def _feasible_in_bounds_rows(archive: Any, problem: Any) -> np.ndarray:
+    """Return the archive rows that are feasible and inside the bounds."""
+    from saealib.population.population import _in_bounds_rows
+    from saealib.problem.constraint import _feasible_rows
+
+    return _feasible_rows(archive, problem.constraints) & _in_bounds_rows(archive)
+
+
+def _selection_indices(archive: Any, problem: Any) -> np.ndarray:
+    """Return the archive rows the default criterion selects from."""
+    feasible = np.flatnonzero(_feasible_in_bounds_rows(archive, problem))
+    if len(feasible):
+        return feasible
+    inside = _in_bounds_indices(archive)
+    cv = np.asarray(archive.get_array("cv"), dtype=float)
+    inside_cv = cv[inside]
+    if problem.n_obj == 1:
+        return inside[[int(np.argmin(inside_cv))]]
+    minimum = np.flatnonzero(inside_cv == np.min(inside_cv))
+    return inside[minimum] if len(minimum) else inside
+
+
+def _first_front_indices(
+    archive: Any,
+    criterion: Any,
+    f: np.ndarray,
+    pool: np.ndarray,
+    *,
+    values: np.ndarray | None = None,
+    ranking: Any = None,
+) -> np.ndarray:
+    """Return the first front indices of ``pool`` under ``criterion``."""
+    from saealib.comparators import Dominator, non_dominated_sort
+    from saealib.comparators.comparators import _extended_direction
+
+    dominator = getattr(criterion, "dominator", None)
+    if isinstance(dominator, Dominator):
+        sorter = getattr(criterion, "sorter", None)
+        if not callable(sorter):
+            sorter = non_dominated_sort
+        feature = f[pool] if values is None else values[pool]
+        direction = criterion.direction
+        if values is not None:
+            direction = _extended_direction(direction, feature.shape[1])
+        ranks, _ = sorter(feature, direction=direction, dominator=dominator)
+        ranks = np.asarray(ranks)
+        return pool[np.flatnonzero(ranks == np.min(ranks))]
+    if ranking is not None:
+        return np.asarray([int(ranking.sort(criterion)[0])], dtype=int)
+    order = criterion.sort_population(archive.extract(pool))
+    return pool[np.asarray(order[:1], dtype=int)]
+
+
+def _default_front_indices(archive: Any, problem: Any) -> np.ndarray:
+    """Return the first front rows under the default result criterion."""
+    from saealib.comparators import ParetoComparator
+    from saealib.component._direction import _passing
+
+    criterion = ParetoComparator()
+    f = np.asarray(archive.get_array("f"), dtype=float)
+    pool = _selection_indices(archive, problem)
+    with _passing(criterion, problem.direction):
+        return _first_front_indices(archive, criterion, f, pool)
+
+
 @dataclass(frozen=True)
 class HistorySeries:
     """A history series and the names used to describe its coordinates.
@@ -282,36 +360,13 @@ class Result:
 
     def _in_bounds_indices(self) -> np.ndarray:
         """Return the archive rows a solution may be selected from."""
-        from saealib.population.population import _in_bounds_rows
-
-        indices = np.flatnonzero(_in_bounds_rows(self.ctx.archive))
-        if not len(indices):
-            raise ValidationError(
-                "Cannot select solutions from a result whose archive holds no row "
-                "inside the bounds."
-            )
-        return indices
+        return _in_bounds_indices(self.ctx.archive)
 
     def _feasible_archive_rows(self) -> np.ndarray:
-        from saealib.population.population import _in_bounds_rows
-        from saealib.problem.constraint import _feasible_rows
-
-        archive = self.ctx.archive
-        return _feasible_rows(archive, self.problem.constraints) & _in_bounds_rows(
-            archive
-        )
+        return _feasible_in_bounds_rows(self.ctx.archive, self.problem)
 
     def _selection_pool(self) -> np.ndarray:
-        _, cv = self._archive_values()
-        indices = np.flatnonzero(self._feasible_archive_rows())
-        if len(indices):
-            return indices
-        inside = self._in_bounds_indices()
-        cv = cv[inside]
-        if self.problem.n_obj == 1:
-            return inside[[int(np.argmin(cv))]]
-        minimum = np.flatnonzero(cv == np.min(cv))
-        return inside[minimum] if len(minimum) else inside
+        return _selection_indices(self.ctx.archive, self.problem)
 
     def _first_front(
         self,
@@ -322,29 +377,14 @@ class Result:
         values: np.ndarray | None = None,
         ranking: Any = None,
     ) -> np.ndarray:
-        from saealib.comparators import Dominator, non_dominated_sort
-        from saealib.comparators.comparators import _extended_direction
-
-        dominator = getattr(criterion, "dominator", None)
-        if isinstance(dominator, Dominator):
-            sorter = getattr(criterion, "sorter", None)
-            if not callable(sorter):
-                sorter = non_dominated_sort
-            feature = f[pool] if values is None else values[pool]
-            direction = criterion.direction
-            if values is not None:
-                direction = _extended_direction(direction, feature.shape[1])
-            ranks, _ = sorter(
-                feature,
-                direction=direction,
-                dominator=dominator,
-            )
-            ranks = np.asarray(ranks)
-            return pool[np.flatnonzero(ranks == np.min(ranks))]
-        if ranking is not None:
-            return np.asarray([int(ranking.sort(criterion)[0])], dtype=int)
-        order = criterion.sort_population(self.ctx.archive.extract(pool))
-        return pool[np.asarray(order[:1], dtype=int)]
+        return _first_front_indices(
+            self.ctx.archive,
+            criterion,
+            f,
+            pool,
+            values=values,
+            ranking=ranking,
+        )
 
     def _archive_row(self, index: int) -> tuple[np.ndarray | None, np.ndarray]:
         x, f = self._archive_rows(np.asarray([index], dtype=int))

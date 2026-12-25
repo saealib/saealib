@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from typing_extensions import Self
 
+from saealib._argument_checks import _probability
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -21,7 +22,7 @@ from saealib._wrappers import (
     _wrapper_state,
 )
 from saealib.component.base import Component
-from saealib.component.parameters import runtime_parameters
+from saealib.component.parameters import updates
 from saealib.component.roles import (
     ParameterSpec,
     Role,
@@ -37,7 +38,6 @@ if TYPE_CHECKING:
     from typing import Any
 
 
-@runtime_parameters("prob")
 class Crossover(Component):
     """Base class for crossover operators.
 
@@ -58,6 +58,11 @@ class Crossover(Component):
     n_parents: int = 2
     n_children: int = 2
     prob: float = 1.0
+
+    @updates("prob")
+    def _change_prob(self, prob: float) -> None:
+        """Validate and write the crossover probability."""
+        self.prob = _probability("prob", prob)
 
     def crossover(
         self,
@@ -314,7 +319,7 @@ class CrossoverBLXAlpha(Crossover):
             Alpha parameter for BLX-alpha crossover.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.alpha = alpha
 
     def crossover_batch(
@@ -401,9 +406,9 @@ class CrossoverSBX(Crossover):
             Per-variable crossover probability, by default 0.5.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.eta = eta
-        self.prob_var = prob_var
+        self.prob_var = _probability("prob_var", prob_var)
 
     def crossover_batch(
         self,
@@ -537,8 +542,8 @@ class CrossoverUniform(Crossover):
             Per-dimension swap probability, by default 0.5.
         """
         super().__init__()
-        self.prob = prob
-        self.swap_rate = swap_rate
+        self.prob = _probability("prob", prob)
+        self.swap_rate = _probability("swap_rate", swap_rate)
 
     def crossover_batch(
         self,
@@ -607,7 +612,7 @@ class CrossoverOnePoint(Crossover):
             Individual-level crossover probability.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
 
     def crossover_batch(
         self,
@@ -680,7 +685,7 @@ class CrossoverTwoPoint(Crossover):
             Individual-level crossover probability.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
 
     def crossover_batch(
         self,
@@ -785,9 +790,9 @@ class CrossoverIntegerSBX(Crossover):
             Per-variable crossover probability, by default 0.5.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.eta = eta
-        self.prob_var = prob_var
+        self.prob_var = _probability("prob_var", prob_var)
 
     def crossover_batch(
         self,
@@ -907,7 +912,7 @@ class CrossoverCategorical(Crossover):
             Individual-level crossover probability.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
 
     def crossover_batch(
         self,

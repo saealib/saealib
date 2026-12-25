@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 import numpy as np
@@ -15,6 +16,7 @@ from saealib import (
     LHSInitializer,
     Optimizer,
     Problem,
+    RoleCallEvent,
     SetParameter,
     ViolationAggregator,
     max_fe,
@@ -986,3 +988,73 @@ def test_a_non_numeric_aggregate_names_the_aggregator() -> None:
 def test_malformed_constraint_values_are_refused(g, message) -> None:
     with pytest.raises(ValidationError, match=message):
         aggregate_violations(None, [InequalityConstraint(lambda x: 1.0)], g, None)
+
+
+def test_aggregator_events_cover_adopted_rows_once_on_the_successful_step() -> None:
+    from saealib import (
+        GA,
+        CrossoverBLXAlpha,
+        MutationUniform,
+        SequentialSelection,
+        TruncationSelection,
+    )
+
+    calls = [0]
+
+    def objective(x):
+        calls[0] += 1
+        if calls[0] == 11:
+            raise RuntimeError("the row failed")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    class Aggregator(ViolationAggregator):
+        def aggregate(self, violations, x, g):
+            del x, g
+            return violations.sum(axis=1)
+
+    problem = Problem(
+        objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0] - 1.0))],
+    )
+    algorithm = GA(
+        CrossoverBLXAlpha(0.7, 0.4),
+        MutationUniform(prob_var=0.3),
+        SequentialSelection(),
+        TruncationSelection(),
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(4, algorithm=algorithm),
+        initializer=LHSInitializer(8, 8),
+        termination=max_fe(30),
+        violation_aggregator=Aggregator(),
+    )
+    with optimizer.create_runtime(seed=0, evaluator=SerialEvaluator()) as runtime:
+        events: list[RoleCallEvent] = []
+        runtime.callbacks.register(RoleCallEvent, events.append)
+        runtime.step()
+        assert len(events) >= 2
+        events.clear()
+        with contextlib.suppress(RuntimeError):
+            runtime.step()
+        assert not [
+            event
+            for event in events
+            if event.role == "violation_aggregator" and event.phase == "after"
+        ]
+        events.clear()
+        # The failed step charged two rows; the next attempt evaluates two more.
+        runtime.step()
+        rows = [
+            len(event.inputs["x"])
+            for event in events
+            if event.role == "violation_aggregator" and event.phase == "after"
+        ]
+        assert rows
+        assert sum(rows) == 4
+        assert runtime.result().fe == 14

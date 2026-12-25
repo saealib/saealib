@@ -5570,8 +5570,8 @@ def test_stalled_repeats_its_answer_at_one_generation() -> None:
         runtime.close()
 
 
-def test_stalled_with_a_zero_window_changes_its_answer_at_one_generation() -> None:
-    condition = stalled(0)
+def test_stalled_with_a_one_generation_window_starts_after_the_baseline() -> None:
+    condition = stalled(1)
     runtime = _runtime_configured(
         scripted_optimizer_root(ScriptedStrategy(n=2)),
         constant_problem(),
@@ -5581,7 +5581,7 @@ def test_stalled_with_a_zero_window_changes_its_answer_at_one_generation() -> No
     try:
         assert runtime.step() is StepStatus.ADVANCED
         observation = runtime.optimization.observation
-        assert [condition(observation) for _ in range(2)] == [False, True]
+        assert [condition(observation) for _ in range(2)] == [False, False]
     finally:
         runtime.close()
 
@@ -6104,7 +6104,7 @@ def test_the_stop_condition_is_decided_once_per_observation() -> None:
 
 def test_a_zero_window_condition_is_decided_once_per_observation() -> None:
     runtime = _runtime_configured(
-        scripted_optimizer_root(ScriptedStrategy(n=2), stalled(0)),
+        scripted_optimizer_root(ScriptedStrategy(n=2), stalled(1)),
         constant_problem(),
         ScriptedEvaluator(),
         seed=11,
@@ -6123,7 +6123,7 @@ def test_a_retried_step_publishes_what_an_uninterrupted_run_publishes() -> None:
     def run(with_retry: bool) -> list[dict[str, Any]]:
         node = ScriptedStrategy(n=2)
         runtime = _runtime_configured(
-            scripted_optimizer_root(node, stalled(0)),
+            scripted_optimizer_root(node, stalled(1)),
             constant_problem(),
             ScriptedEvaluator(),
             seed=11,

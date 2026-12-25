@@ -18,7 +18,7 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.component.config import capture_configuration
-from saealib.exceptions import ConfigurationError
+from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
 from saealib.problem import Problem
@@ -216,7 +216,7 @@ def test_setting_the_stalled_window_after_the_history_keeps_it() -> None:
 
 def test_the_stagnation_history_is_written_inside_the_condition_role() -> None:
     runtime = _runtime_configured(
-        scripted_optimizer_root(ScriptedStrategy(n=2), Termination(stalled(0))),
+        scripted_optimizer_root(ScriptedStrategy(n=2), Termination(stalled(1))),
         constant_problem(),
         ScriptedEvaluator(),
         seed=11,
@@ -256,7 +256,7 @@ def test_a_refused_write_leaves_the_threshold_and_the_history_unchanged() -> Non
         runtime.close()
 
 
-def test_a_negative_tolerance_after_the_history_advances_the_stall_generation() -> None:
+def test_a_negative_tolerance_is_refused_without_changing_the_history() -> None:
     stall = stalled(2)
     assert isinstance(stall, _Stalled)
     runtime = _runtime_configured(
@@ -264,18 +264,18 @@ def test_a_negative_tolerance_after_the_history_advances_the_stall_generation() 
         constant_problem(),
         ScriptedEvaluator(),
         seed=11,
+        on_rejection="stop",
     )
     try:
         for _ in range(3):
             assert runtime.step() is StepStatus.ADVANCED
         assert (stall._best, stall._stall_gen) == (0.0, 0)
         runtime.request(SetParameter("termination.conditions[0]", "tol", -1.0))
-        assert runtime.step() is StepStatus.ADVANCED
-        assert (stall._best, stall._stall_gen) == (0.0, 2)
-        assert stall.tol == -1.0
-        assert to_spec(stall)["params"]["tol"] == -1.0
-        assert runtime.step() is StepStatus.ADVANCED
-        assert (stall._best, stall._stall_gen) == (0.0, 3)
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert "tol" in str(raised.value)
+        assert stall.tol == 1e-8
+        assert (stall._best, stall._stall_gen) == (0.0, 0)
     finally:
         runtime.close()
 
@@ -287,5 +287,5 @@ def test_a_shared_operand_is_refused_in_the_tree() -> None:
     )
     for build in builders:
         with pytest.raises(ConfigurationError) as refused:
-            scripted_runtime(ScriptedStrategy(n=2), termination=build(stalled(0)))
+            scripted_runtime(ScriptedStrategy(n=2), termination=build(stalled(1)))
         assert refused.value.code == "duplicate_component_placement"

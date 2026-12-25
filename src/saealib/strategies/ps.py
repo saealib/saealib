@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
-
+from saealib._argument_checks import _positive_int
 from saealib.component.parameters import updates
-from saealib.exceptions import ValidationError
 from saealib.feedback import TrueOnlyFeedback
-from saealib.planning import _StrategyTopKPlanner
+from saealib.planning import _bounded_bundled_planner, _StrategyTopKPlanner
 from saealib.registry import register
 from saealib.strategies.ib import _ScoredStrategyComponent
 
@@ -18,12 +16,7 @@ _OWNER = "a driven PreSelectionStrategy"
 
 def _validate_positive_int(value: Any, name: str) -> int:
     """Return ``value`` as a positive integer count."""
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-        raise ValidationError(f"{name} must be a positive integer")
-    count = int(value)
-    if count < 1:
-        raise ValidationError(f"{name} must be a positive integer")
-    return count
+    return _positive_int(name, value)
 
 
 @register()
@@ -104,11 +97,14 @@ class PreSelectionStrategy(_ScoredStrategyComponent):
         return self.n_candidates
 
     def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
-        if isinstance(self.evaluation_planner, _StrategyTopKPlanner):
-            return self.evaluation_planner.plan(
+        planner = self.evaluation_planner
+        if isinstance(planner, _StrategyTopKPlanner):
+            return planner.plan(
                 candidates,
                 acquisition_result,
                 k=min(self.n_select, len(candidates)),
                 limit=limit,
             )
-        return self.evaluation_planner.plan(candidates, acquisition_result)
+        if _bounded_bundled_planner(planner):
+            return planner.plan(candidates, acquisition_result, limit=limit)
+        return planner.plan(candidates, acquisition_result)

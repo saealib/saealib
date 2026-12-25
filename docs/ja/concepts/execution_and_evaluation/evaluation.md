@@ -20,7 +20,7 @@ Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返しま�
 - **`f`**：生の目的値。形状は`(n, n_obj)`。
 - **`g`**：生の制約値。形状は`(n, n_constraints)`。制約がない場合は`(n, 0)`。
 - **`candidate_ids`**：指定した場合の結果各行の候補ID。
-- **`cost`**、**`noise`**、**`outputs`**：任意の評価コスト、ノイズ、追加出力配列。
+- **`cost`**、**`noise`**、**`outputs`**：任意の評価コスト、ノイズ、追加出力配列。指定した`cost`は有限の非負値である必要があり、NaN、無限大、負の値は`ValidationError`になります。
 
 `EvaluationResult`に`cv`フィールドはなく、実行側がすべての評価経路で最適化の`violation_aggregator`を使って生の`g`から`cv`を導出します。
 

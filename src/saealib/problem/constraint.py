@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -33,9 +33,13 @@ class InequalityConstraint:
         Right-hand side of the constraint g(x) <= threshold. Default: 0.0.
     """
 
-    def __init__(self, func: Callable[..., Any], threshold: float = 0.0):
+    def __init__(self, func: Callable[..., Any], threshold: Any = 0.0):
         self.func = func
-        self.threshold = threshold
+        self.threshold = (
+            np.array(threshold, copy=True)
+            if isinstance(threshold, np.ndarray)
+            else threshold
+        )
 
     def evaluate(self, x: np.ndarray) -> float:
         """Return the raw constraint value g(x)."""
@@ -62,7 +66,7 @@ class InequalityConstraint:
         float
             Constraint violation: max(0, g - threshold).
         """
-        return max(0.0, g - self.threshold)
+        return cast(Any, max(0.0, g - self.threshold))
 
     def violation(self, x: np.ndarray) -> float:
         """Return constraint violation: max(0, g(x) - threshold)."""
@@ -130,13 +134,17 @@ class EqualityConstraint(InequalityConstraint):
     ``∇h(x)``; this enables gradient-based repair.
     """
 
-    def __init__(self, func: Callable[..., Any], tolerance: float = 1e-4):
+    def __init__(self, func: Callable[..., Any], tolerance: Any = 1e-4):
         super().__init__(func, threshold=0.0)
-        self.tolerance = tolerance
+        self.tolerance = (
+            np.array(tolerance, copy=True)
+            if isinstance(tolerance, np.ndarray)
+            else tolerance
+        )
 
     def violation_from_value(self, g: float) -> float:
         """Return equality violation: max(0, abs(h(x)) - tolerance)."""
-        return max(0.0, abs(g) - self.tolerance)
+        return cast(Any, max(0.0, abs(g) - self.tolerance))
 
 
 def _constraint_matrix(g: Any, width: int) -> np.ndarray:

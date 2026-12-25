@@ -1628,3 +1628,53 @@ class _CountingDominator(Dominator):
     def dominates_many(self, fa, f_matrix, direction=None):
         self.calls += 1
         return self._inner.dominates_many(fa, f_matrix, direction)
+
+
+def test_pareto_archive_skips_an_exact_x_and_f_duplicate() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (2,)),
+        PopulationAttribute("id", np.int64, (), -1),
+    ]
+    archive = ParetoArchive(attrs, direction=np.array([-1.0, -1.0]))
+    assert archive.add(x=np.array([0.5, 0.5]), f=np.array([1.0, 2.0]), id=1) == 0
+    assert archive.add(x=np.array([0.5, 0.5]), f=np.array([1.0, 2.0]), id=2) == -1
+    assert len(archive) == 1
+    assert archive.add(x=np.array([0.25, 0.25]), f=np.array([1.0, 2.0]), id=3) == 1
+    assert len(archive) == 2
+
+
+def test_pareto_archive_extend_skips_the_same_duplicates_as_add() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (2,)),
+    ]
+    archive = ParetoArchive(attrs, direction=np.array([-1.0, -1.0]))
+    archive.add(x=np.array([0.5, 0.5]), f=np.array([1.0, 2.0]))
+    archive.extend(
+        {
+            "x": np.array([[0.5, 0.5], [0.5, 0.5], [0.25, 0.25]]),
+            "f": np.array([[1.0, 2.0], [1.0, 2.0], [1.0, 2.0]]),
+        }
+    )
+    assert len(archive) == 2
+    np.testing.assert_array_equal(archive.get_array("x"), [[0.5, 0.5], [0.25, 0.25]])
+
+
+def test_pareto_archive_skips_a_duplicate_permutation_genome() -> None:
+    from saealib.population.genome import PermutationBatch
+
+    attrs = [
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), -1),
+    ]
+    row = PermutationBatch(np.array([[0, 1, 2]]), length=3)
+    archive = ParetoArchive(
+        attrs,
+        direction=np.array([-1.0]),
+        key_attr="id",
+        genomes=row.take([]),
+    )
+    assert archive.add(genome=row, f=np.array([1.0]), id=1) == 0
+    assert archive.add(genome=row, f=np.array([1.0]), id=2) == -1
+    assert len(archive) == 1

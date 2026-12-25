@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from saealib._argument_checks import _positive_int
 from saealib._rng import _operator_rng
 from saealib.acquisition.base import (
     AcquisitionFunction,
@@ -23,14 +24,13 @@ if TYPE_CHECKING:
 
 
 def _normal_draws(prediction, rng: np.random.Generator, n_draws: int) -> np.ndarray:
-    channel = prediction.channels["objective"]
-    mean = channel.value
+    mean = prediction.value
     if mean.shape[1] != 1:
         raise ValidationError("joint expected improvement requires one objective")
-    if channel.std is None:
+    if prediction.std is None:
         raise ValidationError("joint improvement requires uncertainty")
-    std = channel.std[:, 0]
-    covariance = channel.covariance
+    std = prediction.std[:, 0]
+    covariance = prediction.covariance
     if covariance is None:
         covariance = np.diag(std * std)
     covariance = np.asarray(covariance, dtype=np.float64)
@@ -78,9 +78,7 @@ class BatchExpectedImprovement(AcquisitionFunction):
 
     @_refuse_direction(1)
     def __init__(self, n_draws: int = 4096):
-        if n_draws < 1:
-            raise ValidationError("n_draws must be positive")
-        self.n_draws = n_draws
+        self.n_draws = _positive_int("n_draws", n_draws)
 
     def evaluate(
         self,

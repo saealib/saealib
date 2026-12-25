@@ -7,6 +7,8 @@ functions used in surrogate-assisted optimization.
 
 from __future__ import annotations
 
+import functools
+import types
 from abc import abstractmethod
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
@@ -47,6 +49,7 @@ from saealib.surrogate._prediction_meaning import (
 from saealib.surrogate.prediction import (
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,
+    _reading_prediction_channel,
     _stored_kind,
     _target_kind_of_prediction,
 )
@@ -209,19 +212,22 @@ def _reading(
     """Give ``acquisition`` the direction of what ``prediction`` holds.
 
     A score is better when larger, so the direction of the acquisition and of
-    the acquisitions inside it is +1 per output while it evaluates one.
+    the acquisitions inside it is +1 per output while it evaluates one.  While
+    active, the prediction's value properties read the channel the acquisition
+    declares in ``channel``.
     """
     _require_readable(acquisition, prediction)
-    active = _SCORING.get()
-    if (
-        active is not None
-        and active[0] is prediction
-        and any(reader is acquisition for reader, _, _ in active[1])
-    ):
-        yield
-        return
-    with _scoring(prediction, _readers_of(acquisition, prediction)):
-        yield
+    with _reading_prediction_channel(_channel_read(acquisition)):
+        active = _SCORING.get()
+        if (
+            active is not None
+            and active[0] is prediction
+            and any(reader is acquisition for reader, _, _ in active[1])
+        ):
+            yield
+            return
+        with _scoring(prediction, _readers_of(acquisition, prediction)):
+            yield
 
 
 def _objective_columns(archive: Any) -> int | None:
@@ -448,6 +454,22 @@ class PointwiseAcquisition(AcquisitionFunction):
     # The evaluate() below is the same for all, so that score() is described.
     reads = cast(Any, _READS)
     requires_uncertainty = cast(Any, _REQUIRES_UNCERTAINTY)
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        raw = cls.__dict__.get("score")
+        if not isinstance(raw, types.FunctionType) or getattr(
+            raw, "_reads_declared_channel", False
+        ):
+            return
+
+        @functools.wraps(raw)
+        def score(self: Any, *args: Any, **options: Any) -> Any:
+            with _reading_prediction_channel(_channel_read(self)):
+                return raw(self, *args, **options)
+
+        setattr(score, "_reads_declared_channel", True)
+        setattr(cls, "score", score)
 
     @abstractmethod
     def compute_reference(
@@ -691,12 +713,16 @@ class CompositeAcquisition(AcquisitionFunction):
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
         n = len(candidates_x)
         projections: dict[str, SurrogatePrediction] = {}
-        for name in self.acquisitions:
+        for name, acq in self.acquisitions.items():
             if name not in prediction.channels:
                 raise ValidationError(
                     f"CompositeAcquisition: missing configured channel {name!r}"
                 )
-            projections[name] = prediction.select_channel(name)
+            projected = prediction.select_channel(name)
+            declared = _channel_read(acq)
+            if declared not in projected.channels and name in prediction.channels:
+                projected.channels[declared] = prediction.channels[name]
+            projections[name] = projected
         passed = self._passed_on()
         prepared_map = prepared
         if prepared is _UNSET:

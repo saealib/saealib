@@ -20,7 +20,7 @@ from saealib.crossover.crossover import (
     CrossoverIntegerSBX,
 )
 from saealib.diagnostics import Diagnostic
-from saealib.exceptions import ConfigurationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.mutation.mutation import (
     Mutation,
     MutationCategorical,
@@ -459,6 +459,13 @@ def _select_survivors(
         rng=rng,
         comparator=comparator,
     )
+    asked = min(popsize, len(pool))
+    returned = len(survivor_idx)
+    if returned != asked:
+        raise ValidationError(
+            f"{type(survivor_selection).__name__} returned {returned} survivor(s) "
+            f"for {asked} asked"
+        )
 
     if not population._replace_from_population(pool, survivor_idx, preserve_ids=True):
         population.clear()

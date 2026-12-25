@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from typing_extensions import Self
 
+from saealib._argument_checks import _probability
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -306,8 +307,8 @@ class MutationUniform(Mutation):
             Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.
         """
         super().__init__()
-        self.prob = prob
-        self.prob_var = prob_var
+        self.prob = _probability("prob", prob)
+        self.prob_var = None if prob_var is None else _probability("prob_var", prob_var)
 
     def mutate_batch(
         self,
@@ -443,9 +444,9 @@ class MutationPolynomial(Mutation):
             Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.eta = eta
-        self.prob_var = prob_var
+        self.prob_var = None if prob_var is None else _probability("prob_var", prob_var)
 
     def mutate_batch(
         self,
@@ -587,9 +588,9 @@ class MutationGaussian(Mutation):
             Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.
         """
         super().__init__()
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.sigma = sigma
-        self.prob_var = prob_var
+        self.prob_var = None if prob_var is None else _probability("prob_var", prob_var)
 
     def mutate_batch(
         self,
@@ -680,8 +681,8 @@ class _MutationDiscreteUniform(Mutation):
 
     def __init__(self, *, prob: float = 1.0, prob_var: float | None = None):
         super().__init__()
-        self.prob = prob
-        self.prob_var = prob_var
+        self.prob = _probability("prob", prob)
+        self.prob_var = None if prob_var is None else _probability("prob_var", prob_var)
 
     def mutate_batch(
         self,

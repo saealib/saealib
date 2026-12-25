@@ -20,7 +20,7 @@ When `Problem.evaluation_adapter` is set, `SerialEvaluator` and `JoblibEvaluator
 - **`f`**: Raw objective values, shape `(n, n_obj)`.
 - **`g`**: Raw constraint values, shape `(n, n_constraints)`, or `(n, 0)` with no constraints.
 - **`candidate_ids`**: Candidate ID for each result row, when provided.
-- **`cost`**, **`noise`**, **`outputs`**: Optional evaluation cost, noise, and extra output arrays.
+- **`cost`**, **`noise`**, **`outputs`**: Optional evaluation cost, noise, and extra output arrays. A given `cost` must be finite and non-negative; NaN, infinite, and negative costs raise `ValidationError`.
 
 ## Built-in Evaluators
 

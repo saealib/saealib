@@ -110,6 +110,7 @@ idx, dist = arc.get_knn(np.array([0.1, 0.2]), k=1)
 
 Every time a new solution is added, existing solutions it dominates are removed, and if the new solution is itself dominated by an existing one, the new solution is discarded.
 A row with a NaN in `f` is never stored: `add` returns `-1` for it. Infinite objective values are values and are stored and ranked as such.
+A row whose `x` and `f` exactly equal a stored row is not added again and `add` returns `-1`; without an `x` column the genome is compared instead. Equal `f` with different `x` stays, and `extend` applies the same duplicate rule.
 Dominance is judged using a feasibility-first scheme.
 A feasible solution always dominates an infeasible one; [Dominator](../problem_and_ranking/dominance.md)'s `dominates` is used only when both are feasible.
 Feasibility comes from the problem's constraint definitions when the archive holds them in its `constraints` argument and the rows carry a `g` column: a row is feasible when every per-constraint violation is zero after its own tolerance, the same decision `Result` and the history use.

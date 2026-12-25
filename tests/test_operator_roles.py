@@ -243,7 +243,9 @@ def test_an_operator_copy_pickles_and_serializes() -> None:
 
 
 def test_crossover_prob_is_the_declared_runtime_parameter() -> None:
-    assert dict(settable_parameters(CrossoverSBX)) == {"prob": None}
+    parameters = dict(settable_parameters(CrossoverSBX))
+    assert set(parameters) == {"prob"}
+    assert callable(parameters["prob"])
     assert dict(settable_parameters(MutationUniform)) == {}
     operator = CrossoverSBX(prob=0.9, eta=20.0)
     operator.set_params(prob=0.2)

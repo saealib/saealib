@@ -7,6 +7,7 @@ from typing import cast
 
 import numpy as np
 
+from saealib._argument_checks import _non_negative_int, _probability
 from saealib._rng import _operator_rng
 from saealib.exceptions import ValidationError
 from saealib.mutation.mutation import Mutation
@@ -33,7 +34,7 @@ class SwapMutation(Mutation):
     _representation_requirement = RepresentationSpec(kind="permutation")
 
     def __init__(self, prob: float = 1.0) -> None:
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.prob_var = None
 
     def mutate_batch(self, candidates_batch, mutate_range=None, rng=None):
@@ -81,11 +82,18 @@ class SequenceMutation(Mutation):
         min_length: int = 0,
         max_length: int | None = None,
     ) -> None:
-        self.prob = prob
+        self.prob = _probability("prob", prob)
         self.prob_var = None
         self.alphabet = tuple(alphabet) if alphabet is not None else None
-        self.min_length = min_length
-        self.max_length = max_length
+        self.min_length = _non_negative_int("min_length", min_length)
+        self.max_length = (
+            None if max_length is None else _non_negative_int("max_length", max_length)
+        )
+        if self.max_length is not None and self.max_length < self.min_length:
+            raise ValidationError(
+                f"max_length must be >= min_length ({self.min_length}), "
+                f"got {self.max_length!r}"
+            )
         parameters: list[ParameterSpec] = []
         if self.alphabet is not None:
             parameters.append(

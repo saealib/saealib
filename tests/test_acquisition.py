@@ -34,6 +34,7 @@ from saealib.acquisition import (
     LowerConfidenceBound,
     MaxUncertainty,
     MeanPrediction,
+    PointwiseAcquisition,
     ProbabilityOfFeasibility,
     ProductOfFeasibility,
     gp_ucb_beta_schedule,
@@ -1407,3 +1408,149 @@ def test_ei_and_batch_ei_refuse_an_archive_with_only_infinite_objectives() -> No
             prepared=None,
             progress=_progress(0),
         )
+
+
+def test_an_acquisition_channel_resolves_prediction_value_properties() -> None:
+    from saealib.surrogate.prediction import PredictionChannel
+
+    value = np.array([[10.0], [20.0]])
+    std = np.array([[1.5], [2.5]])
+    covariance = np.eye(2)
+    samples = np.ones((2, 3, 1))
+    objective = PredictionChannel(value=np.array([[1.0], [2.0]]), std=np.ones((2, 1)))
+    stored = PredictionChannel(
+        value=value,
+        std=std,
+        covariance=covariance,
+        samples=samples,
+    )
+
+    class ValueChannel(PointwiseAcquisition):
+        channel = "value"
+        reads = ("objective",)
+        requires_uncertainty = True
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            assert prediction.value is stored.value
+            assert prediction.std is stored.std
+            assert prediction.covariance is stored.covariance
+            assert prediction.samples is stored.samples
+            assert prediction.channels["objective"].value is objective.value
+            assert prediction.channels["value"].value is stored.value
+            return prediction.value[:, 0]
+
+    prediction = SurrogatePrediction(
+        channels={
+            "objective": objective,
+            "value": stored,
+        }
+    )
+    result = ValueChannel().evaluate(
+        np.zeros((2, 1)),
+        prediction,
+        None,
+        rng=np.random.default_rng(0),
+        progress=_progress(0),
+    )
+    np.testing.assert_array_equal(result.scores, [10.0, 20.0])
+    np.testing.assert_array_equal(prediction.value, [[1.0], [2.0]])
+    assert prediction.value is objective.value
+    assert prediction.channels["objective"].value is objective.value
+
+
+def test_a_custom_acquisition_evaluate_reads_its_declared_channel() -> None:
+    from saealib.acquisition import AcquisitionResult
+    from saealib.surrogate.prediction import PredictionChannel
+
+    class DirectValue(AcquisitionFunction):
+        channel = "value"
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def evaluate(
+            self,
+            candidates_x,
+            prediction,
+            archive,
+            rng=None,
+            *,
+            prepared=None,
+            progress,
+            **options,
+        ):
+            del candidates_x, archive, rng, prepared, progress, options
+            return AcquisitionResult(scores=prediction.value[:, 0].copy())
+
+    prediction = SurrogatePrediction(
+        channels={
+            "objective": PredictionChannel(np.array([[1.0], [2.0]])),
+            "value": PredictionChannel(np.array([[10.0], [20.0]])),
+        }
+    )
+    result = DirectValue().evaluate(
+        np.zeros((2, 1)),
+        prediction,
+        None,
+        rng=np.random.default_rng(0),
+        progress=_progress(0),
+    )
+    np.testing.assert_array_equal(result.scores, [10.0, 20.0])
+
+
+def test_a_pointwise_acquisition_score_reads_its_declared_channel_directly() -> None:
+    from saealib.surrogate.prediction import PredictionChannel
+
+    class ValueScore(PointwiseAcquisition):
+        channel = "value"
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            return prediction.value[:, 0]
+
+    prediction = SurrogatePrediction(
+        channels={
+            "objective": PredictionChannel(np.array([[1.0], [2.0]])),
+            "value": PredictionChannel(np.array([[10.0], [20.0]])),
+        }
+    )
+    np.testing.assert_array_equal(ValueScore().score(prediction), [10.0, 20.0])
+
+
+def test_a_composite_part_declaring_its_mapping_channel_reads_it() -> None:
+    from saealib.acquisition import CompositeAcquisition
+    from saealib.surrogate.prediction import PredictionChannel
+
+    class ValueChannel(PointwiseAcquisition):
+        channel = "value"
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            return prediction.value[:, 0]
+
+    prediction = SurrogatePrediction(
+        channels={
+            "objective": PredictionChannel(np.array([[1.0], [2.0]])),
+            "value": PredictionChannel(np.array([[10.0], [20.0]])),
+        }
+    )
+    result = CompositeAcquisition(
+        {"value": ValueChannel()}, lambda parts: parts[0]
+    ).evaluate(
+        np.zeros((2, 1)),
+        prediction,
+        None,
+        rng=np.random.default_rng(0),
+        progress=_progress(0),
+    )
+    np.testing.assert_array_equal(result.scores, [10.0, 20.0])

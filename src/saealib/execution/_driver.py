@@ -1945,7 +1945,11 @@ class _Runtime:
 
     def _undo_attempt(self) -> BaseException | None:
         """Undo the open attempt and return the first restore failure."""
-        self._role_events.clear()
+        self._role_events[:] = [
+            event
+            for event in self._role_events
+            if isinstance(event, RoleCallEvent) and event.role == "violation_aggregator"
+        ]
         self._role_event_drops += 1
         attempt = self.attempt
         if attempt is None:
@@ -1971,6 +1975,33 @@ class _Runtime:
     def _on_external_write(self, operation: _ExternalWrite) -> None:
         """Refuse a write outside a role; a change goes through ``pending``."""
         raise _pending_error(operation.component, (operation.name,), self._tables)
+
+
+def _termination_without_evaluation(termination: Any) -> bool:
+    """Return whether stopping can only happen after another evaluation."""
+    from saealib.termination import (
+        Termination,
+        _AndCondition,
+        _FTarget,
+        _MaxFe,
+        _OrCondition,
+        _Stalled,
+    )
+
+    if termination is None:
+        return False
+    if isinstance(termination, (_MaxFe, _FTarget, _Stalled)):
+        return True
+    if isinstance(termination, (_OrCondition, _AndCondition)):
+        return _termination_without_evaluation(
+            termination.left
+        ) and _termination_without_evaluation(termination.right)
+    if isinstance(termination, Termination):
+        return bool(termination.conditions) and all(
+            _termination_without_evaluation(condition)
+            for condition in termination.conditions
+        )
+    return False
 
 
 def _optimization_tree(tree: Any, position: Position) -> Any:
@@ -2056,6 +2087,7 @@ class _Optimization:
         self.decision_count = 0
         self.finish_reason: str | None = None
         self._stop_cause: str | None = None
+        self._no_evaluation_steps = 0
         self._finished = False
         self._skipped_failure: BaseException | None = None
         self._generation_started: set[int] = set()
@@ -2438,8 +2470,29 @@ class _Optimization:
         self._run._dispatch(GenerationStartEvent(ctx=self._observation))
         self._generation_started.add(step)
 
+    def _evaluation_only_termination(self) -> bool:
+        """Return whether this optimization stops only after an evaluation."""
+        return _termination_without_evaluation(getattr(self.root, "termination", None))
+
+    def _warn_no_evaluation(self) -> None:
+        """Warn once when consecutive steps evaluate nothing."""
+        strategy = getattr(self.root, "strategy", None)
+        name = (
+            type(strategy).__name__
+            if strategy is not None
+            else type(self.root).__name__
+        )
+        warnings.warn(
+            f"{name}: 100 consecutive steps evaluated nothing while none was "
+            "outstanding, and its termination conditions can only change with a "
+            "new evaluation; bound the run with max_steps(...) or max_gen(...), "
+            "or add a condition that changes without an evaluation",
+            RuntimeWarning,
+            stacklevel=4,
+        )
+
     def _refuse_unstarted_empty_proposal(self, trial: _Trial) -> None:
-        """Refuse an empty proposal before any evaluation with an empty archive."""
+        """Refuse an empty proposal before any evaluation with an empty population."""
         if not self._owns_run:
             return
         if any(
@@ -2447,7 +2500,7 @@ class _Optimization:
             for record in self.tables.ledger._problem_records.values()
         ):
             return
-        if len(trial.archive) != 0:
+        if len(trial.population) != 0:
             return
         strategy = getattr(self.root, "strategy", None)
         name = (
@@ -3323,6 +3376,8 @@ class _Optimization:
             self._publish(trial, finish_reason="hard_max_fe")
             return self._finish("hard_max_fe")
         self._publish(trial)
+        if self._finished and self.finish_reason == "no_evaluation":
+            return StepStatus.FINISHED
         return StepStatus.ADVANCED
 
     def _plan_budget_refused(self, entry: _Plan) -> bool:
@@ -3429,10 +3484,14 @@ class _Optimization:
             self._deliver_proposal(trial, entry)
             self._run._check_close()
             self._publish_refill(trial, advance=True)
+            if self._finished and self.finish_reason == "no_evaluation":
+                return StepStatus.FINISHED
             return StepStatus.ADVANCED
         self._issue(trial, entry)
         self._run._check_close()
         self._publish_refill(trial, advance=True)
+        if self._finished and self.finish_reason == "no_evaluation":
+            return StepStatus.FINISHED
         return StepStatus.ADVANCED
 
     def _close_or_wait(self, trial: _Trial) -> StepStatus:
@@ -4179,6 +4238,18 @@ class _Optimization:
         decisions = self.decision_count
         if trial.step >= 1 and entry is not None and entry.plan.requests:
             decisions += 1
+        issued = bool(trial.row_requests) or (
+            entry is not None and bool(entry.plan.requests)
+        )
+        no_evaluation = not issued and self.tables.ledger.outstanding() == 0
+        if (
+            finish_reason is None
+            and no_evaluation
+            and self._no_evaluation_steps + 1 >= 100
+            and self._evaluation_only_termination()
+        ):
+            finish_reason = "no_evaluation"
+            self._warn_no_evaluation()
         attempted = not self._owns_run
         observation = self._observation_for(
             step=trial.step,
@@ -4211,6 +4282,7 @@ class _Optimization:
             generation_start=(
                 self._observation if attempted and trial.step >= 1 else None
             ),
+            no_evaluation=no_evaluation,
         )
 
     def _prepare_refill(
@@ -4241,6 +4313,19 @@ class _Optimization:
                 decisions += 1
         elif trial.step >= 1 and entry is None:
             gen += trial.generations
+        issued = bool(trial.row_requests) or (
+            entry is not None and bool(entry.plan.requests)
+        )
+        no_evaluation = advance and not issued and self.tables.ledger.outstanding() == 0
+        if (
+            advance
+            and finish_reason is None
+            and no_evaluation
+            and self._no_evaluation_steps + 1 >= 100
+            and self._evaluation_only_termination()
+        ):
+            finish_reason = "no_evaluation"
+            self._warn_no_evaluation()
         step = trial.step if advance else self.step_index - 1
         observation = self._observation_for(
             step=step,
@@ -4270,6 +4355,7 @@ class _Optimization:
             finish_reason=finish_reason,
             owner=self,
             generation_start=None,
+            no_evaluation=no_evaluation,
         )
 
     def _drop_keys(self, cancel: tuple[int, ...]) -> tuple[int, ...]:
@@ -4427,6 +4513,7 @@ class _Optimization:
             "_observation",
             "_finished",
             "finish_reason",
+            "_no_evaluation_steps",
         ):
             self._on_failure(
                 lambda name=name, old=getattr(self, name): setattr(self, name, old)
@@ -4443,6 +4530,11 @@ class _Optimization:
             self.decision_count = publication.decision_count
             self.step_index = publication.step_index
         self._observation = publication.observation
+        if publication.advances:
+            if publication.no_evaluation:
+                self._no_evaluation_steps += 1
+            else:
+                self._no_evaluation_steps = 0
         if publication.finish_reason is not None:
             self._mark_finished(publication.finish_reason)
         self._trial = None
@@ -4965,6 +5057,7 @@ class _Publication:
     finish_reason: str | None = None
     owner: Any = None
     generation_start: Any = None
+    no_evaluation: bool = False
     settled: bool = False
     history_arrivals: tuple[tuple[Any, Any], ...] = ()
 

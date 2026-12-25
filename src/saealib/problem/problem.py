@@ -52,8 +52,8 @@ def _normalize_bounds(
     dim: int, lb: npt.ArrayLike, ub: npt.ArrayLike
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return broadcast one-dimensional bound arrays of length *dim*."""
-    raw_lb = np.asarray(lb, dtype=float)
-    raw_ub = np.asarray(ub, dtype=float)
+    raw_lb = np.array(lb, dtype=float, copy=True)
+    raw_ub = np.array(ub, dtype=float, copy=True)
     if raw_lb.ndim == 0:
         raw_lb = np.full(dim, float(raw_lb), dtype=float)
     elif raw_lb.ndim != 1 or raw_lb.size != dim:
@@ -191,7 +191,7 @@ class Problem:
                 raise ValidationError(
                     f"Problem({name}=...) was removed in 0.2.0; {entry}."
                 )
-        direction = np.asarray(direction, dtype=float)
+        direction = np.array(direction, dtype=float, copy=True)
         if not np.all(np.abs(direction) == 1):
             raise ValidationError("direction elements must be +1 or -1")
 
@@ -253,7 +253,7 @@ class Problem:
         self.n_obj = n_obj
         self.direction = direction
         self.func = func
-        self.constraints = constraints if constraints is not None else []
+        self.constraints = list(constraints) if constraints is not None else []
         self.evaluation_adapter = evaluation_adapter
         source = _unwrap_problem(source)
         if source is not None and not isinstance(source, Problem):

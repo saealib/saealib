@@ -37,7 +37,7 @@ There are two marker base classes between `Surrogate` and `predict()`.
 | `metadata` | A `dict` holding implementation-specific auxiliary information, such as SHAP values |
 | `x` | Optional query points, shape `(n_samples, n_features)` |
 
-`value` and `std` are convenience properties for the `"objective"` channel; `SurrogatePrediction.objective(value, std=None)` builds a single-objective prediction.
+`value` and `std` are convenience properties for the `"objective"` channel; `SurrogatePrediction.objective(value, std=None)` builds a single-objective prediction. While an acquisition function evaluates or scores, they resolve to the channel it declares in `channel` when present; `covariance` and `samples` resolve the same way and `channels` keeps every channel by name.
 When a surrogate's prediction represents a quantity that isn't the objective value (such as a novelty score), this mechanism prevents contaminating things like pbest.
 Archive-based criteria such as `NoveltyAcquisition` instead receive candidate and archive design points directly.
 

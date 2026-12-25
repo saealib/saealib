@@ -20,6 +20,20 @@ from saealib.space.vector import _require_finite_bounds
 _MAX_QMC_SEED = int(np.iinfo(np.int64).max)
 
 
+def _validate_size(name: str, value: Any) -> int:
+    """Return one initializer size as a non-negative integer."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValidationError(
+            f"{name} must be a non-negative integer >= 0, got {value!r}"
+        )
+    count = int(value)
+    if count < 0:
+        raise ValidationError(
+            f"{name} must be a non-negative integer >= 0, got {value!r}"
+        )
+    return count
+
+
 def _qmc_seed(rng: np.random.Generator) -> int:
     """Return one integer seed for a quasi-random sequence from ``rng``."""
     return int(rng.integers(_MAX_QMC_SEED, dtype=np.int64))
@@ -84,12 +98,12 @@ class GenomeInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ) -> None:
-        if n_init_archive < 0 or n_init_population < 0:
-            raise ValidationError("initial sizes must be non-negative")
-        if n_init_population > n_init_archive:
+        archive = _validate_size("n_init_archive", n_init_archive)
+        population = _validate_size("n_init_population", n_init_population)
+        if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
-        self.n_init_archive = n_init_archive
-        self.n_init_population = n_init_population
+        self.n_init_archive = archive
+        self.n_init_population = population
         self.seed = seed
 
     def initial_candidates(
@@ -129,12 +143,12 @@ class LHSInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
-        if n_init_archive < 0 or n_init_population < 0:
-            raise ValidationError("initial sizes must be non-negative")
-        if n_init_population > n_init_archive:
+        archive = _validate_size("n_init_archive", n_init_archive)
+        population = _validate_size("n_init_population", n_init_population)
+        if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
-        self.n_init_archive = n_init_archive
-        self.n_init_population = n_init_population
+        self.n_init_archive = archive
+        self.n_init_population = population
         self.seed = seed
 
     def initial_candidates(
@@ -173,12 +187,12 @@ class RandomInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
-        if n_init_archive < 0 or n_init_population < 0:
-            raise ValidationError("initial sizes must be non-negative")
-        if n_init_population > n_init_archive:
+        archive = _validate_size("n_init_archive", n_init_archive)
+        population = _validate_size("n_init_population", n_init_population)
+        if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
-        self.n_init_archive = n_init_archive
-        self.n_init_population = n_init_population
+        self.n_init_archive = archive
+        self.n_init_population = population
         self.seed = seed
 
     def initial_candidates(
@@ -216,12 +230,12 @@ class SobolInitializer(Initializer):
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
-        if n_init_archive < 0 or n_init_population < 0:
-            raise ValidationError("initial sizes must be non-negative")
-        if n_init_population > n_init_archive:
+        archive = _validate_size("n_init_archive", n_init_archive)
+        population = _validate_size("n_init_population", n_init_population)
+        if population > archive:
             raise ValidationError("n_init_population cannot exceed n_init_archive")
-        self.n_init_archive = n_init_archive
-        self.n_init_population = n_init_population
+        self.n_init_archive = archive
+        self.n_init_population = population
         self.seed = seed
 
     def initial_candidates(

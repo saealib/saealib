@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
+import warnings
 from typing import Any
 
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.branch_templates import Caller, branch_template
-from _support.driven_runtimes import ScriptedOptimizer
+from _support.driven_runtimes import ScriptedOptimizer, scripted_optimizer_root
 from _support.driven_runtimes import polling_runtime as _make_refill
 from _support.polling_evaluators import PollEvaluator
 from _support.problems import sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import RefillingStrategy, ScriptedStrategy
 
-from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
+from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen, max_steps
 from saealib.callback import InitialEvaluationStartEvent, PostEvaluationRequestEvent
 from saealib.exceptions import ConfigurationError
 from saealib.execution._driver import _Runtime
@@ -163,6 +164,71 @@ def test_an_unstarted_empty_proposal_with_stored_rows_finishes(
     assert state.fe == 0
     assert state.finish_reason == "empty_proposal"
     assert len(state.archive) == 2
+
+
+def test_an_unstarted_empty_proposal_with_archived_rows_only_is_refused(
+    checked_runtime,
+) -> None:
+    class ArchiveOnly(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del progress, limit
+            for i, x in enumerate(([0.0, 0.0], [1.0, 1.0])):
+                archive.add(
+                    x=np.asarray(x, dtype=float),
+                    f=[float(np.sum(np.asarray(x) ** 2))],
+                    cv=0.0,
+                    id=1000 + i,
+                )
+            return population.empty_like(capacity=0)
+
+    problem = sphere_problem_bounded_by_five()
+    node = ScriptedStrategy(
+        n=0, plan_factory=lambda strategy, offspring: EvaluationPlan()
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=node,
+        initializer=ArchiveOnly(),
+        termination=max_gen(2),
+    )
+    with (
+        pytest.raises(
+            ConfigurationError,
+            match=r"ScriptedStrategy.*population is empty.*no candidates were "
+            r"proposed",
+        ),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+
+
+def test_a_nonempty_archive_and_a_strategy_that_proposes_still_runs(
+    checked_runtime,
+) -> None:
+    class StoredArchive(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            del progress, limit
+            for i, x in enumerate(([0.0, 0.0], [1.0, 1.0])):
+                archive.add(
+                    x=np.asarray(x, dtype=float),
+                    f=[float(np.sum(np.asarray(x) ** 2))],
+                    cv=0.0,
+                    id=1000 + i,
+                )
+            return population.empty_like(capacity=0)
+
+    problem = sphere_problem_bounded_by_five()
+    node = ScriptedStrategy(n=2)
+    optimizer = Optimizer(
+        problem,
+        strategy=node,
+        initializer=StoredArchive(),
+        termination=max_fe(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 2
+    assert len(state.archive) >= 2
 
 
 @pytest.mark.parametrize(
@@ -819,5 +885,110 @@ def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:
         assert len(islands[1].observation.archive) == 0
         assert islands[0].observation.finish_reason is not None
         assert calls["n"] == runtime.ledger.charged_for(shared) <= 3
+    finally:
+        runtime.close()
+
+
+def test_hundred_steps_without_evaluation_end_with_no_evaluation() -> None:
+    node = ScriptedStrategy(
+        n=2, plan_factory=lambda strategy, offspring: EvaluationPlan()
+    )
+    runtime = _runtime_configured(
+        scripted_optimizer_root(node, max_fe(1000)),
+        sphere_problem_bounded_by_five(),
+        ScriptedEvaluator(),
+        seed=11,
+    )
+    try:
+        with pytest.warns(
+            RuntimeWarning, match=r"ScriptedStrategy.*100.*max_steps.*max_gen"
+        ):
+            for _ in range(100):
+                status = runtime.step()
+            assert status is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "no_evaluation"
+        assert runtime.optimization.observation.finish_reason == "no_evaluation"
+    finally:
+        runtime.close()
+
+
+def test_a_bounded_or_custom_termination_is_not_changed_by_empty_steps() -> None:
+    for termination in (
+        max_steps(105),
+        max_gen(105),
+        max_fe(1000) | (lambda state: False),
+        ~max_fe(0),
+    ):
+        node = ScriptedStrategy(
+            n=2, plan_factory=lambda strategy, offspring: EvaluationPlan()
+        )
+        runtime = _runtime_configured(
+            scripted_optimizer_root(node, termination),
+            sphere_problem_bounded_by_five(),
+            ScriptedEvaluator(),
+            seed=11,
+        )
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", RuntimeWarning)
+                for _ in range(101):
+                    status = runtime.step()
+                    if status is StepStatus.FINISHED:
+                        break
+            assert runtime.optimization.finish_reason != "no_evaluation"
+        finally:
+            runtime.close()
+
+
+def test_a_failed_step_counts_once_toward_no_evaluation() -> None:
+    def empty(strategy, offspring):
+        return EvaluationPlan()
+
+    node = ScriptedStrategy(n=2, plan_factory=empty)
+    error = RuntimeError("retry this step")
+    node.fail_on_call[2] = error
+    runtime = _runtime_configured(
+        scripted_optimizer_root(node, max_fe(1000)),
+        sphere_problem_bounded_by_five(),
+        ScriptedEvaluator(),
+        seed=11,
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        with pytest.warns(RuntimeWarning, match="100"):
+            for _ in range(98):
+                assert runtime.step() is StepStatus.ADVANCED
+            assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "no_evaluation"
+    finally:
+        runtime.close()
+
+
+def test_an_empty_first_proposal_keeps_empty_proposal_reason() -> None:
+    class EmptyAfterOne(ScriptedStrategy):
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            if progress.step == 1:
+                return Proposal(candidates=population.empty_like(capacity=0))
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
+
+    node = EmptyAfterOne(n=2)
+    runtime = _runtime_configured(
+        scripted_optimizer_root(node, max_fe(1000)),
+        sphere_problem_bounded_by_five(),
+        ScriptedEvaluator(),
+        seed=11,
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "empty_proposal"
     finally:
         runtime.close()

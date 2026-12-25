@@ -161,7 +161,18 @@ def check_front(checker, observation):
     best = _best_rows(checker, gs, checker.cv(gs, xs))
     if checker.feasible(gs).any():
         best = best[_nondominated(fs[best] * checker.problem.direction)]
-    expected = set(ids[best].tolist())
+    expected: set[int] = set()
+    seen: list[tuple[tuple[float, ...], tuple[float, ...]]] = []
+    for row_id in ids[best].tolist():
+        row = rows[row_id]
+        key = (
+            tuple(np.asarray(row[0]).ravel().tolist()),
+            tuple(np.asarray(row[1]).ravel().tolist()),
+        )
+        if key in seen:
+            continue
+        seen.append(key)
+        expected.add(row_id)
     for row_id in sorted(expected ^ set(stored)):
         true = "in the front" if row_id in expected else "dominated"
         checker.fail("pareto_archive", row_id, "f", row_id in stored, true)

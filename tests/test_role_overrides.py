@@ -53,9 +53,9 @@ def _algorithm() -> GA:
 class _RecordingPlanner(EvaluateAll):
     calls = 0
 
-    def plan(self, candidates, acquisition):
+    def plan(self, candidates, acquisition, **options):
         type(self).calls += 1
-        return super().plan(candidates, acquisition)
+        return super().plan(candidates, acquisition, **options)
 
 
 class _RecordingGA(GA):

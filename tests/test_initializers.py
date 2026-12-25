@@ -60,6 +60,17 @@ class TestInitializerSizeValidation:
         with pytest.raises(ValidationError, match="n_init_population"):
             initializer_class(3, 5)
 
+    @pytest.mark.parametrize("bad", [-1, 1.5, "4", None, True, np.nan, np.inf])
+    def test_invalid_sizes_raise(self, initializer_class, bad):
+        for name in ("n_init_archive", "n_init_population"):
+            with pytest.raises(ValidationError) as raised:
+                if name == "n_init_archive":
+                    initializer_class(bad, 0)
+                else:
+                    initializer_class(4, bad)
+            message = str(raised.value)
+            assert name in message and repr(bad) in message and ">= 0" in message
+
     def test_negative_sizes_raise(self, initializer_class):
         with pytest.raises(ValidationError, match="non-negative"):
             initializer_class(-1, 0)

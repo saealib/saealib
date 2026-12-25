@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from saealib._argument_checks import _probability
 from saealib._rng import _operator_rng
 from saealib.crossover.crossover import Crossover
 from saealib.exceptions import ValidationError
@@ -26,7 +27,7 @@ class OrderCrossover(Crossover):
     _representation_requirement = RepresentationSpec(kind="permutation")
 
     def __init__(self, prob: float = 1.0) -> None:
-        self.prob = prob
+        self.prob = _probability("prob", prob)
 
     def crossover_batch(self, parents_batch, bounds=None, rng=None):
         """Apply order crossover to a batch of parent permutations."""

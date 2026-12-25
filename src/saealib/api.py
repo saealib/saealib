@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._argument_checks import _positive_int
 from saealib.acquisition.base import AcquisitionFunction
 from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.component.base import Component
@@ -232,6 +233,8 @@ def _run(
     transform: Mapping[str, Any] | None = None,
 ) -> Result:
     dim = problem.dim
+    if pop_size is not None:
+        pop_size = _positive_int("pop_size", pop_size)
 
     from saealib._defaults.builtin import _default_composition
     from saealib._defaults.presets import (

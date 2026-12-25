@@ -324,13 +324,41 @@ def _make_wrapper(contract: _Contract) -> Any:
     return wrapper
 
 
+def _acquisition_channel_scope(
+    contract: _Contract,
+    component: Any,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> Any:
+    """Read prediction value properties through the declared channel."""
+    if contract.role != "acquisition" or contract.method != "evaluate":
+        import contextlib
+
+        return contextlib.nullcontext()
+    from saealib.surrogate._prediction_meaning import _channel_read
+    from saealib.surrogate.prediction import _reading_prediction_channel
+
+    try:
+        bound = contract.signature.bind_partial(component, *args, **kwargs)
+        bound.apply_defaults()
+        prediction = bound.arguments.get("prediction")
+    except TypeError:
+        prediction = None
+    if prediction is None:
+        import contextlib
+
+        return contextlib.nullcontext()
+    return _reading_prediction_channel(_channel_read(component))
+
+
 def _call(
     contract: _Contract, component: Any, args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> Any:
     binding = _binding_of(component)
     if binding is None:
         _warn_unbound(component, contract.role, contract.method)
-        return contract.function(component, *args, **kwargs)
+        with _acquisition_channel_scope(contract, component, args, kwargs):
+            return contract.function(component, *args, **kwargs)
     return _invoke(contract, binding, component, args, kwargs)
 
 
@@ -514,7 +542,10 @@ def _run_body(
     """Run the role method on the values its transform setting asks for."""
     outer = _ACTIVE_ROLE.get()
     call = _Arguments(contract.places, args, kwargs)
-    with _RoleFrame(component, contract.method, contract.role, call):
+    with (
+        _RoleFrame(component, contract.method, contract.role, call),
+        _acquisition_channel_scope(contract, component, args, kwargs),
+    ):
         adapter = _ADAPTERS.get((contract.role, contract.method))
         if adapter is None or (outer is not None and outer.owns(component)):
             return contract.function(component, *args, **kwargs)

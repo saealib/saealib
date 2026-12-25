@@ -58,7 +58,7 @@ Feasibility used by these conditions comes from the constraint definitions (each
 
 ## Changing a threshold during a run
 
-`value` (on `max_fe`, `max_gen`, `max_steps`, `f_target`) and `window`/`tol` (on `stalled`) are runtime parameters: a controller or `runtime.request` can change them at a commit point, and the change applies from the next observation the run consults.
+`value` (on `max_fe`, `max_gen`, `max_steps`, `f_target`) and `window`/`tol` (on `stalled`) are runtime parameters: a controller or `runtime.request` can change them at a commit point, and the change applies from the next observation the run consults. `max_fe`, `max_gen`, and `max_steps` accept an integer or integral float >= 0; `stalled` requires an integer `window` >= 1 and a finite `tol` >= 0; `f_target` refuses NaN. Invalid constructor values and parameter writes raise `ValidationError` naming the parameter, value, and allowed range.
 
 ```python
 from saealib import SetParameter

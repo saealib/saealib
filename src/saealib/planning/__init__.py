@@ -88,10 +88,17 @@ class EvaluateAll(EvaluationPlanner):
         self,
         candidates: Population,
         acquisition: AcquisitionResult | None,
+        *,
+        limit: int | None = None,
     ) -> EvaluationPlan:
         """Return one request holding every candidate ID, in candidate order."""
         del acquisition
-        return _all_plan(candidates)
+        ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+        if limit is not None:
+            ids = ids[: _validate_non_negative_int(limit, "limit")]
+        if not len(ids):
+            return EvaluationPlan()
+        return EvaluationPlan.of(ids)
 
 
 def _scores(
@@ -115,10 +122,12 @@ def select_top_k(scores: np.ndarray, k: int) -> np.ndarray:
         raise ValidationError("scores must be a float64 vector")
     if not np.all(np.isfinite(scores)):
         raise ValidationError("acquisition scores must be finite")
-    if not isinstance(k, (int, np.integer)) or isinstance(k, bool):
-        raise ValidationError("k must be an integer")
+    if isinstance(k, bool) or not isinstance(k, (int, np.integer)):
+        raise ValidationError(f"k must be an integer >= 0, got {k!r}")
     if k < 0 or k > len(scores):
-        raise ValidationError("k must be within the score vector")
+        raise ValidationError(
+            f"k must be within the score vector [0, {len(scores)}], got {k!r}"
+        )
     return np.array(np.argsort(-scores, kind="stable")[:k], dtype=np.intp, copy=True)
 
 
@@ -128,7 +137,7 @@ def select_ratio(scores: np.ndarray, ratio: float) -> np.ndarray:
     if scores.ndim != 1 or scores.dtype != np.float64:
         raise ValidationError("scores must be a float64 vector")
     if not np.isfinite(ratio) or ratio < 0.0 or ratio > 1.0:
-        raise ValidationError("ratio must be finite and in [0, 1]")
+        raise ValidationError(f"ratio must be in [0, 1], got {ratio!r}")
     n = max(1, int(ratio * len(scores))) if len(scores) else 0
     return select_top_k(scores, n)
 
@@ -139,37 +148,41 @@ def _validate_ratio(value: Any) -> float:
         raise ValidationError("ratio must be a finite real number in [0, 1]")
     ratio = float(value)
     if not np.isfinite(ratio) or ratio < 0.0 or ratio > 1.0:
-        raise ValidationError("ratio must be finite and in [0, 1]")
+        raise ValidationError(f"ratio must be in [0, 1], got {ratio!r}")
     return ratio
 
 
 def _validate_non_negative_int(value: Any, name: str = "k") -> int:
     """Return ``value`` as a non-negative integer count."""
     if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-        raise ValidationError(f"{name} must be an integer")
+        raise ValidationError(
+            f"{name} must be a non-negative integer >= 0, got {value!r}"
+        )
     count = int(value)
     if count < 0:
-        raise ValidationError(f"{name} must be non-negative")
+        raise ValidationError(
+            f"{name} must be a non-negative integer >= 0, got {value!r}"
+        )
     return count
 
 
 def _validate_int_min(value: Any, minimum: int, message: str) -> int:
     """Return ``value`` as an integer of at least ``minimum``."""
     if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-        raise ValidationError(message)
+        raise ValidationError(f"{message}; allowed >= {minimum}, got {value!r}")
     count = int(value)
     if count < minimum:
-        raise ValidationError(message)
+        raise ValidationError(f"{message}; allowed >= {minimum}, got {value!r}")
     return count
 
 
 def _validate_promotion_fraction(value: Any) -> float:
     """Return ``value`` as a finite promotion fraction in ``(0, 1]``."""
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
-        raise ValidationError("promotion_fraction must be in (0, 1]")
+        raise ValidationError(f"promotion_fraction must be in (0, 1], got {value!r}")
     fraction = float(value)
     if not np.isfinite(fraction) or not 0.0 < fraction <= 1.0:
-        raise ValidationError("promotion_fraction must be in (0, 1]")
+        raise ValidationError(f"promotion_fraction must be in (0, 1], got {value!r}")
     return fraction
 
 
@@ -346,9 +359,14 @@ class TopKEvaluation(EvaluationPlanner):
             sanitize_nonfinite=self.sanitize_nonfinite,
         )
         effective = self.k if k is None else _validate_non_negative_int(k, "k")
+        bounded = None if limit is None else _validate_non_negative_int(limit, "limit")
+        if bounded is not None:
+            effective = min(effective, bounded)
+            if bounded <= len(scores):
+                effective = min(effective, len(scores))
         indices = select_top_k(scores, effective)
-        if limit is not None:
-            indices = indices[:limit]
+        if bounded is not None:
+            indices = indices[:bounded]
         if not len(indices):
             return EvaluationPlan()
         return EvaluationPlan.of(ids[indices])
@@ -363,6 +381,17 @@ class _StrategyTopKPlanner(TopKEvaluation):
             "strategy's n_select instead"
         )
     }
+
+
+_BUNDLED_PLANNER_TYPES = (EvaluateAll, RatioEvaluation, TopKEvaluation)
+
+
+def _bounded_bundled_planner(planner: EvaluationPlanner) -> bool:
+    """Return whether a strategy may pass its budget limit to ``planner``."""
+    for kind in _BUNDLED_PLANNER_TYPES:
+        if isinstance(planner, kind):
+            return type(planner).plan is kind.plan
+    return False
 
 
 @dataclass(frozen=True)

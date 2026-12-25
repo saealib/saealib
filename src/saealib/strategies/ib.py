@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._argument_checks import _probability
 from saealib.acquisition.base import _reading
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
@@ -26,8 +27,8 @@ from saealib.feedback import (
 from saealib.planning import (
     RatioEvaluation,
     TopKEvaluation,
+    _bounded_bundled_planner,
     _StrategyRatioPlanner,
-    _validate_ratio,
     select_ratio,
 )
 from saealib.registry import register
@@ -383,7 +384,7 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
         feedback_builder: Any = None,
         feature_encoder: Any = None,
     ) -> None:
-        self.evaluation_ratio = _validate_ratio(evaluation_ratio)
+        self.evaluation_ratio = _probability("evaluation_ratio", evaluation_ratio)
         provenance: list[tuple[str, str, str, int]] = []
         if evaluation_planner is None:
             evaluation_planner = _StrategyRatioPlanner(
@@ -422,7 +423,7 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
 
     @updates("evaluation_ratio")
     def _change_evaluation_ratio(self, evaluation_ratio: float) -> None:
-        self.evaluation_ratio = _validate_ratio(evaluation_ratio)
+        self.evaluation_ratio = _probability("evaluation_ratio", evaluation_ratio)
 
     def propose(
         self,
@@ -489,11 +490,14 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
         return len(population)
 
     def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
-        if isinstance(self.evaluation_planner, _StrategyRatioPlanner):
-            return self.evaluation_planner.plan(
+        planner = self.evaluation_planner
+        if isinstance(planner, _StrategyRatioPlanner):
+            return planner.plan(
                 candidates,
                 acquisition_result,
                 ratio=self.evaluation_ratio,
                 limit=limit,
             )
-        return self.evaluation_planner.plan(candidates, acquisition_result)
+        if _bounded_bundled_planner(planner):
+            return planner.plan(candidates, acquisition_result, limit=limit)
+        return planner.plan(candidates, acquisition_result)

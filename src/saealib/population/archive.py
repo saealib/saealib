@@ -11,7 +11,12 @@ from scipy.spatial import cKDTree  # type: ignore  # cKDTree has no bundled type
 from saealib._deprecation import deprecated_argument_alias
 from saealib.comparators.dominance import Dominator
 from saealib.exceptions import ValidationError
-from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
+from saealib.population.genome import (
+    DenseVectorBatch,
+    GenomeBatch,
+    ObjectBatch,
+    genome_value,
+)
 from saealib.population.population import (
     IN_BOUNDS_COLUMN,
     Individual,
@@ -937,6 +942,28 @@ def _selected_columns(
     return selected
 
 
+def _exact_values_equal(left: Any, right: Any) -> bool:
+    """Return whether two array-like values are exactly equal."""
+    if isinstance(left, np.ndarray) or isinstance(right, np.ndarray):
+        try:
+            return bool(np.array_equal(left, right))
+        except (TypeError, ValueError):
+            return False
+    try:
+        return bool(left == right)
+    except (TypeError, ValueError):
+        return False
+
+
+def _genome_rows_equal(
+    left: GenomeBatch, left_index: int, right: GenomeBatch, right_index: int
+) -> bool:
+    """Return whether one row of two genome batches is exactly equal."""
+    return _exact_values_equal(
+        genome_value(left, left_index), genome_value(right, right_index)
+    )
+
+
 class ParetoMixin:
     """
     A mixin that maintains a Pareto-non-dominated archive.
@@ -1088,6 +1115,51 @@ class ParetoMixin:
         missing = np.isnan(stored.reshape(size, -1).astype(float))
         return np.asarray(missing.any(axis=1))
 
+    def _x_value(
+        self, element: Individual | dict[str, Any] | None, kwargs: dict[str, Any]
+    ) -> np.ndarray | None:
+        """Return the incoming row's ``x`` value, if any."""
+        value = kwargs.get("x")
+        if value is None:
+            if isinstance(element, dict):
+                value = element.get("x")
+            elif element is not None and hasattr(element, "x"):
+                value = getattr(element, "x")
+        return None if value is None else np.asarray(value, dtype=float).ravel()
+
+    def _has_exact_duplicate(
+        self,
+        element: Individual | dict[str, Any] | None,
+        kwargs: dict[str, Any],
+        f_new: np.ndarray | None,
+    ) -> bool:
+        """Return whether a row with the same x and f is already stored."""
+        if self._size == 0 or f_new is None:  # ty: ignore[missing-attribute]
+            return False
+        archive = cast(Any, self)
+        if "f" not in archive.schema:
+            return False
+        f_arr = archive.get_array("f")
+        if "x" in archive.schema:
+            x_new = self._x_value(element, kwargs)
+            if x_new is None:
+                return False
+            x_arr = archive.get_array("x")
+            return any(
+                _exact_values_equal(x_arr[row], x_new)
+                and _exact_values_equal(f_arr[row], f_new)
+                for row in range(self._size)  # ty: ignore[missing-attribute]
+            )
+        incoming = _extract_genome(element, kwargs, archive)
+        if incoming is None or len(incoming) != 1:
+            return False
+        genomes = archive.genomes
+        return any(
+            _exact_values_equal(f_arr[row], f_new)
+            and _genome_rows_equal(genomes, row, incoming, 0)
+            for row in range(self._size)  # ty: ignore[missing-attribute]
+        )
+
     def _refuses_row(
         self, element: Individual | dict[str, Any] | None, kwargs: dict[str, Any]
     ) -> bool:
@@ -1121,31 +1193,103 @@ class ParetoMixin:
     def _extend_internal(
         self, other: Any, *, preserve_ids: bool, allow_duplicate_ids: bool = False
     ) -> None:
-        """Append the rows of ``other`` without the ones that hold NaN in ``f``."""
+        """Append the non-duplicate rows of ``other`` that hold an objective."""
+        archive = cast(Any, self)
         if isinstance(other, dict):
-            values = other
-            size = _mapping_row_count(other, cast(Any, self)._schema)
+            size = _mapping_row_count(other, archive._schema)
+            values = {name: other[name] for name in ("f", "id") if name in other}
         else:
             size = len(other)
             names = [name for name in ("f", "id") if name in other.schema]
             values = {name: other.get_array(name) for name in names}
-        lacking = self._lacks_objective(size, values)
-        if lacking.any():
-            # Every id is checked, also of the rows that are left out.
-            cast(Any, self)._validate_incoming_ids(
-                values,
-                size,
-                preserve_ids=preserve_ids,
-                allow_duplicate_ids=allow_duplicate_ids,
-            )
+        archive._validate_incoming_ids(
+            values,
+            size,
+            preserve_ids=preserve_ids,
+            allow_duplicate_ids=allow_duplicate_ids,
+        )
+        lacking = archive._lacks_objective(size, values)
+        if size and lacking.any():
             keep = np.flatnonzero(~lacking)
             if not len(keep):
                 return
-            other = (
-                _selected_columns(cast(Any, self).schema, other, size, keep)
-                if isinstance(other, dict)
-                else other.extract(keep)
+        attrs = list(archive.schema.values())
+        if "x" in archive.schema:
+            staging = Population(
+                attrs,
+                init_capacity=size,
+                dense_numeric_view=getattr(archive, "_dense_numeric_view", None),
+                space=getattr(archive, "space", None),
             )
+        else:
+            staging = Population(
+                attrs,
+                init_capacity=size,
+                genomes=archive.genomes.take([]),
+                space=getattr(archive, "space", None),
+            )
+        Population._extend_internal(
+            staging, other, preserve_ids=True, allow_duplicate_ids=True
+        )
+        incoming_size = len(staging)
+        if incoming_size == 0:
+            return
+        fit = (
+            np.flatnonzero(~lacking)
+            if lacking.any()
+            else np.arange(incoming_size, dtype=np.intp)
+        )
+        keep: list[int] = []
+        has_x = "x" in archive.schema
+        if "f" in archive.schema:
+            f_self = archive.get_array("f")
+            f_new = staging.get_array("f")
+            if has_x:
+                x_self = archive.get_array("x")
+                x_new = staging.get_array("x")
+            else:
+                genome_self = archive.genomes
+                genome_new = staging.genomes
+            for index in fit:
+                duplicate = False
+                for earlier in range(len(archive)):
+                    if not _exact_values_equal(f_new[index], f_self[earlier]):
+                        continue
+                    if has_x:
+                        same = _exact_values_equal(x_new[index], x_self[earlier])
+                    else:
+                        same = _genome_rows_equal(
+                            genome_new, int(index), genome_self, earlier
+                        )
+                    if same:
+                        duplicate = True
+                        break
+                if duplicate:
+                    continue
+                for earlier in keep:
+                    if not _exact_values_equal(f_new[index], f_new[earlier]):
+                        continue
+                    if has_x:
+                        same = _exact_values_equal(x_new[index], x_new[earlier])
+                    else:
+                        same = _genome_rows_equal(
+                            genome_new, int(index), genome_new, earlier
+                        )
+                    if same:
+                        duplicate = True
+                        break
+                if not duplicate:
+                    keep.append(int(index))
+        else:
+            keep = [int(index) for index in fit]
+        if not keep:
+            return
+        if len(keep) != size or len(keep) != incoming_size:
+            keep_array = np.asarray(keep, dtype=np.intp)
+            if isinstance(other, dict):
+                other = _selected_columns(archive.schema, other, size, keep_array)
+            else:
+                other = other.extract(keep_array)
         cast(Any, super())._extend_internal(
             other, preserve_ids=preserve_ids, allow_duplicate_ids=allow_duplicate_ids
         )
@@ -1310,6 +1454,8 @@ class ParetoMixin:
             raise ValidationError(f"Duplicate candidate id {id_val}")
 
         if self._refuses_row(element, kwargs):
+            return -1
+        if self._has_exact_duplicate(element, kwargs, f_new):
             return -1
 
         # Check whether any existing solution dominates the new one.

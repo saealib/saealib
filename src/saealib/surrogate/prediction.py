@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -14,6 +16,19 @@ _OBJECTIVE_TARGET = "objective"
 _SCORE_TARGET = "score"
 _CONSTRAINT_TARGET = "constraint"
 _KINDS = (_OBJECTIVE_TARGET, _SCORE_TARGET, _CONSTRAINT_TARGET)
+_ACTIVE_CHANNEL: ContextVar[str | None] = ContextVar(
+    "saealib_prediction_channel", default=None
+)
+
+
+@contextmanager
+def _reading_prediction_channel(name: str | None):
+    """Resolve prediction value properties through ``name`` while active."""
+    token = _ACTIVE_CHANNEL.set(name)
+    try:
+        yield
+    finally:
+        _ACTIVE_CHANNEL.reset(token)
 
 
 @dataclass
@@ -136,20 +151,41 @@ class SurrogatePrediction:
                 raise ValidationError("prediction label must have shape (n,)")
             self.label = np.array(label, copy=True)
 
+    def _resolved_channel(self) -> PredictionChannel:
+        name = _ACTIVE_CHANNEL.get()
+        if name is not None:
+            channel = self.channels.get(name)
+            if channel is not None:
+                return channel
+        return self.channels["objective"]
+
     @property
     def value(self) -> np.ndarray:
-        """Return the ``"objective"`` channel's value. Raises KeyError if absent."""
-        return self.channels["objective"].value
+        """Return the active channel's value; the ``"objective"`` channel by default."""
+        return self._resolved_channel().value
 
     @property
     def std(self) -> np.ndarray | None:
-        """Return the ``"objective"`` channel's std. Raises KeyError if absent."""
-        return self.channels["objective"].std
+        """Return the active channel's std; the ``"objective"`` channel by default."""
+        return self._resolved_channel().std
+
+    @property
+    def covariance(self) -> np.ndarray | None:
+        """Return the active channel's covariance."""
+        return self._resolved_channel().covariance
+
+    @property
+    def samples(self) -> np.ndarray | None:
+        """Return the active channel's samples."""
+        return self._resolved_channel().samples
 
     @property
     def has_uncertainty(self) -> bool:
-        """Return True if the ``"objective"`` channel provides uncertainty."""
-        channel = self.channels.get("objective")
+        """Return True if the active channel provides uncertainty."""
+        name = _ACTIVE_CHANNEL.get()
+        channel = self.channels.get(name) if name is not None else None
+        if channel is None:
+            channel = self.channels.get("objective")
         return channel is not None and channel.std is not None
 
     @property

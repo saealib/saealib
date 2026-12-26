@@ -686,6 +686,23 @@ def test_the_default_acquisition_is_refused_for_constraint_values(
     _assert_refused(root, "reads only objective values")
 
 
+@pytest.mark.parametrize(
+    "training_set", (FeasibilityClassificationSet, TopKBipartitionSet)
+)
+@pytest.mark.parametrize(
+    "acquisition",
+    (ProbabilityOfFeasibility, ProductOfFeasibility),
+    ids=lambda acquisition: acquisition.__name__,
+)
+def test_feasibility_probabilities_do_not_read_labels_or_ranks(
+    training_set: Any, acquisition: Any
+) -> None:
+    strategy = PreSelectionStrategy(
+        6, 2, surrogate_manager=_gpr(training_set()), acquisition=acquisition()
+    )
+    _assert_refused(_optimizer(strategy), acquisition.__name__, "labels")
+
+
 @pytest.mark.parametrize("acquisition", DIRECTED)
 def test_a_directed_acquisition_is_checked_per_channel(acquisition: Any) -> None:
     def build(feasibility: Any) -> Optimizer:

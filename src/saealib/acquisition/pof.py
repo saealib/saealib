@@ -15,7 +15,7 @@ from saealib.acquisition.base import PointwiseAcquisition
 from saealib.component._bindings import _binding_of
 from saealib.component.base import Component
 from saealib.exceptions import ValidationError
-from saealib.problem.constraint import EqualityConstraint
+from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -35,7 +35,7 @@ def _constraints_for_columns(
     n_columns: int | None,
     argument: str,
 ) -> list[Any] | None:
-    """Return one constraint per predicted column, or ``None`` to compare with 0.
+    """Return one constraint per predicted column, or ``None`` without constraints.
 
     ``n_columns`` is ``None`` while the number of predicted columns is unknown.
     """
@@ -52,10 +52,7 @@ def _constraints_for_columns(
                 "predicted columns"
             )
         return [constraints[index] for index in selection]
-    if all(
-        not isinstance(constraint, EqualityConstraint) and constraint.threshold == 0.0
-        for constraint in constraints
-    ):
+    if not constraints:
         return None
     if n_columns is not None and n_columns != len(constraints):
         raise ValidationError(
@@ -63,6 +60,18 @@ def _constraints_for_columns(
             f"constraints; pass {argument} to name the constraint of each column"
         )
     return list(constraints)
+
+
+def _check_violation_override(constraint: Any) -> None:
+    method = constraint.__class__.violation_from_value
+    if method is InequalityConstraint.violation_from_value:
+        return
+    if method is EqualityConstraint.violation_from_value:
+        return
+    raise ValidationError(
+        f"constraint {constraint.__class__.__name__} overrides violation_from_value; "
+        "rewrite it as an inequality g <= threshold"
+    )
 
 
 def _check_tolerance(constraint: Any) -> None:
@@ -73,8 +82,13 @@ def _check_tolerance(constraint: Any) -> None:
         )
 
 
-def _probability(mean: np.ndarray, std: np.ndarray, constraint: Any) -> np.ndarray:
+def _check_constraint(constraint: Any) -> None:
+    _check_violation_override(constraint)
     _check_tolerance(constraint)
+
+
+def _probability(mean: np.ndarray, std: np.ndarray, constraint: Any) -> np.ndarray:
+    _check_constraint(constraint)
     if isinstance(constraint, EqualityConstraint):
         # The interval is symmetric; the positive side keeps the difference of
         # the two probabilities from cancelling to 0.
@@ -92,14 +106,19 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     Probability of Feasibility (PoF) acquisition function.
 
     Estimates the probability that a candidate satisfies a constraint
-    g(x) <= threshold, using a surrogate model that predicts the constraint value.
+    g(x) <= threshold, using a regression surrogate that predicts the constraint
+    value. Predictions of labels or ranks are not read; use
+    :class:`~saealib.acquisition.MeanPrediction` for those.
 
     PoF(x) = Phi((threshold - mu(x)) / sigma(x))
 
     Typically used in combination with another acquisition function
     (e.g., EI * PoF) to handle black-box constraints.
 
-    Requires a surrogate that provides uncertainty estimates (std).
+    Requires a surrogate that provides uncertainty estimates (std). A constraint
+    whose class overrides
+    :meth:`~saealib.InequalityConstraint.violation_from_value` is refused; rewrite
+    it as g <= threshold.
 
     Parameters
     ----------
@@ -108,8 +127,7 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     constraint_idx : int or None, optional
         Index of the problem's constraint that the column predicts. When
         omitted, the surrogate must predict one column per constraint, in the
-        order of the constraints. Inequalities that all have threshold 0 need
-        no such match.
+        order of the constraints.
 
     References
     ----------
@@ -123,7 +141,7 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     (Constraint-handling with independent surrogates.)
     """
 
-    reads = ("objective", "score", "constraint")
+    reads = ("objective", "constraint")
     requires_uncertainty = True
     # Feasibility probability has no notion of objective direction.
     direction_sensitive: bool = False
@@ -145,9 +163,7 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         """Refuse a constraint selection that does not fit the problem."""
         if self.obj_idx < 0:
             raise ValidationError(f"obj_idx must be at least 0, got {self.obj_idx}")
-        constraint = self._constraint(tuple(problem.constraints or ()), None)
-        if constraint is not None:
-            _check_tolerance(constraint)
+        self._constraint(tuple(problem.constraints or ()), None)
         return ()
 
     def _constraint(
@@ -157,18 +173,22 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
             selected = _constraints_for_columns(
                 constraints, [self.constraint_idx], None, "constraint_idx"
             )
-            return None if selected is None else selected[0]
-        selected = _constraints_for_columns(
-            constraints, None, n_columns, "constraint_idx"
-        )
-        if selected is None:
-            return None
-        if self.obj_idx >= len(selected):
-            raise ValidationError(
-                f"obj_idx {self.obj_idx} has no constraint at the same position; "
-                "pass constraint_idx to name the constraint it predicts"
+            constraint = None if selected is None else selected[0]
+        else:
+            selected = _constraints_for_columns(
+                constraints, None, n_columns, "constraint_idx"
             )
-        return selected[self.obj_idx]
+            if selected is None:
+                return None
+            if self.obj_idx >= len(selected):
+                raise ValidationError(
+                    f"obj_idx {self.obj_idx} has no constraint at the same position; "
+                    "pass constraint_idx to name the constraint it predicts"
+                )
+            constraint = selected[self.obj_idx]
+        if constraint is not None:
+            _check_constraint(constraint)
+        return constraint
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -242,22 +262,26 @@ class ProductOfFeasibility(PointwiseAcquisition):
     This is the standard acquisition function for constrained Bayesian
     optimisation with independent constraint surrogates
     (:cite:`letham2019constraintbo`; Eriksson & Poloczek, 2021). Use it with
-    a surrogate trained on
+    a regression surrogate trained on
     ``ConstraintObjectiveSet`` (which returns ``archive.g`` as ``train_y``),
     typically via ``PerObjectiveSurrogate([GP(), ...] * n_constraints)``.
+    Predictions of labels or ranks are not read; use
+    :class:`~saealib.acquisition.MeanPrediction` for those.
 
     Combine this acquisition with an objective acquisition through
     ``CompositeAcquisition`` and configure the result on the optimizer.
 
-    Requires a surrogate that provides uncertainty estimates (std).
+    Requires a surrogate that provides uncertainty estimates (std). A constraint
+    whose class overrides
+    :meth:`~saealib.InequalityConstraint.violation_from_value` is refused; rewrite
+    it as g <= threshold.
 
     Parameters
     ----------
     constraint_indices : sequence of int or None, optional
         Index of the problem's constraint that each column predicts. When
         omitted, the surrogate must predict one column per constraint, in the
-        order of the constraints. Inequalities that all have threshold 0 need
-        no such match.
+        order of the constraints.
 
     Notes
     -----
@@ -274,7 +298,7 @@ class ProductOfFeasibility(PointwiseAcquisition):
     Conceptual origin also draws on Eriksson & Poloczek (2021), SCBO.
     """
 
-    reads = ("objective", "score", "constraint")
+    reads = ("objective", "constraint")
     requires_uncertainty = True
     # Feasibility probability has no notion of objective direction.
     direction_sensitive: bool = False
@@ -295,7 +319,7 @@ class ProductOfFeasibility(PointwiseAcquisition):
             "constraint_indices",
         )
         for constraint in constraints or ():
-            _check_tolerance(constraint)
+            _check_constraint(constraint)
         return ()
 
     def compute_reference(

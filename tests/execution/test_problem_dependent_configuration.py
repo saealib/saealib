@@ -444,6 +444,40 @@ def test_acquisition_constraint_selection_is_checked_at_preparation(
     assert argument in found[0].message
 
 
+class FeasibleAbove(InequalityConstraint):
+    """Feasible when g >= threshold."""
+
+    def violation_from_value(self, g: float) -> float:
+        return max(0.0, self.threshold - g)
+
+
+def _custom_violation_problem() -> Problem:
+    return Problem(
+        lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[FeasibleAbove(lambda x: float(x[0]))],
+    )
+
+
+def _custom_violation_optimizer(acquisition: AcquisitionFunction) -> Optimizer:
+    problem = _custom_violation_problem()
+    strategy = individual_strategy(
+        problem,
+        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+        acquisition=acquisition,
+    )
+    return Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=DrivenRandom(8, 5),
+        termination=max_gen(2),
+    )
+
+
 @pytest.mark.parametrize(
     "acquisition",
     [ProbabilityOfFeasibility(), ProductOfFeasibility()],
@@ -478,6 +512,82 @@ def test_acquisition_refuses_zero_equality_tolerance_at_preparation(
     ]
     assert len(found) == 1
     assert "set a tolerance" in found[0].message
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [ProbabilityOfFeasibility(), ProductOfFeasibility()],
+    ids=lambda acquisition: type(acquisition).__name__,
+)
+def test_acquisition_refuses_violation_override_in_diagnose(
+    acquisition: AcquisitionFunction,
+) -> None:
+    root = _custom_violation_optimizer(acquisition)
+    found = [
+        item
+        for item in root.diagnose()
+        if item.severity is Severity.ERROR
+        and item.path == Position.parse("strategy.acquisition")
+    ]
+    assert len(found) == 1
+    assert found[0].code == "component_protocol_mismatch"
+    assert "FeasibleAbove" in found[0].message
+    assert "g <= threshold" in found[0].message
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [ProbabilityOfFeasibility(), ProductOfFeasibility()],
+    ids=lambda acquisition: type(acquisition).__name__,
+)
+def test_acquisition_refuses_violation_override_in_create_runtime(
+    acquisition: AcquisitionFunction,
+) -> None:
+    root = _custom_violation_optimizer(acquisition)
+    with pytest.raises(ConfigurationError, match="FeasibleAbove") as refused:
+        root.create_runtime(seed=0)
+    assert refused.value.code == "component_protocol_mismatch"
+    assert refused.value.diagnostics[0].path == Position.parse("strategy.acquisition")
+    assert "g <= threshold" in refused.value.diagnostics[0].message
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [ProbabilityOfFeasibility(), ProductOfFeasibility()],
+    ids=lambda acquisition: type(acquisition).__name__,
+)
+def test_acquisition_refuses_violation_override_when_entering_a_run(
+    acquisition: AcquisitionFunction,
+) -> None:
+    problem = _custom_violation_problem()
+    strategy = individual_strategy(
+        problem,
+        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+    )
+    with strategy_runtime_context(
+        problem,
+        strategy,
+        termination=max_gen(2),
+        seed=23,
+        on_rejection="stop",
+    ) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        version = runtime.configuration_version
+        published = root_strategy(runtime, IndividualBasedStrategy)
+        runtime.request(ReplaceComponent("strategy.acquisition", acquisition))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        found = [
+            item
+            for item in raised.value.diagnostics
+            if item.path == Position.parse("strategy.acquisition")
+        ]
+        assert len(found) == 1
+        assert found[0].code == "component_protocol_mismatch"
+        assert "FeasibleAbove" in found[0].message
+        assert "g <= threshold" in found[0].message
+        assert root_strategy(runtime, IndividualBasedStrategy) is published
+        assert runtime.configuration_version == version
 
 
 class _ReadingOtherComponent(Component):

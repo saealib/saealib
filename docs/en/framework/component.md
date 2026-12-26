@@ -14,7 +14,7 @@ The `Component` base class defines the reserved runtime attributes and records h
 Component owns the boundary between a configurable object and the run that drives it.
 It does not own the run's collections or callbacks: an optimizer describes the work, while the runtime holds the published population, archive, Pareto archive, and observation.
 
-`Component` reserves four attribute names. `rng` and `problem` are read-only facts the run binds; reading them outside a bound run raises `ConfigurationError` with code `component_unbound`. `pending` is a view that holds a change for the run's next commit point. On a component no running tree binds, reads are ordinary attribute reads and writes are refused with `component_unbound`; inside a run, `component.pending.name = value` and `del component.pending.name` change or cancel a pending value. `progress` is a read-only `Progress` carrying `step`, `fe`, `gen`, and `decision_count`, and exposing the derived `max_fe` and `ratio`, built on each read for the optimization that owns the component's position. Reading `progress` outside a binding, on an optimization that has not started, or while a column declaration runs raises `ConfigurationError` with code `component_unbound` or `declaration_reads_bound_name`.
+`Component` reserves five attribute names. `rng` and `problem` are read-only facts the run binds; reading them outside a bound run raises `ConfigurationError` with code `component_unbound`. `pending` is a view that holds a change for the run's next commit point. On a component no running tree binds, reads are ordinary attribute reads and writes are refused with `component_unbound`; inside a run, `component.pending.name = value` and `del component.pending.name` change or cancel a pending value. `progress` is a read-only `Progress` carrying `step`, `fe`, `gen`, and `decision_count`, and exposing the derived `max_fe` and `ratio`, built on each read for the optimization that owns the component's position. Reading `progress` outside a binding, on an optimization that has not started, or while a column declaration runs raises `ConfigurationError` with code `component_unbound` or `declaration_reads_bound_name`. `shared` is the view of the values the optimization shares among its components.
 
 Subclasses keep settings in ordinary attributes and do not need to call `super().__init__()`.
 A component declares which settings may change during a run with `@runtime_parameters(...)`; a method that must keep several values consistent is declared with `@updates(...)`.
@@ -100,9 +100,66 @@ with optimizer.create_runtime(seed=0) as runtime:
     )
 ```
 
+## Shared values
+
+`Optimizer(..., shared={"name": value})` supplies start values that every component of the optimization reads and writes as `self.shared[name]`. A value is a number, a string, `None`, a numeric array, or a tuple of these; NumPy scalars become Python numbers, and arrays are copied on entry and handed out read-only. A component declares the names it reads in `reads_shared` and the names it writes in `writes_shared` (both default to `()`, and a write also allows reading). The view supports item access, `in`, iteration, and `len` over the declared names, and reading or writing an undeclared name raises `ConfigurationError` with code `undeclared_shared_value` naming the line to add. Arrays are not modified in place; write a new array as `self.shared["v"] = self.shared["v"] + 1`.
+
+Start values belong to the `Optimizer` and do not change; every run, island, and `solve()`/`branch()` copy starts from its own copy. A write is journaled for the trial and returns to the last published value when the step fails or is retried; it survives replacing a component during the run. Writes are allowed only inside the component's own role methods during a step, and in a `standalone` block; termination conditions and commit points raise `shared_write_outside_step`. With asynchronous evaluation, the order in which results arrive decides the order in which component writes happen.
+
+Before the run, at a replacement, and for templates, preparation refuses a declared name without a start value (`unknown_shared_value`) and two components of one optimization that write the same name (`shared_value_written_twice`); an unused start value is allowed. `reads_shared` and `writes_shared` must be tuples of non-empty strings or properties, refused at class definition with `unknown_declared_value`, and a subclass value replaces the inherited one. `shared` is reserved like `progress`; controllers cannot access it, and `minimize()` and `maximize()` do not take `shared=`. An optimizer with shared values refuses `to_spec()` and `save_preset()` with a named error until writing them is supported.
+
+```python
+import numpy as np
+import saealib as sl
+
+
+class CountingMutation(sl.MutationPolynomial):
+    writes_shared = ("count",)
+
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        self.shared["count"] = self.shared["count"] + 1
+        return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+
+class CountReached(sl.TerminationCondition):
+    reads_shared = ("count",)
+
+    def __init__(self):
+        pass
+
+    def is_terminated(self, state):
+        return self.shared["count"] >= 3
+
+
+optimizer = sl.Optimizer(
+    sl.Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=[-1.0],
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    ),
+    strategy=sl.DirectStrategy(
+        algorithm=sl.GA(
+            sl.CrossoverSBX(prob=0.9, eta=15),
+            CountingMutation(eta=20),
+            sl.TournamentSelection(2),
+            sl.TruncationSelection(),
+        )
+    ),
+    initializer=sl.RandomInitializer(4, 4),
+    termination=CountReached(),
+    shared={"count": 0},
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+    print(runtime.optimizer.strategy.algorithm.mutation.shared["count"])
+```
+
 ## Standalone blocks
 
-`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None)` binds the component and every child for the block, yields the component, and always unbinds them. `max_fe` gives the evaluation bound components read as `progress.max_fe` and `progress.ratio`; omitted, those reads raise `ConfigurationError` with code `unknown_max_fe` and point to `max_fe=`. `standalone` does not refuse a component with `reads_max_fe = True`. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
+`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)` binds the component and every child for the block, yields the component, and always unbinds them. `shared` gives the values components read and write as `self.shared` until the block ends, without changing the caller's dict or arrays. `max_fe` gives the evaluation bound components read as `progress.max_fe` and `progress.ratio`; omitted, those reads raise `ConfigurationError` with code `unknown_max_fe` and point to `max_fe=`. `standalone` does not refuse a component with `reads_max_fe = True`. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
 
 ```python
 import numpy as np
@@ -151,7 +208,7 @@ Components are bound when `Optimizer.create_runtime()` prepares the run's copy. 
 
 ## Invariants and diagnostics
 
-Reserved names cannot be declared by a subclass or assigned on an instance; violations raise `ConfigurationError` with code `reserved_attribute`. `reads_max_fe` must be a bool or a property; another declaration raises `ConfigurationError` with code `unknown_declared_value` when the class is defined, and an invalid value returned by a property is refused before the run. Reading `rng`, `problem`, or `progress` while a column declaration runs raises `declaration_reads_bound_name`. A setting with no `@runtime_parameters` or `@updates` declaration is still changed by `SetParameter` or `pending`: the run rebuilds the component from its constructor arguments, so state the constructor does not restore is lost. Calling `component.set_params(name=...)` with an undeclared name raises `ConfigurationError` with code `parameter_not_settable`, and assigning a bound component's attribute directly is refused with `component_write_needs_pending`.
+Reserved names cannot be declared by a subclass or assigned on an instance; violations raise `ConfigurationError` with code `reserved_attribute`. `reads_max_fe` must be a bool or a property, and `reads_shared` and `writes_shared` must be tuples of non-empty strings or properties; another declaration raises `ConfigurationError` with code `unknown_declared_value` when the class is defined, and an invalid value returned by a property is refused before the run. Reading `rng`, `problem`, `progress`, or `shared` while a column declaration runs raises `declaration_reads_bound_name`. A setting with no `@runtime_parameters` or `@updates` declaration is still changed by `SetParameter` or `pending`: the run rebuilds the component from its constructor arguments, so state the constructor does not restore is lost. Calling `component.set_params(name=...)` with an undeclared name raises `ConfigurationError` with code `parameter_not_settable`, and assigning a bound component's attribute directly is refused with `component_write_needs_pending`.
 
 A component that changes a setting inside its own role method changes its ordinary attribute; a caller that wants a rollback-safe change uses `pending` or a runtime command so it is validated and recorded at the commit point.
 

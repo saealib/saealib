@@ -14,7 +14,7 @@ page_type: concept
 Componentは、設定可能なオブジェクトと、それを駆動する実行との境界を担います。
 実行のコレクションやコールバックは所有しません。オプティマイザーが作業を記述し、ランタイムが公開するPopulation、Archive、ParetoArchive、観測を保持します。
 
-`Component`は4つの属性名を予約します。`rng`と`problem`は実行が結び付ける読み取り専用の値で、結び付けられていないコンポーネントで読むと`component_unbound`コードの`ConfigurationError`になります。`pending`は次のコミットポイント向けの変更を保持するビューです。実行ツリーに結び付けられていないコンポーネントでは読み取りは通常の属性読み取りになり、書き込みは`component_unbound`で拒否されます。実行中は`component.pending.name = value`と`del component.pending.name`で保留値の変更や取消ができます。`progress`は`step`、`fe`、`gen`、`decision_count`を持ち、派生値の`max_fe`と`ratio`も公開する読み取り専用の`Progress`で、読むたびに、そのコンポーネントの位置を所有する最適化の値として作られます。結び付きの外やまだ始まっていない最適化、列宣言の実行中に`progress`を読むと`component_unbound`または`declaration_reads_bound_name`コードの`ConfigurationError`になります。
+`Component`は5つの属性名を予約します。`rng`と`problem`は実行が結び付ける読み取り専用の値で、結び付けられていないコンポーネントで読むと`component_unbound`コードの`ConfigurationError`になります。`pending`は次のコミットポイント向けの変更を保持するビューです。実行ツリーに結び付けられていないコンポーネントでは読み取りは通常の属性読み取りになり、書き込みは`component_unbound`で拒否されます。実行中は`component.pending.name = value`と`del component.pending.name`で保留値の変更や取消ができます。`progress`は`step`、`fe`、`gen`、`decision_count`を持ち、派生値の`max_fe`と`ratio`も公開する読み取り専用の`Progress`で、読むたびに、そのコンポーネントの位置を所有する最適化の値として作られます。結び付きの外やまだ始まっていない最適化、列宣言の実行中に`progress`を読むと`component_unbound`または`declaration_reads_bound_name`コードの`ConfigurationError`になります。`shared`は最適化がコンポーネント間で共有する値のビューです。
 
 サブクラスは設定を通常の属性に保持し、`super().__init__()`を呼ぶ必要はありません。
 実行中に変更できる設定は`@runtime_parameters(...)`で宣言します。複数の値を整合させるメソッドは`@updates(...)`で宣言します。
@@ -100,9 +100,66 @@ with optimizer.create_runtime(seed=0) as runtime:
     )
 ```
 
+## 共有値
+
+`Optimizer(..., shared={"name": value})`は、その最適化のすべてのコンポーネントが`self.shared[name]`として読み書きする初期値を与えます。値は数、文字列、`None`、数値の配列、それらのtupleに限る、NumPyのスカラーはPythonの数にして保持し、配列は受け取り時に写して読み取り専用で渡します。コンポーネントは読む名前を`reads_shared`に、書く名前を`writes_shared`に宣言します（既定はどちらも`()`で、書く名前は読むこともできます）。ビューは宣言した名前に対する要素アクセス、`in`、反復、`len`を提供し、宣言していない名前の読み書きは追加すべき行を示す`undeclared_shared_value`コードの`ConfigurationError`になります。配列はその場で変更せず、`self.shared["v"] = self.shared["v"] + 1`のように新しい配列を書きます。
+
+初期値は`Optimizer`に属して変化しません。実行、島、`solve()`/`branch()`の写しはそれぞれ自分の写しから始まります。書き込みはまずトライアル用に記録され、ステップの失敗や再試行では最後に公開した値に戻り、実行中のコンポーネントの置き換えでは保たれます。書き込みはステップ中のコンポーネント自身のロールメソッドと`standalone`ブロックの中だけで許され、終了条件やコミットポイントでは`shared_write_outside_step`になります。非同期評価では、結果の到着順がコンポーネントの書き込み順を決めます。
+
+実行前、置き換え時、および雛形では、初期値のない宣言名を`unknown_shared_value`で、1つの最適化の2つのコンポーネントが同じ名前に書くことを`shared_value_written_twice`で準備が拒否します。使われない初期値は許されます。`reads_shared`と`writes_shared`は空でない文字列のtupleかプロパティでなければならず、クラス定義時に`unknown_declared_value`で拒否され、サブクラスの値は継承した値を置き換えます。`shared`は`progress`と同じ予約名で、コントローラーからはアクセスできず、`minimize()`と`maximize()`は`shared=`を受け付けません。共有値を持つオプティマイザーの`to_spec()`と`save_preset()`は、書き出しが対応するまで名前付きのエラーで拒否します。
+
+```python
+import numpy as np
+import saealib as sl
+
+
+class CountingMutation(sl.MutationPolynomial):
+    writes_shared = ("count",)
+
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        self.shared["count"] = self.shared["count"] + 1
+        return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+
+class CountReached(sl.TerminationCondition):
+    reads_shared = ("count",)
+
+    def __init__(self):
+        pass
+
+    def is_terminated(self, state):
+        return self.shared["count"] >= 3
+
+
+optimizer = sl.Optimizer(
+    sl.Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=[-1.0],
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    ),
+    strategy=sl.DirectStrategy(
+        algorithm=sl.GA(
+            sl.CrossoverSBX(prob=0.9, eta=15),
+            CountingMutation(eta=20),
+            sl.TournamentSelection(2),
+            sl.TruncationSelection(),
+        )
+    ),
+    initializer=sl.RandomInitializer(4, 4),
+    termination=CountReached(),
+    shared={"count": 0},
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+    print(runtime.optimizer.strategy.algorithm.mutation.shared["count"])
+```
+
 ## 単独ブロック
 
-`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None)`はコンポーネントとすべての子をブロックの間だけ結び付け、コンポーネントを返し、終了時に必ず結び付きを外します。`max_fe`はコンポーネントが`progress.max_fe`と`progress.ratio`として読む評価上限を与えます。省略するとこれらの読み取りは`unknown_max_fe`コードの`ConfigurationError`になり、`max_fe=`を案内します。`standalone`は`reads_max_fe = True`のコンポーネントを拒否しません。実行や別のブロックが結び付けているコンポーネントは、何も変更する前に拒否します。`problem`を渡さない場合`self.problem`を読むと`component_unbound`になります。結び付けられた各コンポーネントは、自分に結び付けられた生成器から乱数を引きます。明示的な`seed`を持つコンポーネントはその種から作った新しい生成器を使い、`rng`を無視します。それ以外のコンポーネントは`rng`を使い、`rng`を省略した場合は新しい単独用の生成器を1つ共有します。`problem`を渡さないブロックでは`with_transform`で設定した変換は効きません。ブロック内の`ask`などの候補の番号付けは、渡された個体群だけを見てアーカイブを知らないため、新しい候補IDは同じ実行のアーカイブのIDと重なることがあります。ブロックが例外や結び付きの失敗で終わるときも、各コンポーネントが記憶している方向はブロック前の値に戻ります。
+`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)`はコンポーネントとすべての子をブロックの間だけ結び付け、コンポーネントを返し、終了時に必ず結び付きを外します。`shared`はコンポーネントがブロックの終わりまで`self.shared`として読み書きする値を与え、呼び出し側の辞書と配列は変更しません。`max_fe`はコンポーネントが`progress.max_fe`と`progress.ratio`として読む評価上限を与えます。省略するとこれらの読み取りは`unknown_max_fe`コードの`ConfigurationError`になり、`max_fe=`を案内します。`standalone`は`reads_max_fe = True`のコンポーネントを拒否しません。実行や別のブロックが結び付けているコンポーネントは、何も変更する前に拒否します。`problem`を渡さない場合`self.problem`を読むと`component_unbound`になります。結び付けられた各コンポーネントは、自分に結び付けられた生成器から乱数を引きます。明示的な`seed`を持つコンポーネントはその種から作った新しい生成器を使い、`rng`を無視します。それ以外のコンポーネントは`rng`を使い、`rng`を省略した場合は新しい単独用の生成器を1つ共有します。`problem`を渡さないブロックでは`with_transform`で設定した変換は効きません。ブロック内の`ask`などの候補の番号付けは、渡された個体群だけを見てアーカイブを知らないため、新しい候補IDは同じ実行のアーカイブのIDと重なることがあります。ブロックが例外や結び付きの失敗で終わるときも、各コンポーネントが記憶している方向はブロック前の値に戻ります。
 
 ```python
 import numpy as np
@@ -151,7 +208,7 @@ class ScaledCrossover(CrossoverBLXAlpha):
 
 ## 不変条件と診断
 
-予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は`reserved_attribute`コードの`ConfigurationError`になります。`reads_max_fe`はboolまたはプロパティでなければならず、それ以外の宣言はクラス定義時に`unknown_declared_value`コードの`ConfigurationError`になり、プロパティが返す無効な値は実行前に拒否されます。列宣言の実行中に`rng`、`problem`、`progress`を読むと`declaration_reads_bound_name`になります。`@runtime_parameters`にも`@updates`にも宣言されていない設定でも、`SetParameter`または`pending`では変更できます。実行は構築子の引数からコンポーネントを作り直すため、構築子が復元しない状態は失われます。宣言のない名前で`component.set_params(name=...)`を呼ぶと`parameter_not_settable`コードの`ConfigurationError`になり、結び付け済みコンポーネントの属性への直接代入は`component_write_needs_pending`で拒否されます。
+予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は`reserved_attribute`コードの`ConfigurationError`になります。`reads_max_fe`はboolまたはプロパティで、`reads_shared`と`writes_shared`は空でない文字列のtupleまたはプロパティでなければならず、それ以外の宣言はクラス定義時に`unknown_declared_value`コードの`ConfigurationError`になり、プロパティが返す無効な値は実行前に拒否されます。列宣言の実行中に`rng`、`problem`、`progress`、`shared`を読むと`declaration_reads_bound_name`になります。`@runtime_parameters`にも`@updates`にも宣言されていない設定でも、`SetParameter`または`pending`では変更できます。実行は構築子の引数からコンポーネントを作り直すため、構築子が復元しない状態は失われます。宣言のない名前で`component.set_params(name=...)`を呼ぶと`parameter_not_settable`コードの`ConfigurationError`になり、結び付け済みコンポーネントの属性への直接代入は`component_write_needs_pending`で拒否されます。
 
 コンポーネントがロールメソッドの中で設定を変えると通常の属性が変わります。ロールバック可能な変更を求める呼び出し側は、`pending`またはランタイムコマンドを使い、検証とコミットポイントでの記録を行います。
 

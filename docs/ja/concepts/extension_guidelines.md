@@ -66,7 +66,7 @@ class MySelection(ParentSelection):
 `TrainingSet.build`は`(archive, population, candidate_x=None, *, comparator=None, feature_encoder=None)`、`EvaluationPlanner.plan`は`(candidates, acquisition)`、`AcquisitionFunction.prepare` / `evaluate`は`rng`と文書化されたキーワード専用引数を受け取ります。
 `SurrogateManager.fit`と`predict`は`population`、`comparator`、`feature_encoder`をキーワード引数として受け取ります。
 コンポーネントは所属する最適化のカウンターを`self.progress`から読みます。
-独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。
+独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。ロールメソッドの上書きに既定値の有無にかかわらず`progress`引数があると、クラス定義時に拒否されます。
 `TrainingSet.build`を定義するクラスは、`target_kind`も宣言します。[TrainingSet](surrogate_modeling/training_set.md)を参照してください。
 `SurrogateManager.predict`を定義するクラスは、`predicts`と`provides_uncertainty`も宣言します。[SurrogateManager](surrogate_modeling/surrogate_manager.md)を参照してください。
 `AcquisitionFunction.evaluate`か`PointwiseAcquisition.score`を定義するクラスは、`reads`と`requires_uncertainty`も宣言します。[AcquisitionFunction](surrogate_modeling/acquisition_functions.md)を参照してください。

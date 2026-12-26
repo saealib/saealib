@@ -66,7 +66,7 @@ Some hooks take context keyword arguments.
 `TrainingSet.build` takes `(archive, population, candidate_x=None, *, comparator=None, feature_encoder=None)`, `EvaluationPlanner.plan` takes `(candidates, acquisition)`, and `AcquisitionFunction.prepare` / `evaluate` take `rng` and their documented keyword-only arguments.
 `SurrogateManager.fit` and `predict` take `population`, `comparator`, and `feature_encoder` as keyword arguments.
 Components read the counters of their optimization through `self.progress`.
-Custom overrides declare the same names and keyword-only kinds; check the base-class signature before overriding.
+Custom overrides declare the same names and keyword-only kinds; check the base-class signature before overriding, and a `progress` parameter on a role-method override, defaulted or not, is refused when the class is defined.
 A class that defines `TrainingSet.build` also declares `target_kind`; see [TrainingSet](surrogate_modeling/training_set.md).
 A class that defines `SurrogateManager.predict` also declares `predicts` and `provides_uncertainty`; see [SurrogateManager](surrogate_modeling/surrogate_manager.md).
 A class that defines `AcquisitionFunction.evaluate` or `PointwiseAcquisition.score` also declares `reads` and `requires_uncertainty`; see [AcquisitionFunction](surrogate_modeling/acquisition_functions.md).

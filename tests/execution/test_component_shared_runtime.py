@@ -32,17 +32,14 @@ from saealib import (
     TruncationSelection,
     max_gen,
     max_steps,
-    save_preset,
 )
 from saealib.component import Component
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
-    ValidationError,
 )
 from saealib.execution import ReplaceComponent
 from saealib.execution.driving import Proposal, StepStatus
-from saealib.registry import to_spec
 from saealib.strategies import OptimizationStrategy
 from saealib.surrogate.accuracy import (
     RMSE,
@@ -801,28 +798,3 @@ def test_accuracy_copies_start_from_current_shared_values_in_a_run(
     assert set(predicts) == {5}
     if writes:
         assert {event[2] for event in events if event[0] == "predict"} == {6}
-
-
-def test_to_spec_and_save_preset_refuse_optimizer_with_shared_values(
-    tmp_path: Any,
-) -> None:
-    optimizer = Optimizer(
-        _problem(),
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(2, 2),
-        termination=max_steps(1),
-        shared={"v": 1},
-    )
-    with pytest.raises(ValidationError, match="shared_values_not_serializable"):
-        to_spec(optimizer)
-    with pytest.raises(ValidationError, match="shared_values_not_serializable"):
-        save_preset(optimizer, tmp_path / "preset.yaml")
-    assert not list(tmp_path.iterdir())
-
-    plain = Optimizer(
-        _problem(),
-        strategy=DirectStrategy(algorithm=_ga()),
-        initializer=RandomInitializer(2, 2),
-        termination=max_steps(1),
-    )
-    assert to_spec(plain)["type"] == "Optimizer"

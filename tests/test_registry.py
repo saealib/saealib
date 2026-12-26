@@ -1,13 +1,23 @@
 """Unit tests for saealib.registry: register/get/build/to_spec resolution."""
 
 import json
+import math
 
 import numpy as np
 import pytest
+import yaml
 
+from saealib import (
+    DirectStrategy,
+    Optimizer,
+    RandomInitializer,
+    load_preset,
+    max_gen,
+    save_preset,
+)
 from saealib.component import Component
 from saealib.crossover import CrossoverSBX
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.planning import RatioEvaluation
 from saealib.registry import (
     _REGISTRY,
@@ -99,6 +109,11 @@ class RenamedParameterComponent(Component):
 class SettingsHolder(Component):
     def __init__(self, settings=None):
         self.settings = settings
+
+
+class SharedArgumentComponent(Component):
+    def __init__(self, shared=None):
+        self.value = shared
 
 
 class ReservedRngHolder(Component):
@@ -865,3 +880,164 @@ def test_defining_the_same_class_again_replaces_the_registration():
     first, second = define(), define()
     assert first is not second
     assert get("RedefinedInPlace") is second
+
+
+def _assert_same_shared_value(actual, expected) -> None:
+    assert type(actual) is type(expected)
+    if type(expected) is np.ndarray:
+        assert actual.dtype == expected.dtype
+        assert actual.shape == expected.shape
+        assert actual.flags.writeable is False
+        assert np.array_equal(actual, expected, equal_nan=True)
+    elif type(expected) is tuple:
+        assert len(actual) == len(expected)
+        for left, right in zip(actual, expected, strict=True):
+            _assert_same_shared_value(left, right)
+    elif type(expected) is float and math.isnan(expected):
+        assert math.isnan(actual)
+    else:
+        assert actual == expected
+
+
+_SHARED_VALUE_CASES = [
+    pytest.param(True, id="bool"),
+    pytest.param(7, id="int"),
+    pytest.param(-12, id="negative-int"),
+    pytest.param(1.5, id="float"),
+    pytest.param(-0.0, id="negative-zero"),
+    pytest.param(float("nan"), id="nan"),
+    pytest.param(float("inf"), id="inf"),
+    pytest.param(float("-inf"), id="negative-inf"),
+    pytest.param(1.5 - 2.5j, id="complex"),
+    pytest.param(2j, id="imaginary"),
+    pytest.param("text", id="str"),
+    pytest.param("日本語", id="unicode"),
+    pytest.param(None, id="none"),
+    pytest.param(np.array(3.5, dtype=np.float32), id="zero-dimensional"),
+    pytest.param(np.zeros((0,), dtype=np.int32), id="empty-one-dimensional"),
+    pytest.param(np.zeros((0, 3), dtype=np.float32), id="empty-row-shape"),
+    pytest.param(np.zeros((2, 0), dtype=np.int16), id="empty-column-shape"),
+    pytest.param(
+        np.array([[True, False], [False, True]], dtype=np.bool_), id="array-bool"
+    ),
+    pytest.param(np.array([-1, 2], dtype=np.int8), id="array-int8"),
+    pytest.param(np.array([1, 255], dtype=np.uint8), id="array-uint8"),
+    pytest.param(np.array([-1, 2], dtype=np.int16), id="array-int16"),
+    pytest.param(np.array([1, 65535], dtype=np.uint16), id="array-uint16"),
+    pytest.param(np.array([-1, 2], dtype=np.int32), id="array-int32"),
+    pytest.param(np.array([1, 4294967295], dtype=np.uint32), id="array-uint32"),
+    pytest.param(np.array([-1, 2], dtype=np.int64), id="array-int64"),
+    pytest.param(np.array([1, 2**63], dtype=np.uint64), id="array-uint64"),
+    pytest.param(np.array([1.5, -2.25], dtype=np.float16), id="array-float16"),
+    pytest.param(np.array([1.5, -2.25], dtype=np.float32), id="array-float32"),
+    pytest.param(np.array([1.5, float("nan")], dtype=np.float64), id="array-float64"),
+    pytest.param(np.array([1 + 2j, -3j], dtype=np.complex64), id="array-complex64"),
+    pytest.param(np.array([1 + 2j, -3j], dtype=np.complex128), id="array-complex128"),
+    pytest.param(
+        (1, (2.5, "x", (None, 3 + 4j)), np.array([1, 2], dtype=np.int16), ()),
+        id="nested-tuple",
+    ),
+]
+
+
+@pytest.mark.parametrize("value", _SHARED_VALUE_CASES)
+def test_shared_start_values_round_trip_through_spec_yaml_and_preset(
+    value, tmp_path
+) -> None:
+    optimizer = Optimizer(shared={"v": value})
+
+    spec = to_spec(optimizer)
+    text = yaml.safe_dump(spec, sort_keys=False, allow_unicode=True)
+    rebuilt = build(yaml.safe_load(text))
+    _assert_same_shared_value(
+        rebuilt._shared_values["v"], optimizer._shared_values["v"]
+    )
+
+    path = save_preset(optimizer, tmp_path / "shared.yaml")
+    loaded = Optimizer(**load_preset(path))
+    _assert_same_shared_value(loaded._shared_values["v"], optimizer._shared_values["v"])
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        pytest.param(np.dtype(np.longdouble), id="longdouble"),
+        pytest.param(np.dtype(np.clongdouble), id="clongdouble"),
+    ],
+)
+def test_wide_shared_array_dtypes_are_refused_without_changing_files(
+    dtype, tmp_path
+) -> None:
+    optimizer = Optimizer(shared={"wide": np.ones(2, dtype=dtype)})
+    with pytest.raises(ConfigurationError) as refused:
+        to_spec(optimizer)
+    assert refused.value.code == "shared_values_not_serializable"
+    assert "wide" in str(refused.value)
+    assert str(dtype) in str(refused.value)
+    assert "astype" in str(refused.value)
+
+    existing = tmp_path / "existing.yaml"
+    existing.write_text("keep\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as refused_save:
+        save_preset(optimizer, existing)
+    assert refused_save.value.code == "shared_values_not_serializable"
+    assert existing.read_text(encoding="utf-8") == "keep\n"
+
+    absent = tmp_path / "absent.yaml"
+    with pytest.raises(ConfigurationError):
+        save_preset(optimizer, absent)
+    assert not absent.exists()
+
+
+def test_shared_start_value_named_type_round_trips_as_data(tmp_path) -> None:
+    optimizer = Optimizer(shared={"type": 1, "callable": 2})
+    spec = to_spec(optimizer)
+    rebuilt = build(yaml.safe_load(yaml.safe_dump(spec)))
+    assert rebuilt._shared_values == {"type": 1, "callable": 2}
+    path = save_preset(optimizer, tmp_path / "marker_names.yaml")
+    loaded = Optimizer(**load_preset(path))
+    assert loaded._shared_values == {"type": 1, "callable": 2}
+
+
+def test_user_component_shared_argument_is_not_written_in_special_form() -> None:
+    spec = to_spec(SharedArgumentComponent(shared=(1, 2)))
+    assert spec["params"]["shared"] == [1, 2]
+
+    spec = to_spec(SharedArgumentComponent(shared=np.array([1.0, 2.0])))
+    assert spec["params"]["shared"] == [1.0, 2.0]
+
+
+def test_optimizer_without_shared_values_keeps_its_spec_and_preset_shape(
+    tmp_path,
+) -> None:
+    optimizer = Optimizer(
+        strategy=DirectStrategy(),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    spec = to_spec(optimizer)
+    assert spec["params"]["shared"] is None
+    assert to_spec(Optimizer(shared={}))["params"]["shared"] == {}
+
+    path = save_preset(optimizer, tmp_path / "plain.yaml")
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert "shared" not in saved
+
+
+def test_optimizer_without_private_shared_values_counts_as_empty(tmp_path) -> None:
+    optimizer = Optimizer(
+        strategy=DirectStrategy(),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 1},
+    )
+    del optimizer._shared_values
+
+    spec = to_spec(optimizer)
+    assert spec["params"]["shared"] is None
+    assert build(spec)._shared_values == {}
+
+    path = save_preset(optimizer, tmp_path / "old_pickle.yaml")
+    loaded = load_preset(path)
+    assert "shared" not in loaded
+    assert Optimizer(**loaded)._shared_values == {}

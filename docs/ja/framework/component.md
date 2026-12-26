@@ -104,9 +104,9 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 `Optimizer(..., shared={"name": value})`は、その最適化のすべてのコンポーネントが`self.shared[name]`として読み書きする初期値を与えます。値に使えるのは、数、文字列、`None`、数値の配列と、これらのtupleです。NumPyのスカラーはPythonの数に変えて保持します。配列は受け取るときに写し、読み取り専用で渡します。コンポーネントは読む名前を`reads_shared`に、書く名前を`writes_shared`に宣言します（既定はどちらも`()`で、書く名前は読むこともできます）。ビューは宣言した名前に対する要素アクセス、`in`、反復、`len`を提供し、宣言していない名前の読み書きは追加すべき行を示す`undeclared_shared_value`コードの`ConfigurationError`になります。配列はその場で変更せず、`self.shared["v"] = self.shared["v"] + 1`のように新しい配列を書きます。精度評価でfoldまたは抜いた行ごとに作られる写しでは`self.rng`、`self.problem`、`self.progress`、`self.shared`が元の部品と同じように読め、共有値は現在の値から始まって書き込みはその写しの中だけに残ります。
 
-初期値は`Optimizer`に属して変化しません。実行、島、`solve()`/`branch()`の写しはそれぞれ自分の写しから始まります。書き込みはまずトライアル用に記録され、ステップの失敗や再試行では最後に公開した値に戻り、実行中のコンポーネントの置き換えでは保たれます。書き込めるのは、ステップ中に実行が呼び出す`mutate_batch`などのメソッドの中と、`standalone`ブロックの中だけです。終了条件やコミットポイントで書き込むと`shared_write_outside_step`になります。非同期評価では、結果の到着順がコンポーネントの書き込み順を決めます。
+初期値は`Optimizer`に属して変化しません。実行、島、`solve()`/`branch()`の写しはそれぞれ自分の写しから始まります。`solve(..., shared=)`と`branch(..., shared=)`はその写しの初期値だけを置き換えます。渡さない名前は雛形の値を残し、雛形に初期値のない名前は`unknown_shared_value`になり、失敗した呼び出しは雛形の値を変えません。書き込みはまずトライアル用に記録され、ステップの失敗や再試行では最後に公開した値に戻り、実行中のコンポーネントの置き換えでは保たれます。書き込めるのは、ステップ中に実行が呼び出す`mutate_batch`などのメソッドの中と、`standalone`ブロックの中だけです。終了条件やコミットポイントで書き込むと`shared_write_outside_step`になります。非同期評価では、結果の到着順がコンポーネントの書き込み順を決めます。
 
-実行前、置き換え時、および雛形では、初期値のない宣言名を`unknown_shared_value`で、1つの最適化の2つのコンポーネントが同じ名前に書くことを`shared_value_written_twice`で準備が拒否します。使われない初期値は許されます。`reads_shared`と`writes_shared`は空でない文字列のtupleかプロパティでなければならず、クラス定義時に`unknown_declared_value`で拒否され、サブクラスの値は継承した値を置き換えます。`shared`は`progress`と同じ予約名で、コントローラーからはアクセスできず、`minimize()`と`maximize()`は`shared=`を受け付けません。`Islands`は`shared=`を受け付けません。初期値は各島の`Optimizer`に渡します。共有値を持つオプティマイザーの`to_spec()`と`save_preset()`は、書き出しが対応するまで名前付きのエラーで拒否します。
+実行前、置き換え時、および雛形では、初期値のない宣言名を`unknown_shared_value`で、1つの最適化の2つのコンポーネントが同じ名前に書くことを`shared_value_written_twice`で準備が拒否します。使われない初期値は許されます。`reads_shared`と`writes_shared`は空でない文字列のtupleかプロパティでなければならず、クラス定義時に`unknown_declared_value`で拒否され、サブクラスの値は継承した値を置き換えます。`shared`は`progress`と同じ予約名で、コントローラーからはアクセスできず、`minimize()`と`maximize()`は`shared=`を受け付けません。`Islands`は`shared=`を受け付けません。初期値は各島の`Optimizer`に渡します。`to_spec()`と`save_preset()`はオプティマイザーの共有値の初期値を書き、実行中の値は書きません。`longdouble`または`clongdouble`の配列と、`shared`引数のないオプティマイザーのサブクラスは`shared_values_not_serializable`コードの`ConfigurationError`で拒否されます。
 
 ```python
 import numpy as np
@@ -154,6 +154,70 @@ with optimizer.create_runtime(seed=0) as runtime:
     runtime.run()
     algorithm = runtime.optimizer.strategy.algorithm
     print(algorithm.mutation.shared["count"], algorithm.crossover.last_count)
+```
+
+```python
+import numpy as np
+import saealib as sl
+from saealib.execution.driving import Proposal
+
+
+class OffsetMutation(sl.MutationPolynomial):
+    reads_shared = ("offset",)
+
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        shifted = candidates_batch + self.shared["offset"]
+        return super().mutate_batch(shifted, mutate_range, rng)
+
+
+template = sl.Optimizer(
+    strategy=sl.DirectStrategy(
+        algorithm=sl.GA(
+            sl.CrossoverSBX(prob=0.9, eta=15),
+            OffsetMutation(eta=20),
+            sl.TournamentSelection(2),
+            sl.TruncationSelection(),
+        )
+    ),
+    initializer=sl.RandomInitializer(2, 2),
+    termination=sl.max_gen(1),
+    shared={"offset": 0.0},
+)
+
+
+class LocalSearch(sl.OptimizationStrategy):
+    requires_surrogate = False
+
+    def __init__(self, template):
+        self.template = template
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        if progress.step == 1:
+            result = self.solve(self.template, key="local", shared={"offset": 0.25})
+            self.last_fe = result.fe
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
+        pass
+
+
+problem = sl.Problem(
+    lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=[-1.0],
+    lb=[-1.0, -1.0],
+    ub=[1.0, 1.0],
+)
+optimizer = sl.Optimizer(
+    problem,
+    strategy=LocalSearch(template),
+    initializer=sl.RandomInitializer(1, 1),
+    termination=sl.max_gen(1),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+    print(runtime.optimizer.strategy.template._shared_values["offset"])
 ```
 
 ## 単独ブロック

@@ -657,6 +657,7 @@ class Component(metaclass=ComponentMeta):
         evaluator: Any = None,
         common: Any = None,
         population: Any = None,
+        shared: Any = None,
     ) -> Any:
         """Return a copy of an inner optimization to advance in this step.
 
@@ -718,6 +719,18 @@ class Component(metaclass=ComponentMeta):
             value is refused: hand rows that are to be evaluated to
             ``receive()`` too.  A
             template that keeps its population elsewhere is refused.
+        shared : dict or None, optional
+            Start values of the copy, replacing the template's start value for
+            each name given.  A name not given keeps the template's start
+            value, and a name the template has no start value for is refused
+            with ``unknown_shared_value``.  The values follow the rules of
+            ``Optimizer(shared=)``: checked, arrays copied and read-only.  The
+            calling optimization's shared values are not inherited, and the
+            template's own start values never change, also when the call
+            fails.  A key repeated in a later step makes a new copy from the
+            template; every argument comes from that call, including
+            ``shared``, and running values of an earlier copy are not carried
+            over.
 
         Returns
         -------
@@ -734,6 +747,7 @@ class Component(metaclass=ComponentMeta):
             evaluator,
             common,
             population=population,
+            shared=shared,
         )
 
     def solve(
@@ -745,6 +759,7 @@ class Component(metaclass=ComponentMeta):
         evaluator: Any = None,
         common: Any = None,
         population: Any = None,
+        shared: Any = None,
     ) -> Any:
         """Run a copy of an inner optimization to its end.
 
@@ -766,6 +781,8 @@ class Component(metaclass=ComponentMeta):
             Value that makes copies draw the same random numbers.
         population : Population or None, optional
             Starting rows of the copy; see :meth:`branch`.
+        shared : dict or None, optional
+            Start values of the copy; see :meth:`branch`.
 
         Returns
         -------
@@ -790,6 +807,7 @@ class Component(metaclass=ComponentMeta):
             common,
             solve=True,
             population=population,
+            shared=shared,
         )
 
     def with_transform(self, *, x: Any = _UNSET, f: Any = _UNSET) -> Self:

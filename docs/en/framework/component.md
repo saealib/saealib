@@ -104,9 +104,9 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 `Optimizer(..., shared={"name": value})` supplies start values that every component of the optimization reads and writes as `self.shared[name]`. A value is a number, a string, `None`, a numeric array, or a tuple of these; NumPy scalars become Python numbers, and arrays are copied on entry and handed out read-only. A component declares the names it reads in `reads_shared` and the names it writes in `writes_shared` (both default to `()`, and a write also allows reading). The view supports item access, `in`, iteration, and `len` over the declared names, and reading or writing an undeclared name raises `ConfigurationError` with code `undeclared_shared_value` naming the line to add. Arrays are not modified in place; write a new array as `self.shared["v"] = self.shared["v"] + 1`. Each copy made for a fold or a held-out row during accuracy evaluation binds `self.rng`, `self.problem`, `self.progress`, and `self.shared` as in the original; its shared values start from the current values, and a shared write stays in that copy.
 
-Start values belong to the `Optimizer` and do not change; every run, island, and `solve()`/`branch()` copy starts from its own copy. A write is journaled for the trial and returns to the last published value when the step fails or is retried; it survives replacing a component during the run. Writes are allowed only in the methods the run calls, such as `mutate_batch`, during a step, and in a `standalone` block; termination conditions and commit points raise `shared_write_outside_step`. With asynchronous evaluation, the order in which results arrive decides the order in which component writes happen.
+Start values belong to the `Optimizer` and do not change; every run, island, and `solve()`/`branch()` copy starts from its own copy. `solve(..., shared=)` and `branch(..., shared=)` replace the start values of that copy only: a name not given keeps the template's value, a name the template has no start value for raises `unknown_shared_value`, and a failed call leaves the template's values unchanged. A write is journaled for the trial and returns to the last published value when the step fails or is retried; it survives replacing a component during the run. Writes are allowed only in the methods the run calls, such as `mutate_batch`, during a step, and in a `standalone` block; termination conditions and commit points raise `shared_write_outside_step`. With asynchronous evaluation, the order in which results arrive decides the order in which component writes happen.
 
-Before the run, at a replacement, and for templates, preparation refuses a declared name without a start value (`unknown_shared_value`) and two components of one optimization that write the same name (`shared_value_written_twice`); an unused start value is allowed. `reads_shared` and `writes_shared` must be tuples of non-empty strings or properties, refused at class definition with `unknown_declared_value`, and a subclass value replaces the inherited one. `shared` is reserved like `progress`; controllers cannot access it, and `minimize()` and `maximize()` do not take `shared=`. `Islands` takes no `shared=`; pass the start values to the `Optimizer` of each island. An optimizer with shared values refuses `to_spec()` and `save_preset()` with a named error until writing them is supported.
+Before the run, at a replacement, and for templates, preparation refuses a declared name without a start value (`unknown_shared_value`) and two components of one optimization that write the same name (`shared_value_written_twice`); an unused start value is allowed. `reads_shared` and `writes_shared` must be tuples of non-empty strings or properties, refused at class definition with `unknown_declared_value`, and a subclass value replaces the inherited one. `shared` is reserved like `progress`; controllers cannot access it, and `minimize()` and `maximize()` do not take `shared=`. `Islands` takes no `shared=`; pass the start values to the `Optimizer` of each island. `to_spec()` and `save_preset()` write the optimizer's shared start values, never its running values; arrays of `longdouble` or `clongdouble` dtype and optimizer subclasses without a `shared` constructor argument are refused with `ConfigurationError` (`shared_values_not_serializable`).
 
 ```python
 import numpy as np
@@ -154,6 +154,70 @@ with optimizer.create_runtime(seed=0) as runtime:
     runtime.run()
     algorithm = runtime.optimizer.strategy.algorithm
     print(algorithm.mutation.shared["count"], algorithm.crossover.last_count)
+```
+
+```python
+import numpy as np
+import saealib as sl
+from saealib.execution.driving import Proposal
+
+
+class OffsetMutation(sl.MutationPolynomial):
+    reads_shared = ("offset",)
+
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        shifted = candidates_batch + self.shared["offset"]
+        return super().mutate_batch(shifted, mutate_range, rng)
+
+
+template = sl.Optimizer(
+    strategy=sl.DirectStrategy(
+        algorithm=sl.GA(
+            sl.CrossoverSBX(prob=0.9, eta=15),
+            OffsetMutation(eta=20),
+            sl.TournamentSelection(2),
+            sl.TruncationSelection(),
+        )
+    ),
+    initializer=sl.RandomInitializer(2, 2),
+    termination=sl.max_gen(1),
+    shared={"offset": 0.0},
+)
+
+
+class LocalSearch(sl.OptimizationStrategy):
+    requires_surrogate = False
+
+    def __init__(self, template):
+        self.template = template
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        if progress.step == 1:
+            result = self.solve(self.template, key="local", shared={"offset": 0.25})
+            self.last_fe = result.fe
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
+        pass
+
+
+problem = sl.Problem(
+    lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=[-1.0],
+    lb=[-1.0, -1.0],
+    ub=[1.0, 1.0],
+)
+optimizer = sl.Optimizer(
+    problem,
+    strategy=LocalSearch(template),
+    initializer=sl.RandomInitializer(1, 1),
+    termination=sl.max_gen(1),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+    print(runtime.optimizer.strategy.template._shared_values["offset"])
 ```
 
 ## Standalone blocks

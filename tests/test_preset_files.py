@@ -336,6 +336,35 @@ class _ReconstructionChangingSharedOptimizer(driving.Optimizer):
         )
 
 
+@register("PresetQuietSharedOptimizer")
+class _QuietSharedOptimizer(driving.Optimizer):
+    def __init__(self, type: str = "builtins.dict", start: int = 1) -> None:
+        self.type = type
+        self.start = start
+        super().__init__(shared={"v": start})
+
+
+@register("PresetTypeNamedParameterSharedOptimizer")
+class _TypeNamedParameterSharedOptimizer(driving.Optimizer):
+    def __init__(self, type: str = "builtins.dict", *, shared: Any = None) -> None:
+        self.type = type
+        super().__init__(shared=shared)
+
+
+@register("PresetCallableNamedParameterSharedOptimizer")
+class _CallableNamedParameterSharedOptimizer(driving.Optimizer):
+    def __init__(self, callable: str = "builtins.len", *, shared: Any = None) -> None:
+        self.callable = callable
+        super().__init__(shared=shared)
+
+
+@register("PresetNonePassingSharedOptimizer")
+class _NonePassingSharedOptimizer(driving.Optimizer):
+    def __init__(self, **options: Any) -> None:
+        self.options = dict(options, shared=42)
+        super().__init__()
+
+
 @register("PresetAttributeReadingSharedOptimizer")
 class _AttributeReadingSharedOptimizer(driving.Optimizer):
     def __init__(self, strategy: Any = None, shared: Any = None) -> None:
@@ -2206,6 +2235,48 @@ def test_unknown_placeholder_in_another_branch_does_not_bypass_shared_value_refu
         save_preset(optimizer, path)
     assert saved.value.code == "shared_values_not_serializable"
     assert not path.exists()
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        pytest.param(
+            lambda: _TypeNamedParameterSharedOptimizer(shared={"v": 1}),
+            id="type",
+        ),
+        pytest.param(
+            lambda: _CallableNamedParameterSharedOptimizer(shared={"v": 1}),
+            id="callable",
+        ),
+    ],
+)
+def test_parameters_named_type_and_callable_round_trip_shared_values(
+    factory, tmp_path: Path
+) -> None:
+    optimizer = factory()
+    spec = to_spec(optimizer)
+    rebuilt = build(spec)
+    assert type(rebuilt) is type(optimizer)
+    assert rebuilt._shared_values == optimizer._shared_values
+
+    path = save_preset(optimizer, tmp_path / "named_parameters.yaml")
+    loaded = load_preset(path)["optimizer"]
+    assert loaded._shared_values == optimizer._shared_values
+
+
+def test_quiet_optimizer_check_uses_restored_parameters() -> None:
+    optimizer = _QuietSharedOptimizer()
+    optimizer.start = 2
+    with pytest.raises(ConfigurationError) as refused:
+        to_spec(optimizer)
+    assert refused.value.code == "shared_values_not_serializable"
+    assert "_QuietSharedOptimizer" in str(refused.value)
+
+
+def test_none_passing_optimizer_writes_recorded_kwargs_shared_value() -> None:
+    optimizer = _NonePassingSharedOptimizer(shared=1)
+    spec = to_spec(optimizer)
+    assert spec["params"]["shared"] == 1
 
 
 def test_branch_copy_writes_the_shared_values_it_started_from(

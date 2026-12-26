@@ -42,6 +42,15 @@ class Other(Component):
         self.label = label
 
 
+class RaisingSharedValues(Component):
+    def __init__(self, size: int = 1) -> None:
+        self.size = size
+
+    @property
+    def _shared_values(self) -> Any:
+        raise RuntimeError("shared values property must not be read")
+
+
 class Inherited(Leaf):
     pass
 
@@ -1272,3 +1281,10 @@ def test_problem_arguments_are_recorded_by_reference_without_uncopied() -> None:
 
     assert locked_entry.parameters["problem"] is locked
     assert locked_entry.uncopied == ()
+
+
+def test_rebuilding_a_non_optimizer_does_not_read_a_shared_values_property() -> None:
+    import saealib.component.config as component_config
+
+    rebuilt = component_config._rebuild_construction(RaisingSharedValues(), "size", 2)
+    assert rebuilt.size == 2

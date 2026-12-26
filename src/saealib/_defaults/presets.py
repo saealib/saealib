@@ -68,7 +68,7 @@ class _PresetWritePolicy:
 
     def __init__(self) -> None:
         self.events: list[str] = []
-        self._unknown_placeholders: dict[int, dict[str, str]] = {}
+        self._unknown_writes = 0
 
     @staticmethod
     def _is_problem(value: object) -> bool:
@@ -104,9 +104,8 @@ class _PresetWritePolicy:
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
     def _placeholder(self, type_name: str) -> dict[str, str]:
-        marker = {"unknown": type_name}
-        self._unknown_placeholders[id(marker)] = marker
-        return marker
+        self._unknown_writes += 1
+        return {"unknown": type_name}
 
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
         """Record an unwritable value and return its unknown marker."""

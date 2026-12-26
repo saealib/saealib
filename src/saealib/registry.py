@@ -211,6 +211,21 @@ def _restore_metadata(result: Any, metadata: Any, type_name: str) -> Any:
     return result
 
 
+def _construct_from_params(cls: Any, type_name: str, params: Any) -> Any:
+    """Restore one spec's arguments and construct its class from them."""
+    if isinstance(params, list):
+        args = [_build_value(v) for v in params]
+        try:
+            return cls(*args)
+        except TypeError as e:
+            raise ValidationError(f"Cannot construct {type_name!r}: {e}") from e
+    built_params = {k: _build_value(v) for k, v in params.items()}
+    try:
+        return cls(**built_params)
+    except TypeError as e:
+        raise ValidationError(f"Cannot construct {type_name!r}: {e}") from e
+
+
 def build(spec: Any) -> Any:
     """Recursively construct an object from a spec; non-spec values pass through.
 
@@ -225,26 +240,12 @@ def build(spec: Any) -> Any:
     if isinstance(spec, str):
         return get(spec)()
     if _is_spec(spec):
-        cls = get(spec["type"])
+        type_name = spec["type"]
+        cls = get(type_name)
         params = spec.get("params", {})
         metadata = spec.get("_registry_stage_metadata")
-        if isinstance(params, list):
-            args = [_build_value(v) for v in params]
-            try:
-                result = cls(*args)
-            except TypeError as e:
-                raise ValidationError(f"Cannot construct {spec['type']!r}: {e}") from e
-            return _with_built_setting(
-                _restore_metadata(result, metadata, spec["type"]), spec
-            )
-        built_params = {k: _build_value(v) for k, v in params.items()}
-        try:
-            result = cls(**built_params)
-        except TypeError as e:
-            raise ValidationError(f"Cannot construct {spec['type']!r}: {e}") from e
-        return _with_built_setting(
-            _restore_metadata(result, metadata, spec["type"]), spec
-        )
+        result = _construct_from_params(cls, type_name, params)
+        return _with_built_setting(_restore_metadata(result, metadata, type_name), spec)
     if isinstance(spec, (list, tuple, dict)):
         return _build_value(spec)
     return spec
@@ -558,44 +559,24 @@ def _optimizer_shared_value(obj: Any, recorded_value: Any, location: str) -> Any
     return _shared_mapping_spec(normalized, location)
 
 
-def _contains_generated_placeholder(value: Any, policy: Any) -> bool:
-    """Return whether ``value`` holds a placeholder the write policy generated."""
-    if policy is None:
-        return False
-    placeholders = getattr(policy, "_unknown_placeholders", None)
-    if not isinstance(placeholders, Mapping):
-        return False
-    seen: set[int] = set()
-
-    def contains(node: Any) -> bool:
-        marker = id(node)
-        if marker in placeholders and placeholders[marker] is node:
-            return True
-        if marker in seen:
-            return False
-        seen.add(marker)
-        if isinstance(node, Mapping):
-            return any(contains(item) for item in node.values())
-        if isinstance(node, list | tuple):
-            return any(contains(item) for item in node)
-        return False
-
-    return contains(value)
+def _policy_unknown_writes(policy: Any) -> int:
+    count = getattr(policy, "_unknown_writes", 0)
+    return count if type(count) is int else 0
 
 
 def _require_same_shared_values(
-    obj: Any, params: Any, location: str, policy: Any = None
+    obj: Any, params: Any, location: str, unknown_written: bool = False
 ) -> None:
     """Refuse ``params`` unless its construction gives ``obj``'s shared values."""
     held = getattr(obj, "_shared_values", None)
     if not isinstance(held, Mapping) or not held:
         return
     cls = type(obj)
+    type_name = _find_registered_name(cls) or _dotted_path(cls)
     try:
-        built = _build_value(params)
-        again = cls(*built) if isinstance(built, list) else cls(**built)
+        again = _construct_from_params(cls, type_name, params)
     except Exception as error:
-        if _contains_generated_placeholder(params, policy):
+        if unknown_written:
             return
         refusal = ConfigurationError(
             f"Cannot serialize {location}: constructing {cls.__name__} from "
@@ -774,6 +755,7 @@ def _constructor_spec(
     variable_positional = next(
         (p for p in parameters if p.kind is p.VAR_POSITIONAL), None
     )
+    unknown_writes_before = _policy_unknown_writes(policy)
     spec: dict[str, Any]
     if variable_positional is not None:
         parameter = variable_positional
@@ -840,6 +822,15 @@ def _constructor_spec(
                         f"attribute {name!r} matching **{name} constructor "
                         "parameter is not a mapping."
                     )
+                recorded_kwargs: Mapping[str, Any] | None = None
+                if recorded is not None:
+                    argument = recorded.get(name)
+                    if (
+                        argument is not None
+                        and argument.recorded
+                        and isinstance(argument.value, Mapping)
+                    ):
+                        recorded_kwargs = argument.value
                 for key, item in value.items():
                     if policy is not None and policy.skip_parameter(
                         str(key), item, obj
@@ -852,10 +843,20 @@ def _constructor_spec(
                         )
                     if is_optimizer and key == "shared":
                         location = _path_text((*path, key), root)
-                        written = _optimizer_shared_value(obj, item, location)
+                        recorded_item = (
+                            recorded_kwargs.get("shared", _MISSING)
+                            if recorded_kwargs is not None
+                            else _MISSING
+                        )
+                        candidate = (
+                            recorded_item if recorded_item is not _MISSING else item
+                        )
+                        written = _optimizer_shared_value(obj, candidate, location)
                         if written is not _SHARED_ARGUMENT:
                             params[key] = written
                             continue
+                        if recorded_item is not _MISSING:
+                            item = recorded_item
                     params[key] = _to_spec(
                         item,
                         (*path, key),
@@ -874,7 +875,10 @@ def _constructor_spec(
         spec = {"type": type_name, "params": params}
 
     if is_optimizer and cls.__init__ is not _Optimizer.__init__:
-        _require_same_shared_values(obj, spec["params"], _path_text(path, root), policy)
+        unknown_written = _policy_unknown_writes(policy) != unknown_writes_before
+        _require_same_shared_values(
+            obj, spec["params"], _path_text(path, root), unknown_written
+        )
     return _with_setting_spec(spec, obj, path, active, seen, root)
 
 

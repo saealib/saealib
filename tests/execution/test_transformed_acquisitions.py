@@ -31,11 +31,11 @@ from saealib import (
     RBFSurrogate,
     SklearnGPRSurrogate,
     max_fe,
+    standalone,
 )
 from saealib.acquisition import CompositeAcquisition, CORSReference
 from saealib.algorithms.base import Algorithm
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import Progress
 from saealib.surrogate import (
     ArchiveObjectiveSet,
     GaussianKernel,
@@ -124,9 +124,9 @@ class _Around(AcquisitionFunction):
         self.inner = inner
 
     def evaluate(
-        self, candidates_x, prediction, archive, rng=None, *, progress, **options
+        self, candidates_x, prediction, archive, rng=None, **options
     ) -> AcquisitionResult:
-        return self.inner.evaluate(candidates_x, prediction, archive, progress=progress)
+        return self.inner.evaluate(candidates_x, prediction, archive)
 
 
 @pytest.mark.parametrize(
@@ -287,15 +287,14 @@ def test_cors_distance_direct_score_still_requires_prediction_x() -> None:
     reference = CORSReference(evaluated_x=np.array([[0.0], [10.0]]), beta=1.0)
     with pytest.raises(ValidationError, match=r"prediction\.x"):
         acquisition.score(prediction, reference)
-    progress = Progress(step=1, fe=0, decision_count=0, gen=0)
     archive = SimpleNamespace(x=np.array([[0.0], [10.0]]))
-    evaluated = acquisition.evaluate(
-        np.array([[1.0], [20.0]]),
-        prediction,
-        archive,
-        rng=np.random.default_rng(0),
-        progress=progress,
-    )
+    with standalone(acquisition, decision_count=0):
+        evaluated = acquisition.evaluate(
+            np.array([[1.0], [20.0]]),
+            prediction,
+            archive,
+            rng=np.random.default_rng(0),
+        )
     assert evaluated.scores.shape == (2,)
     np.testing.assert_array_equal(evaluated.scores, [-np.inf, -3.0])
     assert prediction.x is None
@@ -343,12 +342,10 @@ class _DeclaredProbe(ProbeAcquisition):
     requires_uncertainty = False
 
     def evaluate(
-        self, candidates_x, prediction, archive, rng=None, *, progress, **options
+        self, candidates_x, prediction, archive, rng=None, **options
     ) -> AcquisitionResult:
         objective = np.array(prediction.channels["objective"].value)
-        result = super().evaluate(
-            candidates_x, prediction, archive, rng, progress=progress, **options
-        )
+        result = super().evaluate(candidates_x, prediction, archive, rng, **options)
         self.seen[-1]["objective_value"] = objective
         return result
 

@@ -167,11 +167,10 @@ class ProbedStrategy(BoundedStrategy):
     def _propose(
         self,
         population: Any,
-        progress: Any,
         limit: int | None,
     ) -> Proposal:
-        proposal = super()._propose(population, progress, limit)
-        self.probe.touch(progress.step)
+        proposal = super()._propose(population, limit)
+        self.probe.touch(self.progress.step)
         self.probe.inspect(proposal.candidates)
         return proposal
 
@@ -184,15 +183,12 @@ class EmptyProposalStrategy(BoundedStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
         comparator=None,
     ) -> Proposal:
-        if progress.step >= 1:
+        if self.progress.step >= 1:
             return Proposal(candidates=population.empty_like(capacity=0))
-        return super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
-        )
+        return super().propose(population, archive, limit=limit, comparator=comparator)
 
 
 def _record(runtime: _Runtime, event_type: type[Event], log: list[Any]) -> None:
@@ -1475,11 +1471,10 @@ def test_an_observation_failure_happens_before_publication(
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator=None,
         ) -> Any:
             outcome = super().apply_results(
-                results, population, archive, progress=progress, comparator=comparator
+                results, population, archive, comparator=comparator
             )
             armed[0] = True
             return outcome
@@ -2230,10 +2225,8 @@ def test_a_generation_end_handler_failure_does_not_stop_the_next_step() -> None:
 
 def test_a_plan_event_reports_only_the_planned_proposal_rows() -> None:
     class SupersetStrategy(ScriptedStrategy):
-        def _propose(
-            self, population: Any, progress: Any, limit: int | None
-        ) -> Proposal:
-            proposal = super()._propose(population, progress, limit)
+        def _propose(self, population: Any, limit: int | None) -> Proposal:
+            proposal = super()._propose(population, limit)
             ids = proposal.candidates.get_array("id")[:2]
             return Proposal(
                 candidates=proposal.candidates,
@@ -2551,11 +2544,10 @@ def test_plan_candidates_keep_the_delivered_values_after_the_strategy_writes() -
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator=None,
         ) -> Any:
             outcome = super().apply_results(
-                results, population, archive, progress=progress, comparator=comparator
+                results, population, archive, comparator=comparator
             )
             candidates = results.candidates
             values = np.asarray(candidates.get_array("f"))
@@ -2590,11 +2582,10 @@ def test_partially_delivered_plan_candidates_keep_each_delivery_s_values() -> No
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator=None,
         ) -> Any:
             outcome = super().apply_results(
-                results, population, archive, progress=progress, comparator=comparator
+                results, population, archive, comparator=comparator
             )
             candidates = results.candidates
             values = np.asarray(candidates.get_array("f"))
@@ -2637,14 +2628,15 @@ def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator=None,
         ) -> Any:
             callbacks = holder[0].callbacks
-            if progress.step >= 1 and not callbacks.handlers.get(PostEvaluationEvent):
+            if self.progress.step >= 1 and not callbacks.handlers.get(
+                PostEvaluationEvent
+            ):
                 callbacks.register(PostEvaluationEvent, events.append)
             return super().apply_results(
-                results, population, archive, progress=progress, comparator=comparator
+                results, population, archive, comparator=comparator
             )
 
     runtime = _make(Registering(n=2))
@@ -2664,13 +2656,12 @@ def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator=None,
         ) -> Any:
             outcome = super().apply_results(
-                results, population, archive, progress=progress, comparator=comparator
+                results, population, archive, comparator=comparator
             )
-            if progress.step >= 1 and not results.final:
+            if self.progress.step >= 1 and not results.final:
                 results.candidates.delete([0])
             return outcome
 
@@ -2766,8 +2757,8 @@ class Editing(_Editing, ScriptedStrategy):
         self.proposed_candidates: list[Any] = []
         self._init_editing()
 
-    def _propose(self, population: Any, progress: Any, limit: int | None) -> Proposal:
-        proposal = super()._propose(population, progress, limit)
+    def _propose(self, population: Any, limit: int | None) -> Proposal:
+        proposal = super()._propose(population, limit)
         self.proposed_candidates.append(proposal.candidates)
         return proposal
 
@@ -2777,13 +2768,12 @@ class Editing(_Editing, ScriptedStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator=None,
     ) -> Any:
         outcome = super().apply_results(
-            results, population, archive, progress=progress, comparator=comparator
+            results, population, archive, comparator=comparator
         )
-        self.note_plan(progress)
+        self.note_plan(self.progress)
         self.edit(results)
         return outcome
 
@@ -2796,8 +2786,8 @@ class Refilling(_Editing, RefillNode):
         self.proposed_candidates: list[Any] = []
         self._init_editing()
 
-    def _proposal(self, population: Any, progress: Any, limit: int | None) -> Proposal:
-        proposal = super()._proposal(population, progress, limit)
+    def _proposal(self, population: Any, limit: int | None) -> Proposal:
+        proposal = super()._proposal(population, limit)
         self.proposed_candidates.append(proposal.candidates)
         return proposal
 
@@ -2807,13 +2797,12 @@ class Refilling(_Editing, RefillNode):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator=None,
     ) -> Any:
         outcome = super().apply_results(
-            results, population, archive, progress=progress, comparator=comparator
+            results, population, archive, comparator=comparator
         )
-        self.note_plan(progress)
+        self.note_plan(self.progress)
         self.edit(results)
         return outcome
 

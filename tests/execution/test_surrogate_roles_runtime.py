@@ -46,7 +46,7 @@ class SurrogateAndRepair(ScriptedStrategy):
         self.model = RBFSurrogate(GaussianKernel())
         self.repair_part = GradientRepair()
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.model.fit(X, Y)
         self.model.predict(TEST)
         self.repair_part.repair(
@@ -55,7 +55,7 @@ class SurrogateAndRepair(ScriptedStrategy):
             lb=BOUNDS[0],
             ub=BOUNDS[1],
         )
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 class Classifier(ScriptedStrategy):
@@ -65,10 +65,10 @@ class Classifier(ScriptedStrategy):
         super().__init__()
         self.classifier = SklearnSVCClassificationSurrogate(random_state=7)
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.classifier.fit(X, LABELS)
         self.classifier.predict(TEST)
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 class PerObjective(ScriptedStrategy):
@@ -80,10 +80,10 @@ class PerObjective(ScriptedStrategy):
             [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
         )
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.model.fit(X, np.column_stack([Y, Y + 1]))
         self.model.predict(TEST)
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 def _records(runtime, role: str) -> list[tuple[str, str, str]]:

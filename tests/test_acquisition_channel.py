@@ -17,6 +17,7 @@ from saealib import (
     PreSelectionStrategy,
     Problem,
     max_fe,
+    standalone,
 )
 from saealib.acquisition import (
     AcquisitionFunction,
@@ -104,9 +105,10 @@ def _two_channel_prediction(
 def _scores(acquisition, prediction, archive=None, **options):
     archive = _archive_with_objectives() if archive is None else archive
     candidates = np.zeros((len(prediction.value), 1))
-    return acquisition.evaluate(
-        candidates, prediction, archive, **acquisition_call_arguments(), **options
-    ).scores
+    with standalone(acquisition, decision_count=0):
+        return acquisition.evaluate(
+            candidates, prediction, archive, **acquisition_call_arguments(), **options
+        ).scores
 
 
 class ValueMeanPrediction(MeanPrediction):
@@ -281,7 +283,6 @@ class ForwardingValueMeanPrediction(MeanPrediction):
         rng=None,
         *,
         prepared=acquisition_base._UNSET,
-        progress,
         direction=None,
     ):
         return super().evaluate(
@@ -290,7 +291,6 @@ class ForwardingValueMeanPrediction(MeanPrediction):
             archive,
             rng,
             prepared=prepared,
-            progress=progress,
             direction=direction,
         )
 
@@ -308,7 +308,6 @@ class ForwardingValueCORSDistance(CORSDistance):
         rng=None,
         *,
         prepared=acquisition_base._UNSET,
-        progress,
         direction=None,
     ):
         return super().evaluate(
@@ -317,7 +316,6 @@ class ForwardingValueCORSDistance(CORSDistance):
             archive,
             rng,
             prepared=prepared,
-            progress=progress,
             direction=direction,
         )
 
@@ -335,7 +333,6 @@ class OwnEvaluateAcquisition(AcquisitionFunction):
         rng=None,
         *,
         prepared=None,
-        progress,
         direction=None,
     ):
         return AcquisitionResult(scores=prediction.value[:, 0].copy())
@@ -358,14 +355,11 @@ class OuterScoreAcquisition(AcquisitionFunction):
         rng=None,
         *,
         prepared=None,
-        progress,
         direction=None,
     ):
         if self.how == "evaluate":
-            return self.part.evaluate(
-                candidates_x, prediction, archive, rng, progress=progress
-            )
-        reference = self.part.prepare(archive, rng, progress=progress)
+            return self.part.evaluate(candidates_x, prediction, archive, rng)
+        reference = self.part.prepare(archive, rng)
         return AcquisitionResult(
             scores=self.part.score(
                 prediction.select_channel("objective"), reference, rng
@@ -389,12 +383,9 @@ class ValuePartWrapperAcquisition(AcquisitionFunction):
         rng=None,
         *,
         prepared=None,
-        progress,
         direction=None,
     ):
-        return self.part.evaluate(
-            candidates_x, prediction, archive, rng, progress=progress
-        )
+        return self.part.evaluate(candidates_x, prediction, archive, rng)
 
 
 class ObjectivePartWrapperAcquisition(ValuePartWrapperAcquisition):
@@ -917,10 +908,9 @@ def test_archive_part_inside_labels_prepares_and_scores(make_acquisition):
     archive = _archive_with_objectives([5.0, 5.0], [6.0, 6.0])
     part = make_acquisition()
     rng = np.random.default_rng(0)
-    progress = acquisition_call_arguments()["progress"]
     expected = part.score(
         prediction.select_channel("objective"),
-        part.prepare(archive, rng, progress=progress),
+        part.prepare(archive, rng),
         rng,
     )
     outer = OuterScoreAcquisition(part, how="score")

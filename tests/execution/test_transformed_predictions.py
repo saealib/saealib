@@ -45,15 +45,12 @@ class _Predicts(ProbeSurrogate):
 class _Keeps(ProbeAcquisition):
     """Keep the prediction and the objectives of the archive it is given."""
 
-    def evaluate(
-        self, candidates_x, prediction, archive, rng=None, *, progress, **options
-    ):
+    def evaluate(self, candidates_x, prediction, archive, rng=None, **options):
         self.seen.append({"prediction": prediction.channels, "f": np.array(archive.f)})
         return super().evaluate(
             candidates_x,
             SurrogatePrediction.objective(prediction.value, prediction.value),
             archive,
-            progress=progress,
         )
 
     reads = ("objective",)
@@ -273,7 +270,6 @@ class _ForwardingKwarg(LocalSurrogateManager):
             options.get("population"),
             options.get("comparator"),
             options.get("feature_encoder"),
-            options.get("progress"),
         )
 
 

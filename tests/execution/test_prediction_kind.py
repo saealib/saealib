@@ -910,7 +910,7 @@ class _DirectedEvaluate(AcquisitionFunction):
     requires_uncertainty = False
 
     def evaluate(  # ty: ignore[incompatible-method-override]
-        self, candidates_x, prediction, archive, rng=None, *, prepared=None, progress
+        self, candidates_x, prediction, archive, rng=None, *, prepared=None
     ):
         return AcquisitionResult(scores=prediction.value @ self.direction)
 
@@ -1074,7 +1074,6 @@ def test_a_general_acquisition_in_a_composite_follows_its_channel() -> None:
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
             _Directed.seen.append((self.name, np.array(self.direction).tolist()))
             return AcquisitionResult(scores=prediction.value @ self.direction)
@@ -1768,8 +1767,8 @@ class _DirectedReference(_Directed):
 
 
 class _OwnPrepare(CompositeAcquisition):
-    def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
-        return super().prepare(archive, rng, progress=progress)
+    def prepare(self, archive, rng=None):  # ty: ignore[incompatible-method-override]
+        return super().prepare(archive, rng)
 
 
 def _label_and(value: Any) -> CompositeSurrogateManager:
@@ -1919,9 +1918,9 @@ class _Holder(AcquisitionFunction):
         self.inner = inner
 
     def evaluate(  # ty: ignore[incompatible-method-override]
-        self, candidates_x, prediction, archive, rng=None, *, prepared=None, progress
+        self, candidates_x, prediction, archive, rng=None, *, prepared=None
     ):
-        return self.inner.evaluate(candidates_x, prediction, archive, progress=progress)
+        return self.inner.evaluate(candidates_x, prediction, archive)
 
 
 @pytest.mark.parametrize(
@@ -2024,8 +2023,8 @@ def _own_score(base: Any) -> Any:
 
 def _own_prepare(base: Any) -> Any:
     class OwnPrepare(_own_score(base)):
-        def prepare(self, archive, rng=None, *, progress):
-            return super().prepare(archive, rng, progress=progress)
+        def prepare(self, archive, rng=None):
+            return super().prepare(archive, rng)
 
     return OwnPrepare
 
@@ -2084,11 +2083,8 @@ def test_entering_the_bundled_comparison_through_super_is_refused(
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
-            return super().evaluate(
-                candidates_x, prediction, archive, rng, progress=progress
-            )
+            return super().evaluate(candidates_x, prediction, archive, rng)
 
     root = _reading_labels(Entered(), n_obj, training_set)
     with (
@@ -2112,11 +2108,8 @@ def test_a_subclass_of_joint_improvement_calling_it_is_refused() -> None:
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
-            return super().evaluate(
-                candidates_x, prediction, archive, rng, progress=progress
-            )
+            return super().evaluate(candidates_x, prediction, archive, rng)
 
     with (
         _reading_labels(Joint(), 1, TopKBipartitionSet).create_runtime(

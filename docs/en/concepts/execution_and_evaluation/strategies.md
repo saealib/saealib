@@ -13,9 +13,11 @@ page_type: concept
 A strategy describes each step's proposal and how evaluation results update the working collections.
 It implements two role methods:
 
-**`propose(population, archive, *, progress, limit, comparator=None) -> Proposal`**: Builds the candidates, evaluation plan, predictions, and number of generations advanced by one step. The strategy receives the working population and archive for reading and does not modify them here.
+**`propose(population, archive, *, limit, comparator=None) -> Proposal`**: Builds the candidates, evaluation plan, predictions, and number of generations advanced by one step. The strategy receives the working population and archive for reading and does not modify them here.
 
-**`apply_results(results, population, archive, *, progress, comparator=None) -> None`**: Consumes the delivered `ProposalResults`, including the candidates with true values written, the evaluated/arrived masks, and the final flag, and updates the working population in place.
+**`apply_results(results, population, archive, *, comparator=None) -> None`**: Consumes the delivered `ProposalResults`, including the candidates with true values written, the evaluated/arrived masks, and the final flag, and updates the working population in place.
+
+A strategy reads the counters of the step through `self.progress`.
 
 `completion` declares whether the strategy wants one delivery per plan (`"complete_batch"`) or allows partial delivery of a single-request plan (`"partial_allowed"`).
 `supports_async_refill` declares whether the strategy can let a plan outlive the step that proposed it; `SteadyStateStrategy` enables this for asynchronous evaluation.
@@ -92,7 +94,7 @@ from saealib import (
     TrueOnlyFeedback,
     max_fe,
 )
-from saealib.execution.driving import Progress, Proposal, ProposalResults
+from saealib.execution.driving import Proposal, ProposalResults
 
 
 class MyDirectStrategy(OptimizationStrategy):
@@ -110,7 +112,7 @@ class MyDirectStrategy(OptimizationStrategy):
         self.evaluation_planner = evaluation_planner or EvaluateAll()
         self.feedback_builder = feedback_builder or TrueOnlyFeedback()
 
-    def propose(self, population, archive, *, progress: Progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         count = len(population) if limit is None else min(len(population), limit)
         if count == 0:
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
@@ -122,7 +124,7 @@ class MyDirectStrategy(OptimizationStrategy):
             plan=self.evaluation_planner.plan(candidates, None),
         )
 
-    def apply_results(self, results: ProposalResults, population, archive, *, progress: Progress, comparator=None):
+    def apply_results(self, results: ProposalResults, population, archive, *, comparator=None):
         if not results.final:
             return
         candidates = results.candidates

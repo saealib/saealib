@@ -18,7 +18,6 @@ initial_candidates(
     population,
     archive,
     *,
-    progress,
     limit,
 ) -> Population
 ```
@@ -27,7 +26,7 @@ The initializer returns candidate rows only. It does not evaluate them or count 
 `limit` is the number of rows the step may add to the hard evaluation budget, or `None` when there is no hard budget; built-in initializers draw at most `min(n_init_archive, limit)` candidates.
 With `RepeatedEvaluation(k)` as the strategy's planner, every initial candidate is evaluated `k` times as well: `limit` is the budget divided by `k`, and a hard budget below `k * n_init_population` is refused before the run starts.
 
-`progress` gives the step counters of step 0 as a `Progress` object.
+Components read the step counters of step 0 as `self.progress`.
 
 ## Built-in Initializers
 
@@ -81,7 +80,7 @@ class StoredSolutions(Initializer):
     def __init__(self, x: np.ndarray) -> None:
         self.x = np.array(x, dtype=np.float64, copy=True)
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         rows = self.x if limit is None else self.x[:limit]
         candidates = population.empty_like(capacity=len(rows))
         candidates.extend({"x": rows})
@@ -102,7 +101,7 @@ class EvaluatedSolutions(Initializer):
         self.x = np.array(x, dtype=np.float64)
         self.f = np.array(f, dtype=np.float64).reshape(len(self.x), -1)
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         columns = {"x": self.x, "f": self.f}
         if self.problem.n_constraints:
             evaluate = self.problem.evaluate_constraints

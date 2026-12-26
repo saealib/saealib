@@ -47,11 +47,10 @@ class _StubStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: Any,
         comparator: Any = None,
     ) -> Proposal:
-        del archive, progress, limit, comparator
+        del archive, limit, comparator
         return Proposal(candidates=population.empty_like())
 
     def apply_results(
@@ -60,10 +59,9 @@ class _StubStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator: Any = None,
     ) -> None:
-        del results, population, archive, progress, comparator
+        del results, population, archive, comparator
 
 
 def _stop_after_first_observation(observation: Any) -> bool:

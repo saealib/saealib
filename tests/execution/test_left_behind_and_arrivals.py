@@ -179,19 +179,13 @@ def test_retry_sees_first_attempt_counts_at_initializer_and_role_event() -> None
     state = {"fail": True}
 
     class RecordingInitializer(RandomInitializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            attempts.append((progress.step, progress.fe, limit))
-            return super().initial_candidates(
-                population, archive, progress=progress, limit=limit
-            )
+        def initial_candidates(self, population, archive, *, limit):
+            attempts.append((self.progress.step, self.progress.fe, limit))
+            return super().initial_candidates(population, archive, limit=limit)
 
     class FailingApply(Optimizer):
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ):
-            super().apply_results(
-                results, population, archive, pareto_archive, progress=progress
-            )
+        def apply_results(self, results, population, archive, pareto_archive):
+            super().apply_results(results, population, archive, pareto_archive)
             if state["fail"]:
                 state["fail"] = False
                 raise RuntimeError("the application failed")
@@ -237,9 +231,9 @@ def test_retry_that_proposes_other_rows_still_sees_the_first_attempt_limit() -> 
         return EvaluationPlan.of(ids[:1])
 
     class RecordingStrategy(ScriptedStrategy):
-        def _propose(self, population, progress, limit):
-            calls.append((progress.fe, limit))
-            return super()._propose(population, progress, limit)
+        def _propose(self, population, limit):
+            calls.append((self.progress.fe, limit))
+            return super()._propose(population, limit)
 
     evaluator = ScriptedEvaluator()
     node = RecordingStrategy(n=2, plan_factory=plan_factory)
@@ -262,19 +256,13 @@ def test_retry_that_fails_again_keeps_the_records_adoptable_and_unpaid() -> None
     state = {"fails": 2}
 
     class RecordingInitializer(RandomInitializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            attempts.append((progress.step, progress.fe, limit))
-            return super().initial_candidates(
-                population, archive, progress=progress, limit=limit
-            )
+        def initial_candidates(self, population, archive, *, limit):
+            attempts.append((self.progress.step, self.progress.fe, limit))
+            return super().initial_candidates(population, archive, limit=limit)
 
     class FailingApply(Optimizer):
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ):
-            super().apply_results(
-                results, population, archive, pareto_archive, progress=progress
-            )
+        def apply_results(self, results, population, archive, pareto_archive):
+            super().apply_results(results, population, archive, pareto_archive)
             if state["fails"]:
                 state["fails"] -= 1
                 raise RuntimeError("the application failed")

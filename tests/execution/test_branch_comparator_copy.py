@@ -29,14 +29,12 @@ class _Branching(Caller):
         self.branch_problem = branch_problem
         self.children: list[Any] = []
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step == 1:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step == 1:
             self.children.append(
                 self.branch(self.inner, key="copy", problem=self.branch_problem)
             )
-        return super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
-        )
+        return super().propose(population, archive, limit=limit, comparator=comparator)
 
 
 class _BranchingStrategy(ScriptedStrategy):
@@ -49,14 +47,12 @@ class _BranchingStrategy(ScriptedStrategy):
         self.branch_step = branch_step
         self.branched: list[Any] = []
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step == self.branch_step:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step == self.branch_step:
             self.branched.append(
                 self.branch(self.inner, key="copy", problem=self.branch_problem)
             )
-        return super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
-        )
+        return super().propose(population, archive, limit=limit, comparator=comparator)
 
 
 def _branching_runtime(
@@ -167,11 +163,11 @@ def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
         def __init__(self, inner: Optimizer) -> None:
             self.inner = inner
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             return Proposal(candidates=population.empty_like())
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 
@@ -294,8 +290,8 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
         def __init__(self, inner: Optimizer) -> None:
             self.inner = inner
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 created.append(
                     self.branch(
                         self.inner,
@@ -306,7 +302,7 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
             return Proposal(candidates=population.empty_like())
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 
@@ -322,8 +318,8 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
             super().__init__(lambda strategy, progress: None)
             self.outer = outer
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 copied = self.branch(
                     self.outer,
                     key="outer",
@@ -334,7 +330,6 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )

@@ -58,9 +58,7 @@ class _StoredRows(Initializer):
         self.f = None if f is None else np.asarray(f, dtype=float)
         self.n_init_archive = self.n_init_population = len(self.x)
 
-    def initial_candidates(
-        self, population: Any, archive: Any, *, progress: Any, limit: Any
-    ) -> Any:
+    def initial_candidates(self, population: Any, archive: Any, *, limit: Any) -> Any:
         candidates = population.empty_like(capacity=len(self.x))
         candidates.extend({"x": self.x})
         if self.f is not None:

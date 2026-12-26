@@ -25,17 +25,17 @@ class _Alternating(Optimizer):
         self.first = first
         self.second = second
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         assert self.first is not None
         assert self.second is not None
         self.first.step_once()
         self.second.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         pass
 
 
@@ -95,10 +95,10 @@ class _Cooperative(Optimizer):
         self.second: Optimizer | None = None
         self.fail = fail
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         assert self.first is not None
         assert self.second is not None
         self.first.step_once()
@@ -114,7 +114,7 @@ class _Cooperative(Optimizer):
         )
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         pass
 
     def should_stop(self, observation: Any) -> bool:

@@ -430,7 +430,6 @@ class _BuildsTwice(GlobalSurrogateManager):
         population=None,
         comparator=None,
         feature_encoder=None,
-        progress=None,
         **options,
     ):
         candidate = np.asarray(candidates_x, dtype=float)[0]
@@ -474,7 +473,6 @@ class _BuildsTwice(GlobalSurrogateManager):
             population=population,
             comparator=comparator,
             feature_encoder=feature_encoder,
-            progress=progress,
             **options,
         )
 

@@ -82,7 +82,7 @@ def _same_snapshot(left: tuple[Any, ...], right: tuple[Any, ...]) -> None:
 class _SpyInitializer(Initializer):
     calls: ClassVar[list[str]] = []
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         type(self).calls.append("called")
         return population.empty_like()
 
@@ -96,10 +96,8 @@ class _NoCopyStrategy(ScriptedStrategy):
 class _ReevaluatePopulation(OptimizationStrategy):
     requires_surrogate = False
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
-        del archive, progress, limit, comparator
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+        del archive, limit, comparator
         candidates = population.extract(np.arange(len(population), dtype=np.intp))
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         return Proposal(
@@ -108,25 +106,19 @@ class _ReevaluatePopulation(OptimizationStrategy):
             generations=1,
         )
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
-        del results, population, archive, progress, comparator
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+        del results, population, archive, comparator
 
 
 class _EmptyStrategy(OptimizationStrategy):
     requires_surrogate = False
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
-        del archive, progress, limit, comparator
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+        del archive, limit, comparator
         return Proposal(candidates=population.empty_like(), generations=0)
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
-        del results, population, archive, progress, comparator
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+        del results, population, archive, comparator
 
 
 def _pso_template(initializer: Any = None) -> Optimizer:
@@ -152,8 +144,8 @@ def test_branch_population_keeps_values_columns_duplicates_and_identity() -> Non
     source_holder: dict[str, Any] = {}
 
     class Seeded(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 source = population.extract(np.arange(len(population), dtype=np.intp))
                 source.add_columns(
                     [
@@ -300,8 +292,8 @@ def test_branch_population_copies_a_permutation_population() -> None:
     source_rows: list[Any] = []
 
     class Seeded(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 source = population.extract(np.arange(len(population), dtype=np.intp))
                 source_rows.append(_rows(source, "id", "f"))
                 run = self.branch(
@@ -354,8 +346,8 @@ def test_branch_population_refuses_bad_rows_before_copying_the_template(
     )
 
     class Action(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 source = population.extract(np.arange(len(population), dtype=np.intp))
                 if kind == "missing":
                     source.update_array("f", np.full((len(source), 1), np.nan))
@@ -410,8 +402,8 @@ def test_branch_population_refuses_a_template_that_cannot_start_from_rows() -> N
     errors: list[ConfigurationError] = []
 
     class Action(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 source = population.extract(np.arange(len(population), dtype=np.intp))
                 with pytest.raises(ConfigurationError) as raised:
                     self.branch(
@@ -449,8 +441,8 @@ def test_branch_population_refuses_a_shared_column_of_another_kind(
     second_ok: list[bool] = []
 
     class Action(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 source = population.extract(np.arange(len(population), dtype=np.intp))
                 source.add_columns(
                     [PopulationAttribute("velocity", dtype, shape, default=0)]
@@ -497,8 +489,8 @@ def test_branch_population_refuses_a_shared_column_of_another_kind(
 
 def test_ordinary_start_takes_declared_columns_from_the_proposal_candidates() -> None:
     class VelocityRows(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             candidates = population.empty_like(capacity=2)
             candidates.extend(
                 {
@@ -544,7 +536,7 @@ def test_ordinary_start_keeps_a_column_of_python_objects() -> None:
             return [PopulationAttribute("label", object, default="none")]
 
     class LabelledRows(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             candidates = population.empty_like(capacity=2)
             candidates.extend(
                 {
@@ -572,7 +564,7 @@ def test_ordinary_start_keeps_a_column_of_python_objects() -> None:
 
 def test_ordinary_start_keeps_declared_columns_of_rows_it_evaluates() -> None:
     class MovingRows(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             candidates = population.empty_like(capacity=2)
             candidates.extend(
                 {
@@ -603,8 +595,8 @@ def test_ordinary_start_keeps_defaults_for_archive_rows_absent_from_candidates()
     None
 ):
     class ExtraArchiveRow(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del limit
             archive.add(
                 {
                     "x": np.array([2.0, 2.0]),
@@ -715,12 +707,11 @@ def test_rows_received_before_the_first_step_leave_the_start_rows_in_place(
         found.append(run.observation)
 
     class Starting(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             self.start = population.extract(np.arange(len(population), dtype=np.intp))
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
@@ -759,8 +750,8 @@ def test_a_child_without_an_initializer_starts_from_the_rows_it_received() -> No
             super().__init__(lambda strategy, progress: None)
             self.child = child
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 self.child.receive([[0.5, 0.5], [1.0, 1.0]], target="population")
             self.child.step_once()
             return Proposal(candidates=population.empty_like())
@@ -808,8 +799,8 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit(
     )
 
     class Action(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 source = population.extract(np.arange(len(population), dtype=np.intp))
                 self.solve(
                     self.inner,
@@ -844,8 +835,8 @@ def test_warm_start_local_search_does_not_count_start_rows_and_take_adds_new_one
     box: dict[str, Any] = {}
 
     class Warm(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 before_charge = runtime.ledger.charged_for(problem)
                 before_archive = len(archive)
                 source = population.extract(np.arange(len(population), dtype=np.intp))
@@ -923,8 +914,8 @@ def test_kept_ids_are_evaluated_again_for_the_copy_also_after_a_retry(
     state = {"fail": True}
 
     class Action(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 source = population.extract(np.arange(len(population), dtype=np.intp))
                 if mode == "repeat_plan":
                     result = self.solve(
@@ -1000,8 +991,8 @@ def test_a_start_with_a_given_evaluator_retries_like_the_uninterrupted_run() -> 
         state = {"fail": fail}
 
         class Action(Caller):
-            def propose(self, population, archive, *, progress, limit, comparator=None):
-                if progress.step == 1:
+            def propose(self, population, archive, *, limit, comparator=None):
+                if self.progress.step == 1:
                     source = population.extract(
                         np.arange(len(population), dtype=np.intp)
                     )
@@ -1110,9 +1101,7 @@ class _GenerationBasedFlow(OptimizationStrategy):
         self.planner = EvaluateAll()
         self.feedback = TrueOnlyFeedback()
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         count = len(population)
         n = count if limit is None else min(count, limit)
         if n == 0:
@@ -1121,7 +1110,6 @@ class _GenerationBasedFlow(OptimizationStrategy):
             archive,
             population=population,
             comparator=comparator,
-            progress=progress,
         )
 
         def predict(x: Any) -> np.ndarray:
@@ -1131,7 +1119,6 @@ class _GenerationBasedFlow(OptimizationStrategy):
                 refit=False,
                 population=population,
                 comparator=comparator,
-                progress=progress,
             ).value
 
         problem = _SurrogateProblem(self.problem, predict)
@@ -1160,9 +1147,7 @@ class _GenerationBasedFlow(OptimizationStrategy):
             generations=result.gen + 1,
         )
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         _apply_completed_results(
             owner="GenerationBasedFlow",
             algorithm=self.algorithm,

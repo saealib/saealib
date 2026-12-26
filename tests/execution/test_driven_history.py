@@ -25,10 +25,7 @@ from saealib.execution._ledger import (
     _Arrival,
     _ProblemRecord,
 )
-from saealib.execution.driving import (
-    Progress,
-    StepStatus,
-)
+from saealib.execution.driving import StepStatus
 from saealib.execution.history import History
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
@@ -827,12 +824,6 @@ def test_decision_proposal_carries_acquisition_scores() -> None:
         proposal = root_strategy(run, IndividualBasedStrategy).propose(
             run.optimization.published.population,
             run.optimization.published.archive,
-            progress=Progress(
-                step=1,
-                fe=run.ledger.charged,
-                decision_count=run.optimization.decision_count,
-                gen=run.optimization.gen,
-            ),
             limit=None,
             comparator=run.optimization.root.comparator,
         )

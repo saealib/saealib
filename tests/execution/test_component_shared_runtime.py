@@ -76,15 +76,13 @@ class _FitManagerOnce(OptimizationStrategy):
     def __init__(self, manager: Any) -> None:
         self.manager = manager
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         del comparator
-        self.manager.fit(archive, progress=progress)
+        self.manager.fit(archive)
         return Proposal(candidates=population.empty_like(capacity=0), generations=0)
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
-        del results, population, archive, progress, comparator
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+        del results, population, archive, comparator
 
 
 def _increment_mutation(seen: list[Any], label: str = "m") -> MutationPolynomial:
@@ -108,29 +106,25 @@ def _scripted_strategy(events: list[tuple[str, int, Any]]) -> ScriptedStrategy:
         reads_shared = ("v",)
         writes_shared = ("v",)
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             before = self.shared["v"]
-            events.append(("propose", progress.step, before))
+            events.append(("propose", self.progress.step, before))
             self.shared["v"] = before + 1
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             before = self.shared["v"]
-            events.append(("apply", progress.step, before))
+            events.append(("apply", self.progress.step, before))
             self.shared["v"] = before + 1
             return super().apply_results(
                 results,
                 population,
                 archive,
-                progress=progress,
                 comparator=comparator,
             )
 
@@ -142,29 +136,25 @@ def _refilling_strategy(events: list[tuple[str, int, Any]]) -> RefillingStrategy
         reads_shared = ("v",)
         writes_shared = ("v",)
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             before = self.shared["v"]
-            events.append(("propose", progress.step, before))
+            events.append(("propose", self.progress.step, before))
             self.shared["v"] = before + 1
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             before = self.shared["v"]
-            events.append(("apply", progress.step, before))
+            events.append(("apply", self.progress.step, before))
             self.shared["v"] = before + 1
             return super().apply_results(
                 results,
                 population,
                 archive,
-                progress=progress,
                 comparator=comparator,
             )
 
@@ -731,12 +721,11 @@ def test_writing_another_components_shared_view_is_refused(
     class WritingStrategy(ScriptedStrategy):
         helper: Any
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             self.helper.shared["v"] = 1
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )

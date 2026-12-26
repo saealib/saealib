@@ -203,26 +203,20 @@ class _RoleParent(Optimizer):
         self.state["fired"] = True
         raise RuntimeError(f"failed in {role}")
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         self.first.step_once()
-        self._fail("initialize", progress)
-        return super().initialize(
-            population, archive, pareto_archive, progress=progress, limit=limit
-        )
+        self._fail("initialize", self.progress)
+        return super().initialize(population, archive, pareto_archive, limit=limit)
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         self.first.step_once()
-        self._fail("propose", progress)
-        return super().propose(
-            population, archive, pareto_archive, progress=progress, limit=limit
-        )
+        self._fail("propose", self.progress)
+        return super().propose(population, archive, pareto_archive, limit=limit)
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         self.first.step_once()
-        self._fail("apply_results", progress)
-        return super().apply_results(
-            results, population, archive, pareto_archive, progress=progress
-        )
+        self._fail("apply_results", self.progress)
+        return super().apply_results(results, population, archive, pareto_archive)
 
 
 def _role_run(role: str | None) -> tuple[tuple[Any, ...], int]:
@@ -333,7 +327,7 @@ def test_failure_after_a_child_terminates_at_the_opening_retries() -> None:
 def test_child_advancing_twice_with_a_failing_second_step_retries() -> None:
     def run(fail: bool) -> tuple[Any, ...]:
         class TwiceParent(ParentOptimizer):
-            def propose(self, population, archive, pareto_archive, *, progress, limit):
+            def propose(self, population, archive, pareto_archive, *, limit):
                 self.first.step_once()
                 self.first.step_once()
                 self.second.step_once()
@@ -682,14 +676,14 @@ def test_refusal_of_a_failed_child_names_both_self_and_sibling() -> None:
     state: dict[str, Any] = {}
 
     class Failing(ScriptedStrategy):
-        def _propose(self, population, progress, limit):
+        def _propose(self, population, limit):
             if not state.get("failed"):
                 state["failed"] = True
                 raise RuntimeError("child failed")
-            return super()._propose(population, progress, limit)
+            return super()._propose(population, limit)
 
     class Parent(ParentOptimizer):
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             try:
                 self.first.step_once()
             except RuntimeError:

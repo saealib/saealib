@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 import numpy as np
 
 from saealib._argument_checks import _positive_int
@@ -20,9 +18,6 @@ from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 from saealib.population.population import _finite_in_bounds_objectives
 from saealib.registry import register
-
-if TYPE_CHECKING:
-    from saealib.execution.driving import Progress
 
 
 def _normal_draws(prediction, rng: np.random.Generator, n_draws: int) -> np.ndarray:
@@ -91,7 +86,6 @@ class BatchExpectedImprovement(AcquisitionFunction):
         rng: np.random.Generator | None = None,
         *,
         prepared=None,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ):
         """Return greedy qEI marginal scores from joint normal draws."""

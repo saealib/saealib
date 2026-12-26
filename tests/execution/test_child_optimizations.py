@@ -53,10 +53,10 @@ class _Parent(Optimizer):
         self.second = second
         self.state = {} if state is None else state
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         self.first.step_once()
         if self.state.get("after_first"):
             self.state["after_first"] = False
@@ -74,7 +74,7 @@ class _Parent(Optimizer):
             raise RuntimeError("failed after both children")
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         pass
 
     def should_stop(self, observation: Any) -> bool:
@@ -126,7 +126,7 @@ def test_child_finished_step_once_does_nothing_inside_parent() -> None:
     state: dict[str, Any] = {}
 
     class Parent(_Parent):
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             first = self.first.step_once()
             second = self.second.step_once()
             again = self.first.step_once()
@@ -165,19 +165,19 @@ def test_child_failure_caught_by_parent_fails_step_and_refuses_second_child() ->
     calls = {"second": 0}
 
     class Failing(ScriptedStrategy):
-        def _propose(self, population, progress, limit):
+        def _propose(self, population, limit):
             if fail["once"]:
                 fail["once"] = False
                 raise RuntimeError("child failed")
-            return super()._propose(population, progress, limit)
+            return super()._propose(population, limit)
 
     class Second(ScriptedStrategy):
-        def _propose(self, population, progress, limit):
+        def _propose(self, population, limit):
             calls["second"] += 1
-            return super()._propose(population, progress, limit)
+            return super()._propose(population, limit)
 
     class Catching(_Parent):
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             try:
                 self.first.step_once()
             except BaseException as error:
@@ -332,10 +332,10 @@ class _RetryParent(Optimizer):
         self.fail = fail
         self.point = point
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         self.first.step_once()
         self.block_values = self._with_block(
             self.block_values, 0, self.first.observation.archive
@@ -350,7 +350,7 @@ class _RetryParent(Optimizer):
             raise RuntimeError("failed after both")
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         pass
 
     def should_stop(self, observation: Any) -> bool:
@@ -373,29 +373,25 @@ def _retry_run(point: str | None, monkeypatch: pytest.MonkeyPatch) -> tuple[Any,
     fail: dict[str, Any] = {"armed": True, "ask": True, "update": True, "eval": True}
 
     class FailStrategy(ScriptedStrategy):
-        def _propose(self, population, progress, limit):
+        def _propose(self, population, limit):
             if point == "ask" and fail["ask"]:
                 fail["ask"] = False
                 raise RuntimeError("ask failed")
-            return super()._propose(population, progress, limit)
+            return super()._propose(population, limit)
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             if point == "update" and fail["update"]:
                 fail["update"] = False
                 raise RuntimeError("update failed")
             return super().apply_results(
-                results, population, archive, progress=progress, comparator=comparator
+                results, population, archive, comparator=comparator
             )
 
     fail["point"] = point
     fail["fail"] = fail
 
     class FailParent(_RetryParent):
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ):
+        def apply_results(self, results, population, archive, pareto_archive):
             pass
 
     def objective(x: Any) -> np.ndarray:
@@ -500,14 +496,14 @@ class _ChildHolder(Optimizer):
         super().__init__(strategy=None, initializer=None, termination=termination)
         self.grandchild = grandchild
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         self.grandchild.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         pass
 
     def should_stop(self, observation: Any) -> bool:

@@ -22,7 +22,7 @@ class StoredSolutions(Initializer):
     def __init__(self, x: np.ndarray) -> None:
         self.x = np.array(x, dtype=np.float64, copy=True)
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         """Return the stored rows as the candidates of step 0."""
         rows = self.x if limit is None else self.x[:limit]
         candidates = population.empty_like(capacity=len(rows))

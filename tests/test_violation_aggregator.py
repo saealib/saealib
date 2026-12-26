@@ -894,8 +894,8 @@ def test_initial_rows_with_stored_values_get_the_aggregate_of_the_run() -> None:
         n_init_archive = 4
         n_init_population = 4
 
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             rows = population.empty_like(capacity=4)
             stored = np.array([True, True, False, False])
             f = np.where(stored, np.sum(rows_x**2, axis=1), np.nan)
@@ -926,14 +926,13 @@ def test_taken_rows_get_the_aggregate_of_the_taking_optimization() -> None:
             super().__init__()
             self.inner = inner
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 self.take(self.solve(self.inner, key="inner", problem=self.problem))
                 _assert_archive_violations(archive, 2.0)
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )

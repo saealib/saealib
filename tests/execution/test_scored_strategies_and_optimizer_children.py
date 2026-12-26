@@ -63,25 +63,21 @@ def test_individual_based_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
     class RecordingIB(IndividualBasedStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             calls.append("propose")
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             calls.append("apply_results")
             return super().apply_results(
                 results,
                 population,
                 archive,
-                progress=progress,
                 comparator=comparator,
             )
 
@@ -106,25 +102,21 @@ def test_generation_based_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
     class RecordingGB(GenerationBasedStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             calls.append("propose")
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             calls.append("apply_results")
             return super().apply_results(
                 results,
                 population,
                 archive,
-                progress=progress,
                 comparator=comparator,
             )
 
@@ -149,25 +141,21 @@ def test_pre_selection_subclass_overrides_run_in_optimizer() -> None:
     calls: list[str] = []
 
     class RecordingPS(PreSelectionStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             calls.append("propose")
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             calls.append("apply_results")
             return super().apply_results(
                 results,
                 population,
                 archive,
-                progress=progress,
                 comparator=comparator,
             )
 

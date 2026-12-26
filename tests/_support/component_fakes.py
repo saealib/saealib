@@ -216,14 +216,13 @@ class CompositeAcquisitionStrategy(ScriptedStrategy):
             first_score,
         )
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.acquisition.evaluate(
             ACQUISITION_CANDIDATES,
             ACQUISITION_PREDICTION,
             acquisition_archive(),
-            progress=progress,
         )
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 class PointwiseAcquisitionStrategy(ScriptedStrategy):
@@ -233,14 +232,13 @@ class PointwiseAcquisitionStrategy(ScriptedStrategy):
         super().__init__()
         self.acquisition = MeanPrediction()
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.acquisition.evaluate(
             ACQUISITION_CANDIDATES,
             ACQUISITION_PREDICTION,
             acquisition_archive(),
-            progress=progress,
         )
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 class WrappedComponentStrategy(ScriptedStrategy):
@@ -261,8 +259,8 @@ class WrappedComponentStrategy(ScriptedStrategy):
         )
         self.model = PostFitSurrogate(RBFSurrogate(GaussianKernel()), (fit_hook,))
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.crossover.crossover_batch(WRAPPER_PARENTS, WRAPPER_BOUNDS)
         self.mutation.mutate_batch(WRAPPER_CANDIDATES, WRAPPER_BOUNDS)
         self.model.fit(WRAPPER_TRAIN_X, WRAPPER_TRAIN_Y)
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)

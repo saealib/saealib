@@ -261,8 +261,8 @@ class _Portfolio(ScriptedStrategy):
         super().__init__()
         self.algorithm = algorithm
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        algorithm = self.algorithm[progress.gen % 2]
+    def propose(self, population, archive, *, limit, comparator=None):
+        algorithm = self.algorithm[self.progress.gen % 2]
         candidates = algorithm.ask(
             population, archive, n_offspring=2, comparator=comparator
         )

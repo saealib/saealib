@@ -1584,10 +1584,9 @@ class RetainsProposal(ScriptedStrategy):
     def _propose(
         self,
         population: Any,
-        progress: Any,
         limit: int | None,
     ) -> Any:
-        proposal = super()._propose(population, progress, limit)
+        proposal = super()._propose(population, limit)
         candidates = proposal.candidates
         self.retained.append(candidates)
         self.proposed_x.append(
@@ -1604,11 +1603,10 @@ class RetainsProposal(ScriptedStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator=None,
     ) -> Any:
         outcome = super().apply_results(
-            results, population, archive, progress=progress, comparator=comparator
+            results, population, archive, comparator=comparator
         )
         target = self.retained[-1]
         if self.mutation == "delete":

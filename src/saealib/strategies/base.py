@@ -15,7 +15,6 @@ from saealib.component.roles import (
 
 if TYPE_CHECKING:
     from saealib.execution.driving import (
-        Progress,
         Proposal,
         ProposalResults,
     )
@@ -50,7 +49,6 @@ class OptimizationStrategy(Component):
         population: Population,
         archive: Any,
         *,
-        progress: Progress,
         limit: int | None,
         comparator: Any = None,
     ) -> Proposal:
@@ -62,8 +60,6 @@ class OptimizationStrategy(Component):
             Working population of the step.
         archive : Archive
             Working archive of the step.
-        progress : Progress
-            Step counters of the run.
         limit : int or None
             Rows the step may add to the evaluation budget, or ``None`` when
             the run has no hard budget.
@@ -78,7 +74,6 @@ class OptimizationStrategy(Component):
         population: Population,
         archive: Any,
         *,
-        progress: Progress,
         comparator: Any = None,
     ) -> None:
         """Consume the evaluated proposal of one step.
@@ -91,8 +86,6 @@ class OptimizationStrategy(Component):
             Working population of the step.
         archive : Archive
             Working archive of the step.
-        progress : Progress
-            Step counters of the run.
         comparator : Component or None
             Comparator held by the root and lent to the strategy.
         """
@@ -109,7 +102,6 @@ register_role(
                 parameters=(
                     ParameterSpec("population"),
                     ParameterSpec("archive"),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                     ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
                     ParameterSpec(
                         "comparator",
@@ -125,7 +117,6 @@ register_role(
                     ParameterSpec("results"),
                     ParameterSpec("population"),
                     ParameterSpec("archive"),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                     ParameterSpec(
                         "comparator",
                         kind=ParameterKind.KEYWORD_ONLY,

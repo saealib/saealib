@@ -96,8 +96,8 @@ class Rows(Initializer):
         if size is not None:
             self.n_init_archive, self.n_init_population = len(self.x), size
 
-    def initial_candidates(self, population, archive, *, progress, limit):
-        del archive, progress
+    def initial_candidates(self, population, archive, *, limit):
+        del archive
         self.limits.append(limit)
         columns = {"x": self.x}
         if self.f is not None:
@@ -476,10 +476,9 @@ def test_an_incumbent_comes_from_the_rows_inside_the_bounds(
     )
 
     def scores(archive: Any) -> Any:
-        progress: Any = SimpleNamespace(step=1, fe=0, decision_count=0, gen=0)
         rng = np.random.default_rng(3)
         score = acquisition.evaluate(
-            x, prediction, archive, rng=rng, progress=progress, direction=direction
+            x, prediction, archive, rng=rng, direction=direction
         )
         return score.scores
 
@@ -593,11 +592,9 @@ class _Writing(Rows):
         super().__init__(x)
         self.write = write
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         self.write(archive)
-        return super().initial_candidates(
-            population, archive, progress=progress, limit=limit
-        )
+        return super().initial_candidates(population, archive, limit=limit)
 
 
 def _add_one(archive: Any, x: Any, **columns: Any) -> None:
@@ -659,23 +656,18 @@ def test_a_strategy_writing_the_archive_cannot_make_an_outside_row_the_answer(
     write, method
 ) -> None:
     class Strategy(DirectStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             if method == "propose":
                 write(archive)
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
-            super().apply_results(
-                results, population, archive, progress=progress, comparator=comparator
-            )
+        def apply_results(self, results, population, archive, *, comparator=None):
+            super().apply_results(results, population, archive, comparator=comparator)
             if method == "apply_results":
                 write(archive)
 
@@ -702,16 +694,14 @@ def test_a_strategy_writing_the_archive_cannot_make_an_outside_row_the_answer(
 @pytest.mark.parametrize("name", ["add", "extend"])
 def test_rows_an_initializer_writes_into_the_archive_get_the_column(name) -> None:
     class Writing(Rows):
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             x, f = np.array([[2.0, 0.0], [0.5, 0.0]]), np.zeros((2, 1))
             if name == "extend":
                 archive.extend({"x": x, "f": f})
             else:
                 for row in range(2):
                     archive.add(x=x[row], f=f[row], id=900 + row)
-            return super().initial_candidates(
-                population, archive, progress=progress, limit=limit
-            )
+            return super().initial_candidates(population, archive, limit=limit)
 
     optimizer = Optimizer(
         _problem(),
@@ -784,11 +774,9 @@ def test_the_outside_rows_of_a_failed_attempt_are_counted_once() -> None:
     attempts: list[int] = []
 
     class Failing(Islands):
-        def initialize(
-            self, population, archive, pareto_archive, *, progress, limit
-        ) -> Any:
+        def initialize(self, population, archive, pareto_archive, *, limit) -> Any:
             proposal = super().initialize(
-                population, archive, pareto_archive, progress=progress, limit=limit
+                population, archive, pareto_archive, limit=limit
             )
             attempts.append(1)
             if len(attempts) == 1:
@@ -1188,14 +1176,12 @@ def test_the_default_of_g_is_only_changed_while_the_initializer_runs(fails) -> N
     held: list[Any] = []
 
     class Watching(Rows):
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             held[:] = [population, archive]
             defaults.append(population.schema["g"].default)
             if fails and len(defaults) == 1:
                 raise RuntimeError("no rows yet")
-            return super().initial_candidates(
-                population, archive, progress=progress, limit=limit
-            )
+            return super().initial_candidates(population, archive, limit=limit)
 
     optimizer = Optimizer(
         _constrained(),

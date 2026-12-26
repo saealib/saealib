@@ -56,7 +56,7 @@ class ProbeAcquisition(AcquisitionFunction):
         self.seen: list[dict[str, np.ndarray]] = []
 
     def evaluate(
-        self, candidates_x, prediction, archive, rng=None, *, progress, **options
+        self, candidates_x, prediction, archive, rng=None, **options
     ) -> AcquisitionResult:
         point = candidates_x[0]
         rows, distances = archive.get_knn(point, 3)

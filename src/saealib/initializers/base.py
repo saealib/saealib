@@ -14,7 +14,6 @@ from saealib.component.roles import (
 )
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Progress
     from saealib.population import Population
 
 __all__ = ["Initializer"]
@@ -32,7 +31,6 @@ class Initializer(Component):
         population: Population,
         archive: Any,
         *,
-        progress: Progress,
         limit: int | None,
     ) -> Population:
         """Return the candidate rows the run starts from.
@@ -48,8 +46,6 @@ class Initializer(Component):
             Working population of the step.
         archive : Archive
             Working archive of the step.
-        progress : Progress
-            Step counters of the run.
         limit : int or None
             Rows the step may add to the evaluation budget, or ``None`` when
             the run has no hard budget.  It is divided by the replicates of a
@@ -68,7 +64,6 @@ register_role(
                 parameters=(
                     ParameterSpec("population"),
                     ParameterSpec("archive"),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                     ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
                 ),
                 returns="the candidate rows of step 0",

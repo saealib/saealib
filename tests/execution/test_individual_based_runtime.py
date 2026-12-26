@@ -87,7 +87,6 @@ from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
-    Progress,
     ProposalResults,
     StepStatus,
 )
@@ -904,7 +903,6 @@ def test_feedback_outside_proposal_and_non_final_delivery() -> None:
         results,
         None,
         None,
-        progress=Progress(step=1, fe=8, decision_count=0, gen=0),
         comparator=object(),
     )
     assert algorithm.tells == [] and manager.ends == []
@@ -1192,12 +1190,9 @@ def test_maximization_lcb_direction_reads_bound_problem_without_copy() -> None:
     prediction = SurrogatePrediction.objective(
         value=np.array([[1.0], [3.0]]), std=np.ones((2, 1))
     )
-    progress = Progress(step=1, fe=8, decision_count=0, gen=0)
     x = np.zeros((2, 2))
     rng = np.random.default_rng(0)
-    undirected = LowerConfidenceBound().evaluate(
-        x, prediction, None, rng=rng, progress=progress
-    )
+    undirected = LowerConfidenceBound().evaluate(x, prediction, None, rng=rng)
     strategy = individual_strategy(
         problem,
         manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
@@ -1207,7 +1202,7 @@ def test_maximization_lcb_direction_reads_bound_problem_without_copy() -> None:
         problem, strategy, termination=max_gen(1), seed=79
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        directed = lcb.evaluate(x, prediction, None, rng=rng, progress=progress)
+        directed = lcb.evaluate(x, prediction, None, rng=rng)
         assert lcb.direction.tolist() == [1.0]
     assert not np.allclose(undirected.scores, directed.scores)
     assert np.argmax(undirected.scores) == 0 and np.argmax(directed.scores) == 1
@@ -1267,9 +1262,8 @@ def test_acquisition_prepare_receives_progress_with_beta_schedule() -> None:
 def test_propose_and_apply_results_require_a_comparator_and_full_swarm() -> None:
     problem = optional_constraint_sphere_problem()
     strategy = individual_strategy(problem)
-    progress = Progress(step=1, fe=8, decision_count=0, gen=0)
     with pytest.raises(ConfigurationError, match="comparator"):
-        strategy.propose(None, None, progress=progress, limit=None, comparator=None)
+        strategy.propose(None, None, limit=None, comparator=None)
     results = ProposalResults(
         candidates=Population([PopulationAttribute("id", np.int64, (), -1)], 0),
         predictions=None,
@@ -1279,7 +1273,7 @@ def test_propose_and_apply_results_require_a_comparator_and_full_swarm() -> None
         final=True,
     )
     with pytest.raises(ConfigurationError, match="comparator"):
-        strategy.apply_results(results, None, None, progress=progress, comparator=None)
+        strategy.apply_results(results, None, None, comparator=None)
     with strategy_runtime_context(
         problem,
         individual_strategy(problem, algorithm=partial_population_pso(problem)),

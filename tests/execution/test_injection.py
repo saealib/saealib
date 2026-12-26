@@ -74,14 +74,12 @@ class FailOnce(CapturingStrategy):
         self.failures: list[bool] = []
 
     def apply_results(
-        self, results: Any, population: Any, archive: Any, *, progress, comparator=None
+        self, results: Any, population: Any, archive: Any, *, comparator=None
     ):
         if self.failures:
             self.failures.pop()
             raise RuntimeError("the node failed after charging")
-        super().apply_results(
-            results, population, archive, progress=progress, comparator=comparator
-        )
+        super().apply_results(results, population, archive, comparator=comparator)
 
 
 class Scripted:
@@ -403,7 +401,7 @@ def _initializer_row(problem: Problem) -> _Runtime:
     """
 
     class InitialRows(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             rows = Population(
                 [
                     PopulationAttribute("id", np.int64, default=-1),
@@ -419,9 +417,7 @@ def _initializer_row(problem: Problem) -> _Runtime:
             return rows
 
     class Strategy(OptimizationStrategy):
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             return None
 
     return _runtime_configured(
@@ -782,12 +778,10 @@ def test_a_refill_retry_reapplies_the_rows_the_failed_trial_took() -> None:
 class EmptyAtTwo(RefillingStrategy):
     """A refilling node that proposes nothing at step 2."""
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step == 2:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step == 2:
             return Proposal(candidates=population.empty_like())
-        return super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
-        )
+        return super().propose(population, archive, limit=limit, comparator=comparator)
 
 
 def test_a_request_queued_after_a_refill_publication_lands_in_the_next_trial() -> None:
@@ -869,9 +863,9 @@ def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
     node_calls: list[str] = []
     propose = CapturingStrategy.propose
 
-    def traced(self: Any, population: Any, archive: Any, *, progress: Any, limit: Any):
+    def traced(self: Any, population: Any, archive: Any, *, limit: Any):
         node_calls.append("propose")
-        return propose(self, population, archive, progress=progress, limit=limit)
+        return propose(self, population, archive, limit=limit)
 
     runtime = _runtime_configured(
         ProposingScriptedOptimizer(strategy=node), problem, SerialEvaluator(), seed=11
@@ -918,13 +912,12 @@ def test_a_genome_changed_while_the_values_convert_is_not_stored() -> None:
 
 def test_a_fatal_ledger_left_by_the_intake_rolls_the_trial_back() -> None:
     class Empty(CapturingStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step:
                 return Proposal(candidates=population.empty_like())
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )

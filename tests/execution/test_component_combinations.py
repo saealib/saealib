@@ -569,7 +569,7 @@ def _empty_initializer() -> Any:
 
     class Empty(Initializer):
         def initial_candidates(
-            self, population: Any, archive: Any, *, progress: Any, limit: Any
+            self, population: Any, archive: Any, *, limit: Any
         ) -> Any:
             return population.empty_like(capacity=0)
 
@@ -586,11 +586,10 @@ class _InvokeStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: Any,
         comparator: Any = None,
     ) -> Any:
-        if progress.step == 1:
+        if self.progress.step == 1:
             if self.mode == "solve":
                 self.observations.append(self.solve(self.inner, key="case"))
             else:
@@ -609,7 +608,6 @@ class _InvokeStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator: Any = None,
     ) -> None:
         return None

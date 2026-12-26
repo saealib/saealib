@@ -150,8 +150,8 @@ class ScriptedNode(RefillingStrategy):
         self.completed_ids: list[tuple[int, ...]] = []
         self.payloads: dict[int, tuple[Any, int]] = {}
 
-    def _proposal(self, population, progress, limit):
-        proposal = super()._proposal(population, progress, limit)
+    def _proposal(self, population, limit):
+        proposal = super()._proposal(population, limit)
         for position, identifier in enumerate(
             proposal.candidates.get_array("id")[: len(proposal.candidates)]
         ):
@@ -167,7 +167,7 @@ class ScriptedNode(RefillingStrategy):
         self.proposals.append(
             {
                 "call": self.calls[0],
-                "step": progress.step,
+                "step": self.progress.step,
                 "candidates": len(proposal.candidates),
                 "requests": bool(proposal.plan.requests),
                 "request_ids": [
@@ -182,7 +182,7 @@ class ScriptedNode(RefillingStrategy):
                     )
                 ],
                 "shape": self.plan_script.shapes[
-                    min(progress.step, len(self.plan_script.shapes) - 1)
+                    min(self.progress.step, len(self.plan_script.shapes) - 1)
                 ],
                 "max_pending": self.plan_script.max_pending,
                 "replicates": max(
@@ -205,7 +205,7 @@ class ScriptedNode(RefillingStrategy):
             return EvaluationPlan()
         return _plan(shape, ids, progress.step)
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         evaluated = np.asarray(results.evaluated, dtype=bool)
         arrived = np.asarray(results.arrived, dtype=bool)
         ids = np.asarray(results.candidates.get_array("id")[: len(results.candidates)])
@@ -224,7 +224,7 @@ class ScriptedNode(RefillingStrategy):
             }
         )
         return super().apply_results(
-            results, population, archive, progress=progress, comparator=comparator
+            results, population, archive, comparator=comparator
         )
 
 

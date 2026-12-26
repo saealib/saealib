@@ -127,12 +127,10 @@ class DirectStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
         comparator: Any = None,
     ) -> Proposal:
         """Return the proposal of one step."""
-        del progress
         if comparator is None:
             raise ConfigurationError(
                 f"a driven {type(self).__name__} ranks its survivors with the "
@@ -183,11 +181,10 @@ class DirectStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator: Any = None,
     ) -> None:
         """Feed the evaluated proposal back and select the survivors."""
-        del archive, progress
+        del archive
         if comparator is None:
             raise ConfigurationError(
                 f"a driven {type(self).__name__} selects its survivors with the "

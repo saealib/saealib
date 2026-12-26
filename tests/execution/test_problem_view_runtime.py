@@ -100,9 +100,9 @@ class _SavingStrategy(ScriptedStrategy):
         super().__init__(n=1)
         self.held: ProblemView | None = None
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.held = self.problem
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 def test_a_component_holding_its_view_survives_copies_and_a_branch_template() -> None:
@@ -143,12 +143,12 @@ class _RetryStrategy(ScriptedStrategy):
         self.held: ProblemView | None = None
         self.state = state
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.held = self.problem
-        if progress.step == 1 and not self.state["failed"]:
+        if self.progress.step == 1 and not self.state["failed"]:
             self.state["failed"] = True
             raise RuntimeError("retry")
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 def test_a_component_holding_its_view_survives_a_retry() -> None:
@@ -179,9 +179,9 @@ def test_a_component_holding_its_view_survives_a_retry() -> None:
 
 def test_a_bound_component_gets_the_objective_refusal_message() -> None:
     class DirectEvaluating(ScriptedStrategy):
-        def _propose(self, population, progress, limit):
+        def _propose(self, population, limit):
             self.problem.evaluate(np.zeros(2))
-            return super()._propose(population, progress, limit)
+            return super()._propose(population, limit)
 
     problem = Problem(
         func=lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),

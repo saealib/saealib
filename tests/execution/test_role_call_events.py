@@ -149,7 +149,7 @@ def test_role_call_events_reach_a_solve_copy_after_the_outer_step_commits() -> N
 
 def test_role_call_events_of_a_failed_solve_copy_are_not_delivered() -> None:
     class Failing(ScriptedStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             raise RuntimeError("the copy failed")
 
     inner = Optimizer(
@@ -193,15 +193,13 @@ def test_role_call_events_are_built_only_with_a_handler(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class RoleOnly(Component):
-        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        def initialize(self, population, archive, pareto_archive, *, limit):
             return Proposal(candidates=population.empty_like())
 
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             return Proposal(candidates=population.empty_like())
 
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ) -> None:
+        def apply_results(self, results, population, archive, pareto_archive) -> None:
             pass
 
         def should_stop(self, observation: Any) -> bool:
@@ -243,14 +241,13 @@ class _FailOnce(ScriptedStrategy):
         super().__init__(n=n)
         self.fail_state = {"fail": True} if state is None else state
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if self.fail_state["fail"] and progress.step >= 1:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.fail_state["fail"] and self.progress.step >= 1:
             self.fail_state["fail"] = False
             raise RuntimeError("the root failed")
         return super().propose(
             population,
             archive,
-            progress=progress,
             limit=limit,
             comparator=comparator,
         )
@@ -413,8 +410,8 @@ def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
         def __init__(self, nested: Optimizer) -> None:
             self.child = nested
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            del archive, progress, limit, comparator
+        def propose(self, population, archive, *, limit, comparator=None):
+            del archive, limit, comparator
             self.child.step_once()
             seen_child.append(
                 (str(self.child.observation.position), self.child.observation.key)
@@ -422,7 +419,7 @@ def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
             return Proposal(candidates=population.empty_like())
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 

@@ -223,7 +223,6 @@ def test_an_acquisition_names_the_channel_it_reads() -> None:
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
             return AcquisitionResult(scores=prediction.channels["win_rate"].value[:, 0])
 
@@ -289,7 +288,6 @@ def test_a_composite_with_its_own_evaluate_is_checked_as_a_whole() -> None:
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
             return AcquisitionResult(scores=prediction.value[:, 0])
 
@@ -333,11 +331,8 @@ def test_a_composite_subclass_with_its_own_evaluate_uses_its_parts(
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
-            return super().evaluate(
-                candidates_x, prediction, archive, rng, progress=progress
-            )
+            return super().evaluate(candidates_x, prediction, archive, rng)
 
     class OnlyG(CompositeAcquisition):
         reads = ("constraint",)
@@ -351,11 +346,8 @@ def test_a_composite_subclass_with_its_own_evaluate_uses_its_parts(
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
-            return super().evaluate(
-                candidates_x, prediction, archive, rng, progress=progress
-            )
+            return super().evaluate(candidates_x, prediction, archive, rng)
 
     from saealib import (
         GA,

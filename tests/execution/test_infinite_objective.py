@@ -209,14 +209,11 @@ class _RunAuxiliary(DirectStrategy):
         self.template = template
         self.auxiliary = auxiliary
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         self.solve(self.template, key=0, problem=self.auxiliary)
         return super().propose(
             population,
             archive,
-            progress=progress,
             limit=limit,
             comparator=comparator,
         )
@@ -350,8 +347,8 @@ def test_infeasible_infinity_warns_with_the_constraint_phrase(checked_runtime) -
 
 def test_archive_rows_written_by_an_initializer_warn_best_side(checked_runtime) -> None:
     class ArchiveWriter(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del limit
             archive._extend_internal(
                 {
                     "x": np.array([[0.1], [0.2], [0.3]]),
@@ -397,8 +394,8 @@ def test_archive_rows_written_by_an_initializer_warn_best_side(checked_runtime) 
 
 def test_stored_initial_candidates_warn_best_side(checked_runtime) -> None:
     class StoredCandidates(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             candidates = population.empty_like(capacity=3)
             candidates.extend(
                 {
@@ -467,9 +464,7 @@ def test_take_rows_warn_best_side(checked_runtime) -> None:
             super().__init__(2, algorithm=algorithm)
             self.template = template
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
             result = self.solve(self.template, key=0)
             runtime = holder["runtime"]
             assert runtime is not None
@@ -478,7 +473,7 @@ def test_take_rows_warn_best_side(checked_runtime) -> None:
             return Proposal(candidates=population.empty_like(capacity=0), generations=1)
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 

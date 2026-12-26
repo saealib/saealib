@@ -143,7 +143,7 @@ class DrawingInitializer(Initializer):
     def __init__(self, n: int = 3) -> None:
         self.n = n
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         candidates = population.empty_like(capacity=self.n)
         for _ in range(self.n):
             candidates.append({})
@@ -327,8 +327,8 @@ class FixedRows(Initializer):
     def __init__(self, rows: list[list[float]]) -> None:
         self.rows = rows
 
-    def initial_candidates(self, population, archive, *, progress, limit):
-        del archive, progress, limit
+    def initial_candidates(self, population, archive, *, limit):
+        del archive, limit
         candidates = population.empty_like(capacity=len(self.rows))
         candidates.extend({"x": np.asarray(self.rows, dtype=float)})
         return candidates
@@ -340,8 +340,8 @@ class FixedInitializer(Initializer):
     def __init__(self, rows: Any) -> None:
         self.rows = np.asarray(rows, dtype=float)
 
-    def initial_candidates(self, population, archive, *, progress, limit):
-        del archive, progress, limit
+    def initial_candidates(self, population, archive, *, limit):
+        del archive, limit
         candidates = population.empty_like(capacity=len(self.rows))
         for _ in range(len(self.rows)):
             candidates.append({})

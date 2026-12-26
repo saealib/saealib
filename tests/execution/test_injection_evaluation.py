@@ -1154,10 +1154,10 @@ def test_rows_evaluated_as_the_run_terminates_are_taken() -> None:
 
 def test_a_retry_that_ends_the_run_takes_the_rows_requested_after_the_failure() -> None:
     class FailsThenProposesNothing(ScriptedStrategy):
-        def _propose(self, population, progress, limit):
-            if progress.step == 0:
-                return super()._propose(population, progress, limit)
-            self.attempts.append(progress.step)
+        def _propose(self, population, limit):
+            if self.progress.step == 0:
+                return super()._propose(population, limit)
+            self.attempts.append(self.progress.step)
             if self.attempts.count(1) == 1:
                 raise RuntimeError("first attempt")
             return Proposal(candidates=population.empty_like())

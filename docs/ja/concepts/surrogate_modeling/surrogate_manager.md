@@ -14,10 +14,10 @@ page_type: concept
 
 `SurrogateManager`は、学習データ、フィット、予測、精度報告を協調させます。
 
-**`fit(archive, *, population=None, comparator=None, feature_encoder=None, progress=None) -> None`**：現在のアーカイブと作業用Populationに対してサロゲートをフィットします。
+**`fit(archive, *, population=None, comparator=None, feature_encoder=None) -> None`**：現在のアーカイブと作業用Populationに対してサロゲートをフィットします。
 戦略が一連の予測呼び出しの前に呼びます。
 
-**`predict(candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None, progress=None) -> SurrogatePrediction`**：候補を予測します。
+**`predict(candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None) -> SurrogatePrediction`**：候補を予測します。
 `refit=True`（既定値）では予測前にサロゲートを再学習し、`refit=False`ではアーカイブが変わっていないときに直近の学習済みモデルを再利用します。
 
 **`last_accuracy: SurrogateAccuracy | None`**：直近のfitまたはpredictが計算した精度指標です。詳細は[サロゲート精度評価と動的切り替え](surrogate_switching.md)で扱います。
@@ -116,7 +116,6 @@ class RankAcquisition(AcquisitionFunction):
         rng=None,
         *,
         prepared=None,
-        progress,
     ):
         return AcquisitionResult(scores=prediction.channels["rank"].value[:, 0].copy())
 ```
@@ -164,7 +163,6 @@ class ConstantAcquisition(AcquisitionFunction):
         rng=None,
         *,
         prepared=None,
-        progress,
     ):
         return AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```

@@ -43,8 +43,8 @@ related_layers: [layer3]
 ## CORSDistance
 
 `CORSDistance` applies the CORS distance constraint to predicted-mean scores.
-`prepare(archive, rng=None, *, progress)` selects the beta value from
-`progress.decision_count` and returns a `CORSReference` carrying it alongside
+`prepare(archive, rng=None)` selects the beta value from
+`self.progress.decision_count` and returns a `CORSReference` carrying it alongside
 the evaluated points, so the first decision uses the first search-pattern entry
 and later decisions repeat the pattern cyclically. `evaluate()` uses
 `prediction.x` when present and otherwise the candidate coordinates passed to

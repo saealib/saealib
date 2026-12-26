@@ -31,7 +31,7 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 | 違反量を`cv`へ集約する | `ViolationAggregator` | `aggregate(violations, x, g)` |
 | 境界切り詰めと丸めの前の候補修復 | `Repair` | `repair(x, *, constraints, lb, ub)` |
 | ステップの提案と結果適用 | `OptimizationStrategy` | `Proposal`を返す`propose()`と作業用Populationを更新する`apply_results()` |
-| ステップ0の初期候補 | `Initializer` | `initial_candidates(population, archive, *, progress, limit) -> Population` |
+| ステップ0の初期候補 | `Initializer` | `initial_candidates(population, archive, *, limit) -> Population` |
 | 実行時の判断規則 | `Controller` | `SetParameter`/`ReplaceComponent`コマンドを返す`decide(observation)` |
 
 各ロールで必要なメソッドは、[Algorithmの概念](../concepts/search_algorithms/algorithm.md)、[Surrogateの概念](../concepts/surrogate_modeling/surrogate.md)、[Acquisitionの概念](../concepts/surrogate_modeling/acquisition_functions.md)、[Strategyの概念](../concepts/execution_and_evaluation/strategies.md)、[Evaluationリファレンス](../api/evaluation.md)で確認します。似た名前でも契約が同じとは限らないため、境界を確認せずに別コンポーネントのメソッドを再利用してはいけません。

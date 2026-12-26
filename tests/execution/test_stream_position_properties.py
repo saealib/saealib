@@ -67,25 +67,25 @@ class _StreamStrategy(OptimizationStrategy):
         self.fail_state = {"done": False}
         self.trace = []
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         left, right = self.left.draw(), self.right.draw()
         if self.extra is not None:
             self.extra.draw()
-        self.trace.append((progress.step, left, right))
+        self.trace.append((self.progress.step, left, right))
         if (
             self.fail_phase == "propose"
-            and progress.step == self.fail_step
+            and self.progress.step == self.fail_step
             and not self.fail_state["done"]
         ):
             self.fail_state["done"] = True
             raise RuntimeError("propose failed once")
         return Proposal(candidates=population.extract([0]), generations=1)
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         del results, population, archive, comparator
         if (
             self.fail_phase == "apply_results"
-            and progress.step == self.fail_step
+            and self.progress.step == self.fail_step
             and not self.fail_state["done"]
         ):
             self.fail_state["done"] = True

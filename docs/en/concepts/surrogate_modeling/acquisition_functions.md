@@ -6,12 +6,12 @@ page_type: concept
 # AcquisitionFunction
 
 A surrogate-assisted strategy passes a [Surrogate](surrogate.md)'s predictions and scores candidates with `AcquisitionFunction`.
-`AcquisitionFunction` receives candidates, predictions, the archive, the decision's counters, and prepared data, but it does not know the Surrogate's internal implementation or the algorithm that produced the predictions.
+`AcquisitionFunction` receives candidates, predictions, the archive, and prepared data, reads the decision's counters through `self.progress`, and does not know the Surrogate's internal implementation or the algorithm that produced the predictions.
 
 ## AcquisitionFunction's role
 
-`AcquisitionFunction` requires `prepare(archive, rng=None, *, progress)` and `evaluate(candidates_x, prediction, archive, rng=None, *, prepared=..., progress) -> AcquisitionResult`.
-`progress` is a `Progress` with the decision's counters (step, evaluation count, decision count, generation).
+`AcquisitionFunction` requires `prepare(archive, rng=None)` and `evaluate(candidates_x, prediction, archive, rng=None, *, prepared=...) -> AcquisitionResult`.
+The decision's counters (step, evaluation count, decision count, generation) are read through `self.progress`.
 An `rng` passed to the call is always used. Without one, `prepare` and `evaluate` use the generator the run bound to the component; `PointwiseAcquisition` raises `ConfigurationError` when no run bound it.
 `ParEGOAcquisition` and `EHVIAcquisition` also accept a constructor `rng`. Only a direct call of the method that draws, without an `rng` argument, uses it: `compute_reference` for `ParEGOAcquisition` and `score` for `EHVIAcquisition`. This also holds inside a run, so pass `rng` when you call these methods from your own component.
 For pointwise criteria, the `PointwiseAcquisition` convenience base class splits this into two methods.
@@ -23,7 +23,7 @@ Built-in acquisitions that derive a reference from archive objectives use only r
 **`score(prediction, reference, rng=None) -> np.ndarray`**: On `PointwiseAcquisition`, computes a score from `SurrogatePrediction` and the reference value.
 As with saealib's overall convention, a higher score is better.
 
-`compute_reference()` receives no `progress`, so a subclass that needs the decision's counters (such as `LowerConfidenceBound`'s optional `beta_schedule`, which reads `progress.decision_count`) overrides `prepare(archive, rng=None, *, progress)` directly instead; whatever it returns still flows into `score()` as `reference`.
+`compute_reference()` receives no counters as an argument; a component reads them through `self.progress`. `LowerConfidenceBound` overrides `prepare(archive, rng=None)` to resolve its optional `beta_schedule` from `self.progress.decision_count`; whatever it returns still flows into `score()` as `reference`.
 
 A class that defines `evaluate()` or `score()` declares two class attributes. Without them it raises `ConfigurationError` when it is defined, and the message contains the lines to choose from. A subclass that leaves both methods alone inherits the values.
 
@@ -49,7 +49,7 @@ prediction = SurrogatePrediction({
     "value": PredictionChannel(np.array([[2.0], [1.0]])),
 })
 scores = ValueMean().evaluate(
-    np.zeros((2, 1)), prediction, None, progress=None, rng=np.random.default_rng(0)
+    np.zeros((2, 1)), prediction, None, rng=np.random.default_rng(0)
 ).scores
 print(scores)  # [-2. -1.]
 ```

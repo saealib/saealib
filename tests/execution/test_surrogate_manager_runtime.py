@@ -279,13 +279,15 @@ class ChildManager(SurrogateManager):
         if self.events is not None:
             self.events.append(event)
 
-    def _fit(self, archive, population, comparator, feature_encoder, progress):
-        self._log("fit", archive, population, comparator, feature_encoder, progress)
+    def _fit(self, archive, population, comparator, feature_encoder):
+        self._log(
+            "fit", archive, population, comparator, feature_encoder, self.progress
+        )
         self.last_accuracy = SurrogateAccuracy(
             metrics={"value": self.value}, n_samples=7
         )
 
-    def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
+    def _predict(self, xs, archive, refit, population, comparator, encoder):
         self._log(
             "predict",
             np.array(xs),
@@ -294,7 +296,7 @@ class ChildManager(SurrogateManager):
             population,
             comparator,
             encoder,
-            progress,
+            self.progress,
         )
         channel = PredictionChannel(
             value=np.full((len(xs), 1), self.value),
@@ -316,11 +318,11 @@ def test_global_manager_fit_predict_and_accuracy_on_driver() -> None:
 
     def action(probe, progress, comparator):
         del probe, comparator
-        manager.fit(archive, progress=progress)
+        manager.fit(archive)
         first = manager.last_accuracy
-        manager.predict(candidates, archive, refit=False, progress=progress)
+        manager.predict(candidates, archive, refit=False)
         unchanged = manager.last_accuracy
-        manager.predict(candidates, archive, refit=True, progress=progress)
+        manager.predict(candidates, archive, refit=True)
         expected = evaluator.evaluate(manager.surrogate, archive.x, archive.f)
         return progress, first, unchanged, manager.last_accuracy, expected
 
@@ -334,13 +336,13 @@ def test_global_manager_fit_predict_and_accuracy_on_driver() -> None:
     posts = [e for e in events if e[0] == "post_fit"]
     _arr(posts[0][1], archive.x)
     _arr(posts[0][2], archive.f)
-    assert all(post[3] is progress for post in posts)
+    assert all(post[3] == progress for post in posts)
     events.clear()
     failing = GlobalSurrogateManager(RecordingRBF(events, fail_fit=True))
     with pytest.raises(RuntimeError, match="fit failed"):
         _step(
             lambda probe, progress, comparator: failing.predict(
-                candidates, archive, refit=True, progress=progress
+                candidates, archive, refit=True
             ),
             manager=failing,
         )
@@ -359,12 +361,12 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
 
     def action(probe, progress, comparator):
         del probe, comparator
-        manager.fit(archive, progress=progress)
+        manager.fit(archive)
         fit_acc = manager.last_accuracy
-        manager.predict(candidates, archive, refit=True, progress=progress)
+        manager.predict(candidates, archive, refit=True)
         hold_acc = manager.last_accuracy
         held = manager.last_accuracy
-        manager.predict(candidates, archive, refit=False, progress=progress)
+        manager.predict(candidates, archive, refit=False)
         return progress, fit_acc, hold_acc, manager.last_accuracy is held
 
     progress, fit_acc, hold_acc, same = _step(action, manager=manager).outcomes[0]
@@ -383,11 +385,11 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
     assert [e[0] for e in hold_events] == ["fit", "post_fit", "predict", "predict"] * n
     assert [e[0] for e in no_events] == ["fit", "post_fit", "predict"] * n
     assert all(e[1].shape[0] == 2 for e in hold_events[::4])
-    assert all(e[3] is progress for e in hold_events[1::4])
+    assert all(e[3] == progress for e in hold_events[1::4])
     _arr(hold_events[0][1], hold_events[1][1])
     _arr(hold_events[0][2], hold_events[1][2])
     assert all(e[1].shape[0] == 3 for e in no_events[::3])
-    assert all(e[3] is progress for e in no_events[1::3])
+    assert all(e[3] == progress for e in no_events[1::3])
     wide = archive_from_rows(_X10, f=_F10)
     constrained = LocalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
@@ -397,7 +399,7 @@ def test_local_manager_holdout_loo_refit_false_and_post_fit_order() -> None:
 
     def neighbors(probe, progress, comparator):
         del probe, comparator
-        constrained.fit(wide, progress=progress)
+        constrained.fit(wide)
         return constrained.last_accuracy
 
     driven = _step(neighbors, manager=constrained).outcomes[0]
@@ -436,16 +438,13 @@ def test_composite_builtin_children_forward_arguments_and_positions() -> None:
 
     def action(probe, progress, outer):
         del probe, outer
-        manager.fit(
-            archive, comparator=comparator, feature_encoder=encoder, progress=progress
-        )
+        manager.fit(archive, comparator=comparator, feature_encoder=encoder)
         return manager.predict(
             candidates,
             archive,
             refit=False,
             comparator=comparator,
             feature_encoder=encoder,
-            progress=progress,
         ), progress
 
     with probe_context(action, manager=manager) as (runtime, probe):
@@ -459,10 +458,10 @@ def test_composite_builtin_children_forward_arguments_and_positions() -> None:
         )
         _arr(events_a[0][1], encoded[order])
         _arr(events_a[0][2], np.array([1.0, 0.0, 0.0, 0.0]))
-        assert events_a[1][3] is progress
+        assert events_a[1][3] == progress
         _arr(events_b[0][1], encoded)
         _arr(events_b[0][2], archive.f)
-        assert events_b[1][3] is progress
+        assert events_b[1][3] == progress
         assert manager.last_accuracy is manager.managers["alpha"].last_accuracy
         assert (
             manager.last_accuracy is not None
@@ -512,7 +511,6 @@ def test_composite_small_child_receives_all_arguments_and_generation_end() -> No
             population=population,
             comparator=comparator,
             feature_encoder=encoder,
-            progress=progress,
         )
         prediction = manager.predict(
             candidates,
@@ -521,7 +519,6 @@ def test_composite_small_child_receives_all_arguments_and_generation_end() -> No
             population=population,
             comparator=comparator,
             feature_encoder=encoder,
-            progress=progress,
         )
         manager.on_generation_end(7, archive)
         return prediction, progress
@@ -616,9 +613,7 @@ def _run_pairwise_stream_case(seed: int) -> dict:
                 copy.deepcopy(probe.rng.bit_generator.state),
             )
         )
-        manager.predict(
-            candidates, archive, refit=True, comparator=comparator, progress=progress
-        )
+        manager.predict(candidates, archive, refit=True, comparator=comparator)
         if len(attempts) == 1:
             raise RuntimeError("retry pairwise")
 
@@ -706,7 +701,7 @@ def test_post_fit_and_last_accuracy_roll_back_with_failed_trials() -> None:
     def action(probe, progress, comparator):
         del probe, comparator
         calls.append(1)
-        manager.fit(archive, progress=progress)
+        manager.fit(archive)
         if len(calls) in (1, 3):
             raise RuntimeError("trial failed")
 
@@ -757,7 +752,7 @@ def test_rbf_alpha_and_fitted_model_restore_on_driver() -> None:
         del probe, comparator
         model_states.append(surrogate._models)
         calls.append(1)
-        manager.predict(candidates, archive, refit=True, progress=progress)
+        manager.predict(candidates, archive, refit=True)
         if len(calls) == 3:
             raise RuntimeError("model trial failed")
 
@@ -1173,11 +1168,9 @@ def test_encoded_local_manager_uses_encoded_features_on_driver() -> None:
 
     def action(probe, progress, comparator):
         del probe, comparator
-        manager.fit(archive, feature_encoder=encoder, progress=progress)
+        manager.fit(archive, feature_encoder=encoder)
         fit_accuracy = manager.last_accuracy
-        manager.predict(
-            candidates, archive, refit=True, feature_encoder=encoder, progress=progress
-        )
+        manager.predict(candidates, archive, refit=True, feature_encoder=encoder)
         return fit_accuracy, manager.last_accuracy
 
     fit_accuracy, hold_accuracy = _step(
@@ -1233,7 +1226,6 @@ def test_encoded_pairwise_manager_uses_encoded_references_on_driver() -> None:
             refit=True,
             comparator=comparator,
             feature_encoder=encoder,
-            progress=progress,
         )
 
     _step(

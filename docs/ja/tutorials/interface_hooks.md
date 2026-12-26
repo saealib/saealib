@@ -44,7 +44,7 @@ mutation = MutationUniform(prob_var=0.3).with_post(snap_to_grid)
 Surrogateのfit後処理は、`fn(train_x, train_y, progress) -> None`を`with_post_fit()`に渡します。このHookを使う具体的な契約は[Surrogateの概念](../concepts/surrogate_modeling/surrogate.md)を参照してください。
 
 選択は、借用する末尾のキーワード専用・必須引数`comparator`と、runが束縛した生成器を既定値とする`rng`を受け取ります。
-獲得関数は、runが束縛した生成器を既定値とする`rng`と、その判断のカウンターを運ぶキーワード専用・必須引数`progress`を受け取ります。
+獲得関数は、runが束縛した生成器を既定値とする`rng`を受け取り、その判断のカウンターを`self.progress`から読みます。
 フィードバックビルダーは、runの集団と比較器をキーワード専用・必須引数として借用します。
 文脈依存のコンポーネント引数（`EvaluationPlanner.plan`、`TrainingSet.build`、`SurrogateManager.fit`/`predict`）はそれぞれ名前付きキーワード引数を持つため、上書き前に基底クラスのシグネチャを確認します。
 規則の詳細と独自実装での宣言方法は[拡張ガイドライン](../concepts/extension_guidelines.md)を参照してください。

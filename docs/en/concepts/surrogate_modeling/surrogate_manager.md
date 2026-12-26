@@ -14,10 +14,10 @@ Passing a bare `Surrogate` as `surrogate=` wraps it in the default manager for t
 
 `SurrogateManager` coordinates training data, fitting, prediction, and accuracy reporting.
 
-**`fit(archive, *, population=None, comparator=None, feature_encoder=None, progress=None) -> None`**: Fits the surrogate for the current archive and working population.
+**`fit(archive, *, population=None, comparator=None, feature_encoder=None) -> None`**: Fits the surrogate for the current archive and working population.
 A strategy calls it before a series of prediction calls.
 
-**`predict(candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None, progress=None) -> SurrogatePrediction`**: Predicts candidates.
+**`predict(candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None) -> SurrogatePrediction`**: Predicts candidates.
 With `refit=True` (the default), the surrogate is retrained before prediction; `refit=False` reuses the latest fitted model when the archive has not changed.
 
 **`last_accuracy: SurrogateAccuracy | None`**: The accuracy computed by the most recent fit or prediction. Covered in detail in [Surrogate accuracy evaluation and dynamic switching](surrogate_switching.md).
@@ -119,7 +119,6 @@ class RankAcquisition(AcquisitionFunction):
         rng=None,
         *,
         prepared=None,
-        progress,
     ):
         return AcquisitionResult(scores=prediction.channels["rank"].value[:, 0].copy())
 ```
@@ -167,7 +166,6 @@ class ConstantAcquisition(AcquisitionFunction):
         rng=None,
         *,
         prepared=None,
-        progress,
     ):
         return AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```

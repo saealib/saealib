@@ -124,7 +124,7 @@ def test_public_initializer_supplies_the_initial_rows(checked_runtime):
         n_init_population = 4
         n_init_archive = 4
 
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             rows = population.empty_like(capacity=4)
             rows.extend({"x": np.arange(8).reshape(4, 2) / 8})
             return rows

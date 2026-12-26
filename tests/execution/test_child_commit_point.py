@@ -76,22 +76,16 @@ class _TransitionParent(Optimizer):
         )
         self.first = child
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         self.first.step_once()
-        return super().initialize(
-            population, archive, pareto_archive, progress=progress, limit=limit
-        )
+        return super().initialize(population, archive, pareto_archive, limit=limit)
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         self.first.step_once()
-        return super().propose(
-            population, archive, pareto_archive, progress=progress, limit=limit
-        )
+        return super().propose(population, archive, pareto_archive, limit=limit)
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
-        return super().apply_results(
-            results, population, archive, pareto_archive, progress=progress
-        )
+    def apply_results(self, results, population, archive, pareto_archive):
+        return super().apply_results(results, population, archive, pareto_archive)
 
 
 def _predicted(population: Any) -> np.ndarray:
@@ -309,7 +303,7 @@ def test_a_child_observation_keeps_the_attempt_count_after_a_failed_step() -> No
     state: dict[str, Any] = {}
 
     class Parent(_TransitionParent):
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             state["seen"].append(
                 (
                     self.first.observation.fe,
@@ -320,9 +314,7 @@ def test_a_child_observation_keeps_the_attempt_count_after_a_failed_step() -> No
             if state.pop("fail", False):
                 self.first.step_once()
                 raise RuntimeError("parent failed after child")
-            return super().propose(
-                population, archive, pareto_archive, progress=progress, limit=limit
-            )
+            return super().propose(population, archive, pareto_archive, limit=limit)
 
     root = Parent(child)
     root.strategy.extra = SlotComponent()
@@ -417,12 +409,10 @@ def test_one_optimization_prepares_its_own_facts_and_history_only() -> None:
     state: dict[str, Any] = {}
 
     class Parent(ParentOptimizer):
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             if state.get("skip"):
                 return Proposal(candidates=population.empty_like())
-            return super().propose(
-                population, archive, pareto_archive, progress=progress, limit=limit
-            )
+            return super().propose(population, archive, pareto_archive, limit=limit)
 
     first = Optimizer(
         strategy=ScriptedStrategy(n=2),
@@ -706,12 +696,10 @@ def test_a_child_transition_evaluates_in_the_step_of_the_run(
     class Parent(Optimizer):
         child: Optimizer
 
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             for _ in range(advances):
                 self.child.step_once()
-            return super().propose(
-                population, archive, pareto_archive, progress=progress, limit=limit
-            )
+            return super().propose(population, archive, pareto_archive, limit=limit)
 
     def run(fail: bool) -> tuple[Any, ...]:
         problem = repeated_sphere_problem(3)

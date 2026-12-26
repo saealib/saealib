@@ -36,7 +36,7 @@ class _Reader(AcquisitionFunction):
         self.seen: list[tuple[Any, ...]] = []
 
     def evaluate(
-        self, candidates_x, prediction, archive, rng=None, *, progress, **options
+        self, candidates_x, prediction, archive, rng=None, **options
     ) -> AcquisitionResult:
         if self.also is not None:
             self.also(archive)

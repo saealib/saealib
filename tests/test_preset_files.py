@@ -102,9 +102,9 @@ class _SharedCountingStrategy(ScriptedStrategy):
     def __init__(self, n: int = 1) -> None:
         super().__init__(n=n)
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.shared["v"] = self.shared["v"] + 1
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 @register("PresetSharedSubclassOptimizer")
@@ -526,10 +526,10 @@ class _RegistrySpecStrategy(OptimizationStrategy):
             "params": {"inner": inner},
         }
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         raise NotImplementedError
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
 
 
@@ -539,10 +539,10 @@ class _TemplateHolderStrategy(OptimizationStrategy):
         self.template = template
         self.ratio = ratio
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         raise NotImplementedError
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
 
 
@@ -552,10 +552,10 @@ class _ProblemHolderStrategy(OptimizationStrategy):
         self.target_problem = target_problem
         self.ratio = ratio
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         raise NotImplementedError
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
 
 
@@ -564,10 +564,10 @@ class _PipelineHolderStrategy(OptimizationStrategy):
     def __init__(self, pipeline) -> None:
         self.pipeline = pipeline
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         raise NotImplementedError
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
 
 
@@ -577,10 +577,10 @@ class _VarargHolderStrategy(OptimizationStrategy):
         self.items = items
         self.note = note
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         raise NotImplementedError
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
 
 

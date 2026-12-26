@@ -464,8 +464,8 @@ def test_a_refilling_run_with_the_same_seed_publishes_the_same_values() -> None:
 
 def test_a_candidates_only_refill_publishes_its_proposal_in_its_own_trial() -> None:
     class Candidates(RefillingStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            proposal = self._proposal(population, progress, limit)
+        def propose(self, population, archive, *, limit, comparator=None):
+            proposal = self._proposal(population, limit)
             return Proposal(candidates=proposal.candidates)
 
     node = Candidates(n=2)
@@ -494,9 +494,9 @@ def test_a_refill_limit_is_decided_after_queued_rows_are_submitted() -> None:
             super().__init__(**options)
             self.limits: list[tuple[int, int, int | None]] = []
 
-        def _proposal(self, population, progress, limit):
-            self.limits.append((progress.step, progress.fe, limit))
-            return super()._proposal(population, progress, limit)
+        def _proposal(self, population, limit):
+            self.limits.append((self.progress.step, self.progress.fe, limit))
+            return super()._proposal(population, limit)
 
     node = Recording(n=3)
     runtime = polling_runtime(
@@ -507,8 +507,8 @@ def test_a_refill_limit_is_decided_after_queued_rows_are_submitted() -> None:
             pass
         assert runtime.optimization.finish_reason == "hard_max_fe"
         assert node.limits
-        assert any(
-            fe + int(limit) < 10 for _, fe, limit in node.limits if limit is not None
+        assert all(
+            fe + int(limit) == 10 for _, fe, limit in node.limits if limit is not None
         )
     finally:
         runtime.close()
@@ -1361,9 +1361,7 @@ def test_the_archive_receives_the_rows_in_role_call_order() -> None:
             return super().collect(handle, wait=wait)
 
     class Root(RefillingStrategy):
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             observations.append(
                 (
                     results.predictions,
@@ -1371,7 +1369,7 @@ def test_the_archive_receives_the_rows_in_role_call_order() -> None:
                 )
             )
             return super().apply_results(
-                results, population, archive, progress=progress, comparator=comparator
+                results, population, archive, comparator=comparator
             )
 
     node = Root(
@@ -1538,12 +1536,12 @@ class _OneShot(RefillingStrategy):
         self.calls = 0
         self.shots: dict[int, BaseException] = {}
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         self.calls += 1
         if self.calls in self.shots:
             raise self.shots.pop(self.calls)
         return super().apply_results(
-            results, population, archive, progress=progress, comparator=comparator
+            results, population, archive, comparator=comparator
         )
 
 
@@ -1598,10 +1596,8 @@ class _Gate(RefillingStrategy):
         super().__init__(n=1)
         self.refusals: list[int] = []
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
-        super().apply_results(
-            results, population, archive, progress=progress, comparator=comparator
-        )
+    def apply_results(self, results, population, archive, *, comparator=None):
+        super().apply_results(results, population, archive, comparator=comparator)
         if results.predictions == self.raise_plan:
             self.refusals.append(1)
             if len(self.refusals) == 1:
@@ -2340,12 +2336,11 @@ def test_a_failed_step_delivers_nothing_before_its_retry_evaluates_the_request()
 
 def test_an_empty_refill_proposal_finishes_in_the_same_call() -> None:
     class Empty(RefillingStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if not progress.step:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if not self.progress.step:
                 return super().propose(
                     population,
                     archive,
-                    progress=progress,
                     limit=limit,
                     comparator=comparator,
                 )
@@ -2689,12 +2684,11 @@ def test_a_stopped_refilling_run_reports_each_delivery_and_ends_once() -> None:
 
 def test_an_empty_refilling_proposal_counts_its_reported_generations() -> None:
     class EmptyAfterInitialization(RefillingStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if not progress.step:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if not self.progress.step:
                 return super().propose(
                     population,
                     archive,
-                    progress=progress,
                     limit=limit,
                     comparator=comparator,
                 )
@@ -2730,15 +2724,13 @@ def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
     drawn: list[int] = []
 
     class Varying(RefillingStrategy):
-        def _proposal(
-            self, population: Population, progress: Progress, limit: int | None
-        ) -> Proposal:
+        def _proposal(self, population: Population, limit: int | None) -> Proposal:
             size = drawn.pop(0) if drawn else 1
             if size == 0:
-                self.proposed.append(progress.step)
+                self.proposed.append(self.progress.step)
                 return Proposal(candidates=population.empty_like(capacity=0))
             self.n = size
-            return super()._proposal(population, progress, limit)
+            return super()._proposal(population, limit)
 
     monkeypatch.setattr(driver_module, "OptimizationState", building)
     node = Varying(n=1)

@@ -48,15 +48,11 @@ class _Holder(OptimizationStrategy):
     def __init__(self, child: Optimizer) -> None:
         self.child = child
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         self.child.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         pass
 
 
@@ -412,9 +408,9 @@ def test_explicit_component_seed_matches_across_branch_keys_and_derived_differs(
             super().__init__(n=1)
             self.draws: list[list[float]] = []
 
-        def _propose(self, population: Any, progress: Any, limit: Any) -> Any:
+        def _propose(self, population: Any, limit: Any) -> Any:
             self.draws.append([float(value) for value in self.rng.random(4)])
-            return super()._propose(population, progress, limit)
+            return super()._propose(population, limit)
 
     def run(seeded: bool) -> tuple[list[list[float]], list[list[float]]]:
         strategy = DrawingStrategy()
@@ -542,14 +538,11 @@ def test_solve_unbinds_copied_components_before_returning() -> None:
     captured: list[Any] = []
 
     class Capture(ScriptedStrategy):
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
             captured.append(self)
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
@@ -1124,10 +1117,8 @@ def test_nested_branch_and_branch_inside_branch() -> None:
         def __init__(self, inner: Optimizer) -> None:
             self.inner = inner
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+            if self.progress.step == 1:
                 nested_results.append(
                     self.solve(
                         self.inner,
@@ -1139,7 +1130,7 @@ def test_nested_branch_and_branch_inside_branch() -> None:
             return Proposal(candidates=population.empty_like())
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 
@@ -1349,9 +1340,7 @@ class _ChildCaller(OptimizationStrategy):
         self.inner = inner
         self.results = results
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         result = self.solve(
             self.inner,
             key="acq",
@@ -1364,9 +1353,7 @@ class _ChildCaller(OptimizationStrategy):
         )
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         pass
 
 
@@ -1448,15 +1435,13 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
         def __init__(self, child: Optimizer) -> None:
             self.child = child
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+            if self.progress.step == 1:
                 seen.append(self.child.problem)
             return Proposal(candidates=population.empty_like())
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 
@@ -1703,22 +1688,16 @@ def test_solve_allows_a_strategy_less_component_without_termination() -> None:
         def __init__(self) -> None:
             super().__init__(strategy=None, initializer=None, termination=None)
 
-        def initialize(
-            self, population, archive, pareto_archive, *, progress, limit
-        ) -> Proposal:
-            del archive, pareto_archive, progress, limit
+        def initialize(self, population, archive, pareto_archive, *, limit) -> Proposal:
+            del archive, pareto_archive, limit
             return Proposal(candidates=population.empty_like())
 
-        def propose(
-            self, population, archive, pareto_archive, *, progress, limit
-        ) -> Proposal:
-            del archive, pareto_archive, progress, limit
+        def propose(self, population, archive, pareto_archive, *, limit) -> Proposal:
+            del archive, pareto_archive, limit
             return Proposal(candidates=population.empty_like())
 
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ) -> None:
-            del results, population, archive, pareto_archive, progress
+        def apply_results(self, results, population, archive, pareto_archive) -> None:
+            del results, population, archive, pareto_archive
 
     results: list[Any] = []
 
@@ -1879,15 +1858,13 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
         def __init__(self, child: Optimizer) -> None:
             self.child = child
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
-            if progress.step >= 1 and self.child.observation.finish_reason is None:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+            if self.progress.step >= 1 and self.child.observation.finish_reason is None:
                 self.child.step_once()
             return Proposal(candidates=population.empty_like())
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 
@@ -1981,15 +1958,12 @@ def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None
             super().__init__(n=n)
             self.shift = 0.0
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
             self.shift = float(self.pending.shift) + 1.0
             self.pending.shift = self.shift
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
@@ -2067,15 +2041,12 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
             self.shift = 0.0
             self.seen: list[tuple[int, float]] = []
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
-            self.seen.append((progress.step, float(self.shift)))
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+            self.seen.append((self.progress.step, float(self.shift)))
             self.shift += 1.0
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
@@ -2186,15 +2157,12 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
             super().__init__(n=n)
             self.seen: list[tuple[int, float]] = []
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
-            self.seen.append((progress.step, float(self.shift)))
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+            self.seen.append((self.progress.step, float(self.shift)))
             self.set_params(shift=float(self.shift) + 1.0)
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
@@ -2606,7 +2574,7 @@ def _shared_recording_strategy(
         reads_shared = reads
         writes_shared = writes
 
-        def _propose(self, population: Any, progress: Any, limit: Any) -> Proposal:
+        def _propose(self, population: Any, limit: Any) -> Proposal:
             current_label = label["value"] if isinstance(label, dict) else label
             seen.append(
                 (
@@ -2623,7 +2591,7 @@ def _shared_recording_strategy(
             )
             for name in writes:
                 self.shared[name] = self.shared[name] + 1
-            return super()._propose(population, progress, limit)
+            return super()._propose(population, limit)
 
     return SharedRecordingStrategy(n=2)
 
@@ -2872,7 +2840,7 @@ def test_solve_and_branch_copy_shared_arrays_read_only_and_keep_tuples(
     class ArrayProbe(ScriptedStrategy):
         reads_shared = ("arr", "pair")
 
-        def _propose(self, population: Any, progress: Any, limit: Any) -> Proposal:
+        def _propose(self, population: Any, limit: Any) -> Proposal:
             arr = self.shared["arr"]
             pair = self.shared["pair"]
             locked = False
@@ -2893,7 +2861,7 @@ def test_solve_and_branch_copy_shared_arrays_read_only_and_keep_tuples(
                     pair[1].flags.writeable,
                 )
             )
-            return super()._propose(population, progress, limit)
+            return super()._propose(population, limit)
 
     template = Optimizer(
         strategy=ArrayProbe(n=1),

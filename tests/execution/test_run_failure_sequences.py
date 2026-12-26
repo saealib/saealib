@@ -239,11 +239,9 @@ class ResistingStrategy(AppendingStrategy):
             raise self.errors.pop(0)
         self._level = value
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         self.level = 1
-        return super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
-        )
+        return super().propose(population, archive, limit=limit, comparator=comparator)
 
 
 def test_an_interrupted_rollback_stops_the_run_and_keeps_the_published_state() -> None:

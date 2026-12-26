@@ -19,12 +19,12 @@ class RecordingStepStrategy(OptimizationStrategy):
         self.proposed: list[tuple[int, list[int]]] = []
         self.applied: list[int] = []
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        self.proposed.append((progress.step, visible_collection_ids(population)))
+    def propose(self, population, archive, *, limit, comparator=None):
+        self.proposed.append((self.progress.step, visible_collection_ids(population)))
         return Proposal(candidates=population.empty_like(capacity=0))
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
-        self.applied.append(progress.step)
+    def apply_results(self, results, population, archive, *, comparator=None):
+        self.applied.append(self.progress.step)
 
 
 def recording_ga(

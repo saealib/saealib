@@ -125,7 +125,6 @@ class _RecordingManager(GlobalSurrogateManager):
         population=None,
         comparator=None,
         feature_encoder=None,
-        progress=None,
     ):
         type(self).calls += 1
         return super().predict(
@@ -135,7 +134,6 @@ class _RecordingManager(GlobalSurrogateManager):
             population=population,
             comparator=comparator,
             feature_encoder=feature_encoder,
-            progress=progress,
         )
 
 

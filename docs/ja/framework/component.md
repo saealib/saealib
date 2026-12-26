@@ -195,8 +195,8 @@ class LocalSearch(sl.OptimizationStrategy):
     def __init__(self, template):
         self.template = template
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step == 1:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step == 1:
             given = self.solve(self.template, key="given", shared={"offset": 0.25})
             kept = self.solve(self.template, key="kept")
             print(
@@ -205,7 +205,7 @@ class LocalSearch(sl.OptimizationStrategy):
             )
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         pass
 
 
@@ -229,7 +229,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 ## 単独ブロック
 
-`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)`はコンポーネントとすべての子をブロックの間だけ結び付け、コンポーネントを返し、終了時に必ず結び付きを外します。`shared`はコンポーネントがブロックの終わりまで`self.shared`として読み書きする値を与え、呼び出し側の辞書と配列は変更しません。`max_fe`はコンポーネントが`progress.max_fe`と`progress.ratio`として読む評価上限を与えます。省略するとこれらの読み取りは`unknown_max_fe`コードの`ConfigurationError`になり、`max_fe=`を案内します。`standalone`は`reads_max_fe = True`のコンポーネントを拒否しません。実行や別のブロックが結び付けているコンポーネントは、何も変更する前に拒否します。`problem`を渡さない場合`self.problem`を読むと`component_unbound`になります。結び付けられた各コンポーネントは、自分に結び付けられた生成器から乱数を引きます。明示的な`seed`を持つコンポーネントはその種から作った新しい生成器を使い、`rng`を無視します。それ以外のコンポーネントは`rng`を使い、`rng`を省略した場合は新しい単独用の生成器を1つ共有します。`problem`を渡さないブロックでは`with_transform`で設定した変換は効きません。ブロック内の`ask`などの候補の番号付けは、渡された個体群だけを見てアーカイブを知らないため、新しい候補IDは同じ実行のアーカイブのIDと重なることがあります。ブロックが例外や結び付きの失敗で終わるときも、各コンポーネントが記憶している方向はブロック前の値に戻ります。
+`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)`はコンポーネントとすべての子をブロックの間だけ結び付け、コンポーネントを返し、終了時に必ず結び付きを外します。`shared`はコンポーネントがブロックの終わりまで`self.shared`として読み書きする値を与え、呼び出し側の辞書と配列は変更しません。`max_fe`はコンポーネントが`self.progress.max_fe`と`self.progress.ratio`として読む評価上限を与えます。省略するとこれらの読み取りは`unknown_max_fe`コードの`ConfigurationError`になり、`max_fe=`を案内します。`standalone`は`reads_max_fe = True`のコンポーネントを拒否しません。実行や別のブロックが結び付けているコンポーネントは、何も変更する前に拒否します。`problem`を渡さない場合`self.problem`を読むと`component_unbound`になります。結び付けられた各コンポーネントは、自分に結び付けられた生成器から乱数を引きます。明示的な`seed`を持つコンポーネントはその種から作った新しい生成器を使い、`rng`を無視します。それ以外のコンポーネントは`rng`を使い、`rng`を省略した場合は新しい単独用の生成器を1つ共有します。`problem`を渡さないブロックでは`with_transform`で設定した変換は効きません。ブロック内の`ask`などの候補の番号付けは、渡された個体群だけを見てアーカイブを知らないため、新しい候補IDは同じ実行のアーカイブのIDと重なることがあります。ブロックが例外や結び付きの失敗で終わるときも、各コンポーネントが記憶している方向はブロック前の値に戻ります。
 
 ```python
 import numpy as np

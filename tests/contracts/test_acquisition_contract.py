@@ -66,9 +66,9 @@ def test_pointwise_empty_batch_is_owned_float64_and_does_not_prepare() -> None:
             super().__init__()
             self.prepares = 0
 
-        def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
+        def prepare(self, archive, rng=None):  # ty: ignore[incompatible-method-override]
             self.prepares += 1
-            return super().prepare(archive, rng, progress=progress)
+            return super().prepare(archive, rng)
 
     acq = Counting()
     result = acq.evaluate(
@@ -128,7 +128,6 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
             rng: Any = None,
             *,
             prepared: Any = None,
-            progress: Any,
         ) -> AcquisitionResult:
             return AcquisitionResult(scores=None)
 
@@ -144,7 +143,6 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
             rng: Any = None,
             *,
             prepared: Any = None,
-            progress: Any,
         ) -> AcquisitionResult:
             return AcquisitionResult(scores=np.zeros(len(candidates_x) - 1))
 

@@ -137,9 +137,9 @@ selects a fixed distance scale instead.
 
 ## Beta cadence
 
-`CORSDistance.prepare(archive, rng=None, *, progress)` selects
-`search_pattern[progress.decision_count % len(search_pattern)]`. `decision_count`
-counts the evaluation plans the runtime has confirmed, so the first decision
+`CORSDistance.prepare(archive, rng=None)` selects
+`search_pattern[self.progress.decision_count % len(search_pattern)]`.
+`self.progress.decision_count` counts the evaluation plans the runtime has confirmed, so the first decision
 uses `search_pattern[0]` and the pattern repeats cyclically, one entry per
 decision. Preparing the same decision a second time — after an archive change
 invalidates a cached reference, for instance — reuses that decision's entry

@@ -6,12 +6,12 @@ page_type: concept
 # AcquisitionFunction
 
 サロゲート支援戦略は[Surrogate](surrogate.md)の予測を渡し、`AcquisitionFunction`で候補をスコア化します。
-`AcquisitionFunction`は候補、予測、アーカイブ、その判断のカウンター、準備済みデータを受け取りますが、Surrogateの内部実装や予測を生成したアルゴリズムは知りません。
+`AcquisitionFunction`は候補、予測、アーカイブ、準備済みデータを受け取り、その判断のカウンターを`self.progress`から読みますが、Surrogateの内部実装や予測を生成したアルゴリズムは知りません。
 
 ## AcquisitionFunctionの役割
 
-`AcquisitionFunction`が実装するメソッドは`prepare(archive, rng=None, *, progress)`と`evaluate(candidates_x, prediction, archive, rng=None, *, prepared=..., progress) -> AcquisitionResult`です。
-`progress`はその判断のカウンター（step、評価回数、決定回数、世代）を持つ`Progress`です。
+`AcquisitionFunction`が実装するメソッドは`prepare(archive, rng=None)`と`evaluate(candidates_x, prediction, archive, rng=None, *, prepared=...) -> AcquisitionResult`です。
+その判断のカウンター（step、評価回数、決定回数、世代）は`self.progress`から読みます。
 呼び出し時に渡した`rng`は常に使われます。省略すると、`prepare`と`evaluate`は実行がそのコンポーネントに束縛した生成器を使います。どの実行にも束縛されていない場合、`PointwiseAcquisition`は`ConfigurationError`を送出します。
 `ParEGOAcquisition`と`EHVIAcquisition`はコンストラクタでも`rng`を受け取ります。これが使われるのは、乱数を引くメソッドを`rng`なしで直接呼んだときだけです。該当するメソッドは、`ParEGOAcquisition`では`compute_reference`、`EHVIAcquisition`では`score`です。実行内でも同じなので、独自のコンポーネントからこれらを直接呼ぶときは`rng`を渡してください。
 点ごとの基準には、便利な基底クラス`PointwiseAcquisition`がこの処理を2つのメソッドに分けます。
@@ -23,7 +23,7 @@ page_type: concept
 **`score(prediction, reference, rng=None) -> np.ndarray`**：`PointwiseAcquisition`で、`SurrogatePrediction`と参照値からスコアを計算します。
 saealib全体の規約どおり、スコアは高いほど良いです。
 
-`compute_reference()`は`progress`を受け取らないため、その判断のカウンターが必要なサブクラス（`progress.decision_count`を読む`LowerConfidenceBound`の`beta_schedule`など）は代わりに`prepare(archive, rng=None, *, progress)`を直接オーバーライドします。その戻り値は`reference`として`score()`にそのまま渡されます。
+`compute_reference()`はカウンターを引数で受け取りません。コンポーネントは`self.progress`から読みます。`LowerConfidenceBound`は省略可能な`beta_schedule`を`self.progress.decision_count`から決めるため、`prepare(archive, rng=None)`を直接オーバーライドします。その戻り値は`reference`として`score()`にそのまま渡されます。
 
 `evaluate()`か`score()`を定義するクラスは、クラス属性を2つ宣言します。宣言がなければ、クラスを定義した時点で`ConfigurationError`になり、選べる行がメッセージに表示されます。どちらのメソッドも上書きしないサブクラスは、値を継承します。
 
@@ -49,7 +49,7 @@ prediction = SurrogatePrediction({
     "value": PredictionChannel(np.array([[2.0], [1.0]])),
 })
 scores = ValueMean().evaluate(
-    np.zeros((2, 1)), prediction, None, progress=None, rng=np.random.default_rng(0)
+    np.zeros((2, 1)), prediction, None, rng=np.random.default_rng(0)
 ).scores
 print(scores)  # [-2. -1.]
 ```

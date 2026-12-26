@@ -375,7 +375,6 @@ def test_authors_do_not_have_to_declare_the_parameter() -> None:
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
             seen.append(self.direction.tolist())
             return AcquisitionResult(scores=prediction.value @ self.direction)
@@ -434,8 +433,8 @@ def _delegating(*names: str) -> type[CompositeAcquisition]:
     class Delegating(CompositeAcquisition):
         if "prepare" in names:
 
-            def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
-                return super().prepare(archive, rng, progress=progress)
+            def prepare(self, archive, rng=None):  # ty: ignore[incompatible-method-override]
+                return super().prepare(archive, rng)
 
         if "evaluate" in names:
             reads = ("objective", "score")
@@ -449,11 +448,8 @@ def _delegating(*names: str) -> type[CompositeAcquisition]:
                 rng=None,
                 *,
                 prepared=None,
-                progress,
             ):
-                return super().evaluate(
-                    candidates_x, prediction, archive, rng, progress=progress
-                )
+                return super().evaluate(candidates_x, prediction, archive, rng)
 
     return Delegating
 
@@ -542,8 +538,8 @@ def test_a_part_may_be_used_twice_in_a_call_that_is_passed_a_direction() -> None
         reads = ("objective", "score")
         requires_uncertainty = False
 
-        def prepare(self, archive, rng=None, *, progress, direction=None):
-            return part.prepare(archive, rng, progress=progress, direction=direction)
+        def prepare(self, archive, rng=None, *, direction=None):
+            return part.prepare(archive, rng, direction=direction)
 
         def evaluate(
             self,
@@ -553,17 +549,15 @@ def test_a_part_may_be_used_twice_in_a_call_that_is_passed_a_direction() -> None
             rng=None,
             *,
             prepared=None,
-            progress,
             direction=None,
         ):
-            self.prepare(archive, rng, progress=progress, direction=direction)
+            self.prepare(archive, rng, direction=direction)
             return part.evaluate(
                 candidates_x,
                 prediction,
                 archive,
                 rng,
                 prepared=prepared,
-                progress=progress,
                 direction=direction,
             )
 
@@ -761,7 +755,6 @@ def test_a_run_follows_its_problem_and_passes_nothing(checked_runtime, sign) -> 
             rng=None,
             *,
             prepared=None,
-            progress,
             direction=None,
         ):
             passed.append(direction)
@@ -772,7 +765,6 @@ def test_a_run_follows_its_problem_and_passes_nothing(checked_runtime, sign) -> 
                 archive,
                 rng,
                 prepared=prepared,
-                progress=progress,
                 direction=direction,
             )
 
@@ -823,7 +815,6 @@ def test_a_direction_passed_in_a_run_is_obeyed_for_objectives_and_labels() -> No
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
             for given in (None, np.array([1.0]), np.array([-1.0])):
                 result = super().evaluate(
@@ -832,7 +823,6 @@ def test_a_direction_passed_in_a_run_is_obeyed_for_objectives_and_labels() -> No
                     archive,
                     rng,
                     prepared=prepared,
-                    progress=progress,
                     direction=given,
                 )
                 found.append(result.scores / prediction.value[:, 0])

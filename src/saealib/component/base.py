@@ -259,7 +259,14 @@ def _progress_property() -> property:
 
     def get(component: Component) -> Any:
         _declared_read(component, "progress")
-        binding = _bound_component(component, "progress")
+        binding = _binding_of(component)
+        if binding is None:
+            raise ConfigurationError(
+                f"{type(component).__name__} is not bound to a run, so progress is "
+                "unavailable; read self.progress inside a run or standalone(component, "
+                "...)",
+                code="component_unbound",
+            )
         read = None if binding.hooks is None else binding.hooks.progress_at
         if read is None:
             raise ConfigurationError(

@@ -202,11 +202,10 @@ def test_migration_runs_inside_solve_through_replace_in_population() -> None:
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             limit: Any,
             comparator: Any = None,
         ) -> Proposal:
-            if progress.step == 1:
+            if self.progress.step == 1:
                 result = self.solve(self.inner, key="inner")
                 captured.append(result)
             return Proposal(candidates=population.empty_like())
@@ -217,10 +216,9 @@ def test_migration_runs_inside_solve_through_replace_in_population() -> None:
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator: Any = None,
         ) -> None:
-            del results, population, archive, progress, comparator
+            del results, population, archive, comparator
 
     inner_problem = problem.derive()
     inner = ObservingIslands(
@@ -318,7 +316,6 @@ def test_receive_on_nested_islands_own_record_points_to_receive(target: str) -> 
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             limit: Any,
             comparator: Any = None,
         ) -> Proposal:
@@ -331,10 +328,9 @@ def test_receive_on_nested_islands_own_record_points_to_receive(target: str) -> 
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator: Any = None,
         ) -> None:
-            del results, population, archive, progress, comparator
+            del results, population, archive, comparator
 
     inner_problem = problem.derive()
     inner = Islands(
@@ -420,11 +416,10 @@ def test_replace_in_population_is_undone_when_target_is_not_stepped() -> None:
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             limit: Any,
             comparator: Any = None,
         ) -> Proposal:
-            if progress.step == 1:
+            if self.progress.step == 1:
                 self.target.step_once()
                 self.source.step_once()
                 return Proposal(candidates=population.empty_like())
@@ -443,10 +438,9 @@ def test_replace_in_population_is_undone_when_target_is_not_stepped() -> None:
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator: Any = None,
         ) -> None:
-            del results, population, archive, progress, comparator
+            del results, population, archive, comparator
 
     target = _make_island(problem.derive(), n_gen=3)
     source = _make_island(problem.derive(), n_gen=3)
@@ -518,11 +512,10 @@ def test_replace_in_population_refuses_rows_missing_evaluated_columns() -> None:
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             limit: Any,
             comparator: Any = None,
         ) -> Proposal:
-            if progress.step == 1:
+            if self.progress.step == 1:
                 self.target.step_once()
                 return Proposal(candidates=population.empty_like())
             target_pop = self.target.observation.population
@@ -550,10 +543,9 @@ def test_replace_in_population_refuses_rows_missing_evaluated_columns() -> None:
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator: Any = None,
         ) -> None:
-            del results, population, archive, progress, comparator
+            del results, population, archive, comparator
 
     target = _make_island(problem.derive(), n_gen=3)
     outer = Optimizer(

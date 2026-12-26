@@ -2801,7 +2801,6 @@ class _Optimization:
                     trial.population,
                     trial.archive,
                     trial.pareto_archive,
-                    progress=trial.progress,
                     limit=trial.limit,
                 )
             )
@@ -3381,7 +3380,6 @@ class _Optimization:
                 trial.population,
                 trial.archive,
                 trial.pareto_archive,
-                progress=trial.progress,
             )
         )
         self._run._check_close()

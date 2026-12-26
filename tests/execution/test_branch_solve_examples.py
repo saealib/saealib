@@ -84,16 +84,13 @@ class _AcquisitionMaximizer(OptimizationStrategy):
         self.compare_common = compare_common
         self.compared: list[tuple[Any, Any]] = []
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         self.surrogate_manager.fit(
             archive,
             population=population,
             comparator=comparator,
-            progress=progress,
         )
-        prepared = self.acquisition.prepare(archive, progress=progress)
+        prepared = self.acquisition.prepare(archive)
 
         def score(x: Any) -> np.ndarray:
             batch = np.atleast_2d(x)
@@ -103,14 +100,12 @@ class _AcquisitionMaximizer(OptimizationStrategy):
                 refit=False,
                 population=population,
                 comparator=comparator,
-                progress=progress,
             )
             return self.acquisition.evaluate(
                 batch,
                 prediction,
                 archive,
                 prepared=prepared,
-                progress=progress,
             ).scores
 
         problem = Problem(
@@ -126,7 +121,7 @@ class _AcquisitionMaximizer(OptimizationStrategy):
             problem=problem,
             evaluator=SerialEvaluator(),
         )
-        if progress.step == 1:
+        if self.progress.step == 1:
             left = self.branch(
                 self.inner,
                 key="left",
@@ -159,9 +154,7 @@ class _AcquisitionMaximizer(OptimizationStrategy):
         plan = self.evaluation_planner.plan(candidates, None)
         return Proposal(candidates=candidates, plan=plan)
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         pass
 
 
@@ -203,16 +196,14 @@ class _TrustRegionSearch(OptimizationStrategy):
         values = np.asarray(x, dtype=float)
         return np.array([float(np.sum((values - 0.25) ** 2))])
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         if len(archive):
             x = archive.get_array("x")[: len(archive)]
             f = archive.get_array("f")[: len(archive), 0]
             center = np.asarray(x[int(np.argmin(f))], dtype=float)
         else:
             center = np.zeros(self.problem.dim)
-        radius = 2.0 / (1 + progress.step)
+        radius = 2.0 / (1 + self.progress.step)
         lb = center - radius
         ub = center + radius
         problem = Problem(
@@ -225,7 +216,7 @@ class _TrustRegionSearch(OptimizationStrategy):
         )
         result = self.solve(
             self.inner,
-            key=f"trust-{progress.step}",
+            key=f"trust-{self.progress.step}",
             problem=problem,
             evaluator=SerialEvaluator(),
         )
@@ -242,9 +233,7 @@ class _TrustRegionSearch(OptimizationStrategy):
         plan = self.evaluation_planner.plan(candidates, None)
         return Proposal(candidates=candidates, plan=plan)
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         pass
 
 
@@ -287,14 +276,11 @@ class _MemeticSurrogate(OptimizationStrategy):
         self.taken_ids: list[int] = []
         self.archive_ids_after_take: set[int] = set()
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         self.surrogate_manager.fit(
             archive,
             population=population,
             comparator=comparator,
-            progress=progress,
         )
         self.fitted_ids.append(
             set(
@@ -303,7 +289,7 @@ class _MemeticSurrogate(OptimizationStrategy):
                 ).tolist()
             )
         )
-        if progress.step == 1:
+        if self.progress.step == 1:
             result = self.solve(self.inner, key="local")
             self.taken_ids = np.asarray(
                 result.archive.get_array("id")[: len(result.archive)], dtype=np.int64
@@ -325,9 +311,7 @@ class _MemeticSurrogate(OptimizationStrategy):
             return Proposal(candidates=candidates, plan=plan)
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         pass
 
 
@@ -374,20 +358,20 @@ class _DerivedTrustRegion(OptimizationStrategy):
         self.regions: list[tuple[np.ndarray, np.ndarray, int]] = []
         self.results: list[Any] = []
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         if len(archive):
             xs = np.asarray(archive.get_array("x")[: len(archive)], dtype=float)
             fs = np.asarray(archive.get_array("f")[: len(archive), 0], dtype=float)
             center = np.asarray(xs[int(np.argmin(fs))], dtype=float)
         else:
             center = np.zeros(self.problem.dim)
-        radius = 2.0 / (1 + progress.step)
+        radius = 2.0 / (1 + self.progress.step)
         lb = center - radius
         ub = center + radius
         region = self.problem.derive(lb=lb, ub=ub, hard_max_fe=self.region_budget)
-        result = self.solve(self.inner, key=f"region-{progress.step}", problem=region)
+        result = self.solve(
+            self.inner, key=f"region-{self.progress.step}", problem=region
+        )
         self.regions.append((lb, ub, self.region_budget))
         self.results.append(result)
         self.take(result)
@@ -404,9 +388,7 @@ class _DerivedTrustRegion(OptimizationStrategy):
         plan = self.evaluation_planner.plan(candidates, None)
         return Proposal(candidates=candidates, plan=plan)
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         pass
 
 

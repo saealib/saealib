@@ -47,14 +47,14 @@ class Drawing(ScriptedStrategy):
         self.references: dict[str, object] = {}
         self.last_progress = None
 
-    def _propose(self, population, progress, limit):
-        self.last_progress = progress
+    def _propose(self, population, limit):
+        self.last_progress = self.progress
         test_archive = acquisition_archive()
         for name in ("first", "second"):
             acquisition = getattr(self, name)
             self.streams[name] = copy.deepcopy(acquisition.rng)
-            self.references[name] = acquisition.prepare(test_archive, progress=progress)
-        return super()._propose(population, progress, limit)
+            self.references[name] = acquisition.prepare(test_archive)
+        return super()._propose(population, limit)
 
 
 def _records(runtime, role: str) -> list[tuple[str, str, str]]:
@@ -77,7 +77,6 @@ def test_two_acquisition_positions_draw_from_their_own_streams() -> None:
             expected = ParEGOAcquisition(alpha=0.1).prepare(
                 acquisition_archive(),
                 rng=node.streams[name],
-                progress=node.last_progress,
             )
             np.testing.assert_array_equal(
                 np.asarray(node.references[name][1]), np.asarray(expected[1])
@@ -97,14 +96,13 @@ class _AcquisitionNode(ScriptedStrategy):
         self.acquisition = acquisition
         self.result: Any = None
 
-    def _propose(self, population: Any, progress: Any, limit: Any) -> Any:
+    def _propose(self, population: Any, limit: Any) -> Any:
         self.result = self.acquisition.evaluate(
             ACQUISITION_CANDIDATES,
             MOO_PREDICTION,
             acquisition_archive(),
-            progress=progress,
         )
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 @pytest.mark.parametrize(
@@ -139,9 +137,9 @@ def test_an_explicit_generator_leaves_the_bound_stream_alone() -> None:
         archive = acquisition_archive()
         held = copy.deepcopy(node.first.rng.bit_generator.state)
         explicit = np.random.default_rng(5)
-        result = node.first.prepare(archive, rng=explicit, progress=node.last_progress)
+        result = node.first.prepare(archive, rng=explicit)
         expected = ParEGOAcquisition(alpha=0.1).prepare(
-            archive, rng=np.random.default_rng(5), progress=node.last_progress
+            archive, rng=np.random.default_rng(5)
         )
         np.testing.assert_array_equal(np.asarray(result[1]), np.asarray(expected[1]))
         assert node.first.rng.bit_generator.state == held

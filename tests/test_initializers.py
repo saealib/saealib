@@ -462,13 +462,12 @@ def test_solving_an_unbounded_template_with_a_finite_problem_keeps_working(
             self.inner_problem = inner
             self.inner_results: list[tuple[int, str | None]] = []
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             result = self.solve(self.template, key=0, problem=self.inner_problem)
             self.inner_results.append((result.fe, result.finish_reason))
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
@@ -493,8 +492,8 @@ def test_solving_an_unbounded_template_from_a_population_keeps_working(
     checked_runtime,
 ):
     class Fixed(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             candidates = population.empty_like(capacity=4)
             candidates.extend(
                 {
@@ -522,7 +521,7 @@ def test_solving_an_unbounded_template_from_a_population_keeps_working(
             self.template = held
             self.inner_results: list[tuple[int, str | None]] = []
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             result = self.solve(self.template, key=0, population=population)
             self.inner_results.append((result.fe, result.finish_reason))
             return Proposal(
@@ -531,7 +530,7 @@ def test_solving_an_unbounded_template_from_a_population_keeps_working(
             )
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 
@@ -553,8 +552,8 @@ def test_a_custom_initializer_that_does_not_sample_bounds_keeps_working(
     checked_runtime,
 ) -> None:
     class FixedRows(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             candidates = population.empty_like(capacity=2)
             candidates.extend({"x": np.array([[0.5, -0.5], [0.25, 0.75]])})
             return candidates
@@ -575,8 +574,8 @@ def test_a_space_sampling_initializer_refuses_infinite_bounds_before_evaluation(
     checked_runtime,
 ) -> None:
     class SpaceSampling(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             batch = self.problem.space.sample(2, self.rng)
             candidates = population.empty_like(capacity=2)
             candidates.extend({"x": batch.array})

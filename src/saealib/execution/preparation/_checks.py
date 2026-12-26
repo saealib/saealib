@@ -22,6 +22,7 @@ from saealib.diagnostics import Diagnostic
 from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.preparation._components import (
     _component_checks,
+    _max_fe_diagnostics,
     _problem_component_checks,
 )
 from saealib.execution.preparation._delivery import _delivery_checks
@@ -49,6 +50,7 @@ _CHECKS: tuple[_Check, ...] = (
 
 _PROBLEM_CHECKS: tuple[_ProblemCheck, ...] = (
     _problem_component_checks,
+    _max_fe_diagnostics,
     _check_representation,
     _check_transforms,
     _unused_settings,

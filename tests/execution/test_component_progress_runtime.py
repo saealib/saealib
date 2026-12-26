@@ -23,6 +23,7 @@ from saealib import (
     LHSInitializer,
     MeanPrediction,
     MutationPolynomial,
+    NSGA3Comparator,
     Optimizer,
     Population,
     PopulationAttribute,
@@ -1167,7 +1168,7 @@ def test_an_island_reads_its_own_termination_and_problem_chain(
     assert second_reads and set(second_reads) == {60}
 
 
-def test_template_changes_are_decided_at_the_call_problem(
+def test_template_max_fe_changes_are_decided_at_the_call_problem(
     checked_runtime: Any,
 ) -> None:
     reads: list[tuple[Any, int]] = []
@@ -1236,7 +1237,7 @@ def test_template_changes_are_decided_at_the_call_problem(
     assert refused.value.code == "unknown_max_fe"
 
 
-def test_islands_without_own_problem_are_checked_before_evaluation_and_at_commit(
+def test_islands_without_problem_check_max_fe_before_run_and_commit(
     checked_runtime: Any,
 ) -> None:
     calls = {"n": 0}
@@ -1346,7 +1347,7 @@ def test_islands_without_own_problem_are_checked_before_evaluation_and_at_commit
     assert calls["n"] == 0
 
 
-def test_optimizer_subclass_template_solve_uses_the_call_problem(
+def test_optimizer_subclass_template_solve_reads_max_fe_from_the_call_problem(
     checked_runtime: Any,
 ) -> None:
     reads: list[int] = []
@@ -1439,3 +1440,77 @@ def test_islands_own_termination_decides_max_fe_although_should_stop_is_overridd
     with checked_runtime(root, seed=0) as runtime:
         runtime.run()
     assert reads and set(reads) == {24}
+
+
+def test_island_comparator_change_before_first_step_is_refused(
+    checked_runtime: Any,
+) -> None:
+    problem = Problem(
+        lambda x: np.array(
+            [
+                float(np.sum((np.asarray(x, dtype=float) - 0.5) ** 2)),
+                float(np.sum((np.asarray(x, dtype=float) + 0.5) ** 2)),
+            ]
+        ),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    )
+
+    def island() -> Optimizer:
+        return Optimizer(
+            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+        )
+
+    optimizer = Islands([island(), island()], problem=problem, migration_interval=0)
+    with checked_runtime(optimizer, seed=0, on_rejection="stop") as runtime:
+        runtime.request(
+            ReplaceComponent("islands[0].comparator", NSGA3Comparator(np.eye(3)))
+        )
+        with pytest.raises(ReplacementRejectedError) as refused:
+            runtime.step()
+        assert [d.code for d in refused.value.diagnostics] == [
+            "reference_points_dimension_mismatch"
+        ]
+        assert runtime.step() is StepStatus.ADVANCED
+
+
+def test_unstarted_island_termination_losing_max_fe_is_refused(
+    checked_runtime: Any,
+) -> None:
+    calls = {"n": 0}
+
+    def problem() -> Problem:
+        def score(x: Any) -> float:
+            calls["n"] += 1
+            return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+        return Problem(
+            score,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-1.0, -1.0],
+            ub=[1.0, 1.0],
+        )
+
+    class ReadsMaxFe(MutationPolynomial):
+        reads_max_fe = True
+
+    island = Optimizer(
+        strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
+        initializer=RandomInitializer(2, 2),
+        termination=max_fe(100),
+    )
+    optimizer = Islands([island], problem=problem(), migration_interval=0)
+    optimizer.termination = max_gen(1)
+    with checked_runtime(optimizer, seed=0, on_rejection="stop") as runtime:
+        runtime.request(ReplaceComponent("islands[0].termination", max_gen(2)))
+        with pytest.raises(ReplacementRejectedError) as refused:
+            runtime.step()
+        assert [d.code for d in refused.value.diagnostics] == ["unknown_max_fe"]
+        assert calls["n"] == 0

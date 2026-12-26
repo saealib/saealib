@@ -596,5 +596,4 @@ def _problem_component_checks(
         *_pymoo_constraint_rule_diagnostics(part),
         *_check_weights(part, problem),
         *_repair_diagnostics(part, problem),
-        *_max_fe_diagnostics(part, problem),
     )

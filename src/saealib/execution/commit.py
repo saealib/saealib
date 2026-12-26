@@ -1999,7 +1999,10 @@ class _CommitPoint:
         the parameters of a component, so a commit point that writes values calls
         this after they are in effect.  The parts in ``misfit`` are left out.
         """
-        from saealib.execution.preparation._components import _problem_component_checks
+        from saealib.execution.preparation._components import (
+            _max_fe_diagnostics,
+            _problem_component_checks,
+        )
         from saealib.execution.preparation._representation import (
             _check_representation,
         )
@@ -2009,6 +2012,17 @@ class _CommitPoint:
             if root_position in misfit:
                 continue
             part = self._applied_parts[root_position]
+            problem = self.position_problems[root_position]
+            found = self._error_refusals(
+                (
+                    *_problem_component_checks(part, problem),
+                    *_check_representation(part, problem),
+                ),
+                root_position,
+            )
+            if found:
+                refusals.extend(found)
+                continue
             existing = self.tables.optimizations.get(root_position)
             if (
                 existing is not None
@@ -2017,13 +2031,8 @@ class _CommitPoint:
                 existing = None
             if not (_problem_decided(part) or existing is not None):
                 continue
-            problem = self.position_problems[root_position]
             found = self._error_refusals(
-                (
-                    *_problem_component_checks(part, problem),
-                    *_check_representation(part, problem),
-                ),
-                root_position,
+                _max_fe_diagnostics(part, problem), root_position
             )
             if found:
                 refusals.extend(found)

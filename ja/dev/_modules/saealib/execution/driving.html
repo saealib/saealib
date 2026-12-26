@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev264+gd1cc45737 ドキュメント</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev266+ga5d3f90af ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=999be684"></script>
+    <script src="../../../_static/documentation_options.js?v=b9855775"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1114,24 +1114,58 @@ window.runMermaid = runMermaid;</script>
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Progress</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Counters of a step, fixed when the first attempt of the step begins.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Counters of an optimization.</span>
+
+<span class="sd">    A role method receives one value fixed when the first attempt of the step</span>
+<span class="sd">    begins.  ``Component.progress`` builds a fresh value on every read, with</span>
+<span class="sd">    the counters as they stand at that moment.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    step : int</span>
 <span class="sd">        Step number; step 0 runs the optimizer&#39;s ``initialize``.</span>
 <span class="sd">    fe : int</span>
-<span class="sd">        Rows the ledger charged when the step&#39;s first attempt began.</span>
+<span class="sd">        Rows charged for submitted evaluations, including rows still in flight</span>
+<span class="sd">        with asynchronous evaluation.</span>
 <span class="sd">    decision_count : int</span>
-<span class="sd">        Evaluated plans the run published before this step.</span>
+<span class="sd">        Evaluated plans the run published.</span>
 <span class="sd">    gen : int</span>
-<span class="sd">        Generations the run counted when the step&#39;s first attempt began.</span>
+<span class="sd">        Finished generations.</span>
+<span class="sd">    max_fe : int</span>
+<span class="sd">        Smallest evaluation bound known from the termination and the problem</span>
+<span class="sd">        chain.  Reading it raises ``ConfigurationError`` with code</span>
+<span class="sd">        ``unknown_max_fe`` when the bound is unknown.</span>
+<span class="sd">    ratio : float</span>
+<span class="sd">        ``min(1, fe / max_fe)``, or ``1`` when ``max_fe`` is 0.  Reading it</span>
+<span class="sd">        raises ``unknown_max_fe`` when the bound is unknown.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">step</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">fe</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">decision_count</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">gen</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">_max_fe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">max_fe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the known evaluation bound, or refuse an unknown one.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_fe</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="s2">&quot;max_fe is unknown: add max_fe(...) to the termination, set &quot;</span>
+                <span class="s2">&quot;hard_max_fe on the problem, or pass max_fe= to standalone(...); &quot;</span>
+                <span class="s2">&quot;set reads_max_fe = True on the component to have this checked &quot;</span>
+                <span class="s2">&quot;before the run&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_max_fe&quot;</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_fe</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">ratio</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the share of the evaluation bound already charged.&quot;&quot;&quot;</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_fe</span>
+        <span class="k">if</span> <span class="n">total</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">1.0</span>
+        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fe</span> <span class="o">/</span> <span class="n">total</span><span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>

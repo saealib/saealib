@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Runtime &#8212; saealib 0.1.1.dev264+gd1cc45737 documentation</title>
+    <title>Runtime &#8212; saealib 0.1.1.dev266+ga5d3f90af documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=00815d2a"></script>
+    <script src="../_static/documentation_options.js?v=209fecdb"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -636,6 +636,60 @@ For independent streams in each branch, leave out both the component <code class
 <p>The slots of <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, the bundled strategies, <code class="docutils literal notranslate"><span class="pre">GA</span></code>, <code class="docutils literal notranslate"><span class="pre">GenomeGA</span></code>, and the surrogate managers that take one component refuse a list or dictionary of components, and <code class="docutils literal notranslate"><span class="pre">CompositeSurrogateManager.managers</span></code> refuses anything but a dictionary. An attribute whose role no class declares keeps the role of the component it holds: <code class="docutils literal notranslate"><span class="pre">None</span></code>, an empty container, and a component of another role are refused there. A strategy you write can hold several components in one slot, for example a list of algorithms under <code class="docutils literal notranslate"><span class="pre">algorithm</span></code>; each of them needs the role of the slot.
 A class that inherits from <code class="docutils literal notranslate"><span class="pre">Component</span></code> directly has no role and is refused at a place with a role. Inherit from the base class of the role instead, for example <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> for a mutation operator.</p>
 <p>After the run has finished, <code class="docutils literal notranslate"><span class="pre">request()</span></code> and a write through <code class="docutils literal notranslate"><span class="pre">pending</span></code> raise <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> with the code <code class="docutils literal notranslate"><span class="pre">runtime_finished</span></code>, also in a <code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code> handler. The initializer gives its candidates in step 0 only, so a change of it or of its parameters, such as <code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>, is refused after that step.</p>
+<section id="controller-random-numbers">
+<h3>Controller random numbers<a class="headerlink" href="#controller-random-numbers" title="Link to this heading">#</a></h3>
+<p>A controller that inherits <code class="docutils literal notranslate"><span class="pre">Controller</span></code> reads <code class="docutils literal notranslate"><span class="pre">self.rng</span></code> inside <code class="docutils literal notranslate"><span class="pre">decide()</span></code> and while the commands it returns are iterated.
+The run derives each controller’s generator from its seed and the controller’s position in the registration order, and keeps it for the run; nothing is stored on the controller.
+Controller streams are separate from component streams, so adding a controller does not change component random numbers or evaluated points.
+The stream belongs to the run’s call of <code class="docutils literal notranslate"><span class="pre">decide()</span></code>, not to the controller object, so a controller that calls the <code class="docutils literal notranslate"><span class="pre">decide()</span></code> of another controller shares its stream with it.</p>
+<p>Reading <code class="docutils literal notranslate"><span class="pre">self.rng</span></code> outside a run’s call of <code class="docutils literal notranslate"><span class="pre">decide()</span></code> and its returned commands raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> with the code <code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>.
+A thread started inside <code class="docutils literal notranslate"><span class="pre">decide()</span></code> has no <code class="docutils literal notranslate"><span class="pre">self.rng</span></code>.
+Assigning <code class="docutils literal notranslate"><span class="pre">self.rng</span></code> or defining <code class="docutils literal notranslate"><span class="pre">rng</span></code> on a controller class or a mixin it inherits raises <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> with the code <code class="docutils literal notranslate"><span class="pre">reserved_attribute</span></code>.
+A controller that does not inherit <code class="docutils literal notranslate"><span class="pre">Controller</span></code> is still registered and called without <code class="docutils literal notranslate"><span class="pre">self.rng</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">Controller</span><span class="p">,</span>
+    <span class="n">DirectStrategy</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">SetParameter</span><span class="p">,</span>
+    <span class="n">max_gen</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">RandomRelaxation</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">SetParameter</span><span class="p">(</span>
+                <span class="s2">&quot;comparator.constraint_rule&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;eps_cv&quot;</span><span class="p">,</span>
+                <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">)),</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
+
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_gen</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span><span class="n">RandomRelaxation</span><span class="p">())</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">runtime</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">constraint_rule</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">))</span>
+</pre></div>
+</div>
+</section>
 <section id="order-of-the-changes-of-one-commit-point">
 <h3>Order of the changes of one commit point<a class="headerlink" href="#order-of-the-changes-of-one-commit-point" title="Link to this heading">#</a></h3>
 <ul class="simple">
@@ -784,6 +838,7 @@ See the <a class="reference internal" href="../api/index.html"><span class="std 
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-iterate-run-and-result">Step, iterate, run, and result</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#construction-time-and-use-time">Construction time and use time</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changing-configuration-at-runtime">Changing configuration at runtime</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#controller-random-numbers">Controller random numbers</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#order-of-the-changes-of-one-commit-point">Order of the changes of one commit point</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#components-handed-to-a-run">Components handed to a run</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#refused-changes">Refused changes</a></li>

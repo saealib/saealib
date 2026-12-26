@@ -32,7 +32,7 @@ import経路を選ぶときは、次の公開層を使います。
 - **フレームワーク拡張API**：実行を拡張するためのコンポーネント、ロール、構成、ランタイム制御です。
 
   ```python
-  from saealib.component import Component, Role, runtime_parameters
+  from saealib.component import Component, Role, runtime_parameters, standalone
   from saealib.execution import ReplaceComponent, Runtime, SetParameter
   ```
 

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.accuracy &#8212; saealib 0.1.1.dev264+gd1cc45737 ドキュメント</title>
+    <title>saealib.surrogate.accuracy &#8212; saealib 0.1.1.dev266+ga5d3f90af ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=999be684"></script>
+    <script src="../../../_static/documentation_options.js?v=b9855775"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1440,11 +1440,14 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">binding</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">yield</span> <span class="n">copied</span>
         <span class="k">return</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.boundary</span><span class="w"> </span><span class="kn">import</span> <span class="n">_RoleHooks</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.position</span><span class="w"> </span><span class="kn">import</span> <span class="n">Position</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_tree</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._component_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_bind_tree</span>
 
-    <span class="n">store</span> <span class="o">=</span> <span class="n">_BindingStore</span><span class="p">(</span><span class="n">settings</span><span class="o">=</span><span class="n">binding</span><span class="o">.</span><span class="n">settings</span><span class="p">,</span> <span class="n">placed</span><span class="o">=</span><span class="n">binding</span><span class="o">.</span><span class="n">placed</span><span class="p">)</span>
+    <span class="n">hooks</span> <span class="o">=</span> <span class="n">_RoleHooks</span><span class="p">()</span>
+    <span class="n">hooks</span><span class="o">.</span><span class="n">progress_at</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span><span class="o">.</span><span class="n">progress_at</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">_BindingStore</span><span class="p">(</span><span class="n">hooks</span><span class="o">=</span><span class="n">hooks</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">binding</span><span class="o">.</span><span class="n">settings</span><span class="p">,</span> <span class="n">placed</span><span class="o">=</span><span class="n">binding</span><span class="o">.</span><span class="n">placed</span><span class="p">)</span>
     <span class="n">position</span> <span class="o">=</span> <span class="n">binding</span><span class="o">.</span><span class="n">position</span> <span class="k">if</span> <span class="n">binding</span><span class="o">.</span><span class="n">position</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">()</span>
     <span class="n">streams</span> <span class="o">=</span> <span class="n">_accuracy_streams</span><span class="p">(</span><span class="n">binding</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">fold</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>

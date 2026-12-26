@@ -88,6 +88,62 @@ A class that inherits from `Component` directly has no role and is refused at a 
 
 After the run has finished, `request()` and a write through `pending` raise `ConfigurationError` with the code `runtime_finished`, also in a `RunEndEvent` handler. The initializer gives its candidates in step 0 only, so a change of it or of its parameters, such as `n_init_archive`, is refused after that step.
 
+### Controller random numbers
+
+A controller that inherits `Controller` reads `self.rng` inside `decide()` and while the commands it returns are iterated.
+The run derives each controller's generator from its seed and the controller's position in the registration order, and keeps it for the run; nothing is stored on the controller.
+Controller streams are separate from component streams, so adding a controller does not change component random numbers or evaluated points.
+The stream belongs to the run's call of `decide()`, not to the controller object, so a controller that calls the `decide()` of another controller shares its stream with it.
+
+Reading `self.rng` outside a run's call of `decide()` and its returned commands raises `ConfigurationError` with the code `component_unbound`.
+A thread started inside `decide()` has no `self.rng`.
+Assigning `self.rng` or defining `rng` on a controller class or a mixin it inherits raises `ConfigurationError` with the code `reserved_attribute`.
+A controller that does not inherit `Controller` is still registered and called without `self.rng`.
+
+```python
+import numpy as np
+from saealib import (
+    Controller,
+    DirectStrategy,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    SetParameter,
+    max_gen,
+)
+
+
+class RandomRelaxation(Controller):
+    def decide(self, state):
+        return (
+            SetParameter(
+                "comparator.constraint_rule",
+                "eps_cv",
+                float(self.rng.uniform(0.0, 0.1)),
+            ),
+        )
+
+
+problem = Problem(
+    lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-1.0, -1.0],
+    ub=[1.0, 1.0],
+)
+optimizer = Optimizer(
+    problem,
+    strategy=DirectStrategy(),
+    initializer=LHSInitializer(4, 2),
+    termination=max_gen(2),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.add_controller(RandomRelaxation())
+    runtime.run()
+print(float(runtime.optimizer.comparator.constraint_rule.eps_cv))
+```
+
 ### Order of the changes of one commit point
 
 - Two `ReplaceComponent` requests for one position, or two `SetParameter` requests for one parameter: the last one counts.

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Runtime &#8212; saealib 0.1.1.dev264+gd1cc45737 ドキュメント</title>
+    <title>Runtime &#8212; saealib 0.1.1.dev266+ga5d3f90af ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=999be684"></script>
+    <script src="../_static/documentation_options.js?v=b9855775"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -638,7 +638,61 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 <code class="docutils literal notranslate"><span class="pre">Component</span></code>を直接継承したクラスにはロールがなく、ロールのある位置では断られます。突然変異の演算子なら<code class="docutils literal notranslate"><span class="pre">Mutation</span></code>のように、ロールの基底クラスを継承してください。</p>
 <p>実行が終わった後の<code class="docutils literal notranslate"><span class="pre">request()</span></code>と<code class="docutils literal notranslate"><span class="pre">pending</span></code>への書き込みは、コード<code class="docutils literal notranslate"><span class="pre">runtime_finished</span></code>の<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出します。<code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code>のハンドラーの中でも同じです。Initializerが候補を出すのはステップ0だけなので、Initializerの置換と<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>などのパラメータの変更は、ステップ0の後では断られます。</p>
 <section id="id5">
-<h3>1つのコミットポイントの中の順序<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
+<h3>コントローラーの乱数<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">Controller</span></code>を継承したコントローラーは、<code class="docutils literal notranslate"><span class="pre">decide()</span></code>の中と、返したコマンドを読み終えるまでの間、<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>を読めます。
+実行はコントローラーごとの生成器を実行シードと登録順の位置から導き、実行の間保持します。生成器はコントローラーに保存されません。
+コントローラーのストリームはコンポーネントのストリームと別なので、コントローラーを追加してもコンポーネントの乱数と評価点は変わりません。
+ストリームはコントローラーのオブジェクトではなく、実行による<code class="docutils literal notranslate"><span class="pre">decide()</span></code>の呼び出しに属するので、別のコントローラーの<code class="docutils literal notranslate"><span class="pre">decide()</span></code>を呼ぶコントローラーはその呼び出しとストリームを共有します。</p>
+<p>実行による<code class="docutils literal notranslate"><span class="pre">decide()</span></code>の呼び出しと返したコマンドの消費の外で<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>を読むと、コード<code class="docutils literal notranslate"><span class="pre">component_unbound</span></code>の<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。
+<code class="docutils literal notranslate"><span class="pre">decide()</span></code>の中で起動したスレッドは<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>を持ちません。
+<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>への代入と、コントローラーのクラスまたはそのMixinでの<code class="docutils literal notranslate"><span class="pre">rng</span></code>の定義は、コード<code class="docutils literal notranslate"><span class="pre">reserved_attribute</span></code>の<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。
+<code class="docutils literal notranslate"><span class="pre">Controller</span></code>を継承しないコントローラーもそのまま登録でき、<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>を持ちません。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">Controller</span><span class="p">,</span>
+    <span class="n">DirectStrategy</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">SetParameter</span><span class="p">,</span>
+    <span class="n">max_gen</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">RandomRelaxation</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">SetParameter</span><span class="p">(</span>
+                <span class="s2">&quot;comparator.constraint_rule&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;eps_cv&quot;</span><span class="p">,</span>
+                <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">)),</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
+
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">DirectStrategy</span><span class="p">(),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_gen</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">add_controller</span><span class="p">(</span><span class="n">RandomRelaxation</span><span class="p">())</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">runtime</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">constraint_rule</span><span class="o">.</span><span class="n">eps_cv</span><span class="p">))</span>
+</pre></div>
+</div>
+</section>
+<section id="id6">
+<h3>1つのコミットポイントの中の順序<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>同じ位置への<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>が2つ、または同じパラメータへの<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>が2つあるときは、最後の要求が有効です。</p></li>
 <li><p>置換は要求の順に適用されます。親より先に要求した子は、置かれた先の親ごと失われます。親の後に要求した子は、新しい親に入ります。</p></li>
@@ -646,15 +700,15 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 <li><p>宣言されていないパラメータは、コンポーネントを作り直して変更します。作り直しは置換として扱われます。後から同じ位置へ<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>を要求すると、そちらが有効です。その位置か内側の位置の置換がすでに予約されているときは、<code class="docutils literal notranslate"><span class="pre">request()</span></code>がパラメータの変更を断ります。このようなパラメータは先に要求してください。</p></li>
 </ul>
 </section>
-<section id="id6">
-<h3>実行に渡すコンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
+<section id="id7">
+<h3>実行に渡すコンポーネント<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>がオプティマイザーをコピーするのと同じく、実行は要求されたコンポーネントのコピーを置きます。渡したコンポーネントに実行の状態は残らず、複数の実行で使えます。置かれたコピーは<code class="docutils literal notranslate"><span class="pre">runtime.optimizer</span></code>から読みます。</p>
 <p>1つの実行の中では、同じオブジェクトは同じコピーを指します。置かれている間にもう一度要求しても何も変わりません。別のコンポーネントに替えた後で要求すると、コピーが以前の状態のまま戻ります。これは、渡したコンポーネントの内側にあるコンポーネントにも当てはまります。後から子だけを要求しても、子の状態と乱数は保たれます。実行がコピーした後に書き換えたコンポーネントが要求に含まれていると、要求は断られます。コピーしたときとコンストラクタ引数または子が違うものが、書き換えたコンポーネントに当たります。値を変えるときは、置かれたコピーに<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>を要求するか、新しいコンポーネントを渡してください。書き換えを元に戻せば、同じコンポーネントをまた使えます。最初の要求が断られたコンポーネントにはまだコピーがないため、直してからもう一度要求できます。コンポーネント、数値、文字列、配列、リスト、タプル、辞書のどれでもないオブジェクトは、内部を書き換えても検出されません。リストや配列の中にあるときも同じです。引数と同じ名前（または先頭に<code class="docutils literal notranslate"><span class="pre">_</span></code>を付けた名前）の属性に値を持たないクラスでも、書き換えは検出されません。コンストラクタ引数を記録しないクラスのコンポーネントでは、最初のコピーが使われ続けます。これらの場合は新しいコンポーネントを渡してください。
 <code class="docutils literal notranslate"><span class="pre">copy.deepcopy</span></code>が失敗するコンポーネントは断られます。<code class="docutils literal notranslate"><span class="pre">__deepcopy__</span></code>がコンポーネント以外を返すときと、元とコンポーネントを共有するコピーを返すときも同じです。
 実行を作ったオプティマイザーから取り出したコンポーネントは、実行にとって新しいコンポーネントです。要求すると新しいコピーから始まります。</p>
 </section>
-<section id="id7">
-<h3>断られた変更<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
+<section id="id8">
+<h3>断られた変更<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>は、コミットポイントで変更が断られたときの動作を選びます。どちらの設定でも、公開済みの構成が有効なまま残り、そのコミットポイントの変更はすべて予約から外れます。進行中の評価を待っている変更は予約に残ります。</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;continue&quot;</span></code>は理由を付けて警告し、次の試行を実行します。</p></li>
@@ -702,27 +756,27 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 <p>行った時点ですでに誤っている変更は、それだけが断られます。<code class="docutils literal notranslate"><span class="pre">request()</span></code>と<code class="docutils literal notranslate"><span class="pre">pending</span></code>への書き込みはその場で<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>を送出し、すでに予約されている変更は残ります。コントローラーの<code class="docutils literal notranslate"><span class="pre">decide()</span></code>の中で<code class="docutils literal notranslate"><span class="pre">pending</span></code>に書き込んだときも同じで、<code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>の設定によらず例外が<code class="docutils literal notranslate"><span class="pre">step()</span></code>の外に出ます。<code class="docutils literal notranslate"><span class="pre">on_rejection</span></code>に従わせるには、<code class="docutils literal notranslate"><span class="pre">decide()</span></code>からコマンドを返してください。コマンドが1つ断られると、そのコントローラーのほかのコマンドも取り消されます。<code class="docutils literal notranslate"><span class="pre">&quot;stop&quot;</span></code>では、同じコミットポイントで適用されるはずだった変更も断られます。</p>
 <p>次の失敗は実行を停止し、<code class="docutils literal notranslate"><span class="pre">ReplacementRejectedError.recoverable</span></code>は<code class="docutils literal notranslate"><span class="pre">False</span></code>になります。値の適用中に送出されたその他の例外や割込み、<code class="docutils literal notranslate"><span class="pre">Transition</span></code>の失敗、評価を発行した後の失敗です。以後の<code class="docutils literal notranslate"><span class="pre">step()</span></code>は同じ例外を送出しますが、<code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code>と最後の観測は変更前の状態を示します。<code class="docutils literal notranslate"><span class="pre">runtime.optimizer</span></code>と<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.describe()</span></code>は、失敗した変更のコンポーネントをすでに示しています。公開済みのコンポーネントは観測のツリーで確認できます。続けるには新しいランタイムを作ってください。</p>
 </section>
-<section id="id8">
-<h3>変更の効果<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
+<section id="id9">
+<h3>変更の効果<a class="headerlink" href="#id9" title="Link to this heading">#</a></h3>
 <p>どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、バインディングバージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>を発火します。
 必要なPopulation列を欠く置換は拒否されることがあります。列を準備する遷移を使うか、<code class="docutils literal notranslate"><span class="pre">Population.add_columns()</span></code>で追加します。
 ロールメソッドの外からコンポーネント属性へ直接代入すると、結び付け済みの間は拒否されます。<code class="docutils literal notranslate"><span class="pre">pending</span></code>またはコマンドを使ってください。</p>
 </section>
 </section>
-<section id="id9">
-<h2>コールバックと観測<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<section id="id10">
+<h2>コールバックと観測<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">runtime.callbacks.register(EventType,</span> <span class="pre">handler)</span></code>は、<code class="docutils literal notranslate"><span class="pre">RunStartEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">RunEndEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">GenerationStartEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">GenerationEndEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>、<code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>などのライフサイクルイベントを受け取ります。
 ハンドラーは<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>を持つイベントを受け取ります。<code class="docutils literal notranslate"><span class="pre">event.ctx</span></code>は<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>、<code class="docutils literal notranslate"><span class="pre">gen</span></code>、<code class="docutils literal notranslate"><span class="pre">fe</span></code>、<code class="docutils literal notranslate"><span class="pre">problem</span></code>、<code class="docutils literal notranslate"><span class="pre">population</span></code>を公開する読み取り専用の観測プロトコルです。
 <code class="docutils literal notranslate"><span class="pre">state.population</span></code>、<code class="docutils literal notranslate"><span class="pre">state.archive</span></code>、<code class="docutils literal notranslate"><span class="pre">state.pareto_archive</span></code>のような観測フィールドは読み取り専用ビューです。配列は<code class="docutils literal notranslate"><span class="pre">get_array()</span></code>で読みます。
 公開後は、ハンドラーの例外や<code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は配信後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。公開から配信完了まで最初のSIGINTは保留され、失敗は到着順に合流し、2回目のSIGINTは即座に中断します。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は<a class="reference internal" href="../concepts/observation_and_state/callbacks.html"><span class="std std-doc">CallbackManager</span></a>を参照してください。</p>
 </section>
-<section id="id10">
-<h2>関連ページ<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<section id="id11">
+<h2>関連ページ<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <p>観測フィールドは<a class="reference internal" href="../concepts/observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>、戦略の提案は<a class="reference internal" href="../concepts/execution_and_evaluation/strategies.html"><span class="std std-doc">OptimizationStrategy</span></a>、拡張手順は<a class="reference internal" href="extensions.html"><span class="std std-doc">フレームワーク拡張</span></a>を参照してください。
 公開型のimport経路は<a class="reference internal" href="../api/index.html"><span class="std std-doc">APIリファレンス</span></a>で確認します。</p>
 </section>
-<section id="id11">
-<h2>参照<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
+<section id="id12">
+<h2>参照<a class="headerlink" href="#id12" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Runtime.html#saealib.Runtime" title="saealib.Runtime"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Runtime</span></code></a></p></li>
 <li><p><a class="reference internal" href="../api/_autosummary/saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Optimizer</span></code></a></p></li>
@@ -785,15 +839,16 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">ステップ、反復、実行、結果</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">構築時と利用時</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">実行中の構成変更</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">1つのコミットポイントの中の順序</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">実行に渡すコンポーネント</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">断られた変更</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">変更の効果</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">コントローラーの乱数</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">1つのコミットポイントの中の順序</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">実行に渡すコンポーネント</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">断られた変更</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">変更の効果</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">コールバックと観測</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">関連ページ</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">コールバックと観測</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">関連ページ</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">参照</a></li>
 </ul>
   </nav></div>
 

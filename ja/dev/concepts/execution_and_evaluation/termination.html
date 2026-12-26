@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Termination &#8212; saealib 0.1.1.dev264+gd1cc45737 ドキュメント</title>
+    <title>Termination &#8212; saealib 0.1.1.dev266+ga5d3f90af ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=999be684"></script>
+    <script src="../../_static/documentation_options.js?v=b9855775"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -669,7 +669,50 @@
 <p>最外側の最適化が評価を計上しないコミット済みステップを100回連続で経過し、run全体（内側の最適化を含むすべての問題）の評価回数が変わらず、実行中の評価もないとき、runは戦略名と回数を示す<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>を1回出します。runはそのまま続くため、ステップが何も評価しないrunは<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>だけでは終わらず、<code class="docutils literal notranslate"><span class="pre">max_steps(...)</span></code>または<code class="docutils literal notranslate"><span class="pre">max_gen(...)</span></code>で上限を決める必要があります。</p>
 </section>
 <section id="id3">
-<h2>実行中のしきい値の変更<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<h2>コンポーネントが読む評価上限<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>コンポーネントは実行中または<code class="docutils literal notranslate"><span class="pre">standalone</span></code>ブロックの中で<code class="docutils literal notranslate"><span class="pre">self.progress.max_fe</span></code>と<code class="docutils literal notranslate"><span class="pre">self.progress.ratio</span></code>を読みます。<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>は、終了条件が決める数と、その最適化の問題およびその<code class="docutils literal notranslate"><span class="pre">source</span></code>の連鎖にあるすべての問題の<code class="docutils literal notranslate"><span class="pre">hard_max_fe</span></code>のうち最小のものです。終了条件では<code class="docutils literal notranslate"><span class="pre">max_fe(...)</span></code>がその値を与え、複数の<code class="docutils literal notranslate"><span class="pre">Termination.conditions</span></code>と<code class="docutils literal notranslate"><span class="pre">|</span></code>は既知の最小値を、<code class="docutils literal notranslate"><span class="pre">&amp;</span></code>は両辺が既知のときだけ大きい方を与えます。<code class="docutils literal notranslate"><span class="pre">~</span></code>、独自の条件、それ以外の組み込み条件、および<code class="docutils literal notranslate"><span class="pre">is_terminated</span></code>を上書きした派生（条件・<code class="docutils literal notranslate"><span class="pre">Termination</span></code>のどちらも）は不明で、<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>は<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の派生が<code class="docutils literal notranslate"><span class="pre">should_stop</span></code>を上書きしても終了条件から決まります。</p>
+<p><code class="docutils literal notranslate"><span class="pre">ratio</span></code>は<code class="docutils literal notranslate"><span class="pre">min(1,</span> <span class="pre">fe</span> <span class="pre">/</span> <span class="pre">max_fe)</span></code>で、<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>が<code class="docutils literal notranslate"><span class="pre">0</span></code>のときは<code class="docutils literal notranslate"><span class="pre">1</span></code>です。上限が不明なときにどちらかのプロパティを読むと、<code class="docutils literal notranslate"><span class="pre">unknown_max_fe</span></code>コードの<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になります。これらを読むコンポーネントには<code class="docutils literal notranslate"><span class="pre">reads_max_fe</span> <span class="pre">=</span> <span class="pre">True</span></code>を設定するか、計算する宣言にはプロパティを使います。そうすると、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>、コンポーネントや終了条件の置き換えまたは上限を不明にするパラメータ変更の確定点、および問題が呼び出し前に決まっていない<code class="docutils literal notranslate"><span class="pre">solve()</span></code>/<code class="docutils literal notranslate"><span class="pre">branch()</span></code>の雛形をコピーする呼び出しで拒否されます。boolでもプロパティでもない宣言はクラス定義時に<code class="docutils literal notranslate"><span class="pre">unknown_declared_value</span></code>になり、プロパティが返す無効な値は実行前に拒否されます。各島は自分の終了条件と問題の連鎖を読みます。<code class="docutils literal notranslate"><span class="pre">source</span></code>の問題の予算を共有する島はそれぞれratioが1に届かないため、島ごとに独自の<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>を付けてください。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sl</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Halfway</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">TerminationCondition</span><span class="p">):</span>
+    <span class="n">reads_max_fe</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">pass</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_terminated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">ratio</span> <span class="o">&gt;=</span> <span class="mf">0.5</span>
+
+
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">sl</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span>
+        <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
+        <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">direction</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">],</span>
+        <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">],</span>
+        <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span>
+    <span class="p">),</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">DirectStrategy</span><span class="p">(</span>
+        <span class="n">algorithm</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">GA</span><span class="p">(</span>
+            <span class="n">sl</span><span class="o">.</span><span class="n">CrossoverSBX</span><span class="p">(</span><span class="n">prob</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">eta</span><span class="o">=</span><span class="mi">15</span><span class="p">),</span>
+            <span class="n">sl</span><span class="o">.</span><span class="n">MutationPolynomial</span><span class="p">(</span><span class="n">eta</span><span class="o">=</span><span class="mi">20</span><span class="p">),</span>
+            <span class="n">sl</span><span class="o">.</span><span class="n">TournamentSelection</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
+            <span class="n">sl</span><span class="o">.</span><span class="n">TruncationSelection</span><span class="p">(),</span>
+        <span class="p">)</span>
+    <span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">RandomInitializer</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">sl</span><span class="o">.</span><span class="n">Termination</span><span class="p">(</span><span class="n">sl</span><span class="o">.</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">40</span><span class="p">),</span> <span class="n">Halfway</span><span class="p">()),</span>
+<span class="p">)</span>
+<span class="k">with</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">runtime</span><span class="p">:</span>
+    <span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+</pre></div>
+</div>
+</section>
+<section id="id4">
+<h2>実行中のしきい値の変更<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">max_fe</span></code>、<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>、<code class="docutils literal notranslate"><span class="pre">max_steps</span></code>、<code class="docutils literal notranslate"><span class="pre">f_target</span></code>の<code class="docutils literal notranslate"><span class="pre">value</span></code>と、<code class="docutils literal notranslate"><span class="pre">stalled</span></code>の<code class="docutils literal notranslate"><span class="pre">window</span></code>/<code class="docutils literal notranslate"><span class="pre">tol</span></code>はruntime parameterです。コントローラーや<code class="docutils literal notranslate"><span class="pre">runtime.request</span></code>が確定点で変更でき、変更はrunが次に参照する観測から適用されます。回数は整数または整数値の浮動小数を受け付けて整数として保存します。<code class="docutils literal notranslate"><span class="pre">max_fe</span></code>、<code class="docutils literal notranslate"><span class="pre">max_gen</span></code>、<code class="docutils literal notranslate"><span class="pre">max_steps</span></code>は0以上、<code class="docutils literal notranslate"><span class="pre">stalled</span></code>は1以上の<code class="docutils literal notranslate"><span class="pre">window</span></code>と0以上の有限の<code class="docutils literal notranslate"><span class="pre">tol</span></code>を要求し、<code class="docutils literal notranslate"><span class="pre">f_target</span></code>はNaNを拒否します。複数パラメータの変更は、どれも代入する前にすべてを検証します。無効な構築値やパラメータ書き込みは、パラメータ名、値、許容範囲を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>になります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">SetParameter</span>
 
@@ -681,8 +724,8 @@
 <p>コマンドは<code class="docutils literal notranslate"><span class="pre">runtime.request(...)</span></code>で予約するか、<code class="docutils literal notranslate"><span class="pre">Controller.decide()</span></code>メソッドから返します。構築時のconfigurationと条件のregistry specは変更に追随します。それ以外の名前への書き込みは拒否され、値も履歴も変わりません。
 ルートのterminationを置き換えるには、<code class="docutils literal notranslate"><span class="pre">ReplaceComponent(&quot;termination&quot;,</span> <span class="pre">Termination(...))</span></code>または<code class="docutils literal notranslate"><span class="pre">runtime.optimizer.pending.termination</span> <span class="pre">=</span> <span class="pre">Termination(...)</span></code>を使います。</p>
 </section>
-<section id="id4">
-<h2>Terminationの拡張<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<section id="id5">
+<h2>Terminationの拡張<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>は抽象基底クラスではなく、任意のcallableを受け取って<code class="docutils literal notranslate"><span class="pre">|</span></code>(OR)/<code class="docutils literal notranslate"><span class="pre">&amp;</span></code>(AND)/<code class="docutils literal notranslate"><span class="pre">~</span></code>(NOT)という演算子オーバーロードを提供する合成用のラッパーです。
 <code class="docutils literal notranslate"><span class="pre">OptimizationState</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>を返すプレーンな関数はどこでも自動的に<code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>へ変換されるため、独自の終了条件を追加するのに基底クラスを継承する必要はありません。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span><span class="p">,</span> <span class="n">max_fe</span>
@@ -727,15 +770,15 @@
 <p><code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>のコンストラクタの<code class="docutils literal notranslate"><span class="pre">spec</span></code>引数は、<a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">Registry</span></a>がラップしたcallableをプリセットへシリアライズするときに使う内部フィールドであり、通常のユーザーコードで意識する必要はありません。</p>
 </div>
 </section>
-<section id="id5">
-<h2>関連コンポーネント<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id6">
+<h2>関連コンポーネント<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../observation_and_state/optimization_state.html"><span class="std std-doc">OptimizationState</span></a>：各終了条件が受け取るstate</p></li>
 <li><p><a class="reference internal" href="../extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a>：<code class="docutils literal notranslate"><span class="pre">Registry</span></code>による設定駆動の構築</p></li>
 </ul>
 </section>
-<section id="id6">
-<h2>参照<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<section id="id7">
+<h2>参照<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Termination.html#saealib.Termination" title="saealib.Termination"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Termination</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.TerminationCondition.html#saealib.TerminationCondition" title="saealib.TerminationCondition"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.TerminationCondition</span></code></a></p></li>
@@ -797,11 +840,12 @@
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">Terminationの役割</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">組み込み終了条件</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">実行中のしきい値の変更</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">Terminationの拡張</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">コンポーネントが読む評価上限</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">実行中のしきい値の変更</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">Terminationの拡張</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#registry-specpickle">コピー、registry spec、pickle</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">参照</a></li>
 </ul>
   </nav></div>
 

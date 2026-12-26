@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Canonical Imports &#8212; saealib 0.1.1.dev264+gd1cc45737 documentation</title>
+    <title>Canonical Imports &#8212; saealib 0.1.1.dev266+ga5d3f90af documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=00815d2a"></script>
+    <script src="../_static/documentation_options.js?v=209fecdb"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -911,8 +911,14 @@ available.</p>
 <section id="framework-and-runtime-extension-apis">
 <h2>3. Framework and runtime extension APIs<a class="headerlink" href="#framework-and-runtime-extension-apis" title="Link to this heading">#</a></h2>
 <p>Use <code class="docutils literal notranslate"><span class="pre">saealib.component</span></code> for the component base class, roles, parameters,
-positions, and configuration values:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span><span class="p">,</span> <span class="n">Role</span><span class="p">,</span> <span class="n">RoleMethod</span><span class="p">,</span> <span class="n">runtime_parameters</span>
+positions, configuration values, and <code class="docutils literal notranslate"><span class="pre">standalone</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">Component</span><span class="p">,</span>
+    <span class="n">Role</span><span class="p">,</span>
+    <span class="n">RoleMethod</span><span class="p">,</span>
+    <span class="n">runtime_parameters</span><span class="p">,</span>
+    <span class="n">standalone</span><span class="p">,</span>
+<span class="p">)</span>
 </pre></div>
 </div>
 <p>Use <code class="docutils literal notranslate"><span class="pre">saealib.execution</span></code> for runtime handles and commit commands:</p>

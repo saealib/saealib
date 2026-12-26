@@ -989,8 +989,7 @@ for _shared_name, _shared_description, _shared_resolution in (
         "wide floating-point array or an optimizer whose constructor has no "
         "shared argument.",
         "Convert the array with astype(...) to a supported dtype, or give the "
-        "optimizer a shared argument or a _registry_spec that writes its "
-        "values.",
+        "optimizer a shared argument.",
     ),
 ):
     DIAGNOSTIC_CODES.register(

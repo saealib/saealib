@@ -15,7 +15,20 @@ from _support.surrogate_fixtures import UncopyableSurrogate
 from sklearn.linear_model import LinearRegression
 
 import saealib.component
+from saealib import (
+    GA,
+    CrossoverSBX,
+    IndividualBasedStrategy,
+    Islands,
+    MutationPolynomial,
+    Optimizer,
+    RandomInitializer,
+    TournamentSelection,
+    TruncationSelection,
+    max_gen,
+)
 from saealib.component import Component, standalone
+from saealib.exceptions import ConfigurationError
 from saealib.execution._component_streams import _standalone
 from saealib.surrogate.accuracy import (
     RMSE,
@@ -28,7 +41,7 @@ from saealib.surrogate.accuracy import (
     SurrogateAccuracy,
 )
 from saealib.surrogate.base import Surrogate
-from saealib.surrogate.manager import LocalSurrogateManager
+from saealib.surrogate.manager import GlobalSurrogateManager, LocalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
@@ -716,3 +729,134 @@ def test_kfold_accuracy_evaluator_n_splits_is_at_least_two() -> None:
             KFoldAccuracyEvaluator(n_splits=bad)  # ty: ignore[invalid-argument-type]
         message = str(raised.value)
         assert "n_splits" in message and ">= 2" in message
+
+
+def _unstarted_island_root(surrogate: Surrogate, *, shared=None):
+    problem = shared_accuracy_problem(2)
+    algorithm = GA(
+        CrossoverSBX(prob=0.9, eta=15),
+        MutationPolynomial(eta=20),
+        TournamentSelection(2),
+        TruncationSelection(),
+    )
+    strategy = IndividualBasedStrategy(
+        0.5,
+        algorithm=algorithm,
+        surrogate_manager=GlobalSurrogateManager(surrogate),
+    )
+    island = Optimizer(
+        strategy=strategy,
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+        shared=shared,
+    )
+    return Islands([island], problem=problem)
+
+
+def test_accuracy_copy_without_shared_use_works_before_island_starts(
+    checked_runtime,
+) -> None:
+    x = np.arange(6.0).reshape(-1, 1)
+    y = x**2
+    root = _unstarted_island_root(RBFSurrogate(GaussianKernel()))
+
+    with checked_runtime(root, seed=0) as runtime:
+        surrogate = runtime.optimizer.islands[0].strategy.surrogate_manager.surrogate
+        accuracy = KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+            surrogate, x, y
+        )
+
+    assert accuracy.n_samples > 0
+
+
+def test_accuracy_copy_before_start_refuses_surrogate_using_shared(
+    checked_runtime,
+) -> None:
+    events: list[tuple[Any, ...]] = []
+    surrogate = shared_accuracy_surrogate(events, writes=False)
+    x = np.arange(6.0).reshape(-1, 1)
+    y = x**2
+    root = _unstarted_island_root(surrogate, shared={"v": 1})
+
+    with checked_runtime(root, seed=0) as runtime:
+        placed = runtime.optimizer.islands[0].strategy.surrogate_manager.surrogate
+        with pytest.raises(ConfigurationError) as refused:
+            KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(placed, x, y)
+        assert refused.value.code == "component_unbound"
+
+    assert events == []
+
+
+def test_accuracy_copies_share_arrays_read_only_without_copying() -> None:
+    class ArraySurrogate(Surrogate):
+        reads_shared = ("arr",)
+        seen: ClassVar[list[tuple[bool, bool]]] = []
+        original: ClassVar[Any] = None
+
+        def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+            del train_x, train_y
+            arr = self.shared["arr"]
+            type(self).seen.append(
+                (
+                    bool(arr.flags.writeable),
+                    bool(np.shares_memory(arr, type(self).original)),
+                )
+            )
+
+        def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+            return SurrogatePrediction.objective(
+                value=np.zeros((len(test_x), 1), dtype=float)
+            )
+
+    x, y = _sphere_data(6)
+    surrogate = ArraySurrogate()
+    problem = shared_accuracy_problem(1)
+    with standalone(
+        surrogate,
+        problem=problem,
+        rng=np.random.default_rng(0),
+        shared={"arr": np.array([1.0, 2.0], dtype=np.float64)},
+    ) as bound:
+        ArraySurrogate.original = bound.shared["arr"]
+        KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(bound, x, y)
+
+    assert len(ArraySurrogate.seen) == 3
+    assert all(
+        writeable is False and shared is True
+        for writeable, shared in ArraySurrogate.seen
+    )
+
+
+def test_accuracy_copy_takes_current_shared_values_at_first_use_per_copy() -> None:
+    class LateSurrogate(Surrogate):
+        reads_shared = ("v",)
+        writes_shared = ("v",)
+        source: ClassVar[Any] = None
+        seen: ClassVar[list[tuple[int, int]]] = []
+
+        def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+            del train_x, train_y
+            type(self).source.shared["v"] = 6
+
+        def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+            first = self.shared["v"]
+            type(self).source.shared["v"] = 9
+            second = self.shared["v"]
+            type(self).seen.append((first, second))
+            return SurrogatePrediction.objective(
+                value=np.zeros((len(test_x), 1), dtype=float)
+            )
+
+    x, y = _sphere_data(6)
+    surrogate = LateSurrogate()
+    problem = shared_accuracy_problem(1)
+    with standalone(
+        surrogate,
+        problem=problem,
+        rng=np.random.default_rng(0),
+        shared={"v": 5},
+    ) as bound:
+        LateSurrogate.source = bound
+        KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(bound, x, y)
+
+    assert LateSurrogate.seen == [(6, 6), (6, 6), (6, 6)]

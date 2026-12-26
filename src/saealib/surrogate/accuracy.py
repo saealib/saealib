@@ -196,8 +196,9 @@ class AccuracyEvaluator(ABC):
     -----
     A copy made for a fold or a held-out row binds ``self.rng``,
     ``self.problem``, ``self.progress``, and ``self.shared`` as in the
-    original; its shared values start from the current values, and a shared
-    write stays in that copy.
+    original; its shared values are taken from the current values when a
+    component of the copy first uses ``self.shared``, arrays stay read-only and
+    are not copied, and a shared write stays in that copy.
     """
 
     def __init__(
@@ -249,8 +250,10 @@ class KFoldAccuracyEvaluator(AccuracyEvaluator):
     one row per fold the result is that of :class:`LOOAccuracyEvaluator`. The
     shuffle follows the surrogate's
     random stream without advancing it, and is fixed outside a run. Each fold
-    copy starts from the current shared values, and its shared writes stay in
-    the copy. An exception from fitting or predicting propagates.
+    copy takes the current shared values when a component of the copy first
+    uses ``self.shared``, arrays stay read-only and are not copied, and its
+    shared writes stay in the copy. An exception from fitting or predicting
+    propagates.
 
     Parameters
     ----------

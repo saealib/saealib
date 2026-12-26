@@ -1647,7 +1647,7 @@ def test_subclass_that_changes_shared_is_refused_when_saving(
     message = str(refused_spec.value)
     assert refused_spec.value.code == "shared_values_not_serializable"
     assert "constructor changes 'shared'" in message
-    assert "array" in message
+    assert "changed after construction" not in message
     assert "pass 'shared' on unchanged" in message
     assert "_registry_spec" not in message
 
@@ -1677,3 +1677,28 @@ def test_exact_optimizer_and_forwarding_subclass_write_their_held_shared_values(
     rebuilt = build(to_spec(forwarding))
     assert rebuilt.label == "forwarding"
     assert rebuilt._shared_values["v"].tolist() == [3, 4]
+
+
+def test_unchanged_shared_subclass_writes_construction_values_after_caller_changes(
+    tmp_path: Path,
+) -> None:
+    array = np.array([1, 2], dtype=np.int32)
+    pair_array = np.array([4.0], dtype=np.float64)
+    shared = {"v": array, "pair": (3, pair_array)}
+    optimizer = _SharedSubclassOptimizer("unchanged", shared=shared)
+    array[0] = 99
+    pair_array[0] = 88.0
+    shared["v"] = np.array([7, 8], dtype=np.int32)
+    shared["pair"] = (9, np.array([10.0], dtype=np.float64))
+    shared["extra"] = "changed"
+
+    rebuilt = build(to_spec(optimizer))
+    assert rebuilt._shared_values["v"].tolist() == [1, 2]
+    assert rebuilt._shared_values["pair"][1].tolist() == [4.0]
+    assert set(rebuilt._shared_values) == {"v", "pair"}
+
+    path = save_preset(optimizer, tmp_path / "unchanged.yaml")
+    loaded = load_preset(path)["optimizer"]
+    assert loaded._shared_values["v"].tolist() == [1, 2]
+    assert loaded._shared_values["pair"][1].tolist() == [4.0]
+    assert set(loaded._shared_values) == {"v", "pair"}

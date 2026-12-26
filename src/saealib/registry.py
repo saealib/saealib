@@ -512,10 +512,9 @@ def _shared_constructor_refusal(
     """Return the refusal for a subclass constructor that changes ``shared``."""
     return ConfigurationError(
         f"Cannot serialize {_path_text(path, root)} ({type_name!r}): its "
-        "constructor changes 'shared', or an array in it was changed after "
-        "construction, or its recorded value is not a dict or None "
-        "(shared_values_not_serializable); a subclass has to pass 'shared' on "
-        "unchanged",
+        "constructor changes 'shared', or its recorded value is not a dict or "
+        "None (shared_values_not_serializable); a subclass has to pass 'shared' "
+        "on unchanged",
         code="shared_values_not_serializable",
     )
 

@@ -126,7 +126,7 @@ class Recorder:
             known = ~np.isnan(rows.get_array("f")).any(axis=1)
         elif event.method == "apply_results":
             results = event.inputs["results"]
-            step = event.component.progress.step
+            step = event.progress.step
             rows, known = results.candidates, np.asarray(results.evaluated)
         else:
             return

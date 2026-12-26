@@ -122,6 +122,42 @@ def test_unbound_and_refused_step_once_and_observation() -> None:
     assert child.observation.finish_reason is None
 
 
+def test_direct_delegation_to_a_child_optimizer_guides_to_solve_or_branch() -> None:
+    class Delegating(Optimizer):
+        def __init__(self, inner: Optimizer) -> None:
+            super().__init__(
+                strategy=ScriptedStrategy(n=1),
+                initializer=RandomInitializer(1, 1),
+                termination=max_gen(1),
+            )
+            self.inner = inner
+
+        def apply_results(self, results, population, archive, pareto_archive):
+            return self.inner.apply_results(
+                results, population, archive, pareto_archive
+            )
+
+    inner = Optimizer(
+        strategy=ScriptedStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
+    )
+    runtime = _runtime_configured(
+        Delegating(inner), _problem(1), ScriptedEvaluator(), seed=1
+    )
+    try:
+        with pytest.raises(ConfigurationError) as refused:
+            runtime.run()
+    finally:
+        runtime.close()
+    assert refused.value.code == "component_unbound"
+    message = str(refused.value)
+    assert "has not started" in message
+    assert "solve()" in message
+    assert "branch()" in message
+
+
 def test_child_finished_step_once_does_nothing_inside_parent() -> None:
     state: dict[str, Any] = {}
 

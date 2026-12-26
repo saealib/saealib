@@ -401,12 +401,14 @@ def test_standalone_counts_finished_inner_generations(checked_runtime: Any) -> N
         propose_and_apply(bound, 2)
         propose_and_apply(bound, 2)
     assert [entry[3] for entry in acquisition.calls] == [0, 1, 0, 1]
+    assert [entry[3] for entry in manager.fits] == [0, 0]
     assert [gen for gen, _ in manager.ends] == [3, 3]
     with standalone(
         strategy, problem=problem, gen=3, rng=np.random.default_rng(1)
     ) as bound:
         propose_and_apply(bound, 5)
     assert [entry[3] for entry in acquisition.calls] == [0, 1, 0, 1, 3, 4]
+    assert [entry[3] for entry in manager.fits] == [0, 0, 3]
     assert [gen for gen, _ in manager.ends] == [3, 3, 6]
 
 

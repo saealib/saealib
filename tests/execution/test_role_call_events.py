@@ -32,6 +32,7 @@ from saealib.exceptions import ConfigurationError
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
     Optimizer,
+    Progress,
     Proposal,
     StepStatus,
 )
@@ -145,6 +146,97 @@ def test_role_call_events_reach_a_solve_copy_after_the_outer_step_commits() -> N
         assert seen["result"].position == position
     finally:
         runtime.close()
+
+
+def test_role_call_event_progress_is_kept_from_the_call_until_delivery(
+    checked_runtime: Any,
+) -> None:
+    seen: list[tuple[str, Progress]] = []
+
+    class RecordingStrategy(ScriptedStrategy):
+        def propose(self, population, archive, *, limit, comparator=None):
+            seen.append(("propose", self.progress))
+            return super().propose(
+                population, archive, limit=limit, comparator=comparator
+            )
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            seen.append(("apply_results", self.progress))
+            return super().apply_results(
+                results, population, archive, comparator=comparator
+            )
+
+    optimizer = Optimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=RecordingStrategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    events: list[RoleCallEvent] = []
+    with checked_runtime(optimizer, seed=1) as runtime:
+        runtime.callbacks.register(RoleCallEvent, events.append)
+        runtime.run()
+    strategy_events = [
+        (event.method, event.progress)
+        for event in events
+        if event.role == "strategy"
+        and event.method in ("propose", "apply_results")
+        and event.phase == "after"
+    ]
+    assert strategy_events == seen
+
+
+def test_role_call_event_progress_of_a_solve_copy_is_the_copy_counters() -> None:
+    seen: list[Progress] = []
+
+    class RecordingStrategy(ScriptedStrategy):
+        def apply_results(self, results, population, archive, *, comparator=None):
+            seen.append(self.progress)
+            return super().apply_results(
+                results, population, archive, comparator=comparator
+            )
+
+    inner = Optimizer(
+        strategy=RecordingStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    events: list[RoleCallEvent] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                getattr(strategy, "inner"),
+                key="progress",
+                problem=shifted_maximise_sphere_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _root, _caller, _statuses = _branch_run(
+        action, _branch_problem(2), attrs={"inner": inner}, generations=1
+    )
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        runtime.step()
+        runtime.step()
+    finally:
+        runtime.close()
+    child_events = [
+        event
+        for event in events
+        if event.position is not None
+        and str(event.position).startswith("strategy.inner")
+    ]
+    assert child_events
+    assert all(event.progress is not None for event in child_events)
+    applied = [
+        event.progress
+        for event in child_events
+        if event.role == "strategy"
+        and event.method == "apply_results"
+        and event.phase == "after"
+    ]
+    assert applied == seen
 
 
 def test_role_call_events_of_a_failed_solve_copy_are_not_delivered() -> None:

@@ -1686,7 +1686,7 @@ class _FixedRows(RandomInitializer):
     def __init__(self) -> None:
         super().__init__(len(FAILING_ROWS), len(FAILING_ROWS))
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         rows = population.empty_like(capacity=len(FAILING_ROWS))
         rows.extend({"x": FAILING_ROWS})
         return rows
@@ -1800,7 +1800,7 @@ def _numbered_problem(func: Any = _numbered_values, kind: Any = Problem) -> Prob
 
 
 class _NumberedRows(_FixedRows):
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         rows = population.empty_like(capacity=4)
         rows.extend({"x": np.array([[float(i), 0.0] for i in range(4)])})
         return rows
@@ -2156,7 +2156,7 @@ def constraint(x):
     return x[0] - 2
 
 class FixedRows(RandomInitializer):
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         rows = population.empty_like(capacity=4)
         rows.extend({"x": np.array([[float(i), 0.0] for i in range(4)])})
         return rows

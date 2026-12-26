@@ -19,7 +19,6 @@ from saealib.registry import register
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Progress
     from saealib.population import Archive
 
 
@@ -114,7 +113,8 @@ class CORSDistance(PointwiseAcquisition):
     saealib accepts any non-empty finite sequence of beta values in ``[0, 1]``;
     the paper's ordering and terminal-zero conditions are not required.
     ``prepare()`` resolves the entry of ``search_pattern`` selected by
-    ``progress.decision_count``; the first decision uses ``search_pattern[0]``.
+    ``self.progress.decision_count``; the first decision uses
+    ``search_pattern[0]``.
     The decision count is supplied by the runtime so repeated preparation
     caused by archive changes cannot skip a CORS phase. ``compute_reference()``
     remains available for context-free direct use and returns the first phase.
@@ -212,10 +212,10 @@ class CORSDistance(PointwiseAcquisition):
     ) -> CORSReference:
         """Return the archive reference using the first beta phase.
 
-        The runtime calls :meth:`prepare` with the decision's progress so
-        that the beta phase is derived from ``progress.decision_count``. Direct
-        calls to this context-free hook use the first phase and do not retain
-        mutable cycle state.
+        The runtime calls :meth:`prepare` so that the beta phase is derived
+        from ``self.progress.decision_count``. Direct calls to this
+        context-free hook use the first phase and do not retain mutable cycle
+        state.
         """
         return CORSReference(
             evaluated_x=archive.x,
@@ -227,16 +227,17 @@ class CORSDistance(PointwiseAcquisition):
         archive: Archive,
         rng: np.random.Generator | None = None,
         *,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> CORSReference:
         """Resolve the CORS reference for the current runtime decision.
 
-        ``progress.decision_count`` counts confirmed evaluation plans, so it is
-        unchanged by repeated preparation within a decision and advances by
-        one for each new synchronous or asynchronous decision.
+        ``self.progress.decision_count`` counts confirmed evaluation plans, so
+        it is unchanged by repeated preparation within a decision and advances
+        by one for each new synchronous or asynchronous decision.
         """
-        beta = self.search_pattern[progress.decision_count % len(self.search_pattern)]
+        beta = self.search_pattern[
+            self.progress.decision_count % len(self.search_pattern)
+        ]
         return CORSReference(evaluated_x=archive.x, beta=beta)
 
     def evaluate(
@@ -247,7 +248,6 @@ class CORSDistance(PointwiseAcquisition):
         rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        progress: Any,
         direction: np.ndarray | None = None,
     ) -> Any:
         """Score candidates, taking missing coordinates from ``candidates_x``.
@@ -266,7 +266,6 @@ class CORSDistance(PointwiseAcquisition):
             archive,
             rng=rng,
             prepared=prepared,
-            progress=progress,
             direction=direction,
         )
 

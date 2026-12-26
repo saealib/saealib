@@ -480,7 +480,6 @@ def test_a_swarm_is_told_once_with_the_rows_of_every_delivery(
             ),
             rows,
             None,
-            progress=None,
             comparator=object(),
         )
     (values,) = told
@@ -731,11 +730,11 @@ class _Caller(OptimizationStrategy):
         self.solves = solve
         self.found: list[Any] = []
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step == 1 and self.solves:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step == 1 and self.solves:
             state = self.solve(self.template, key=0, population=self.rows)
             self.found.append(state.population)
-        elif progress.step == 1:
+        elif self.progress.step == 1:
             child = self.branch(self.template, key=0, population=self.rows)
             child.step_once()
             self.found.append(child.observation.population)
@@ -743,9 +742,7 @@ class _Caller(OptimizationStrategy):
             self.found.append(child.observation.population)
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         return None
 
 

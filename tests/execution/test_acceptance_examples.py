@@ -214,9 +214,9 @@ class _WatchingAcquisition(MeanPrediction):
         super().__init__()
         self.preparations: list[tuple[Any, Any]] = []
 
-    def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
-        self.preparations.append((progress, rng))
-        return super().prepare(archive, rng=rng, progress=progress)
+    def prepare(self, archive, rng=None):  # ty: ignore[incompatible-method-override]
+        self.preparations.append((self.progress, rng))
+        return super().prepare(archive, rng=rng)
 
 
 class _WatchingFeedback(MixedFeedback):

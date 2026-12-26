@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from saealib.execution.driving import Progress
+from saealib import standalone
 from saealib.surrogate.accuracy import AccuracyEvaluator, SurrogateAccuracy
 from saealib.surrogate.base import Surrogate
 from saealib.surrogate.prediction import SurrogatePrediction
@@ -37,30 +37,31 @@ class FixedAccuracyEvaluator(AccuracyEvaluator):
 
 
 def acquisition_call_arguments():
-    """Return the generator and counters an unbound acquisition call takes."""
+    """Return the generator an unbound acquisition call takes."""
     return {
         "rng": np.random.default_rng(0),
-        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
     }
 
 
-def score_in_direction(acquisition, prediction, direction, archive=None):
+def score_in_direction(
+    acquisition, prediction, direction, archive=None, *, decision_count=0
+):
     """Prepare and score ``prediction`` with a passed direction, outside a run."""
-    arguments = {
-        "direction": direction,
-        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
-    }
-    prepared = None
-    if archive is not None:
-        prepared = acquisition.prepare(archive, np.random.default_rng(0), **arguments)
-    return acquisition.evaluate(
-        np.zeros((len(prediction.value), 1)),
-        prediction,
-        archive,
-        np.random.default_rng(1),
-        prepared=prepared,
-        **arguments,
-    ).scores
+    arguments = {"direction": direction}
+    with standalone(acquisition, decision_count=decision_count):
+        prepared = None
+        if archive is not None:
+            prepared = acquisition.prepare(
+                archive, np.random.default_rng(0), **arguments
+            )
+        return acquisition.evaluate(
+            np.zeros((len(prediction.value), 1)),
+            prediction,
+            archive,
+            np.random.default_rng(1),
+            prepared=prepared,
+            **arguments,
+        ).scores
 
 
 def objective_prediction(value, std=None):

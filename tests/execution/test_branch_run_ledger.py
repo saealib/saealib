@@ -601,14 +601,12 @@ def test_a_problem_held_in_a_container_subclass_keeps_its_budget_across_copies()
         def __init__(self, child: Optimizer) -> None:
             self.child = child
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
             self.solve(self.child, key="inner", problem=self.held["held"])
             return Proposal(candidates=population.empty_like())
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 
@@ -760,7 +758,6 @@ class _FixedProbeStrategy(ScriptedStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator: Any = None,
     ) -> None:
         return None
@@ -833,10 +830,8 @@ class _RefillingBranching(ScriptedStrategy):
         self.results: list[Any] = []
         self.log_after_branch: list[list[tuple[int, bool]]] = []
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
-        if progress.step == 2:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+        if self.progress.step == 2:
             self.results.append(self.solve(self.inner, key="branch"))
             self.log_after_branch.append(
                 [
@@ -847,7 +842,6 @@ class _RefillingBranching(ScriptedStrategy):
         return super().propose(
             population,
             archive,
-            progress=progress,
             limit=limit,
             comparator=comparator,
         )
@@ -1014,15 +1008,13 @@ def test_nested_run_ledger_branch_retries_equal_and_releases_problems() -> None:
         def __init__(self, inner: Optimizer) -> None:
             self.inner = inner
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+            if self.progress.step == 1:
                 nested_calls.append(self.solve(self.inner, key="nested"))
             return Proposal(candidates=population.empty_like())
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 
@@ -1449,9 +1441,9 @@ def test_nested_branches_with_equal_inner_keys_keep_outer_keys() -> None:
                 self.nested = nested
 
             def propose(
-                self, population, archive, *, progress, limit, comparator=None
+                self, population, archive, *, limit, comparator=None
             ) -> Proposal:
-                if progress.step == 1:
+                if self.progress.step == 1:
                     region = self.problem.derive(
                         lb=[-1.0, -1.0], ub=[1.0, 1.0], hard_max_fe=2
                     )
@@ -1459,7 +1451,7 @@ def test_nested_branches_with_equal_inner_keys_keep_outer_keys() -> None:
                 return Proposal(candidates=population.empty_like())
 
             def apply_results(
-                self, results, population, archive, *, progress, comparator=None
+                self, results, population, archive, *, comparator=None
             ) -> None:
                 pass
 

@@ -84,7 +84,6 @@ from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
-    Progress,
     ProposalResults,
     StepStatus,
 )
@@ -135,9 +134,8 @@ class _ScoreAcquisition(AcquisitionFunction):
         rng=None,
         *,
         prepared=None,
-        progress=None,
     ) -> AcquisitionResult:
-        del candidates_x, prediction, archive, rng, prepared, progress
+        del candidates_x, prediction, archive, rng, prepared
         return AcquisitionResult(scores=self.scores.copy())
 
 
@@ -146,9 +144,9 @@ class _RecordingCORS(CORSDistance):
         super().__init__(*args, **kwargs)
         self.prepared: list[tuple[int, float]] = []
 
-    def prepare(self, archive, rng=None, *, progress):  # ty: ignore[incompatible-method-override]
-        reference = super().prepare(archive, rng=rng, progress=progress)
-        self.prepared.append((progress.decision_count, reference.beta))
+    def prepare(self, archive, rng=None):  # ty: ignore[incompatible-method-override]
+        reference = super().prepare(archive, rng=rng)
+        self.prepared.append((self.progress.decision_count, reference.beta))
         return reference
 
 
@@ -1270,15 +1268,13 @@ def test_non_final_delivery_comparator_guards_feedback_and_short_swarm() -> None
         results,
         None,
         None,
-        progress=Progress(step=1, fe=8, decision_count=0, gen=0),
         comparator=object(),
     )
     assert algorithm.tells == [] and manager.ends == []
-    progress = Progress(step=1, fe=8, decision_count=0, gen=0)
     with pytest.raises(ConfigurationError, match="PreSelectionStrategy"):
-        strategy.propose(None, None, progress=progress, limit=None, comparator=None)
+        strategy.propose(None, None, limit=None, comparator=None)
     with pytest.raises(ConfigurationError, match="PreSelectionStrategy"):
-        strategy.apply_results(results, None, None, progress=progress, comparator=None)
+        strategy.apply_results(results, None, None, comparator=None)
     with strategy_runtime_context(
         problem,
         preselection_strategy(problem, feedback_builder=UnknownCandidateFeedback()),
@@ -1385,12 +1381,9 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
     prediction = SurrogatePrediction.objective(
         value=np.array([[1.0], [3.0]]), std=np.ones((2, 1))
     )
-    progress = Progress(step=1, fe=8, decision_count=0, gen=0)
     x = np.zeros((2, 2))
     rng = np.random.default_rng(0)
-    undirected = LowerConfidenceBound().evaluate(
-        x, prediction, None, rng=rng, progress=progress
-    )
+    undirected = LowerConfidenceBound().evaluate(x, prediction, None, rng=rng)
     maximized = preselection_strategy(
         max_problem,
         manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
@@ -1400,7 +1393,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
         max_problem, maximized, termination=max_gen(1), seed=79
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        directed = lcb.evaluate(x, prediction, None, rng=rng, progress=progress)
+        directed = lcb.evaluate(x, prediction, None, rng=rng)
         assert lcb.direction.tolist() == [1.0]
     assert not np.allclose(undirected.scores, directed.scores)
     assert np.argmax(undirected.scores) == 0

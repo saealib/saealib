@@ -45,7 +45,7 @@ def _run(template: nn.Module, *, fail_second: bool):
     def action(probe, progress, comparator):
         del probe, comparator
         attempts.append(1)
-        prediction = manager.predict(candidates, archive, refit=True, progress=progress)
+        prediction = manager.predict(candidates, archive, refit=True)
         predictions.append(prediction.value.copy())
         working.append(surrogate._model)
         if fail_second and len(attempts) == 2:

@@ -23,10 +23,10 @@ class ParentOptimizer(Optimizer):
         self.second = second
         self.state = {} if state is None else state
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         self.first.step_once()
         if self.state.get("after_first"):
             self.state["after_first"] = False
@@ -37,7 +37,7 @@ class ParentOptimizer(Optimizer):
             raise RuntimeError("failed after both children")
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         pass
 
     def should_stop(self, observation: Any) -> bool:
@@ -63,19 +63,19 @@ class RelayOptimizer(Optimizer):
         self.after_step = after_step
         self.step_child = True
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         if self.action is not None:
-            self.action(self.child, progress.step)
+            self.action(self.child, self.progress.step)
         if self.step_child:
             self.child.step_once()
         if self.after_step is not None:
-            self.after_step(progress.step)
+            self.after_step(self.progress.step)
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         pass
 
     def should_stop(self, observation: Any) -> bool:

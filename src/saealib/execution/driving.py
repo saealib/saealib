@@ -157,9 +157,8 @@ class Proposal:
 class Progress:
     """Counters of an optimization.
 
-    A role method receives one value fixed when the first attempt of the step
-    begins.  ``Component.progress`` builds a fresh value on every read, with
-    the counters as they stand at that moment.
+    ``Component.progress`` builds a fresh value on every read, with the
+    counters as they stand at that moment.
 
     Attributes
     ----------
@@ -823,7 +822,6 @@ class Optimizer(Component):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Progress,
         limit: int | None,
     ) -> Proposal:
         """Return the step-0 proposal of the initializer's candidates.
@@ -844,7 +842,6 @@ class Optimizer(Component):
             candidates = self.initializer.initial_candidates(
                 population,
                 archive,
-                progress=progress,
                 limit=None if limit is None else limit // replicates,
             )
         self._complete_written_rows(archive)
@@ -952,7 +949,6 @@ class Optimizer(Component):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Progress,
         limit: int | None,
     ) -> Proposal:
         """Return the strategy's proposal of one step.
@@ -967,7 +963,6 @@ class Optimizer(Component):
         return self.strategy.propose(
             population,
             archive,
-            progress=progress,
             limit=limit,
             comparator=self.comparator,
         )
@@ -978,8 +973,6 @@ class Optimizer(Component):
         population: Population,
         archive: Any,
         pareto_archive: Any,
-        *,
-        progress: Progress,
     ) -> None:
         """Consume the delivery of one step of the run.
 
@@ -991,7 +984,7 @@ class Optimizer(Component):
         population already holds stay.  Every later step hands the results to the
         strategy; the Pareto archive belongs to this node and is not passed on.
         """
-        if progress.step >= 1:
+        if self.progress.step >= 1:
             if self.strategy is None:
                 raise ConfigurationError(
                     "the optimizer has no strategy to apply results with"
@@ -1000,7 +993,6 @@ class Optimizer(Component):
                 results,
                 population,
                 archive,
-                progress=progress,
                 comparator=self.comparator,
             )
             return
@@ -1083,7 +1075,6 @@ OPTIMIZATION_ROLE = Role(
                 ParameterSpec("population"),
                 ParameterSpec("archive"),
                 ParameterSpec("pareto_archive"),
-                ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                 ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
             ),
             returns="the first Proposal of the run",
@@ -1094,7 +1085,6 @@ OPTIMIZATION_ROLE = Role(
                 ParameterSpec("population"),
                 ParameterSpec("archive"),
                 ParameterSpec("pareto_archive"),
-                ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                 ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
             ),
             returns="the Proposal of one step",
@@ -1106,7 +1096,6 @@ OPTIMIZATION_ROLE = Role(
                 ParameterSpec("population"),
                 ParameterSpec("archive"),
                 ParameterSpec("pareto_archive"),
-                ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
             ),
             returns="nothing",
         ),

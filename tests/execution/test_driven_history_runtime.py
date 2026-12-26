@@ -66,8 +66,8 @@ _ALL_CHANNELS = (
 class HistoryStrategy(ScriptedStrategy):
     """Test strategy whose proposal prediction value is None."""
 
-    def _propose(self, population, progress, limit):
-        proposal = super()._propose(population, progress, limit)
+    def _propose(self, population, limit):
+        proposal = super()._propose(population, limit)
         return replace(proposal, predictions=None)
 
 

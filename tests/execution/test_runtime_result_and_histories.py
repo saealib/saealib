@@ -79,22 +79,22 @@ class _ChildStepStrategy(OptimizationStrategy):
         self.branch_observations: list[Any] = []
         self.solve_results: list[Any] = []
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step >= 1:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step >= 1:
             if self.child.observation.finish_reason is None:
                 self.child.step_once()
-            if progress.step in self.failures:
-                self.failures.discard(progress.step)
+            if self.progress.step in self.failures:
+                self.failures.discard(self.progress.step)
                 if self.template is not None:
                     solved = self.solve(
                         self.template,
-                        key=f"failed-{progress.step}",
+                        key=f"failed-{self.progress.step}",
                         problem=_problem(),
                         evaluator=SerialEvaluator(),
                     )
                     self.solve_results.append(solved)
                 raise RuntimeError("the step failed after the inner optimization")
-            if self.template is not None and progress.step == 1:
+            if self.template is not None and self.progress.step == 1:
                 copy = self.branch(
                     self.template,
                     key="held",
@@ -114,7 +114,7 @@ class _ChildStepStrategy(OptimizationStrategy):
                 )
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         pass
 
 
@@ -124,12 +124,12 @@ class _NestedStrategy(OptimizationStrategy):
     def __init__(self, child: Optimizer) -> None:
         self.child = child
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step >= 1 and self.child.observation.finish_reason is None:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step >= 1 and self.child.observation.finish_reason is None:
             self.child.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         pass
 
 
@@ -180,19 +180,19 @@ class _CopyCallsStrategy(OptimizationStrategy):
             )
         )
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step >= 1 and progress.step == self.run_step:
-            if progress.step in self.fail_steps and self.fail_nested:
-                self.fail_steps.discard(progress.step)
-                self._run_calls(progress.step)
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step >= 1 and self.progress.step == self.run_step:
+            if self.progress.step in self.fail_steps and self.fail_nested:
+                self.fail_steps.discard(self.progress.step)
+                self._run_calls(self.progress.step)
                 raise RuntimeError("the step failed inside nested copies")
-            self._run_calls(progress.step)
-            if progress.step in self.fail_steps:
-                self.fail_steps.discard(progress.step)
+            self._run_calls(self.progress.step)
+            if self.progress.step in self.fail_steps:
+                self.fail_steps.discard(self.progress.step)
                 raise RuntimeError("the step failed after nested copies")
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         pass
 
 
@@ -202,10 +202,10 @@ class _HolderStrategy(OptimizationStrategy):
     def __init__(self, items: tuple[Optimizer, ...]) -> None:
         self.items = items
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         pass
 
 
@@ -221,20 +221,18 @@ class _IslandsRoot(Optimizer):
         )
         self.islands = islands
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         for island in self.islands:
             island.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         for island in self.islands:
             if island.observation.finish_reason is None:
                 island.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(
-        self, results, population, archive, pareto_archive, *, progress
-    ) -> None:
+    def apply_results(self, results, population, archive, pareto_archive) -> None:
         pass
 
 

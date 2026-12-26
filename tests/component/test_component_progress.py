@@ -642,10 +642,7 @@ def test_stochastic_ranking_seed_wins_over_the_standalone_rng() -> None:
 def test_probability_of_feasibility_matches_direct_call_without_a_problem() -> None:
     archive = _archive(np.array([[0.0], [1.0], [2.0]]))
     prediction = _prediction(std=True)
-    arguments = {
-        "rng": np.random.default_rng(0),
-        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
-    }
+    arguments = {"rng": np.random.default_rng(0)}
     direct = ProbabilityOfFeasibility().evaluate(
         CANDIDATES, prediction, archive, **arguments
     )
@@ -656,7 +653,6 @@ def test_probability_of_feasibility_matches_direct_call_without_a_problem() -> N
             prediction,
             archive,
             rng=np.random.default_rng(0),
-            progress=arguments["progress"],
         )
     np.testing.assert_array_equal(inside.scores, direct.scores)
 
@@ -697,7 +693,6 @@ def test_constructor_rng_acquisitions_match_direct_calls_without_a_problem(
 def test_parego_evaluate_matches_direct_call_without_a_problem() -> None:
     archive = _archive(np.array([[0.0, 1.0], [10.0, 0.0], [5.0, 0.5]]))
     prediction = _prediction(2, std=True)
-    progress = Progress(step=1, fe=4, decision_count=1, gen=0)
 
     def evaluate(acquisition: Any) -> np.ndarray:
         return acquisition.evaluate(
@@ -705,7 +700,6 @@ def test_parego_evaluate_matches_direct_call_without_a_problem() -> None:
             prediction,
             archive,
             rng=np.random.default_rng(0),
-            progress=progress,
         ).scores
 
     direct = evaluate(ParEGOAcquisition(alpha=0.1))
@@ -784,7 +778,6 @@ def test_comparator_keeps_the_last_direction_inside_a_problem_free_block(
 def test_acquisition_argument_direction_wins_over_the_standalone_problem() -> None:
     archive = _archive(np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]]))
     prediction = _prediction(2, std=True)
-    progress = Progress(step=1, fe=4, decision_count=1, gen=0)
 
     def scores(acquisition: Any, direction: Any) -> np.ndarray:
         return acquisition.evaluate(
@@ -792,7 +785,6 @@ def test_acquisition_argument_direction_wins_over_the_standalone_problem() -> No
             prediction,
             archive,
             rng=np.random.default_rng(0),
-            progress=progress,
             direction=direction,
         ).scores
 
@@ -815,7 +807,6 @@ def test_with_transform_is_available_inside_a_problem_free_block() -> None:
 def test_problem_free_standalone_call_warns_for_with_transform_like_direct() -> None:
     archive = _archive(np.array([[0.0], [1.0], [2.0]]))
     prediction = _prediction(1, std=False)
-    progress = Progress(step=1, fe=4, decision_count=1, gen=0)
     acquisition = MeanPrediction().with_transform(f=None)
     with (
         standalone(acquisition),
@@ -826,7 +817,6 @@ def test_problem_free_standalone_call_warns_for_with_transform_like_direct() -> 
             prediction,
             archive,
             rng=np.random.default_rng(0),
-            progress=progress,
         )
 
 

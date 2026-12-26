@@ -236,8 +236,8 @@ class _StoredRows(Initializer):
         self.x = x
         self.f = f
 
-    def initial_candidates(self, population, archive, *, progress, limit):
-        del archive, progress, limit
+    def initial_candidates(self, population, archive, *, limit):
+        del archive, limit
         candidates = population.empty_like(capacity=len(self.x))
         candidates.extend({"x": self.x})
         if self.f is not None:

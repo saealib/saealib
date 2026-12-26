@@ -129,6 +129,12 @@ _ROLE_DESCENDANTS: Final = "role_has_descendants"
 _ROLE_DEFINITION_LOCATION: Final = "role_definition_location"
 _ROLE_METHOD_KIND: Final = "role_method_kind"
 _ROLE_DEFAULT_POPULATION: Final = "role_default_population"
+_REMOVED_ROLE_PARAMETERS: Final = {
+    "progress": (
+        "adds required parameter 'progress'; the role no longer passes progress, "
+        "read self.progress instead"
+    ),
+}
 
 _CLASS_DICT_DESCRIPTOR: Final[Any] = type.__dict__["__dict__"]
 _MRO_DESCRIPTOR: Final[Any] = type.__dict__["__mro__"]
@@ -697,6 +703,8 @@ def _mismatch(
         if parameter.kind in _VARIADIC_KINDS:
             continue
         if not parameter.has_default:
+            if parameter.name in _REMOVED_ROLE_PARAMETERS:
+                return _REMOVED_ROLE_PARAMETERS[parameter.name]
             return f"adds required parameter {parameter.name!r}"
     return None
 

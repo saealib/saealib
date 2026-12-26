@@ -134,12 +134,20 @@ def rank_weighted_combine(
 _MANAGER_OWNER = "a driven surrogate manager"
 
 
+def _has_post_fit(surrogate: Surrogate) -> bool:
+    """Return whether ``surrogate`` overrides or carries a post-fit hook."""
+    return (
+        "post_fit" in vars(surrogate)
+        or type(surrogate).post_fit is not Surrogate.post_fit
+    )
+
+
 def _call_post_fit(
-    surrogate: Surrogate, train_x: np.ndarray, train_y: np.ndarray, progress: Any
+    surrogate: Surrogate, train_x: np.ndarray, train_y: np.ndarray, ctx: Any
 ) -> None:
     """Call the surrogate's post-fit hook inside the surrogate's role."""
     with _role_context(surrogate):
-        surrogate.post_fit(train_x, train_y, progress)
+        surrogate.post_fit(train_x, train_y, ctx)
 
 
 def _loo_accuracy(
@@ -353,12 +361,11 @@ class SurrogateManager(Component):
         population: Any = None,
         comparator: Any = None,
         feature_encoder: Any = None,
-        progress: Any = None,
     ) -> None:
         """Fit the manager's surrogate on the archive."""
-        self._fit(archive, population, comparator, feature_encoder, progress)
+        self._fit(archive, population, comparator, feature_encoder)
 
-    def _fit(self, archive, population, comparator, feature_encoder, progress):
+    def _fit(self, archive, population, comparator, feature_encoder):
         raise NotImplementedError
 
     def _training_data(
@@ -383,22 +390,22 @@ class SurrogateManager(Component):
             _require_archive_rows(archive, type(self.training_set).__name__)
         return data
 
-    def _fit_batch(self, archive, population, comparator, feature_encoder, progress):
+    def _fit_batch(self, archive, population, comparator, feature_encoder):
         data = self._training_data(
             archive, population, None, comparator, feature_encoder
         )
         self.surrogate.fit(data.train_x, data.train_y)
-        _call_post_fit(self.surrogate, data.train_x, data.train_y, progress)
+        if _has_post_fit(self.surrogate):
+            _call_post_fit(self.surrogate, data.train_x, data.train_y, self.progress)
         return data
 
-    def _maybe_fit(self, refit, archive, population, comparator, enc, progress):
+    def _maybe_fit(self, refit, archive, population, comparator, enc):
         if refit:
             self.fit(
                 archive,
                 population=population,
                 comparator=comparator,
                 feature_encoder=enc,
-                progress=progress,
             )
 
     def predict(
@@ -410,7 +417,6 @@ class SurrogateManager(Component):
         population: Any = None,
         comparator: Any = None,
         feature_encoder: Any = None,
-        progress: Any = None,
     ) -> SurrogatePrediction:
         """Predict the candidates from the archive."""
         return self._predict(
@@ -420,10 +426,9 @@ class SurrogateManager(Component):
             population,
             comparator,
             feature_encoder,
-            progress,
         )
 
-    def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
+    def _predict(self, xs, archive, refit, population, comparator, encoder):
         raise NotImplementedError
 
     def on_generation_end(self, gen: int, archive: Archive) -> None:
@@ -537,7 +542,6 @@ register_role(
                     ParameterSpec("population", kind=_KW, default=None),
                     ParameterSpec("comparator", kind=_KW, default=None),
                     ParameterSpec("feature_encoder", kind=_KW, default=None),
-                    ParameterSpec("progress", kind=_KW, default=None),
                 ),
                 returns="nothing; the surrogate is fitted in place",
             ),
@@ -550,7 +554,6 @@ register_role(
                     ParameterSpec("population", kind=_KW, default=None),
                     ParameterSpec("comparator", kind=_KW, default=None),
                     ParameterSpec("feature_encoder", kind=_KW, default=None),
-                    ParameterSpec("progress", kind=_KW, default=None),
                 ),
                 returns="one prediction per candidate",
             ),
@@ -626,17 +629,15 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
             accuracy_evaluator=accuracy_evaluator,
         )
 
-    def _fit(self, archive, population, comparator, feature_encoder, progress):
-        data = self._fit_batch(
-            archive, population, comparator, feature_encoder, progress
-        )
+    def _fit(self, archive, population, comparator, feature_encoder):
+        data = self._fit_batch(archive, population, comparator, feature_encoder)
         if self.accuracy_evaluator is not None:
             self.last_accuracy = self.accuracy_evaluator.evaluate(
                 self.surrogate, data.train_x, data.train_y
             )
 
-    def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
-        self._maybe_fit(refit, archive, population, comparator, encoder, progress)
+    def _predict(self, xs, archive, refit, population, comparator, encoder):
+        self._maybe_fit(refit, archive, population, comparator, encoder)
         return _with_kinds(
             self.surrogate.predict(xs), {"objective": self._prediction_kind()}
         )
@@ -660,7 +661,7 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
             accuracy_evaluator=accuracy_evaluator,
         )
 
-    def _fit(self, archive, population, comparator, feature_encoder, progress):
+    def _fit(self, archive, population, comparator, feature_encoder):
         if self.accuracy_evaluator is not None:
             rows_x, rows_y, n_neighbors = self._accuracy_rows(
                 archive, population, comparator, feature_encoder
@@ -695,7 +696,7 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
             getattr(self.training_set, "n_neighbors", len(data.train_x)),
         )
 
-    def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
+    def _predict(self, xs, archive, refit, population, comparator, encoder):
         def build_data(x):
             return self._training_data(archive, population, x, comparator, encoder)
 
@@ -711,7 +712,9 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
             self.surrogate,
             xs,
             build_data,
-            lambda tx, ty: _call_post_fit(self.surrogate, tx, ty, progress),
+            lambda tx, ty: _call_post_fit(self.surrogate, tx, ty, self.progress)
+            if _has_post_fit(self.surrogate)
+            else None,
             held_out_row,
             self.accuracy_evaluator if refit else None,
         )
@@ -739,18 +742,17 @@ class CompositeSurrogateManager(SurrogateManager):
             for name, manager in managers.items()
         }
 
-    def _fit(self, archive, population, comparator, feature_encoder, progress):
+    def _fit(self, archive, population, comparator, feature_encoder):
         for manager in self.managers.values():
             manager.fit(
                 archive,
                 population=population,
                 comparator=comparator,
                 feature_encoder=feature_encoder,
-                progress=progress,
             )
         self.last_accuracy = next(iter(self.managers.values())).last_accuracy
 
-    def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
+    def _predict(self, xs, archive, refit, population, comparator, encoder):
         channels: dict[str, PredictionChannel] = {}
         for name, manager in self.managers.items():
             child_pred = _predicted(
@@ -761,7 +763,6 @@ class CompositeSurrogateManager(SurrogateManager):
                 population=population,
                 comparator=comparator,
                 feature_encoder=encoder,
-                progress=progress,
             )
             channels[name] = PredictionChannel(
                 value=child_pred.value,
@@ -820,11 +821,11 @@ class PairwiseSurrogateManager(SurrogateManager):
         )
         self.n_ref = _positive_int("n_ref", n_ref)
 
-    def _fit(self, archive, population, comparator, feature_encoder, progress):
-        self._fit_batch(archive, population, comparator, feature_encoder, progress)
+    def _fit(self, archive, population, comparator, feature_encoder):
+        self._fit_batch(archive, population, comparator, feature_encoder)
 
-    def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
-        self._maybe_fit(refit, archive, population, comparator, encoder, progress)
+    def _predict(self, xs, archive, refit, population, comparator, encoder):
+        self._maybe_fit(refit, archive, population, comparator, encoder)
         archive_x = _collection_features(archive, self.problem.space, encoder)
         win_rates = _pairwise_win_rates(
             self.surrogate, xs, archive_x, self.n_ref, self.rng

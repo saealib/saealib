@@ -13,9 +13,11 @@ page_type: concept
 戦略は各ステップの提案と、評価結果による作業コレクションの更新を記述します。
 2つのロールメソッドを実装します。
 
-**`propose(population, archive, *, progress, limit, comparator=None) -> Proposal`**：1ステップが進める候補、評価計画、予測、世代数を組み立てます。作業用PopulationとArchiveは読み取りのために受け取り、ここでは変更しません。
+**`propose(population, archive, *, limit, comparator=None) -> Proposal`**：1ステップが進める候補、評価計画、予測、世代数を組み立てます。作業用PopulationとArchiveは読み取りのために受け取り、ここでは変更しません。
 
-**`apply_results(results, population, archive, *, progress, comparator=None) -> None`**：真の値が書き込まれた候補、評価済み・到着済みマスク、最終フラグを含む`ProposalResults`を受け取り、作業用Populationを直接更新します。
+**`apply_results(results, population, archive, *, comparator=None) -> None`**：真の値が書き込まれた候補、評価済み・到着済みマスク、最終フラグを含む`ProposalResults`を受け取り、作業用Populationを直接更新します。
+
+戦略はステップのカウンターを`self.progress`から読みます。
 
 `completion`は計画ごとに1回の配送を求めるか（`"complete_batch"`）、単一リクエスト計画の部分配送を許すか（`"partial_allowed"`）を宣言します。
 `supports_async_refill`は、計画が提案したステップより長く存続することを許すかを宣言し、`SteadyStateStrategy`が非同期評価のために有効にします。
@@ -92,7 +94,7 @@ from saealib import (
     TrueOnlyFeedback,
     max_fe,
 )
-from saealib.execution.driving import Progress, Proposal, ProposalResults
+from saealib.execution.driving import Proposal, ProposalResults
 
 
 class MyDirectStrategy(OptimizationStrategy):
@@ -110,7 +112,7 @@ class MyDirectStrategy(OptimizationStrategy):
         self.evaluation_planner = evaluation_planner or EvaluateAll()
         self.feedback_builder = feedback_builder or TrueOnlyFeedback()
 
-    def propose(self, population, archive, *, progress: Progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         count = len(population) if limit is None else min(len(population), limit)
         if count == 0:
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
@@ -122,7 +124,7 @@ class MyDirectStrategy(OptimizationStrategy):
             plan=self.evaluation_planner.plan(candidates, None),
         )
 
-    def apply_results(self, results: ProposalResults, population, archive, *, progress: Progress, comparator=None):
+    def apply_results(self, results: ProposalResults, population, archive, *, comparator=None):
         if not results.final:
             return
         candidates = results.candidates

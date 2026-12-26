@@ -104,13 +104,9 @@ class RecordingRoot(Optimizer):
         )
         self.deliveries: list[tuple[int, bool]] = []
 
-    def apply_results(
-        self, results, population, archive, pareto_archive, *, progress
-    ) -> None:
-        self.deliveries.append((progress.step, bool(results.final)))
-        super().apply_results(
-            results, population, archive, pareto_archive, progress=progress
-        )
+    def apply_results(self, results, population, archive, pareto_archive) -> None:
+        self.deliveries.append((self.progress.step, bool(results.final)))
+        super().apply_results(results, population, archive, pareto_archive)
 
 
 class PreparedRows(Initializer):
@@ -119,7 +115,7 @@ class PreparedRows(Initializer):
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self.rows = rows
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         candidates = population.empty_like(capacity=len(self.rows))
         for _ in self.rows:
             candidates.append({})
@@ -1100,7 +1096,7 @@ def test_a_custom_initializer_that_varies_after_a_failure_adopts_only_the_retry(
     attempted: list[int] = []
 
     class Varying(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             attempted.append(len(attempted) + 1)
             base = float(attempted[-1])
             candidates = population.empty_like(capacity=2)

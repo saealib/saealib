@@ -170,7 +170,6 @@ def test_qei_optimizer_path_preserves_joint_covariance():
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
             self.covariances.append(
                 np.array(prediction.channels["objective"].covariance, copy=True)
@@ -180,7 +179,6 @@ def test_qei_optimizer_path_preserves_joint_covariance():
                 prediction,
                 archive,
                 rng=rng,
-                progress=progress,
             )
 
     acquisition = RecordingQEI()
@@ -316,7 +314,6 @@ def test_public_runtime_invokes_ehvi_acquisition(
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
             if not hasattr(self, "calls"):
                 self.calls = []
@@ -325,7 +322,6 @@ def test_public_runtime_invokes_ehvi_acquisition(
                 prediction,
                 archive,
                 rng=rng,
-                progress=progress,
             )
             assert result.scores is not None
             self.calls.append((prediction.value.shape, result.scores.copy()))

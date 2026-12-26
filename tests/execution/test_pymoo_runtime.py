@@ -80,7 +80,6 @@ from saealib.execution.commit import (
 )
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import (
-    Progress,
     ProposalResults,
     StepStatus,
 )
@@ -167,7 +166,7 @@ class _FixedSeedGA(PymooGA):
         self, problem: Any, verbose: bool = False, progress: bool = False, **kwargs: Any
     ) -> Any:
         kwargs["seed"] = 777
-        return super().setup(problem, verbose=verbose, progress=progress, **kwargs)
+        return super().setup(problem, verbose=verbose, **kwargs)
 
 
 class _RecordingPymooGA(PymooGA):
@@ -179,7 +178,7 @@ class _RecordingPymooGA(PymooGA):
         self, problem: Any, verbose: bool = False, progress: bool = False, **kwargs: Any
     ) -> Any:
         self.setup_seeds.append(kwargs.get("seed"))
-        return super().setup(problem, verbose=verbose, progress=progress, **kwargs)
+        return super().setup(problem, verbose=verbose, **kwargs)
 
 
 def _pymoo(
@@ -1139,8 +1138,7 @@ def test_non_final_delivery_does_not_initialize_pymoo_engine() -> None:
         arrived=None,
         final=False,
     )
-    progress = Progress(step=1, fe=4, decision_count=0, gen=0)
-    strategy.apply_results(results, None, None, progress=progress, comparator=object())
+    strategy.apply_results(results, None, None, comparator=object())
     assert manager.ends == []
     assert component._working_engine is None
     assert component.pymoo_algorithm.pop is None

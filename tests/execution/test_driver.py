@@ -258,8 +258,8 @@ def _published_deltas(
     attempts: list[int] = []
 
     class Naming(ScriptedStrategy):
-        def _propose(self, population, progress, limit):
-            proposal = super()._propose(population, progress, limit)
+        def _propose(self, population, limit):
+            proposal = super()._propose(population, limit)
             attempts.append(1)
             if failure_site == "propose" and len(attempts) == 1:
                 ids = np.insert(
@@ -690,17 +690,13 @@ def test_a_component_that_only_declares_the_optimization_role_is_driven() -> Non
     class Independent(Component):
         """An optimizer that carries the role and nothing else."""
 
-        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        def initialize(self, population, archive, pareto_archive, *, limit):
             return Proposal(candidates=population.empty_like())
 
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
-            return self.initialize(
-                population, archive, pareto_archive, progress=progress, limit=limit
-            )
+        def propose(self, population, archive, pareto_archive, *, limit):
+            return self.initialize(population, archive, pareto_archive, limit=limit)
 
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ):
+        def apply_results(self, results, population, archive, pareto_archive):
             pass
 
         def should_stop(self, observation):
@@ -726,20 +722,14 @@ def test_a_component_that_only_declares_the_optimization_role_publishes_a_row() 
         def __init__(self) -> None:
             self.strategy = ScriptedStrategy(n=1)
 
-        def initialize(self, population, archive, pareto_archive, *, progress, limit):
-            return self.strategy.propose(
-                population, archive, progress=progress, limit=limit
-            )
+        def initialize(self, population, archive, pareto_archive, *, limit):
+            return self.strategy.propose(population, archive, limit=limit)
 
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
-            return self.initialize(
-                population, archive, pareto_archive, progress=progress, limit=limit
-            )
+        def propose(self, population, archive, pareto_archive, *, limit):
+            return self.initialize(population, archive, pareto_archive, limit=limit)
 
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ):
-            self.strategy.apply_results(results, population, archive, progress=progress)
+        def apply_results(self, results, population, archive, pareto_archive):
+            self.strategy.apply_results(results, population, archive)
 
         def should_stop(self, observation):
             return False
@@ -1692,12 +1682,10 @@ class AmountNode(ScriptedStrategy):
         self._amount = value
         self.count += 1
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         self.amount = 9
         del self.removable
-        proposal = super().initial_proposal(
-            population, archive, progress=progress, limit=limit
-        )
+        proposal = super().initial_proposal(population, archive, limit=limit)
         if self.refuse:
             raise RuntimeError("after the writes")
         return proposal
@@ -1711,7 +1699,7 @@ class GainNode(ScriptedStrategy):
         super().__init__()
         self.gain = gain
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         self.set_params(gain=2)
         raise RuntimeError("after the parameter change")
 
@@ -1741,10 +1729,10 @@ class ChainNode(ScriptedStrategy):
         self._second = value
         self.first = 0
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         self.first = 7
         self.second = 5
-        super().initial_proposal(population, archive, progress=progress, limit=limit)
+        super().initial_proposal(population, archive, limit=limit)
         raise RuntimeError("after the chain")
 
 
@@ -1766,10 +1754,10 @@ class RefusingNode(ScriptedStrategy):
             raise ValueError("the setter refused the old value")
         self._amount = value
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         self.marker = 2
         self.amount = 9
-        super().initial_proposal(population, archive, progress=progress, limit=limit)
+        super().initial_proposal(population, archive, limit=limit)
         raise RuntimeError("the trial failed")
 
 
@@ -1829,7 +1817,7 @@ def test_a_parameter_change_restores_its_construction_record() -> None:
 
 def test_two_parameter_changes_restore_the_first_record() -> None:
     class Twice(GainNode):
-        def initial_proposal(self, population, archive, *, progress, limit):
+        def initial_proposal(self, population, archive, *, limit):
             self.set_params(gain=2)
             self.set_params(gain=3)
             raise RuntimeError("after both changes")
@@ -1874,7 +1862,7 @@ class OrderedNode(ScriptedStrategy):
         self._second = value
         self.log.append(("second", value))
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         self.first = 7
         self.second = 8
         raise RuntimeError("after the writes")
@@ -2946,9 +2934,7 @@ def test_a_permutation_space_run_builds_and_publishes_its_collections() -> None:
             self.children[0].fill(offspring)
             return offspring
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             return None
 
     runtime = _runtime_configured(
@@ -2986,11 +2972,9 @@ class CrossWriter(ScriptedStrategy):
         self._amount = value
         self.target.pending.value = value
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         self.amount = 9
-        proposal = super().initial_proposal(
-            population, archive, progress=progress, limit=limit
-        )
+        proposal = super().initial_proposal(population, archive, limit=limit)
         if self.refuse:
             raise ValueError("after the property write")
         return proposal
@@ -3149,11 +3133,9 @@ class RefusingRestore(ScriptedStrategy):
             raise ValueError("the setter refused the old value")
         self._amount = value
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         self.amount = 9
-        return super().initial_proposal(
-            population, archive, progress=progress, limit=limit
-        )
+        return super().initial_proposal(population, archive, limit=limit)
 
 
 def test_closing_with_a_refusing_restore_reports_the_rollback_failure() -> None:
@@ -3244,7 +3226,7 @@ def test_a_plain_attribute_restore_keeps_the_reverse_order() -> None:
             self.first = 1
             self.second = 2
 
-        def initial_proposal(self, population, archive, *, progress, limit):
+        def initial_proposal(self, population, archive, *, limit):
             del self.first
             del self.second
             raise RuntimeError("after the deletes")
@@ -3677,18 +3659,14 @@ def test_a_released_row_keeps_its_snapshot_when_the_strategy_loses_rows() -> Non
             super().__init__(n=3, completion="partial_allowed", vary=True)
             self.apply_calls: list[int] = []
 
-        def _propose(self, population, progress, limit):
-            proposal = super()._propose(population, progress, limit)
-            if len(self.attempts) == 1 and progress.step == 0:
+        def _propose(self, population, limit):
+            proposal = super()._propose(population, limit)
+            if len(self.attempts) == 1 and self.progress.step == 0:
                 attempt_candidates.append(proposal.candidates)
             return proposal
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
-            super().apply_results(
-                results, population, archive, progress=progress, comparator=comparator
-            )
+        def apply_results(self, results, population, archive, *, comparator=None):
+            super().apply_results(results, population, archive, comparator=comparator)
             self.apply_calls.append(1)
             if len(self.apply_calls) == 1:
                 raise RuntimeError("the node refused")
@@ -3846,24 +3824,18 @@ class ClosingNode(ScriptedStrategy):
         if self.runtime is not None and self.role == role:
             self.runtime.close()
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         self._close("initialize")
-        return super().initial_proposal(
-            population, archive, progress=progress, limit=limit
-        )
+        return super().initial_proposal(population, archive, limit=limit)
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step:
             self._close("propose")
-        return super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
-        )
+        return super().propose(population, archive, limit=limit, comparator=comparator)
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         self._close("apply_results")
-        super().apply_results(
-            results, population, archive, progress=progress, comparator=comparator
-        )
+        super().apply_results(results, population, archive, comparator=comparator)
 
 
 def _closing_runtime(role: str) -> tuple[ClosingNode, _Runtime]:
@@ -4009,11 +3981,9 @@ def test_a_write_to_a_read_only_property_changes_nothing() -> None:
         def readonly(self) -> int:
             return 42
 
-        def initial_proposal(self, population, archive, *, progress, limit):
+        def initial_proposal(self, population, archive, *, limit):
             setattr(self, "readonly", 99)
-            return super().initial_proposal(
-                population, archive, progress=progress, limit=limit
-            )
+            return super().initial_proposal(population, archive, limit=limit)
 
     node = ReadOnly()
     runtime = scripted_runtime(node)
@@ -4425,12 +4395,10 @@ def _assert_kept_rows(
 class EmptyRetry(ScriptedStrategy):
     """Return an empty proposal after a failed attempt in the same step."""
 
-    def _propose(
-        self, population: Population, progress: Any, limit: int | None
-    ) -> Proposal:
-        if self.attempts.count(progress.step):
+    def _propose(self, population: Population, limit: int | None) -> Proposal:
+        if self.attempts.count(self.progress.step):
             return Proposal(candidates=population.empty_like(capacity=0))
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 def _replanned(
@@ -5732,10 +5700,8 @@ class ArrayHolder(Drawer):
 class Reusing(DrawingInitializer):
     """Draw the rows and keep the first one's objective value."""
 
-    def initial_candidates(self, population, archive, *, progress, limit):
-        candidates = super().initial_candidates(
-            population, archive, progress=progress, limit=limit
-        )
+    def initial_candidates(self, population, archive, *, limit):
+        candidates = super().initial_candidates(population, archive, limit=limit)
         values = candidates._data["f"]
         values.setflags(write=True)
         values[0, 0] = 5.0
@@ -5749,16 +5715,14 @@ class RecordsValues(ScriptedStrategy):
         super().__init__(**options)
         self.values: list[np.ndarray] = []
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         self.values.append(
             np.array(
                 results.candidates.get_array("f")[: len(results.candidates)],
                 copy=True,
             )
         )
-        super().apply_results(
-            results, population, archive, progress=progress, comparator=comparator
-        )
+        super().apply_results(results, population, archive, comparator=comparator)
 
 
 class ReusingBest(DrawingInitializer):
@@ -5768,10 +5732,8 @@ class ReusingBest(DrawingInitializer):
         super().__init__(n)
         self.generator = Drawer()
 
-    def initial_candidates(self, population, archive, *, progress, limit):
-        candidates = super().initial_candidates(
-            population, archive, progress=progress, limit=limit
-        )
+    def initial_candidates(self, population, archive, *, limit):
+        candidates = super().initial_candidates(population, archive, limit=limit)
         self.generator.fill(candidates)
         values = candidates._data["f"]
         values.setflags(write=True)
@@ -5785,7 +5747,7 @@ class DuplicateGenome(Initializer):
     def __init__(self, value: float) -> None:
         self.value = value
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         candidates = population.empty_like(capacity=2)
         for _ in range(2):
             candidates.append({})
@@ -5828,8 +5790,8 @@ class UnplannedValue(ScriptedStrategy):
         ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
         return EvaluationPlan.of(ids[1:])
 
-    def _propose(self, population, progress, limit):
-        proposal = super()._propose(population, progress, limit)
+    def _propose(self, population, limit):
+        proposal = super()._propose(population, limit)
         values = proposal.candidates._data["f"]
         values.setflags(write=True)
         values[0, 0] = UNPLANNED_VALUE
@@ -6051,7 +6013,7 @@ def test_an_empty_initial_candidate_set_without_objective_values_advances() -> N
     class WithoutObjective(Initializer):
         """Return an empty candidate population that has no objective column."""
 
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             attributes = [attr for attr in population.attrs if attr.name != "f"]
             return Population(attributes, 1, space=population.space)
 
@@ -6230,9 +6192,7 @@ def test_a_stop_iteration_from_a_condition_becomes_a_runtime_error() -> None:
 
 def test_a_stop_iteration_from_a_role_fails_run() -> None:
     class Stopping(ScriptedStrategy):
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
+        def apply_results(self, results, population, archive, *, comparator=None):
             raise StopIteration("the node stopped")
 
     runtime = scripted_runtime(
@@ -6297,7 +6257,7 @@ def _ids(collection: Any) -> list[int]:
 class DropsFirstRow(ScriptedStrategy):
     """Keep every row in the archive but drop the first from the population."""
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         evaluated = np.asarray(results.evaluated, dtype=bool) & np.asarray(
             results.arrived, dtype=bool
         )
@@ -6325,8 +6285,8 @@ def test_the_observation_reports_the_three_published_collections_separately() ->
 class DefaultGenerations(ScriptedStrategy):
     """Build a proposal without a generation count."""
 
-    def _propose(self, population, progress, limit):
-        proposal = super()._propose(population, progress, limit)
+    def _propose(self, population, limit):
+        proposal = super()._propose(population, limit)
         return Proposal(candidates=proposal.candidates, plan=proposal.plan)
 
 
@@ -6611,9 +6571,9 @@ class WritesOwnAttribute(ScriptedStrategy):
             raise UnprintableError()
         self._own = int(value)
 
-    def _propose(self, population, progress, limit):
-        self.own = progress.step
-        return super()._propose(population, progress, limit)
+    def _propose(self, population, limit):
+        self.own = self.progress.step
+        return super()._propose(population, limit)
 
 
 def test_a_close_cleanup_with_a_failing_setter_still_releases_the_run() -> None:
@@ -6780,14 +6740,14 @@ class EmptyAtStep(ScriptedStrategy):
         self.empty_at: int | None = None
         self.empty_generations = 1
 
-    def _propose(self, population, progress, limit):
-        if self.empty_at is not None and progress.step >= self.empty_at:
+    def _propose(self, population, limit):
+        if self.empty_at is not None and self.progress.step >= self.empty_at:
             return Proposal(
                 candidates=population.empty_like(capacity=1),
                 plan=EvaluationPlan(),
                 generations=self.empty_generations,
             )
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 def test_an_empty_proposal_counts_the_generations_it_reports() -> None:

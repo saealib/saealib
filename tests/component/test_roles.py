@@ -12,6 +12,13 @@ import numpy as np
 import pytest
 from _support.component_doubles import role_with_methods
 
+from saealib import (
+    AcquisitionFunction,
+    Initializer,
+    OptimizationStrategy,
+    Optimizer,
+    SurrogateManager,
+)
 from saealib.component import (
     Component,
     ParameterKind,
@@ -34,6 +41,82 @@ def _method(name: str, *parameters: ParameterSpec) -> RoleMethod:
 
 def _fitter_role() -> Role:
     return role_with_methods("fitter", _method("fit", ParameterSpec("data")))
+
+
+def _class_with_required_progress(role: str) -> type:
+    if role == "optimizer":
+
+        class WithProgress(Optimizer):
+            def propose(  # ty: ignore[incompatible-method-override]
+                self, population, archive, pareto_archive, *, progress, limit
+            ):
+                return None
+
+    elif role == "strategy":
+
+        class WithProgress(OptimizationStrategy):
+            def propose(  # ty: ignore[incompatible-method-override]
+                self, population, archive, *, progress, limit, comparator=None
+            ):
+                return None
+
+    elif role == "acquisition":
+
+        class WithProgress(AcquisitionFunction):
+            reads = ()
+            requires_uncertainty = False
+
+            def evaluate(  # ty: ignore[incompatible-method-override]
+                self,
+                candidates_x,
+                prediction,
+                archive,
+                rng=None,
+                *,
+                prepared=None,
+                progress,
+            ):
+                return None
+
+    elif role == "surrogate_manager":
+
+        class WithProgress(SurrogateManager):
+            def fit(  # ty: ignore[incompatible-method-override]
+                self,
+                archive,
+                *,
+                population=None,
+                comparator=None,
+                feature_encoder=None,
+                progress,
+            ):
+                return None
+
+    else:
+
+        class WithProgress(Initializer):
+            def initial_candidates(  # ty: ignore[incompatible-method-override]
+                self, population, archive, *, progress, limit
+            ):
+                return None
+
+    return WithProgress
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["optimizer", "strategy", "acquisition", "surrogate_manager", "initializer"],
+)
+def test_a_required_progress_parameter_is_refused_when_the_class_is_defined(
+    role: str,
+) -> None:
+    with pytest.raises(ConfigurationError) as refused:
+        _class_with_required_progress(role)
+    assert refused.value.code == "role_signature_mismatch"
+    message = str(refused.value)
+    assert "progress" in message
+    assert "no longer passes progress" in message
+    assert "self.progress" in message
 
 
 def test_registering_a_role_binds_it_to_its_base_class() -> None:

@@ -225,9 +225,9 @@ def test_closing_an_interrupted_run_forgets_the_split_of_its_copies(shape: str) 
 class RepeatingStrategy(AppendingStrategy):
     """Evaluate every proposed row three times."""
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         proposal = super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
+            population, archive, limit=limit, comparator=comparator
         )
         ids = proposal.candidates.get_array("id")
         return replace(proposal, plan=EvaluationPlan.of(ids, replicates=3))

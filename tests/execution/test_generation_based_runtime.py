@@ -62,6 +62,7 @@ from saealib import (
     DirectStrategy,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
+    Optimizer,
     PreSelectionStrategy,
     RandomInitializer,
     SerialEvaluator,
@@ -87,7 +88,6 @@ from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
-    Progress,
     ProposalResults,
     StepStatus,
 )
@@ -131,15 +131,15 @@ class _RecordingAcquisition(AcquisitionFunction):
         self.calls: list[tuple[int, int, int, int, int]] = []
 
     def evaluate(  # ty: ignore[incompatible-method-override]
-        self, candidates_x, prediction, archive, rng=None, *, prepared=None, progress
+        self, candidates_x, prediction, archive, rng=None, *, prepared=None
     ) -> AcquisitionResult:
         del archive, rng, prepared
         self.calls.append(
             (
-                progress.step,
-                progress.fe,
-                progress.decision_count,
-                progress.gen,
+                self.progress.step,
+                self.progress.fe,
+                self.progress.decision_count,
+                self.progress.gen,
                 len(candidates_x),
             )
         )
@@ -169,15 +169,14 @@ class _RecordingGlobalManager(FaultyGlobalManager):
         population=None,
         comparator=None,
         feature_encoder=None,
-        progress=None,
     ) -> None:
-        assert progress is not None
+        assert self.progress is not None
         self.fits.append(
             (
-                progress.step,
-                progress.fe,
-                progress.decision_count,
-                progress.gen,
+                self.progress.step,
+                self.progress.fe,
+                self.progress.decision_count,
+                self.progress.gen,
                 len(archive),
                 None if population is None else len(population),
             )
@@ -187,7 +186,6 @@ class _RecordingGlobalManager(FaultyGlobalManager):
             population=population,
             comparator=comparator,
             feature_encoder=feature_encoder,
-            progress=progress,
         )
 
     def predict(
@@ -199,15 +197,14 @@ class _RecordingGlobalManager(FaultyGlobalManager):
         population=None,
         comparator=None,
         feature_encoder=None,
-        progress=None,
     ):
-        assert progress is not None
+        assert self.progress is not None
         self.predict_calls.append(
             (
-                progress.step,
-                progress.fe,
-                progress.decision_count,
-                progress.gen,
+                self.progress.step,
+                self.progress.fe,
+                self.progress.decision_count,
+                self.progress.gen,
                 bool(refit),
                 len(candidates_x),
                 None if population is None else len(population),
@@ -224,7 +221,6 @@ class _RecordingGlobalManager(FaultyGlobalManager):
             population=population,
             comparator=comparator,
             feature_encoder=feature_encoder,
-            progress=progress,
         )
 
 
@@ -321,15 +317,32 @@ def test_builtin_ga_rbf_run_completes_with_counts_and_hooks() -> None:
         (3, 18, 2, 6, 18, 5),
     ]
     assert acquisition.calls == [
+        (1, 8, 0, 0, 5),
         (1, 8, 0, 1, 5),
-        (1, 8, 0, 2, 5),
+        (2, 13, 1, 3, 5),
         (2, 13, 1, 4, 5),
-        (2, 13, 1, 5, 5),
+        (3, 18, 2, 6, 5),
         (3, 18, 2, 7, 5),
-        (3, 18, 2, 8, 5),
     ]
-    assert [entry[3] for entry in manager.predict_calls] == [1, 2, 4, 5, 7, 8]
+    assert [entry[3] for entry in manager.predict_calls] == [0, 1, 3, 4, 6, 7]
     assert manager.ends == [(3, 13), (6, 18), (9, 23)]
+
+
+def test_on_generation_end_counts_inner_generations(checked_runtime: Any) -> None:
+    problem = optional_constraint_sphere_problem()
+    manager = _recording_manager()
+    strategy = generation_strategy(problem, gen_ctrl=2, manager=manager)
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(9),
+    )
+    with checked_runtime(optimizer, seed=17) as run:
+        run.run()
+        bound_manager = run.optimizer.strategy.surrogate_manager
+    assert bound_manager.ends
+    assert [gen for gen, _ in bound_manager.ends] == [3, 6, 9]
 
 
 def test_gen_ctrl_zero_with_and_without_surrogate_children() -> None:
@@ -390,7 +403,7 @@ def test_local_manager_records_post_fit_progress_and_keeps_loo_accuracy() -> Non
         )
         assert manager.last_accuracy is not None
         assert manager.last_accuracy.n_samples == 8
-    assert gens == [1, 1, 1, 1, 1, 2, 2, 2, 2, 2]
+    assert gens == [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]
 
 
 def test_constrained_composite_manager_and_pairwise_feedback_refusal() -> None:
@@ -530,10 +543,10 @@ def test_inner_predict_and_acquisition_receive_inner_progress_and_population() -
         assert drive_limited(run)[-1] is StepStatus.FINISHED
     assert manager.fits == [(1, 8, 0, 0, 8, 5)]
     assert manager.predict_calls == [
+        (1, 8, 0, 0, False, 5, 5),
         (1, 8, 0, 1, False, 5, 5),
-        (1, 8, 0, 2, False, 5, 5),
     ]
-    assert acquisition.calls == [(1, 8, 0, 1, 5), (1, 8, 0, 2, 5)]
+    assert acquisition.calls == [(1, 8, 0, 0, 5), (1, 8, 0, 1, 5)]
 
 
 def test_proposal_predictions_none_children_and_explicit_predicted_feedback() -> None:
@@ -557,7 +570,6 @@ def test_proposal_predictions_none_children_and_explicit_predicted_feedback() ->
             "strategy.evaluation_planner",
             "strategy.feedback_builder",
         }
-        progress = Progress(step=1, fe=8, decision_count=0, gen=0)
         population = run.optimization.published.population.extract(
             np.arange(len(run.optimization.published.population))
         )
@@ -567,7 +579,6 @@ def test_proposal_predictions_none_children_and_explicit_predicted_feedback() ->
         proposal = strategy.propose(
             population,
             archive,
-            progress=progress,
             limit=None,
             comparator=run.optimization.root.comparator,
         )
@@ -585,12 +596,11 @@ class _ProposalLog(GenerationBasedStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
         comparator: Any = None,
     ) -> Any:
         proposal = super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
+            population, archive, limit=limit, comparator=comparator
         )
         self.proposals.append((proposal, archive.extract(np.arange(len(archive)))))
         return proposal
@@ -714,7 +724,7 @@ def test_split_reversed_and_partial_deliveries_match_sync(kind: str) -> None:
     for other in observations[1:]:
         _assert_same_run(observations[0], other)
     assert acquisitions[0] == acquisitions[1] == acquisitions[2]
-    assert [call[3] for call in acquisitions[0]] == [1, 2, 4, 5]
+    assert [call[3] for call in acquisitions[0]] == [0, 1, 3, 4]
 
 
 def test_waiting_reuses_inner_loop_and_defers_queued_gen_ctrl() -> None:
@@ -939,7 +949,7 @@ def test_hard_budget_ga_and_pso() -> None:
         assert run.step() is StepStatus.ADVANCED
         assert (run.optimization.gen, run.ledger.charged) == (3, 10)
         assert algorithm.asks == [5, 5, 2]
-        assert acquisition.calls == [(1, 8, 0, 1, 5), (1, 8, 0, 2, 5)]
+        assert acquisition.calls == [(1, 8, 0, 0, 5), (1, 8, 0, 1, 5)]
         assert len(root_strategy(run, GenerationBasedStrategy).algorithm.tells) == 3
         assert run.step() is StepStatus.FINISHED
         assert run.optimization.finish_reason == "hard_max_fe"
@@ -991,7 +1001,7 @@ def test_hard_budget_ga_and_pso() -> None:
             run.ledger.charged,
             run.optimization.decision_count,
         ) == (3, 13, 1)
-        assert acquisition.calls == [(1, 8, 0, 1, 5), (1, 8, 0, 2, 5)]
+        assert acquisition.calls == [(1, 8, 0, 0, 5), (1, 8, 0, 1, 5)]
         assert run.step() is StepStatus.FINISHED
         assert run.optimization.finish_reason == "hard_max_fe"
     algorithm = baseline_ga(problem, cls=RecordingGA)
@@ -1018,7 +1028,6 @@ def test_hard_budget_ga_and_pso() -> None:
         proposal = strategy.propose(
             population,
             archive,
-            progress=Progress(step=1, fe=8, decision_count=0, gen=0),
             limit=0,
             comparator=run.optimization.root.comparator,
         )
@@ -1210,15 +1219,13 @@ def test_non_final_delivery_and_comparator_guards() -> None:
         results,
         None,
         None,
-        progress=Progress(step=1, fe=8, decision_count=0, gen=0),
         comparator=object(),
     )
     assert algorithm.tells == [] and manager.ends == []
-    progress = Progress(step=1, fe=8, decision_count=0, gen=0)
     with pytest.raises(ConfigurationError, match="GenerationBasedStrategy"):
-        strategy.propose(None, None, progress=progress, limit=None, comparator=None)
+        strategy.propose(None, None, limit=None, comparator=None)
     with pytest.raises(ConfigurationError, match="GenerationBasedStrategy"):
-        strategy.apply_results(results, None, None, progress=progress, comparator=None)
+        strategy.apply_results(results, None, None, comparator=None)
 
 
 @allows_skipped_evaluation
@@ -1291,7 +1298,6 @@ def test_empty_population_and_empty_candidates_end_with_empty_proposal() -> None
         proposal = strategy.propose(
             population,
             archive,
-            progress=Progress(step=1, fe=8, decision_count=0, gen=0),
             limit=None,
             comparator=run.optimization.root.comparator,
         )
@@ -1917,12 +1923,9 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
     prediction = SurrogatePrediction.objective(
         value=np.array([[1.0], [3.0]]), std=np.ones((2, 1))
     )
-    progress = Progress(step=1, fe=8, decision_count=0, gen=0)
     x = np.zeros((2, 2))
     rng = np.random.default_rng(0)
-    undirected = LowerConfidenceBound().evaluate(
-        x, prediction, None, rng=rng, progress=progress
-    )
+    undirected = LowerConfidenceBound().evaluate(x, prediction, None, rng=rng)
     maximized = generation_strategy(
         max_problem,
         manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
@@ -1936,7 +1939,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
         seed=91,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        directed = lcb.evaluate(x, prediction, None, rng=rng, progress=progress)
+        directed = lcb.evaluate(x, prediction, None, rng=rng)
         assert lcb.direction.tolist() == [1.0]
     assert not np.allclose(undirected.scores, directed.scores)
     observations = []
@@ -2119,7 +2122,7 @@ def test_inner_empty_candidates_continue_to_next_generation() -> None:
     assert algorithm.asks == [0, 5, 5]
     assert len(algorithm.tells) == 2
     assert len(manager.fits) == 1
-    assert [entry[3] for entry in manager.predict_calls] == [2]
+    assert [entry[3] for entry in manager.predict_calls] == [1]
     assert manager.ends == [(3, 13)]
 
 

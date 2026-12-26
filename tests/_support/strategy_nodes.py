@@ -80,12 +80,8 @@ class ScriptedStrategy(OptimizationStrategy):
         ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
         return EvaluationPlan.of(ids)
 
-    def _propose(
-        self,
-        population: Population,
-        progress: Progress,
-        limit: int | None,
-    ) -> Proposal:
+    def _propose(self, population: Population, limit: int | None) -> Proposal:
+        progress = self.progress
         role = "propose" if progress.step else "initialize"
         self.calls.append((role, progress, limit))
         self.attempts.append(progress.step)
@@ -111,18 +107,17 @@ class ScriptedStrategy(OptimizationStrategy):
             generations=self.generations,
         )
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         """Return the step-0 proposal the test optimizer asks for."""
-        return self._propose(population, progress, limit)
+        return self._propose(population, limit)
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if not progress.step:
-            return self.initial_proposal(
-                population, archive, progress=progress, limit=limit
-            )
-        return self._propose(population, progress, limit)
+    def propose(self, population, archive, *, limit, comparator=None):
+        if not self.progress.step:
+            return self.initial_proposal(population, archive, limit=limit)
+        return self._propose(population, limit)
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
+        progress = self.progress
         arrived = np.asarray(results.evaluated, dtype=bool) & np.asarray(
             results.arrived, dtype=bool
         )
@@ -182,9 +177,8 @@ class RefillingStrategy(OptimizationStrategy):
         self.generator.fill(offspring)
         return offspring
 
-    def _proposal(
-        self, population: Population, progress: Progress, limit: int | None
-    ) -> Proposal:
+    def _proposal(self, population: Population, limit: int | None) -> Proposal:
+        progress = self.progress
         call = len(self.proposed) + 1
         self.proposed.append(progress.step)
         self.progress_seen.append((progress.step, progress.fe, progress.decision_count))
@@ -205,18 +199,17 @@ class RefillingStrategy(OptimizationStrategy):
             plan_state={"step": progress.step, "limit": limit},
         )
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         """Return the step-0 proposal the test optimizer asks for."""
-        return self._proposal(population, progress, limit)
+        return self._proposal(population, limit)
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if not progress.step:
-            return self.initial_proposal(
-                population, archive, progress=progress, limit=limit
-            )
-        return self._proposal(population, progress, limit)
+    def propose(self, population, archive, *, limit, comparator=None):
+        if not self.progress.step:
+            return self.initial_proposal(population, archive, limit=limit)
+        return self._proposal(population, limit)
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
+        progress = self.progress
         if len(self.applied) + 1 in self.fail_on_apply:
             raise self.fail_on_apply[len(self.applied) + 1]
         evaluated = np.asarray(results.evaluated, dtype=bool)
@@ -279,17 +272,15 @@ class ScaledStrategy(OptimizationStrategy):
         ids = np.asarray(offspring.get_array("id")[: self.size], dtype=np.int64)
         return Proposal(candidates=offspring, plan=EvaluationPlan.of(ids))
 
-    def initial_proposal(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, limit):
         return self._propose(population)
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if not progress.step:
-            return self.initial_proposal(
-                population, archive, progress=progress, limit=limit
-            )
+    def propose(self, population, archive, *, limit, comparator=None):
+        if not self.progress.step:
+            return self.initial_proposal(population, archive, limit=limit)
         return self._propose(population)
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         self.applied += 1
 
 
@@ -313,14 +304,14 @@ class CapturingStrategy(OptimizationStrategy):
         ids = np.asarray(offspring.get_array("id")[: self.size], dtype=np.int64)
         return Proposal(candidates=offspring, plan=EvaluationPlan.of(ids))
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         self.received.append(
             np.asarray(population.get_array("id")[: len(population)]).tolist()
         )
         return self._propose(population)
 
     def apply_results(
-        self, results: Any, population: Any, archive: Any, *, progress, comparator=None
+        self, results: Any, population: Any, archive: Any, *, comparator=None
     ):
         self.applied += 1
 
@@ -328,8 +319,8 @@ class CapturingStrategy(OptimizationStrategy):
 class FixedStrategy(ScriptedStrategy):
     """Advance the generation without changing the population."""
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
-        del results, population, archive, progress, comparator
+    def apply_results(self, results, population, archive, *, comparator=None):
+        del results, population, archive, comparator
 
 
 class ProbeStrategy(ScriptedStrategy):
@@ -341,12 +332,10 @@ class ProbeStrategy(ScriptedStrategy):
         for name, child in children.items():
             setattr(self, name, child)
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        outcome = self.action(self, progress, comparator)
+    def propose(self, population, archive, *, limit, comparator=None):
+        outcome = self.action(self, self.progress, comparator)
         if outcome is not None:
             self.outcomes.append(outcome)
         if self.empty:
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
-        return super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
-        )
+        return super().propose(population, archive, limit=limit, comparator=comparator)

@@ -21,7 +21,6 @@ from saealib.exceptions import ValidationError
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Progress
     from saealib.population import Archive
 
 
@@ -52,7 +51,7 @@ class LowerConfidenceBound(PointwiseAcquisition):
     beta_schedule : callable or None
         Optional ``beta_t`` schedule ``schedule(t) -> float`` (``kappa``
         corresponds to ``sqrt(beta_t)`` in the cited bound). When set,
-        ``t = progress.decision_count + 1`` -- the number of genuinely new
+        ``t = self.progress.decision_count + 1`` -- the number of genuinely new
         evaluation plans the runtime has confirmed so far (synchronous or
         async), plus one for the decision about to be made -- and
         ``kappa_t = sqrt(schedule(t))`` replaces the fixed ``kappa``. This
@@ -94,7 +93,6 @@ class LowerConfidenceBound(PointwiseAcquisition):
         archive: Archive,
         rng: np.random.Generator | None = None,
         *,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> Any:
         """
@@ -102,8 +100,8 @@ class LowerConfidenceBound(PointwiseAcquisition):
 
         Overrides :meth:`PointwiseAcquisition.prepare` (rather than only
         ``compute_reference()``) because resolving ``beta_schedule`` needs
-        ``progress.decision_count``, which ``compute_reference()`` has no access
-        to. When ``beta_schedule`` is ``None``, delegates to
+        ``self.progress.decision_count``, which ``compute_reference()`` has no
+        access to. When ``beta_schedule`` is ``None``, delegates to
         ``compute_reference()`` unchanged.
 
         Returns
@@ -119,7 +117,7 @@ class LowerConfidenceBound(PointwiseAcquisition):
         """
         if self.beta_schedule is None:
             return self.compute_reference(archive, rng=_operator_rng(self, rng))
-        t = progress.decision_count + 1
+        t = self.progress.decision_count + 1
         beta = self.beta_schedule(t)
         if not math.isfinite(beta) or beta < 0:
             raise ValidationError(

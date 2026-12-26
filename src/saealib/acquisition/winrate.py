@@ -15,7 +15,6 @@ from saealib.registry import register
 from saealib.surrogate._prediction_meaning import _channel_read
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Progress
     from saealib.population import Archive
     from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -54,7 +53,6 @@ class WinRateAcquisition(AcquisitionFunction):
         rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """

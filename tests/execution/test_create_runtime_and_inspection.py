@@ -115,19 +115,17 @@ class _StrategyLessRoot(Optimizer):
         self.child = child
         self._requested_problem = problem
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
-        del archive, pareto_archive, progress, limit
+    def initialize(self, population, archive, pareto_archive, *, limit):
+        del archive, pareto_archive, limit
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
-        del archive, pareto_archive, progress, limit
+    def propose(self, population, archive, pareto_archive, *, limit):
+        del archive, pareto_archive, limit
         self.child.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(
-        self, results, population, archive, pareto_archive, *, progress
-    ) -> None:
-        del results, population, archive, pareto_archive, progress
+    def apply_results(self, results, population, archive, pareto_archive) -> None:
+        del results, population, archive, pareto_archive
 
     def should_stop(self, observation: Any) -> bool:
         del observation

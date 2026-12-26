@@ -195,8 +195,8 @@ class LocalSearch(sl.OptimizationStrategy):
     def __init__(self, template):
         self.template = template
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if progress.step == 1:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.progress.step == 1:
             given = self.solve(self.template, key="given", shared={"offset": 0.25})
             kept = self.solve(self.template, key="kept")
             print(
@@ -205,7 +205,7 @@ class LocalSearch(sl.OptimizationStrategy):
             )
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
+    def apply_results(self, results, population, archive, *, comparator=None):
         pass
 
 
@@ -229,7 +229,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 ## Standalone blocks
 
-`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)` binds the component and every child for the block, yields the component, and always unbinds them. `shared` gives the values components read and write as `self.shared` until the block ends, without changing the caller's dict or arrays. `max_fe` gives the evaluation bound components read as `progress.max_fe` and `progress.ratio`; omitted, those reads raise `ConfigurationError` with code `unknown_max_fe` and point to `max_fe=`. `standalone` does not refuse a component with `reads_max_fe = True`. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
+`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)` binds the component and every child for the block, yields the component, and always unbinds them. `shared` gives the values components read and write as `self.shared` until the block ends, without changing the caller's dict or arrays. `max_fe` gives the evaluation bound components read as `self.progress.max_fe` and `self.progress.ratio`; omitted, those reads raise `ConfigurationError` with code `unknown_max_fe` and point to `max_fe=`. `standalone` does not refuse a component with `reads_max_fe = True`. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
 
 ```python
 import numpy as np

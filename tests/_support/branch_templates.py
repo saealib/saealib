@@ -36,15 +36,11 @@ class Caller(OptimizationStrategy):
     def __init__(self, action: Any) -> None:
         self.action = action
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
-        self.action(self, progress)
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+        self.action(self, self.progress)
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         pass
 
 

@@ -24,6 +24,7 @@ from _support.component_fakes import RecordingComparison, archive_from_rows
 from _support.narrowing import random_state_tuple
 from _support.surrogate_fixtures import UncopyableSurrogate, acquisition_call_arguments
 
+from saealib import standalone
 from saealib.acquisition import CompositeAcquisition, MeanPrediction
 from saealib.acquisition.archive_based import (
     InverseDensityAcquisition,
@@ -997,7 +998,7 @@ class TestSurrogateManagerPostFitViaPredict:
 
         surrogate = surrogate_1obj.with_post_fit(hook)
         manager = GlobalSurrogateManager(surrogate)
-        with _standalone(manager, _manager_problem(), seed=0):
+        with standalone(manager, problem=_manager_problem()):
             manager.predict(candidates, archive_1obj)
         assert called[0]
 
@@ -1014,7 +1015,7 @@ class TestSurrogateManagerPostFitViaPredict:
 
         surrogate = surrogate_1obj.with_post_fit(hook)
         manager = LocalSurrogateManager(surrogate, training_set=KNNObjectiveSet(10))
-        with _standalone(manager, _manager_problem(), seed=0):
+        with standalone(manager, problem=_manager_problem()):
             manager.predict(candidates, archive_1obj)
         assert call_count[0] == len(candidates)
 
@@ -1336,7 +1337,7 @@ class _ShapeRecorder(_MeanOfTraining):
 def test_win_rate_is_the_mean_probability_of_beating_the_references():
     archive = archive_from_rows([[1.0, 0.0], [2.0, 0.0]], f=[[1.0], [4.0]])
     manager = PairwiseSurrogateManager(_CloserToOriginWins(), n_ref=2)
-    with _standalone(manager, _manager_problem(), seed=0):
+    with standalone(manager, problem=_manager_problem(), rng=np.random.default_rng(0)):
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.5, 0.0], [3.0, 0.0]]),
             archive,

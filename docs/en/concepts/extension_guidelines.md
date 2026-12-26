@@ -63,8 +63,9 @@ A standalone call passes its own `rng`. `SequentialSelection` performs no compar
 ## Context-dependent hooks
 
 Some hooks take context keyword arguments.
-`TrainingSet.build` takes `(archive, population, candidate_x=None, *, comparator=None, feature_encoder=None)`, `EvaluationPlanner.plan` takes `(candidates, acquisition)`, and `AcquisitionFunction.prepare` / `evaluate` take `progress` as a keyword-only argument.
-`SurrogateManager.fit` and `predict` take `population`, `comparator`, `feature_encoder`, and `progress` as keyword arguments.
+`TrainingSet.build` takes `(archive, population, candidate_x=None, *, comparator=None, feature_encoder=None)`, `EvaluationPlanner.plan` takes `(candidates, acquisition)`, and `AcquisitionFunction.prepare` / `evaluate` take `rng` and their documented keyword-only arguments.
+`SurrogateManager.fit` and `predict` take `population`, `comparator`, and `feature_encoder` as keyword arguments.
+Components read the counters of their optimization through `self.progress`.
 Custom overrides declare the same names and keyword-only kinds; check the base-class signature before overriding.
 A class that defines `TrainingSet.build` also declares `target_kind`; see [TrainingSet](surrogate_modeling/training_set.md).
 A class that defines `SurrogateManager.predict` also declares `predicts` and `provides_uncertainty`; see [SurrogateManager](surrogate_modeling/surrogate_manager.md).

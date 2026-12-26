@@ -240,11 +240,10 @@ class _RegionStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: Any,
         comparator: Any = None,
     ) -> Proposal:
-        del progress, limit, comparator
+        del limit, comparator
         result = self.solve(self.leaf, key="region", problem=self.region)
         self.log.items.append(
             (self.region, result.fe, result.finish_reason, len(result.archive))
@@ -257,10 +256,9 @@ class _RegionStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator: Any = None,
     ) -> None:
-        del results, population, archive, progress, comparator
+        del results, population, archive, comparator
 
 
 def test_a_template_attribute_problem_is_shared_and_its_source_budget_holds() -> None:

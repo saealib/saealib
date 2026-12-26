@@ -115,8 +115,8 @@ def test_a_strategy_that_proposes_candidates_from_an_empty_population_runs(
         def __init__(self) -> None:
             self.algorithm = Source(scale=1.0)
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            del progress, limit
+        def propose(self, population, archive, *, limit, comparator=None):
+            del limit
             candidates = self.algorithm.ask(
                 population, archive, n_offspring=2, comparator=comparator
             )
@@ -126,10 +126,8 @@ def test_a_strategy_that_proposes_candidates_from_an_empty_population_runs(
                 generations=1,
             )
 
-        def apply_results(
-            self, results, population, archive, *, progress, comparator=None
-        ):
-            del results, population, archive, progress, comparator
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, population, archive, comparator
 
     problem = sphere_problem_bounded_by_five()
     optimizer = Optimizer(
@@ -148,8 +146,8 @@ def test_an_unstarted_empty_proposal_with_stored_rows_finishes(
     checked_runtime,
 ) -> None:
     class Stored(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             candidates = population.empty_like(capacity=2)
             candidates.extend(
                 {
@@ -180,8 +178,8 @@ def test_an_unstarted_empty_proposal_with_archived_rows_only_is_refused(
     checked_runtime,
 ) -> None:
     class ArchiveOnly(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del limit
             for i, x in enumerate(([0.0, 0.0], [1.0, 1.0])):
                 archive.add(
                     x=np.asarray(x, dtype=float),
@@ -216,8 +214,8 @@ def test_a_nonempty_archive_and_a_strategy_that_proposes_still_runs(
     checked_runtime,
 ) -> None:
     class StoredArchive(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del limit
             for i, x in enumerate(([0.0, 0.0], [1.0, 1.0])):
                 archive.add(
                     x=np.asarray(x, dtype=float),
@@ -245,8 +243,8 @@ def test_an_unstarted_empty_proposal_with_population_only_is_refused(
     checked_runtime,
 ) -> None:
     class PopulationOnly(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             for _ in range(2):
                 population.append({"x": np.zeros(2), "f": np.array([1.0]), "cv": 0.0})
             return population.empty_like(capacity=0)
@@ -290,13 +288,13 @@ def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
             del population, offspring, feedback, comparator
 
     class EmptyInitializer(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             return population.empty_like(capacity=0)
 
     class FixedInitializer(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             candidates = population.empty_like(capacity=3)
             candidates.extend({"x": np.array([[0.1], [0.2], [0.3]])})
             return candidates
@@ -319,8 +317,8 @@ def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
             self.template = template
             self.inner_results: list[tuple[int, str | None, int]] = []
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            del progress, limit
+        def propose(self, population, archive, *, limit, comparator=None):
+            del limit
             kwargs: dict[str, Any] = {}
             if mode in {"own_problem", "own_problem_with_population"}:
                 kwargs["problem"] = Problem(
@@ -348,9 +346,9 @@ def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
             )
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
-            del results, population, archive, progress, comparator
+            del results, population, archive, comparator
 
     problem = Problem(
         lambda x: np.array([float(np.asarray(x)[0])]),
@@ -416,14 +414,11 @@ def test_an_unused_template_does_not_change_an_empty_proposal_finish() -> None:
 
 def test_an_empty_refill_proposal_ignores_an_unused_template() -> None:
     class EmptyAfterStart(RefillingStrategy):
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
-            if progress.step == 0:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+            if self.progress.step == 0:
                 return super().propose(
                     population,
                     archive,
-                    progress=progress,
                     limit=limit,
                     comparator=comparator,
                 )
@@ -543,7 +538,7 @@ def test_a_child_initialization_shortfall_finishes_without_evaluating() -> None:
 
 def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
     class ThreeRows(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             candidates = population.empty_like(capacity=3)
             candidates.extend({"x": np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])})
             return candidates
@@ -594,17 +589,13 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
                 super().__init__(strategy=None, initializer=None, termination=None)
                 self.inner = inner
 
-            def initialize(
-                self, population, archive, pareto_archive, *, progress, limit
-            ):
+            def initialize(self, population, archive, pareto_archive, *, limit):
                 return Proposal(candidates=population.empty_like())
 
-            def propose(self, population, archive, pareto_archive, *, progress, limit):
+            def propose(self, population, archive, pareto_archive, *, limit):
                 return Proposal(candidates=population.empty_like())
 
-            def apply_results(
-                self, results, population, archive, pareto_archive, *, progress
-            ):
+            def apply_results(self, results, population, archive, pareto_archive):
                 pass
 
         inner = Optimizer(
@@ -650,7 +641,7 @@ def test_a_declared_initial_population_shortfall_skips_the_initializer() -> None
     class Declared(Initializer):
         n_init_population = 3
 
-        def initial_candidates(self, population, archive, *, progress, limit):
+        def initial_candidates(self, population, archive, *, limit):
             called.append(1)
             candidates = population.empty_like(capacity=3)
             candidates.extend({"x": np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])})
@@ -770,15 +761,12 @@ def test_refill_results_arriving_do_not_make_an_empty_proposal_advance() -> None
             super().__init__(**options)
             self.calls = 0
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
             self.calls += 1
             if self.calls <= 2:
                 return super().propose(
                     population,
                     archive,
-                    progress=progress,
                     limit=limit,
                     comparator=comparator,
                 )
@@ -805,20 +793,15 @@ def test_a_refill_propose_delivers_its_initial_evaluation_start(fails: bool) -> 
             super().__init__(n=1)
             self.extra = RandomInitializer(1, 1, seed=3)
 
-        def propose(
-            self, population, archive, *, progress, limit, comparator=None
-        ) -> Proposal:
-            if progress.step >= 1:
-                self.extra.initial_candidates(
-                    population, archive, progress=progress, limit=limit
-                )
+        def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+            if self.progress.step >= 1:
+                self.extra.initial_candidates(population, archive, limit=limit)
                 if fails:
                     raise RuntimeError("proposal refused")
                 return Proposal(candidates=population.empty_like(capacity=0))
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
@@ -860,21 +843,15 @@ def test_a_child_waiting_for_results_finishes_its_step_in_the_parent() -> None:
             super().__init__(strategy=None, initializer=None, termination=max_gen(5))
             self.child = child
 
-        def initialize(
-            self, population, archive, pareto_archive, *, progress, limit
-        ) -> Proposal:
+        def initialize(self, population, archive, pareto_archive, *, limit) -> Proposal:
             return Proposal(candidates=population.empty_like())
 
-        def propose(
-            self, population, archive, pareto_archive, *, progress, limit
-        ) -> Proposal:
-            if progress.step == 1:
+        def propose(self, population, archive, pareto_archive, *, limit) -> Proposal:
+            if self.progress.step == 1:
                 self.child.step_once()
             return Proposal(candidates=population.empty_like())
 
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ) -> None:
+        def apply_results(self, results, population, archive, pareto_archive) -> None:
             pass
 
     child = Optimizer(
@@ -1110,12 +1087,11 @@ def test_committed_steps_while_an_evaluation_is_outstanding_do_not_warn(
     checked_runtime,
 ) -> None:
     class StallWhileWaiting(RefillingStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 return super().propose(
                     population,
                     archive,
-                    progress=progress,
                     limit=limit,
                     comparator=comparator,
                 )

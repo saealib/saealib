@@ -98,7 +98,6 @@ class GenomeInitializer(Initializer):
         population: Population,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
     ) -> Population:
         """Return the sampled genomes a driven run starts from."""
@@ -143,7 +142,6 @@ class LHSInitializer(Initializer):
         population: Population,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
     ) -> Population:
         """Return the Latin-hypercube samples a driven run starts from."""
@@ -187,7 +185,6 @@ class RandomInitializer(Initializer):
         population: Population,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
     ) -> Population:
         """Return the uniform random samples a driven run starts from."""
@@ -230,7 +227,6 @@ class SobolInitializer(Initializer):
         population: Population,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
     ) -> Population:
         """Return the scrambled Sobol samples a driven run starts from."""

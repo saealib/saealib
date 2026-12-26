@@ -32,17 +32,13 @@ class ScriptedIslands(Islands):
         super().__init__(optimizers, **options)
         self.script = script
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
-        proposal = super().initialize(
-            population, archive, pareto_archive, progress=progress, limit=limit
-        )
+    def initialize(self, population, archive, pareto_archive, *, limit):
+        proposal = super().initialize(population, archive, pareto_archive, limit=limit)
         self.script.reach("parent")
         return proposal
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
-        proposal = super().propose(
-            population, archive, pareto_archive, progress=progress, limit=limit
-        )
+    def propose(self, population, archive, pareto_archive, *, limit):
+        proposal = super().propose(population, archive, pareto_archive, limit=limit)
         self.script.reach("parent")
         return proposal
 
@@ -66,16 +62,14 @@ class InnerRunStrategy(AppendingStrategy):
             pass
         self.script.outcomes.append(copy.observation)
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         try:
             self._run_inner()
         except RuntimeError:
             if not self.catching:
                 raise
         self.script.reach("parent")
-        return super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
-        )
+        return super().propose(population, archive, limit=limit, comparator=comparator)
 
 
 @dataclass

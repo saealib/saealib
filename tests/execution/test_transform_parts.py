@@ -158,7 +158,6 @@ class _PositionalPredict(GlobalSurrogateManager):
         refit: bool = True,
         population: Any = None,
         comparator: Any = None,
-        progress: Any = None,
     ) -> SurrogatePrediction:
         assert feature_encoder is not None
         features = np.asarray(feature_encoder.encode(archive.genomes), dtype=float)
@@ -205,7 +204,6 @@ class _ProgressByPosition(_EncodedFit):
         refit: bool = True,
         population: Any = None,
         comparator: Any = None,
-        progress: Any = None,
         **kw: Any,
     ) -> SurrogatePrediction:
         return self._fit_encoded(candidates_x, archive, kw["feature_encoder"])
@@ -242,7 +240,6 @@ def test_an_encoder_after_positional_arguments_is_read_from_its_keyword(
             candidates,
             archive,
             True,
-            None,
             None,
             None,
             feature_encoder=encoder,

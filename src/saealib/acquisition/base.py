@@ -54,7 +54,6 @@ from saealib.surrogate.prediction import (
 )
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Progress
     from saealib.population import Archive
     from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -379,7 +378,6 @@ class AcquisitionFunction(_Directed, Component):
         archive: Archive,
         rng: np.random.Generator | None = None,
         *,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> Any:
         """
@@ -396,8 +394,6 @@ class AcquisitionFunction(_Directed, Component):
         rng : numpy.random.Generator or None, optional
             Random number generator. ``None`` draws from the generator the
             run bound to the component.
-        progress : Progress
-            Counters of the decision being made.
         direction : np.ndarray or None, optional
             Per-objective direction (+1 = maximize, -1 = minimize) for this
             call, also for labels and ranks. ``None`` uses ``self.direction``.
@@ -419,7 +415,6 @@ class AcquisitionFunction(_Directed, Component):
         rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """
@@ -440,11 +435,9 @@ class AcquisitionFunction(_Directed, Component):
         prepared : Any, optional
             A previously computed reference value, as returned by
             ``prepare()``. The default sentinel ``_UNSET`` means "compute
-            it now via ``prepare(archive, rng=rng, progress=progress)``"; an
+            it now via ``prepare(archive, rng=rng)``"; an
             explicit ``None`` is a valid prepared value in its own right and
             skips ``prepare()``.
-        progress : Progress
-            Counters of the decision being made.
         direction : np.ndarray or None, optional
             Per-objective direction (+1 = maximize, -1 = minimize) for this
             call, also for labels and ranks. ``None`` uses ``self.direction``.
@@ -469,7 +462,6 @@ register_role(
                 parameters=(
                     ParameterSpec("archive"),
                     ParameterSpec("rng", default=None),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                 ),
                 returns="a reference value passed to evaluate",
             ),
@@ -483,7 +475,6 @@ register_role(
                     ParameterSpec(
                         "prepared", kind=ParameterKind.KEYWORD_ONLY, default=None
                     ),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                 ),
                 returns="one acquisition score per candidate",
             ),
@@ -574,7 +565,6 @@ class PointwiseAcquisition(AcquisitionFunction):
         archive: Archive,
         rng: np.random.Generator | None = None,
         *,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> Any:
         """
@@ -594,7 +584,6 @@ class PointwiseAcquisition(AcquisitionFunction):
         rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """
@@ -616,9 +605,7 @@ class PointwiseAcquisition(AcquisitionFunction):
         prediction = _scoring_view(self, prediction, direction)
         with _reading(self, prediction):
             reference = (
-                self.prepare(archive, rng=rng, progress=progress)
-                if prepared is _UNSET
-                else prepared
+                self.prepare(archive, rng=rng) if prepared is _UNSET else prepared
             )
             scores = self.score(prediction, reference, rng=rng)
         scores = np.array(scores, dtype=np.float64, order="C", copy=True)
@@ -705,13 +692,12 @@ class CompositeAcquisition(AcquisitionFunction):
         archive: Archive,
         rng: np.random.Generator | None = None,
         *,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> Any:
         """Prepare every child acquisition; returns ``{name: child_prepared}``."""
         passed = self._passed_on()
         return {
-            name: acq.prepare(archive, rng=rng, progress=progress, **passed)
+            name: acq.prepare(archive, rng=rng, **passed)
             for name, acq in self.acquisitions.items()
         }
 
@@ -723,7 +709,6 @@ class CompositeAcquisition(AcquisitionFunction):
         rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """
@@ -761,9 +746,7 @@ class CompositeAcquisition(AcquisitionFunction):
                 _require_readable(acq, projections[name])
                 readers += _readers_of(acq, projections[name])
             with _scoring(None, readers):
-                prepared_map = self.prepare(
-                    archive, rng=rng, progress=progress, **passed
-                )
+                prepared_map = self.prepare(archive, rng=rng, **passed)
         score_list: list[np.ndarray] = []
         for name, acq in self.acquisitions.items():
             projected = projections[name]
@@ -777,7 +760,6 @@ class CompositeAcquisition(AcquisitionFunction):
                     archive,
                     rng=rng,
                     prepared=child_prepared,
-                    progress=progress,
                     **passed,
                 )
             if result.scores is None:

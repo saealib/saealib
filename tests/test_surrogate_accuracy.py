@@ -14,8 +14,8 @@ from _support.shared_accuracy import (
 from _support.surrogate_fixtures import UncopyableSurrogate
 from sklearn.linear_model import LinearRegression
 
+import saealib.component
 from saealib.component import Component, standalone
-from saealib.component.base import _RESERVED_DESCRIPTORS
 from saealib.execution._component_streams import _standalone
 from saealib.surrogate.accuracy import (
     RMSE,
@@ -414,13 +414,19 @@ def test_accuracy_copies_start_from_current_shared_values_in_standalone(
 
 
 def test_accuracy_copies_bind_every_reserved_component_name() -> None:
+    reserved = [
+        name
+        for name, value in vars(saealib.component.Component).items()
+        if isinstance(value, property)
+    ]
+    assert {"rng", "problem", "progress", "shared"} <= set(reserved)
     failures: dict[str, BaseException] = {}
     calls: list[str] = []
 
     class ReservedSurrogate(Surrogate):
         def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
             del train_x, train_y
-            for name in _RESERVED_DESCRIPTORS:
+            for name in reserved:
                 try:
                     getattr(self, name)
                 except BaseException as error:
@@ -428,7 +434,7 @@ def test_accuracy_copies_bind_every_reserved_component_name() -> None:
             calls.append("fit")
 
         def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
-            for name in _RESERVED_DESCRIPTORS:
+            for name in reserved:
                 try:
                     getattr(self, name)
                 except BaseException as error:

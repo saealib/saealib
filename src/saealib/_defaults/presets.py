@@ -21,6 +21,7 @@ from saealib.registry import (
     _numpy_array_is_plain,
     _numpy_array_values,
     _numpy_scalar_value,
+    _shared_mapping_spec,
     _strip_params,
     _to_spec_with_unknown,
     build,
@@ -33,6 +34,7 @@ _PRESET_TOP_LEVEL_KEYS = (
     "comparator",
     "repair",
     "violation_aggregator",
+    "shared",
 )
 _FLAT_CHILD_KEYS = (
     "algorithm",
@@ -283,11 +285,6 @@ def _optimizer_params(
     opt: Any, position: Position, policy: _PresetWritePolicy
 ) -> dict[str, Any]:
     """Serialize one plain optimizer's top-level component parameters."""
-    from saealib.registry import _shared_values_refusal
-
-    shared_values = getattr(opt, "_shared_values", None)
-    if isinstance(shared_values, Mapping) and shared_values:
-        raise _shared_values_refusal((), str(position) or "<root>", type(opt).__name__)
     omitted = getattr(opt, "_omitted_components", None)
     omitted_names = omitted if isinstance(omitted, set) else set()
     has_omitted = isinstance(omitted, set)
@@ -295,6 +292,8 @@ def _optimizer_params(
     pending = dict(pending_raw) if isinstance(pending_raw, Mapping) else {}
     params: dict[str, Any] = {}
     for name in _PRESET_TOP_LEVEL_KEYS:
+        if name == "shared":
+            continue
         if name == "strategy":
             strategy = getattr(opt, "strategy", None)
             strategy_position = position.child_attribute(name)
@@ -357,6 +356,11 @@ def _optimizer_params(
         )
         stripped = () if name == "comparator" else _STRIPPED_PARAMS
         params[name] = _strip_params(spec, *stripped)
+    shared_values = getattr(opt, "_shared_values", None)
+    if isinstance(shared_values, Mapping) and shared_values:
+        params["shared"] = _shared_mapping_spec(
+            shared_values, f"{str(position) or 'value'}['shared']"
+        )
     return params
 
 
@@ -367,9 +371,9 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     ----------
     opt : Optimizer
         Optimizer whose configured ``strategy``, ``initializer``,
-        ``termination``, ``comparator``, ``repair``, and
-        ``violation_aggregator`` are written.  Omitted or filled components are
-        not written.
+        ``termination``, ``comparator``, ``repair``, ``violation_aggregator``,
+        and ``shared`` start values are written.  Omitted or filled components
+        are not written.
     path : str or Path
         Destination file path.  The ``.yaml`` extension is added if absent.
 
@@ -381,7 +385,11 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     Notes
     -----
     Values that cannot be represented as constructors are written as
-    ``{"unknown": "TypeName"}`` with a warning naming their position.
+    ``{"unknown": "TypeName"}`` with a warning naming their position.  Shared
+    start values, never running values, are written for an optimiser; arrays of
+    ``longdouble`` or ``clongdouble`` dtype and optimiser subclasses without a
+    ``shared`` constructor argument raise ``ConfigurationError`` with code
+    ``shared_values_not_serializable`` before the file is written.
     """
     preset: dict[str, Any] = {}
     policy = _PresetWritePolicy()

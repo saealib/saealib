@@ -985,9 +985,12 @@ for _shared_name, _shared_description, _shared_resolution in (
     ),
     (
         "shared_values_not_serializable",
-        "An optimizer with shared values cannot be written to a spec or preset yet.",
-        "Build the optimizer with its shared values directly instead of "
-        "serializing it.",
+        "A shared start value cannot be written to a spec or preset, such as a "
+        "wide floating-point array or an optimizer whose constructor has no "
+        "shared argument.",
+        "Convert the array with astype(...) to a supported dtype, or give the "
+        "optimizer a shared argument or a _registry_spec that writes its "
+        "values.",
     ),
 ):
     DIAGNOSTIC_CODES.register(

@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 import yaml
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     GA,
@@ -25,6 +26,7 @@ from saealib import (
     MutationUniform,
     PreSelectionStrategy,
     Problem,
+    RandomInitializer,
     RBFSurrogate,
     SequentialSelection,
     SingleObjectiveComparator,
@@ -39,9 +41,9 @@ from saealib.acquisition import MeanPrediction, NoveltyAcquisition
 from saealib.acquisition.ehvi import EHVIAcquisition
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.crossover import CrossoverCategorical, CrossoverIntegerSBX
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution import driving
-from saealib.registry import register, to_spec
+from saealib.registry import build, register, to_spec
 from saealib.strategies import OptimizationStrategy
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.termination import max_gen
@@ -65,6 +67,43 @@ def _ga() -> GA:
         SequentialSelection(),
         TruncationSelection(),
     )
+
+
+@register("PresetSharedCountingStrategy")
+class _SharedCountingStrategy(ScriptedStrategy):
+    reads_shared = ("v",)
+    writes_shared = ("v",)
+
+    def __init__(self, n: int = 1) -> None:
+        super().__init__(n=n)
+
+    def _propose(self, population, progress, limit):
+        self.shared["v"] = self.shared["v"] + 1
+        return super()._propose(population, progress, limit)
+
+
+@register("PresetSharedSubclassOptimizer")
+class _SharedSubclassOptimizer(driving.Optimizer):
+    def __init__(self, label: str = "x", *, shared=None) -> None:
+        super().__init__(
+            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+            shared=shared,
+        )
+        self.label = label
+
+
+@register("PresetFixedSharedSubclassOptimizer")
+class _FixedSharedSubclassOptimizer(driving.Optimizer):
+    def __init__(self, label: str = "x") -> None:
+        super().__init__(
+            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+            shared={"v": np.array([1, 2], dtype=np.int8)},
+        )
+        self.label = label
 
 
 @pytest.mark.parametrize(
@@ -1337,3 +1376,93 @@ def test_a_preset_with_a_component_direction_explains_what_to_do(
         ValidationError, match=f"{component} does not take a direction.*Problem"
     ):
         driving.Optimizer(problem, **load_preset(path)).create_runtime(seed=0)
+
+
+def test_saved_start_values_exclude_running_shared_values(
+    checked_runtime, tmp_path
+) -> None:
+    optimizer = driving.Optimizer(
+        _problem(),
+        strategy=_SharedCountingStrategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+        shared={"v": 5},
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        assert runtime.optimizer.strategy.shared["v"] > 5
+        assert runtime.optimizer._shared_values == {"v": 5}
+    assert optimizer._shared_values == {"v": 5}
+    spec = to_spec(optimizer)
+    assert spec["params"]["shared"] == {"v": 5}
+    path = save_preset(optimizer, tmp_path / "running.yaml")
+    loaded = driving.Optimizer(**load_preset(path))
+    assert loaded._shared_values == {"v": 5}
+
+
+def test_saved_preset_round_trips_optimizer_subclass_with_shared_values(
+    tmp_path: Path,
+) -> None:
+    optimizer = _SharedSubclassOptimizer(
+        "saved",
+        shared={
+            "v": (1, np.array([2, 3], dtype=np.int16)),
+            "z": 1 + 2j,
+        },
+    )
+    rebuilt = build(to_spec(optimizer))
+    assert isinstance(rebuilt, _SharedSubclassOptimizer)
+    assert rebuilt.label == "saved"
+    assert rebuilt._shared_values["v"][1].dtype == np.int16
+    assert rebuilt._shared_values["v"][1].tolist() == [2, 3]
+    assert rebuilt._shared_values["z"] == 1 + 2j
+
+    path = save_preset(optimizer, tmp_path / "subclass.yaml")
+    loaded = load_preset(path)["optimizer"]
+    assert isinstance(loaded, _SharedSubclassOptimizer)
+    assert loaded.label == "saved"
+    assert loaded._shared_values["v"][1].dtype == np.int16
+    assert loaded._shared_values["v"][1].tolist() == [2, 3]
+    assert loaded._shared_values["z"] == 1 + 2j
+
+
+def test_saved_preset_refuses_subclass_shared_values_without_shared_argument(
+    tmp_path: Path,
+) -> None:
+    optimizer = _FixedSharedSubclassOptimizer("fixed")
+    with pytest.raises(ConfigurationError) as refused_spec:
+        to_spec(optimizer)
+    assert refused_spec.value.code == "shared_values_not_serializable"
+    assert "shared" in str(refused_spec.value)
+
+    destination = tmp_path / "fixed.yaml"
+    destination.write_text("keep\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as refused_save:
+        save_preset(optimizer, destination)
+    assert refused_save.value.code == "shared_values_not_serializable"
+    assert destination.read_text(encoding="utf-8") == "keep\n"
+
+
+def test_saved_preset_round_trips_islands_with_shared_island_values(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    island = driving.Optimizer(
+        strategy=DirectStrategy(algorithm=_ga()),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+        shared={
+            "v": np.array([1, 2], dtype=np.int32),
+            "pair": (1, (2.5, 3 + 4j)),
+        },
+    )
+    root = Islands([island], problem=problem, migration_interval=0)
+    path = save_preset(root, tmp_path / "islands_shared.yaml")
+    loaded = load_preset(path)["optimizer"]
+    values = loaded.islands[0]._shared_values
+    assert values["v"].dtype == np.int32
+    assert values["v"].shape == (2,)
+    assert values["v"].tolist() == [1, 2]
+    assert type(values["pair"]) is tuple
+    assert type(values["pair"][1]) is tuple
+    assert values["pair"] == (1, (2.5, 3 + 4j))

@@ -37,6 +37,7 @@ def standalone(
     gen: int = 0,
     step: int = 0,
     decision_count: int = 0,
+    max_fe: int | None = None,
 ) -> Generator[Any]:
     """Use a component and its children outside a run.
 
@@ -70,6 +71,10 @@ def standalone(
         Step number the components read as ``self.progress.step``.
     decision_count : int, optional
         Decision count the components read as ``self.progress.decision_count``.
+    max_fe : int or None, optional
+        Evaluation bound the components read as ``self.progress.max_fe``.
+        ``None`` leaves it unknown, so reading ``max_fe`` or ``ratio`` raises
+        ``ConfigurationError`` with code ``unknown_max_fe``.
 
     Yields
     ------
@@ -124,6 +129,7 @@ def standalone(
             fe=fe,
             decision_count=decision_count,
             gen=gen,
+            _max_fe=max_fe,
         )
 
     hooks = _RoleHooks()

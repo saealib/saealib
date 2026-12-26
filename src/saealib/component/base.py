@@ -136,6 +136,21 @@ def _refuse_construction_declaration(message: str) -> NoReturn:
     )
 
 
+def _check_reads_max_fe(cls: type) -> None:
+    """Refuse a class whose reads_max_fe is neither a bool nor a property."""
+    for base in cls.__mro__:
+        if "reads_max_fe" not in vars(base):
+            continue
+        value = vars(base)["reads_max_fe"]
+        if isinstance(value, property) or type(value) is bool:
+            return
+        raise ConfigurationError(
+            f"{cls.__name__}.reads_max_fe must be True or False, or a property, "
+            f"not {value!r}",
+            code="unknown_declared_value",
+        )
+
+
 _DECLARING: Final[contextvars.ContextVar[Any]] = contextvars.ContextVar(
     "saealib_component_declaration", default=None
 )
@@ -446,6 +461,7 @@ class ComponentMeta(ABCMeta):
             namespace[declared_name] = declared.function
         cls = super().__new__(mcls, name, bases, namespace, **kwargs)
         _refuse_reserved_in_mro(cls, base=base)
+        _check_reads_max_fe(cls)
         _check_class_roles(cls)
         _check_class_declarations(cls)
         _check_default(cls)
@@ -466,6 +482,16 @@ class ComponentMeta(ABCMeta):
                 f"{cls.__name__} cannot assign the reserved attribute {name!r}; "
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
+            )
+        if (
+            name == "reads_max_fe"
+            and not isinstance(value, property)
+            and type(value) is not bool
+        ):
+            raise ConfigurationError(
+                f"{cls.__name__}.reads_max_fe must be True or False, or a "
+                f"property, not {value!r}",
+                code="unknown_declared_value",
             )
         if name == _CONSTRUCTION_KEY:
             _refuse_construction_declaration(
@@ -499,6 +525,10 @@ class Component(metaclass=ComponentMeta):
     ----------
     seed : int or None
         Explicit seed of the component, ``None`` until the author sets one.
+    reads_max_fe : bool
+        Whether the component reads ``self.progress.max_fe`` or ``ratio``;
+        ``False`` by default.  A property may compute it, and it is checked
+        before the run.
     default_transform : dict
         What :meth:`with_transform` is taken to say when neither the component nor
         anything above it says something, such as ``{"f": StandardScaling()}``.
@@ -510,6 +540,7 @@ class Component(metaclass=ComponentMeta):
     seed: Any = None
     pending: Any = _RESERVED_DESCRIPTORS["pending"]
     progress: Any = _RESERVED_DESCRIPTORS["progress"]
+    reads_max_fe: bool | property = False
 
     default_transform: ClassVar[Mapping[str, Any]] = {}
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import pickle
 from typing import Any
 
 import numpy as np
@@ -32,6 +34,7 @@ from saealib import (
     StochasticRanking,
     TournamentSelection,
     TruncationSelection,
+    max_fe,
     max_steps,
     runtime_parameters,
     standalone,
@@ -45,10 +48,10 @@ from saealib.surrogate.prediction import SurrogatePrediction
 CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]])
 
 
-def _ga() -> GA:
+def _ga(mutation: Any = None) -> GA:
     return GA(
         CrossoverSBX(prob=0.9, eta=15),
-        MutationPolynomial(eta=20),
+        MutationPolynomial(eta=20) if mutation is None else mutation,
         TournamentSelection(2),
         TruncationSelection(),
     )
@@ -825,3 +828,127 @@ def test_problem_free_standalone_call_warns_for_with_transform_like_direct() -> 
             rng=np.random.default_rng(0),
             progress=progress,
         )
+
+
+def test_progress_ratio_is_capped_at_one_and_is_one_without_budget() -> None:
+    mutation = MutationPolynomial(eta=20)
+    for fe, max_fe_value, expected in (
+        (25, 100, 0.25),
+        (100, 100, 1.0),
+        (150, 100, 1.0),
+        (0, 0, 1.0),
+        (5, 0, 1.0),
+    ):
+        with standalone(
+            mutation,
+            rng=np.random.default_rng(0),
+            fe=fe,
+            max_fe=max_fe_value,
+        ):
+            assert mutation.progress.ratio == pytest.approx(expected)
+
+
+def test_unknown_progress_refuses_reads_but_repr_equality_and_copies_work() -> None:
+    ga = _ga()
+    with standalone(ga, rng=np.random.default_rng(0), fe=50):
+        progress = ga.mutation.progress
+    assert "Progress" in repr(progress)
+    assert copy.copy(progress) == progress
+    assert copy.deepcopy(progress) == progress
+    assert pickle.loads(pickle.dumps(progress)) == progress
+    for attribute in ("max_fe", "ratio"):
+        with pytest.raises(ConfigurationError) as refused:
+            getattr(progress, attribute)
+        assert refused.value.code == "unknown_max_fe"
+        message = str(refused.value)
+        assert "add max_fe(...) to the termination" in message
+        assert "reads_max_fe = True" in message
+
+
+def test_reads_max_fe_must_be_bool_or_property_on_the_component_class() -> None:
+    assert Component.reads_max_fe is False
+    for value in (1, None, "True", ()):
+        with pytest.raises(ConfigurationError) as refused:
+            type("InvalidReadsMaxFe", (Component,), {"reads_max_fe": value})
+        assert refused.value.code == "unknown_declared_value"
+
+    class PropertyReads(Component):
+        @property
+        def reads_max_fe(self) -> bool:
+            return True
+
+    assert PropertyReads().reads_max_fe is True
+    class_allowed = type("AllowedReadsMaxFe", (Component,), {"reads_max_fe": True})
+    with pytest.raises(ConfigurationError) as refused_assignment:
+        setattr(class_allowed, "reads_max_fe", 1)
+    assert refused_assignment.value.code == "unknown_declared_value"
+
+
+def test_reads_max_fe_property_is_checked_before_the_run(
+    checked_runtime: Any,
+) -> None:
+    class PropertyReads(MutationPolynomial):
+        enabled = True
+
+        @property
+        def reads_max_fe(self) -> bool:
+            return self.enabled
+
+    class NonBoolPropertyReads(MutationPolynomial):
+        @property
+        def reads_max_fe(self) -> Any:
+            return 1
+
+    def optimizer(mutation: Any, termination: Any) -> Optimizer:
+        return Optimizer(
+            _problem([-1.0]),
+            strategy=DirectStrategy(algorithm=_ga(mutation)),
+            initializer=RandomInitializer(2, 2),
+            termination=termination,
+        )
+
+    with (
+        pytest.raises(ConfigurationError) as refused,
+        checked_runtime(optimizer(PropertyReads(eta=20), max_steps(1)), seed=0),
+    ):
+        pass
+    assert refused.value.code == "unknown_max_fe"
+
+    with checked_runtime(
+        optimizer(PropertyReads(eta=20), max_fe(10)), seed=0
+    ) as runtime:
+        assert runtime.optimizer.strategy.algorithm.mutation.progress.max_fe == 10
+
+    with (
+        pytest.raises(ConfigurationError) as refused_non_bool,
+        checked_runtime(optimizer(NonBoolPropertyReads(eta=20), max_fe(10)), seed=0),
+    ):
+        pass
+    assert refused_non_bool.value.code == "unknown_declared_value"
+
+    with checked_runtime(optimizer(MutationPolynomial(eta=20), max_steps(1)), seed=0):
+        pass
+
+
+def test_standalone_max_fe_sets_the_bound_and_omitted_refuses_with_hint() -> None:
+    class ReadsMaxFe(MutationPolynomial):
+        reads_max_fe = True
+
+    mutation = ReadsMaxFe(eta=20)
+    with standalone(
+        mutation,
+        rng=np.random.default_rng(0),
+        fe=50,
+        max_fe=200,
+    ):
+        assert mutation.progress.max_fe == 200
+        assert mutation.progress.ratio == pytest.approx(0.25)
+
+    with standalone(mutation, rng=np.random.default_rng(0), fe=50):
+        for attribute in ("max_fe", "ratio"):
+            with pytest.raises(ConfigurationError) as refused:
+                getattr(mutation.progress, attribute)
+            assert refused.value.code == "unknown_max_fe"
+            message = str(refused.value)
+            assert "max_fe=" in message
+            assert "standalone" in message

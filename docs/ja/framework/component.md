@@ -14,7 +14,7 @@ page_type: concept
 Componentは、設定可能なオブジェクトと、それを駆動する実行との境界を担います。
 実行のコレクションやコールバックは所有しません。オプティマイザーが作業を記述し、ランタイムが公開するPopulation、Archive、ParetoArchive、観測を保持します。
 
-`Component`は4つの属性名を予約します。`rng`と`problem`は実行が結び付ける読み取り専用の値で、結び付けられていないコンポーネントで読むと`component_unbound`コードの`ConfigurationError`になります。`pending`は次のコミットポイント向けの変更を保持するビューです。実行ツリーに結び付けられていないコンポーネントでは読み取りは通常の属性読み取りになり、書き込みは`component_unbound`で拒否されます。実行中は`component.pending.name = value`と`del component.pending.name`で保留値の変更や取消ができます。`progress`は`step`、`fe`、`gen`、`decision_count`だけを持つ読み取り専用の`Progress`で、読むたびに、そのコンポーネントの位置を所有する最適化の値として作られます。結び付きの外やまだ始まっていない最適化、列宣言の実行中に`progress`を読むと`component_unbound`または`declaration_reads_bound_name`コードの`ConfigurationError`になります。
+`Component`は4つの属性名を予約します。`rng`と`problem`は実行が結び付ける読み取り専用の値で、結び付けられていないコンポーネントで読むと`component_unbound`コードの`ConfigurationError`になります。`pending`は次のコミットポイント向けの変更を保持するビューです。実行ツリーに結び付けられていないコンポーネントでは読み取りは通常の属性読み取りになり、書き込みは`component_unbound`で拒否されます。実行中は`component.pending.name = value`と`del component.pending.name`で保留値の変更や取消ができます。`progress`は`step`、`fe`、`gen`、`decision_count`を持ち、派生値の`max_fe`と`ratio`も公開する読み取り専用の`Progress`で、読むたびに、そのコンポーネントの位置を所有する最適化の値として作られます。結び付きの外やまだ始まっていない最適化、列宣言の実行中に`progress`を読むと`component_unbound`または`declaration_reads_bound_name`コードの`ConfigurationError`になります。
 
 サブクラスは設定を通常の属性に保持し、`super().__init__()`を呼ぶ必要はありません。
 実行中に変更できる設定は`@runtime_parameters(...)`で宣言します。複数の値を整合させるメソッドは`@updates(...)`で宣言します。
@@ -50,7 +50,7 @@ class ScaledMutation(Mutation):
 
 ## 進捗カウンター
 
-コンポーネントは実行中または`standalone`ブロックの中で`self.progress`から所属する最適化のカウンターを読みます。読むたびに`step`、`fe`、`gen`、`decision_count`を持つ新しい`Progress`を作ります。`fe`は提出済みの行数なので、`ask`の中で`solve()`が同じ問題を評価すると`ask`の途中でも進み、非同期評価ではまだ戻っていない行も含みます。`gen`は終了した世代の数です。終了条件の中では各カウンターは観測の同じカウンターと等しくなります。
+コンポーネントは実行中または`standalone`ブロックの中で`self.progress`から所属する最適化のカウンターを読みます。読むたびに`step`、`fe`、`gen`、`decision_count`を持つ新しい`Progress`を作ります。`fe`は提出済みの行数なので、`ask`の中で`solve()`が同じ問題を評価すると`ask`の途中でも進み、非同期評価ではまだ戻っていない行も含みます。`gen`は終了した世代の数です。終了条件の中では各カウンターは観測の同じカウンターと等しくなります。`max_fe`は終了条件と問題の`source`の連鎖から分かる評価上限のうち最小のものです。`max_fe(...)`がその値を与え、複数条件と`|`は既知の最小値、`&`は両辺が既知のときだけ大きい方、`~`、独自の条件、他の組み込み、`is_terminated`の上書きは不明です。`ratio`は`min(1, fe / max_fe)`で、`max_fe`が`0`なら`1`です。上限が不明なときは`unknown_max_fe`コードの`ConfigurationError`になり、どちらかのプロパティを読むコンポーネントに`reads_max_fe = True`を設定すると、実行の作成時や変更で上限が不明になったときに拒否されます。島は自分の終了条件と問題の連鎖を読みます。`source`の問題の予算を共有する島はそれぞれratioが1に届かないため、島ごとに独自の`max_fe`を付けてください。
 
 ```python
 import numpy as np
@@ -58,8 +58,11 @@ import saealib as sl
 
 
 class RecordedMutation(sl.MutationPolynomial):
+    reads_max_fe = True
+
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
         self.last_progress = self.progress
+        self.last_ratio = self.progress.ratio
         return super().mutate_batch(candidates_batch, mutate_range, rng)
 
 
@@ -81,18 +84,25 @@ optimizer = sl.Optimizer(
         )
     ),
     initializer=sl.RandomInitializer(4, 4),
-    termination=sl.max_steps(2),
+    termination=sl.max_fe(12),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.step()
     runtime.step()
-    counters = runtime.optimizer.strategy.algorithm.mutation.last_progress
-    print(counters.step, counters.fe, counters.gen)
+    mutation = runtime.optimizer.strategy.algorithm.mutation
+    counters = mutation.last_progress
+    print(
+        counters.step,
+        counters.fe,
+        counters.gen,
+        counters.max_fe,
+        mutation.last_ratio,
+    )
 ```
 
 ## 単独ブロック
 
-`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0)`はコンポーネントとすべての子をブロックの間だけ結び付け、コンポーネントを返し、終了時に必ず結び付きを外します。実行や別のブロックが結び付けているコンポーネントは、何も変更する前に拒否します。`problem`を渡さない場合`self.problem`を読むと`component_unbound`になります。結び付けられた各コンポーネントは、自分に結び付けられた生成器から乱数を引きます。明示的な`seed`を持つコンポーネントはその種から作った新しい生成器を使い、`rng`を無視します。それ以外のコンポーネントは`rng`を使い、`rng`を省略した場合は新しい単独用の生成器を1つ共有します。`problem`を渡さないブロックでは`with_transform`で設定した変換は効きません。ブロック内の`ask`などの候補の番号付けは、渡された個体群だけを見てアーカイブを知らないため、新しい候補IDは同じ実行のアーカイブのIDと重なることがあります。ブロックが例外や結び付きの失敗で終わるときも、各コンポーネントが記憶している方向はブロック前の値に戻ります。
+`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None)`はコンポーネントとすべての子をブロックの間だけ結び付け、コンポーネントを返し、終了時に必ず結び付きを外します。`max_fe`はコンポーネントが`progress.max_fe`と`progress.ratio`として読む評価上限を与えます。省略するとこれらの読み取りは`unknown_max_fe`コードの`ConfigurationError`になり、`max_fe=`を案内します。`standalone`は`reads_max_fe = True`のコンポーネントを拒否しません。実行や別のブロックが結び付けているコンポーネントは、何も変更する前に拒否します。`problem`を渡さない場合`self.problem`を読むと`component_unbound`になります。結び付けられた各コンポーネントは、自分に結び付けられた生成器から乱数を引きます。明示的な`seed`を持つコンポーネントはその種から作った新しい生成器を使い、`rng`を無視します。それ以外のコンポーネントは`rng`を使い、`rng`を省略した場合は新しい単独用の生成器を1つ共有します。`problem`を渡さないブロックでは`with_transform`で設定した変換は効きません。ブロック内の`ask`などの候補の番号付けは、渡された個体群だけを見てアーカイブを知らないため、新しい候補IDは同じ実行のアーカイブのIDと重なることがあります。ブロックが例外や結び付きの失敗で終わるときも、各コンポーネントが記憶している方向はブロック前の値に戻ります。
 
 ```python
 import numpy as np
@@ -105,9 +115,11 @@ ga = sl.GA(
     sl.TruncationSelection(),
 )
 bounds = (np.full(2, -1.0), np.full(2, 1.0))
-with sl.standalone(ga, rng=np.random.default_rng(0), fe=8, gen=3) as bound:
+with sl.standalone(
+    ga, rng=np.random.default_rng(0), fe=8, gen=3, max_fe=200
+) as bound:
     offspring = bound.mutation.mutate_batch(np.zeros((4, 2)), bounds)
-    print(bound.mutation.progress)
+    print(bound.mutation.progress, bound.mutation.progress.ratio)
 ```
 
 ## 構築時と利用時
@@ -139,7 +151,7 @@ class ScaledCrossover(CrossoverBLXAlpha):
 
 ## 不変条件と診断
 
-予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は`reserved_attribute`コードの`ConfigurationError`になります。列宣言の実行中に`rng`、`problem`、`progress`を読むと`declaration_reads_bound_name`になります。`@runtime_parameters`にも`@updates`にも宣言されていない設定でも、`SetParameter`または`pending`では変更できます。実行は構築子の引数からコンポーネントを作り直すため、構築子が復元しない状態は失われます。宣言のない名前で`component.set_params(name=...)`を呼ぶと`parameter_not_settable`コードの`ConfigurationError`になり、結び付け済みコンポーネントの属性への直接代入は`component_write_needs_pending`で拒否されます。
+予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は`reserved_attribute`コードの`ConfigurationError`になります。`reads_max_fe`はboolまたはプロパティでなければならず、それ以外の宣言はクラス定義時に`unknown_declared_value`コードの`ConfigurationError`になり、プロパティが返す無効な値は実行前に拒否されます。列宣言の実行中に`rng`、`problem`、`progress`を読むと`declaration_reads_bound_name`になります。`@runtime_parameters`にも`@updates`にも宣言されていない設定でも、`SetParameter`または`pending`では変更できます。実行は構築子の引数からコンポーネントを作り直すため、構築子が復元しない状態は失われます。宣言のない名前で`component.set_params(name=...)`を呼ぶと`parameter_not_settable`コードの`ConfigurationError`になり、結び付け済みコンポーネントの属性への直接代入は`component_write_needs_pending`で拒否されます。
 
 コンポーネントがロールメソッドの中で設定を変えると通常の属性が変わります。ロールバック可能な変更を求める呼び出し側は、`pending`またはランタイムコマンドを使い、検証とコミットポイントでの記録を行います。
 

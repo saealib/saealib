@@ -533,6 +533,39 @@ class _NotCondition(TerminationCondition):
         return not self.child(state)
 
 
+def _fe_total(condition: _Any) -> int | None:
+    """Return the evaluation bound a termination condition determines, if known."""
+    kind = type(condition)
+    if (
+        isinstance(condition, Termination)
+        and kind.is_terminated is Termination.is_terminated
+    ):
+        known = [_fe_total(part) for part in condition.conditions]
+        known = [value for value in known if value is not None]
+        return min(known) if known else None
+    if kind is _MaxFe:
+        return int(condition.value)
+    if kind in (_OrCondition, _AndCondition):
+        both = [_fe_total(condition.left), _fe_total(condition.right)]
+        known = [value for value in both if value is not None]
+        if kind is _OrCondition:
+            return min(known) if known else None
+        return max(known) if len(known) == 2 else None
+    return None
+
+
+def _known_max_fe(termination: _Any, problem: _Any) -> int | None:
+    """Return the smallest evaluation bound from *termination* and *problem*."""
+    known = [_fe_total(termination)]
+    seen: set[int] = set()
+    while problem is not None and id(problem) not in seen:
+        seen.add(id(problem))
+        known.append(getattr(problem, "hard_max_fe", None))
+        problem = getattr(problem, "source", None)
+    values = [value for value in known if value is not None]
+    return min(values) if values else None
+
+
 # Built-in termination condition factories
 
 

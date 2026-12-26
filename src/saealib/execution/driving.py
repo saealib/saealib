@@ -172,12 +172,40 @@ class Progress:
         Evaluated plans the run published.
     gen : int
         Finished generations.
+    max_fe : int
+        Smallest evaluation bound known from the termination and the problem
+        chain.  Reading it raises ``ConfigurationError`` with code
+        ``unknown_max_fe`` when the bound is unknown.
+    ratio : float
+        ``min(1, fe / max_fe)``, or ``1`` when ``max_fe`` is 0.  Reading it
+        raises ``unknown_max_fe`` when the bound is unknown.
     """
 
     step: int
     fe: int
     decision_count: int
     gen: int
+    _max_fe: int | None = None
+
+    @property
+    def max_fe(self) -> int:
+        """Return the known evaluation bound, or refuse an unknown one."""
+        if self._max_fe is None:
+            raise ConfigurationError(
+                "max_fe is unknown: add max_fe(...) to the termination, or pass "
+                "max_fe= to standalone(...); set reads_max_fe = True on the "
+                "component to have this checked before the run",
+                code="unknown_max_fe",
+            )
+        return self._max_fe
+
+    @property
+    def ratio(self) -> float:
+        """Return the share of the evaluation bound already charged."""
+        total = self.max_fe
+        if total == 0:
+            return 1.0
+        return min(1.0, self.fe / total)
 
 
 @dataclass(frozen=True, kw_only=True)

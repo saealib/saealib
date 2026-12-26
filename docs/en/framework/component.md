@@ -14,7 +14,7 @@ The `Component` base class defines the reserved runtime attributes and records h
 Component owns the boundary between a configurable object and the run that drives it.
 It does not own the run's collections or callbacks: an optimizer describes the work, while the runtime holds the published population, archive, Pareto archive, and observation.
 
-`Component` reserves four attribute names. `rng` and `problem` are read-only facts the run binds; reading them outside a bound run raises `ConfigurationError` with code `component_unbound`. `pending` is a view that holds a change for the run's next commit point. On a component no running tree binds, reads are ordinary attribute reads and writes are refused with `component_unbound`; inside a run, `component.pending.name = value` and `del component.pending.name` change or cancel a pending value. `progress` is a read-only `Progress` with exactly `step`, `fe`, `gen`, and `decision_count`, built on each read for the optimization that owns the component's position. Reading `progress` outside a binding, on an optimization that has not started, or while a column declaration runs raises `ConfigurationError` with code `component_unbound` or `declaration_reads_bound_name`.
+`Component` reserves four attribute names. `rng` and `problem` are read-only facts the run binds; reading them outside a bound run raises `ConfigurationError` with code `component_unbound`. `pending` is a view that holds a change for the run's next commit point. On a component no running tree binds, reads are ordinary attribute reads and writes are refused with `component_unbound`; inside a run, `component.pending.name = value` and `del component.pending.name` change or cancel a pending value. `progress` is a read-only `Progress` carrying `step`, `fe`, `gen`, and `decision_count`, and exposing the derived `max_fe` and `ratio`, built on each read for the optimization that owns the component's position. Reading `progress` outside a binding, on an optimization that has not started, or while a column declaration runs raises `ConfigurationError` with code `component_unbound` or `declaration_reads_bound_name`.
 
 Subclasses keep settings in ordinary attributes and do not need to call `super().__init__()`.
 A component declares which settings may change during a run with `@runtime_parameters(...)`; a method that must keep several values consistent is declared with `@updates(...)`.
@@ -50,7 +50,7 @@ A run binds `rng` and `problem` while the component is active, and a change to `
 
 ## Progress counters
 
-A component reads the counters of its optimization through `self.progress` inside a run or a `standalone` block. Each read returns a fresh `Progress` with `step`, `fe`, `gen`, and `decision_count`: `fe` counts submitted rows, so it also advances inside `ask` when `solve()` evaluates the same problem, and includes rows still in flight with asynchronous evaluation; `gen` counts finished generations. Inside a termination condition each counter equals the same counter of the observation.
+A component reads the counters of its optimization through `self.progress` inside a run or a `standalone` block. Each read returns a fresh `Progress` carrying `step`, `fe`, `gen`, and `decision_count`: `fe` counts submitted rows, so it also advances inside `ask` when `solve()` evaluates the same problem, and includes rows still in flight with asynchronous evaluation; `gen` counts finished generations. Inside a termination condition each counter equals the same counter of the observation. `max_fe` is the smallest evaluation bound known from the termination and the problem's `source` chain: `max_fe(...)` gives its value, several conditions and `|` give the smallest known value, `&` the larger only when both sides are known, and `~`, custom conditions, other built-ins, or an overriding `is_terminated` are unknown. `ratio` is `min(1, fe / max_fe)`, or `1` when `max_fe` is `0`. An unknown bound raises `ConfigurationError` with code `unknown_max_fe`; set `reads_max_fe = True` on a component that reads either property to have an unknown bound refused when the run is created or a change makes it unknown. An island uses its own termination and problem chain; islands sharing the budget of a `source` problem cannot reach ratio 1 each, so give each island its own `max_fe`.
 
 ```python
 import numpy as np
@@ -58,8 +58,11 @@ import saealib as sl
 
 
 class RecordedMutation(sl.MutationPolynomial):
+    reads_max_fe = True
+
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
         self.last_progress = self.progress
+        self.last_ratio = self.progress.ratio
         return super().mutate_batch(candidates_batch, mutate_range, rng)
 
 
@@ -81,18 +84,25 @@ optimizer = sl.Optimizer(
         )
     ),
     initializer=sl.RandomInitializer(4, 4),
-    termination=sl.max_steps(2),
+    termination=sl.max_fe(12),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.step()
     runtime.step()
-    counters = runtime.optimizer.strategy.algorithm.mutation.last_progress
-    print(counters.step, counters.fe, counters.gen)
+    mutation = runtime.optimizer.strategy.algorithm.mutation
+    counters = mutation.last_progress
+    print(
+        counters.step,
+        counters.fe,
+        counters.gen,
+        counters.max_fe,
+        mutation.last_ratio,
+    )
 ```
 
 ## Standalone blocks
 
-`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0)` binds the component and every child for the block, yields the component, and always unbinds them. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
+`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None)` binds the component and every child for the block, yields the component, and always unbinds them. `max_fe` gives the evaluation bound components read as `progress.max_fe` and `progress.ratio`; omitted, those reads raise `ConfigurationError` with code `unknown_max_fe` and point to `max_fe=`. `standalone` does not refuse a component with `reads_max_fe = True`. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
 
 ```python
 import numpy as np
@@ -105,9 +115,11 @@ ga = sl.GA(
     sl.TruncationSelection(),
 )
 bounds = (np.full(2, -1.0), np.full(2, 1.0))
-with sl.standalone(ga, rng=np.random.default_rng(0), fe=8, gen=3) as bound:
+with sl.standalone(
+    ga, rng=np.random.default_rng(0), fe=8, gen=3, max_fe=200
+) as bound:
     offspring = bound.mutation.mutate_batch(np.zeros((4, 2)), bounds)
-    print(bound.mutation.progress)
+    print(bound.mutation.progress, bound.mutation.progress.ratio)
 ```
 
 ## Construction time and use time
@@ -139,7 +151,7 @@ Components are bound when `Optimizer.create_runtime()` prepares the run's copy. 
 
 ## Invariants and diagnostics
 
-Reserved names cannot be declared by a subclass or assigned on an instance; violations raise `ConfigurationError` with code `reserved_attribute`. Reading `rng`, `problem`, or `progress` while a column declaration runs raises `declaration_reads_bound_name`. A setting with no `@runtime_parameters` or `@updates` declaration is still changed by `SetParameter` or `pending`: the run rebuilds the component from its constructor arguments, so state the constructor does not restore is lost. Calling `component.set_params(name=...)` with an undeclared name raises `ConfigurationError` with code `parameter_not_settable`, and assigning a bound component's attribute directly is refused with `component_write_needs_pending`.
+Reserved names cannot be declared by a subclass or assigned on an instance; violations raise `ConfigurationError` with code `reserved_attribute`. `reads_max_fe` must be a bool or a property; another declaration raises `ConfigurationError` with code `unknown_declared_value` when the class is defined, and an invalid value returned by a property is refused before the run. Reading `rng`, `problem`, or `progress` while a column declaration runs raises `declaration_reads_bound_name`. A setting with no `@runtime_parameters` or `@updates` declaration is still changed by `SetParameter` or `pending`: the run rebuilds the component from its constructor arguments, so state the constructor does not restore is lost. Calling `component.set_params(name=...)` with an undeclared name raises `ConfigurationError` with code `parameter_not_settable`, and assigning a bound component's attribute directly is refused with `component_write_needs_pending`.
 
 A component that changes a setting inside its own role method changes its ordinary attribute; a caller that wants a rollback-safe change uses `pending` or a runtime command so it is validated and recorded at the commit point.
 

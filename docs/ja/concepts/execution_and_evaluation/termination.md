@@ -60,6 +60,51 @@ termination = Termination(max_fe(2000), max_gen(100))
 
 最外側の最適化が評価を計上しないコミット済みステップを100回連続で経過し、run全体（内側の最適化を含むすべての問題）の評価回数が変わらず、実行中の評価もないとき、runは戦略名と回数を示す`RuntimeWarning`を1回出します。runはそのまま続くため、ステップが何も評価しないrunは`max_fe`だけでは終わらず、`max_steps(...)`または`max_gen(...)`で上限を決める必要があります。
 
+## コンポーネントが読む評価上限
+
+コンポーネントは実行中または`standalone`ブロックの中で`self.progress.max_fe`と`self.progress.ratio`を読みます。`max_fe`は、終了条件が決める数と、その最適化の問題およびその`source`の連鎖にあるすべての問題の`hard_max_fe`のうち最小のものです。終了条件では`max_fe(...)`がその値を与え、複数の`Termination.conditions`と`|`は既知の最小値を、`&`は両辺が既知のときだけ大きい方を与えます。`~`、独自の条件、それ以外の組み込み条件、および`is_terminated`を上書きした派生（条件・`Termination`のどちらも）は不明です。`Termination.condition`は読むたびに新しいコンポーネントを作るため、上限は`Termination.conditions`を直接たどります。実行前の検査と実行中の値は同じ関数で決め、残りの予算から逆算しません。
+
+`ratio`は`min(1, fe / max_fe)`で、`max_fe`が`0`のときは`1`です。上限が不明なときにどちらかのプロパティを読むと、`unknown_max_fe`コードの`ConfigurationError`になります。これらを読むコンポーネントには`reads_max_fe = True`を設定するか、計算する宣言にはプロパティを使います。そうすると、`create_runtime()`、コンポーネントや終了条件の置き換えまたは上限を不明にするパラメータ変更の確定点、および問題が呼び出し前に決まっていない`solve()`/`branch()`の雛形をコピーする呼び出しで拒否されます。boolでもプロパティでもない宣言はクラス定義時に`unknown_declared_value`になり、プロパティが返す無効な値は実行前に拒否されます。各島は自分の終了条件と問題の連鎖を読みます。`source`の問題の予算を共有する島はそれぞれratioが1に届かないため、島ごとに独自の`max_fe`を付けてください。
+
+```python
+import numpy as np
+import saealib as sl
+
+
+class Halfway(sl.TerminationCondition):
+    reads_max_fe = True
+
+    def __init__(self):
+        pass
+
+    def is_terminated(self, state):
+        return self.progress.ratio >= 0.5
+
+
+optimizer = sl.Optimizer(
+    sl.Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=[-1.0],
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    ),
+    strategy=sl.DirectStrategy(
+        algorithm=sl.GA(
+            sl.CrossoverSBX(prob=0.9, eta=15),
+            sl.MutationPolynomial(eta=20),
+            sl.TournamentSelection(2),
+            sl.TruncationSelection(),
+        )
+    ),
+    initializer=sl.RandomInitializer(4, 4),
+    termination=sl.Termination(sl.max_fe(40), Halfway()),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+```
+
 ## 実行中のしきい値の変更
 
 `max_fe`、`max_gen`、`max_steps`、`f_target`の`value`と、`stalled`の`window`/`tol`はruntime parameterです。コントローラーや`runtime.request`が確定点で変更でき、変更はrunが次に参照する観測から適用されます。回数は整数または整数値の浮動小数を受け付けて整数として保存します。`max_fe`、`max_gen`、`max_steps`は0以上、`stalled`は1以上の`window`と0以上の有限の`tol`を要求し、`f_target`はNaNを拒否します。複数パラメータの変更は、どれも代入する前にすべてを検証します。無効な構築値やパラメータ書き込みは、パラメータ名、値、許容範囲を示す`ValidationError`になります。

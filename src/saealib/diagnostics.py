@@ -937,3 +937,19 @@ for _runtime_name, _runtime_description in (
             severity=Severity.ERROR,
         ),
     )
+
+DIAGNOSTIC_CODES.register(
+    "unknown_max_fe",
+    DiagnosticCodeDescriptor(
+        name="unknown_max_fe",
+        description=(
+            "A component reads max_fe or ratio, but the evaluation bound of its "
+            "optimization is unknown."
+        ),
+        severity=Severity.ERROR,
+        resolution=(
+            "Add max_fe(...) to the termination, pass max_fe= to standalone(...), "
+            "or set reads_max_fe = False."
+        ),
+    ),
+)

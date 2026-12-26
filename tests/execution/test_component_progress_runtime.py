@@ -6,10 +6,12 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.branch_templates import Caller
 from _support.scripted_evaluators import HeldEvaluator
 
 from saealib import (
     GA,
+    PSO,
     ArchiveObjectiveSet,
     ConfigurationError,
     CrossoverSBX,
@@ -18,6 +20,7 @@ from saealib import (
     GlobalSurrogateManager,
     IndividualBasedStrategy,
     Islands,
+    LHSInitializer,
     MeanPrediction,
     MutationPolynomial,
     Optimizer,
@@ -27,17 +30,26 @@ from saealib import (
     RandomInitializer,
     RBFSurrogate,
     SingleObjectiveComparator,
+    Termination,
     TerminationCondition,
     TournamentSelection,
     TruncationSelection,
+    f_target,
+    max_fe,
     max_gen,
     max_steps,
+    runtime_parameters,
+    stalled,
     standalone,
 )
 from saealib.algorithms import Algorithm
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.execution import ReplaceComponent
+from saealib.evaluators import EvaluationLimits, Evaluator, SerialEvaluator
+from saealib.exceptions import ReplacementRejectedError
+from saealib.execution import ReplaceComponent, SetParameter
 from saealib.execution.driving import Progress, StepStatus
+from saealib.execution.transition import EvaluateRequest, Transition
+from saealib.planning import EvaluationPlan, EvaluationPlanner
 from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -607,3 +619,542 @@ def test_accuracy_copies_read_the_original_progress(checked_runtime: Any) -> Non
     assert len(seen) > 1
     assert all(progress == seen[0] for progress in seen)
     assert seen[0].step == 1
+
+
+class _CustomTerminationCondition(TerminationCondition):
+    def __init__(self) -> None:
+        pass
+
+    def is_terminated(self, state: Any) -> bool:
+        return False
+
+
+class _InheritedTermination(Termination):
+    pass
+
+
+class _OverriddenTermination(Termination):
+    def is_terminated(self, state: Any) -> bool:
+        return super().is_terminated(state)
+
+
+_MAX_FE_CASES = [
+    ("max_fe", lambda: max_fe(100), 100),
+    ("max_gen", lambda: max_gen(5), None),
+    ("max_steps", lambda: max_steps(5), None),
+    ("f_target", lambda: f_target(0.5), None),
+    ("stalled", lambda: stalled(3), None),
+    ("termination_conditions", lambda: Termination(max_fe(80), max_fe(120)), 80),
+    ("termination_mixed", lambda: Termination(max_gen(5), max_fe(100)), 100),
+    ("termination_unknown", lambda: Termination(max_gen(5), max_gen(8)), None),
+    (
+        "termination_with_nested_or",
+        lambda: Termination(max_fe(80), max_fe(100) | max_fe(60)),
+        60,
+    ),
+    ("or_conditions", lambda: max_fe(100) | max_fe(200), 100),
+    ("or_unknown_side", lambda: max_fe(100) | max_gen(5), 100),
+    ("or_unknown_both", lambda: max_gen(5) | max_gen(8), None),
+    ("and_conditions", lambda: max_fe(100) & max_fe(200), 200),
+    ("and_unknown_right", lambda: max_fe(100) & max_gen(5), None),
+    ("and_unknown_left", lambda: max_gen(5) & max_fe(100), None),
+    ("not_condition", lambda: ~max_fe(100), None),
+    ("nested_or_under_and", lambda: (max_fe(100) | max_fe(200)) & max_fe(150), 150),
+    ("nested_and_under_or", lambda: max_fe(100) | (max_fe(200) & max_fe(300)), 100),
+    (
+        "nested_or_under_and_unknown",
+        lambda: max_fe(100) & (max_fe(200) | max_gen(5)),
+        200,
+    ),
+    ("custom_condition", lambda: _CustomTerminationCondition(), None),
+    (
+        "termination_with_custom",
+        lambda: Termination(_CustomTerminationCondition()),
+        None,
+    ),
+    ("inherited_termination", lambda: _InheritedTermination(max_fe(70)), 70),
+    ("overridden_termination", lambda: _OverriddenTermination(max_fe(70)), None),
+]
+
+
+def _budget_problem(
+    hard_max_fe: int | None = None,
+    *,
+    source: Problem | None = None,
+) -> Problem:
+    return Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0] * 3,
+        ub=[1.0] * 3,
+        source=source,
+        hard_max_fe=hard_max_fe,
+    )
+
+
+@pytest.mark.parametrize(
+    ("termination", "expected"),
+    [
+        pytest.param(termination, expected, id=name)
+        for name, termination, expected in _MAX_FE_CASES
+    ],
+)
+def test_progress_max_fe_combines_the_termination_conditions(
+    checked_runtime: Any,
+    termination: Any,
+    expected: int | None,
+) -> None:
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(algorithm=_ga()),
+        initializer=RandomInitializer(2, 2),
+        termination=termination(),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        progress = runtime.optimizer.strategy.algorithm.mutation.progress
+        if expected is None:
+            for attribute in ("max_fe", "ratio"):
+                with pytest.raises(ConfigurationError) as refused:
+                    getattr(progress, attribute)
+                assert refused.value.code == "unknown_max_fe"
+        else:
+            assert progress.max_fe == expected
+
+
+_PROBLEM_BUDGET_CASES = [
+    (
+        "hard_limit",
+        lambda: max_gen(5),
+        lambda: _budget_problem(80),
+        80,
+    ),
+    (
+        "termination_smaller_than_hard",
+        lambda: max_fe(100),
+        lambda: _budget_problem(200),
+        100,
+    ),
+    (
+        "hard_smaller_than_termination",
+        lambda: max_fe(100),
+        lambda: _budget_problem(50),
+        50,
+    ),
+    (
+        "source_chain_smallest",
+        lambda: max_fe(200),
+        lambda: _budget_problem(150, source=_budget_problem(90)),
+        90,
+    ),
+    (
+        "termination_smaller_than_source_chain",
+        lambda: max_fe(80),
+        lambda: _budget_problem(150, source=_budget_problem(90)),
+        80,
+    ),
+    (
+        "derived_problem_keeps_source",
+        lambda: max_gen(5),
+        lambda: _budget_problem(140).derive(hard_max_fe=100),
+        100,
+    ),
+    (
+        "derived_problem_without_hard_uses_source",
+        lambda: max_gen(5),
+        lambda: _budget_problem(70).derive(),
+        70,
+    ),
+    (
+        "derived_problem_own_hard",
+        lambda: max_gen(5),
+        lambda: _budget_problem().derive(hard_max_fe=140),
+        140,
+    ),
+    (
+        "unknown_termination_with_hard",
+        lambda: max_fe(100) & max_gen(5),
+        lambda: _budget_problem(70),
+        70,
+    ),
+    (
+        "not_condition_with_hard",
+        lambda: ~max_fe(100),
+        lambda: _budget_problem(30),
+        30,
+    ),
+    (
+        "all_unknown",
+        lambda: max_gen(5),
+        lambda: _budget_problem().derive(),
+        None,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("termination", "problem", "expected"),
+    [
+        pytest.param(termination, problem, expected, id=name)
+        for name, termination, problem, expected in _PROBLEM_BUDGET_CASES
+    ],
+)
+def test_progress_max_fe_combines_the_problem_source_chain(
+    checked_runtime: Any,
+    termination: Any,
+    problem: Any,
+    expected: int | None,
+) -> None:
+    optimizer = Optimizer(
+        problem(),
+        strategy=DirectStrategy(algorithm=_ga()),
+        initializer=RandomInitializer(2, 2),
+        termination=termination(),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        progress = runtime.optimizer.strategy.algorithm.mutation.progress
+        if expected is None:
+            with pytest.raises(ConfigurationError) as refused:
+                progress.max_fe
+            assert refused.value.code == "unknown_max_fe"
+        else:
+            assert progress.max_fe == expected
+
+
+def test_progress_max_fe_does_not_come_from_the_remaining_budget(
+    checked_runtime: Any,
+) -> None:
+    reads: list[tuple[int, int]] = []
+
+    class FirstThree(EvaluationPlanner):
+        def plan(self, candidates: Any, acquisition: Any) -> EvaluationPlan:
+            del acquisition
+            ids = np.asarray(
+                candidates.get_array("id")[: len(candidates)], dtype=np.int64
+            )[:3]
+            return EvaluationPlan.of(ids) if len(ids) else EvaluationPlan()
+
+    class RecordingTransition(Transition):
+        def __init__(self, ids: np.ndarray) -> None:
+            self.ids = ids
+            self.outcomes: list[Any] = []
+
+        def apply(self, tctx: Any) -> Any:
+            outcome = yield EvaluateRequest(self.ids)
+            self.outcomes.append(outcome)
+
+    class ReadingEvaluator(Evaluator):
+        def __init__(self) -> None:
+            self.runtime: Any = None
+
+        @property
+        def evaluation_limits(self) -> EvaluationLimits:
+            return EvaluationLimits(max_pending=1)
+
+        def evaluate_batch(self, x: Any, problem: Any) -> Any:
+            return SerialEvaluator().evaluate_batch(x, problem)
+
+        def submit(self, request: Any, problem: Any) -> Any:
+            progress = self.runtime.optimizer.progress
+            reads.append((progress.max_fe, progress.fe))
+            return super().submit(request, problem)
+
+        def collect(self, handle: Any, *, wait: bool = True) -> Any:
+            return super().collect(handle, wait=wait)
+
+        def acknowledge(self, handle: Any, sequence: int) -> None:
+            super().acknowledge(handle, sequence)
+
+    evaluator = ReadingEvaluator()
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(algorithm=PSO(), evaluation_planner=FirstThree()),
+        initializer=LHSInitializer(8, 8),
+        termination=max_fe(100),
+    )
+    with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
+        evaluator.runtime = runtime
+        for _ in range(3):
+            assert runtime.step() is StepStatus.ADVANCED
+        population = runtime.optimizer.observation.population
+        f = np.asarray(population.get_array("f")[: len(population), 0])
+        ids = np.asarray(population.get_array("id")[: len(population)], dtype=np.int64)[
+            np.isnan(f)
+        ]
+        assert len(ids) > 1
+        baseline = len(reads)
+        transition = RecordingTransition(ids)
+        runtime.request(
+            ReplaceComponent("strategy.algorithm", PSO(), transition=transition)
+        )
+        assert runtime.step() is StepStatus.ADVANCED
+        assert len(reads) > baseline
+        assert transition.outcomes
+        assert len(transition.outcomes[0].candidate_ids) == len(ids)
+        assert all(max_fe_value == 100 for max_fe_value, _ in reads)
+
+
+def test_create_runtime_refuses_a_reader_of_an_unknown_max_fe(
+    checked_runtime: Any,
+) -> None:
+    class ReadsMaxFe(MutationPolynomial):
+        reads_max_fe = True
+
+    unknown = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    with (
+        pytest.raises(ConfigurationError) as refused,
+        checked_runtime(unknown, seed=0),
+    ):
+        pass
+    assert refused.value.code == "unknown_max_fe"
+    assert any(
+        diagnostic.code == "unknown_max_fe" for diagnostic in refused.value.diagnostics
+    )
+
+    for problem, termination, expected in (
+        (_problem(), max_fe(20), 20),
+        (_budget_problem(30), max_gen(2), 30),
+    ):
+        allowed = Optimizer(
+            problem,
+            strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
+            initializer=RandomInitializer(2, 2),
+            termination=termination,
+        )
+        with checked_runtime(allowed, seed=0) as runtime:
+            assert (
+                runtime.optimizer.strategy.algorithm.mutation.progress.max_fe
+                == expected
+            )
+
+
+def test_commit_point_refuses_unknown_max_fe_after_a_change(
+    checked_runtime: Any,
+) -> None:
+    class ReadsMaxFe(MutationPolynomial):
+        reads_max_fe = True
+
+    @runtime_parameters("enabled")
+    class ToggleReads(MutationPolynomial):
+        def __init__(self, enabled: bool = False) -> None:
+            super().__init__(eta=20)
+            self.enabled = enabled
+
+        @property
+        def reads_max_fe(self) -> bool:
+            return bool(self.enabled)
+
+    def optimizer(mutation: Any, termination: Any) -> Optimizer:
+        return Optimizer(
+            _problem(),
+            strategy=DirectStrategy(algorithm=_ga(mutation)),
+            initializer=RandomInitializer(2, 2),
+            termination=termination,
+        )
+
+    cases = [
+        (
+            optimizer(ReadsMaxFe(eta=20), max_fe(20)),
+            lambda: ReplaceComponent("termination", max_gen(2)),
+        ),
+        (
+            optimizer(MutationPolynomial(eta=20), max_gen(2)),
+            lambda: ReplaceComponent("strategy.algorithm.mutation", ReadsMaxFe(eta=20)),
+        ),
+        (
+            optimizer(ToggleReads(), max_gen(2)),
+            lambda: SetParameter("strategy.algorithm.mutation", "enabled", True),
+        ),
+    ]
+    for current, command in cases:
+        with checked_runtime(current, seed=0, on_rejection="stop") as runtime:
+            assert runtime.step() is StepStatus.ADVANCED
+            observation = runtime.optimizer.observation
+            termination = runtime.optimizer.termination
+            mutation = runtime.optimizer.strategy.algorithm.mutation
+            request = command()
+            runtime.request(request)
+            with pytest.raises(ReplacementRejectedError) as rejected:
+                runtime.step()
+            assert rejected.value.recoverable is True
+            assert [d.code for d in rejected.value.diagnostics] == ["unknown_max_fe"]
+            assert runtime.optimizer.observation is observation
+            assert runtime.optimizer.termination is termination
+            assert runtime.optimizer.strategy.algorithm.mutation is mutation
+            assert getattr(mutation, "enabled", False) is False
+
+
+def test_solve_and_branch_templates_check_max_fe_at_the_call(
+    checked_runtime: Any,
+) -> None:
+    reads: list[int] = []
+
+    class ReadsMaxFe(MutationPolynomial):
+        reads_max_fe = True
+
+        def mutate_batch(
+            self, candidates_batch: Any, mutate_range: Any, rng: Any = None
+        ) -> Any:
+            reads.append(self.progress.max_fe)
+            return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+    def template() -> Optimizer:
+        return Optimizer(
+            strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+        )
+
+    for method in ("solve", "branch"):
+        caller = Caller(lambda strategy, progress: None)
+        caller.inner = template()
+
+        def action(strategy: Caller, progress: Any, method: str = method) -> None:
+            if progress.step == 1:
+                getattr(strategy, method)(strategy.inner, key="a")
+
+        caller.action = action
+        outer = Optimizer(
+            _problem(),
+            strategy=caller,
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
+        )
+        with checked_runtime(outer, seed=0) as runtime:
+            assert runtime.step() is StepStatus.ADVANCED
+            with pytest.raises(ConfigurationError) as refused:
+                runtime.step()
+            assert refused.value.code == "unknown_max_fe"
+            assert any(
+                diagnostic.code == "unknown_max_fe"
+                for diagnostic in refused.value.diagnostics
+            )
+
+    reads.clear()
+    caller = Caller(lambda strategy, progress: None)
+    caller.inner = template()
+
+    def run_known(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(strategy.inner, key="a")
+
+    caller.action = run_known
+    outer = Optimizer(
+        _budget_problem(20),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with checked_runtime(outer, seed=0) as runtime:
+        runtime.run()
+    assert reads == [20]
+
+
+def test_set_parameter_changes_max_fe_and_nested_conditions_for_later_reads(
+    checked_runtime: Any,
+) -> None:
+    reads: list[int] = []
+
+    class RecordingMutation(MutationPolynomial):
+        def mutate_batch(
+            self, candidates_batch: Any, mutate_range: Any, rng: Any = None
+        ) -> Any:
+            reads.append(self.progress.max_fe)
+            return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+    def optimizer(termination: Any) -> Optimizer:
+        return Optimizer(
+            _problem(),
+            strategy=DirectStrategy(algorithm=_ga(RecordingMutation(eta=20))),
+            initializer=RandomInitializer(2, 2),
+            termination=termination,
+        )
+
+    def run(
+        termination: Any,
+        commands: list[tuple[SetParameter, int]],
+    ) -> None:
+        reads.clear()
+        with checked_runtime(optimizer(termination), seed=0) as runtime:
+            assert runtime.step() is StepStatus.ADVANCED
+            assert runtime.step() is StepStatus.ADVANCED
+            for command, expected_after in commands:
+                runtime.request(command)
+                assert runtime.step() is StepStatus.ADVANCED
+                assert reads[-1] == expected_after
+            assert len(reads) == 1 + len(commands)
+
+    run(
+        max_fe(100),
+        [(SetParameter("termination", "value", 60), 60)],
+    )
+    run(
+        Termination(max_fe(100) | max_fe(200)),
+        [
+            (SetParameter("termination.conditions[0].left", "value", 40), 40),
+            (
+                SetParameter("termination.conditions[0].right", "value", 30),
+                30,
+            ),
+        ],
+    )
+    run(
+        Termination(max_fe(100) & max_fe(200)),
+        [
+            (
+                SetParameter("termination.conditions[0].left", "value", 250),
+                250,
+            ),
+            (
+                SetParameter("termination.conditions[0].right", "value", 300),
+                300,
+            ),
+        ],
+    )
+
+
+def test_an_island_reads_its_own_termination_and_problem_chain(
+    checked_runtime: Any,
+) -> None:
+    def mutation_with_log(log: list[int]) -> MutationPolynomial:
+        class IslandMutation(MutationPolynomial):
+            reads_max_fe = True
+
+            def __init__(self, eta: int = 20) -> None:
+                super().__init__(eta=eta)
+
+            def mutate_batch(
+                self, candidates_batch: Any, mutate_range: Any, rng: Any = None
+            ) -> Any:
+                log.append(self.progress.max_fe)
+                return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+        return IslandMutation(eta=20)
+
+    first_reads: list[int] = []
+    second_reads: list[int] = []
+    root_problem = _budget_problem(60)
+    first = Optimizer(
+        root_problem.derive(hard_max_fe=50),
+        strategy=DirectStrategy(algorithm=_ga(mutation_with_log(first_reads))),
+        initializer=RandomInitializer(2, 2),
+        termination=max_fe(20),
+    )
+    second = Optimizer(
+        root_problem.derive(hard_max_fe=90),
+        strategy=DirectStrategy(algorithm=_ga(mutation_with_log(second_reads))),
+        initializer=RandomInitializer(2, 2),
+        termination=max_fe(75),
+    )
+    root = Islands([first, second], problem=root_problem, migration_interval=0)
+    root.termination = max_steps(2)
+    with checked_runtime(root, seed=0) as runtime:
+        runtime.run()
+    assert first_reads and set(first_reads) == {20}
+    assert second_reads and set(second_reads) == {60}

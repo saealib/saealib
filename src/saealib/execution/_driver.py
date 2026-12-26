@@ -230,6 +230,7 @@ from saealib.population.population import (
 )
 from saealib.problem.problem import _problem_identity
 from saealib.surrogate.accuracy import SurrogateAccuracy
+from saealib.termination import _known_max_fe
 
 _ROLE = "optimization"
 _CLOSED = "runtime_closed"
@@ -2736,6 +2737,9 @@ class _Optimization:
                 fe=self.tables.ledger.attempt_charged(self.problem),
                 decision_count=self.decision_count,
                 gen=self.gen,
+                _max_fe=_known_max_fe(
+                    getattr(self.root, "termination", None), self.problem
+                ),
             ),
             limit=limit,
             memory=memory,
@@ -2764,6 +2768,9 @@ class _Optimization:
             fe=self.tables.ledger.attempt_charged(self.problem),
             decision_count=self.decision_count,
             gen=self.gen + (0 if trial is None else trial.inner_generations),
+            _max_fe=_known_max_fe(
+                getattr(self.root, "termination", None), self.problem
+            ),
         )
 
     def _propose(self, trial: _Trial) -> None:

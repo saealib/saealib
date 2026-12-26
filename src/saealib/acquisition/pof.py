@@ -26,7 +26,9 @@ if TYPE_CHECKING:
 
 def _bound_constraints(component: Component) -> tuple[Any, ...]:
     binding = _binding_of(component)
-    return () if binding is None else tuple(binding.problem.constraints or ())
+    if binding is None or binding.problem is None:
+        return ()
+    return tuple(binding.problem.constraints or ())
 
 
 def _constraints_for_columns(

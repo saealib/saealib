@@ -1,0 +1,181 @@
+"""Bind a component and its children for use outside a run."""
+
+from __future__ import annotations
+
+from collections.abc import Generator
+from contextlib import contextmanager
+from typing import Any
+
+__all__ = ["standalone"]
+
+
+class _SingleGenerator:
+    """Supply the generator of a standalone block to its components."""
+
+    __slots__ = ("_generator",)
+
+    def __init__(self, generator: Any) -> None:
+        self._generator = generator
+
+    def stream(self, position: Any, *, explicit_seed: Any = None) -> Any:
+        """Return the generator of one position, honouring its explicit seed."""
+        del position
+        if explicit_seed is not None:
+            from saealib.execution._random_streams import _explicit_generator
+
+            return _explicit_generator(explicit_seed)
+        return self._generator
+
+
+@contextmanager
+def standalone(
+    component: Any,
+    *,
+    problem: Any = None,
+    rng: Any = None,
+    fe: int = 0,
+    gen: int = 0,
+    step: int = 0,
+    decision_count: int = 0,
+    max_fe: int | None = None,
+) -> Generator[Any]:
+    """Use a component and its children outside a run.
+
+    The block binds ``component`` and every component below it to the given
+    problem and generator, yields ``component``, and unbinds all of them when
+    the block ends, including when the body raises or binding fails.  A
+    component that is already bound, by a run or by another ``standalone``
+    block, is refused before anything is bound.  A component with an explicit
+    ``seed`` draws from a fresh generator of that seed whatever ``rng`` is;
+    every other component draws from ``rng``, or one fresh standalone
+    generator when ``rng`` is omitted.
+
+    Parameters
+    ----------
+    component : Component
+        Component at the root of the tree to bind.
+    problem : Problem or None, optional
+        Problem the components read as ``self.problem``.  Without one, reading
+        ``self.problem`` raises ``ConfigurationError`` with code
+        ``component_unbound``.
+    rng : numpy.random.Generator or None, optional
+        Generator the components without an explicit ``seed`` read as
+        ``self.rng``.  ``None`` draws one fresh standalone generator.  A
+        component with an explicit ``seed`` gets a fresh generator from that
+        seed instead, whatever ``rng`` is.
+    fe : int, optional
+        Evaluation count the components read as ``self.progress.fe``.
+    gen : int, optional
+        Finished generation count the components read as ``self.progress.gen``.
+    step : int, optional
+        Step number the components read as ``self.progress.step``.
+    decision_count : int, optional
+        Decision count the components read as ``self.progress.decision_count``.
+    max_fe : int or None, optional
+        Evaluation bound the components read as ``self.progress.max_fe``.
+        ``None`` leaves it unknown, so reading ``max_fe`` or ``ratio`` raises
+        ``ConfigurationError`` with code ``unknown_max_fe``.
+
+    Yields
+    ------
+    Component
+        The bound ``component``.
+
+    Raises
+    ------
+    ValidationError
+        If ``rng`` is neither ``None`` nor a ``numpy.random.Generator``.
+    ConfigurationError
+        If a component of the tree is already bound
+        (``component_already_bound``), or if an explicit ``seed`` is unusable
+        (``invalid_seed``).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import saealib as sl
+    >>> ga = sl.GA(
+    ...     sl.CrossoverSBX(prob=0.9, eta=15),
+    ...     sl.MutationPolynomial(eta=20),
+    ...     sl.TournamentSelection(2),
+    ...     sl.TruncationSelection(),
+    ... )
+    >>> bounds = (np.full(2, -1.0), np.full(2, 1.0))
+    >>> with sl.standalone(ga, rng=np.random.default_rng(0), fe=8, gen=3):
+    ...     children = ga.mutation.mutate_batch(
+    ...         np.zeros((4, 2)), bounds, rng=np.random.default_rng(1)
+    ...     )
+    ...     counters = ga.mutation.progress
+    """
+    import numpy as np
+
+    from saealib.component._bindings import _BindingStore
+    from saealib.component.boundary import _RoleHooks
+    from saealib.component.tree import build_tree
+    from saealib.exceptions import ValidationError
+    from saealib.execution._component_streams import _bind_tree
+    from saealib.execution._random_streams import _standalone_generator
+    from saealib.execution.driving import Progress
+    from saealib.problem.problem import _hard_max_fe_value
+
+    if rng is not None and not isinstance(rng, np.random.Generator):
+        raise ValidationError(
+            f"rng must be a numpy.random.Generator or None, not {type(rng).__name__}"
+        )
+    max_fe = _hard_max_fe_value(max_fe)
+
+    def progress_at(position: Any) -> Any:
+        del position
+        return Progress(
+            step=step,
+            fe=fe,
+            decision_count=decision_count,
+            gen=gen,
+            _max_fe=max_fe,
+        )
+
+    hooks = _RoleHooks()
+    hooks.progress_at = progress_at
+    generator = _standalone_generator() if rng is None else rng
+    store = _BindingStore(hooks=hooks)
+    saved_directions: list[tuple[Any, bool, Any]] = []
+    try:
+        tree = build_tree(component)
+        saved_directions = _remembered_directions(tree)
+        _bind_tree(
+            store,
+            tree,
+            _SingleGenerator(generator),
+            {position: problem for position in tree},
+            another_run=False,
+        )
+        yield component
+    finally:
+        try:
+            store.close()
+        finally:
+            _restore_directions(saved_directions)
+
+
+def _remembered_directions(tree: Any) -> list[tuple[Any, bool, Any]]:
+    """Return the remembered directions of the tree's directed components."""
+    from saealib.component._direction import _Directed
+
+    saved: list[tuple[Any, bool, Any]] = []
+    for position in tree:
+        component = tree[position]
+        if isinstance(component, _Directed):
+            attributes = vars(component)
+            had = "_last_direction" in attributes
+            saved.append((component, had, attributes.get("_last_direction")))
+    return saved
+
+
+def _restore_directions(saved: list[tuple[Any, bool, Any]]) -> None:
+    """Put every remembered direction back to its value at entry to the block."""
+    for component, had, value in saved:
+        attributes = vars(component)
+        if had:
+            attributes["_last_direction"] = value
+        else:
+            attributes.pop("_last_direction", None)

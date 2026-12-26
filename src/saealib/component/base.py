@@ -13,6 +13,14 @@ name of the construction record described further down.
     reads a component's column declaration, reading either name raises the same
     error: a declaration reads the configuration and receives the problem as its
     argument.
+``progress``
+    Read-only counters of the optimization the component belongs to: its
+    ``step``, ``fe``, ``gen``, and ``decision_count``.  A read builds a fresh
+    value, so ``fe`` includes rows submitted so far and ``gen`` the generations
+    finished so far.  Reading it on a component no run or standalone call has
+    bound, or while the component declares its columns, raises
+    :class:`~saealib.exceptions.ConfigurationError`.  Assigning, deleting, or
+    declaring ``progress`` is rejected like the other reserved names.
 ``pending``
     The view that holds a change for the run's next commit point.  On a
     component a running tree binds, ``component.pending.name = value`` and
@@ -128,6 +136,24 @@ def _refuse_construction_declaration(message: str) -> NoReturn:
     )
 
 
+def _check_reads_max_fe(cls: type, value: Any = _MISSING) -> None:
+    """Refuse a ``reads_max_fe`` value that is neither a bool nor a property."""
+    if value is _MISSING:
+        for base in cls.__mro__:
+            if "reads_max_fe" in vars(base):
+                value = vars(base)["reads_max_fe"]
+                break
+        else:
+            return
+    if isinstance(value, property) or type(value) is bool:
+        return
+    raise ConfigurationError(
+        f"{cls.__name__}.reads_max_fe must be True or False, or a property, "
+        f"not {value!r}",
+        code="unknown_declared_value",
+    )
+
+
 _DECLARING: Final[contextvars.ContextVar[Any]] = contextvars.ContextVar(
     "saealib_component_declaration", default=None
 )
@@ -143,7 +169,8 @@ def _declaration_at(position: Any) -> Any:
         _DECLARING.reset(token)
 
 
-def _reserved_value(component: Component, name: str) -> Any:
+def _declared_read(component: Component, name: str) -> None:
+    """Refuse reading a reserved name while its columns are declared."""
     position = _DECLARING.get()
     if position is not None:
         raise ConfigurationError(
@@ -152,6 +179,10 @@ def _reserved_value(component: Component, name: str) -> Any:
             "receives the problem as its argument, so use that argument",
             code="declaration_reads_bound_name",
         )
+
+
+def _bound_component(component: Component, name: str) -> Any:
+    """Return the binding of ``component``, or refuse an unbound read."""
     binding = _binding_of(component)
     if binding is None:
         raise ConfigurationError(
@@ -160,7 +191,20 @@ def _reserved_value(component: Component, name: str) -> Any:
             "duration of the call",
             code="component_unbound",
         )
-    return getattr(binding, name)
+    return binding
+
+
+def _reserved_value(component: Component, name: str) -> Any:
+    _declared_read(component, name)
+    binding = _bound_component(component, name)
+    value = getattr(binding, name)
+    if name == "problem" and value is None:
+        raise ConfigurationError(
+            f"{type(component).__name__} is bound without a problem; pass "
+            "problem= to standalone(...)",
+            code="component_unbound",
+        )
+    return value
 
 
 def _reserved_property(name: str, doc: str) -> property:
@@ -176,6 +220,30 @@ def _reserved_property(name: str, doc: str) -> property:
         _refuse_reserved("delete", component, name)
 
     return property(get, set_, delete, doc=doc)
+
+
+def _progress_property() -> property:
+    """Build the read-only property of the optimization counters."""
+
+    def get(component: Component) -> Any:
+        _declared_read(component, "progress")
+        binding = _bound_component(component, "progress")
+        read = None if binding.hooks is None else binding.hooks.progress_at
+        if read is None:
+            raise ConfigurationError(
+                f"{type(component).__name__} is bound without progress; use "
+                "standalone(component, ...)",
+                code="component_unbound",
+            )
+        return read(binding.position)
+
+    def set_(component: Component, value: Any) -> NoReturn:
+        _refuse_reserved("assign", component, "progress")
+
+    def delete(component: Component) -> NoReturn:
+        _refuse_reserved("delete", component, "progress")
+
+    return property(get, set_, delete, doc="Counters of the optimization.")
 
 
 def _pending_property() -> property:
@@ -201,6 +269,7 @@ _RESERVED_DESCRIPTORS: Final = {
     ),
     "rng": _reserved_property("rng", "Random stream the run bound to this component."),
     "pending": _pending_property(),
+    "progress": _progress_property(),
 }
 _RESERVED_NAMES: Final = frozenset(_RESERVED_DESCRIPTORS)
 
@@ -395,6 +464,7 @@ class ComponentMeta(ABCMeta):
             namespace[declared_name] = declared.function
         cls = super().__new__(mcls, name, bases, namespace, **kwargs)
         _refuse_reserved_in_mro(cls, base=base)
+        _check_reads_max_fe(cls)
         _check_class_roles(cls)
         _check_class_declarations(cls)
         _check_default(cls)
@@ -416,6 +486,8 @@ class ComponentMeta(ABCMeta):
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
+        if name == "reads_max_fe":
+            _check_reads_max_fe(cls, value)
         if name == _CONSTRUCTION_KEY:
             _refuse_construction_declaration(
                 f"{cls.__name__} cannot assign the reserved name {name!r}"
@@ -440,13 +512,18 @@ class Component(metaclass=ComponentMeta):
     """Base class of a component.
 
     A subclass holds its children in plain attributes and may define any
-    attribute except ``rng`` and ``problem``, which a run binds, and
-    ``__saealib_construction__``, which holds the record of its construction.
+    attribute except ``rng``, ``problem``, ``pending``, and ``progress``, which
+    a run binds, and ``__saealib_construction__``, which holds the record of its
+    construction.
 
     Attributes
     ----------
     seed : int or None
         Explicit seed of the component, ``None`` until the author sets one.
+    reads_max_fe : bool
+        Whether the component reads ``self.progress.max_fe`` or ``ratio``;
+        ``False`` by default.  A property may compute it, and it is checked
+        before the run.
     default_transform : dict
         What :meth:`with_transform` is taken to say when neither the component nor
         anything above it says something, such as ``{"f": StandardScaling()}``.
@@ -457,6 +534,8 @@ class Component(metaclass=ComponentMeta):
 
     seed: Any = None
     pending: Any = _RESERVED_DESCRIPTORS["pending"]
+    progress: Any = _RESERVED_DESCRIPTORS["progress"]
+    reads_max_fe: bool | property = False
 
     default_transform: ClassVar[Mapping[str, Any]] = {}
 
@@ -669,7 +748,8 @@ class Component(metaclass=ComponentMeta):
         ConfigurationError
             If a run holds the component.
         """
-        if _binding_of(self) is not None:
+        binding = _binding_of(self)
+        if binding is not None and binding.problem is not None:
             raise ConfigurationError(
                 f"{type(self).__name__}.with_transform() cannot be called while a run "
                 "holds the component. Build a new component, call with_transform() on "

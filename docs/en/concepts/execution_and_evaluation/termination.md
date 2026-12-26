@@ -60,6 +60,51 @@ Feasibility used by these conditions comes from the constraint definitions (each
 
 After 100 consecutive committed steps of the outermost optimization with no new evaluation charged anywhere in the run (inner optimizations included) and no evaluation outstanding, the run emits one `RuntimeWarning` naming the strategy and the count. The run keeps going, so `max_fe` alone does not end a run whose steps evaluate nothing; bound it with `max_steps(...)` or `max_gen(...)`.
 
+## Evaluation bound components can read
+
+A component reads `self.progress.max_fe` and `self.progress.ratio` inside a run or a `standalone` block. `max_fe` is the smallest of the number the termination determines and the `hard_max_fe` of the optimization's problem and every problem in its `source` chain. In a termination, `max_fe(...)` gives its value; several `Termination.conditions` and `|` give the smallest known number; `&` gives the larger number only when both sides are known; `~`, custom conditions, other built-in conditions, and any subclass that overrides `is_terminated` (of a condition or of `Termination`) are unknown, and `max_fe` comes from the termination also when an `Optimizer` subclass overrides `should_stop`.
+
+`ratio` is `min(1, fe / max_fe)`, and `1` when `max_fe` is `0`. Reading either property when the bound is unknown raises `ConfigurationError` with code `unknown_max_fe`. Set `reads_max_fe = True` on a component that reads them, or use a property for a computed declaration, to have the run refused at `create_runtime()`, at a commit point that replaces the component or the termination or changes a parameter to make the bound unknown, and at the call that copies a `solve()` or `branch()` template whose problem is not known before the call. A declaration that is not a bool or a property raises `unknown_declared_value` when the class is defined; an invalid property value is refused before the run. Each island uses its own termination and problem chain; islands that share the budget of a `source` problem do not reach ratio 1 each, so give each island its own `max_fe`.
+
+```python
+import numpy as np
+import saealib as sl
+
+
+class Halfway(sl.TerminationCondition):
+    reads_max_fe = True
+
+    def __init__(self) -> None:
+        pass
+
+    def is_terminated(self, state):
+        return self.progress.ratio >= 0.5
+
+
+optimizer = sl.Optimizer(
+    sl.Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=[-1.0],
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    ),
+    strategy=sl.DirectStrategy(
+        algorithm=sl.GA(
+            sl.CrossoverSBX(prob=0.9, eta=15),
+            sl.MutationPolynomial(eta=20),
+            sl.TournamentSelection(2),
+            sl.TruncationSelection(),
+        )
+    ),
+    initializer=sl.RandomInitializer(4, 4),
+    termination=sl.Termination(sl.max_fe(40), Halfway()),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+```
+
 ## Changing a threshold during a run
 
 `value` (on `max_fe`, `max_gen`, `max_steps`, `f_target`) and `window`/`tol` (on `stalled`) are runtime parameters: a controller or `runtime.request` can change them at a commit point, and the change applies from the next observation the run consults. Counts accept an integer or integral float and are stored as integers: `max_fe`, `max_gen`, and `max_steps` require >= 0, `stalled` requires `window` >= 1, and `tol` must be finite and >= 0; `f_target` refuses NaN. A change of several parameters validates all of them before assigning any. Invalid constructor values and parameter writes raise `ValidationError` naming the parameter, value, and allowed range.

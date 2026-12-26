@@ -635,9 +635,10 @@ for _name, _severity, _description, _resolution in (
     (
         "component_unbound",
         Severity.ERROR,
-        "A reserved attribute was read on a component that no run has bound.",
-        "Read rng and problem only while a run drives the component, or through a "
-        "standalone call that binds them for the duration of the call.",
+        "A reserved attribute was read on a component that no run has bound, or "
+        "the optimization of the component has not started.",
+        "Read rng, problem, and progress only while a run drives the component, "
+        "or through a standalone call that binds the component for the block.",
     ),
     (
         "component_already_bound",
@@ -654,9 +655,10 @@ for _name, _severity, _description, _resolution in (
     (
         "reserved_attribute",
         Severity.ERROR,
-        "A component assigns or overrides a name the runtime reserves (rng, problem).",
-        "Treat rng and problem as read-only bindings, and pass constructor "
-        "settings such as seed through __init__.",
+        "A component assigns or overrides a name the runtime reserves (rng, "
+        "problem, pending, progress), or declares it as a runtime parameter.",
+        "Treat rng, problem, pending, and progress as reserved names, and pass "
+        "constructor settings such as seed through __init__.",
     ),
     (
         "configuration_not_captured",
@@ -935,3 +937,18 @@ for _runtime_name, _runtime_description in (
             severity=Severity.ERROR,
         ),
     )
+
+DIAGNOSTIC_CODES.register(
+    "unknown_max_fe",
+    DiagnosticCodeDescriptor(
+        name="unknown_max_fe",
+        description=(
+            "A component reads max_fe or ratio, but the evaluation bound of its "
+            "optimization is unknown."
+        ),
+        severity=Severity.ERROR,
+        resolution=(
+            "Add max_fe(...) to the termination or set hard_max_fe on the problem."
+        ),
+    ),
+)

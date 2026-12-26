@@ -45,10 +45,10 @@ class Drawing(ScriptedStrategy):
         self.second = ParEGOAcquisition(alpha=0.1)
         self.streams: dict[str, np.random.Generator] = {}
         self.references: dict[str, object] = {}
-        self.progress = None
+        self.last_progress = None
 
     def _propose(self, population, progress, limit):
-        self.progress = progress
+        self.last_progress = progress
         test_archive = acquisition_archive()
         for name in ("first", "second"):
             acquisition = getattr(self, name)
@@ -75,7 +75,9 @@ def test_two_acquisition_positions_draw_from_their_own_streams() -> None:
         for name in ("first", "second"):
             acquisition = getattr(node, name)
             expected = ParEGOAcquisition(alpha=0.1).prepare(
-                acquisition_archive(), rng=node.streams[name], progress=node.progress
+                acquisition_archive(),
+                rng=node.streams[name],
+                progress=node.last_progress,
             )
             np.testing.assert_array_equal(
                 np.asarray(node.references[name][1]), np.asarray(expected[1])
@@ -137,9 +139,9 @@ def test_an_explicit_generator_leaves_the_bound_stream_alone() -> None:
         archive = acquisition_archive()
         held = copy.deepcopy(node.first.rng.bit_generator.state)
         explicit = np.random.default_rng(5)
-        result = node.first.prepare(archive, rng=explicit, progress=node.progress)
+        result = node.first.prepare(archive, rng=explicit, progress=node.last_progress)
         expected = ParEGOAcquisition(alpha=0.1).prepare(
-            archive, rng=np.random.default_rng(5), progress=node.progress
+            archive, rng=np.random.default_rng(5), progress=node.last_progress
         )
         np.testing.assert_array_equal(np.asarray(result[1]), np.asarray(expected[1]))
         assert node.first.rng.bit_generator.state == held

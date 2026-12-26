@@ -529,6 +529,64 @@ def _repair_diagnostics(
     )
 
 
+def _reads_max_fe(component: object) -> tuple[bool, str | None]:
+    """Return the bool ``reads_max_fe`` of a component, or why it is invalid."""
+    value, error = _read_declaration(component, "reads_max_fe")
+    if error is not None:
+        return False, f"cannot be read ({type(error).__name__}: {error})"
+    if value is _MISSING:
+        return False, None
+    if not isinstance(value, bool):
+        return False, f"must be True or False, not {value!r}"
+    return value, None
+
+
+def _max_fe_diagnostics(
+    part: _OptimizationPart, problem: object
+) -> tuple[Diagnostic, ...]:
+    """Check reads_max_fe declarations and an unknown evaluation bound."""
+    from saealib.termination import _known_max_fe
+
+    known = _known_max_fe(getattr(part.tree[part.root], "termination", None), problem)
+    found: list[Diagnostic] = []
+    for position in part.positions:
+        component = part.tree[position]
+        value, error = _reads_max_fe(component)
+        if error is not None:
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="unknown_declared_value",
+                    message=f"{type(component).__name__}.reads_max_fe {error}",
+                    path=position,
+                    resolutions=(
+                        "Set reads_max_fe = True or False, or make its property "
+                        "return one.",
+                    ),
+                )
+            )
+            continue
+        if value and known is None:
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="unknown_max_fe",
+                    message=(
+                        f"{type(component).__name__} reads max_fe, and the "
+                        "optimization's evaluation bound is unknown; add "
+                        "max_fe(...) to the termination or set hard_max_fe on the "
+                        "problem"
+                    ),
+                    path=position,
+                    resolutions=(
+                        "Add max_fe(...) to the termination, or set hard_max_fe "
+                        "on the problem.",
+                    ),
+                )
+            )
+    return tuple(found)
+
+
 def _problem_component_checks(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:

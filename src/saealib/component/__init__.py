@@ -1,5 +1,6 @@
 """The component base, positions, tree, and the captured configuration."""
 
+from saealib.component._standalone import standalone
 from saealib.component.base import Component
 from saealib.component.config import (
     ComponentReference,
@@ -62,5 +63,6 @@ __all__ = [
     "roles_of",
     "runtime_parameters",
     "settable_parameters",
+    "standalone",
     "updates",
 ]

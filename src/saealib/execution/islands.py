@@ -256,14 +256,35 @@ class Islands(Optimizer):
     def check_problem(
         self, problem: Any, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
-        """Return the diagnostics of migration between the islands."""
+        """Return the diagnostics of the islands and their migration."""
+        from saealib.execution._optimization_parts import (
+            _explicit_problem,
+            _optimization_parts,
+        )
+        from saealib.execution.preparation._components import _max_fe_diagnostics
+
         diagnostics: list[Diagnostic] = list(
             super().check_problem(problem, population_size)
         )
-        if self.migration_interval <= 0:
-            return tuple(diagnostics)
         tree = build_tree(self)
         problems = position_problems(tree, problem)
+        parts = _optimization_parts(tree)
+
+        def check_islands(islands: Iterable[Any]) -> None:
+            for island in islands:
+                if _explicit_problem(island) is not None:
+                    continue
+                position = tree.position_of(island)
+                part = parts.get(position)
+                if part is None:
+                    continue
+                diagnostics.extend(_max_fe_diagnostics(part, problems[position]))
+                if isinstance(island, Islands):
+                    check_islands(island.islands)
+
+        check_islands(self.islands)
+        if self.migration_interval <= 0:
+            return tuple(diagnostics)
         edges = [
             (int(source), int(target))
             for source, target in np.argwhere(self._adjacency)

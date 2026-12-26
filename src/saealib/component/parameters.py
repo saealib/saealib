@@ -95,7 +95,7 @@ __all__ = [
 
 _NOT_SETTABLE: Final = "parameter_not_settable"
 _RESERVED_PARAMETER_NAMES: Final = frozenset(
-    {"problem", "rng", "seed", "pending", _CONSTRUCTION_KEY}
+    {"problem", "rng", "seed", "pending", "progress", _CONSTRUCTION_KEY}
 )
 _VARIADIC_KINDS: Final = (
     inspect.Parameter.VAR_POSITIONAL,

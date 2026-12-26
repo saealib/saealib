@@ -60,10 +60,16 @@ available.
 ## 3. Framework and runtime extension APIs
 
 Use `saealib.component` for the component base class, roles, parameters,
-positions, and configuration values:
+positions, configuration values, and `standalone`:
 
 ```python
-from saealib.component import Component, Role, RoleMethod, runtime_parameters
+from saealib.component import (
+    Component,
+    Role,
+    RoleMethod,
+    runtime_parameters,
+    standalone,
+)
 ```
 
 Use `saealib.execution` for runtime handles and commit commands:

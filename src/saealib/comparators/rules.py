@@ -293,16 +293,25 @@ class _UnboundRuleProblem:
 def _rule_binding(
     rule: ConstraintRule, direction: Any, n_obj: int, problem: Any = None
 ) -> Generator[None]:
-    """Bind an unbound rule to a standalone generator for one direct call."""
-    from saealib.component._bindings import _binding_of, _BindingStore
+    """Make a rule usable for one direct call with its substitute problem."""
+    from saealib.component._bindings import (
+        _binding_of,
+        _BindingStore,
+        _bound_problem,
+    )
 
-    if _binding_of(rule) is not None:
-        yield
-        return
-    store = _BindingStore()
     bound_problem = problem
     if bound_problem is None:
         bound_problem = _UnboundRuleProblem(type(rule).__name__, direction, n_obj)
+    binding = _binding_of(rule)
+    if binding is not None:
+        if binding.problem is not None:
+            yield
+            return
+        with _bound_problem(rule, bound_problem):
+            yield
+        return
+    store = _BindingStore()
     try:
         store.bind(
             rule,

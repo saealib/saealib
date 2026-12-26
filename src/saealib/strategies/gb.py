@@ -62,6 +62,18 @@ def _measures_accuracy(manager: Any) -> bool:
     )
 
 
+def _finished_inner_generations(component: Any, count: int) -> None:
+    """Report the finished inner generations of one running trial."""
+    from saealib.component._bindings import _binding_of
+
+    binding = _binding_of(component)
+    if binding is None or binding.hooks is None or binding.position is None:
+        return
+    report = binding.hooks.finished_inner_generations_at
+    if report is not None:
+        report(binding.position, count)
+
+
 @register()
 class GenerationBasedStrategy(OptimizationStrategy):
     """Generation-based strategy with surrogate inner generations.
@@ -250,6 +262,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
             inner_builder = PredictedFeedback()
             for offset in range(1, self.gen_ctrl + 1):
                 inner_progress = replace(progress, gen=progress.gen + offset)
+                _finished_inner_generations(self, offset - 1)
                 inner_candidates = self.algorithm.ask(
                     population,
                     archive,
@@ -299,6 +312,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     comparator=comparator,
                 )
 
+        _finished_inner_generations(self, self.gen_ctrl)
         candidates = self.algorithm.ask(
             population, archive, n_offspring=target, comparator=comparator
         )

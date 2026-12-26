@@ -45,10 +45,16 @@ from saealib.strategies import IndividualBasedStrategy
 
 ## 3. フレームワークとランタイムの拡張API
 
-コンポーネント基底クラス、ロール、パラメータ、位置、構成値には`saealib.component`を使います。
+コンポーネント基底クラス、ロール、パラメータ、位置、構成値、`standalone`には`saealib.component`を使います。
 
 ```python
-from saealib.component import Component, Role, RoleMethod, runtime_parameters
+from saealib.component import (
+    Component,
+    Role,
+    RoleMethod,
+    runtime_parameters,
+    standalone,
+)
 ```
 
 ランタイムハンドルとコミットポイントのコマンドには`saealib.execution`を使います。

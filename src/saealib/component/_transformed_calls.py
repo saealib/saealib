@@ -445,7 +445,7 @@ def _search_transform(
     from saealib.component.base import _ACTIVE_ROLE
 
     binding = _binding_of(training_set)
-    if binding is None:
+    if binding is None or binding.problem is None:
         return source, None
     source = _source_of(_ACTIVE_ROLE.get()) or source
     parts = _parts_of(training_set, binding, source)

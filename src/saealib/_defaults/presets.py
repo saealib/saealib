@@ -36,6 +36,11 @@ _PRESET_TOP_LEVEL_KEYS = (
     "violation_aggregator",
     "shared",
 )
+_PASSTHROUGH_TOP_LEVEL_KEYS = tuple(
+    key
+    for key in _PRESET_TOP_LEVEL_KEYS
+    if key not in ("strategy", "initializer", "termination")
+)
 _FLAT_CHILD_KEYS = (
     "algorithm",
     "surrogate_manager",
@@ -48,9 +53,7 @@ _FLAT_PRESET_KEYS = frozenset(
         "schema_version",
         "strategy",
         "termination",
-        "comparator",
-        "repair",
-        "violation_aggregator",
+        *_PASSTHROUGH_TOP_LEVEL_KEYS,
         *_FLAT_CHILD_KEYS,
     }
 )
@@ -576,7 +579,7 @@ def _nested_from_flat_keys(
         )
     if strategy is not None:
         merged["strategy"] = strategy
-    for key in ("comparator", "repair", "violation_aggregator"):
+    for key in _PASSTHROUGH_TOP_LEVEL_KEYS:
         if key in flat and flat[key] is not None:
             merged[key] = flat[key]
     return merged

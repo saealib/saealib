@@ -402,9 +402,18 @@ def _shared_array_entries(value: np.ndarray) -> Any:
     return convert(value.tolist())
 
 
-def _shared_value_spec(value: Any, entry: str, location: str) -> Any:
+def _shared_string_spec(value: str) -> dict[str, Any]:
+    """Return a string as buildable data so a marker name cannot capture it."""
+    return {"type": "builtins.str", "params": [value]}
+
+
+def _shared_value_spec(
+    value: Any, entry: str, location: str, *, inside_tuple: bool = False
+) -> Any:
     """Return one shared start value in a form the registry can build after YAML."""
-    if value is None or type(value) in (bool, int, float, str):
+    if type(value) is str:
+        return _shared_string_spec(value) if inside_tuple else value
+    if value is None or type(value) in (bool, int, float):
         return value
     if type(value) is complex:
         return {
@@ -414,7 +423,12 @@ def _shared_value_spec(value: Any, entry: str, location: str) -> Any:
     if type(value) is tuple:
         return {
             "type": "builtins.tuple",
-            "params": [[_shared_value_spec(part, entry, location) for part in value]],
+            "params": [
+                [
+                    _shared_value_spec(part, entry, location, inside_tuple=True)
+                    for part in value
+                ]
+            ],
         }
     if type(value) is np.ndarray:
         dtype = value.dtype
@@ -448,9 +462,62 @@ def _shared_mapping_spec(values: Mapping[str, Any], location_prefix: str) -> Any
         name: _shared_value_spec(value, name, f"{location_prefix}[{name!r}]")
         for name, value in values.items()
     }
+    if type(converted.get("unknown")) is str:
+        converted["unknown"] = _shared_string_spec(converted["unknown"])
     if any(type(key) is str and key in _LITERAL_DICT_KEYS for key in converted):
         return {"type": _LITERAL_DICT_TYPE, _LITERAL_DICT_VALUE_KEY: converted}
     return converted
+
+
+def _same_shared_float(left: float, right: float) -> bool:
+    """Compare floats with every NaN equal to every other NaN."""
+    if left != left and right != right:
+        return True
+    return left == right
+
+
+def _same_shared_value(left: Any, right: Any) -> bool:
+    """Compare two shared start values by type, shape, dtype, and value."""
+    if type(left) is not type(right):
+        return False
+    if type(left) is np.ndarray:
+        return (
+            left.dtype == right.dtype
+            and left.shape == right.shape
+            and bool(np.array_equal(left, right, equal_nan=True))
+        )
+    if type(left) is tuple:
+        return len(left) == len(right) and all(
+            _same_shared_value(a, b) for a, b in zip(left, right, strict=True)
+        )
+    if type(left) is complex:
+        return _same_shared_float(left.real, right.real) and _same_shared_float(
+            left.imag, right.imag
+        )
+    if type(left) is float:
+        return _same_shared_float(left, right)
+    return left == right
+
+
+def _same_shared_values(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
+    """Compare two shared start-value mappings."""
+    return left.keys() == right.keys() and all(
+        _same_shared_value(left[name], right[name]) for name in left
+    )
+
+
+def _shared_constructor_refusal(
+    path: tuple[object, ...], root: str, type_name: str
+) -> ConfigurationError:
+    """Return the refusal for a subclass constructor that changes ``shared``."""
+    return ConfigurationError(
+        f"Cannot serialize {_path_text(path, root)} ({type_name!r}): its "
+        "constructor changes 'shared', or an array in it was changed after "
+        "construction, or its recorded value is not a dict or None "
+        "(shared_values_not_serializable); a subclass has to pass 'shared' on "
+        "unchanged",
+        code="shared_values_not_serializable",
+    )
 
 
 def _optimizer_shared_refusal(
@@ -460,8 +527,7 @@ def _optimizer_shared_refusal(
     return ConfigurationError(
         f"Cannot serialize {_path_text(path, root)} ({type_name!r}): its shared "
         "start values cannot be written because its constructor has no 'shared' "
-        "argument (shared_values_not_serializable); add one or define "
-        "_registry_spec that writes the values",
+        "argument (shared_values_not_serializable); add one",
         code="shared_values_not_serializable",
     )
 
@@ -471,6 +537,13 @@ def _is_optimizer(obj: Any) -> bool:
     from saealib.execution.driving import Optimizer
 
     return isinstance(obj, Optimizer)
+
+
+def _optimizer_own_constructor(obj: Any) -> bool:
+    """Return whether an optimizer's type supplies a constructor of its own."""
+    from saealib.execution.driving import Optimizer
+
+    return isinstance(obj, Optimizer) and type(obj).__init__ is not Optimizer.__init__
 
 
 def _constructor_value(obj: Any, name: str) -> Any:
@@ -555,6 +628,36 @@ def _constructor_spec(
                 f"Cannot serialize {_path_text(path, root)}: "
                 f"{type(obj).__name__} has no construction record"
             )
+    if is_optimizer and _optimizer_own_constructor(obj):
+        shared_parameter = next((p for p in parameters if p.name == "shared"), None)
+        keyword_parameter = next(
+            (p for p in parameters if p.kind is p.VAR_KEYWORD), None
+        )
+        if shared_parameter is not None or keyword_parameter is not None:
+            recorded_shared: Any = _MISSING
+            if shared_parameter is not None:
+                argument = None if recorded is None else recorded.get("shared")
+                if argument is not None and argument.recorded:
+                    recorded_shared = argument.value
+                elif shared_parameter.default is not shared_parameter.empty:
+                    recorded_shared = shared_parameter.default
+            elif keyword_parameter is not None:
+                argument = (
+                    None if recorded is None else recorded.get(keyword_parameter.name)
+                )
+                if argument is not None and argument.recorded:
+                    mapping = argument.value
+                    if isinstance(mapping, Mapping):
+                        recorded_shared = mapping.get("shared", None)
+            from saealib.component._shared import _shared_values
+
+            try:
+                normalized_recorded = _shared_values(recorded_shared)
+            except ValidationError as error:
+                raise _shared_constructor_refusal(path, root, type_name) from error
+            held_shared = shared_values if shared_values is not None else {}
+            if not _same_shared_values(normalized_recorded, held_shared):
+                raise _shared_constructor_refusal(path, root, type_name)
     if policy is not None:
         hook = _shadowed_instance_member(
             obj, {parameter.name for parameter in parameters}

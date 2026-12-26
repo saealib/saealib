@@ -35,6 +35,8 @@ from saealib import (
     ViolationAggregator,
     load_preset,
     max_fe,
+    maximize,
+    minimize,
     save_preset,
 )
 from saealib.acquisition import MeanPrediction, NoveltyAcquisition
@@ -104,6 +106,62 @@ class _FixedSharedSubclassOptimizer(driving.Optimizer):
             shared={"v": np.array([1, 2], dtype=np.int8)},
         )
         self.label = label
+
+
+@register("PresetRegistrySpecSharedSubclassOptimizer")
+class _RegistrySpecSharedSubclassOptimizer(driving.Optimizer):
+    def __init__(self, start: int = 1) -> None:
+        super().__init__(
+            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+            shared={"v": start},
+        )
+        self.start = start
+
+    @property
+    def _registry_spec(self):
+        return {"type": type(self).__name__, "params": {"start": self.start}}
+
+
+@register("PresetChangingSharedSubclassOptimizer")
+class _ChangingSharedSubclassOptimizer(driving.Optimizer):
+    def __init__(self, *, shared=None) -> None:
+        changed = (
+            None
+            if shared is None
+            else {name: value * 2 for name, value in shared.items()}
+        )
+        super().__init__(
+            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+            shared=changed,
+        )
+
+
+@register("PresetScalarSharedSubclassOptimizer")
+class _ScalarSharedSubclassOptimizer(driving.Optimizer):
+    def __init__(self, *, shared=0) -> None:
+        super().__init__(
+            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+            shared={"v": shared},
+        )
+
+
+@register("PresetArrayChangingSharedSubclassOptimizer")
+class _ArrayChangingSharedSubclassOptimizer(driving.Optimizer):
+    def __init__(self, *, shared=None) -> None:
+        if shared is not None:
+            shared["v"][0] = shared["v"][0] + 1
+        super().__init__(
+            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+            shared=shared,
+        )
 
 
 @pytest.mark.parametrize(
@@ -1434,12 +1492,14 @@ def test_saved_preset_refuses_subclass_shared_values_without_shared_argument(
         to_spec(optimizer)
     assert refused_spec.value.code == "shared_values_not_serializable"
     assert "shared" in str(refused_spec.value)
+    assert "_registry_spec" not in str(refused_spec.value)
 
     destination = tmp_path / "fixed.yaml"
     destination.write_text("keep\n", encoding="utf-8")
     with pytest.raises(ConfigurationError) as refused_save:
         save_preset(optimizer, destination)
     assert refused_save.value.code == "shared_values_not_serializable"
+    assert "_registry_spec" not in str(refused_save.value)
     assert destination.read_text(encoding="utf-8") == "keep\n"
 
 
@@ -1466,3 +1526,154 @@ def test_saved_preset_round_trips_islands_with_shared_island_values(
     assert type(values["pair"]) is tuple
     assert type(values["pair"][1]) is tuple
     assert values["pair"] == (1, (2.5, 3 + 4j))
+
+
+@pytest.mark.parametrize(
+    "runner",
+    [pytest.param(minimize, id="minimize"), pytest.param(maximize, id="maximize")],
+)
+def test_high_level_runner_passes_saved_shared_values_to_optimizer(
+    runner, tmp_path: Path
+) -> None:
+    optimizer = driving.Optimizer(
+        _problem(),
+        strategy=_SharedCountingStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 3},
+    )
+    path = save_preset(optimizer, tmp_path / "shared.yaml")
+
+    result = runner(_problem(), preset=path, seed=0, verbose=False)
+
+    assert result.fe > 0
+
+
+def test_shared_preset_reaches_problem_file_experiment_and_optimizer_form(
+    tmp_path: Path,
+) -> None:
+    from saealib.experiment import AlgorithmEntry, ExperimentConfig, TrialSpec
+
+    problem_source = textwrap.dedent(
+        """
+        import numpy as np
+        from saealib import Problem
+
+        problem = Problem(
+            func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-1.0, -1.0],
+            ub=[1.0, 1.0],
+        )
+        """
+    )
+    problem_file = tmp_path / "problem.py"
+    problem_file.write_text(problem_source, encoding="utf-8")
+    optimizer = driving.Optimizer(
+        strategy=_SharedCountingStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 3},
+    )
+    preset = save_preset(optimizer, tmp_path / "shared.yaml")
+
+    from_file = driving.Optimizer.from_problem_file(problem_file, preset=preset)
+    assert from_file._shared_values == {"v": 3}
+
+    config = ExperimentConfig(
+        problems=(problem_file,),
+        algorithms=(AlgorithmEntry(name="shared", preset=preset),),
+        seeds=(1,),
+        output_dir=tmp_path / "out",
+    )
+    trial = TrialSpec(problem_file, config.algorithms[0], 1)
+    assert config.build_optimizer(trial)._shared_values == {"v": 3}
+
+    island = driving.Optimizer(
+        strategy=_SharedCountingStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 4},
+    )
+    root = Islands([island], problem=_problem())
+    optimizer_form = save_preset(root, tmp_path / "islands_shared.yaml")
+    result = minimize(_problem(), preset=optimizer_form, seed=0, verbose=False)
+    assert result.fe > 0
+
+
+def test_shared_refusal_and_diagnostics_do_not_recommend_registry_spec() -> None:
+    from saealib.diagnostics import DIAGNOSTIC_CODES, DiagnosticCodeDescriptor
+
+    descriptor = DIAGNOSTIC_CODES.get("shared_values_not_serializable")
+    assert isinstance(descriptor, DiagnosticCodeDescriptor)
+    assert descriptor.resolution is not None
+    assert "_registry_spec" not in descriptor.resolution
+    assert "shared" in descriptor.resolution
+
+    optimizer = _RegistrySpecSharedSubclassOptimizer(2)
+    with pytest.raises(ConfigurationError) as refused:
+        to_spec(optimizer)
+    assert refused.value.code == "shared_values_not_serializable"
+    assert "_registry_spec" not in str(refused.value)
+    assert "shared" in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    "optimizer",
+    [
+        pytest.param(
+            _ChangingSharedSubclassOptimizer(shared={"v": 2}),
+            id="constructor-changes-value",
+        ),
+        pytest.param(
+            _ScalarSharedSubclassOptimizer(shared=2),
+            id="recorded-not-container",
+        ),
+        pytest.param(
+            _ArrayChangingSharedSubclassOptimizer(
+                shared={"v": np.array([1, 2], dtype=np.int32)}
+            ),
+            id="constructor-changes-array",
+        ),
+    ],
+)
+def test_subclass_that_changes_shared_is_refused_when_saving(
+    optimizer, tmp_path: Path
+) -> None:
+    with pytest.raises(ConfigurationError) as refused_spec:
+        to_spec(optimizer)
+    message = str(refused_spec.value)
+    assert refused_spec.value.code == "shared_values_not_serializable"
+    assert "constructor changes 'shared'" in message
+    assert "array" in message
+    assert "pass 'shared' on unchanged" in message
+    assert "_registry_spec" not in message
+
+    destination = tmp_path / "changed.yaml"
+    destination.write_text("keep\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as refused_save:
+        save_preset(optimizer, destination)
+    assert refused_save.value.code == "shared_values_not_serializable"
+    assert destination.read_text(encoding="utf-8") == "keep\n"
+
+
+def test_exact_optimizer_and_forwarding_subclass_write_their_held_shared_values(
+    tmp_path: Path,
+) -> None:
+    array = np.array([1, 2], dtype=np.int32)
+    optimizer = driving.Optimizer(shared={"v": array})
+    array[0] = 9
+    rebuilt = build(to_spec(optimizer))
+    assert rebuilt._shared_values["v"].tolist() == [1, 2]
+    path = save_preset(optimizer, tmp_path / "exact.yaml")
+    loaded = driving.Optimizer(**load_preset(path))
+    assert loaded._shared_values["v"].tolist() == [1, 2]
+
+    forwarding_array = np.array([3, 4], dtype=np.int32)
+    forwarding = _SharedSubclassOptimizer("forwarding", shared={"v": forwarding_array})
+    forwarding_array[0] = 9
+    rebuilt = build(to_spec(forwarding))
+    assert rebuilt.label == "forwarding"
+    assert rebuilt._shared_values["v"].tolist() == [3, 4]

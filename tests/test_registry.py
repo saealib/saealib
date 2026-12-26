@@ -1041,3 +1041,66 @@ def test_optimizer_without_private_shared_values_counts_as_empty(tmp_path) -> No
     loaded = load_preset(path)
     assert "shared" not in loaded
     assert Optimizer(**loaded)._shared_values == {}
+
+
+_SHARED_MARKER_NAMES = (
+    "type",
+    "params",
+    "callable",
+    "value",
+    "$literal",
+    "unknown",
+    "_registry_stage_metadata",
+)
+_SHARED_MARKER_VALUES = [
+    pytest.param(True, id="bool"),
+    pytest.param(3, id="int"),
+    pytest.param(1.5, id="float"),
+    pytest.param(float("nan"), id="nan"),
+    pytest.param(1 + 2j, id="complex"),
+    pytest.param("Foo", id="str"),
+    pytest.param(None, id="none"),
+    pytest.param(("Foo", (1, "Bar")), id="nested-tuple-strings"),
+    pytest.param(np.array([1, 2], dtype=np.int32), id="array"),
+    pytest.param(np.zeros((0, 3), dtype=np.float32), id="empty-array"),
+]
+
+
+@pytest.mark.parametrize("name", _SHARED_MARKER_NAMES)
+@pytest.mark.parametrize("value", _SHARED_MARKER_VALUES)
+def test_shared_marker_names_round_trip_every_kind_through_preset(
+    name, value, tmp_path
+) -> None:
+    optimizer = Optimizer(shared={name: value})
+
+    path = save_preset(optimizer, tmp_path / "marker.yaml")
+    loaded = Optimizer(**load_preset(path))
+
+    _assert_same_shared_value(
+        loaded._shared_values[name], optimizer._shared_values[name]
+    )
+
+
+def test_marker_strings_inside_unknown_entry_and_tuple_use_builtins_str(
+    tmp_path,
+) -> None:
+    optimizer = Optimizer(shared={"unknown": "Foo", "v": ("Bar", (1, "Baz"))})
+    path = save_preset(optimizer, tmp_path / "marker_strings.yaml")
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    assert saved["shared"]["unknown"] == {
+        "type": "builtins.str",
+        "params": ["Foo"],
+    }
+    tuple_parts = saved["shared"]["v"]["params"][0]
+    assert tuple_parts[0] == {"type": "builtins.str", "params": ["Bar"]}
+    assert tuple_parts[1]["params"][0][1] == {
+        "type": "builtins.str",
+        "params": ["Baz"],
+    }
+
+    loaded = Optimizer(**load_preset(path))
+    assert loaded._shared_values == {
+        "unknown": "Foo",
+        "v": ("Bar", (1, "Baz")),
+    }

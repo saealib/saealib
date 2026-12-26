@@ -177,6 +177,11 @@ class _RoleHooks:
         or ``None`` when no trial is open.
     progress_at : callable or None
         Returns the ``Progress`` of the optimization at one position.
+    shared_at : callable or None
+        Returns the shared-value view of the optimization at one position and
+        component.
+    standalone : bool
+        Whether the hooks belong to a ``standalone`` block rather than a run.
     finished_inner_generations_at : callable or None
         Records the count of finished inner generations for the optimization
         at one position while its trial is open.
@@ -186,7 +191,9 @@ class _RoleHooks:
     trace: list[_RoleCallRecord] | None = None
     journal: _TrialJournal | None = None
     progress_at: Callable[[Any], Any] | None = None
+    shared_at: Callable[[Any, Any], Any] | None = None
     finished_inner_generations_at: Callable[[Any, int], None] | None = None
+    standalone: bool = False
     _sequence: int = 0
     _subscriptions: list[
         tuple[

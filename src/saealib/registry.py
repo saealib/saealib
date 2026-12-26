@@ -369,6 +369,18 @@ class _UnrepresentableSpecError(ValidationError):
     """A configuration that must be refused even when unknown markers are allowed."""
 
 
+def _shared_values_refusal(
+    path: tuple[object, ...], root: str, type_name: str
+) -> _UnrepresentableSpecError:
+    """Return the refusal to serialize an optimizer with shared values."""
+    return _UnrepresentableSpecError(
+        f"Cannot serialize {_path_text(path, root)} ({type_name!r}): shared "
+        "values cannot be written to a preset or specification yet "
+        "(shared_values_not_serializable); build the optimizer with shared= "
+        "directly"
+    )
+
+
 def _constructor_value(obj: Any, name: str) -> Any:
     if (
         name in _RESERVED_DESCRIPTORS
@@ -428,6 +440,9 @@ def _constructor_spec(
 ) -> dict[str, Any]:
     cls = type(obj)
     type_name = _find_registered_name(cls) or _dotted_path(cls)
+    shared_values = getattr(obj, "_shared_values", None)
+    if isinstance(shared_values, Mapping) and shared_values:
+        raise _shared_values_refusal(path, root, type_name)
     if cls.__init__ is object.__init__:
         spec = {"type": type_name, "params": {}}
         return _with_setting_spec(spec, obj, path, active, seen, root)

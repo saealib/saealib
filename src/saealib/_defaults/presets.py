@@ -283,6 +283,11 @@ def _optimizer_params(
     opt: Any, position: Position, policy: _PresetWritePolicy
 ) -> dict[str, Any]:
     """Serialize one plain optimizer's top-level component parameters."""
+    from saealib.registry import _shared_values_refusal
+
+    shared_values = getattr(opt, "_shared_values", None)
+    if isinstance(shared_values, Mapping) and shared_values:
+        raise _shared_values_refusal((), str(position) or "<root>", type(opt).__name__)
     omitted = getattr(opt, "_omitted_components", None)
     omitted_names = omitted if isinstance(omitted, set) else set()
     has_omitted = isinstance(omitted, set)

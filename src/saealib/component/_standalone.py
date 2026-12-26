@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from typing import Any
 
@@ -38,6 +38,7 @@ def standalone(
     step: int = 0,
     decision_count: int = 0,
     max_fe: int | None = None,
+    shared: Mapping[str, Any] | None = None,
 ) -> Generator[Any]:
     """Use a component and its children outside a run.
 
@@ -75,6 +76,11 @@ def standalone(
         Evaluation bound the components read as ``self.progress.max_fe``.
         ``None`` leaves it unknown, so reading ``max_fe`` or ``ratio`` raises
         ``ConfigurationError`` with code ``unknown_max_fe``.
+    shared : mapping of str to object or None, optional
+        Values the components read and write as ``self.shared``.  Arrays are
+        copied and handed out read-only, so write a new array as
+        ``self.shared["v"] = self.shared["v"] + 1``; writes last until the block
+        ends and leave the caller's mapping and arrays unchanged.
 
     Yields
     ------
@@ -84,7 +90,8 @@ def standalone(
     Raises
     ------
     ValidationError
-        If ``rng`` is neither ``None`` nor a ``numpy.random.Generator``.
+        If ``rng`` is neither ``None`` nor a ``numpy.random.Generator``, or
+        ``shared`` is not a mapping of non-empty names to supported values.
     ConfigurationError
         If a component of the tree is already bound
         (``component_already_bound``), or if an explicit ``seed`` is unusable
@@ -109,7 +116,8 @@ def standalone(
     """
     import numpy as np
 
-    from saealib.component._bindings import _BindingStore
+    from saealib.component._bindings import _BindingStore, _TrialJournal
+    from saealib.component._shared import _shared_values, _SharedView
     from saealib.component.boundary import _RoleHooks
     from saealib.component.tree import build_tree
     from saealib.exceptions import ValidationError
@@ -123,6 +131,7 @@ def standalone(
             f"rng must be a numpy.random.Generator or None, not {type(rng).__name__}"
         )
     max_fe = _hard_max_fe_value(max_fe)
+    values = _shared_values(shared)
 
     def progress_at(position: Any) -> Any:
         del position
@@ -134,8 +143,11 @@ def standalone(
             _max_fe=max_fe,
         )
 
-    hooks = _RoleHooks()
+    hooks = _RoleHooks(journal=_TrialJournal(), standalone=True)
     hooks.progress_at = progress_at
+    hooks.shared_at = lambda position, part: _SharedView(
+        values, part, lambda: hooks.journal
+    )
     generator = _standalone_generator() if rng is None else rng
     store = _BindingStore(hooks=hooks)
     saved_directions: list[tuple[Any, bool, Any]] = []

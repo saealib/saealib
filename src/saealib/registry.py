@@ -469,80 +469,17 @@ def _shared_mapping_spec(values: Mapping[str, Any], location_prefix: str) -> Any
     return converted
 
 
-def _same_shared_float(left: float, right: float) -> bool:
-    """Compare floats with every NaN equal to every other NaN."""
-    if left != left and right != right:
-        return True
-    return left == right
+def _shared_argument_spec(value: Any, location: str) -> Any:
+    """Return a recorded shared dict in special form, or ``_MISSING``."""
+    if not isinstance(value, dict):
+        return _MISSING
+    from saealib.component._shared import _shared_values
 
-
-def _same_shared_value(left: Any, right: Any) -> bool:
-    """Compare two shared start values by type, shape, dtype, and value."""
-    if type(left) is not type(right):
-        return False
-    if type(left) is np.ndarray:
-        return (
-            left.dtype == right.dtype
-            and left.shape == right.shape
-            and bool(np.array_equal(left, right, equal_nan=True))
-        )
-    if type(left) is tuple:
-        return len(left) == len(right) and all(
-            _same_shared_value(a, b) for a, b in zip(left, right, strict=True)
-        )
-    if type(left) is complex:
-        return _same_shared_float(left.real, right.real) and _same_shared_float(
-            left.imag, right.imag
-        )
-    if type(left) is float:
-        return _same_shared_float(left, right)
-    return left == right
-
-
-def _same_shared_values(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
-    """Compare two shared start-value mappings."""
-    return left.keys() == right.keys() and all(
-        _same_shared_value(left[name], right[name]) for name in left
-    )
-
-
-def _shared_constructor_refusal(
-    path: tuple[object, ...], root: str, type_name: str
-) -> ConfigurationError:
-    """Return the refusal for a subclass constructor that changes ``shared``."""
-    return ConfigurationError(
-        f"Cannot serialize {_path_text(path, root)} ({type_name!r}): its "
-        "constructor changes 'shared', or its recorded value is not a dict or "
-        "None (shared_values_not_serializable); a subclass has to pass 'shared' "
-        "on unchanged",
-        code="shared_values_not_serializable",
-    )
-
-
-def _optimizer_shared_refusal(
-    path: tuple[object, ...], root: str, type_name: str
-) -> ConfigurationError:
-    """Return the refusal to serialize optimizer shared values in a spec."""
-    return ConfigurationError(
-        f"Cannot serialize {_path_text(path, root)} ({type_name!r}): its shared "
-        "start values cannot be written because its constructor has no 'shared' "
-        "argument (shared_values_not_serializable); add one",
-        code="shared_values_not_serializable",
-    )
-
-
-def _is_optimizer(obj: Any) -> bool:
-    """Return whether ``obj`` is an optimizer, without an import cycle."""
-    from saealib.execution.driving import Optimizer
-
-    return isinstance(obj, Optimizer)
-
-
-def _optimizer_own_constructor(obj: Any) -> bool:
-    """Return whether an optimizer's type supplies a constructor of its own."""
-    from saealib.execution.driving import Optimizer
-
-    return isinstance(obj, Optimizer) and type(obj).__init__ is not Optimizer.__init__
+    try:
+        normalized = _shared_values(value)
+    except ValidationError:
+        return _MISSING
+    return _shared_mapping_spec(normalized, location)
 
 
 def _constructor_value(obj: Any, name: str) -> Any:
@@ -602,16 +539,16 @@ def _constructor_spec(
     position: Position | None = None,
     policy: Any = None,
 ) -> dict[str, Any]:
+    from saealib.execution.driving import Optimizer as _Optimizer
+
     cls = type(obj)
     type_name = _find_registered_name(cls) or _dotted_path(cls)
-    is_optimizer = _is_optimizer(obj)
+    is_optimizer = isinstance(obj, _Optimizer)
+    exact_optimizer = type(obj) is _Optimizer
+    shared_from_copy = getattr(obj, "_branch_shared_override", False) is True
     shared_attribute = getattr(obj, "_shared_values", _MISSING)
-    shared_values = shared_attribute if isinstance(shared_attribute, Mapping) else None
-    serialized_shared = False
     if cls.__init__ is object.__init__:
         spec = {"type": type_name, "params": {}}
-        if is_optimizer and shared_values:
-            raise _optimizer_shared_refusal(path, root, type_name)
         return _with_setting_spec(spec, obj, path, active, seen, root)
 
     parameters = [
@@ -627,36 +564,6 @@ def _constructor_spec(
                 f"Cannot serialize {_path_text(path, root)}: "
                 f"{type(obj).__name__} has no construction record"
             )
-    if is_optimizer and _optimizer_own_constructor(obj):
-        shared_parameter = next((p for p in parameters if p.name == "shared"), None)
-        keyword_parameter = next(
-            (p for p in parameters if p.kind is p.VAR_KEYWORD), None
-        )
-        if shared_parameter is not None or keyword_parameter is not None:
-            recorded_shared: Any = _MISSING
-            if shared_parameter is not None:
-                argument = None if recorded is None else recorded.get("shared")
-                if argument is not None and argument.recorded:
-                    recorded_shared = argument.value
-                elif shared_parameter.default is not shared_parameter.empty:
-                    recorded_shared = shared_parameter.default
-            elif keyword_parameter is not None:
-                argument = (
-                    None if recorded is None else recorded.get(keyword_parameter.name)
-                )
-                if argument is not None and argument.recorded:
-                    mapping = argument.value
-                    if isinstance(mapping, Mapping):
-                        recorded_shared = mapping.get("shared", None)
-            from saealib.component._shared import _shared_values
-
-            try:
-                normalized_recorded = _shared_values(recorded_shared)
-            except ValidationError as error:
-                raise _shared_constructor_refusal(path, root, type_name) from error
-            held_shared = shared_values if shared_values is not None else {}
-            if not _same_shared_values(normalized_recorded, held_shared):
-                raise _shared_constructor_refusal(path, root, type_name)
     if policy is not None:
         hook = _shadowed_instance_member(
             obj, {parameter.name for parameter in parameters}
@@ -706,16 +613,29 @@ def _constructor_spec(
         return value, reserved
 
     def parameter_spec(parameter: inspect.Parameter, value: Any, reserved: bool) -> Any:
-        nonlocal serialized_shared
         value_path = (*path, parameter.name)
         value_position = _attribute_position(position, parameter.name)
         if is_optimizer and parameter.name == "shared":
-            if shared_values:
-                serialized_shared = True
-                return _shared_mapping_spec(shared_values, _path_text(value_path, root))
-            if shared_attribute is _MISSING:
-                serialized_shared = True
-                return None
+            if exact_optimizer or shared_from_copy:
+                if shared_attribute is _MISSING:
+                    return None
+                if isinstance(shared_attribute, Mapping) and shared_attribute:
+                    return _shared_mapping_spec(
+                        shared_attribute, _path_text(value_path, root)
+                    )
+            argument = None if recorded is None else recorded.get("shared")
+            recorded_value = (
+                argument.value
+                if argument is not None and argument.recorded
+                else _MISSING
+            )
+            if recorded_value is not _MISSING:
+                special = _shared_argument_spec(
+                    recorded_value, _path_text(value_path, root)
+                )
+                if special is not _MISSING:
+                    return special
+                value = recorded_value
         try:
             return _to_spec(
                 value,
@@ -804,6 +724,15 @@ def _constructor_spec(
                         f"attribute {name!r} matching **{name} constructor "
                         "parameter is not a mapping."
                     )
+                recorded_kwargs: Mapping[str, Any] | None = None
+                if recorded is not None:
+                    argument = recorded.get(name)
+                    if (
+                        argument is not None
+                        and argument.recorded
+                        and isinstance(argument.value, Mapping)
+                    ):
+                        recorded_kwargs = argument.value
                 for key, item in value.items():
                     if policy is not None and policy.skip_parameter(
                         str(key), item, obj
@@ -815,17 +744,30 @@ def _constructor_spec(
                             f"**{name} key collides with a constructor parameter"
                         )
                     if is_optimizer and key == "shared":
-                        if shared_values:
-                            serialized_shared = True
-                            params[key] = _shared_mapping_spec(
-                                shared_values,
-                                _path_text((*path, key), root),
-                            )
-                            continue
-                        if shared_attribute is _MISSING:
-                            serialized_shared = True
-                            params[key] = None
-                            continue
+                        location = _path_text((*path, key), root)
+                        if exact_optimizer or shared_from_copy:
+                            if shared_attribute is _MISSING:
+                                params[key] = None
+                                continue
+                            if (
+                                isinstance(shared_attribute, Mapping)
+                                and shared_attribute
+                            ):
+                                params[key] = _shared_mapping_spec(
+                                    shared_attribute, location
+                                )
+                                continue
+                        recorded_item = (
+                            recorded_kwargs.get("shared", _MISSING)
+                            if recorded_kwargs is not None
+                            else _MISSING
+                        )
+                        if recorded_item is not _MISSING:
+                            special = _shared_argument_spec(recorded_item, location)
+                            if special is not _MISSING:
+                                params[key] = special
+                                continue
+                            item = recorded_item
                     params[key] = _to_spec(
                         item,
                         (*path, key),
@@ -843,8 +785,6 @@ def _constructor_spec(
             params[name] = parameter_spec(parameter, value, reserved)
         spec = {"type": type_name, "params": params}
 
-    if is_optimizer and shared_values and not serialized_shared:
-        raise _optimizer_shared_refusal(path, root, type_name)
     return _with_setting_spec(spec, obj, path, active, seen, root)
 
 
@@ -977,13 +917,6 @@ def _to_spec(
                 "instance has no recorded spec and "
                 "cannot be serialized."
             )
-        if (
-            _is_optimizer(obj)
-            and isinstance(getattr(obj, "_shared_values", None), Mapping)
-            and getattr(obj, "_shared_values", None)
-        ):
-            type_name = _find_registered_name(type(obj)) or _dotted_path(type(obj))
-            raise _optimizer_shared_refusal(path, root, type_name)
         return spec
 
     try:

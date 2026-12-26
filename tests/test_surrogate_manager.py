@@ -34,7 +34,7 @@ from saealib.acquisition.archive_based import (
 from saealib.acquisition.base import AcquisitionResult
 from saealib.acquisition.winrate import WinRateAcquisition
 from saealib.comparators import SingleObjectiveComparator
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
@@ -45,7 +45,7 @@ from saealib.surrogate.accuracy import (
     SpearmanCorrelation,
     SurrogateAccuracy,
 )
-from saealib.surrogate.base import Surrogate
+from saealib.surrogate.base import PostFitSurrogate, Surrogate
 from saealib.surrogate.manager import (
     CompositeSurrogateManager,
     GlobalSurrogateManager,
@@ -1023,6 +1023,32 @@ class TestSurrogateManagerPostFitViaPredict:
 # ===========================================================================
 # SurrogateManager.on_generation_end
 # ===========================================================================
+
+
+def test_post_fit_wrapper_without_a_hook_works_in_an_unbound_manager(
+    surrogate_1obj: RBFSurrogate,
+    archive_1obj: Archive,
+    candidates: np.ndarray,
+) -> None:
+    manager = GlobalSurrogateManager(PostFitSurrogate(surrogate_1obj))
+    with _standalone(manager, _manager_problem(), seed=0):
+        prediction = manager.predict(candidates, archive_1obj)
+    assert len(prediction.value) == len(candidates)
+
+
+def test_an_unbound_manager_with_a_real_post_fit_hook_is_refused(
+    surrogate_1obj: RBFSurrogate,
+    archive_1obj: Archive,
+    candidates: np.ndarray,
+) -> None:
+    surrogate = surrogate_1obj.with_post_fit(lambda tx, ty, ctx: None)
+    manager = GlobalSurrogateManager(surrogate)
+    with (
+        _standalone(manager, _manager_problem(), seed=0),
+        pytest.raises(ConfigurationError) as refused,
+    ):
+        manager.predict(candidates, archive_1obj)
+    assert refused.value.code == "component_unbound"
 
 
 class TestSurrogateManagerGenerationHook:

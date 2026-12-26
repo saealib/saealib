@@ -66,7 +66,9 @@ from saealib import (
     PreSelectionStrategy,
     RandomInitializer,
     SerialEvaluator,
+    SingleObjectiveComparator,
     max_gen,
+    standalone,
 )
 from saealib.acquisition import (
     AcquisitionFunction,
@@ -170,7 +172,6 @@ class _RecordingGlobalManager(FaultyGlobalManager):
         comparator=None,
         feature_encoder=None,
     ) -> None:
-        assert self.progress is not None
         self.fits.append(
             (
                 self.progress.step,
@@ -198,7 +199,6 @@ class _RecordingGlobalManager(FaultyGlobalManager):
         comparator=None,
         feature_encoder=None,
     ):
-        assert self.progress is not None
         self.predict_calls.append(
             (
                 self.progress.step,
@@ -324,7 +324,14 @@ def test_builtin_ga_rbf_run_completes_with_counts_and_hooks() -> None:
         (3, 18, 2, 6, 5),
         (3, 18, 2, 7, 5),
     ]
-    assert [entry[3] for entry in manager.predict_calls] == [0, 1, 3, 4, 6, 7]
+    assert [entry[:4] for entry in manager.predict_calls] == [
+        (1, 8, 0, 0),
+        (1, 8, 0, 1),
+        (2, 13, 1, 3),
+        (2, 13, 1, 4),
+        (3, 18, 2, 6),
+        (3, 18, 2, 7),
+    ]
     assert manager.ends == [(3, 13), (6, 18), (9, 23)]
 
 
@@ -343,6 +350,64 @@ def test_on_generation_end_counts_inner_generations(checked_runtime: Any) -> Non
         bound_manager = run.optimizer.strategy.surrogate_manager
     assert bound_manager.ends
     assert [gen for gen, _ in bound_manager.ends] == [3, 6, 9]
+
+
+def test_standalone_counts_finished_inner_generations(checked_runtime: Any) -> None:
+    problem = optional_constraint_sphere_problem()
+    acquisition = _RecordingAcquisition()
+    manager = _recording_manager()
+    strategy = generation_strategy(
+        problem, gen_ctrl=2, manager=manager, acquisition=acquisition
+    )
+    probe = generation_strategy(
+        problem, algorithm=TwoCandidatesAlgorithm([[0.0, 0.0], [1.0, 1.0]])
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=probe,
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=43) as run:
+        assert run.step() is StepStatus.ADVANCED
+        observation = run.optimizer.observation
+        population = observation.population.extract(
+            np.arange(len(observation.population))
+        )
+        archive = observation.archive.extract(np.arange(len(observation.archive)))
+    comparator = SingleObjectiveComparator()
+
+    def propose_and_apply(bound: Any, finished_gen: int) -> None:
+        proposal = bound.propose(population, archive, limit=None, comparator=comparator)
+        evaluated = np.ones(len(proposal.candidates), dtype=bool)
+        bound.apply_results(
+            ProposalResults(
+                candidates=proposal.candidates,
+                predictions=None,
+                plan_state=None,
+                evaluated=evaluated,
+                arrived=evaluated,
+                final=True,
+            ),
+            population,
+            archive,
+            comparator=comparator,
+        )
+        assert bound.progress.gen == finished_gen
+
+    with standalone(
+        strategy, problem=problem, gen=0, rng=np.random.default_rng(0)
+    ) as bound:
+        propose_and_apply(bound, 2)
+        propose_and_apply(bound, 2)
+    assert [entry[3] for entry in acquisition.calls] == [0, 1, 0, 1]
+    assert [gen for gen, _ in manager.ends] == [3, 3]
+    with standalone(
+        strategy, problem=problem, gen=3, rng=np.random.default_rng(1)
+    ) as bound:
+        propose_and_apply(bound, 5)
+    assert [entry[3] for entry in acquisition.calls] == [0, 1, 0, 1, 3, 4]
+    assert [gen for gen, _ in manager.ends] == [3, 3, 6]
 
 
 def test_gen_ctrl_zero_with_and_without_surrogate_children() -> None:

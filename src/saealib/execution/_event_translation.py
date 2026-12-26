@@ -86,7 +86,7 @@ class _EventTranslator:
 
     def set_trial(self, trial: Any) -> None:
         """Record the trial whose role calls the builders translate."""
-        self._optimization._generation = trial.progress.gen
+        self._optimization._generation = trial.start_gen
         self._optimization._candidates = None
 
     def clear_trial(self) -> None:

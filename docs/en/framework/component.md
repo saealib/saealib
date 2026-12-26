@@ -156,6 +156,8 @@ with optimizer.create_runtime(seed=0) as runtime:
     print(algorithm.mutation.shared["count"], algorithm.crossover.last_count)
 ```
 
+The following example solves the same template twice, once with `shared=` and once without, and prints the offset each copy's mutation reads.
+
 ```python
 import numpy as np
 import saealib as sl
@@ -166,8 +168,10 @@ class OffsetMutation(sl.MutationPolynomial):
     reads_shared = ("offset",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
-        shifted = candidates_batch + self.shared["offset"]
-        return super().mutate_batch(shifted, mutate_range, rng)
+        self.last_offset = self.shared["offset"]
+        return super().mutate_batch(
+            candidates_batch + self.last_offset, mutate_range, rng
+        )
 
 
 template = sl.Optimizer(
@@ -193,8 +197,12 @@ class LocalSearch(sl.OptimizationStrategy):
 
     def propose(self, population, archive, *, progress, limit, comparator=None):
         if progress.step == 1:
-            result = self.solve(self.template, key="local", shared={"offset": 0.25})
-            self.last_fe = result.fe
+            given = self.solve(self.template, key="given", shared={"offset": 0.25})
+            kept = self.solve(self.template, key="kept")
+            print(
+                given.tree.root.strategy.algorithm.mutation.last_offset,
+                kept.tree.root.strategy.algorithm.mutation.last_offset,
+            )
         return Proposal(candidates=population.empty_like())
 
     def apply_results(self, results, population, archive, *, progress, comparator=None):
@@ -217,7 +225,6 @@ optimizer = sl.Optimizer(
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.run()
-    print(runtime.optimizer.strategy.template._shared_values["offset"])
 ```
 
 ## Standalone blocks

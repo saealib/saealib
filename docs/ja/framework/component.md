@@ -106,7 +106,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 初期値は`Optimizer`に属して変化しません。実行、島、`solve()`/`branch()`の写しはそれぞれ自分の写しから始まります。`solve(..., shared=)`と`branch(..., shared=)`はその写しの初期値だけを置き換えます。渡さない名前は雛形の値を残し、雛形に初期値のない名前は`unknown_shared_value`になり、失敗した呼び出しは雛形の値を変えません。書き込みはまずトライアル用に記録され、ステップの失敗や再試行では最後に公開した値に戻り、実行中のコンポーネントの置き換えでは保たれます。書き込めるのは、ステップ中に実行が呼び出す`mutate_batch`などのメソッドの中と、`standalone`ブロックの中だけです。終了条件やコミットポイントで書き込むと`shared_write_outside_step`になります。非同期評価では、結果の到着順がコンポーネントの書き込み順を決めます。
 
-実行前、置き換え時、および雛形では、初期値のない宣言名を`unknown_shared_value`で、1つの最適化の2つのコンポーネントが同じ名前に書くことを`shared_value_written_twice`で準備が拒否します。使われない初期値は許されます。`reads_shared`と`writes_shared`は空でない文字列のtupleかプロパティでなければならず、クラス定義時に`unknown_declared_value`で拒否され、サブクラスの値は継承した値を置き換えます。`shared`は`progress`と同じ予約名で、コントローラーからはアクセスできず、`minimize()`と`maximize()`は`shared=`を受け付けません。`Islands`は`shared=`を受け付けません。初期値は各島の`Optimizer`に渡します。`to_spec()`と`save_preset()`はオプティマイザーの共有値の初期値を書き、実行中の値は書きません。`longdouble`または`clongdouble`の配列と、`shared`引数のないサブクラスは、`shared_values_not_serializable`コードの`ConfigurationError`で拒否されます。サブクラスは`shared`を変えずに渡してください。コンストラクタが値を変えて渡すと、同じエラーになります。
+実行前、置き換え時、および雛形では、初期値のない宣言名を`unknown_shared_value`で、1つの最適化の2つのコンポーネントが同じ名前に書くことを`shared_value_written_twice`で準備が拒否します。使われない初期値は許されます。`reads_shared`と`writes_shared`は空でない文字列のtupleかプロパティでなければならず、クラス定義時に`unknown_declared_value`で拒否され、サブクラスの値は継承した値を置き換えます。`shared`は`progress`と同じ予約名で、コントローラーからはアクセスできず、`minimize()`と`maximize()`は`shared=`を受け付けません。`Islands`は`shared=`を受け付けません。初期値は各島の`Optimizer`に渡します。`to_spec()`と`save_preset()`はオプティマイザーの共有値の初期値を書き、実行中の値は書きません。`longdouble`または`clongdouble`の配列は、`shared_values_not_serializable`コードの`ConfigurationError`で拒否されます。
 
 ```python
 import numpy as np

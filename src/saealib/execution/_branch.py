@@ -311,6 +311,7 @@ def _create_branch(
                     "unknown_shared_value",
                 )
         copied._shared_values = {**held, **given}
+        object.__setattr__(copied, "_branch_shared_override", True)
     if solve and not _solve_can_finish(copied):
         raise ConfigurationError(
             f"{template_position}: a solve() copy needs a termination condition; "

@@ -961,8 +961,9 @@ for _shared_name, _shared_description, _shared_resolution in (
         "unknown_shared_value",
         "A component declares a shared value the optimization has no start "
         "value for, or reads a name the optimization does not hold.",
-        "Pass shared={'name': value} to Optimizer(...) or standalone(...), or "
-        "correct the component's declaration.",
+        "Pass shared={'name': value} to its Optimizer or standalone(...); an "
+        "Islands root takes no shared=, so declare the name on a component "
+        "inside an island.",
     ),
     (
         "shared_value_written_twice",
@@ -977,10 +978,10 @@ for _shared_name, _shared_description, _shared_resolution in (
     ),
     (
         "shared_write_outside_step",
-        "A shared value is written outside a component's own role method during "
-        "a step or standalone block.",
-        "Write self.shared only inside the component's own role methods during "
-        "a step or a standalone block.",
+        "A shared value is written outside the methods the run calls during a "
+        "step or a standalone block.",
+        "Write self.shared only in the methods the run calls, such as "
+        "mutate_batch, during a step or a standalone block.",
     ),
     (
         "shared_values_not_serializable",

@@ -102,11 +102,11 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 ## 共有値
 
-`Optimizer(..., shared={"name": value})`は、その最適化のすべてのコンポーネントが`self.shared[name]`として読み書きする初期値を与えます。値は数、文字列、`None`、数値の配列、それらのtupleに限る、NumPyのスカラーはPythonの数にして保持し、配列は受け取り時に写して読み取り専用で渡します。コンポーネントは読む名前を`reads_shared`に、書く名前を`writes_shared`に宣言します（既定はどちらも`()`で、書く名前は読むこともできます）。ビューは宣言した名前に対する要素アクセス、`in`、反復、`len`を提供し、宣言していない名前の読み書きは追加すべき行を示す`undeclared_shared_value`コードの`ConfigurationError`になります。配列はその場で変更せず、`self.shared["v"] = self.shared["v"] + 1`のように新しい配列を書きます。
+`Optimizer(..., shared={"name": value})`は、その最適化のすべてのコンポーネントが`self.shared[name]`として読み書きする初期値を与えます。値は数、文字列、`None`、数値の配列、それらのtupleに限る、NumPyのスカラーはPythonの数にして保持し、配列は受け取り時に写して読み取り専用で渡します。コンポーネントは読む名前を`reads_shared`に、書く名前を`writes_shared`に宣言します（既定はどちらも`()`で、書く名前は読むこともできます）。ビューは宣言した名前に対する要素アクセス、`in`、反復、`len`を提供し、宣言していない名前の読み書きは追加すべき行を示す`undeclared_shared_value`コードの`ConfigurationError`になります。配列はその場で変更せず、`self.shared["v"] = self.shared["v"] + 1`のように新しい配列を書きます。精度評価でfoldまたは抜いた行ごとに作られる写しでは`self.rng`、`self.problem`、`self.progress`、`self.shared`が元の部品と同じように読め、共有値は現在の値から始まって書き込みはその写しの中だけに残ります。
 
-初期値は`Optimizer`に属して変化しません。実行、島、`solve()`/`branch()`の写しはそれぞれ自分の写しから始まります。書き込みはまずトライアル用に記録され、ステップの失敗や再試行では最後に公開した値に戻り、実行中のコンポーネントの置き換えでは保たれます。書き込みはステップ中のコンポーネント自身のロールメソッドと`standalone`ブロックの中だけで許され、終了条件やコミットポイントでは`shared_write_outside_step`になります。非同期評価では、結果の到着順がコンポーネントの書き込み順を決めます。
+初期値は`Optimizer`に属して変化しません。実行、島、`solve()`/`branch()`の写しはそれぞれ自分の写しから始まります。書き込みはまずトライアル用に記録され、ステップの失敗や再試行では最後に公開した値に戻り、実行中のコンポーネントの置き換えでは保たれます。書き込みはステップ中はランが呼ぶ`mutate_batch`などのメソッドの中と、`standalone`ブロックの中だけで許され、終了条件やコミットポイントでは`shared_write_outside_step`になります。非同期評価では、結果の到着順がコンポーネントの書き込み順を決めます。
 
-実行前、置き換え時、および雛形では、初期値のない宣言名を`unknown_shared_value`で、1つの最適化の2つのコンポーネントが同じ名前に書くことを`shared_value_written_twice`で準備が拒否します。使われない初期値は許されます。`reads_shared`と`writes_shared`は空でない文字列のtupleかプロパティでなければならず、クラス定義時に`unknown_declared_value`で拒否され、サブクラスの値は継承した値を置き換えます。`shared`は`progress`と同じ予約名で、コントローラーからはアクセスできず、`minimize()`と`maximize()`は`shared=`を受け付けません。共有値を持つオプティマイザーの`to_spec()`と`save_preset()`は、書き出しが対応するまで名前付きのエラーで拒否します。
+実行前、置き換え時、および雛形では、初期値のない宣言名を`unknown_shared_value`で、1つの最適化の2つのコンポーネントが同じ名前に書くことを`shared_value_written_twice`で準備が拒否します。使われない初期値は許されます。`reads_shared`と`writes_shared`は空でない文字列のtupleかプロパティでなければならず、クラス定義時に`unknown_declared_value`で拒否され、サブクラスの値は継承した値を置き換えます。`shared`は`progress`と同じ予約名で、コントローラーからはアクセスできず、`minimize()`と`maximize()`は`shared=`を受け付けません。`Islands`のルートは`shared=`を受け付けないため、島の`Optimizer`ごとに初期値を与えるか、島の中のコンポーネントに名前を宣言し、ブロック内では`standalone(...)`に`shared=`を渡します。共有値を持つオプティマイザーの`to_spec()`と`save_preset()`は、書き出しが対応するまで名前付きのエラーで拒否します。
 
 ```python
 import numpy as np
@@ -121,14 +121,12 @@ class CountingMutation(sl.MutationPolynomial):
         return super().mutate_batch(candidates_batch, mutate_range, rng)
 
 
-class CountReached(sl.TerminationCondition):
+class RecordingCrossover(sl.CrossoverSBX):
     reads_shared = ("count",)
 
-    def __init__(self):
-        pass
-
-    def is_terminated(self, state):
-        return self.shared["count"] >= 3
+    def crossover_batch(self, parents_batch, bounds=None, rng=None):
+        self.last_count = self.shared["count"]
+        return super().crossover_batch(parents_batch, bounds, rng)
 
 
 optimizer = sl.Optimizer(
@@ -142,19 +140,20 @@ optimizer = sl.Optimizer(
     ),
     strategy=sl.DirectStrategy(
         algorithm=sl.GA(
-            sl.CrossoverSBX(prob=0.9, eta=15),
+            RecordingCrossover(prob=0.9, eta=15),
             CountingMutation(eta=20),
             sl.TournamentSelection(2),
             sl.TruncationSelection(),
         )
     ),
     initializer=sl.RandomInitializer(4, 4),
-    termination=CountReached(),
+    termination=sl.max_gen(2),
     shared={"count": 0},
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.run()
-    print(runtime.optimizer.strategy.algorithm.mutation.shared["count"])
+    algorithm = runtime.optimizer.strategy.algorithm
+    print(algorithm.mutation.shared["count"], algorithm.crossover.last_count)
 ```
 
 ## 単独ブロック

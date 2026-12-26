@@ -204,6 +204,35 @@ class _RoleHooks:
         ]
     ] = field(default_factory=list)
 
+    def temporary_copy(self, position: Any, component: Any) -> _RoleHooks:
+        """Return hooks for a temporary copy of a component tree.
+
+        A copy reads ``self.progress`` as the original does.  When the original
+        takes shared values, the copy starts from their current values and its
+        writes stay in the copy.
+
+        Parameters
+        ----------
+        position : Position
+            Position the copied tree is bound at.
+        component : Component
+            Component at the root of the copied tree.
+        """
+        copied = _RoleHooks(
+            progress_at=self.progress_at,
+            standalone=self.standalone,
+        )
+        if self.shared_at is not None:
+            from saealib.component._shared import _shared_values, _SharedView
+
+            current = self.shared_at(position, component)
+            values = _shared_values(current._values)
+            copied.journal = _TrialJournal()
+            copied.shared_at = lambda _position, part: _SharedView(
+                values, part, lambda: copied.journal
+            )
+        return copied
+
     def subscribe(
         self,
         handler: Callable[[RoleCallEvent], None],

@@ -102,11 +102,11 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 ## Shared values
 
-`Optimizer(..., shared={"name": value})` supplies start values that every component of the optimization reads and writes as `self.shared[name]`. A value is a number, a string, `None`, a numeric array, or a tuple of these; NumPy scalars become Python numbers, and arrays are copied on entry and handed out read-only. A component declares the names it reads in `reads_shared` and the names it writes in `writes_shared` (both default to `()`, and a write also allows reading). The view supports item access, `in`, iteration, and `len` over the declared names, and reading or writing an undeclared name raises `ConfigurationError` with code `undeclared_shared_value` naming the line to add. Arrays are not modified in place; write a new array as `self.shared["v"] = self.shared["v"] + 1`.
+`Optimizer(..., shared={"name": value})` supplies start values that every component of the optimization reads and writes as `self.shared[name]`. A value is a number, a string, `None`, a numeric array, or a tuple of these; NumPy scalars become Python numbers, and arrays are copied on entry and handed out read-only. A component declares the names it reads in `reads_shared` and the names it writes in `writes_shared` (both default to `()`, and a write also allows reading). The view supports item access, `in`, iteration, and `len` over the declared names, and reading or writing an undeclared name raises `ConfigurationError` with code `undeclared_shared_value` naming the line to add. Arrays are not modified in place; write a new array as `self.shared["v"] = self.shared["v"] + 1`. Each copy made for a fold or a held-out row during accuracy evaluation binds `self.rng`, `self.problem`, `self.progress`, and `self.shared` as in the original; its shared values start from the current values, and a shared write stays in that copy.
 
-Start values belong to the `Optimizer` and do not change; every run, island, and `solve()`/`branch()` copy starts from its own copy. A write is journaled for the trial and returns to the last published value when the step fails or is retried; it survives replacing a component during the run. Writes are allowed only inside the component's own role methods during a step, and in a `standalone` block; termination conditions and commit points raise `shared_write_outside_step`. With asynchronous evaluation, the order in which results arrive decides the order in which component writes happen.
+Start values belong to the `Optimizer` and do not change; every run, island, and `solve()`/`branch()` copy starts from its own copy. A write is journaled for the trial and returns to the last published value when the step fails or is retried; it survives replacing a component during the run. Writes are allowed only in the methods the run calls, such as `mutate_batch`, during a step, and in a `standalone` block; termination conditions and commit points raise `shared_write_outside_step`. With asynchronous evaluation, the order in which results arrive decides the order in which component writes happen.
 
-Before the run, at a replacement, and for templates, preparation refuses a declared name without a start value (`unknown_shared_value`) and two components of one optimization that write the same name (`shared_value_written_twice`); an unused start value is allowed. `reads_shared` and `writes_shared` must be tuples of non-empty strings or properties, refused at class definition with `unknown_declared_value`, and a subclass value replaces the inherited one. `shared` is reserved like `progress`; controllers cannot access it, and `minimize()` and `maximize()` do not take `shared=`. An optimizer with shared values refuses `to_spec()` and `save_preset()` with a named error until writing them is supported.
+Before the run, at a replacement, and for templates, preparation refuses a declared name without a start value (`unknown_shared_value`) and two components of one optimization that write the same name (`shared_value_written_twice`); an unused start value is allowed. `reads_shared` and `writes_shared` must be tuples of non-empty strings or properties, refused at class definition with `unknown_declared_value`, and a subclass value replaces the inherited one. `shared` is reserved like `progress`; controllers cannot access it, and `minimize()` and `maximize()` do not take `shared=`. An `Islands` root takes no `shared=`: give each island's `Optimizer` its own start values, or declare the name on a component inside an island, and pass `shared=` to `standalone(...)` inside a block. An optimizer with shared values refuses `to_spec()` and `save_preset()` with a named error until writing them is supported.
 
 ```python
 import numpy as np
@@ -121,14 +121,12 @@ class CountingMutation(sl.MutationPolynomial):
         return super().mutate_batch(candidates_batch, mutate_range, rng)
 
 
-class CountReached(sl.TerminationCondition):
+class RecordingCrossover(sl.CrossoverSBX):
     reads_shared = ("count",)
 
-    def __init__(self):
-        pass
-
-    def is_terminated(self, state):
-        return self.shared["count"] >= 3
+    def crossover_batch(self, parents_batch, bounds=None, rng=None):
+        self.last_count = self.shared["count"]
+        return super().crossover_batch(parents_batch, bounds, rng)
 
 
 optimizer = sl.Optimizer(
@@ -142,19 +140,20 @@ optimizer = sl.Optimizer(
     ),
     strategy=sl.DirectStrategy(
         algorithm=sl.GA(
-            sl.CrossoverSBX(prob=0.9, eta=15),
+            RecordingCrossover(prob=0.9, eta=15),
             CountingMutation(eta=20),
             sl.TournamentSelection(2),
             sl.TruncationSelection(),
         )
     ),
     initializer=sl.RandomInitializer(4, 4),
-    termination=CountReached(),
+    termination=sl.max_gen(2),
     shared={"count": 0},
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.run()
-    print(runtime.optimizer.strategy.algorithm.mutation.shared["count"])
+    algorithm = runtime.optimizer.strategy.algorithm
+    print(algorithm.mutation.shared["count"], algorithm.crossover.last_count)
 ```
 
 ## Standalone blocks

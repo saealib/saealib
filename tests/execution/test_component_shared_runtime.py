@@ -10,6 +10,10 @@ from _support.branch_templates import Caller
 from _support.driven_runtimes import ScriptedOptimizer
 from _support.problems import branch_sphere_problem, sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
+from _support.shared_accuracy import (
+    shared_accuracy_problem,
+    shared_accuracy_surrogate,
+)
 from _support.strategy_nodes import RefillingStrategy, ScriptedStrategy
 
 from saealib import (
@@ -37,8 +41,16 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution import ReplaceComponent
-from saealib.execution.driving import StepStatus
+from saealib.execution.driving import Proposal, StepStatus
 from saealib.registry import to_spec
+from saealib.strategies import OptimizationStrategy
+from saealib.surrogate.accuracy import (
+    RMSE,
+    KFoldAccuracyEvaluator,
+    LOOAccuracyEvaluator,
+)
+from saealib.surrogate.manager import GlobalSurrogateManager, LocalSurrogateManager
+from saealib.surrogate.training_set import KNNObjectiveSet
 
 
 def _problem() -> Problem:
@@ -59,6 +71,23 @@ def _ga(mutation: Any = None) -> GA:
         TournamentSelection(2),
         TruncationSelection(),
     )
+
+
+class _FitManagerOnce(OptimizationStrategy):
+    requires_surrogate = False
+
+    def __init__(self, manager: Any) -> None:
+        self.manager = manager
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        del comparator
+        self.manager.fit(archive, progress=progress)
+        return Proposal(candidates=population.empty_like(capacity=0), generations=0)
+
+    def apply_results(
+        self, results, population, archive, *, progress, comparator=None
+    ) -> None:
+        del results, population, archive, progress, comparator
 
 
 def _increment_mutation(seen: list[Any], label: str = "m") -> MutationPolynomial:
@@ -727,6 +756,51 @@ def test_writing_another_components_shared_view_is_refused(
         with pytest.raises(ConfigurationError) as refused:
             runtime.step()
         assert refused.value.code == "shared_write_outside_step"
+
+
+@pytest.mark.parametrize("writes", [False, True], ids=["reader", "writer"])
+@pytest.mark.parametrize("kind", ["kfold", "loo", "local"])
+def test_accuracy_copies_start_from_current_shared_values_in_a_run(
+    checked_runtime: Any, kind: str, writes: bool
+) -> None:
+    events: list[tuple[Any, ...]] = []
+    surrogate = shared_accuracy_surrogate(events, writes=writes)
+    if kind == "kfold":
+        manager = GlobalSurrogateManager(
+            surrogate,
+            accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
+        )
+    elif kind == "loo":
+        manager = GlobalSurrogateManager(
+            surrogate, accuracy_evaluator=LOOAccuracyEvaluator(metrics=[RMSE()])
+        )
+    else:
+        manager = LocalSurrogateManager(
+            surrogate,
+            KNNObjectiveSet(3),
+            accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
+        )
+    optimizer = Optimizer(
+        shared_accuracy_problem(),
+        strategy=_FitManagerOnce(manager),
+        initializer=RandomInitializer(4, 4),
+        termination=max_steps(2),
+        shared={"v": 5},
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimizer.strategy.manager.surrogate.shared["v"] == 5
+
+    fits = [event[1] for event in events if event[0] == "fit"]
+    predicts = [event[1] for event in events if event[0] == "predict"]
+    copies = 3 if kind == "kfold" else 4
+    assert len(fits) == copies + (0 if kind == "local" else 1)
+    assert len(predicts) == copies
+    assert set(fits) == {5}
+    assert set(predicts) == {5}
+    if writes:
+        assert {event[2] for event in events if event[0] == "predict"} == {6}
 
 
 def test_to_spec_and_save_preset_refuse_optimizer_with_shared_values(

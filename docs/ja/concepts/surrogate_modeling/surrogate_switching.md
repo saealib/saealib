@@ -37,6 +37,7 @@ page_type: concept
 | `HeldOutAccuracyEvaluator` | `held_x, held_y, metrics=None` | 既にfit済みのサロゲートを再学習せず、指定したheld-outデータで評価する |
 
 `KFoldAccuracyEvaluator`は、サロゲートの乱数ストリームを進めずに行の順序を決めます。そのため、評価器を加えても実行中のほかの乱数は変わりません。
+foldまたは抜いた行ごとの写しでは`self.rng`、`self.problem`、`self.progress`、`self.shared`が元の部品と同じように読め、共有値は現在の値から始まって書き込みはその写しの中だけに残ります。
 抜いた行のための学習や予測で起きた例外は、そのまま送出されます。
 
 :::{warning}

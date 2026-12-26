@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Iterator
 from typing import Any
 
@@ -29,6 +30,48 @@ def _refuse_declaration(name: str, value: Any) -> ConfigurationError:
     )
 
 
+def _takes_shared(root: Any) -> bool:
+    """Return whether the optimization constructor accepts ``shared=``."""
+    try:
+        parameters = inspect.signature(type(root).__init__).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(
+        parameter.name == "shared" or parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters
+    )
+
+
+def _missing_shared_advice(
+    root: Any, name: str, *, standalone: bool = False
+) -> tuple[str, tuple[str, ...]]:
+    """Return what a user can do about a missing shared start value."""
+    hint = f"shared={{{name!r}: ...}}"
+    if standalone:
+        return (
+            f"pass {hint} to standalone(...)",
+            (f"Pass shared={{{name!r}: value}} to standalone(...).",),
+        )
+    if _takes_shared(root):
+        return (
+            f"add {hint} to its Optimizer",
+            (
+                f"Pass shared={{{name!r}: value}} to the optimization's "
+                "Optimizer(...).",
+                f"Inside a standalone block, pass {hint} to standalone(...).",
+            ),
+        )
+    return (
+        "this optimization takes no shared= (an Islands root takes none): declare "
+        "the name on a component inside an island's Optimizer",
+        (
+            "Declare the name on a component inside an island's Optimizer and "
+            f"pass shared={{{name!r}: value}} to that Optimizer.",
+            f"Inside a standalone block, pass {hint} to standalone(...).",
+        ),
+    )
+
+
 def _shared_value(name: str, value: Any) -> Any:
     """Return ``value`` as it is kept, copying arrays and refusing others."""
     if type(value) is np.ndarray and value.dtype.kind in "biufc":
@@ -48,8 +91,11 @@ def _shared_value(name: str, value: Any) -> Any:
         return converted
     if value is None or type(value) in (bool, int, float, complex, str):
         return value
+    described = type(value).__name__
+    if isinstance(value, (np.ndarray, np.generic)):
+        described += f" with dtype {value.dtype}"
     raise ValidationError(
-        f"shared value {name!r} is a {type(value).__name__}; use a number, a "
+        f"shared value {name!r} is a {described}; use a number, a "
         "string, None, a numeric array, or a tuple of them"
     )
 
@@ -123,9 +169,22 @@ class _SharedView:
                 "undeclared_shared_value",
             )
         if name not in self._values:
+            from saealib.component._bindings import _binding_of
+
+            binding = _binding_of(component)
+            hooks = None if binding is None else binding.hooks
+            standalone = bool(hooks is not None and getattr(hooks, "standalone", False))
+            if standalone:
+                advice = f"pass shared={{{name!r}: ...}} to standalone(...)"
+            else:
+                advice = (
+                    f"pass shared={{{name!r}: ...}} to its Optimizer (an Islands "
+                    "root takes no shared=: declare the name on a component "
+                    "inside an island's Optimizer)"
+                )
             raise self._refuse(
                 f"reads the shared value {name!r}, which the optimization has no "
-                f"value for; add shared={{{name!r}: ...}} to its Optimizer",
+                f"value for; {advice}",
                 "unknown_shared_value",
             )
         return _handed(self._values[name])
@@ -149,8 +208,9 @@ class _SharedView:
         standalone = bool(hooks is not None and getattr(hooks, "standalone", False))
         if journal is None or not (_write_is_internal(component) or standalone):
             raise self._refuse(
-                f"can write the shared value {name!r} only in its own methods "
-                "while a step runs or inside standalone()",
+                f"can write the shared value {name!r} only in the methods the run "
+                "calls, such as mutate_batch, while a step runs or inside "
+                "standalone()",
                 "shared_write_outside_step",
             )
         checked = _shared_value(name, value)

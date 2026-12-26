@@ -16,7 +16,8 @@ name of the construction record described further down.
 ``progress``
     Read-only counters of the optimization the component belongs to: its
     ``step``, ``fe``, ``gen``, and ``decision_count``.  A read builds a fresh
-    value, so ``fe`` includes rows submitted so far and ``gen`` the generations
+    value, so ``fe`` includes rows submitted so far, including rows that arrived
+    earlier in the same step when the run refills, and ``gen`` the generations
     finished so far.  Reading it on a component no run or standalone call has
     bound, or while the component declares its columns, raises
     :class:`~saealib.exceptions.ConfigurationError`.  Assigning, deleting, or

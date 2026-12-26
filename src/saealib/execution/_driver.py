@@ -2746,15 +2746,8 @@ class _Optimization:
         published = self.published
         trial = _Trial(
             step=step,
-            progress=Progress(
-                step=step,
-                fe=self.tables.ledger.attempt_charged(self.problem),
-                decision_count=self.decision_count,
-                gen=self.gen,
-                _max_fe=_known_max_fe(
-                    getattr(self.root, "termination", None), self.problem
-                ),
-            ),
+            start_gen=self.gen,
+            start_fe=self.tables.ledger.attempt_charged(self.problem),
             limit=limit,
             memory=memory,
             population=_copy_collection(published.population),
@@ -2959,8 +2952,8 @@ class _Optimization:
         decision_gen = 0
         decision_fe = 0
         if trial.step >= 1:
-            decision_gen = trial.progress.gen + int(proposal.generations)
-            decision_fe = trial.progress.fe
+            decision_gen = trial.start_gen + int(proposal.generations)
+            decision_fe = trial.start_fe
         entry = _Plan(
             key=key,
             step=trial.step,
@@ -4994,7 +4987,8 @@ class _Trial:
     """The working state of one trial."""
 
     step: int
-    progress: Progress
+    start_gen: int
+    start_fe: int
     limit: Any
     memory: _StepMemory
     population: Population

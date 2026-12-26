@@ -55,7 +55,7 @@ from saealib.surrogate.accuracy import (
     _pooled_accuracy,
     _readable_values,
 )
-from saealib.surrogate.base import ComparisonSurrogate, Surrogate
+from saealib.surrogate.base import ComparisonSurrogate, PostFitSurrogate, Surrogate
 from saealib.surrogate.prediction import (
     _CONSTRAINT_TARGET,
     _OBJECTIVE_TARGET,
@@ -136,10 +136,14 @@ _MANAGER_OWNER = "a driven surrogate manager"
 
 def _has_post_fit(surrogate: Surrogate) -> bool:
     """Return whether ``surrogate`` overrides or carries a post-fit hook."""
-    return (
-        "post_fit" in vars(surrogate)
-        or type(surrogate).post_fit is not Surrogate.post_fit
-    )
+    if "post_fit" in vars(surrogate):
+        return True
+    method = type(surrogate).post_fit
+    if method is Surrogate.post_fit:
+        return False
+    if method is PostFitSurrogate.post_fit and isinstance(surrogate, PostFitSurrogate):
+        return _has_post_fit(surrogate.inner)
+    return True
 
 
 def _call_post_fit(

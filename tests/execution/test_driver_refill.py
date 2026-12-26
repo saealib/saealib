@@ -514,7 +514,7 @@ def test_a_refill_limit_is_decided_after_queued_rows_are_submitted() -> None:
         runtime.close()
 
 
-def test_a_proposal_reports_the_rows_charged_at_its_trial_begin() -> None:
+def test_a_proposal_on_a_fresh_step_reports_the_rows_charged_before_it() -> None:
     node = RefillingStrategy(n=1)
     runtime = polling_runtime(node, PollEvaluator(delay=1), max_pending=2)
     try:

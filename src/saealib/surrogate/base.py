@@ -235,7 +235,7 @@ class PostFitSurrogate(Surrogate):
         self,
         train_x: np.ndarray,
         train_y: np.ndarray,
-        ctx: Any = None,
+        ctx: Progress | None = None,
     ) -> None:
         """Delegate to the wrapped surrogate's post-fit hook."""
         self.inner.post_fit(train_x, train_y, ctx)

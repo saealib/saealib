@@ -166,7 +166,8 @@ class Progress:
         Step number; step 0 runs the optimizer's ``initialize``.
     fe : int
         Rows charged for submitted evaluations, including rows still in flight
-        with asynchronous evaluation.
+        with asynchronous evaluation and rows that arrived earlier in the same
+        step when the run refills.
     decision_count : int
         Evaluated plans the run published.
     gen : int

@@ -21,6 +21,7 @@ from saealib.registry import (
     _numpy_array_is_plain,
     _numpy_array_values,
     _numpy_scalar_value,
+    _shared_mapping_spec,
     _strip_params,
     _to_spec_with_unknown,
     build,
@@ -33,6 +34,12 @@ _PRESET_TOP_LEVEL_KEYS = (
     "comparator",
     "repair",
     "violation_aggregator",
+    "shared",
+)
+_PASSTHROUGH_TOP_LEVEL_KEYS = tuple(
+    key
+    for key in _PRESET_TOP_LEVEL_KEYS
+    if key not in ("strategy", "initializer", "termination")
 )
 _FLAT_CHILD_KEYS = (
     "algorithm",
@@ -46,9 +53,7 @@ _FLAT_PRESET_KEYS = frozenset(
         "schema_version",
         "strategy",
         "termination",
-        "comparator",
-        "repair",
-        "violation_aggregator",
+        *_PASSTHROUGH_TOP_LEVEL_KEYS,
         *_FLAT_CHILD_KEYS,
     }
 )
@@ -290,6 +295,8 @@ def _optimizer_params(
     pending = dict(pending_raw) if isinstance(pending_raw, Mapping) else {}
     params: dict[str, Any] = {}
     for name in _PRESET_TOP_LEVEL_KEYS:
+        if name == "shared":
+            continue
         if name == "strategy":
             strategy = getattr(opt, "strategy", None)
             strategy_position = position.child_attribute(name)
@@ -352,6 +359,11 @@ def _optimizer_params(
         )
         stripped = () if name == "comparator" else _STRIPPED_PARAMS
         params[name] = _strip_params(spec, *stripped)
+    shared_values = getattr(opt, "_shared_values", None)
+    if isinstance(shared_values, Mapping) and shared_values:
+        params["shared"] = _shared_mapping_spec(
+            shared_values, f"{str(position) or 'value'}['shared']"
+        )
     return params
 
 
@@ -362,9 +374,9 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     ----------
     opt : Optimizer
         Optimizer whose configured ``strategy``, ``initializer``,
-        ``termination``, ``comparator``, ``repair``, and
-        ``violation_aggregator`` are written.  Omitted or filled components are
-        not written.
+        ``termination``, ``comparator``, ``repair``, ``violation_aggregator``,
+        and ``shared`` start values are written.  Omitted or filled components
+        are not written.
     path : str or Path
         Destination file path.  The ``.yaml`` extension is added if absent.
 
@@ -376,7 +388,10 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     Notes
     -----
     Values that cannot be represented as constructors are written as
-    ``{"unknown": "TypeName"}`` with a warning naming their position.
+    ``{"unknown": "TypeName"}`` with a warning naming their position.  Shared
+    start values, never running values, are written for an optimiser; arrays of
+    ``longdouble`` or ``clongdouble`` dtype raise ``ConfigurationError`` with code
+    ``shared_values_not_serializable`` before the file is written.
     """
     preset: dict[str, Any] = {}
     policy = _PresetWritePolicy()
@@ -563,7 +578,7 @@ def _nested_from_flat_keys(
         )
     if strategy is not None:
         merged["strategy"] = strategy
-    for key in ("comparator", "repair", "violation_aggregator"):
+    for key in _PASSTHROUGH_TOP_LEVEL_KEYS:
         if key in flat and flat[key] is not None:
             merged[key] = flat[key]
     return merged

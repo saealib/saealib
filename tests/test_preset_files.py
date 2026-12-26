@@ -10,6 +10,8 @@ from typing import Any
 import numpy as np
 import pytest
 import yaml
+from _support.branch_templates import Caller
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     GA,
@@ -25,6 +27,7 @@ from saealib import (
     MutationUniform,
     PreSelectionStrategy,
     Problem,
+    RandomInitializer,
     RBFSurrogate,
     SequentialSelection,
     SingleObjectiveComparator,
@@ -33,6 +36,8 @@ from saealib import (
     ViolationAggregator,
     load_preset,
     max_fe,
+    maximize,
+    minimize,
     save_preset,
 )
 from saealib.acquisition import MeanPrediction, NoveltyAcquisition
@@ -41,7 +46,7 @@ from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.crossover import CrossoverCategorical, CrossoverIntegerSBX
 from saealib.exceptions import ValidationError
 from saealib.execution import driving
-from saealib.registry import register, to_spec
+from saealib.registry import build, register, to_spec
 from saealib.strategies import OptimizationStrategy
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.termination import max_gen
@@ -58,6 +63,28 @@ def _problem() -> Problem:
     )
 
 
+def _assert_same_shared_value(actual, expected) -> None:
+    assert type(actual) is type(expected)
+    if type(expected) is np.ndarray:
+        assert actual.dtype == expected.dtype
+        assert actual.shape == expected.shape
+        assert np.array_equal(actual, expected, equal_nan=True)
+    elif type(expected) is tuple:
+        assert len(actual) == len(expected)
+        for left, right in zip(actual, expected, strict=True):
+            _assert_same_shared_value(left, right)
+    elif type(expected) is float and expected != expected:
+        assert actual != actual
+    else:
+        assert actual == expected
+
+
+def _assert_same_shared_values(actual, expected) -> None:
+    assert set(actual) == set(expected)
+    for name in expected:
+        _assert_same_shared_value(actual[name], expected[name])
+
+
 def _ga() -> GA:
     return GA(
         CrossoverBLXAlpha(prob=0.7, alpha=0.4),
@@ -65,6 +92,86 @@ def _ga() -> GA:
         SequentialSelection(),
         TruncationSelection(),
     )
+
+
+@register("PresetSharedCountingStrategy")
+class _SharedCountingStrategy(ScriptedStrategy):
+    reads_shared = ("v",)
+    writes_shared = ("v",)
+
+    def __init__(self, n: int = 1) -> None:
+        super().__init__(n=n)
+
+    def _propose(self, population, progress, limit):
+        self.shared["v"] = self.shared["v"] + 1
+        return super()._propose(population, progress, limit)
+
+
+@register("PresetSharedSubclassOptimizer")
+class _SharedSubclassOptimizer(driving.Optimizer):
+    def __init__(self, label: str = "x", *, shared=None) -> None:
+        super().__init__(
+            strategy=DirectStrategy(algorithm=_ga()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+            shared=shared,
+        )
+        self.label = label
+
+
+@register("PresetTwiceSharedOptimizer")
+class _TwiceSharedOptimizer(driving.Optimizer):
+    def __init__(self, shared=None) -> None:
+        super().__init__(shared={k: v * 2 for k, v in (shared or {}).items()})
+
+
+@register("PresetDefaultSharedOptimizer")
+class _DefaultSharedOptimizer(driving.Optimizer):
+    def __init__(self, shared=None) -> None:
+        super().__init__(shared=shared or {"v": 1})
+
+
+@register("PresetMergeSharedOptimizer")
+class _MergeSharedOptimizer(driving.Optimizer):
+    def __init__(self, shared=None) -> None:
+        super().__init__(shared={"n": 0, **(shared or {})})
+
+
+@register("PresetFixedSharedOptimizer")
+class _FixedSharedOptimizer(driving.Optimizer):
+    def __init__(self, shared=None) -> None:
+        super().__init__(shared={"k": 1})
+
+
+@register("PresetNoArgSharedOptimizer")
+class _NoArgSharedOptimizer(driving.Optimizer):
+    def __init__(self, start=3) -> None:
+        super().__init__(shared={"v": start})
+
+
+@register("PresetOtherSharedOptimizer")
+class _OtherSharedOptimizer(driving.Optimizer):
+    def __init__(self, shared=True) -> None:
+        super().__init__()
+
+
+@register("PresetScalarSharedOptimizer")
+class _ScalarSharedOptimizer(driving.Optimizer):
+    def __init__(self, shared=2) -> None:
+        super().__init__(shared={"v": shared})
+
+
+@register("PresetKwargsSharedOptimizer")
+class _KwargsSharedOptimizer(driving.Optimizer):
+    def __init__(self, **opts) -> None:
+        super().__init__()
+
+
+@register("PresetOtherDictSharedOptimizer")
+class _OtherDictSharedOptimizer(driving.Optimizer):
+    def __init__(self, shared=None) -> None:
+        super().__init__()
+        self.value = shared
 
 
 @pytest.mark.parametrize(
@@ -1337,3 +1444,324 @@ def test_a_preset_with_a_component_direction_explains_what_to_do(
         ValidationError, match=f"{component} does not take a direction.*Problem"
     ):
         driving.Optimizer(problem, **load_preset(path)).create_runtime(seed=0)
+
+
+def test_saved_start_values_exclude_running_shared_values(
+    checked_runtime, tmp_path
+) -> None:
+    optimizer = driving.Optimizer(
+        _problem(),
+        strategy=_SharedCountingStrategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+        shared={"v": 5},
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        assert runtime.optimizer.strategy.shared["v"] > 5
+        assert runtime.optimizer._shared_values == {"v": 5}
+    assert optimizer._shared_values == {"v": 5}
+    spec = to_spec(optimizer)
+    assert spec["params"]["shared"] == {"v": 5}
+    path = save_preset(optimizer, tmp_path / "running.yaml")
+    loaded = driving.Optimizer(**load_preset(path))
+    assert loaded._shared_values == {"v": 5}
+
+
+def test_saved_preset_round_trips_optimizer_subclass_with_shared_values(
+    tmp_path: Path,
+) -> None:
+    optimizer = _SharedSubclassOptimizer(
+        "saved",
+        shared={
+            "v": (1, np.array([2, 3], dtype=np.int16)),
+            "z": 1 + 2j,
+        },
+    )
+    rebuilt = build(to_spec(optimizer))
+    assert isinstance(rebuilt, _SharedSubclassOptimizer)
+    assert rebuilt.label == "saved"
+    assert rebuilt._shared_values["v"][1].dtype == np.int16
+    assert rebuilt._shared_values["v"][1].tolist() == [2, 3]
+    assert rebuilt._shared_values["z"] == 1 + 2j
+
+    path = save_preset(optimizer, tmp_path / "subclass.yaml")
+    loaded = load_preset(path)["optimizer"]
+    assert isinstance(loaded, _SharedSubclassOptimizer)
+    assert loaded.label == "saved"
+    assert loaded._shared_values["v"][1].dtype == np.int16
+    assert loaded._shared_values["v"][1].tolist() == [2, 3]
+    assert loaded._shared_values["z"] == 1 + 2j
+
+
+def test_saved_preset_round_trips_islands_with_shared_island_values(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    island = driving.Optimizer(
+        strategy=DirectStrategy(algorithm=_ga()),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+        shared={
+            "v": np.array([1, 2], dtype=np.int32),
+            "pair": (1, (2.5, 3 + 4j)),
+        },
+    )
+    root = Islands([island], problem=problem, migration_interval=0)
+    path = save_preset(root, tmp_path / "islands_shared.yaml")
+    loaded = load_preset(path)["optimizer"]
+    values = loaded.islands[0]._shared_values
+    assert values["v"].dtype == np.int32
+    assert values["v"].shape == (2,)
+    assert values["v"].tolist() == [1, 2]
+    assert type(values["pair"]) is tuple
+    assert type(values["pair"][1]) is tuple
+    assert values["pair"] == (1, (2.5, 3 + 4j))
+
+
+@pytest.mark.parametrize(
+    "runner",
+    [pytest.param(minimize, id="minimize"), pytest.param(maximize, id="maximize")],
+)
+def test_high_level_runner_passes_saved_shared_values_to_optimizer(
+    runner, tmp_path: Path
+) -> None:
+    optimizer = driving.Optimizer(
+        _problem(),
+        strategy=_SharedCountingStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 3},
+    )
+    path = save_preset(optimizer, tmp_path / "shared.yaml")
+
+    result = runner(_problem(), preset=path, seed=0, verbose=False)
+
+    assert result.fe > 0
+
+
+def test_shared_preset_reaches_problem_file_experiment_and_optimizer_form(
+    tmp_path: Path,
+) -> None:
+    from saealib.experiment import AlgorithmEntry, ExperimentConfig, TrialSpec
+
+    problem_source = textwrap.dedent(
+        """
+        import numpy as np
+        from saealib import Problem
+
+        problem = Problem(
+            func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-1.0, -1.0],
+            ub=[1.0, 1.0],
+        )
+        """
+    )
+    problem_file = tmp_path / "problem.py"
+    problem_file.write_text(problem_source, encoding="utf-8")
+    optimizer = driving.Optimizer(
+        strategy=_SharedCountingStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 3},
+    )
+    preset = save_preset(optimizer, tmp_path / "shared.yaml")
+
+    from_file = driving.Optimizer.from_problem_file(problem_file, preset=preset)
+    assert from_file._shared_values == {"v": 3}
+
+    config = ExperimentConfig(
+        problems=(problem_file,),
+        algorithms=(AlgorithmEntry(name="shared", preset=preset),),
+        seeds=(1,),
+        output_dir=tmp_path / "out",
+    )
+    trial = TrialSpec(problem_file, config.algorithms[0], 1)
+    assert config.build_optimizer(trial)._shared_values == {"v": 3}
+
+    island = driving.Optimizer(
+        strategy=_SharedCountingStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 4},
+    )
+    root = Islands([island], problem=_problem())
+    optimizer_form = save_preset(root, tmp_path / "islands_shared.yaml")
+    result = minimize(_problem(), preset=optimizer_form, seed=0, verbose=False)
+    assert result.fe > 0
+
+
+def test_exact_optimizer_and_forwarding_subclass_write_their_held_shared_values(
+    tmp_path: Path,
+) -> None:
+    array = np.array([1, 2], dtype=np.int32)
+    optimizer = driving.Optimizer(shared={"v": array})
+    array[0] = 9
+    rebuilt = build(to_spec(optimizer))
+    assert rebuilt._shared_values["v"].tolist() == [1, 2]
+    path = save_preset(optimizer, tmp_path / "exact.yaml")
+    loaded = driving.Optimizer(**load_preset(path))
+    assert loaded._shared_values["v"].tolist() == [1, 2]
+
+    forwarding_array = np.array([3, 4], dtype=np.int32)
+    forwarding = _SharedSubclassOptimizer("forwarding", shared={"v": forwarding_array})
+    forwarding_array[0] = 9
+    rebuilt = build(to_spec(forwarding))
+    assert rebuilt.label == "forwarding"
+    assert rebuilt._shared_values["v"].tolist() == [3, 4]
+
+
+def test_unchanged_shared_subclass_writes_construction_values_after_caller_changes(
+    tmp_path: Path,
+) -> None:
+    array = np.array([1, 2], dtype=np.int32)
+    pair_array = np.array([4.0], dtype=np.float64)
+    shared = {"v": array, "pair": (3, pair_array)}
+    optimizer = _SharedSubclassOptimizer("unchanged", shared=shared)
+    array[0] = 99
+    pair_array[0] = 88.0
+    shared["v"] = np.array([7, 8], dtype=np.int32)
+    shared["pair"] = (9, np.array([10.0], dtype=np.float64))
+    shared["extra"] = "changed"
+
+    rebuilt = build(to_spec(optimizer))
+    assert rebuilt._shared_values["v"].tolist() == [1, 2]
+    assert rebuilt._shared_values["pair"][1].tolist() == [4.0]
+    assert set(rebuilt._shared_values) == {"v", "pair"}
+
+    path = save_preset(optimizer, tmp_path / "unchanged.yaml")
+    loaded = load_preset(path)["optimizer"]
+    assert loaded._shared_values["v"].tolist() == [1, 2]
+    assert loaded._shared_values["pair"][1].tolist() == [4.0]
+    assert set(loaded._shared_values) == {"v", "pair"}
+
+
+@pytest.mark.parametrize(
+    "optimizer_factory",
+    [
+        pytest.param(lambda: driving.Optimizer(), id="optimizer"),
+        pytest.param(lambda: driving.Optimizer(shared={"v": 5}), id="optimizer-shared"),
+        pytest.param(lambda: _TwiceSharedOptimizer({"v": 2}), id="double"),
+        pytest.param(lambda: _DefaultSharedOptimizer(), id="default"),
+        pytest.param(lambda: _MergeSharedOptimizer({"v": 2}), id="merge"),
+        pytest.param(lambda: _FixedSharedOptimizer({"v": 2}), id="fixed"),
+        pytest.param(lambda: _NoArgSharedOptimizer(5), id="no-arg"),
+        pytest.param(lambda: _OtherSharedOptimizer(False), id="other"),
+        pytest.param(lambda: _ScalarSharedOptimizer(7), id="scalar"),
+        pytest.param(lambda: _KwargsSharedOptimizer(shared=5), id="kwargs-shared"),
+        pytest.param(
+            lambda: _OtherDictSharedOptimizer({"bad": [1, 2]}),
+            id="other-dict",
+        ),
+    ],
+)
+def test_serialized_optimizer_uses_recorded_shared_argument(
+    optimizer_factory, tmp_path: Path
+) -> None:
+    optimizer = optimizer_factory()
+
+    rebuilt = build(to_spec(optimizer))
+    _assert_same_shared_values(rebuilt._shared_values, optimizer._shared_values)
+
+    path = save_preset(optimizer, tmp_path / "recorded.yaml")
+    loaded = load_preset(path)
+    if "optimizer" in loaded:
+        loaded_optimizer = loaded["optimizer"]
+    else:
+        loaded_optimizer = driving.Optimizer(**loaded)
+    _assert_same_shared_values(
+        loaded_optimizer._shared_values, optimizer._shared_values
+    )
+
+
+def test_shared_argument_for_other_purposes_is_written_as_another_argument() -> None:
+    assert to_spec(_OtherSharedOptimizer(False))["params"]["shared"] is False
+    assert to_spec(_KwargsSharedOptimizer(shared=5))["params"]["shared"] == 5
+    assert to_spec(_OtherDictSharedOptimizer({"bad": [1, 2]}))["params"]["shared"] == {
+        "bad": [1, 2]
+    }
+
+
+def test_branch_copy_writes_the_shared_values_it_started_from(
+    checked_runtime, tmp_path: Path
+) -> None:
+    template = driving.Optimizer(
+        strategy=DirectStrategy(algorithm=_ga()),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        algorithm=None,
+        surrogate=None,
+        acquisition=None,
+        shared={"v": 5},
+    )
+    copies: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            copies.append(
+                strategy.branch(strategy.template, key="copy", shared={"v": 7})
+            )
+
+    caller = Caller(action)
+    caller.template = template
+    outer = driving.Optimizer(
+        _problem(),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
+    with checked_runtime(outer, seed=0) as runtime:
+        for _ in range(5):
+            runtime.step()
+            if copies:
+                break
+    assert copies
+    copy = copies[0]
+    spec = to_spec(copy)
+    assert spec["params"]["shared"] == {"v": 7}
+    assert build(spec)._shared_values == {"v": 7}
+
+    path = save_preset(copy, tmp_path / "copy.yaml")
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert saved["shared"] == {"v": 7}
+    loaded = driving.Optimizer(**load_preset(path))
+    assert loaded._shared_values == {"v": 7}
+
+
+def test_branch_copy_of_subclass_writes_started_shared_values(
+    checked_runtime, tmp_path: Path
+) -> None:
+    template = _SharedSubclassOptimizer("copy", shared={"v": 5})
+    copies: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            copies.append(
+                strategy.branch(strategy.template, key="copy", shared={"v": 7})
+            )
+
+    caller = Caller(action)
+    caller.template = template
+    outer = driving.Optimizer(
+        _problem(),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
+    with checked_runtime(outer, seed=0) as runtime:
+        for _ in range(5):
+            runtime.step()
+            if copies:
+                break
+    assert copies
+    copy = copies[0]
+    spec = to_spec(copy)
+    assert spec["params"]["shared"] == {"v": 7}
+    assert build(spec)._shared_values == {"v": 7}
+
+    path = save_preset(copy, tmp_path / "subclass_copy.yaml")
+    loaded = load_preset(path)["optimizer"]
+    assert loaded._shared_values == {"v": 7}

@@ -238,6 +238,7 @@ def _run(
 
     from saealib._defaults.builtin import _default_composition
     from saealib._defaults.presets import (
+        _PRESET_TOP_LEVEL_KEYS,
         _bind_preset_optimizer,
         _load_preset_kwargs,
         _read_nested,
@@ -344,14 +345,7 @@ def _run(
                 placement["acquisition"] = acquisition
 
         optimizer_kwargs: dict[str, Any] = {}
-        for key in (
-            "strategy",
-            "initializer",
-            "termination",
-            "comparator",
-            "repair",
-            "violation_aggregator",
-        ):
+        for key in _PRESET_TOP_LEVEL_KEYS:
             if key in loaded:
                 optimizer_kwargs[key] = loaded[key]
         if comparator is not None:

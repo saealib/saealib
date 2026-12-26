@@ -26,7 +26,7 @@ def assert_same_arguments(left: Any, right: Any, skip: tuple[str, ...] = ()) -> 
     """
     assert type(left) is type(right)
     for name in inspect.signature(type(left)).parameters:
-        if name in skip or name == "problem" or not hasattr(left, name):
+        if name in skip or name in ("problem", "shared") or not hasattr(left, name):
             continue
         _assert_same(getattr(left, name), getattr(right, name), skip, name)
 

@@ -637,8 +637,9 @@ for _name, _severity, _description, _resolution in (
         Severity.ERROR,
         "A reserved attribute was read on a component that no run has bound, or "
         "the optimization of the component has not started.",
-        "Read rng, problem, and progress only while a run drives the component, "
-        "or through a standalone call that binds the component for the block.",
+        "Read rng, problem, progress, and shared only while a run drives the "
+        "component, or through a standalone call that binds the component for "
+        "the block.",
     ),
     (
         "component_already_bound",
@@ -656,9 +657,10 @@ for _name, _severity, _description, _resolution in (
         "reserved_attribute",
         Severity.ERROR,
         "A component assigns or overrides a name the runtime reserves (rng, "
-        "problem, pending, progress), or declares it as a runtime parameter.",
-        "Treat rng, problem, pending, and progress as reserved names, and pass "
-        "constructor settings such as seed through __init__.",
+        "problem, pending, progress, shared), or declares it as a runtime "
+        "parameter.",
+        "Treat rng, problem, pending, progress, and shared as reserved names, "
+        "and pass constructor settings such as seed through __init__.",
     ),
     (
         "configuration_not_captured",
@@ -952,3 +954,48 @@ DIAGNOSTIC_CODES.register(
         ),
     ),
 )
+
+
+for _shared_name, _shared_description, _shared_resolution in (
+    (
+        "unknown_shared_value",
+        "A component declares a shared value the optimization has no start "
+        "value for, or reads a name the optimization does not hold.",
+        "Pass shared={'name': value} to its Optimizer or standalone(...); an "
+        "Islands root takes no shared=, so declare the name on a component "
+        "inside an island.",
+    ),
+    (
+        "shared_value_written_twice",
+        "Two components of one optimization declare that they write the same "
+        "shared value.",
+        "Let only one component write each shared value and have the others read it.",
+    ),
+    (
+        "undeclared_shared_value",
+        "A component reads or writes a shared value it does not declare.",
+        "Add the name to reads_shared or writes_shared on the component class.",
+    ),
+    (
+        "shared_write_outside_step",
+        "A shared value is written outside the methods the run calls during a "
+        "step or a standalone block.",
+        "Write self.shared only in the methods the run calls, such as "
+        "mutate_batch, during a step or a standalone block.",
+    ),
+    (
+        "shared_values_not_serializable",
+        "A shared start value cannot be written to a spec or preset, such as a "
+        "wide floating-point array.",
+        "Convert the array with astype(...) to a supported dtype.",
+    ),
+):
+    DIAGNOSTIC_CODES.register(
+        _shared_name,
+        DiagnosticCodeDescriptor(
+            name=_shared_name,
+            description=_shared_description,
+            severity=Severity.ERROR,
+            resolution=_shared_resolution,
+        ),
+    )

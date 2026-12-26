@@ -777,6 +777,7 @@ class _OptimizationTables:
         self.hooks: Any = hooks
         if hooks is not None:
             hooks.progress_at = self._progress_at
+            hooks.shared_at = self._shared_at
             hooks.finished_inner_generations_at = self._finished_inner_generations_at
         self.streams: Any = streams
         self.ledger: Any = ledger
@@ -859,6 +860,16 @@ class _OptimizationTables:
     def _progress_at(self, position: Position) -> Any:
         """Return the counters of the optimization that owns ``position``."""
         return self._started_optimization(position)._progress()
+
+    def _shared_at(self, position: Position, component: Any) -> Any:
+        """Return the shared values of the optimization that owns ``position``."""
+        from saealib.component._shared import _SharedView
+
+        return _SharedView(
+            self._started_optimization(position)._shared,
+            component,
+            lambda: self.hooks.journal,
+        )
 
     def _finished_inner_generations_at(self, position: Position, count: int) -> None:
         """Record finished inner generations while a trial is open."""
@@ -2137,6 +2148,9 @@ class _Optimization:
         root_part = _optimization_parts(self.tables.tree)[position]
         attributes, declared, _first = _columns(problem, root_part)
         self._declared_names: dict[Position, frozenset[str]] = declared
+        from saealib.component._shared import _shared_values
+
+        self._shared = _shared_values(getattr(root, "_shared_values", None))
         population, archive, pareto_archive = _empty_collections(
             problem, attributes, self.tables.stream(position), self._run._run_token
         )

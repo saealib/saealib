@@ -21,6 +21,13 @@ name of the construction record described further down.
     bound, or while the component declares its columns, raises
     :class:`~saealib.exceptions.ConfigurationError`.  Assigning, deleting, or
     declaring ``progress`` is rejected like the other reserved names.
+``shared``
+    The shared values of the optimization the component belongs to.  A
+    component reads and writes only the names it declares in ``reads_shared``
+    and ``writes_shared``; arrays are handed out read-only.  Writes are kept
+    for the trial and restored when it fails, and they are refused outside the
+    component's own methods or outside a step.  Assigning, deleting, or
+    declaring ``shared`` is rejected like the other reserved names.
 ``pending``
     The view that holds a change for the run's next commit point.  On a
     component a running tree binds, ``component.pending.name = value`` and
@@ -87,6 +94,7 @@ from saealib.component._bindings import (
 from saealib.component._declared import _check_class_declarations
 from saealib.component._direction import _drop_unset_direction
 from saealib.component._pending import _PendingView
+from saealib.component._shared import _is_shared_names
 from saealib.component._transforms import _UNSET, _check_default, _set_transform
 from saealib.component.config import (
     _CONSTRUCTION_KEY,
@@ -152,6 +160,30 @@ def _check_reads_max_fe(cls: type, value: Any = _MISSING) -> None:
         f"not {value!r}",
         code="unknown_declared_value",
     )
+
+
+def _check_shared_declaration(cls: type, name: str, value: Any = _MISSING) -> None:
+    """Refuse a shared-value declaration that is not a tuple of names."""
+    if value is _MISSING:
+        for base in cls.__mro__:
+            if name in vars(base):
+                value = vars(base)[name]
+                break
+        else:
+            return
+    if isinstance(value, property) or _is_shared_names(value):
+        return
+    raise ConfigurationError(
+        f"{cls.__name__}.{name} must be a tuple of non-empty strings, or a "
+        f"property, not {value!r}",
+        code="unknown_declared_value",
+    )
+
+
+def _check_shared_declarations(cls: type) -> None:
+    """Check both shared-value declarations of a completed class."""
+    _check_shared_declaration(cls, "reads_shared")
+    _check_shared_declaration(cls, "writes_shared")
 
 
 _DECLARING: Final[contextvars.ContextVar[Any]] = contextvars.ContextVar(
@@ -246,6 +278,32 @@ def _progress_property() -> property:
     return property(get, set_, delete, doc="Counters of the optimization.")
 
 
+def _shared_property() -> property:
+    """Build the read-only property of the optimization's shared values."""
+
+    def get(component: Component) -> Any:
+        _declared_read(component, "shared")
+        binding = _bound_component(component, "shared")
+        read = None if binding.hooks is None else binding.hooks.shared_at
+        if read is None:
+            raise ConfigurationError(
+                f"{type(component).__name__} is bound without shared values; use "
+                "standalone(component, ...)",
+                code="component_unbound",
+            )
+        return read(binding.position, component)
+
+    def set_(component: Component, value: Any) -> NoReturn:
+        _refuse_reserved("assign", component, "shared")
+
+    def delete(component: Component) -> NoReturn:
+        _refuse_reserved("delete", component, "shared")
+
+    return property(
+        get, set_, delete, doc="Values the optimization shares among its components."
+    )
+
+
 def _pending_property() -> property:
     """Build the read-only property of the pending view."""
 
@@ -270,6 +328,7 @@ _RESERVED_DESCRIPTORS: Final = {
     "rng": _reserved_property("rng", "Random stream the run bound to this component."),
     "pending": _pending_property(),
     "progress": _progress_property(),
+    "shared": _shared_property(),
 }
 _RESERVED_NAMES: Final = frozenset(_RESERVED_DESCRIPTORS)
 
@@ -465,6 +524,7 @@ class ComponentMeta(ABCMeta):
         cls = super().__new__(mcls, name, bases, namespace, **kwargs)
         _refuse_reserved_in_mro(cls, base=base)
         _check_reads_max_fe(cls)
+        _check_shared_declarations(cls)
         _check_class_roles(cls)
         _check_class_declarations(cls)
         _check_default(cls)
@@ -488,6 +548,8 @@ class ComponentMeta(ABCMeta):
             )
         if name == "reads_max_fe":
             _check_reads_max_fe(cls, value)
+        if name in ("reads_shared", "writes_shared"):
+            _check_shared_declaration(cls, name, value)
         if name == _CONSTRUCTION_KEY:
             _refuse_construction_declaration(
                 f"{cls.__name__} cannot assign the reserved name {name!r}"
@@ -512,9 +574,9 @@ class Component(metaclass=ComponentMeta):
     """Base class of a component.
 
     A subclass holds its children in plain attributes and may define any
-    attribute except ``rng``, ``problem``, ``pending``, and ``progress``, which
-    a run binds, and ``__saealib_construction__``, which holds the record of its
-    construction.
+    attribute except ``rng``, ``problem``, ``pending``, ``progress``, and
+    ``shared``, which a run binds, and ``__saealib_construction__``, which holds
+    the record of its construction.
 
     Attributes
     ----------
@@ -524,6 +586,13 @@ class Component(metaclass=ComponentMeta):
         Whether the component reads ``self.progress.max_fe`` or ``ratio``;
         ``False`` by default.  A property may compute it, and it is checked
         before the run.
+    reads_shared : tuple of str
+        Shared value names the component reads; empty by default.  A property
+        may compute it, and it is checked before the run.
+    writes_shared : tuple of str
+        Shared value names the component writes, which also lets it read them;
+        empty by default.  A property may compute it, and it is checked before
+        the run.
     default_transform : dict
         What :meth:`with_transform` is taken to say when neither the component nor
         anything above it says something, such as ``{"f": StandardScaling()}``.
@@ -535,7 +604,10 @@ class Component(metaclass=ComponentMeta):
     seed: Any = None
     pending: Any = _RESERVED_DESCRIPTORS["pending"]
     progress: Any = _RESERVED_DESCRIPTORS["progress"]
+    shared: Any = _RESERVED_DESCRIPTORS["shared"]
     reads_max_fe: bool | property = False
+    reads_shared: tuple[str, ...] | property = ()
+    writes_shared: tuple[str, ...] | property = ()
 
     default_transform: ClassVar[Mapping[str, Any]] = {}
 
@@ -585,6 +657,7 @@ class Component(metaclass=ComponentMeta):
         evaluator: Any = None,
         common: Any = None,
         population: Any = None,
+        shared: Any = None,
     ) -> Any:
         """Return a copy of an inner optimization to advance in this step.
 
@@ -646,6 +719,18 @@ class Component(metaclass=ComponentMeta):
             value is refused: hand rows that are to be evaluated to
             ``receive()`` too.  A
             template that keeps its population elsewhere is refused.
+        shared : dict or None, optional
+            Start values of the copy, replacing the template's start value for
+            each name given.  A name not given keeps the template's start
+            value, and a name the template has no start value for is refused
+            with ``unknown_shared_value``.  The values follow the rules of
+            ``Optimizer(shared=)``: checked, arrays copied and read-only.  The
+            calling optimization's shared values are not inherited, and the
+            template's own start values never change, also when the call
+            fails.  A key repeated in a later step makes a new copy from the
+            template; every argument comes from that call, including
+            ``shared``, and running values of an earlier copy are not carried
+            over.
 
         Returns
         -------
@@ -662,6 +747,7 @@ class Component(metaclass=ComponentMeta):
             evaluator,
             common,
             population=population,
+            shared=shared,
         )
 
     def solve(
@@ -673,6 +759,7 @@ class Component(metaclass=ComponentMeta):
         evaluator: Any = None,
         common: Any = None,
         population: Any = None,
+        shared: Any = None,
     ) -> Any:
         """Run a copy of an inner optimization to its end.
 
@@ -694,6 +781,8 @@ class Component(metaclass=ComponentMeta):
             Value that makes copies draw the same random numbers.
         population : Population or None, optional
             Starting rows of the copy; see :meth:`branch`.
+        shared : dict or None, optional
+            Start values of the copy; see :meth:`branch`.
 
         Returns
         -------
@@ -718,6 +807,7 @@ class Component(metaclass=ComponentMeta):
             common,
             solve=True,
             population=population,
+            shared=shared,
         )
 
     def with_transform(self, *, x: Any = _UNSET, f: Any = _UNSET) -> Self:

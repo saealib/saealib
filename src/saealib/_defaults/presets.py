@@ -390,8 +390,7 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     Values that cannot be represented as constructors are written as
     ``{"unknown": "TypeName"}`` with a warning naming their position.  Shared
     start values, never running values, are written for an optimiser; arrays of
-    ``longdouble`` or ``clongdouble`` dtype and optimiser subclasses without a
-    ``shared`` constructor argument raise ``ConfigurationError`` with code
+    ``longdouble`` or ``clongdouble`` dtype raise ``ConfigurationError`` with code
     ``shared_values_not_serializable`` before the file is written.
     """
     preset: dict[str, Any] = {}

@@ -469,16 +469,32 @@ def _shared_mapping_spec(values: Mapping[str, Any], location_prefix: str) -> Any
     return converted
 
 
-def _shared_argument_spec(value: Any, location: str) -> Any:
-    """Return a recorded shared dict in special form, or ``_MISSING``."""
-    if not isinstance(value, dict):
-        return _MISSING
+_SHARED_ARGUMENT = object()
+
+
+def _optimizer_shared_value(obj: Any, recorded_value: Any, location: str) -> Any:
+    """Return the value to write for an optimizer's shared argument.
+
+    ``_SHARED_ARGUMENT`` means write it as any other constructor argument.
+    """
+    from saealib.execution.driving import Optimizer
+
+    if not isinstance(obj, Optimizer):
+        return _SHARED_ARGUMENT
+    if getattr(obj, "_shared_values", _MISSING) is _MISSING:
+        return None
+    if getattr(obj, "_branch_shared_override", False) is True:
+        held = obj._shared_values
+        if isinstance(held, Mapping) and held:
+            return _shared_mapping_spec(held, location)
+    if not isinstance(recorded_value, dict):
+        return _SHARED_ARGUMENT
     from saealib.component._shared import _shared_values
 
     try:
-        normalized = _shared_values(value)
+        normalized = _shared_values(recorded_value)
     except ValidationError:
-        return _MISSING
+        return _SHARED_ARGUMENT
     return _shared_mapping_spec(normalized, location)
 
 
@@ -544,9 +560,6 @@ def _constructor_spec(
     cls = type(obj)
     type_name = _find_registered_name(cls) or _dotted_path(cls)
     is_optimizer = isinstance(obj, _Optimizer)
-    exact_optimizer = type(obj) is _Optimizer
-    shared_from_copy = getattr(obj, "_branch_shared_override", False) is True
-    shared_attribute = getattr(obj, "_shared_values", _MISSING)
     if cls.__init__ is object.__init__:
         spec = {"type": type_name, "params": {}}
         return _with_setting_spec(spec, obj, path, active, seen, root)
@@ -615,26 +628,18 @@ def _constructor_spec(
     def parameter_spec(parameter: inspect.Parameter, value: Any, reserved: bool) -> Any:
         value_path = (*path, parameter.name)
         value_position = _attribute_position(position, parameter.name)
-        if is_optimizer and parameter.name == "shared":
-            if exact_optimizer or shared_from_copy:
-                if shared_attribute is _MISSING:
-                    return None
-                if isinstance(shared_attribute, Mapping) and shared_attribute:
-                    return _shared_mapping_spec(
-                        shared_attribute, _path_text(value_path, root)
-                    )
+        if parameter.name == "shared":
             argument = None if recorded is None else recorded.get("shared")
             recorded_value = (
                 argument.value
                 if argument is not None and argument.recorded
                 else _MISSING
             )
-            if recorded_value is not _MISSING:
-                special = _shared_argument_spec(
-                    recorded_value, _path_text(value_path, root)
-                )
-                if special is not _MISSING:
-                    return special
+            location = _path_text(value_path, root)
+            written = _optimizer_shared_value(obj, recorded_value, location)
+            if written is not _SHARED_ARGUMENT:
+                return written
+            if is_optimizer and recorded_value is not _MISSING:
                 value = recorded_value
         try:
             return _to_spec(
@@ -743,30 +748,21 @@ def _constructor_spec(
                             f"Cannot serialize {_path_text(path, root)}[{key!r}]: "
                             f"**{name} key collides with a constructor parameter"
                         )
-                    if is_optimizer and key == "shared":
+                    if key == "shared":
                         location = _path_text((*path, key), root)
-                        if exact_optimizer or shared_from_copy:
-                            if shared_attribute is _MISSING:
-                                params[key] = None
-                                continue
-                            if (
-                                isinstance(shared_attribute, Mapping)
-                                and shared_attribute
-                            ):
-                                params[key] = _shared_mapping_spec(
-                                    shared_attribute, location
-                                )
-                                continue
                         recorded_item = (
                             recorded_kwargs.get("shared", _MISSING)
                             if recorded_kwargs is not None
                             else _MISSING
                         )
-                        if recorded_item is not _MISSING:
-                            special = _shared_argument_spec(recorded_item, location)
-                            if special is not _MISSING:
-                                params[key] = special
-                                continue
+                        candidate = (
+                            recorded_item if recorded_item is not _MISSING else item
+                        )
+                        written = _optimizer_shared_value(obj, candidate, location)
+                        if written is not _SHARED_ARGUMENT:
+                            params[key] = written
+                            continue
+                        if is_optimizer and recorded_item is not _MISSING:
                             item = recorded_item
                     params[key] = _to_spec(
                         item,
@@ -1016,8 +1012,8 @@ def to_spec(obj: Any) -> Any:
     "value": mapping}``. Non-importable local classes and shared instances are rejected
     with a location. For an ``Optimizer`` its shared start values are written as
     buildable data that preserves tuples and array dtypes and shapes through
-    YAML; arrays of ``longdouble`` or ``clongdouble`` dtype and optimizers whose
-    constructor has no ``shared`` argument are refused with ``ConfigurationError``.
+    YAML; arrays of ``longdouble`` or ``clongdouble`` dtype are refused with
+    ``ConfigurationError``.
     """
     return _to_spec(obj, (), set(), {}, "value")
 

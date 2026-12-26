@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping, Sized
 from typing import Any, cast
 
-from saealib.component._shared import _is_shared_names
+from saealib.component._shared import _is_shared_names, _missing_shared_advice
 from saealib.component.base import Component
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
@@ -542,6 +542,7 @@ def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]
         for name in dict.fromkeys((*reads, *writes)):
             if name in given:
                 continue
+            advice, resolutions = _missing_shared_advice(root, name)
             found.append(
                 Diagnostic(
                     severity=Severity.ERROR,
@@ -549,12 +550,12 @@ def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]
                     message=(
                         f"{type(component).__name__} uses the shared value "
                         f"{name!r}, and the optimization has no start value for "
-                        f"it; add shared={{{name!r}: ...}} to its Optimizer"
+                        f"it; {advice}"
                     ),
                     path=position,
                     resolutions=(
-                        f"Pass shared={{{name!r}: value}} to Optimizer(...), or "
-                        f"remove {name!r} from the component's shared declaration.",
+                        *resolutions,
+                        f"Or remove {name!r} from the component's shared declaration.",
                     ),
                 )
             )

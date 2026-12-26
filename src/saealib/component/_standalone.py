@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator, Mapping
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
@@ -38,7 +38,7 @@ def standalone(
     step: int = 0,
     decision_count: int = 0,
     max_fe: int | None = None,
-    shared: Mapping[str, Any] | None = None,
+    shared: dict[str, Any] | None = None,
 ) -> Generator[Any]:
     """Use a component and its children outside a run.
 
@@ -76,7 +76,7 @@ def standalone(
         Evaluation bound the components read as ``self.progress.max_fe``.
         ``None`` leaves it unknown, so reading ``max_fe`` or ``ratio`` raises
         ``ConfigurationError`` with code ``unknown_max_fe``.
-    shared : mapping of str to object or None, optional
+    shared : dict of str to object or None, optional
         Values the components read and write as ``self.shared``.  Arrays are
         copied and handed out read-only, so write a new array as
         ``self.shared["v"] = self.shared["v"] + 1``; writes last until the block
@@ -91,7 +91,7 @@ def standalone(
     ------
     ValidationError
         If ``rng`` is neither ``None`` nor a ``numpy.random.Generator``, or
-        ``shared`` is not a mapping of non-empty names to supported values.
+        ``shared`` is not a dict of non-empty names to supported values.
     ConfigurationError
         If a component of the tree is already bound
         (``component_already_bound``), or if an explicit ``seed`` is unusable

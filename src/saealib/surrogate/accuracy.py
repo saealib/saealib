@@ -191,6 +191,13 @@ class AccuracyEvaluator(ABC):
     metrics : list[SurrogateAccuracyMetric] or None
         Metrics to compute. Defaults to
         :class:`SpearmanCorrelation`, :class:`RMSE`, :class:`R2Score`.
+
+    Notes
+    -----
+    A copy made for a fold or a held-out row binds ``self.rng``,
+    ``self.problem``, ``self.progress``, and ``self.shared`` as in the
+    original; its shared values start from the current values, and a shared
+    write stays in that copy.
     """
 
     def __init__(
@@ -241,8 +248,9 @@ class KFoldAccuracyEvaluator(AccuracyEvaluator):
     the folds where it is defined; it is ``nan`` when no fold defines it. With
     one row per fold the result is that of :class:`LOOAccuracyEvaluator`. The
     shuffle follows the surrogate's
-    random stream without advancing it, and is fixed outside a run. An
-    exception from fitting or predicting propagates.
+    random stream without advancing it, and is fixed outside a run. Each fold
+    copy starts from the current shared values, and its shared writes stay in
+    the copy. An exception from fitting or predicting propagates.
 
     Parameters
     ----------
@@ -274,10 +282,12 @@ class LOOAccuracyEvaluator(AccuracyEvaluator):
     """Evaluates surrogate accuracy via leave-one-out cross-validation.
 
     Each sample is predicted once by a model fitted on the others, and the
-    metrics are computed over all of these predictions together. A model whose
-    predictions stay close to the mean of its training data then shows too low a
-    rank correlation, down to -1, because leaving out a high value lowers that
-    mean. :class:`KFoldAccuracyEvaluator` with fewer folds avoids this.
+    metrics are computed over all of these predictions together. Each copy
+    starts from the current shared values, and its shared writes stay in the
+    copy. A model whose predictions stay close to the mean of its training data
+    then shows too low a rank correlation, down to -1, because leaving out a
+    high value lowers that mean. :class:`KFoldAccuracyEvaluator` with fewer
+    folds avoids this.
 
     Parameters
     ----------
@@ -423,10 +433,13 @@ def _accuracy_copy(surrogate: Surrogate, fold: int) -> Generator[Surrogate]:
     from saealib.component.tree import build_tree
     from saealib.execution._component_streams import _bind_tree
 
-    hooks = _RoleHooks()
-    hooks.progress_at = None if binding.hooks is None else binding.hooks.progress_at
-    store = _BindingStore(hooks=hooks, settings=binding.settings, placed=binding.placed)
     position = binding.position if binding.position is not None else Position.root()
+    hooks = (
+        _RoleHooks()
+        if binding.hooks is None
+        else binding.hooks.temporary_copy(position, surrogate)
+    )
+    store = _BindingStore(hooks=hooks, settings=binding.settings, placed=binding.placed)
     streams = _accuracy_streams(binding.rng, fold)
     try:
         tree = build_tree(copied)

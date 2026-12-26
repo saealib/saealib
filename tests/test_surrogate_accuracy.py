@@ -5,11 +5,17 @@ from typing import Any, ClassVar
 import numpy as np
 import pytest
 from _support.component_doubles import SHARED_DEFAULT, _DefaultMode
+from _support.component_fakes import archive_from_rows
 from _support.narrowing import random_state_tuple
+from _support.shared_accuracy import (
+    shared_accuracy_problem,
+    shared_accuracy_surrogate,
+)
 from _support.surrogate_fixtures import UncopyableSurrogate
 from sklearn.linear_model import LinearRegression
 
 from saealib.component import Component, standalone
+from saealib.component.base import _RESERVED_DESCRIPTORS
 from saealib.execution._component_streams import _standalone
 from saealib.surrogate.accuracy import (
     RMSE,
@@ -22,9 +28,11 @@ from saealib.surrogate.accuracy import (
     SurrogateAccuracy,
 )
 from saealib.surrogate.base import Surrogate
+from saealib.surrogate.manager import LocalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.training_set import KNNObjectiveSet
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -352,6 +360,95 @@ def test_cross_validation_keeps_a_fitted_default_estimator_unshared() -> None:
     KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=2).evaluate(surrogate, x, y)
 
     np.testing.assert_array_equal(surrogate.predict(x[-1:]).value, before)
+
+
+@pytest.mark.parametrize("writes", [False, True], ids=["reader", "writer"])
+@pytest.mark.parametrize("kind", ["kfold", "loo", "local"])
+def test_accuracy_copies_start_from_current_shared_values_in_standalone(
+    kind: str, writes: bool
+) -> None:
+    x, y = _sphere_data(6)
+    events: list[tuple[Any, ...]] = []
+    surrogate = shared_accuracy_surrogate(events, writes=writes)
+    shared = {"v": 5}
+    problem = shared_accuracy_problem(1)
+    if kind == "local":
+        manager = LocalSurrogateManager(
+            surrogate,
+            KNNObjectiveSet(3),
+            accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
+        )
+        with standalone(
+            manager,
+            problem=problem,
+            rng=np.random.default_rng(0),
+            shared=shared,
+        ) as bound_manager:
+            bound_manager.fit(archive_from_rows(x, f=y))
+            assert bound_manager.surrogate.shared["v"] == 5
+    else:
+        with standalone(
+            surrogate,
+            problem=problem,
+            rng=np.random.default_rng(0),
+            shared=shared,
+        ) as bound:
+            if kind == "kfold":
+                KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+                    bound, x, y
+                )
+            else:
+                LOOAccuracyEvaluator(metrics=[RMSE()]).evaluate(bound, x, y)
+            assert bound.shared["v"] == 5
+
+    assert shared == {"v": 5}
+    fits = [event[1] for event in events if event[0] == "fit"]
+    predicts = [event[1] for event in events if event[0] == "predict"]
+    expected = 3 if kind == "kfold" else 6
+    assert len(fits) == expected
+    assert len(predicts) == expected
+    assert set(fits) == {5}
+    assert set(predicts) == {5}
+    if writes:
+        assert {event[2] for event in events if event[0] == "predict"} == {6}
+
+
+def test_accuracy_copies_bind_every_reserved_component_name() -> None:
+    failures: dict[str, BaseException] = {}
+    calls: list[str] = []
+
+    class ReservedSurrogate(Surrogate):
+        def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+            del train_x, train_y
+            for name in _RESERVED_DESCRIPTORS:
+                try:
+                    getattr(self, name)
+                except BaseException as error:
+                    failures[name] = error
+            calls.append("fit")
+
+        def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+            for name in _RESERVED_DESCRIPTORS:
+                try:
+                    getattr(self, name)
+                except BaseException as error:
+                    failures[name] = error
+            calls.append("predict")
+            return SurrogatePrediction.objective(
+                value=np.zeros((len(test_x), 1), dtype=float)
+            )
+
+    x, y = _sphere_data(6)
+    surrogate = ReservedSurrogate()
+    with standalone(
+        surrogate,
+        problem=shared_accuracy_problem(1),
+        rng=np.random.default_rng(0),
+        shared={"v": 1},
+    ):
+        KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(surrogate, x, y)
+    assert calls
+    assert failures == {}
 
 
 # ---------------------------------------------------------------------------

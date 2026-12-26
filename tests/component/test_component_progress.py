@@ -862,7 +862,9 @@ def test_unknown_progress_refuses_reads_but_repr_equality_and_copies_work() -> N
         assert refused.value.code == "unknown_max_fe"
         message = str(refused.value)
         assert "add max_fe(...) to the termination" in message
+        assert "hard_max_fe" in message
         assert "reads_max_fe = True" in message
+        assert "reads_max_fe = False" not in message
 
 
 def test_reads_max_fe_must_be_bool_or_property_on_the_component_class() -> None:
@@ -952,3 +954,24 @@ def test_standalone_max_fe_sets_the_bound_and_omitted_refuses_with_hint() -> Non
             message = str(refused.value)
             assert "max_fe=" in message
             assert "standalone" in message
+            assert "hard_max_fe" in message
+            assert "reads_max_fe = False" not in message
+
+
+def test_standalone_validates_max_fe_like_a_problem_budget() -> None:
+    mutation = MutationPolynomial(eta=20)
+    for bad_value in (-1, 2.5, True, "40", np.float32(3)):
+        value: Any = bad_value
+        with (
+            pytest.raises(ValidationError, match="hard_max_fe") as refused,
+            standalone(mutation, max_fe=value),
+        ):
+            pass
+        assert "hard_max_fe" in str(refused.value)
+        with pytest.raises(ConfigurationError) as unbound:
+            mutation.progress
+        assert unbound.value.code == "component_unbound"
+
+    with standalone(mutation, rng=np.random.default_rng(0), fe=1, max_fe=4):
+        assert mutation.progress.max_fe == 4
+        assert mutation.progress.ratio == pytest.approx(0.25)

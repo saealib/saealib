@@ -136,19 +136,22 @@ def _refuse_construction_declaration(message: str) -> NoReturn:
     )
 
 
-def _check_reads_max_fe(cls: type) -> None:
-    """Refuse a class whose reads_max_fe is neither a bool nor a property."""
-    for base in cls.__mro__:
-        if "reads_max_fe" not in vars(base):
-            continue
-        value = vars(base)["reads_max_fe"]
-        if isinstance(value, property) or type(value) is bool:
+def _check_reads_max_fe(cls: type, value: Any = _MISSING) -> None:
+    """Refuse a ``reads_max_fe`` value that is neither a bool nor a property."""
+    if value is _MISSING:
+        for base in cls.__mro__:
+            if "reads_max_fe" in vars(base):
+                value = vars(base)["reads_max_fe"]
+                break
+        else:
             return
-        raise ConfigurationError(
-            f"{cls.__name__}.reads_max_fe must be True or False, or a property, "
-            f"not {value!r}",
-            code="unknown_declared_value",
-        )
+    if isinstance(value, property) or type(value) is bool:
+        return
+    raise ConfigurationError(
+        f"{cls.__name__}.reads_max_fe must be True or False, or a property, "
+        f"not {value!r}",
+        code="unknown_declared_value",
+    )
 
 
 _DECLARING: Final[contextvars.ContextVar[Any]] = contextvars.ContextVar(
@@ -483,16 +486,8 @@ class ComponentMeta(ABCMeta):
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
-        if (
-            name == "reads_max_fe"
-            and not isinstance(value, property)
-            and type(value) is not bool
-        ):
-            raise ConfigurationError(
-                f"{cls.__name__}.reads_max_fe must be True or False, or a "
-                f"property, not {value!r}",
-                code="unknown_declared_value",
-            )
+        if name == "reads_max_fe":
+            _check_reads_max_fe(cls, value)
         if name == _CONSTRUCTION_KEY:
             _refuse_construction_declaration(
                 f"{cls.__name__} cannot assign the reserved name {name!r}"

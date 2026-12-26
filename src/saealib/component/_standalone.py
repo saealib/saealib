@@ -116,11 +116,13 @@ def standalone(
     from saealib.execution._component_streams import _bind_tree
     from saealib.execution._random_streams import _standalone_generator
     from saealib.execution.driving import Progress
+    from saealib.problem.problem import _hard_max_fe_value
 
     if rng is not None and not isinstance(rng, np.random.Generator):
         raise ValidationError(
             f"rng must be a numpy.random.Generator or None, not {type(rng).__name__}"
         )
+    max_fe = _hard_max_fe_value(max_fe)
 
     def progress_at(position: Any) -> Any:
         del position

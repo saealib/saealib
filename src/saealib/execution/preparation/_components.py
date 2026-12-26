@@ -574,12 +574,13 @@ def _max_fe_diagnostics(
                     message=(
                         f"{type(component).__name__} reads max_fe, and the "
                         "optimization's evaluation bound is unknown; add "
-                        "max_fe(...) to the termination or set reads_max_fe = False"
+                        "max_fe(...) to the termination or set hard_max_fe on the "
+                        "problem"
                     ),
                     path=position,
                     resolutions=(
-                        "Add max_fe(...) to the termination, or set "
-                        "reads_max_fe = False.",
+                        "Add max_fe(...) to the termination, or set hard_max_fe "
+                        "on the problem.",
                     ),
                 )
             )

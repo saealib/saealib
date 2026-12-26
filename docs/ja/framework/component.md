@@ -50,7 +50,7 @@ class ScaledMutation(Mutation):
 
 ## 進捗カウンター
 
-コンポーネントは実行中または`standalone`ブロックの中で`self.progress`から所属する最適化のカウンターを読みます。読むたびに`step`、`fe`、`gen`、`decision_count`を持つ新しい`Progress`を作ります。`fe`は提出済みの行数なので、`ask`の中で`solve()`が同じ問題を評価すると`ask`の途中でも進み、非同期評価ではまだ戻っていない行も含みます。`gen`は終了した世代の数です。終了条件の中では各カウンターは観測の同じカウンターと等しくなります。`max_fe`は終了条件と問題の`source`の連鎖から分かる評価上限のうち最小のものです。`max_fe(...)`がその値を与え、複数条件と`|`は既知の最小値、`&`は両辺が既知のときだけ大きい方、`~`、独自の条件、他の組み込み、`is_terminated`の上書きは不明です。`ratio`は`min(1, fe / max_fe)`で、`max_fe`が`0`なら`1`です。上限が不明なときは`unknown_max_fe`コードの`ConfigurationError`になり、どちらかのプロパティを読むコンポーネントに`reads_max_fe = True`を設定すると、実行の作成時や変更で上限が不明になったときに拒否されます。島は自分の終了条件と問題の連鎖を読みます。`source`の問題の予算を共有する島はそれぞれratioが1に届かないため、島ごとに独自の`max_fe`を付けてください。
+コンポーネントは実行中または`standalone`ブロックの中で`self.progress`から所属する最適化のカウンターを読みます。読むたびに`step`、`fe`、`gen`、`decision_count`を持つ新しい`Progress`を作ります。`fe`は提出済みの行数なので、`ask`の中で`solve()`が同じ問題を評価すると`ask`の途中でも進み、非同期評価ではまだ戻っていない行も含みます。`gen`は終了した世代の数です。終了条件の中では各カウンターは観測の同じカウンターと等しくなります。`max_fe`は終了条件と問題の`source`の連鎖から分かる評価上限で、`ratio`は`min(1, fe / max_fe)`（`max_fe`が`0`なら`1`）です。上限の決まり方、`reads_max_fe`、島については[Termination](../concepts/execution_and_evaluation/termination.md)を参照してください。
 
 ```python
 import numpy as np

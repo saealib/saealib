@@ -62,7 +62,7 @@ After 100 consecutive committed steps of the outermost optimization with no new 
 
 ## Evaluation bound components can read
 
-A component reads `self.progress.max_fe` and `self.progress.ratio` inside a run or a `standalone` block. `max_fe` is the smallest of the number the termination determines and the `hard_max_fe` of the optimization's problem and every problem in its `source` chain. In a termination, `max_fe(...)` gives its value; several `Termination.conditions` and `|` give the smallest known number; `&` gives the larger number only when both sides are known; `~`, custom conditions, other built-in conditions, and any subclass that overrides `is_terminated` (of a condition or of `Termination`) are unknown. `Termination.condition` builds new components when read, so the bound walks `Termination.conditions` directly. The same function decides the bound before a run and during it; it is never derived from the remaining budget.
+A component reads `self.progress.max_fe` and `self.progress.ratio` inside a run or a `standalone` block. `max_fe` is the smallest of the number the termination determines and the `hard_max_fe` of the optimization's problem and every problem in its `source` chain. In a termination, `max_fe(...)` gives its value; several `Termination.conditions` and `|` give the smallest known number; `&` gives the larger number only when both sides are known; `~`, custom conditions, other built-in conditions, and any subclass that overrides `is_terminated` (of a condition or of `Termination`) are unknown, and `max_fe` comes from the termination also when an `Optimizer` subclass overrides `should_stop`.
 
 `ratio` is `min(1, fe / max_fe)`, and `1` when `max_fe` is `0`. Reading either property when the bound is unknown raises `ConfigurationError` with code `unknown_max_fe`. Set `reads_max_fe = True` on a component that reads them, or use a property for a computed declaration, to have the run refused at `create_runtime()`, at a commit point that replaces the component or the termination or changes a parameter to make the bound unknown, and at the call that copies a `solve()` or `branch()` template whose problem is not known before the call. A declaration that is not a bool or a property raises `unknown_declared_value` when the class is defined; an invalid property value is refused before the run. Each island uses its own termination and problem chain; islands that share the budget of a `source` problem do not reach ratio 1 each, so give each island its own `max_fe`.
 
@@ -74,7 +74,7 @@ import saealib as sl
 class Halfway(sl.TerminationCondition):
     reads_max_fe = True
 
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
     def is_terminated(self, state):

@@ -557,9 +557,7 @@ def _fe_total(condition: _Any) -> int | None:
 def _known_max_fe(termination: _Any, problem: _Any) -> int | None:
     """Return the smallest evaluation bound from *termination* and *problem*."""
     known = [_fe_total(termination)]
-    seen: set[int] = set()
-    while problem is not None and id(problem) not in seen:
-        seen.add(id(problem))
+    while problem is not None:
         known.append(getattr(problem, "hard_max_fe", None))
         problem = getattr(problem, "source", None)
     values = [value for value in known if value is not None]

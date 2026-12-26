@@ -2009,6 +2009,14 @@ class _CommitPoint:
             if root_position in misfit:
                 continue
             part = self._applied_parts[root_position]
+            existing = self.tables.optimizations.get(root_position)
+            if (
+                existing is not None
+                and existing.root is not self.applied_tree[root_position]
+            ):
+                existing = None
+            if not (_problem_decided(part) or existing is not None):
+                continue
             problem = self.position_problems[root_position]
             found = self._error_refusals(
                 (
@@ -2019,14 +2027,6 @@ class _CommitPoint:
             )
             if found:
                 refusals.extend(found)
-                continue
-            existing = self.tables.optimizations.get(root_position)
-            if (
-                existing is not None
-                and existing.root is not self.applied_tree[root_position]
-            ):
-                existing = None
-            if not (_problem_decided(part) or existing is not None):
                 continue
             enclosing = (
                 ()

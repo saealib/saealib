@@ -192,9 +192,10 @@ class Progress:
         """Return the known evaluation bound, or refuse an unknown one."""
         if self._max_fe is None:
             raise ConfigurationError(
-                "max_fe is unknown: add max_fe(...) to the termination, or pass "
-                "max_fe= to standalone(...); set reads_max_fe = True on the "
-                "component to have this checked before the run",
+                "max_fe is unknown: add max_fe(...) to the termination, set "
+                "hard_max_fe on the problem, or pass max_fe= to standalone(...); "
+                "set reads_max_fe = True on the component to have this checked "
+                "before the run",
                 code="unknown_max_fe",
             )
         return self._max_fe

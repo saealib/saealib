@@ -948,8 +948,7 @@ DIAGNOSTIC_CODES.register(
         ),
         severity=Severity.ERROR,
         resolution=(
-            "Add max_fe(...) to the termination, pass max_fe= to standalone(...), "
-            "or set reads_max_fe = False."
+            "Add max_fe(...) to the termination or set hard_max_fe on the problem."
         ),
     ),
 )

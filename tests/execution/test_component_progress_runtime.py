@@ -914,7 +914,14 @@ def test_create_runtime_refuses_a_reader_of_an_unknown_max_fe(
         pass
     assert refused.value.code == "unknown_max_fe"
     assert any(
-        diagnostic.code == "unknown_max_fe" for diagnostic in refused.value.diagnostics
+        diagnostic.code == "unknown_max_fe"
+        and "hard_max_fe" in diagnostic.message
+        and "reads_max_fe = False" not in diagnostic.message
+        and all(
+            "reads_max_fe = False" not in resolution
+            for resolution in diagnostic.resolutions
+        )
+        for diagnostic in refused.value.diagnostics
     )
 
     for problem, termination, expected in (
@@ -1158,3 +1165,277 @@ def test_an_island_reads_its_own_termination_and_problem_chain(
         runtime.run()
     assert first_reads and set(first_reads) == {20}
     assert second_reads and set(second_reads) == {60}
+
+
+def test_template_changes_are_decided_at_the_call_problem(
+    checked_runtime: Any,
+) -> None:
+    reads: list[tuple[Any, int]] = []
+
+    class ReadsMaxFe(MutationPolynomial):
+        reads_max_fe = True
+
+        def mutate_batch(
+            self, candidates_batch: Any, mutate_range: Any, rng: Any = None
+        ) -> Any:
+            reads.append((self.eta, self.progress.max_fe))
+            return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+    def template(problem: Problem | None = None) -> Optimizer:
+        return Optimizer(
+            problem,
+            strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+        )
+
+    results: list[Any] = []
+    caller = Caller(lambda strategy, progress: None)
+    caller.inner = template()
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            results.append(
+                strategy.solve(
+                    strategy.inner,
+                    key="a",
+                    problem=_budget_problem(50),
+                )
+            )
+
+    caller.action = action
+    outer = Optimizer(
+        _problem(),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
+    with checked_runtime(outer, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        runtime.request(
+            SetParameter("strategy.inner.strategy.algorithm.mutation", "eta", 5)
+        )
+        runtime.request(SetParameter("strategy.inner.termination", "value", 2))
+        assert runtime.step() is StepStatus.ADVANCED
+        assert results and results[0].fe > 0
+        assert reads and set(reads) == {(5, 50)}
+
+    caller_with_problem = Caller(lambda strategy, progress: None)
+    caller_with_problem.inner = template(_problem())
+    outer_with_problem = Optimizer(
+        _problem(),
+        strategy=caller_with_problem,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with (
+        pytest.raises(ConfigurationError) as refused,
+        checked_runtime(outer_with_problem, seed=0),
+    ):
+        pass
+    assert refused.value.code == "unknown_max_fe"
+
+
+def test_islands_without_own_problem_are_checked_before_evaluation_and_at_commit(
+    checked_runtime: Any,
+) -> None:
+    calls = {"n": 0}
+    reads: list[int] = []
+
+    def problem(hard_max_fe: int | None = None) -> Problem:
+        def score(x: Any) -> float:
+            calls["n"] += 1
+            return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+        return Problem(
+            score,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-1.0, -1.0],
+            ub=[1.0, 1.0],
+            hard_max_fe=hard_max_fe,
+        )
+
+    class ReadsMaxFe(MutationPolynomial):
+        reads_max_fe = True
+
+        def mutate_batch(
+            self, candidates_batch: Any, mutate_range: Any, rng: Any = None
+        ) -> Any:
+            reads.append(self.progress.max_fe)
+            return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+    def island(mutation: Any = None) -> Optimizer:
+        return Optimizer(
+            strategy=DirectStrategy(
+                algorithm=_ga(ReadsMaxFe(eta=20)) if mutation is None else _ga(mutation)
+            ),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(3),
+        )
+
+    unknown_problem = problem()
+    root = Islands([island()], problem=unknown_problem, migration_interval=0)
+    diagnostics = root.diagnose()
+    assert any(
+        diagnostic.code == "unknown_max_fe"
+        and str(diagnostic.path) == "islands[0].strategy.algorithm.mutation"
+        for diagnostic in diagnostics
+    )
+    with (
+        pytest.raises(ConfigurationError) as refused,
+        checked_runtime(root, seed=0),
+    ):
+        pass
+    assert refused.value.code == "unknown_max_fe"
+    assert calls["n"] == 0
+
+    explicit = island()
+    explicit._requested_problem = unknown_problem.derive()
+    explicit_root = Islands([explicit], problem=unknown_problem, migration_interval=0)
+    with (
+        pytest.raises(ConfigurationError) as refused_explicit,
+        checked_runtime(explicit_root, seed=0),
+    ):
+        pass
+    assert refused_explicit.value.code == "unknown_max_fe"
+    assert calls["n"] == 0
+
+    nested_root = Islands(
+        [Islands([island()], migration_interval=0)],
+        problem=problem(),
+        migration_interval=0,
+    )
+    nested_diagnostics = nested_root.diagnose()
+    assert any(
+        diagnostic.code == "unknown_max_fe"
+        and str(diagnostic.path) == "islands[0].islands[0].strategy.algorithm.mutation"
+        for diagnostic in nested_diagnostics
+    )
+    with (
+        pytest.raises(ConfigurationError) as refused_nested,
+        checked_runtime(nested_root, seed=0),
+    ):
+        pass
+    assert refused_nested.value.code == "unknown_max_fe"
+    assert calls["n"] == 0
+
+    known_root = Islands([island()], problem=problem(100), migration_interval=0)
+    known_root.termination = max_gen(1)
+    with checked_runtime(known_root, seed=0) as runtime:
+        runtime.run()
+    assert reads and set(reads) == {100}
+
+    calls["n"] = 0
+    commit_root = Islands(
+        [island(MutationPolynomial(eta=20))],
+        problem=problem(),
+        migration_interval=0,
+    )
+    commit_root.termination = max_gen(1)
+    with checked_runtime(commit_root, seed=0, on_rejection="stop") as runtime:
+        runtime.request(
+            ReplaceComponent(
+                "islands[0].strategy.algorithm.mutation", ReadsMaxFe(eta=20)
+            )
+        )
+        with pytest.raises(ReplacementRejectedError) as rejected:
+            runtime.step()
+        assert [d.code for d in rejected.value.diagnostics] == ["unknown_max_fe"]
+    assert calls["n"] == 0
+
+
+def test_optimizer_subclass_template_solve_uses_the_call_problem(
+    checked_runtime: Any,
+) -> None:
+    reads: list[int] = []
+    solved: list[int] = []
+
+    class ReadsMaxFe(MutationPolynomial):
+        reads_max_fe = True
+
+        def mutate_batch(
+            self, candidates_batch: Any, mutate_range: Any, rng: Any = None
+        ) -> Any:
+            reads.append(self.progress.max_fe)
+            return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+    def template() -> Optimizer:
+        return Optimizer(
+            strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+        )
+
+    class OuterWithTemplate(Optimizer):
+        def __init__(
+            self, problem: Problem, *, template: Optimizer, **options: Any
+        ) -> None:
+            super().__init__(problem, **options)
+            self.template = template
+
+        def propose(
+            self,
+            population: Any,
+            archive: Any,
+            pareto_archive: Any,
+            *,
+            progress: Any,
+            limit: int | None,
+        ) -> Any:
+            result = self.solve(
+                self.template, key="template", problem=_budget_problem(30)
+            )
+            solved.append(result.fe)
+            return super().propose(
+                population,
+                archive,
+                pareto_archive,
+                progress=progress,
+                limit=limit,
+            )
+
+    optimizer = OuterWithTemplate(
+        _problem(),
+        template=template(),
+        strategy=DirectStrategy(algorithm=_ga()),
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+    assert solved and solved[0] > 0
+    assert reads and set(reads) == {30}
+
+
+def test_islands_own_termination_decides_max_fe_although_should_stop_is_overridden(
+    checked_runtime: Any,
+) -> None:
+    reads: list[int] = []
+
+    class ReaderCondition(TerminationCondition):
+        reads_max_fe = True
+
+        def __init__(self) -> None:
+            pass
+
+        def is_terminated(self, state: Any) -> bool:
+            reads.append(self.progress.max_fe)
+            return False
+
+    problem = _problem()
+    islands = [
+        Optimizer(
+            problem.derive(),
+            initializer=RandomInitializer(4, 4),
+            strategy=DirectStrategy(algorithm=_ga()),
+            termination=max_gen(2),
+        )
+        for _ in range(2)
+    ]
+    root = Islands(islands, problem=problem, migration_interval=0)
+    root.termination = Termination(max_fe(24), ReaderCondition())
+    with checked_runtime(root, seed=0) as runtime:
+        runtime.run()
+    assert reads and set(reads) == {24}

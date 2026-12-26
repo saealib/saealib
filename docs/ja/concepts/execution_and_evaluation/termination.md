@@ -62,7 +62,7 @@ termination = Termination(max_fe(2000), max_gen(100))
 
 ## コンポーネントが読む評価上限
 
-コンポーネントは実行中または`standalone`ブロックの中で`self.progress.max_fe`と`self.progress.ratio`を読みます。`max_fe`は、終了条件が決める数と、その最適化の問題およびその`source`の連鎖にあるすべての問題の`hard_max_fe`のうち最小のものです。終了条件では`max_fe(...)`がその値を与え、複数の`Termination.conditions`と`|`は既知の最小値を、`&`は両辺が既知のときだけ大きい方を与えます。`~`、独自の条件、それ以外の組み込み条件、および`is_terminated`を上書きした派生（条件・`Termination`のどちらも）は不明です。`Termination.condition`は読むたびに新しいコンポーネントを作るため、上限は`Termination.conditions`を直接たどります。実行前の検査と実行中の値は同じ関数で決め、残りの予算から逆算しません。
+コンポーネントは実行中または`standalone`ブロックの中で`self.progress.max_fe`と`self.progress.ratio`を読みます。`max_fe`は、終了条件が決める数と、その最適化の問題およびその`source`の連鎖にあるすべての問題の`hard_max_fe`のうち最小のものです。終了条件では`max_fe(...)`がその値を与え、複数の`Termination.conditions`と`|`は既知の最小値を、`&`は両辺が既知のときだけ大きい方を与えます。`~`、独自の条件、それ以外の組み込み条件、および`is_terminated`を上書きした派生（条件・`Termination`のどちらも）は不明で、`max_fe`は`Optimizer`の派生が`should_stop`を上書きしても終了条件から決まります。
 
 `ratio`は`min(1, fe / max_fe)`で、`max_fe`が`0`のときは`1`です。上限が不明なときにどちらかのプロパティを読むと、`unknown_max_fe`コードの`ConfigurationError`になります。これらを読むコンポーネントには`reads_max_fe = True`を設定するか、計算する宣言にはプロパティを使います。そうすると、`create_runtime()`、コンポーネントや終了条件の置き換えまたは上限を不明にするパラメータ変更の確定点、および問題が呼び出し前に決まっていない`solve()`/`branch()`の雛形をコピーする呼び出しで拒否されます。boolでもプロパティでもない宣言はクラス定義時に`unknown_declared_value`になり、プロパティが返す無効な値は実行前に拒否されます。各島は自分の終了条件と問題の連鎖を読みます。`source`の問題の予算を共有する島はそれぞれratioが1に届かないため、島ごとに独自の`max_fe`を付けてください。
 
@@ -74,7 +74,7 @@ import saealib as sl
 class Halfway(sl.TerminationCondition):
     reads_max_fe = True
 
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
     def is_terminated(self, state):

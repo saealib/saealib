@@ -138,6 +138,32 @@ def test_a_progress_parameter_on_a_role_override_is_refused(
     assert "self.progress" in message
 
 
+@pytest.mark.parametrize("role", tuple(_ROLE_BASES))
+def test_a_progress_parameter_between_role_parameters_prefers_self_progress(
+    role: str,
+) -> None:
+    base, method, positional, keyword, declarations = _ROLE_BASES[role]
+    parts = positional.split(", ")
+    parameters = ", ".join((parts[0], parts[1], "progress", *parts[2:]))
+    if keyword:
+        parameters += f", *, {keyword}"
+    source = (
+        f"class WithProgress({base.__name__}):\n"
+        f"{declarations}"
+        f"    def {method}({parameters}):\n"
+        "        return None\n"
+    )
+    namespace = {base.__name__: base}
+    with pytest.raises(ConfigurationError) as refused:
+        exec(source, namespace)
+    assert refused.value.code == "role_signature_mismatch"
+    message = str(refused.value)
+    assert "adds parameter 'progress'" in message
+    assert "no longer passes it" in message
+    assert "self.progress" in message
+    assert "moves parameter" not in message
+
+
 def test_a_keyword_variadic_parameter_named_progress_is_not_refused() -> None:
     class Fitter(Component):
         def fit(self, data):

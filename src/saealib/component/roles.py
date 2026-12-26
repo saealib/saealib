@@ -626,6 +626,12 @@ def _mismatch(
 ) -> str | None:
     receiver = actual[0]
     actual = actual[1:]
+    for parameter in actual:
+        if (
+            parameter.kind not in _VARIADIC_KINDS
+            and parameter.name in _REMOVED_ROLE_PARAMETERS
+        ):
+            return _REMOVED_ROLE_PARAMETERS[parameter.name]
     actual_by_name = {parameter.name: parameter for parameter in actual}
     if receiver.kind is ParameterKind.VAR_POSITIONAL:
         actual_by_name[receiver.name] = receiver
@@ -702,8 +708,6 @@ def _mismatch(
             continue
         if parameter.kind in _VARIADIC_KINDS:
             continue
-        if parameter.name in _REMOVED_ROLE_PARAMETERS:
-            return _REMOVED_ROLE_PARAMETERS[parameter.name]
         if not parameter.has_default:
             return f"adds required parameter {parameter.name!r}"
     return None

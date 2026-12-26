@@ -852,7 +852,9 @@ class _OptimizationTables:
         optimization = self._owning_optimization(position)
         if optimization is None:
             raise ConfigurationError(
-                f"{position}: its optimization has not started",
+                f"{position}: its optimization has not started; start it by "
+                "stepping the run or a child with step_once(), or use solve() or "
+                "branch() for a separate optimization copy",
                 code="component_unbound",
             )
         return optimization

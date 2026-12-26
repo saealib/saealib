@@ -45,7 +45,7 @@ Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.
 | `InitialEvaluationStartEvent` | After initial sampling and repair, before initial evaluation | `candidates_x` |
 | `InitialEvaluationEndEvent` | After initial evaluation, before the archive is sorted | `archive` |
 | `ConfigurationCommittedEvent` | After a publication raises the binding version | `version`, `changes` |
-| `RoleCallEvent` | Before and after a role-method call of a bound component | `position`, `role`, `method`, `phase`, `inputs`, `output`, `component` |
+| `RoleCallEvent` | Before and after a role-method call of a bound component | `position`, `role`, `method`, `phase`, `inputs`, `output`, `component`, `progress` |
 
 `PostEvaluationRequestEvent` reports each confirmed evaluation request with its request ID, candidate IDs, size, status, and `origin_kind` (`0` for a request of the flow, `1` for a transition request).
 `ConfigurationCommittedEvent.changes` holds `ConfigurationChange(slot, previous, current, source, position)` entries for the replaced positions.
@@ -61,6 +61,7 @@ Each later step around a strategy fires `GenerationStartEvent` before proposing 
 `PostEvaluationEvent` fires once per published evaluation plan and not for evaluations a transition requests; `PostEvaluationRequestEvent` fires once for every counted evaluation request, including the initial request and transition requests.
 `ConfigurationCommittedEvent` fires only on a publication that changes the configuration, and `RoleCallEvent` fires before and after each observed role-method call.
 `RoleCallEvent` notifications are queued until the outermost step commits, so after a failed and retried step, the `violation_aggregator` calls for rows evaluated before the failure still happen, but their `RoleCallEvent` notifications are not delivered.
+`RoleCallEvent.progress` is the `Progress` of the component's optimization when the event was built, so queued notifications and `solve()` or `branch()` copies carry the counters of their call; it is `None` for a call of an optimization that has not started.
 
 ## Handler failures and closing
 

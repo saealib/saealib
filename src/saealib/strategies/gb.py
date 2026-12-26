@@ -225,6 +225,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 f"{_OWNER} ranks its survivors with the root's comparator, "
                 "and the run holds none"
             )
+        _finished_inner_generations(self, 0)
         full = _requires_full_population(self.algorithm)
         target = len(population) if limit is None else min(len(population), limit)
         if full and limit is not None and limit < len(population):

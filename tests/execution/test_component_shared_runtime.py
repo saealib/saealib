@@ -38,7 +38,7 @@ from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
 )
-from saealib.execution import ReplaceComponent
+from saealib.execution import ReplaceComponent, SetParameter
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.strategies import OptimizationStrategy
 from saealib.surrogate.accuracy import (
@@ -417,6 +417,116 @@ def test_shared_writes_roll_back_and_retry_in_refilling_evaluation(
             ("apply", 2, 3),
             ("propose", 2, 4),
         ]
+
+
+class _StartArgumentSharedOptimizer(Optimizer):
+    def __init__(
+        self,
+        strategy: Any = None,
+        initializer: Any = None,
+        termination: Any = None,
+        comparator: Any = None,
+        repair: Any = None,
+        violation_aggregator: Any = None,
+        *,
+        start: int = 3,
+        label: str = "x",
+    ) -> None:
+        self.start = start
+        self.label = label
+        super().__init__(
+            strategy=strategy or ScriptedStrategy(n=1),
+            initializer=initializer or RandomInitializer(1, 1),
+            termination=termination or max_gen(1),
+            comparator=comparator,
+            repair=repair,
+            violation_aggregator=violation_aggregator,
+            shared={"v": start},
+        )
+
+
+class _PoppedKeywordSharedOptimizer(Optimizer):
+    def __init__(
+        self,
+        strategy: Any = None,
+        initializer: Any = None,
+        termination: Any = None,
+        comparator: Any = None,
+        repair: Any = None,
+        violation_aggregator: Any = None,
+        label: str = "x",
+        **kwargs: Any,
+    ) -> None:
+        shared = kwargs.pop("shared", None)
+        self.label = label
+        self.kwargs = kwargs
+        super().__init__(
+            strategy=strategy or ScriptedStrategy(n=1),
+            initializer=initializer or RandomInitializer(1, 1),
+            termination=termination or max_gen(1),
+            comparator=comparator,
+            repair=repair,
+            violation_aggregator=violation_aggregator,
+            shared=shared,
+            **kwargs,
+        )
+
+
+def _template_runner(inner: Optimizer) -> tuple[Optimizer, Caller]:
+    caller = Caller(lambda strategy, progress: None)
+    caller.template = inner
+    root = Optimizer(
+        _problem(),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
+    return root, caller
+
+
+def test_rebuilding_an_optimizer_keeps_its_shared_values(checked_runtime: Any) -> None:
+    inner = _StartArgumentSharedOptimizer(start=3, label="x")
+    root, _ = _template_runner(inner)
+    with checked_runtime(root, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        prepared = runtime.optimizer.strategy.template
+        runtime.request(SetParameter("strategy.template", "label", "y"))
+        runtime.step()
+        rebuilt = runtime.optimizer.strategy.template
+        assert rebuilt is not prepared
+        assert rebuilt.label == "y"
+        assert rebuilt._shared_values == {"v": 3}
+
+
+def test_rebuilding_an_optimizer_that_would_change_shared_values_is_refused(
+    checked_runtime: Any,
+) -> None:
+    inner = _StartArgumentSharedOptimizer(start=3, label="x")
+    root, _ = _template_runner(inner)
+    with checked_runtime(root, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        prepared = runtime.optimizer.strategy.template
+        with pytest.raises(ConfigurationError) as refused:
+            runtime.request(SetParameter("strategy.template", "start", 7))
+        assert refused.value.code == "parameter_change_refused"
+        assert "shared values would change" in str(refused.value)
+        assert runtime.optimizer.strategy.template is prepared
+        assert prepared._shared_values == {"v": 3}
+
+
+def test_rebuilding_a_popped_keyword_optimizer_would_not_drop_shared_values(
+    checked_runtime: Any,
+) -> None:
+    inner = _PoppedKeywordSharedOptimizer(label="x", shared={"v": 5})
+    root, _ = _template_runner(inner)
+    with checked_runtime(root, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        prepared = runtime.optimizer.strategy.template
+        with pytest.raises(ConfigurationError) as refused:
+            runtime.request(SetParameter("strategy.template", "label", "y"))
+        assert refused.value.code == "parameter_change_refused"
+        assert prepared._shared_values == {"v": 5}
+        assert runtime.optimizer.strategy.template is prepared
 
 
 def test_replacing_a_component_keeps_shared_values(checked_runtime: Any) -> None:

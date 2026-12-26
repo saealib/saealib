@@ -68,6 +68,7 @@ class _PresetWritePolicy:
 
     def __init__(self) -> None:
         self.events: list[str] = []
+        self._unknown_placeholders: dict[int, dict[str, str]] = {}
 
     @staticmethod
     def _is_problem(value: object) -> bool:
@@ -102,6 +103,11 @@ class _PresetWritePolicy:
             return True
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
+    def _placeholder(self, type_name: str) -> dict[str, str]:
+        marker = {"unknown": type_name}
+        self._unknown_placeholders[id(marker)] = marker
+        return marker
+
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
         """Record an unwritable value and return its unknown marker."""
         type_name = type(value).__name__
@@ -110,7 +116,7 @@ class _PresetWritePolicy:
             f"Cannot write the value at {where} ({type_name}); wrote "
             f'{{unknown: "{type_name}"}}.'
         )
-        return {"unknown": type_name}
+        return self._placeholder(type_name)
 
     def unknown_component(
         self, obj: object, position: Position | None, reason: str
@@ -123,7 +129,7 @@ class _PresetWritePolicy:
             f'{{unknown: "{type_name}"}} without that component\'s settings; '
             "rebuild the component and pass it with fill."
         )
-        return {"unknown": type_name}
+        return self._placeholder(type_name)
 
 
 def _bundled_default_strategy(strategy_position: Position, problem: Any) -> Any:

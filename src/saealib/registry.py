@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import importlib
 import inspect
+import math
 from collections.abc import Callable, Mapping
 from typing import Any, Protocol, TypeVar, cast
 
@@ -472,21 +473,80 @@ def _shared_mapping_spec(values: Mapping[str, Any], location_prefix: str) -> Any
 _SHARED_ARGUMENT = object()
 
 
+def _same_shared_float(left: float, right: float) -> bool:
+    """Compare floats with NaNs equal and signed zeros distinct."""
+    if math.isnan(left) or math.isnan(right):
+        return math.isnan(left) and math.isnan(right)
+    if left == 0.0 and right == 0.0:
+        return math.copysign(1.0, left) == math.copysign(1.0, right)
+    return left == right
+
+
+def _same_shared_float_array(left: np.ndarray, right: np.ndarray) -> bool:
+    if not np.array_equal(left, right, equal_nan=True):
+        return False
+    zeros = (left == 0) & (right == 0)
+    if not bool(np.any(zeros)):
+        return True
+    zero_indexes = zeros.reshape(-1)
+    return bool(
+        np.array_equal(
+            np.signbit(left.reshape(-1)[zero_indexes]),
+            np.signbit(right.reshape(-1)[zero_indexes]),
+        )
+    )
+
+
+def _same_shared_value(left: Any, right: Any) -> bool:
+    """Compare two shared start values by type, dtype, shape, and value."""
+    if type(left) is not type(right):
+        return False
+    if type(left) is np.ndarray:
+        if left.dtype != right.dtype or left.shape != right.shape:
+            return False
+        if left.dtype.kind == "f":
+            return _same_shared_float_array(left, right)
+        if left.dtype.kind == "c":
+            return _same_shared_float_array(
+                left.real, right.real
+            ) and _same_shared_float_array(left.imag, right.imag)
+        return bool(np.array_equal(left, right))
+    if type(left) is tuple:
+        return len(left) == len(right) and all(
+            _same_shared_value(a, b) for a, b in zip(left, right, strict=True)
+        )
+    if type(left) is complex:
+        return _same_shared_float(left.real, right.real) and _same_shared_float(
+            left.imag, right.imag
+        )
+    if type(left) is float:
+        return _same_shared_float(left, right)
+    return left == right
+
+
+def _same_shared_values(left: Any, right: Any) -> bool:
+    """Compare two shared start-value mappings."""
+    if not isinstance(left, Mapping) or not isinstance(right, Mapping):
+        return False
+    return set(left) == set(right) and all(
+        _same_shared_value(left[name], right[name]) for name in left
+    )
+
+
 def _optimizer_shared_value(obj: Any, recorded_value: Any, location: str) -> Any:
     """Return the value to write for an optimizer's shared argument.
 
     ``_SHARED_ARGUMENT`` means write it as any other constructor argument.
     """
-    from saealib.execution.driving import Optimizer
-
-    if not isinstance(obj, Optimizer):
-        return _SHARED_ARGUMENT
-    if getattr(obj, "_shared_values", _MISSING) is _MISSING:
+    held = getattr(obj, "_shared_values", _MISSING)
+    if held is _MISSING:
         return None
-    if getattr(obj, "_branch_shared_override", False) is True:
-        held = obj._shared_values
-        if isinstance(held, Mapping) and held:
-            return _shared_mapping_spec(held, location)
+    if (
+        getattr(obj, "_branch_shared_override", False) is True
+        and isinstance(held, Mapping)
+        and held
+    ):
+        return _shared_mapping_spec(held, location)
     if not isinstance(recorded_value, dict):
         return _SHARED_ARGUMENT
     from saealib.component._shared import _shared_values
@@ -496,6 +556,65 @@ def _optimizer_shared_value(obj: Any, recorded_value: Any, location: str) -> Any
     except ValidationError:
         return _SHARED_ARGUMENT
     return _shared_mapping_spec(normalized, location)
+
+
+def _contains_generated_placeholder(value: Any, policy: Any) -> bool:
+    """Return whether ``value`` holds a placeholder the write policy generated."""
+    if policy is None:
+        return False
+    placeholders = getattr(policy, "_unknown_placeholders", None)
+    if not isinstance(placeholders, Mapping):
+        return False
+    seen: set[int] = set()
+
+    def contains(node: Any) -> bool:
+        marker = id(node)
+        if marker in placeholders and placeholders[marker] is node:
+            return True
+        if marker in seen:
+            return False
+        seen.add(marker)
+        if isinstance(node, Mapping):
+            return any(contains(item) for item in node.values())
+        if isinstance(node, list | tuple):
+            return any(contains(item) for item in node)
+        return False
+
+    return contains(value)
+
+
+def _require_same_shared_values(
+    obj: Any, params: Any, location: str, policy: Any = None
+) -> None:
+    """Refuse ``params`` unless its construction gives ``obj``'s shared values."""
+    held = getattr(obj, "_shared_values", None)
+    if not isinstance(held, Mapping) or not held:
+        return
+    cls = type(obj)
+    try:
+        built = _build_value(params)
+        again = cls(*built) if isinstance(built, list) else cls(**built)
+    except Exception as error:
+        if _contains_generated_placeholder(params, policy):
+            return
+        refusal = ConfigurationError(
+            f"Cannot serialize {location}: constructing {cls.__name__} from "
+            "the arguments to write failed "
+            f"({type(error).__name__}: {error}); its shared start values would "
+            "not be reproduced (shared_values_not_serializable); pass the "
+            "shared values through the shared argument unchanged or define "
+            "_registry_spec",
+            code="shared_values_not_serializable",
+        )
+        raise refusal from error
+    if not _same_shared_values(getattr(again, "_shared_values", None), held):
+        raise ConfigurationError(
+            f"Cannot serialize {location}: constructing {cls.__name__} from "
+            "the arguments to write gives other shared start values "
+            "(shared_values_not_serializable); pass the shared values through "
+            "the shared argument unchanged or define _registry_spec",
+            code="shared_values_not_serializable",
+        )
 
 
 def _constructor_value(obj: Any, name: str) -> Any:
@@ -628,19 +747,11 @@ def _constructor_spec(
     def parameter_spec(parameter: inspect.Parameter, value: Any, reserved: bool) -> Any:
         value_path = (*path, parameter.name)
         value_position = _attribute_position(position, parameter.name)
-        if parameter.name == "shared":
-            argument = None if recorded is None else recorded.get("shared")
-            recorded_value = (
-                argument.value
-                if argument is not None and argument.recorded
-                else _MISSING
-            )
+        if is_optimizer and parameter.name == "shared":
             location = _path_text(value_path, root)
-            written = _optimizer_shared_value(obj, recorded_value, location)
+            written = _optimizer_shared_value(obj, value, location)
             if written is not _SHARED_ARGUMENT:
                 return written
-            if is_optimizer and recorded_value is not _MISSING:
-                value = recorded_value
         try:
             return _to_spec(
                 value,
@@ -729,15 +840,6 @@ def _constructor_spec(
                         f"attribute {name!r} matching **{name} constructor "
                         "parameter is not a mapping."
                     )
-                recorded_kwargs: Mapping[str, Any] | None = None
-                if recorded is not None:
-                    argument = recorded.get(name)
-                    if (
-                        argument is not None
-                        and argument.recorded
-                        and isinstance(argument.value, Mapping)
-                    ):
-                        recorded_kwargs = argument.value
                 for key, item in value.items():
                     if policy is not None and policy.skip_parameter(
                         str(key), item, obj
@@ -748,22 +850,12 @@ def _constructor_spec(
                             f"Cannot serialize {_path_text(path, root)}[{key!r}]: "
                             f"**{name} key collides with a constructor parameter"
                         )
-                    if key == "shared":
+                    if is_optimizer and key == "shared":
                         location = _path_text((*path, key), root)
-                        recorded_item = (
-                            recorded_kwargs.get("shared", _MISSING)
-                            if recorded_kwargs is not None
-                            else _MISSING
-                        )
-                        candidate = (
-                            recorded_item if recorded_item is not _MISSING else item
-                        )
-                        written = _optimizer_shared_value(obj, candidate, location)
+                        written = _optimizer_shared_value(obj, item, location)
                         if written is not _SHARED_ARGUMENT:
                             params[key] = written
                             continue
-                        if is_optimizer and recorded_item is not _MISSING:
-                            item = recorded_item
                     params[key] = _to_spec(
                         item,
                         (*path, key),
@@ -781,6 +873,8 @@ def _constructor_spec(
             params[name] = parameter_spec(parameter, value, reserved)
         spec = {"type": type_name, "params": params}
 
+    if is_optimizer and cls.__init__ is not _Optimizer.__init__:
+        _require_same_shared_values(obj, spec["params"], _path_text(path, root), policy)
     return _with_setting_spec(spec, obj, path, active, seen, root)
 
 

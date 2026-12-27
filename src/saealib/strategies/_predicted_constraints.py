@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import copy
 import warnings
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 
 from saealib._observations import SURROGATE
+from saealib.acquisition.base import AcquisitionResult, _reading
 from saealib.execution._active import _current_optimization
 from saealib.execution._derivation import aggregate_violations, collection_x
 from saealib.feedback import (
@@ -19,7 +22,13 @@ from saealib.population.population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
 )
-from saealib.surrogate.prediction import _stored_kind
+from saealib.surrogate._prediction_meaning import _channel_read
+from saealib.surrogate.prediction import (
+    PredictionChannel,
+    _channel_kind,
+    _reading_channel,
+    _stored_kind,
+)
 
 _PREDICTED_SOURCE = OBJECTIVE_SOURCE_CODES[SURROGATE]
 
@@ -93,6 +102,130 @@ def _without_filled_mask(feedback: FeedbackResult) -> FeedbackResult:
         feedback.source,
         artifacts,
     )
+
+
+def _predicted_cv(g: np.ndarray, x: Any, problem: Any) -> np.ndarray:
+    """Aggregate predicted constraints; a non-finite row has positive infinity."""
+    cv = np.full(len(g), np.inf, dtype=np.float64)
+    finite = np.isfinite(g).reshape(len(g), -1).all(axis=1)
+    if finite.any():
+        x_rows = x[finite] if isinstance(x, np.ndarray) else x.take(finite)
+        optimization = _current_optimization()
+        cv[finite] = (
+            aggregate_violations(None, problem.constraints, g[finite], x_rows)
+            if optimization is None
+            else optimization.aggregate_cv(g[finite], x_rows)
+        )
+    return cv
+
+
+def _reads_constraint_prediction(acquisition: Any, prediction: Any) -> bool:
+    """Return whether ``acquisition`` reads a channel with constraint predictions."""
+    parts = getattr(acquisition, "acquisitions", None)
+    names = list(parts) if isinstance(parts, Mapping) else [_channel_read(acquisition)]
+    return any(
+        name in prediction.channels
+        and _channel_kind(prediction.channels[name]) == "constraint"
+        for name in names
+    )
+
+
+def _predicted_rule_result(
+    acquisition: Any,
+    candidates: Any,
+    prediction: Any,
+    problem: Any,
+    comparator: Any,
+) -> tuple[Any, np.ndarray, np.ndarray] | None:
+    """Return the predicted objective channel and comparator rule result."""
+    n_constraints = len(problem.constraints or ())
+    if n_constraints == 0 or prediction is None:
+        return None
+    if not {"f", "g", "cv"} <= set(candidates.schema):
+        return None
+    objective = prediction.channels.get("objective")
+    if objective is None or _channel_kind(objective) != "objective":
+        return None
+    if objective.value.shape[0] != len(candidates):
+        return None
+    matrices = _constraint_matrices(prediction)
+    g = _predicted_g(matrices, n_constraints, len(candidates))
+    if g is None or _reads_constraint_prediction(acquisition, prediction):
+        return None
+    x = collection_x(candidates)
+    cv = _predicted_cv(g, x, problem)
+    finite = np.isfinite(objective.value).all(axis=1) & np.isfinite(g).all(axis=1)
+    f = np.where(finite[:, None], objective.value, np.nan)
+    rows = candidates.extract(np.arange(len(candidates), dtype=np.intp))
+    rows.update_rows(
+        np.arange(len(rows), dtype=np.intp),
+        {
+            "f": np.array(f, dtype=np.float64, copy=True),
+            "g": np.array(g, dtype=np.float64, copy=True),
+            "cv": cv,
+        },
+    )
+    tier, values = comparator._rule_result(rows, problem)
+    return objective, tier, values
+
+
+def _with_rule_values(prediction: Any, objective: Any, values: np.ndarray) -> Any:
+    """Return ``prediction`` with comparison values in place of objective values."""
+    columns = objective.value.shape[1]
+    comparison = np.asarray(values[:, :columns], dtype=np.float64)
+    if np.array_equal(comparison, objective.value, equal_nan=True):
+        return prediction
+    replaced = copy.copy(prediction)
+    replaced.channels = dict(prediction.channels)
+    replaced.channels["objective"] = PredictionChannel(
+        value=comparison,
+        std=objective.std,
+        covariance=objective.covariance,
+        samples=objective.samples,
+        metadata=objective.metadata,
+        kind=_stored_kind(objective),
+    )
+    return replaced
+
+
+def _with_tiered_scores(
+    result: AcquisitionResult, tier: np.ndarray | None
+) -> AcquisitionResult:
+    """Replace scores with tier-then-score ranks when the rule creates tiers."""
+    if tier is None or result.scores is None or len(np.unique(tier)) <= 1:
+        return result
+    scores = np.where(np.isfinite(result.scores), result.scores, -np.inf)
+    keys = np.column_stack((-tier, scores))
+    _, places = np.unique(keys, axis=0, return_inverse=True)
+    return AcquisitionResult(
+        scores=np.asarray(places, dtype=np.float64).reshape(-1),
+        artifacts=result.artifacts,
+    )
+
+
+def _score_candidates(
+    acquisition: Any,
+    candidates: Any,
+    candidates_x: Any,
+    prediction: Any,
+    archive: Any,
+    *,
+    comparator: Any,
+    problem: Any,
+) -> AcquisitionResult:
+    """Score candidates with predicted constraints ordered by the comparator rule."""
+    evaluation_prediction = prediction
+    tier = None
+    ordered = _predicted_rule_result(
+        acquisition, candidates, prediction, problem, comparator
+    )
+    if ordered is not None:
+        objective, tier, values = ordered
+        evaluation_prediction = _with_rule_values(prediction, objective, values)
+    read = _reading_channel(evaluation_prediction, _channel_read(acquisition))
+    with _reading(acquisition, read):
+        result = acquisition.evaluate(candidates_x, read, archive)
+    return _with_tiered_scores(result, tier)
 
 
 def _with_predicted_constraints(

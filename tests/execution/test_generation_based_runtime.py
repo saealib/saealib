@@ -30,6 +30,7 @@ from _support.driven_runtimes import strategy_runtime_context
 from _support.evaluation_plans import ContractPlanner, EmptyPlan
 from _support.feedback_fixtures import RecordingFeedback, UnknownCandidateFeedback
 from _support.narrowing import root_strategy
+from _support.prediction_fixtures import FixedChannelManager, FixedScoreAcquisition
 from _support.problems import (
     linear_permutation_problem,
     maximised_sphere_problem,
@@ -81,6 +82,7 @@ from saealib.acquisition import (
     ProductOfFeasibility,
     WinRateAcquisition,
 )
+from saealib.comparators import FeasibilityFirst
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
@@ -851,6 +853,48 @@ def test_proposal_predictions_none_children_and_explicit_predicted_feedback() ->
         )
         assert proposal.predictions is None
         assert proposal.generations == 3
+
+
+def test_generation_based_plan_orders_scored_candidates_by_predicted_constraints(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    rows = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [4.0, 0.0]]
+    channels = {
+        "objective": (np.array([[5.0], [4.0], [3.0], [2.0], [1.0]]), "objective"),
+        "constraint": (np.array([[0.0], [2.0], [1.0], [0.0], [3.0]]), "constraint"),
+    }
+    strategy = GenerationBasedStrategy(
+        0,
+        algorithm=TwoCandidatesAlgorithm(rows),
+        surrogate_manager=FixedChannelManager(channels),
+        acquisition=FixedScoreAcquisition([10.0, 100.0, 50.0, 20.0, 200.0]),
+        evaluation_planner=TopKEvaluation(3),
+    )
+    comparator = SingleObjectiveComparator(constraint_rule=FeasibilityFirst())
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(1),
+        comparator=comparator,
+    )
+    with checked_runtime(optimizer, seed=3) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        observation = runtime.optimizer.observation
+        population = observation.population.extract(
+            np.arange(len(observation.population))
+        )
+        archive = observation.archive.extract(np.arange(len(observation.archive)))
+        proposal = runtime.optimizer.strategy.propose(
+            population,
+            archive,
+            limit=None,
+            comparator=runtime.optimizer.comparator,
+        )
+    np.testing.assert_array_equal(proposal.scores, [3.0, 1.0, 2.0, 4.0, 0.0])
+    ids = proposal.candidates.get_array("id")
+    assert proposal.plan.requests[0].candidate_ids.tolist() == ids[[3, 0, 2]].tolist()
 
 
 class _ProposalLog(GenerationBasedStrategy):

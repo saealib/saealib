@@ -43,6 +43,7 @@ from saealib import (
 from saealib.acquisition import MeanPrediction, NoveltyAcquisition
 from saealib.acquisition.ehvi import EHVIAcquisition
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.component import Component
 from saealib.crossover import CrossoverCategorical, CrossoverIntegerSBX
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution import driving
@@ -333,6 +334,54 @@ class _ReconstructionChangingSharedOptimizer(driving.Optimizer):
             initializer=RandomInitializer(2, 2),
             termination=max_gen(1),
             shared=shared,
+        )
+
+
+@register("PresetTypedLocalSharedOptimizer")
+class _TypedLocalSharedOptimizer(driving.Optimizer):
+    def __init__(self, strategy, type: str = "builtins.dict") -> None:
+        self.type = type
+        super().__init__(
+            strategy=strategy, shared={"v": int(isinstance(strategy, dict))}
+        )
+
+
+@register("PresetUntypedLocalSharedOptimizer")
+class _UntypedLocalSharedOptimizer(driving.Optimizer):
+    def __init__(self, strategy) -> None:
+        super().__init__(
+            strategy=strategy, shared={"v": int(isinstance(strategy, dict))}
+        )
+
+
+@register("PresetDoublingUnknownSharedOptimizer")
+class _DoublingUnknownSharedOptimizer(driving.Optimizer):
+    def __init__(self, strategy=None, shared=None) -> None:
+        super().__init__(
+            strategy=strategy,
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+            shared={name: value * 2 for name, value in (shared or {}).items()},
+        )
+
+
+@register("PresetStartExtraComponentOptimizer")
+class _StartExtraComponentOptimizer(driving.Optimizer):
+    def __init__(
+        self,
+        strategy=None,
+        initializer=None,
+        termination=None,
+        start: int = 3,
+        extra=None,
+    ) -> None:
+        self.start = start
+        self.extra = extra
+        super().__init__(
+            strategy=strategy,
+            initializer=initializer,
+            termination=termination,
+            shared={"v": start},
         )
 
 
@@ -2170,7 +2219,14 @@ def test_preset_with_unknown_component_and_shared_values_saves_and_can_be_filled
         warnings.simplefilter("always")
         path = save_preset(optimizer, tmp_path / "unknown_shared.yaml")
 
-    assert any("strategy.template.strategy" in str(item.message) for item in recorded)
+    messages = [str(item.message) for item in recorded]
+    assert any("strategy.template.strategy" in message for message in messages)
+    assert any(
+        "shared values" in message
+        and "not checked" in message
+        and "may differ after loading" in message
+        for message in messages
+    )
     saved = yaml.safe_load(path.read_text(encoding="utf-8"))
     inner_params = saved["strategy"]["params"]["template"]["params"]
     assert inner_params["strategy"] == {"unknown": "_LocalLabelledStrategy"}
@@ -2277,6 +2333,148 @@ def test_none_passing_optimizer_writes_recorded_kwargs_shared_value() -> None:
     optimizer = _NonePassingSharedOptimizer(shared=1)
     spec = to_spec(optimizer)
     assert spec["params"]["shared"] == 1
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        pytest.param(_TypedLocalSharedOptimizer, id="typed"),
+        pytest.param(_UntypedLocalSharedOptimizer, id="untyped"),
+    ],
+)
+def test_type_dependent_optimizer_with_unknown_component_saves_and_fills(
+    factory, tmp_path: Path
+) -> None:
+    class _LocalStrategy(OptimizationStrategy):
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            raise NotImplementedError
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ):
+            pass
+
+    inner = factory(_LocalStrategy())
+    holder = _TemplateHolderStrategy(inner, ratio=0.7)
+    optimizer = driving.Optimizer(
+        _problem(),
+        strategy=holder,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(optimizer, tmp_path / "type_dependent.yaml")
+
+    messages = [str(item.message) for item in recorded]
+    assert any("strategy.template.strategy" in message for message in messages)
+    assert any(
+        "shared values" in message
+        and "not checked" in message
+        and "may differ after loading" in message
+        for message in messages
+    )
+    loaded = load_preset(path, fill={"strategy.template.strategy": _LocalStrategy()})
+    template = loaded["strategy"].template
+    assert inner._shared_values == {"v": 0}
+    assert template._shared_values == inner._shared_values
+
+
+def test_doubling_optimizer_with_unknown_component_saves_with_shared_warning(
+    tmp_path: Path,
+) -> None:
+    class _LocalStrategy(OptimizationStrategy):
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            raise NotImplementedError
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ):
+            pass
+
+    inner = _DoublingUnknownSharedOptimizer(strategy=_LocalStrategy(), shared={"v": 5})
+    holder = _TemplateHolderStrategy(inner, ratio=0.7)
+    optimizer = driving.Optimizer(
+        _problem(),
+        strategy=holder,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(optimizer, tmp_path / "doubling_unknown.yaml")
+
+    messages = [str(item.message) for item in recorded]
+    assert any(
+        "_DoublingUnknownSharedOptimizer" in message
+        and "shared values" in message
+        and "not checked" in message
+        and "may differ after loading" in message
+        for message in messages
+    )
+    loaded = load_preset(path, fill={"strategy.template.strategy": _LocalStrategy()})
+    assert (
+        loaded["strategy"].template._shared_values == inner._shared_values == {"v": 10}
+    )
+
+
+def test_branch_copy_with_start_and_unknown_component_saves_with_shared_warning(
+    checked_runtime, tmp_path: Path
+) -> None:
+    class _LocalComponent(Component):
+        pass
+
+    template = _StartExtraComponentOptimizer(
+        strategy=DirectStrategy(algorithm=_ga()),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+        start=5,
+        extra=_LocalComponent(),
+    )
+    copies: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            copies.append(
+                strategy.branch(strategy.template, key="copy", shared={"v": 7})
+            )
+
+    caller = Caller(action)
+    caller.template = template
+    outer = driving.Optimizer(
+        _problem(),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
+    with checked_runtime(outer, seed=0) as runtime:
+        for _ in range(5):
+            runtime.step()
+            if copies:
+                break
+    assert copies
+    copy = copies[0]
+    wrapped = driving.Optimizer(
+        _problem(),
+        strategy=_TemplateHolderStrategy(copy, ratio=0.7),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(wrapped, tmp_path / "branch_unknown.yaml")
+
+    messages = [str(item.message) for item in recorded]
+    assert any(
+        "_StartExtraComponentOptimizer" in message
+        and "shared values" in message
+        and "not checked" in message
+        and "may differ after loading" in message
+        for message in messages
+    )
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    template_params = saved["strategy"]["params"]["template"]["params"]
+    assert template_params["extra"] == {"unknown": "_LocalComponent"}
 
 
 def test_branch_copy_writes_the_shared_values_it_started_from(

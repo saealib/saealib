@@ -68,7 +68,7 @@ class _PresetWritePolicy:
 
     def __init__(self) -> None:
         self.events: list[str] = []
-        self._unknown_writes = 0
+        self._unknown_component_writes = 0
 
     @staticmethod
     def _is_problem(value: object) -> bool:
@@ -104,8 +104,15 @@ class _PresetWritePolicy:
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
     def _placeholder(self, type_name: str) -> dict[str, str]:
-        self._unknown_writes += 1
         return {"unknown": type_name}
+
+    def shared_values_not_checked(self, type_name: str, location: str) -> None:
+        """Record that an unknown component kept the shared values unchecked."""
+        self.events.append(
+            f"The shared values of {type_name} at {location} were not checked "
+            "and may differ after loading: an unknown component is among the "
+            "arguments to write."
+        )
 
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
         """Record an unwritable value and return its unknown marker."""
@@ -128,6 +135,7 @@ class _PresetWritePolicy:
             f'{{unknown: "{type_name}"}} without that component\'s settings; '
             "rebuild the component and pass it with fill."
         )
+        self._unknown_component_writes += 1
         return self._placeholder(type_name)
 
 

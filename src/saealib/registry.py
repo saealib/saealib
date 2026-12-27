@@ -559,25 +559,36 @@ def _optimizer_shared_value(obj: Any, recorded_value: Any, location: str) -> Any
     return _shared_mapping_spec(normalized, location)
 
 
-def _policy_unknown_writes(policy: Any) -> int:
-    count = getattr(policy, "_unknown_writes", 0)
+def _policy_unknown_component_writes(policy: Any) -> int:
+    count = getattr(policy, "_unknown_component_writes", 0)
     return count if type(count) is int else 0
 
 
 def _require_same_shared_values(
-    obj: Any, params: Any, location: str, unknown_written: bool = False
+    obj: Any,
+    params: Any,
+    location: str,
+    unknown_component: bool = False,
+    policy: Any = None,
 ) -> None:
     """Refuse ``params`` unless its construction gives ``obj``'s shared values."""
     held = getattr(obj, "_shared_values", None)
     if not isinstance(held, Mapping) or not held:
         return
     cls = type(obj)
+    if unknown_component:
+        warn = (
+            None
+            if policy is None
+            else getattr(policy, "shared_values_not_checked", None)
+        )
+        if callable(warn):
+            warn(cls.__name__, location)
+        return
     type_name = _find_registered_name(cls) or _dotted_path(cls)
     try:
         again = _construct_from_params(cls, type_name, params)
     except Exception as error:
-        if unknown_written:
-            return
         refusal = ConfigurationError(
             f"Cannot serialize {location}: constructing {cls.__name__} from "
             "the arguments to write failed "
@@ -755,7 +766,7 @@ def _constructor_spec(
     variable_positional = next(
         (p for p in parameters if p.kind is p.VAR_POSITIONAL), None
     )
-    unknown_writes_before = _policy_unknown_writes(policy)
+    unknown_components_before = _policy_unknown_component_writes(policy)
     spec: dict[str, Any]
     if variable_positional is not None:
         parameter = variable_positional
@@ -875,9 +886,15 @@ def _constructor_spec(
         spec = {"type": type_name, "params": params}
 
     if is_optimizer and cls.__init__ is not _Optimizer.__init__:
-        unknown_written = _policy_unknown_writes(policy) != unknown_writes_before
+        unknown_component = (
+            _policy_unknown_component_writes(policy) != unknown_components_before
+        )
         _require_same_shared_values(
-            obj, spec["params"], _path_text(path, root), unknown_written
+            obj,
+            spec["params"],
+            _path_text(path, root),
+            unknown_component,
+            policy,
         )
     return _with_setting_spec(spec, obj, path, active, seen, root)
 

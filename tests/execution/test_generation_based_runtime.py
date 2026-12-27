@@ -14,9 +14,11 @@ from _support.collection_helpers import (
     UNKNOWN_SOURCE_CODE,
     assert_same_collections,
     collection_ids,
+    constraint_source_codes,
     objective_source_codes,
 )
 from _support.component_fakes import (
+    ConstantRegression,
     EmptyGA,
     FaultyGlobalManager,
     FaultyRBF,
@@ -538,11 +540,18 @@ def test_constrained_composite_manager_and_pairwise_feedback_refusal() -> None:
                 assert collection.get_array("cv")[row] == pytest.approx(
                     max(0.0, expected)
                 )
-        assert SURROGATE_SOURCE_CODE in objective_source_codes(obs.population)
-        for row, code in enumerate(objective_source_codes(obs.population)):
-            if code == SURROGATE_SOURCE_CODE:
-                assert obs.population.get_array("g")[row, 0] == 0.0
-                assert obs.population.get_array("cv")[row] == 0.0
+        sources = objective_source_codes(obs.population)
+        assert SURROGATE_SOURCE_CODE in sources
+        predicted_rows = [
+            row for row, code in enumerate(sources) if code == SURROGATE_SOURCE_CODE
+        ]
+        for row in predicted_rows:
+            value = obs.population.get_array("g")[row, 0]
+            assert np.isfinite(value)
+            assert obs.population.get_array("cv")[row] == pytest.approx(max(0.0, value))
+        assert any(
+            obs.population.get_array("g")[row, 0] != 0.0 for row in predicted_rows
+        )
     problem = optional_constraint_sphere_problem()
     pairwise = PairwiseSurrogateManager(RecordingComparison())
     with strategy_runtime_context(
@@ -561,6 +570,167 @@ def test_constrained_composite_manager_and_pairwise_feedback_refusal() -> None:
         with pytest.raises(ValidationError, match="objective channel"):
             run.step()
         assert run.ledger.charged == 8
+
+
+class _FeedbackRecordingGA(RecordingGA):
+    def __init__(self, **options: Any) -> None:
+        super().__init__(**options)
+        self.feedbacks: list[Any] = []
+
+    def tell(self, population, offspring, feedback, *, comparator):
+        self.feedbacks.append(feedback)
+        super().tell(population, offspring, feedback, comparator=comparator)
+
+
+def test_generation_inner_generations_receive_predicted_constraint_values() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "constraint": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    algorithm = baseline_ga(problem, cls=_FeedbackRecordingGA)
+    with strategy_runtime_context(
+        problem,
+        generation_strategy(
+            problem,
+            gen_ctrl=1,
+            algorithm=algorithm,
+            manager=manager,
+            feedback_builder=TrueOnlyFeedback(),
+        ),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(3),
+        seed=3,
+    ) as run:
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
+    inner = [item for item in algorithm.feedbacks if not item.evaluated_mask.any()]
+    evaluated = [item for item in algorithm.feedbacks if item.evaluated_mask.all()]
+    assert inner and evaluated
+    for feedback in inner:
+        np.testing.assert_allclose(feedback.g, 3.0)
+        np.testing.assert_allclose(feedback.cv, 3.0)
+    for feedback in evaluated:
+        np.testing.assert_allclose(feedback.cv, np.maximum(0.0, feedback.g[:, 0]))
+        assert not np.allclose(feedback.g, 3.0)
+
+
+def test_generation_with_predicted_feedback_keeps_evaluated_constraints() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "constraint": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    algorithm = baseline_ga(problem, cls=_FeedbackRecordingGA)
+    with strategy_runtime_context(
+        problem,
+        generation_strategy(
+            problem,
+            gen_ctrl=1,
+            algorithm=algorithm,
+            manager=manager,
+            feedback_builder=PredictedFeedback(),
+        ),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(3),
+        seed=3,
+    ) as run:
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
+        observation = run.optimization.observation
+        population = observation.population
+        for row in range(len(population)):
+            expected = float(np.sum(population.get_array("x")[row]))
+            assert population.get_array("g")[row, 0] == pytest.approx(expected)
+            assert population.get_array("cv")[row] == pytest.approx(max(0.0, expected))
+        assert all(
+            code == TRUE_SOURCE_CODE for code in constraint_source_codes(population)
+        )
+        assert all(
+            code == TRUE_SOURCE_CODE
+            for code in constraint_source_codes(observation.archive)
+        )
+    predicted = [item for item in algorithm.feedbacks if item.g is not None]
+    evaluated = [item for item in algorithm.feedbacks if item.g is None]
+    assert predicted and evaluated
+    for feedback in predicted:
+        np.testing.assert_allclose(feedback.g, 3.0)
+        np.testing.assert_allclose(feedback.cv, 3.0)
+    for feedback in evaluated:
+        assert all(code == SURROGATE_SOURCE_CODE for code in feedback.source.tolist())
+        assert not feedback.evaluated_mask.any()
+
+
+def test_generation_reports_unusable_constraint_prediction_once() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "first": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+            "second": GlobalSurrogateManager(
+                ConstantRegression(7.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        generation_strategy(problem, gen_ctrl=2, manager=manager),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(2),
+        seed=3,
+    ) as run:
+        with pytest.warns(RuntimeWarning, match="constraint") as caught:
+            assert drive_limited(run)[-1] is StepStatus.FINISHED
+        assert len(caught) == 1
+
+
+def test_generation_zero_inner_generations_reports_multiple_channels() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "first": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+            "second": GlobalSurrogateManager(
+                ConstantRegression(7.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        generation_strategy(
+            problem,
+            gen_ctrl=0,
+            manager=manager,
+            feedback_builder=PredictedFeedback(),
+        ),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(2),
+        seed=3,
+    ) as run:
+        with pytest.warns(RuntimeWarning, match="prediction channels") as caught:
+            assert drive_limited(run)[-1] is StepStatus.FINISHED
+        assert len(caught) == 1
+        observation = run.optimization.observation
+        for collection in (observation.population, observation.archive):
+            x = np.asarray(collection.get_array("x"), dtype=float)
+            expected_g = np.sum(x, axis=1)
+            np.testing.assert_allclose(collection.get_array("g")[:, 0], expected_g)
+            np.testing.assert_allclose(
+                collection.get_array("cv"), np.maximum(0.0, expected_g)
+            )
+            assert all(
+                code == TRUE_SOURCE_CODE for code in constraint_source_codes(collection)
+            )
 
 
 def test_permutation_run_diagnostics_and_object_space_assembly() -> None:

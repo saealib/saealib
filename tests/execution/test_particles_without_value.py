@@ -10,7 +10,12 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
-from _support.collection_helpers import SURROGATE_SOURCE_CODE, TRUE_SOURCE_CODE
+from _support.collection_helpers import (
+    SURROGATE_SOURCE_CODE,
+    TRUE_SOURCE_CODE,
+    UNKNOWN_SOURCE_CODE,
+    constraint_source_codes,
+)
 from _support.strategy_builders import baseline_ga, rbf_surrogate_manager
 
 from saealib import (
@@ -279,6 +284,37 @@ def test_mixed_feedback_updates_personal_bests_from_predictions(
     assert not _without_value(rows).any()
     assert np.isfinite(rows.get_array("cv")).all()
     assert 1 in rows.get_array("pbest_source")
+
+
+def test_covered_candidates_ignore_prefilled_constraint_codes(
+    checked_runtime: Any,
+) -> None:
+    class _PrefilledSwarm(PSO):
+        _takes_rows_without_value = True
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            candidates = super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+            candidates.update_array(
+                "_constraint_source",
+                np.full(len(candidates), 2, dtype=np.uint8),
+            )
+            return candidates
+
+    strategy = DirectStrategy(
+        algorithm=_PrefilledSwarm(), evaluation_planner=_FirstRows(3)
+    )
+    with checked_runtime(_optimizer(strategy, steps=1), seed=1) as runtime:
+        runtime.run()
+        rows = runtime.optimizer.observation.population
+    codes = constraint_source_codes(rows)
+    assert set(codes) <= {TRUE_SOURCE_CODE, UNKNOWN_SOURCE_CODE}
+    assert TRUE_SOURCE_CODE in codes
+    assert UNKNOWN_SOURCE_CODE in codes
 
 
 def test_rows_without_value_rank_after_infeasible_rows(checked_runtime: Any) -> None:

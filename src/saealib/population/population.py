@@ -18,13 +18,28 @@ from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
 from saealib.space.services import DenseNumericView
 
 OBJECTIVE_SOURCE_COLUMN = "objective_source"
+CONSTRAINT_SOURCE_COLUMN = "_constraint_source"
+_CONSTRAINT_SOURCE_CODES = {
+    "true": 0,
+    "predicted": 1,
+    "unrecorded": 255,
+}
 UNKNOWN_SOURCE_CODE = 255
 IN_BOUNDS_COLUMN = "in_bounds"
 
 # Columns the framework itself reads while producing and consuming candidates.
 # ``add_columns`` may add them back, but ``drop_columns`` never removes them.
 _RESERVED_COLUMNS = frozenset(
-    {"x", "f", "g", "cv", "id", OBJECTIVE_SOURCE_COLUMN, IN_BOUNDS_COLUMN}
+    {
+        "x",
+        "f",
+        "g",
+        "cv",
+        "id",
+        OBJECTIVE_SOURCE_COLUMN,
+        CONSTRAINT_SOURCE_COLUMN,
+        IN_BOUNDS_COLUMN,
+    }
 )
 
 if TYPE_CHECKING:

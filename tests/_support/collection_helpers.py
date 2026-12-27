@@ -10,7 +10,10 @@ from saealib import IMPUTED, SURROGATE, TRUE
 from saealib.execution.commit import _AppendEvaluatedRows, _AppendUnevaluatedRows
 from saealib.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.population.population import (
+    CONSTRAINT_SOURCE_COLUMN,
+    OBJECTIVE_SOURCE_COLUMN,
+)
 from saealib.population.population import UNKNOWN_SOURCE_CODE as UNKNOWN_SOURCE_CODE
 
 
@@ -76,6 +79,12 @@ def collection_ids(collection: Any) -> list[int]:
 def objective_source_codes(collection: Any) -> list[int]:
     return np.asarray(
         collection.get_array(OBJECTIVE_SOURCE_COLUMN), dtype=np.uint8
+    ).tolist()
+
+
+def constraint_source_codes(collection: Any) -> list[int]:
+    return np.asarray(
+        collection.get_array(CONSTRAINT_SOURCE_COLUMN), dtype=np.uint8
     ).tolist()
 
 

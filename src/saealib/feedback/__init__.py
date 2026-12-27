@@ -35,6 +35,8 @@ from saealib.component.roles import (
 from saealib.evaluators import EvaluationResult
 from saealib.exceptions import ValidationError
 from saealib.population.population import (
+    _CONSTRAINT_SOURCE_CODES,
+    CONSTRAINT_SOURCE_COLUMN,
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
 )
@@ -46,6 +48,7 @@ if TYPE_CHECKING:
     from saealib.problem import Problem
 
 _NO_DECLARATION = object()
+_FILLED_ROWS_KEY = "_filled_rows"
 
 
 @dataclass(frozen=True)
@@ -336,6 +339,26 @@ def _set_objectives_true(
 ) -> None:
     """Mark the rows of an ``update_rows`` mapping as truly evaluated."""
     _set_objective_source(population, values, OBJECTIVE_SOURCE_CODES[TRUE], n_rows)
+
+
+def _set_constraint_source(
+    population: Population,
+    values: dict[str, Any],
+    codes: np.ndarray | int,
+    n_rows: int,
+) -> None:
+    """Add per-row constraint source codes to an ``update_rows`` mapping."""
+    if CONSTRAINT_SOURCE_COLUMN in population.schema:
+        values[CONSTRAINT_SOURCE_COLUMN] = np.array(
+            np.broadcast_to(np.asarray(codes, dtype=np.uint8), (n_rows,))
+        )
+
+
+def _set_constraints_true(
+    population: Population, values: dict[str, Any], n_rows: int
+) -> None:
+    """Mark the constraint values of an ``update_rows`` mapping as evaluated."""
+    _set_constraint_source(population, values, _CONSTRAINT_SOURCE_CODES["true"], n_rows)
 
 
 @cache
@@ -1029,6 +1052,17 @@ class ComparatorWorstFallback(FeedbackBuilder):
             if self.inner.fallback_policy.source == "unknown"
             else 2
         )
+        artifacts = dict(result.artifacts)
+        if result.g is None and result.cv is None:
+            filled = (
+                np.zeros(len(result.candidate_ids), dtype=bool)
+                if _FILLED_ROWS_KEY not in artifacts
+                else np.array(artifacts[_FILLED_ROWS_KEY], dtype=bool, copy=True)
+            )
+            fulfilled = np.zeros(len(result.candidate_ids), dtype=bool)
+            fulfilled[missing] = True
+            filled |= fulfilled
+            artifacts[_FILLED_ROWS_KEY] = filled
         return FeedbackResult(
             result.candidate_ids,
             f,
@@ -1036,7 +1070,7 @@ class ComparatorWorstFallback(FeedbackBuilder):
             result.cv,
             result.evaluated_mask,
             source,
-            result.artifacts,
+            artifacts,
         )
 
 

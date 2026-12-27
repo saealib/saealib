@@ -11,9 +11,12 @@ from saealib._observations import TRUE
 from saealib.exceptions import EvaluationProtocolError, ValidationError
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
+    _set_constraints_true,
     _set_objectives_true,
 )
 from saealib.population.population import (
+    _CONSTRAINT_SOURCE_CODES,
+    CONSTRAINT_SOURCE_COLUMN,
     IN_BOUNDS_COLUMN,
     OBJECTIVE_SOURCE_COLUMN,
     _in_bounds_rows,
@@ -22,7 +25,17 @@ from saealib.population.population import (
 __all__ = ["append_archive_rows", "apply_true_rows", "rows_for"]
 
 _STANDARD_COLUMNS = frozenset(
-    {"f", "g", "cv", "x", "id", OBJECTIVE_SOURCE_COLUMN, IN_BOUNDS_COLUMN, "genome"}
+    {
+        "f",
+        "g",
+        "cv",
+        "x",
+        "id",
+        OBJECTIVE_SOURCE_COLUMN,
+        CONSTRAINT_SOURCE_COLUMN,
+        IN_BOUNDS_COLUMN,
+        "genome",
+    }
 )
 
 
@@ -68,6 +81,7 @@ def apply_true_rows(
         if name in owner.schema
     }
     _set_objectives_true(owner, values, len(rows))
+    _set_constraints_true(owner, values, len(rows))
     owner.update_rows(rows, values)
 
 
@@ -77,6 +91,7 @@ def add_owner_rows(target: Any, owner: Any, rows: Iterable[int]) -> None:
     extras = _extra_columns(target, owner, None)
     copies_constraints = _copies_constraints(target, owner)
     has_source = OBJECTIVE_SOURCE_COLUMN in target.schema
+    has_constraint_source = CONSTRAINT_SOURCE_COLUMN in target.schema
     inside = _in_bounds_rows(owner)
     for row in rows:
         row = int(row)
@@ -92,6 +107,7 @@ def add_owner_rows(target: Any, owner: Any, rows: Iterable[int]) -> None:
                 individual,
                 has_id,
                 copies_constraints,
+                has_constraint_source,
             )
         )
 
@@ -144,6 +160,8 @@ def append_archive_rows(
     pareto_constraints = _copies_constraints(pareto_archive, owner)
     main_source = OBJECTIVE_SOURCE_COLUMN in archive.schema
     pareto_source = OBJECTIVE_SOURCE_COLUMN in pareto_archive.schema
+    main_constraint_source = CONSTRAINT_SOURCE_COLUMN in archive.schema
+    pareto_constraint_source = CONSTRAINT_SOURCE_COLUMN in pareto_archive.schema
     labelled = IN_BOUNDS_COLUMN in archive.schema
     for row in rows:
         individual = owner[int(row)]
@@ -155,6 +173,7 @@ def append_archive_rows(
             individual,
             has_id,
             main_constraints,
+            main_constraint_source,
         )
         before = len(archive)
         kept_index = archive.add(entry)
@@ -181,6 +200,7 @@ def append_archive_rows(
                     individual,
                     has_id,
                     pareto_constraints,
+                    pareto_constraint_source,
                 )
             )
 
@@ -223,6 +243,7 @@ def _row_entry(
     individual: Any,
     has_id: bool,
     has_constraints: bool,
+    has_constraint_source: bool = False,
 ) -> dict[str, Any]:
     """Return one archive row for ``owner``'s candidate row.
 
@@ -247,4 +268,6 @@ def _row_entry(
         entry["id"] = int(individual.id)
     if has_source:
         entry[OBJECTIVE_SOURCE_COLUMN] = np.uint8(OBJECTIVE_SOURCE_CODES[TRUE])
+    if has_constraint_source:
+        entry[CONSTRAINT_SOURCE_COLUMN] = np.uint8(_CONSTRAINT_SOURCE_CODES["true"])
     return entry

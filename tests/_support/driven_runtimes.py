@@ -115,11 +115,13 @@ def strategy_runtime_context(
     **options: Any,
 ):
     repair = options.pop("repair", None)
+    violation_aggregator = options.pop("violation_aggregator", None)
     root = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(8, 5) if initializer is None else initializer,
         termination=max_gen(2) if termination is None else termination,
         repair=repair,
+        violation_aggregator=violation_aggregator,
     )
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:

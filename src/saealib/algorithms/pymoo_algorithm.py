@@ -23,6 +23,7 @@ from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.population import (
+    CONSTRAINT_SOURCE_COLUMN,
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
     _in_bounds_rows,
@@ -574,35 +575,36 @@ def _mirror_engine_population(
     if survivor_ids is not None:
         new_pop_data["id"] = survivor_ids
     if OBJECTIVE_SOURCE_COLUMN in population.schema:
-        new_pop_data[OBJECTIVE_SOURCE_COLUMN] = _survivor_objective_sources(
-            n, survivor_ids, population, offspring
+        new_pop_data[OBJECTIVE_SOURCE_COLUMN] = _survivor_sources(
+            OBJECTIVE_SOURCE_COLUMN, n, survivor_ids, population, offspring
+        )
+    if CONSTRAINT_SOURCE_COLUMN in population.schema:
+        new_pop_data[CONSTRAINT_SOURCE_COLUMN] = _survivor_sources(
+            CONSTRAINT_SOURCE_COLUMN, n, survivor_ids, population, offspring
         )
     population.clear()
     population._extend_internal(new_pop_data, preserve_ids=True)
 
 
-def _survivor_objective_sources(
+def _survivor_sources(
+    column: str,
     n: int,
     survivor_ids: np.ndarray | None,
     population: Population,
     offspring: Population | None,
 ) -> np.ndarray:
-    """Look up each survivor's objective source code by candidate ID."""
+    """Look up each survivor's source code in ``column`` by candidate ID."""
     sources = np.full(n, UNKNOWN_SOURCE_CODE, dtype=np.uint8)
     if survivor_ids is None or "id" not in population.schema:
         return sources
     known: dict[int, int] = {}
     for rows in (population, offspring):
-        if (
-            rows is None
-            or "id" not in rows.schema
-            or OBJECTIVE_SOURCE_COLUMN not in rows.schema
-        ):
+        if rows is None or "id" not in rows.schema or column not in rows.schema:
             continue
         known.update(
             zip(
                 rows.get_array("id").tolist(),
-                rows.get_array(OBJECTIVE_SOURCE_COLUMN).tolist(),
+                rows.get_array(column).tolist(),
                 strict=True,
             )
         )

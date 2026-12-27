@@ -157,7 +157,11 @@ def rederive_collection_cv(
     A derived declaration is ``(g, x, valid, origin)``: the origin column, when
     present, keeps rows whose origin is not a true evaluation untouched.
     """
-    from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+    from saealib.population.population import (
+        _CONSTRAINT_SOURCE_CODES,
+        CONSTRAINT_SOURCE_COLUMN,
+        OBJECTIVE_SOURCE_COLUMN,
+    )
 
     n_rows = len(collection)
     if not n_rows:
@@ -180,7 +184,13 @@ def rederive_collection_cv(
         if valid_name is not None and valid_name in schema:
             valid = np.asarray(get(valid_name))[:n_rows]
             mask &= ~np.isnan(valid.reshape(n_rows, -1)).any(axis=1)
-        if source_name is not None and (target != "cv" or true_only):
+        if target == "cv" and CONSTRAINT_SOURCE_COLUMN in schema:
+            source = np.asarray(get(CONSTRAINT_SOURCE_COLUMN))[:n_rows]
+            true_code = _CONSTRAINT_SOURCE_CODES["true"]
+            predicted = source == _CONSTRAINT_SOURCE_CODES["predicted"]
+            finite = np.isfinite(g).reshape(n_rows, -1).all(axis=1)
+            mask &= ((source == true_code) | predicted) & (~predicted | finite)
+        elif source_name is not None and (target != "cv" or true_only):
             mask &= _true_rows(collection, n_rows, source_name)
         if not mask.any():
             continue

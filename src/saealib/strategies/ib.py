@@ -33,6 +33,7 @@ from saealib.planning import (
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
+from saealib.strategies._predicted_constraints import _with_predicted_constraints
 from saealib.strategies.base import OptimizationStrategy
 from saealib.strategies.direct import (
     _require_plan,
@@ -184,6 +185,14 @@ def _apply_completed_results(
         and not _requires_full_population(algorithm)
     ):
         feedback = _without_valueless_rows(feedback)
+    feedback = _with_predicted_constraints(
+        feedback,
+        candidates,
+        results.predictions,
+        algorithm.problem,
+        evaluated_ids=ids[rows],
+        population=population,
+    )
     feedback = _with_candidate_cv(feedback, candidates)
     _tell_algorithm(
         algorithm,

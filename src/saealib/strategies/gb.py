@@ -23,6 +23,7 @@ from saealib.planning import (
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
+from saealib.strategies._predicted_constraints import _with_predicted_constraints
 from saealib.strategies.base import OptimizationStrategy
 from saealib.strategies.direct import (
     _needs_every_value,
@@ -296,6 +297,13 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     _EMPTY_IDS,
                     population=population,
                     comparator=comparator,
+                )
+                inner_feedback = _with_predicted_constraints(
+                    inner_feedback,
+                    inner_candidates,
+                    inner_pred,
+                    self.problem,
+                    population=population,
                 )
                 _tell_algorithm(
                     self.algorithm,

@@ -19,7 +19,11 @@ from saealib.feedback import (
     _set_objective_source,
 )
 from saealib.planning import EvaluateAll
-from saealib.population.population import UNKNOWN_SOURCE_CODE
+from saealib.population.population import (
+    _CONSTRAINT_SOURCE_CODES,
+    CONSTRAINT_SOURCE_COLUMN,
+    UNKNOWN_SOURCE_CODE,
+)
 from saealib.registry import register
 from saealib.strategies.base import OptimizationStrategy
 from saealib.surrogate._prediction_meaning import _declares
@@ -419,7 +423,30 @@ def _covering_every_candidate(
     evaluated[rows] = feedback.evaluated_mask[valued]
     codes = np.full(len(ids), UNKNOWN_SOURCE_CODE, dtype=np.uint8)
     codes[rows] = feedback.source[valued]
-    return FeedbackResult(ids, f, g, cv, evaluated, codes)
+    artifacts: dict[str, np.ndarray] = {}
+    if (
+        CONSTRAINT_SOURCE_COLUMN in candidates.schema
+        or CONSTRAINT_SOURCE_COLUMN in feedback.artifacts
+    ):
+        constraint_sources = np.full(
+            len(ids),
+            _CONSTRAINT_SOURCE_CODES["unrecorded"],
+            dtype=np.uint8,
+        )
+        if CONSTRAINT_SOURCE_COLUMN in feedback.artifacts:
+            provided = np.asarray(
+                feedback.artifacts[CONSTRAINT_SOURCE_COLUMN], dtype=np.uint8
+            )
+            for index, candidate_id in enumerate(named):
+                constraint_sources[row_of[int(candidate_id)]] = provided[index]
+        else:
+            for index, candidate_id in enumerate(named):
+                if feedback.evaluated_mask[index]:
+                    constraint_sources[row_of[int(candidate_id)]] = (
+                        _CONSTRAINT_SOURCE_CODES["true"]
+                    )
+        artifacts[CONSTRAINT_SOURCE_COLUMN] = constraint_sources
+    return FeedbackResult(ids, f, g, cv, evaluated, codes, artifacts)
 
 
 def _allows_refill(algorithm: Any) -> bool:
@@ -480,5 +507,12 @@ def _offspring_for_feedback(
     if feedback.cv is not None:
         values["cv"] = feedback.cv
     _set_objective_source(offspring, values, feedback.source, len(offspring))
+    if (
+        CONSTRAINT_SOURCE_COLUMN in feedback.artifacts
+        and CONSTRAINT_SOURCE_COLUMN in offspring.schema
+    ):
+        values[CONSTRAINT_SOURCE_COLUMN] = np.asarray(
+            feedback.artifacts[CONSTRAINT_SOURCE_COLUMN], dtype=np.uint8
+        )
     offspring.update_rows(np.arange(len(offspring)), values)
     return offspring

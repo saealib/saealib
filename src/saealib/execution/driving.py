@@ -60,11 +60,16 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_COLUMN,
     TRUE,
     UNKNOWN_SOURCE_CODE,
+    _set_constraints_true,
     _set_objectives_true,
 )
 from saealib.planning import FidelityPromotion, RepeatedEvaluation
 from saealib.population import DenseVectorBatch, Population
-from saealib.population.population import _in_bounds_rows
+from saealib.population.population import (
+    _CONSTRAINT_SOURCE_CODES,
+    CONSTRAINT_SOURCE_COLUMN,
+    _in_bounds_rows,
+)
 from saealib.registry import register
 from saealib.termination import Termination
 from saealib.variables import CategoricalVariable, IntegerVariable
@@ -861,6 +866,10 @@ class Optimizer(Component):
         _check_stored_rows(self.problem, candidates, stored_rows)
         candidates = self._repaired_candidates(candidates, np.flatnonzero(unstored))
         self._derive_stored_cv(candidates, stored_rows)
+        if CONSTRAINT_SOURCE_COLUMN in candidates.schema and len(stored_rows):
+            source = candidates.get_array(CONSTRAINT_SOURCE_COLUMN).copy()
+            source[stored_rows] = _CONSTRAINT_SOURCE_CODES["true"]
+            candidates.update_array(CONSTRAINT_SOURCE_COLUMN, source)
         _intake(
             candidates,
             stored_rows,
@@ -905,6 +914,12 @@ class Optimizer(Component):
             if len(unknown):
                 source[unknown] = OBJECTIVE_SOURCE_CODES[TRUE]
                 archive.update_array(OBJECTIVE_SOURCE_COLUMN, source)
+        if CONSTRAINT_SOURCE_COLUMN in archive.schema:
+            source = archive.get_array(CONSTRAINT_SOURCE_COLUMN).copy()
+            unknown = rows[source[rows] == _CONSTRAINT_SOURCE_CODES["unrecorded"]]
+            if len(unknown):
+                source[unknown] = _CONSTRAINT_SOURCE_CODES["true"]
+                archive.update_array(CONSTRAINT_SOURCE_COLUMN, source)
         archive._refresh_in_bounds()
 
     def _derive_stored_cv(self, collection: Population, rows: Any) -> None:
@@ -1190,6 +1205,7 @@ def _dropped_duplicates(
     duplicates._extend_internal(rows, preserve_ids=True)
     values: dict[str, Any] = {}
     _set_objectives_true(duplicates, values, len(duplicates))
+    _set_constraints_true(duplicates, values, len(duplicates))
     if values and len(duplicates):
         duplicates.update_rows(np.arange(len(duplicates), dtype=np.intp), values)
     return duplicates

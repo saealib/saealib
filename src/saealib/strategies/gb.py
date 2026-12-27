@@ -23,6 +23,10 @@ from saealib.planning import (
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
+from saealib.strategies._predicted_constraints import (
+    _score_candidates,
+    _with_predicted_constraints,
+)
 from saealib.strategies.base import OptimizationStrategy
 from saealib.strategies.direct import (
     _needs_every_value,
@@ -297,6 +301,13 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     population=population,
                     comparator=comparator,
                 )
+                inner_feedback = _with_predicted_constraints(
+                    inner_feedback,
+                    inner_candidates,
+                    inner_pred,
+                    self.problem,
+                    population=population,
+                )
                 _tell_algorithm(
                     self.algorithm,
                     population,
@@ -333,9 +344,15 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 feature_encoder=feature_encoder,
             )
             if self._needs_scores():
-                read = _reading_channel(prediction, _channel_read(self.acquisition))
-                with _reading(self.acquisition, read):
-                    scored = self.acquisition.evaluate(final_x, read, known)
+                scored = _score_candidates(
+                    self.acquisition,
+                    candidates,
+                    final_x,
+                    prediction,
+                    known,
+                    comparator=comparator,
+                    problem=self.problem,
+                )
         if _bounded_bundled_planner(self.evaluation_planner):
             plan = self.evaluation_planner.plan(candidates, scored, limit=limit)
         else:

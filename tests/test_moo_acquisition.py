@@ -3,6 +3,8 @@ Tests for MOO acquisition functions: ParEGOAcquisition, SMSEGOAcquisition,
 EHVIAcquisition.
 """
 
+import warnings
+
 import numpy as np
 import pytest
 from _support.surrogate_fixtures import (
@@ -11,6 +13,7 @@ from _support.surrogate_fixtures import (
     score_in_direction,
 )
 
+from saealib import InequalityConstraint, Problem, standalone
 from saealib.acquisition import (
     EHVIAcquisition,
     ParEGOAcquisition,
@@ -431,3 +434,260 @@ def test_moo_acquisition_refuses_archive_with_only_infinite_objectives(factory) 
         ValidationError, match="no row inside the bounds with finite objective values"
     ):
         factory().compute_reference(archive)
+
+
+def _constrained_problem(constraint):
+    return Problem(
+        func=lambda x: 0.0,
+        dim=1,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[0.0],
+        ub=[1.0],
+        constraints=[constraint],
+    )
+
+
+def _constrained_archive(rows):
+    n_obj = len(rows[0][0])
+    n_constraints = len(rows[0][1])
+    attrs = [
+        PopulationAttribute(name="x", dtype=np.float64, shape=(1,)),
+        PopulationAttribute(name="f", dtype=np.float64, shape=(n_obj,)),
+        PopulationAttribute(name="g", dtype=np.float64, shape=(n_constraints,)),
+        PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+    ]
+    arc = Archive(attrs, init_capacity=len(rows) + 4)
+    for index, (f_row, g_row, cv) in enumerate(rows):
+        arc.add(
+            x=np.array([float(index)]),
+            f=np.asarray(f_row, dtype=float),
+            g=np.asarray(g_row, dtype=float),
+            cv=float(cv),
+        )
+    return arc
+
+
+def test_parego_ignores_infeasible_archive_objectives() -> None:
+    problem = _constrained_problem(InequalityConstraint(lambda x: 0.0))
+    feasible_rows = [
+        ([1.0, 2.0], [-1.0], 0.0),
+        ([2.0, 1.0], [-1.0], 0.0),
+    ]
+    base = _constrained_archive([*feasible_rows, ([0.0, 0.0], [1.0], 1.0)])
+    changed = _constrained_archive([*feasible_rows, ([100.0, 100.0], [1.0], 1.0)])
+    prediction = objective_prediction(
+        value=np.array([[1.5, 1.5], [3.0, 3.0]]),
+        std=np.array([[0.2, 0.2], [0.2, 0.2]]),
+    )
+
+    def evaluate(archive):
+        acquisition = ParEGOAcquisition(rng=np.random.default_rng(0))
+        with standalone(acquisition, problem=problem, rng=np.random.default_rng(0)):
+            reference = acquisition.compute_reference(archive)
+            scores = acquisition.score(prediction, reference)
+        return reference, scores
+
+    base_reference, base_scores = evaluate(base)
+    changed_reference, changed_scores = evaluate(changed)
+    assert base_reference is not None and changed_reference is not None
+    np.testing.assert_allclose(base_reference[0], [1.0, 1.0])
+    np.testing.assert_allclose(changed_reference[0], [1.0, 1.0])
+    np.testing.assert_allclose(base_reference[1], changed_reference[1])
+    assert base_reference[2] == pytest.approx(changed_reference[2])
+    np.testing.assert_allclose(base_scores, changed_scores)
+
+
+def test_parego_returns_none_and_ones_when_no_row_is_feasible() -> None:
+    problem = _constrained_problem(InequalityConstraint(lambda x: 0.0))
+    archive = _constrained_archive([([1.0, 2.0], [1.0], 1.0), ([2.0, 1.0], [2.0], 2.0)])
+    prediction = objective_prediction(
+        value=np.array([[1.5, 1.5], [3.0, 3.0]]),
+        std=np.array([[0.2, 0.2], [0.2, 0.2]]),
+    )
+    acquisition = ParEGOAcquisition(rng=np.random.default_rng(0))
+    with standalone(acquisition, problem=problem, rng=np.random.default_rng(0)):
+        reference = acquisition.compute_reference(archive)
+        scores = acquisition.score(prediction, reference)
+    assert reference is None
+    np.testing.assert_array_equal(scores, np.ones(2))
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: EHVIAcquisition(
+            n_samples=32, reference_point=[4.0, 4.0], rng=np.random.default_rng(0)
+        ),
+        lambda: SMSEGOAcquisition(reference_point=[4.0, 4.0]),
+    ],
+)
+def test_fixed_reference_hypervolume_acquisitions_ignore_infeasible_rows(
+    factory,
+) -> None:
+    problem = _constrained_problem(InequalityConstraint(lambda x: 0.0))
+    feasible_rows = [
+        ([1.0, 2.0], [-1.0], 0.0),
+        ([2.0, 1.0], [-1.0], 0.0),
+    ]
+    base = _constrained_archive([*feasible_rows, ([0.0, 0.0], [1.0], 1.0)])
+    changed = _constrained_archive([*feasible_rows, ([10.0, 10.0], [1.0], 1.0)])
+    prediction = objective_prediction(
+        value=np.array([[1.5, 1.5], [3.0, 3.0]]),
+        std=np.array([[0.2, 0.2], [0.2, 0.2]]),
+    )
+
+    def evaluate(archive):
+        acquisition = factory()
+        with standalone(
+            acquisition, problem=problem, rng=np.random.default_rng(0)
+        ) as bound:
+            reference = bound.compute_reference(archive)
+            assert reference is not None
+            scores = bound.score(prediction, reference, np.random.default_rng(1))
+            return reference, scores
+
+    base_reference, base_scores = evaluate(base)
+    changed_reference, changed_scores = evaluate(changed)
+    np.testing.assert_allclose(base_reference[0], [[1.0, 2.0], [2.0, 1.0]])
+    np.testing.assert_allclose(changed_reference[0], [[1.0, 2.0], [2.0, 1.0]])
+    np.testing.assert_allclose(base_reference[1], [4.0, 4.0])
+    np.testing.assert_allclose(changed_reference[1], [4.0, 4.0])
+    np.testing.assert_allclose(base_scores, changed_scores)
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: EHVIAcquisition(n_samples=32, rng=np.random.default_rng(0)),
+        lambda: SMSEGOAcquisition(),
+    ],
+)
+def test_auto_reference_point_uses_all_rows_and_pareto_uses_feasible_rows(
+    factory,
+) -> None:
+    problem = _constrained_problem(InequalityConstraint(lambda x: 0.0))
+    archive = _constrained_archive(
+        [([1.0, 1.0], [-1.0], 0.0), ([0.0, 5.0], [1.0], 1.0)]
+    )
+    acquisition = factory()
+    with standalone(acquisition, problem=problem, rng=np.random.default_rng(0)):
+        reference = acquisition.compute_reference(archive)
+    assert reference is not None
+    pareto_f, ref, base_hv = reference
+    np.testing.assert_allclose(pareto_f, [[1.0, 1.0]])
+    np.testing.assert_allclose(ref, [1.1, 5.4])
+    assert base_hv > 0.0
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: EHVIAcquisition(
+            n_samples=32, reference_point=[4.0, 4.0], rng=np.random.default_rng(0)
+        ),
+        lambda: SMSEGOAcquisition(reference_point=[3.0, 3.0]),
+    ],
+)
+def test_supplied_reference_point_is_preserved(factory) -> None:
+    problem = _constrained_problem(InequalityConstraint(lambda x: 0.0))
+    archive = _constrained_archive(
+        [([1.0, 2.0], [-1.0], 0.0), ([2.0, 1.0], [-1.0], 0.0)]
+    )
+    acquisition = factory()
+    with standalone(acquisition, problem=problem, rng=np.random.default_rng(0)):
+        reference = acquisition.compute_reference(archive)
+    assert reference is not None
+    expected = [4.0, 4.0] if isinstance(acquisition, EHVIAcquisition) else [3.0, 3.0]
+    np.testing.assert_allclose(reference[1], expected)
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: EHVIAcquisition(
+            n_samples=16, reference_point=[5.0, 5.0], rng=np.random.default_rng(0)
+        ),
+        lambda: SMSEGOAcquisition(reference_point=[5.0, 5.0]),
+    ],
+)
+def test_hypervolume_acquisitions_return_ones_without_feasible_rows(factory) -> None:
+    problem = _constrained_problem(InequalityConstraint(lambda x: 0.0))
+    archive = _constrained_archive([([1.0, 1.0], [1.0], 1.0), ([2.0, 2.0], [2.0], 2.0)])
+    prediction = objective_prediction(
+        value=np.array([[1.5, 1.5], [3.0, 3.0]]),
+        std=np.array([[0.2, 0.2], [0.2, 0.2]]),
+    )
+    acquisition = factory()
+    with standalone(acquisition, problem=problem, rng=np.random.default_rng(0)):
+        reference = acquisition.compute_reference(archive)
+        scores = acquisition.score(prediction, reference)
+    assert reference is None
+    np.testing.assert_array_equal(scores, np.ones(2))
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: EHVIAcquisition(
+            n_samples=16, reference_point=[4.0, 4.0], rng=np.random.default_rng(0)
+        ),
+        lambda: SMSEGOAcquisition(reference_point=[4.0, 4.0]),
+        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
+    ],
+)
+def test_reported_moo_reference_example_warns_unbound_and_binds_in_standalone(
+    factory,
+) -> None:
+    from saealib import EqualityConstraint
+
+    problem = _constrained_problem(EqualityConstraint(lambda x: 0.0, tolerance=0.1))
+    archive = _constrained_archive(
+        [([1.0, 1.0], [0.05], 0.05), ([3.0, 3.0], [0.0], 0.0)]
+    )
+    acquisition = factory()
+    with pytest.warns(RuntimeWarning, match="infeasible rows") as caught:
+        unbound = acquisition.compute_reference(archive, rng=np.random.default_rng(0))
+    assert len(caught) == 1
+    assert unbound is not None
+    expected = (
+        [1.0, 1.0] if isinstance(acquisition, ParEGOAcquisition) else [[1.0, 1.0]]
+    )
+    np.testing.assert_allclose(unbound[0], expected)
+
+    with (
+        standalone(acquisition, problem=problem, rng=np.random.default_rng(0)) as bound,
+        warnings.catch_warnings(record=True) as caught_bound,
+    ):
+        warnings.simplefilter("always", RuntimeWarning)
+        bound_reference = bound.compute_reference(archive, rng=np.random.default_rng(0))
+    assert [item for item in caught_bound if item.category is RuntimeWarning] == []
+    assert bound_reference is not None
+    np.testing.assert_allclose(bound_reference[0], expected)
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: EHVIAcquisition(n_samples=16, rng=np.random.default_rng(0)),
+        lambda: SMSEGOAcquisition(),
+        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
+    ],
+)
+def test_moo_acquisitions_zero_nonfinite_prediction_without_feasible_rows(
+    factory,
+) -> None:
+    problem = _constrained_problem(InequalityConstraint(lambda x: 0.0))
+    archive = _constrained_archive([([1.0, 2.0], [1.0], 1.0), ([2.0, 1.0], [2.0], 2.0)])
+    prediction = objective_prediction(
+        value=np.array([[np.inf, 1.0], [2.0, 2.0]]),
+        std=np.array([[0.2, 0.2], [0.2, 0.2]]),
+    )
+    acquisition = factory()
+    with standalone(
+        acquisition, problem=problem, rng=np.random.default_rng(0)
+    ) as bound:
+        reference = bound.compute_reference(archive, rng=np.random.default_rng(0))
+        scores = bound.score(prediction, reference)
+    assert reference is None
+    np.testing.assert_array_equal(scores, [0.0, 1.0])

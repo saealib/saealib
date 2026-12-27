@@ -18,13 +18,28 @@ from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
 from saealib.space.services import DenseNumericView
 
 OBJECTIVE_SOURCE_COLUMN = "objective_source"
+CONSTRAINT_SOURCE_COLUMN = "_constraint_source"
+_CONSTRAINT_SOURCE_CODES = {
+    "true": 0,
+    "predicted": 1,
+    "unrecorded": 255,
+}
 UNKNOWN_SOURCE_CODE = 255
 IN_BOUNDS_COLUMN = "in_bounds"
 
 # Columns the framework itself reads while producing and consuming candidates.
 # ``add_columns`` may add them back, but ``drop_columns`` never removes them.
 _RESERVED_COLUMNS = frozenset(
-    {"x", "f", "g", "cv", "id", OBJECTIVE_SOURCE_COLUMN, IN_BOUNDS_COLUMN}
+    {
+        "x",
+        "f",
+        "g",
+        "cv",
+        "id",
+        OBJECTIVE_SOURCE_COLUMN,
+        CONSTRAINT_SOURCE_COLUMN,
+        IN_BOUNDS_COLUMN,
+    }
 )
 
 if TYPE_CHECKING:
@@ -121,6 +136,66 @@ def _finite_in_bounds_objectives(archive: Any) -> Any:
             "or NaN"
         )
     return rows[finite]
+
+
+def _warn_undecidable_feasibility(*, unbound: bool) -> None:
+    if unbound:
+        message = (
+            "The acquisition is not bound to a problem while the archive has "
+            "constraint columns 'g'; feasibility cannot be checked, so infeasible "
+            "rows may have been used in the reference. Hold the acquisition as an "
+            "attribute of the component, or use "
+            "`with standalone(acquisition, problem=problem):` outside a run to bind "
+            "the problem and decide feasibility from its constraints."
+        )
+    else:
+        message = (
+            "The acquisition is bound to a constrained problem, but the archive "
+            "has no constraint column 'g'; feasibility cannot be checked, so "
+            "infeasible rows may have been used in the reference. Use an archive "
+            "that holds 'g' (one column per constraint)."
+        )
+    warnings.warn(message, RuntimeWarning, stacklevel=3)
+
+
+def _incumbent_objectives(component: Any, archive: Any) -> Any:
+    """Return the feasible finite in-bounds objectives, or None without one."""
+    rows = _finite_in_bounds_objectives(archive)
+    from saealib.component._bindings import _binding_of
+
+    binding = _binding_of(component)
+    problem = None if binding is None else binding.problem
+    constraints = (
+        tuple(getattr(problem, "constraints", None) or ())
+        if problem is not None
+        else ()
+    )
+    if problem is not None and not constraints:
+        return rows
+    schema = getattr(archive, "schema", {})
+    g = None
+    if "g" in schema:
+        values = np.asarray(archive.get_array("g"))
+        if values.ndim == 2 and values.shape[1]:
+            g = values
+    if g is not None:
+        if problem is not None:
+            from saealib.problem.constraint import _feasible_mask
+
+            mask = _feasible_mask(constraints, g)
+        else:
+            _warn_undecidable_feasibility(unbound=True)
+            return rows
+    elif problem is None:
+        return rows
+    else:
+        _warn_undecidable_feasibility(unbound=False)
+        return rows
+    if IN_BOUNDS_COLUMN in schema:
+        mask = mask & _in_bounds_rows(archive)
+    objectives = np.asarray(archive.get_array("f"), dtype=float)
+    mask = mask & np.isfinite(objectives).all(axis=1)
+    return objectives[mask] if mask.any() else None
 
 
 def _same_column_spec(left: PopulationAttribute, right: PopulationAttribute) -> bool:

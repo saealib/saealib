@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _probability
-from saealib.acquisition.base import _reading
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import ContractPath, Diagnostic
@@ -33,6 +32,10 @@ from saealib.planning import (
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
+from saealib.strategies._predicted_constraints import (
+    _score_candidates,
+    _with_predicted_constraints,
+)
 from saealib.strategies.base import OptimizationStrategy
 from saealib.strategies.direct import (
     _require_plan,
@@ -40,9 +43,8 @@ from saealib.strategies.direct import (
     _tell_algorithm,
     _with_candidate_cv,
 )
-from saealib.surrogate._prediction_meaning import _channel_read
 from saealib.surrogate.manager import _predicted
-from saealib.surrogate.prediction import _objective_values_only, _reading_channel
+from saealib.surrogate.prediction import _objective_values_only
 from saealib.surrogate.training_set import _archive_like_candidates
 
 if TYPE_CHECKING:
@@ -184,6 +186,14 @@ def _apply_completed_results(
         and not _requires_full_population(algorithm)
     ):
         feedback = _without_valueless_rows(feedback)
+    feedback = _with_predicted_constraints(
+        feedback,
+        candidates,
+        results.predictions,
+        algorithm.problem,
+        evaluated_ids=ids[rows],
+        population=population,
+    )
     feedback = _with_candidate_cv(feedback, candidates)
     _tell_algorithm(
         algorithm,
@@ -311,13 +321,15 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             comparator=comparator,
             feature_encoder=feature_encoder,
         )
-        read = _reading_channel(prediction, _channel_read(self.acquisition))
-        with _reading(self.acquisition, read):
-            acquisition_result = self.acquisition.evaluate(
-                candidates_x,
-                read,
-                _archive_like_candidates(archive, self.problem.space, feature_encoder),
-            )
+        acquisition_result = _score_candidates(
+            self.acquisition,
+            candidates,
+            candidates_x,
+            prediction,
+            _archive_like_candidates(archive, self.problem.space, feature_encoder),
+            comparator=comparator,
+            problem=self.problem,
+        )
         plan = self._plan(candidates, acquisition_result, limit)
         _require_plan(plan, limit, owner=f"a driven {type(self).__name__}")
         return Proposal(

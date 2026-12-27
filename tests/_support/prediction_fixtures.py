@@ -1,0 +1,91 @@
+"""Fixed prediction channels and recording acquisitions for strategy tests."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from saealib.acquisition import AcquisitionFunction, AcquisitionResult
+from saealib.surrogate import PredictionChannel, SurrogateManager, SurrogatePrediction
+
+
+class FixedChannelManager(SurrogateManager):
+    """Return fixed prediction channels for a fixed candidate batch."""
+
+    predicts = "unknown"
+    provides_uncertainty = False
+
+    def __init__(self, channels: dict[str, tuple[np.ndarray, str]]) -> None:
+        self.channels = channels
+
+    def fit(self, archive, **options):
+        del archive, options
+
+    def predict(self, candidates_x, archive, **options):
+        del archive, options
+        return SurrogatePrediction(
+            channels={
+                name: PredictionChannel(
+                    value=np.array(values, dtype=np.float64, copy=True),
+                    kind=kind,
+                )
+                for name, (values, kind) in self.channels.items()
+            }
+        )
+
+
+class FixedScoreAcquisition(AcquisitionFunction):
+    """Return fixed scores and record every prediction value seen."""
+
+    reads = ("objective",)
+    requires_uncertainty = False
+    direction_sensitive = False
+
+    def __init__(self, scores: list[float]) -> None:
+        self.scores = np.asarray(scores, dtype=np.float64)
+        self.seen: list[np.ndarray | None] = []
+
+    def evaluate(  # ty: ignore[incompatible-method-override]
+        self,
+        candidates_x,
+        prediction,
+        archive,
+        rng=None,
+        *,
+        prepared=None,
+    ) -> AcquisitionResult:
+        del candidates_x, archive, rng, prepared
+        seen = None if prediction is None else np.asarray(prediction.value).copy()
+        self.seen.append(seen)
+        return AcquisitionResult(scores=self.scores.copy())
+
+
+class ConstraintScoreAcquisition(FixedScoreAcquisition):
+    """Read a constraint-named channel and return fixed scores."""
+
+    reads = ("constraint",)
+    channel = "constraint"
+
+
+class ObjectiveValueAcquisition(AcquisitionFunction):
+    """Return the negated predicted objective values and record them."""
+
+    reads = ("objective",)
+    requires_uncertainty = False
+    direction_sensitive = False
+
+    def __init__(self) -> None:
+        self.seen: list[np.ndarray] = []
+
+    def evaluate(  # ty: ignore[incompatible-method-override]
+        self,
+        candidates_x,
+        prediction,
+        archive,
+        rng=None,
+        *,
+        prepared=None,
+    ) -> AcquisitionResult:
+        del candidates_x, archive, rng, prepared
+        values = np.asarray(prediction.value, dtype=np.float64).copy()
+        self.seen.append(values)
+        return AcquisitionResult(scores=-values[:, 0].copy())

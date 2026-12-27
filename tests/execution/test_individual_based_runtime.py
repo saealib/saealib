@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import warnings
 from types import SimpleNamespace
 from typing import Any
 
@@ -16,14 +17,17 @@ from _support.collection_helpers import (
     UNKNOWN_SOURCE_CODE,
     assert_same_collections,
     collection_ids,
+    constraint_source_codes,
     objective_source_codes,
 )
 from _support.component_fakes import (
+    ConstantRegression,
     EmptyGA,
     FaultyGlobalManager,
     FaultyRBF,
     RecordingComparison,
     ScalingEncoder,
+    TwoCandidatesAlgorithm,
 )
 from _support.component_fixtures import FixedRows
 from _support.driven_runtimes import strategy_runtime_context
@@ -31,6 +35,12 @@ from _support.evaluation_plans import ContractPlanner, EmptyPlan
 from _support.feedback_fixtures import RecordingFeedback, UnknownCandidateFeedback
 from _support.invariants import assert_published
 from _support.narrowing import root_strategy
+from _support.prediction_fixtures import (
+    ConstraintScoreAcquisition,
+    FixedChannelManager,
+    FixedScoreAcquisition,
+    ObjectiveValueAcquisition,
+)
 from _support.problems import (
     linear_permutation_problem,
     maximised_sphere_problem,
@@ -61,10 +71,15 @@ from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
     PSO,
+    Algorithm,
     IndividualBasedStrategy,
+    InequalityConstraint,
+    Optimizer,
     Problem,
     RatioEvaluation,
     SerialEvaluator,
+    SingleObjectiveComparator,
+    ViolationAggregator,
     max_gen,
 )
 from saealib.acquisition import (
@@ -75,6 +90,12 @@ from saealib.acquisition import (
     ProductOfFeasibility,
     WinRateAcquisition,
     gp_ucb_beta_schedule,
+)
+from saealib.comparators import (
+    ConstraintRule,
+    FeasibilityFirst,
+    Penalty,
+    StochasticRanking,
 )
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
@@ -92,8 +113,10 @@ from saealib.execution.driving import (
 )
 from saealib.feedback import (
     ComparatorWorstFallback,
+    FeedbackResult,
     MixedFeedback,
     NoFeedback,
+    PredictedFeedback,
     TrueOnlyFeedback,
 )
 from saealib.initializers import GenomeInitializer
@@ -110,9 +133,11 @@ from saealib.surrogate import (
     KNNObjectiveSet,
     LocalSurrogateManager,
     PairwiseSurrogateManager,
+    PredictionChannel,
     RBFSurrogate,
     SklearnGPRSurrogate,
     SklearnRFCClassificationSurrogate,
+    SurrogateManager,
     TopKBipartitionSet,
 )
 from saealib.surrogate.base import RegressionSurrogate
@@ -140,6 +165,175 @@ class _NaNRegression(RegressionSurrogate):
         return SurrogatePrediction.objective(
             value=np.full((len(arr), 1), np.nan), x=arr
         )
+
+
+class _BandViolation(InequalityConstraint):
+    def violation_from_value(self, g):
+        return max(0.0, abs(g) - 1.0)
+
+
+class _DoubledViolationSum(ViolationAggregator):
+    def aggregate(self, violations, x, g):
+        del x, g
+        return 2.0 * np.sum(violations, axis=1)
+
+
+class _KeepOffspring(Algorithm):
+    def ask(self, population, archive, *, n_offspring, comparator):
+        del archive, comparator
+        count = len(population) if n_offspring is None else n_offspring
+        candidates = population.empty_like(capacity=count)
+        candidates.extend({"x": np.asarray(population.get_array("x"))[:count, :]})
+        return candidates
+
+    def tell(self, population, offspring, feedback, *, comparator):
+        del feedback, comparator
+        population.clear()
+        population._extend_internal(offspring, preserve_ids=True)
+
+
+class _FixedRowsAlgorithm(Algorithm):
+    def __init__(self, rows: list[list[float]]) -> None:
+        self.rows = np.asarray(rows, dtype=float)
+        self.feedback = None
+        self.offspring = None
+
+    def ask(self, population, archive, *, n_offspring, comparator):
+        del archive, n_offspring, comparator
+        candidates = population.empty_like(capacity=len(self.rows))
+        candidates.extend({"x": self.rows.copy()})
+        return candidates
+
+    def tell(self, population, offspring, feedback, *, comparator):
+        del population, comparator
+        self.offspring = offspring
+        self.feedback = feedback
+
+
+class _SparseConstraintRegression(RegressionSurrogate):
+    def fit(self, train_x, train_y):
+        del train_x, train_y
+
+    def predict(self, test_x):
+        rows = np.atleast_2d(np.asarray(test_x, dtype=float))
+        values = np.full((len(rows), 1), 1.5)
+        values[rows[:, 0] >= 0.5, 0] = np.nan
+        return SurrogatePrediction.objective(value=values, x=rows)
+
+
+def _feedback_subset(result: FeedbackResult, indices: Any) -> FeedbackResult:
+    selected = np.asarray(indices, dtype=np.intp)
+    return FeedbackResult(
+        np.asarray(result.candidate_ids)[selected],
+        result.f[selected],
+        None if result.g is None else result.g[selected],
+        None if result.cv is None else result.cv[selected],
+        result.evaluated_mask[selected],
+        result.source[selected],
+        {name: values[selected] for name, values in result.artifacts.items()},
+    )
+
+
+def _sparse_constraint_manager() -> Any:
+    return CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "constraint": GlobalSurrogateManager(
+                _SparseConstraintRegression(), ConstraintObjectiveSet()
+            ),
+        }
+    )
+
+
+class _ReorderedPredictedFeedback(PredictedFeedback):
+    def build(
+        self,
+        candidates,
+        prediction,
+        evaluation,
+        evaluated_indices,
+        problem=None,
+        *,
+        population,
+        comparator,
+    ):
+        result = super().build(
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem,
+            population=population,
+            comparator=comparator,
+        )
+        order = np.argsort(-np.asarray(result.candidate_ids, dtype=np.int64))
+        return _feedback_subset(result, order)
+
+
+class _SubsetPredictedFeedback(PredictedFeedback):
+    def build(
+        self,
+        candidates,
+        prediction,
+        evaluation,
+        evaluated_indices,
+        problem=None,
+        *,
+        population,
+        comparator,
+    ):
+        result = super().build(
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem,
+            population=population,
+            comparator=comparator,
+        )
+        evaluated = (
+            set(int(value) for value in evaluation.candidate_ids)
+            if evaluation is not None and evaluation.candidate_ids is not None
+            else set()
+        )
+        drop = next(
+            (
+                int(value)
+                for value in result.candidate_ids
+                if int(value) not in evaluated
+            ),
+            None,
+        )
+        keep = [
+            index
+            for index, value in enumerate(result.candidate_ids)
+            if int(value) != drop
+        ]
+        keep.sort(key=lambda index: -int(result.candidate_ids[index]))
+        return _feedback_subset(result, keep)
+
+
+def _assert_sparse_feedback(feedback: Any, offspring: Any) -> None:
+    assert feedback is not None and offspring is not None
+    ids = np.asarray(feedback.candidate_ids, dtype=np.int64)
+    offspring_ids = np.asarray(offspring.get_array("id"), dtype=np.int64)
+    x0 = np.asarray(offspring.get_array("x"), dtype=float)[:, 0]
+    np.testing.assert_array_equal(ids, offspring_ids)
+    for row, x_value in enumerate(x0):
+        if feedback.source[row] == SURROGATE_SOURCE_CODE:
+            if x_value >= 0.5:
+                assert np.isnan(feedback.f[row]).all()
+                assert np.isnan(feedback.g[row]).all()
+                assert np.isinf(feedback.cv[row])
+            else:
+                assert np.isfinite(feedback.f[row]).all()
+                assert feedback.g[row, 0] == pytest.approx(1.5)
+                assert feedback.cv[row] == pytest.approx(1.5)
+        else:
+            assert feedback.source[row] == TRUE_SOURCE_CODE
+            assert np.isfinite(feedback.f[row]).all()
+            assert np.isfinite(feedback.g[row]).all()
+            assert feedback.g[row, 0] == pytest.approx(x_value)
 
 
 def _fixed(monkeypatch) -> list[Any]:
@@ -282,14 +476,1560 @@ def test_local_and_constrained_composite_managers_complete() -> None:
                 assert collection.get_array("cv")[row] == pytest.approx(
                     max(0.0, expected)
                 )
-        for row, source in enumerate(objective_source_codes(obs.population)):
+        sources = objective_source_codes(obs.population)
+        predicted = [
+            row for row, code in enumerate(sources) if code == SURROGATE_SOURCE_CODE
+        ]
+        for row, source in enumerate(sources):
             if source == TRUE_SOURCE_CODE:
                 assert obs.population.get_array("g")[row, 0] == pytest.approx(
                     float(np.sum(obs.population.get_array("x")[row]))
                 )
+            elif source == SURROGATE_SOURCE_CODE:
+                value = obs.population.get_array("g")[row, 0]
+                assert np.isfinite(value)
+                assert obs.population.get_array("cv")[row] == pytest.approx(
+                    max(0.0, value)
+                )
             else:
                 assert obs.population.get_array("g")[row, 0] == 0.0
                 assert obs.population.get_array("cv")[row] == 0.0
+        assert any(obs.population.get_array("g")[row, 0] != 0.0 for row in predicted)
+
+
+def _proposal_with_fixed_channels(
+    checked_runtime,
+    problem,
+    rows,
+    channels,
+    acquisition,
+    *,
+    rule=None,
+    comparator=None,
+    ratio=1.0,
+):
+    if comparator is None:
+        comparator = SingleObjectiveComparator(
+            constraint_rule=FeasibilityFirst() if rule is None else rule
+        )
+    strategy = individual_strategy(
+        problem,
+        algorithm=TwoCandidatesAlgorithm(rows),
+        manager=FixedChannelManager(channels),
+        acquisition=acquisition,
+        ratio=ratio,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=DrivenRandom(8, 5),
+        termination=max_gen(1),
+        comparator=comparator,
+    )
+    with checked_runtime(optimizer, seed=3) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        observation = runtime.optimizer.observation
+        population = observation.population.extract(
+            np.arange(len(observation.population))
+        )
+        archive = observation.archive.extract(np.arange(len(observation.archive)))
+        proposal = runtime.optimizer.strategy.propose(
+            population,
+            archive,
+            limit=None,
+            comparator=runtime.optimizer.comparator,
+        )
+        return proposal, runtime.optimizer.strategy.acquisition
+
+
+def _five_rows():
+    return [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [4.0, 0.0]]
+
+
+def _objective_channel(values):
+    return (np.asarray(values, dtype=float).reshape(-1, 1), "objective")
+
+
+def _constraint_channel(values):
+    return (np.asarray(values, dtype=float).reshape(-1, 1), "constraint")
+
+
+def test_feasibility_first_orders_predicted_candidates_by_tier_then_score(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_channel([0.0, 2.0, 1.0, 0.0, 3.0]),
+    }
+    acquisition = FixedScoreAcquisition([10.0, 100.0, 50.0, 20.0, 200.0])
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    np.testing.assert_array_equal(proposal.scores, [3.0, 1.0, 2.0, 4.0, 0.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[3, 0, 2, 1, 4]].tolist()
+    )
+
+
+def test_feasibility_first_orders_infeasible_candidates_without_feasible_rows(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_channel([3.0, 1.0, 2.0, 1.0, 5.0]),
+    }
+    acquisition = FixedScoreAcquisition([10.0, 100.0, 50.0, 20.0, 200.0])
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    np.testing.assert_array_equal(proposal.scores, [1.0, 4.0, 2.0, 3.0, 0.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[1, 3, 2, 0, 4]].tolist()
+    )
+
+
+def test_single_predicted_tier_keeps_acquisition_scores_and_ties(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_channel([0.0, 0.0, 0.0, 0.0, 0.0]),
+    }
+    acquisition = FixedScoreAcquisition([5.0, 5.0, 2.0, 7.0, 3.0])
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    np.testing.assert_array_equal(proposal.scores, [5.0, 5.0, 2.0, 7.0, 3.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[3, 0, 1, 4, 2]].tolist()
+    )
+
+
+def test_penalty_passes_penalized_values_to_acquisition(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_channel([4.0, 1.0, 0.0, 0.0, 0.5]),
+    }
+    acquisition = ObjectiveValueAcquisition()
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        acquisition,
+        rule=Penalty(10.0),
+    )
+    expected = np.array([40.0, 11.0, 2.0, 3.0, 9.0])
+    np.testing.assert_allclose(bound.seen[-1][:, 0], expected)
+    np.testing.assert_allclose(proposal.scores, -expected)
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[2, 3, 4, 1, 0]].tolist()
+    )
+
+
+def test_rule_extra_value_columns_are_not_passed_to_acquisition(
+    checked_runtime: Any,
+) -> None:
+    class _ExtraColumnRule(ConstraintRule):
+        def apply(self, population):
+            f = np.asarray(population.get_array("f"), dtype=float)
+            cv = np.asarray(population.get_array("cv"), dtype=float)
+            return np.zeros(len(cv)), np.column_stack([f[:, 0] + cv, cv])
+
+    class _ExtraComparator(SingleObjectiveComparator):
+        accepts_extra_values = True
+
+        def order(self, group):
+            return np.argsort(
+                np.asarray(group.get_array("f"), dtype=float)[:, 0], kind="stable"
+            )
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_channel([0.0, 1.0, 2.0, 0.0, 3.0]),
+    }
+    acquisition = ObjectiveValueAcquisition()
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        acquisition,
+        comparator=_ExtraComparator(constraint_rule=_ExtraColumnRule()),
+    )
+    expected = np.array([0.0, 2.0, 4.0, 3.0, 7.0])
+    assert bound.seen[-1].shape == (5, 1)
+    np.testing.assert_allclose(bound.seen[-1][:, 0], expected)
+    np.testing.assert_allclose(proposal.scores, -expected)
+
+
+def test_stochastic_ranking_orders_predicted_candidates_by_rule(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_channel([3.0, 1.0, 2.0, 4.0, 0.5]),
+    }
+    acquisition = FixedScoreAcquisition([100.0, 1.0, 50.0, 0.0, 10.0])
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        acquisition,
+        rule=StochasticRanking(pf=0.0),
+    )
+    np.testing.assert_array_equal(proposal.scores, [1.0, 3.0, 2.0, 0.0, 4.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[4, 1, 2, 0, 3]].tolist()
+    )
+    np.testing.assert_allclose(bound.seen[-1][:, 0], [0.0, 1.0, 2.0, 3.0, 4.0])
+
+
+def test_same_tier_ties_receive_equal_ranked_scores(checked_runtime: Any) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 0.0, 0.0, 0.0, 0.0]),
+        "constraint": _constraint_channel([0.0, 0.0, 0.0, 5.0, 0.0]),
+    }
+    acquisition = FixedScoreAcquisition([4.0, 4.0, 2.0, 100.0, 0.0])
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    assert proposal.scores[0] == proposal.scores[1]
+    assert proposal.scores[0] > proposal.scores[2] > proposal.scores[4]
+    assert proposal.scores[4] > proposal.scores[3]
+
+
+def test_acquisition_reading_constraint_channel_keeps_its_scores(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_channel([0.0, 1.0, 2.0, 0.0, 3.0]),
+    }
+    acquisition = ConstraintScoreAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
+    np.testing.assert_allclose(bound.seen[-1][:, 0], [0.0, 1.0, 2.0, 0.0, 3.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[4, 3, 2, 1, 0]].tolist()
+    )
+
+
+def test_composite_reading_constraint_channel_keeps_its_scores(
+    checked_runtime: Any,
+) -> None:
+    class _ConstraintChild(FixedScoreAcquisition):
+        reads = ("constraint",)
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_channel([0.0, 1.0, 2.0, 0.0, 3.0]),
+    }
+    child = _ConstraintChild([10.0, 20.0, 30.0, 40.0, 50.0])
+    acquisition = CompositeAcquisition(
+        {"objective": FixedScoreAcquisition([1.0] * 5), "constraint": child},
+        combine_fn=lambda scores: scores[1],
+    )
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
+    child_bound = bound.acquisitions["constraint"]
+    np.testing.assert_allclose(child_bound.seen[-1][:, 0], [0.0, 1.0, 2.0, 0.0, 3.0])
+
+
+def test_classifier_and_constraint_regression_together_order_candidates(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([2.0, 1.0, 4.0, 3.0, 0.0]),
+        "constraint": _constraint_channel([0.0, 2.0, 0.0, 1.0, 0.0]),
+        "feasibility": (np.array([[0.1], [0.9], [0.5], [0.8], [0.3]]), "score"),
+    }
+    acquisition = CompositeAcquisition(
+        {"objective": MeanPrediction(), "feasibility": MeanPrediction()},
+        combine_fn=lambda scores: scores[1],
+    )
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    np.testing.assert_array_equal(proposal.scores, [2.0, 0.0, 4.0, 1.0, 3.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[2, 4, 0, 3, 1]].tolist()
+    )
+
+
+def test_acquisition_declaring_constraint_reads_is_ordered_when_reading_objective(
+    checked_runtime: Any,
+) -> None:
+    class _ReadsConstraintAcquisition(FixedScoreAcquisition):
+        reads = ("objective", "constraint")
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([5.0, 4.0, 3.0, 2.0, 1.0]),
+        "constraint": _constraint_channel([0.0, 2.0, 1.0, 0.0, 3.0]),
+    }
+    acquisition = _ReadsConstraintAcquisition([10.0, 100.0, 50.0, 20.0, 200.0])
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    np.testing.assert_array_equal(proposal.scores, [3.0, 1.0, 2.0, 4.0, 0.0])
+
+
+@pytest.mark.parametrize("dtype", [bool, np.uint8, float])
+def test_custom_tier_dtype_orders_predicted_candidates(
+    checked_runtime: Any, dtype: Any
+) -> None:
+    class _TypedTier(ConstraintRule):
+        def apply(self, population):
+            cv = np.asarray(population.get_array("cv"), dtype=float)
+            return (cv > 0).astype(dtype), population.get_array("f")
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_channel([0.0, 1.0, 0.0, 1.0, 0.0]),
+    }
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        MeanPrediction(),
+        rule=_TypedTier(),
+    )
+    np.testing.assert_array_equal(proposal.scores, [4.0, 1.0, 3.0, 0.0, 2.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[0, 2, 4, 1, 3]].tolist()
+    )
+
+
+def test_infinite_tier_ranks_after_finite_tiers(checked_runtime: Any) -> None:
+    class _InfiniteTier(ConstraintRule):
+        def apply(self, population):
+            f = np.asarray(population.get_array("f"), dtype=float)
+            tier = np.where(
+                np.isin(f[:, 0], [1.0, 4.0]),
+                np.inf,
+                np.where(f[:, 0] == 3.0, 1.0, 0.0),
+            )
+            return tier, f
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_channel([0.0, 0.0, 0.0, 0.0, 0.0]),
+    }
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        MeanPrediction(),
+        rule=_InfiniteTier(),
+    )
+    np.testing.assert_array_equal(proposal.scores, [4.0, 1.0, 3.0, 2.0, 0.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[0, 2, 3, 1, 4]].tolist()
+    )
+
+
+@pytest.mark.parametrize("rule", [FeasibilityFirst(), Penalty(10.0)])
+def test_objective_channel_named_cost_is_ordered(
+    checked_runtime: Any, rule: Any
+) -> None:
+    class _CostAcquisition(ObjectiveValueAcquisition):
+        channel = "cost"
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "objective": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        _CostAcquisition(),
+        rule=rule,
+    )
+    if isinstance(rule, FeasibilityFirst):
+        np.testing.assert_array_equal(proposal.scores, [1.0, 4.0, 3.0, 0.0, 2.0])
+        np.testing.assert_allclose(bound.seen[-1][:, 0], [0.0, 1.0, 2.0, 3.0, 4.0])
+    else:
+        expected = np.array([10.0, 1.0, 2.0, 13.0, 4.0])
+        np.testing.assert_allclose(bound.seen[-1][:, 0], expected)
+        np.testing.assert_allclose(proposal.scores, -expected)
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[1, 2, 4, 0, 3]].tolist()
+    )
+
+
+def test_nested_composite_reading_one_channel_twice_is_ordered(
+    checked_runtime: Any,
+) -> None:
+    inner = CompositeAcquisition(
+        {"objective": ObjectiveValueAcquisition()},
+        combine_fn=lambda scores: scores[0],
+    )
+    outer = CompositeAcquisition({"cost": inner}, combine_fn=lambda scores: scores[0])
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "objective": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        outer,
+        rule=Penalty(10.0),
+    )
+    expected = np.array([10.0, 1.0, 2.0, 13.0, 4.0])
+    part = bound.acquisitions["cost"].acquisitions["objective"]
+    np.testing.assert_allclose(part.seen[-1][:, 0], expected)
+    np.testing.assert_allclose(proposal.scores, -expected)
+
+
+def test_composite_read_objective_channel_precedes_named_objective(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "objective": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    acquisition = CompositeAcquisition(
+        {"cost": ObjectiveValueAcquisition()},
+        combine_fn=lambda scores: scores[0],
+    )
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        acquisition,
+        rule=Penalty(10.0),
+    )
+    expected = np.array([10.0, 1.0, 2.0, 13.0, 4.0])
+    cost_part = bound.acquisitions["cost"]
+    np.testing.assert_allclose(cost_part.seen[-1][:, 0], expected)
+    np.testing.assert_allclose(proposal.scores, -expected)
+
+
+def test_label_only_acquisition_prefers_named_objective_with_several_objectives(
+    checked_runtime: Any,
+) -> None:
+    class _LabelAcquisition(FixedScoreAcquisition):
+        reads = ("score",)
+        channel = "feasibility"
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "feasibility": (
+            np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
+            "score",
+        ),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        proposal, bound = _proposal_with_fixed_channels(
+            checked_runtime, problem, _five_rows(), channels, acquisition
+        )
+    assert [item for item in caught if item.category is RuntimeWarning] == []
+    np.testing.assert_array_equal(proposal.scores, [0.0, 2.0, 3.0, 1.0, 4.0])
+    np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[4, 2, 1, 3, 0]].tolist()
+    )
+
+
+def test_label_only_acquisition_with_ambiguous_objectives_warns_once(
+    checked_runtime: Any,
+) -> None:
+    class _LabelAcquisition(FixedScoreAcquisition):
+        reads = ("score",)
+        channel = "feasibility"
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "other": _objective_channel([5.0, 6.0, 7.0, 8.0, 9.0]),
+        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "feasibility": (
+            np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
+            "score",
+        ),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
+    with pytest.warns(RuntimeWarning, match="not used to order") as caught:
+        proposal, bound = _proposal_with_fixed_channels(
+            checked_runtime, problem, _five_rows(), channels, acquisition
+        )
+    assert len(caught) == 1
+    np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
+    np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[4, 3, 2, 1, 0]].tolist()
+    )
+
+
+def test_two_objective_channels_warn_and_keep_raw_scores(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "cost": _objective_channel([4.0, 3.0, 2.0, 1.0, 0.0]),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    acquisition = CompositeAcquisition(
+        {
+            "objective": FixedScoreAcquisition([10.0, 20.0, 30.0, 40.0, 50.0]),
+            "cost": FixedScoreAcquisition([1.0, 2.0, 3.0, 4.0, 5.0]),
+        },
+        combine_fn=lambda scores: scores[0],
+    )
+    with pytest.warns(RuntimeWarning, match="not used to order") as caught:
+        proposal, _ = _proposal_with_fixed_channels(
+            checked_runtime,
+            problem,
+            _five_rows(),
+            channels,
+            acquisition,
+        )
+    assert len(caught) == 1
+    np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[4, 3, 2, 1, 0]].tolist()
+    )
+
+
+def test_objective_channel_column_mismatch_warns_and_keeps_raw_scores(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": (
+            np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]]),
+            "objective",
+        ),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    acquisition = FixedScoreAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
+    with pytest.warns(RuntimeWarning, match="not used to order") as caught:
+        proposal, _ = _proposal_with_fixed_channels(
+            checked_runtime, problem, _five_rows(), channels, acquisition
+        )
+    assert len(caught) == 1
+    np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
+
+
+@pytest.mark.parametrize("objective_name", ["objective", "cost"])
+def test_label_only_acquisition_uses_the_objective_channel(
+    checked_runtime: Any, objective_name: str
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        objective_name: _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "feasibility": (
+            np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
+            "score",
+        ),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+
+    class _LabelAcquisition(FixedScoreAcquisition):
+        reads = ("score",)
+        channel = "feasibility"
+
+    acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    np.testing.assert_array_equal(proposal.scores, [0.0, 2.0, 3.0, 1.0, 4.0])
+    np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
+
+
+def test_label_only_acquisition_without_objective_channel_keeps_scores(
+    checked_runtime: Any,
+) -> None:
+    class _LabelAcquisition(FixedScoreAcquisition):
+        reads = ("score",)
+        channel = "feasibility"
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "feasibility": (
+            np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
+            "score",
+        ),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        proposal, bound = _proposal_with_fixed_channels(
+            checked_runtime, problem, _five_rows(), channels, acquisition
+        )
+    assert [item for item in caught if item.category is RuntimeWarning] == []
+    np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
+    np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
+
+
+def test_ordering_warning_is_separate_from_constraint_prediction_warning(
+    checked_runtime: Any,
+) -> None:
+    class _ChangingChannels(SurrogateManager):
+        predicts = "unknown"
+        provides_uncertainty = False
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def fit(self, archive, **options):
+            del archive, options
+
+        def predict(self, candidates_x, archive, **options):
+            del archive, options
+            self.calls += 1
+            count = len(candidates_x)
+            objective = np.arange(count, dtype=float).reshape(-1, 1)
+            channels = {
+                "objective": PredictionChannel(objective, kind="objective"),
+                "cost": PredictionChannel(objective, kind="objective"),
+            }
+            if self.calls <= 2:
+                channels["constraint"] = PredictionChannel(
+                    np.zeros((count, 1)), kind="constraint"
+                )
+            else:
+                channels["first"] = PredictionChannel(
+                    np.zeros((count, 1)), kind="constraint"
+                )
+                channels["second"] = PredictionChannel(
+                    np.ones((count, 1)), kind="constraint"
+                )
+            return SurrogatePrediction(channels=channels)
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    acquisition = CompositeAcquisition(
+        {
+            "objective": FixedScoreAcquisition([1.0] * 5),
+            "cost": FixedScoreAcquisition([1.0] * 5),
+        },
+        combine_fn=lambda scores: scores[0],
+    )
+    strategy = individual_strategy(
+        problem,
+        algorithm=TwoCandidatesAlgorithm(_five_rows()),
+        manager=_ChangingChannels(),
+        acquisition=acquisition,
+        ratio=0.4,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=DrivenRandom(8, 5),
+        termination=max_gen(3),
+        comparator=SingleObjectiveComparator(),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        with checked_runtime(optimizer, seed=3) as runtime:
+            for _ in range(5):
+                if runtime.step() is StepStatus.FINISHED:
+                    break
+    messages = [str(item.message) for item in caught if item.category is RuntimeWarning]
+    assert len([message for message in messages if "not used to order" in message]) == 1
+    assert (
+        len([message for message in messages if "constraint channel" in message]) == 1
+    )
+    assert len(messages) == 2
+
+
+def test_predicted_rows_use_predicted_constraints_and_runtime_aggregation() -> None:
+    problem = Problem(
+        func=sphere_value,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[_BandViolation(lambda x: float(np.sum(x)))],
+    )
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "penalty": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(problem, algorithm=PSO(), manager=manager),
+        termination=max_gen(2),
+        violation_aggregator=_DoubledViolationSum(),
+        seed=3,
+    ) as run:
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
+        population = run.optimization.observation.population
+        sources = objective_source_codes(population)
+        predicted = [
+            row for row, code in enumerate(sources) if code == SURROGATE_SOURCE_CODE
+        ]
+        assert predicted
+        for row in predicted:
+            assert population.get_array("g")[row, 0] == pytest.approx(3.0)
+            assert population.get_array("cv")[row] == pytest.approx(4.0)
+        for row, code in enumerate(sources):
+            if code != TRUE_SOURCE_CODE:
+                continue
+            value = float(population.get_array("g")[row, 0])
+            assert value == pytest.approx(float(np.sum(population.get_array("x")[row])))
+            assert population.get_array("cv")[row] == pytest.approx(
+                2.0 * max(0.0, abs(value) - 1.0)
+            )
+
+
+@pytest.mark.parametrize("provided", ["g", "cv"])
+def test_predicted_constraint_values_leave_builder_columns_untouched(
+    provided: str,
+) -> None:
+    class _BuilderWithConstraints(MixedFeedback):
+        def build(
+            self,
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem=None,
+            *,
+            population,
+            comparator,
+        ):
+            result = super().build(
+                candidates,
+                prediction,
+                evaluation,
+                evaluated_indices,
+                problem,
+                population=population,
+                comparator=comparator,
+            )
+            count = len(result.candidate_ids)
+            if provided == "g":
+                return FeedbackResult(
+                    result.candidate_ids,
+                    result.f,
+                    np.full((count, 1), 7.0),
+                    result.cv,
+                    result.evaluated_mask,
+                    result.source,
+                    result.artifacts,
+                )
+            return FeedbackResult(
+                result.candidate_ids,
+                result.f,
+                result.g,
+                np.full(count, 5.0),
+                result.evaluated_mask,
+                result.source,
+                result.artifacts,
+            )
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "constraint": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=manager,
+            feedback_builder=_BuilderWithConstraints(),
+        ),
+        termination=max_gen(2),
+        seed=3,
+    ) as run:
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
+        population = run.optimization.observation.population
+        sources = objective_source_codes(population)
+        predicted = [
+            row for row, code in enumerate(sources) if code == SURROGATE_SOURCE_CODE
+        ]
+        assert predicted
+        if provided == "g":
+            np.testing.assert_allclose(population.get_array("g"), 7.0)
+            for row in predicted:
+                assert population.get_array("cv")[row] == pytest.approx(0.0)
+        else:
+            np.testing.assert_allclose(population.get_array("cv"), 5.0)
+            for row in predicted:
+                assert population.get_array("g")[row, 0] == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize("case", ["missing", "multiple", "columns"])
+def test_predicted_constraints_need_one_complete_constraint_channel(case: str) -> None:
+    constraints = [
+        InequalityConstraint(lambda x: float(np.sum(x))),
+        InequalityConstraint(lambda x: float(x[0])),
+    ]
+    if case == "missing":
+        problem = optional_constraint_sphere_problem(constrained=True)
+        manager: Any = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    elif case == "multiple":
+        problem = optional_constraint_sphere_problem(constrained=True)
+        manager = CompositeSurrogateManager(
+            {
+                "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+                "first": GlobalSurrogateManager(
+                    ConstantRegression(3.0), ConstraintObjectiveSet()
+                ),
+                "second": GlobalSurrogateManager(
+                    ConstantRegression(7.0), ConstraintObjectiveSet()
+                ),
+            }
+        )
+    else:
+        problem = Problem(
+            func=sphere_value,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0, -5.0],
+            ub=[5.0, 5.0],
+            constraints=constraints,
+        )
+        manager = CompositeSurrogateManager(
+            {
+                "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+                "constraint": GlobalSurrogateManager(
+                    ConstantRegression(3.0), ConstraintObjectiveSet()
+                ),
+            }
+        )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(problem, algorithm=PSO(), manager=manager),
+        termination=max_gen(2),
+        seed=3,
+    ) as run:
+        if case == "missing":
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", RuntimeWarning)
+                assert drive_limited(run)[-1] is StepStatus.FINISHED
+            assert [item for item in caught if item.category is RuntimeWarning] == []
+        else:
+            with pytest.warns(RuntimeWarning, match="constraint") as caught:
+                assert drive_limited(run)[-1] is StepStatus.FINISHED
+            assert len(caught) == 1
+        population = run.optimization.observation.population
+        sources = objective_source_codes(population)
+        predicted = [
+            row for row, code in enumerate(sources) if code == SURROGATE_SOURCE_CODE
+        ]
+        assert predicted
+        for row in predicted:
+            assert np.all(population.get_array("g")[row] == 0.0)
+            assert population.get_array("cv")[row] == 0.0
+
+
+@pytest.mark.parametrize(
+    "value", [np.nan, np.inf, -np.inf], ids=["nan", "inf", "negative-inf"]
+)
+def test_nonfinite_predicted_constraint_values_remove_the_row(value: float) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "constraint": GlobalSurrogateManager(
+                ConstantRegression(value), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(problem, algorithm=PSO(), manager=manager),
+        termination=max_gen(2),
+        seed=3,
+    ) as run:
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
+        population = run.optimization.observation.population
+        finite = np.isfinite(population.get_array("f")).all(axis=1)
+        assert 0 < int(finite.sum()) < len(population)
+        assert np.isnan(population.get_array("f")[~finite]).all()
+        assert np.isinf(population.get_array("cv")[~finite]).all()
+        order = run.optimization.root.comparator.sort_population(population)
+        split = int(finite.sum())
+        assert finite[order[:split]].all()
+        assert (~finite[order[split:]]).all()
+
+
+def test_constraintless_problem_with_constraint_channels_does_not_warn() -> None:
+    class _ConstraintChannels(SurrogateManager):
+        predicts = "unknown"
+        provides_uncertainty = False
+
+        def fit(self, archive, **options):
+            del archive, options
+
+        def predict(self, candidates_x, archive, **options):
+            del archive, options
+            count = len(candidates_x)
+            return SurrogatePrediction(
+                channels={
+                    "objective": PredictionChannel(
+                        np.ones((count, 1)), kind="objective"
+                    ),
+                    "first": PredictionChannel(
+                        np.full((count, 1), 3.0), kind="constraint"
+                    ),
+                    "second": PredictionChannel(
+                        np.full((count, 1), 7.0), kind="constraint"
+                    ),
+                }
+            )
+
+    problem = optional_constraint_sphere_problem(constrained=False)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=_ConstraintChannels(),
+            feedback_builder=PredictedFeedback(),
+            ratio=1.0,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", RuntimeWarning)
+            assert run.step() is StepStatus.ADVANCED
+            assert run.step() is StepStatus.ADVANCED
+        assert [item for item in caught if item.category is RuntimeWarning] == []
+
+
+def test_unusable_constraint_prediction_warns_without_feedback_rows() -> None:
+    class _EmptyPredictedFeedback(PredictedFeedback):
+        def build(
+            self,
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem=None,
+            *,
+            population,
+            comparator,
+        ):
+            del (
+                candidates,
+                prediction,
+                evaluation,
+                evaluated_indices,
+                problem,
+                population,
+                comparator,
+            )
+            return FeedbackResult(
+                np.empty(0, dtype=np.int64),
+                np.empty((0, 1), dtype=np.float64),
+                None,
+                None,
+                np.empty(0, dtype=bool),
+                np.empty(0, dtype=np.uint8),
+            )
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "first": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+            "second": GlobalSurrogateManager(
+                ConstantRegression(7.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=manager,
+            feedback_builder=_EmptyPredictedFeedback(),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        with pytest.warns(RuntimeWarning, match="prediction channels") as caught:
+            assert run.step() is StepStatus.ADVANCED
+            assert run.step() is StepStatus.ADVANCED
+        assert len(caught) == 1
+
+
+def test_predicted_feedback_full_ratio_reports_multiple_constraint_channels() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "first": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+            "second": GlobalSurrogateManager(
+                ConstantRegression(7.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=manager,
+            feedback_builder=PredictedFeedback(),
+            ratio=1.0,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        with pytest.warns(RuntimeWarning, match="prediction channels") as caught:
+            assert run.step() is StepStatus.ADVANCED
+            assert run.step() is StepStatus.ADVANCED
+        assert len(caught) == 1
+        observation = run.optimization.observation
+        population = observation.population
+        archive = observation.archive
+        for collection in (population, archive):
+            x = np.asarray(collection.get_array("x"), dtype=float)
+            expected_g = np.sum(x, axis=1)
+            np.testing.assert_allclose(collection.get_array("g")[:, 0], expected_g)
+            np.testing.assert_allclose(
+                collection.get_array("cv"), np.maximum(0.0, expected_g)
+            )
+            assert all(
+                code == TRUE_SOURCE_CODE for code in constraint_source_codes(collection)
+            )
+        x = np.asarray(archive.get_array("x"), dtype=float)
+        np.testing.assert_allclose(archive.get_array("f")[:, 0], np.sum(x**2, axis=1))
+
+
+def test_predicted_feedback_full_ratio_reports_column_mismatch() -> None:
+    problem = Problem(
+        func=sphere_value,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(np.sum(x))),
+            InequalityConstraint(lambda x: float(x[0])),
+        ],
+    )
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "constraint": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=manager,
+            feedback_builder=PredictedFeedback(),
+            ratio=1.0,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        with pytest.warns(RuntimeWarning, match="column") as caught:
+            assert run.step() is StepStatus.ADVANCED
+            assert run.step() is StepStatus.ADVANCED
+        assert len(caught) == 1
+        observation = run.optimization.observation
+        for collection in (observation.population, observation.archive):
+            x = np.asarray(collection.get_array("x"), dtype=float)
+            np.testing.assert_allclose(collection.get_array("g")[:, 0], x.sum(axis=1))
+            np.testing.assert_allclose(collection.get_array("g")[:, 1], x[:, 0])
+            np.testing.assert_allclose(
+                collection.get_array("cv"),
+                np.maximum(0.0, x.sum(axis=1)) + np.maximum(0.0, x[:, 0]),
+            )
+            assert all(
+                code == TRUE_SOURCE_CODE for code in constraint_source_codes(collection)
+            )
+
+
+def _zero_constraint_problem(
+    constraint: InequalityConstraint | None = None,
+) -> Problem:
+    return Problem(
+        func=sphere_value,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[
+            constraint
+            if constraint is not None
+            else InequalityConstraint(lambda x: 0.0)
+        ],
+    )
+
+
+def _fixed_constraint_manager(value: float) -> Any:
+    return CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "constraint": GlobalSurrogateManager(
+                ConstantRegression(value), ConstraintObjectiveSet()
+            ),
+        }
+    )
+
+
+def test_aggregator_swap_recomputes_true_and_predicted_constraint_rows() -> None:
+    problem = _zero_constraint_problem()
+    manager = _fixed_constraint_manager(0.0)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(problem, algorithm=PSO(), manager=manager),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        sources = constraint_source_codes(before)
+        assert TRUE_SOURCE_CODE in sources
+        assert SURROGATE_SOURCE_CODE in sources
+        np.testing.assert_array_equal(before.get_array("cv"), np.zeros(len(before)))
+        run.request(
+            ReplaceComponent(
+                "violation_aggregator",
+                lambda violations, x, g: 10.0 + np.sum(violations, axis=1),
+            )
+        )
+        assert run.step() is StepStatus.FINISHED
+        observation = run.optimization.observation
+        population = observation.population
+        np.testing.assert_allclose(population.get_array("cv"), 10.0)
+        np.testing.assert_allclose(observation.archive.get_array("cv"), 10.0)
+        assert constraint_source_codes(population) == sources
+        assert all(
+            code == TRUE_SOURCE_CODE
+            for code in constraint_source_codes(observation.archive)
+        )
+
+
+def test_aggregator_swap_leaves_rows_without_constraint_prediction_unchanged() -> None:
+    problem = _zero_constraint_problem()
+    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(problem, algorithm=PSO(), manager=manager),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        sources = constraint_source_codes(before)
+        assert TRUE_SOURCE_CODE in sources
+        assert UNKNOWN_SOURCE_CODE in sources
+        run.request(
+            ReplaceComponent(
+                "violation_aggregator",
+                lambda violations, x, g: 10.0 + np.sum(violations, axis=1),
+            )
+        )
+        assert run.step() is StepStatus.FINISHED
+        observation = run.optimization.observation
+        population = observation.population
+        for row, source in enumerate(sources):
+            if source == TRUE_SOURCE_CODE:
+                assert population.get_array("cv")[row] == pytest.approx(10.0)
+            else:
+                assert source == UNKNOWN_SOURCE_CODE
+                assert population.get_array("g")[row, 0] == pytest.approx(0.0)
+                assert population.get_array("cv")[row] == pytest.approx(0.0)
+        assert constraint_source_codes(population) == sources
+        np.testing.assert_allclose(observation.archive.get_array("cv"), 10.0)
+
+
+@pytest.mark.parametrize("algorithm", ["keep", "pso"])
+@pytest.mark.parametrize(
+    "value", [np.nan, np.inf, -np.inf], ids=["nan", "inf", "negative-inf"]
+)
+def test_nonfinite_predicted_constraint_values_stay_valueless_after_swap(
+    algorithm: str, value: float
+) -> None:
+    problem = _zero_constraint_problem()
+    manager = _fixed_constraint_manager(value)
+    driver = _KeepOffspring() if algorithm == "keep" else PSO()
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(problem, algorithm=driver, manager=manager),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        sources = constraint_source_codes(before)
+        expected = np.asarray(sources) == SURROGATE_SOURCE_CODE
+        assert expected.any()
+        assert not np.isfinite(before.get_array("g")[expected]).all()
+        assert np.isnan(before.get_array("f")[expected]).all()
+        assert np.isinf(before.get_array("cv")[expected]).all()
+        run.request(
+            ReplaceComponent(
+                "violation_aggregator",
+                lambda violations, x, g: 10.0 + np.sum(violations, axis=1),
+            )
+        )
+        assert run.step() is StepStatus.FINISHED
+        observation = run.optimization.observation
+        population = observation.population
+        assert constraint_source_codes(population) == sources
+        assert np.isnan(population.get_array("f")[expected]).all()
+        assert np.isinf(population.get_array("cv")[expected]).all()
+        assert np.allclose(population.get_array("cv")[~expected], 10.0)
+        np.testing.assert_allclose(observation.archive.get_array("cv"), 10.0)
+
+
+def test_constraint_source_follows_rows_across_generations() -> None:
+    problem = _zero_constraint_problem(InequalityConstraint(lambda x: float(np.sum(x))))
+    manager = _fixed_constraint_manager(3.0)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(problem, algorithm=PSO(), manager=manager),
+        termination=max_gen(2),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.FINISHED
+        observation = run.optimization.observation
+        population = observation.population
+        for row, source in enumerate(constraint_source_codes(population)):
+            if source == SURROGATE_SOURCE_CODE:
+                assert population.get_array("g")[row, 0] == pytest.approx(3.0)
+            else:
+                assert source == TRUE_SOURCE_CODE
+                assert population.get_array("g")[row, 0] == pytest.approx(
+                    float(np.sum(population.get_array("x")[row]))
+                )
+        assert all(
+            code == TRUE_SOURCE_CODE
+            for code in constraint_source_codes(observation.archive)
+        )
+
+
+def test_predicted_feedback_preserves_evaluated_constraints_with_full_ratio() -> None:
+    problem = _zero_constraint_problem()
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=_fixed_constraint_manager(3.0),
+            feedback_builder=PredictedFeedback(),
+            ratio=1.0,
+        ),
+        termination=max_gen(2),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        observation = run.optimization.observation
+        population = observation.population
+        archive = observation.archive
+        np.testing.assert_allclose(population.get_array("g"), 0.0)
+        np.testing.assert_allclose(population.get_array("cv"), 0.0)
+        np.testing.assert_allclose(archive.get_array("g"), 0.0)
+        assert all(
+            code == TRUE_SOURCE_CODE for code in constraint_source_codes(population)
+        )
+        assert all(
+            code == TRUE_SOURCE_CODE for code in constraint_source_codes(archive)
+        )
+        assert set(objective_source_codes(population)) == {SURROGATE_SOURCE_CODE}
+
+
+def test_predicted_feedback_preserves_evaluated_constraints_in_mixed_population() -> (
+    None
+):
+    problem = _zero_constraint_problem()
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=_fixed_constraint_manager(3.0),
+            feedback_builder=PredictedFeedback(),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        population = run.optimization.observation.population
+        sources = constraint_source_codes(population)
+        assert TRUE_SOURCE_CODE in sources
+        assert SURROGATE_SOURCE_CODE in sources
+        for row, source in enumerate(sources):
+            if source == TRUE_SOURCE_CODE:
+                assert population.get_array("g")[row, 0] == pytest.approx(0.0)
+                assert population.get_array("cv")[row] == pytest.approx(0.0)
+            else:
+                assert source == SURROGATE_SOURCE_CODE
+                assert population.get_array("g")[row, 0] == pytest.approx(3.0)
+                assert population.get_array("cv")[row] == pytest.approx(3.0)
+        assert set(objective_source_codes(population)) == {SURROGATE_SOURCE_CODE}
+
+
+@pytest.mark.parametrize("mode", ["reordered", "subset"])
+def test_predicted_feedback_preserves_evaluated_rows_by_candidate_id(mode: str) -> None:
+    problem = _zero_constraint_problem()
+    algorithm = _FixedRowsAlgorithm(
+        [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [4.0, 0.0]]
+    )
+    builder = (
+        _ReorderedPredictedFeedback()
+        if mode == "reordered"
+        else _SubsetPredictedFeedback()
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=algorithm,
+            manager=_fixed_constraint_manager(3.0),
+            feedback_builder=builder,
+            ratio=0.0,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+    feedback = algorithm.feedback
+    offspring = algorithm.offspring
+    assert feedback is not None and offspring is not None
+    ids = np.asarray(feedback.candidate_ids, dtype=np.int64)
+    assert ids.tolist() == sorted(ids.tolist(), reverse=True)
+    if mode == "subset":
+        assert len(ids) == 4
+    assert all(
+        code == SURROGATE_SOURCE_CODE for code in objective_source_codes(offspring)
+    )
+    sources = constraint_source_codes(offspring)
+    assert sources.count(TRUE_SOURCE_CODE) == 1
+    assert sources.count(SURROGATE_SOURCE_CODE) == len(sources) - 1
+    for row, source in enumerate(sources):
+        if source == TRUE_SOURCE_CODE:
+            assert offspring.get_array("g")[row, 0] == pytest.approx(0.0)
+            assert offspring.get_array("cv")[row] == pytest.approx(0.0)
+        else:
+            assert source == SURROGATE_SOURCE_CODE
+            assert offspring.get_array("g")[row, 0] == pytest.approx(3.0)
+            assert offspring.get_array("cv")[row] == pytest.approx(3.0)
+        assert np.isfinite(offspring.get_array("f")[row]).all()
+
+
+def _unit_constraint_problem() -> Problem:
+    return Problem(
+        func=sphere_value,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0]))],
+    )
+
+
+def test_predicted_constraint_rows_follow_feedback_order_when_reordered() -> None:
+    problem = _unit_constraint_problem()
+
+    class _ReversedFeedback(MixedFeedback):
+        def build(
+            self,
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem=None,
+            *,
+            population,
+            comparator,
+        ):
+            result = super().build(
+                candidates,
+                prediction,
+                evaluation,
+                evaluated_indices,
+                problem,
+                population=population,
+                comparator=comparator,
+            )
+            order = np.argsort(-np.asarray(result.candidate_ids, dtype=np.int64))
+            return _feedback_subset(result, order)
+
+    algorithm = _FixedRowsAlgorithm(
+        [[0.0, 0.0], [0.25, 0.0], [0.5, 0.0], [0.75, 0.0], [1.0, 0.0]]
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=algorithm,
+            manager=_sparse_constraint_manager(),
+            feedback_builder=_ReversedFeedback(),
+            ratio=0.0,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+    ids = np.asarray(algorithm.feedback.candidate_ids, dtype=np.int64)
+    assert ids.tolist() == sorted(ids.tolist(), reverse=True)
+    _assert_sparse_feedback(algorithm.feedback, algorithm.offspring)
+
+
+def test_predicted_constraint_rows_follow_feedback_rows_when_subset() -> None:
+    problem = _unit_constraint_problem()
+
+    class _SubsetFeedback(MixedFeedback):
+        def build(
+            self,
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem=None,
+            *,
+            population,
+            comparator,
+        ):
+            result = super().build(
+                candidates,
+                prediction,
+                evaluation,
+                evaluated_indices,
+                problem,
+                population=population,
+                comparator=comparator,
+            )
+            candidate_ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+            x0 = np.asarray(candidates.get_array("x"), dtype=float)[:, 0]
+            selected_ids = {
+                int(value)
+                for value in candidate_ids[np.isin(x0, [0.0, 0.25, 0.5, 0.75])]
+            }
+            keep = [
+                index
+                for index, value in enumerate(result.candidate_ids)
+                if int(value) in selected_ids
+            ]
+            keep.sort(key=lambda index: -int(result.candidate_ids[index]))
+            return _feedback_subset(result, keep)
+
+    algorithm = _FixedRowsAlgorithm(
+        [[0.0, 0.0], [0.25, 0.0], [0.5, 0.0], [0.75, 0.0], [1.0, 0.0]]
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=algorithm,
+            manager=_sparse_constraint_manager(),
+            feedback_builder=_SubsetFeedback(),
+            ratio=0.0,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+    ids = np.asarray(algorithm.feedback.candidate_ids, dtype=np.int64)
+    assert len(ids) == 4
+    assert ids.tolist() == sorted(ids.tolist(), reverse=True)
+    x0 = np.asarray(algorithm.offspring.get_array("x"), dtype=float)[:, 0]
+    assert set(x0.tolist()) == {0.0, 0.25, 0.5, 0.75}
+    _assert_sparse_feedback(algorithm.feedback, algorithm.offspring)
 
 
 def test_pso_receives_predictions_or_rows_without_value() -> None:
@@ -683,6 +2423,631 @@ def test_failed_true_rows_fall_back_to_predictions_by_id(kind: str) -> None:
             for cid, source, value in zip(ids, sources, values, strict=True):
                 if source == SURROGATE_SOURCE_CODE:
                     assert value == pytest.approx(pred_by_id[cid], nan_ok=True)
+
+
+def test_fallback_filled_rows_get_cv_floor_without_prediction() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = GlobalSurrogateManager(_NaNRegression())
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=manager,
+            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        floor = float(np.max(before.get_array("cv")))
+        assert floor > 0.0
+        assert run.step() is StepStatus.ADVANCED
+        population = run.optimization.observation.population
+        sources = objective_source_codes(population)
+        filled = [
+            row for row, code in enumerate(sources) if code == IMPUTED_SOURCE_CODE
+        ]
+        assert filled
+        for row in filled:
+            assert population.get_array("cv")[row] == pytest.approx(floor)
+            assert constraint_source_codes(population)[row] == UNKNOWN_SOURCE_CODE
+        for row, code in enumerate(sources):
+            if code == TRUE_SOURCE_CODE:
+                assert population.get_array("cv")[row] == pytest.approx(
+                    max(0.0, population.get_array("g")[row, 0])
+                )
+
+
+def test_fallback_filled_rows_use_predicted_g_and_cv_floor() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(_NaNRegression()),
+            "constraint": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=manager,
+            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        floor = float(np.max(before.get_array("cv")))
+        assert floor > 0.0
+        assert run.step() is StepStatus.ADVANCED
+        population = run.optimization.observation.population
+        filled = [
+            row
+            for row, code in enumerate(objective_source_codes(population))
+            if code == IMPUTED_SOURCE_CODE
+        ]
+        assert filled
+        for row in filled:
+            assert population.get_array("g")[row, 0] == pytest.approx(3.0)
+            assert population.get_array("cv")[row] == pytest.approx(max(floor, 3.0))
+            assert constraint_source_codes(population)[row] == UNKNOWN_SOURCE_CODE
+
+
+def test_fallback_filled_rows_use_predicted_g_above_cv_floor() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(_NaNRegression()),
+            "constraint": GlobalSurrogateManager(
+                ConstantRegression(9.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=manager,
+            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        floor = float(np.max(before.get_array("cv")))
+        assert 0.0 < floor < 9.0
+        assert run.step() is StepStatus.ADVANCED
+        population = run.optimization.observation.population
+        filled = [
+            row
+            for row, code in enumerate(objective_source_codes(population))
+            if code == IMPUTED_SOURCE_CODE
+        ]
+        assert filled
+        for row in filled:
+            assert population.get_array("g")[row, 0] == pytest.approx(9.0)
+            assert population.get_array("cv")[row] == pytest.approx(9.0)
+            assert constraint_source_codes(population)[row] == UNKNOWN_SOURCE_CODE
+
+
+def test_feedback_artifacts_drop_filled_mask_before_tell() -> None:
+    seen: list[dict[str, np.ndarray]] = []
+
+    class _RecordingPSO(PSO):
+        def tell(self, population, offspring, feedback, *, comparator):
+            seen.append(dict(feedback.artifacts))
+            super().tell(population, offspring, feedback, comparator=comparator)
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=_RecordingPSO(),
+            manager=GlobalSurrogateManager(_NaNRegression()),
+            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+    assert seen
+    assert all(set(artifacts) <= {"_constraint_source"} for artifacts in seen)
+
+
+def test_filled_row_keeps_cv_at_aggregator_swap() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=GlobalSurrogateManager(_NaNRegression()),
+            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        before_sources = constraint_source_codes(before)
+        filled = [
+            row
+            for row, code in enumerate(before_sources)
+            if code == UNKNOWN_SOURCE_CODE
+        ]
+        assert filled
+        old_floor = float(before.get_array("cv")[filled[0]])
+        run.request(
+            ReplaceComponent(
+                "violation_aggregator",
+                lambda violations, x, g: 10.0 + 2.0 * np.sum(violations, axis=1),
+            )
+        )
+        assert run.step() is StepStatus.FINISHED
+        population = run.optimization.observation.population
+        assert all(
+            constraint_source_codes(population)[row] == UNKNOWN_SOURCE_CODE
+            for row in filled
+        )
+        for row in filled:
+            assert population.get_array("cv")[row] == pytest.approx(old_floor)
+        true_rows = [
+            row
+            for row, code in enumerate(constraint_source_codes(population))
+            if code == TRUE_SOURCE_CODE
+        ]
+        expected_true = np.array(
+            [
+                10.0 + 2.0 * max(0.0, population.get_array("g")[row, 0])
+                for row in true_rows
+            ]
+        )
+        np.testing.assert_allclose(population.get_array("cv")[true_rows], expected_true)
+
+
+def test_filled_row_with_predicted_g_keeps_cv_at_aggregator_swap() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(_NaNRegression()),
+            "constraint": GlobalSurrogateManager(
+                ConstantRegression(3.0), ConstraintObjectiveSet()
+            ),
+        }
+    )
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=manager,
+            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        filled = [
+            row
+            for row, code in enumerate(constraint_source_codes(before))
+            if code == UNKNOWN_SOURCE_CODE
+        ]
+        assert filled
+        old_floor = float(before.get_array("cv")[filled[0]])
+        run.request(
+            ReplaceComponent(
+                "violation_aggregator",
+                lambda violations, x, g: 10.0 + 2.0 * np.sum(violations, axis=1),
+            )
+        )
+        assert run.step() is StepStatus.FINISHED
+        population = run.optimization.observation.population
+        for row in filled:
+            assert population.get_array("g")[row, 0] == pytest.approx(3.0)
+            assert population.get_array("cv")[row] == pytest.approx(old_floor)
+            assert constraint_source_codes(population)[row] == UNKNOWN_SOURCE_CODE
+
+
+@pytest.mark.parametrize("source_code", [255, 2])
+def test_custom_feedback_source_does_not_get_filled_cv_floor(
+    source_code: int,
+) -> None:
+    class _SourceFeedback(MixedFeedback):
+        def build(
+            self,
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem=None,
+            *,
+            population,
+            comparator,
+        ):
+            result = super().build(
+                candidates,
+                prediction,
+                evaluation,
+                evaluated_indices,
+                problem,
+                population=population,
+                comparator=comparator,
+            )
+            return FeedbackResult(
+                result.candidate_ids,
+                result.f,
+                result.g,
+                result.cv,
+                result.evaluated_mask,
+                np.full(len(result.candidate_ids), source_code, dtype=np.uint8),
+                result.artifacts,
+            )
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=GlobalSurrogateManager(ConstantRegression(1.0)),
+            feedback_builder=_SourceFeedback(),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        np.testing.assert_allclose(before.get_array("cv"), 0.0)
+        run.request(
+            ReplaceComponent(
+                "violation_aggregator",
+                lambda violations, x, g: 10.0 + g[:, 0],
+            )
+        )
+        assert run.step() is StepStatus.FINISHED
+        population = run.optimization.observation.population
+        sources = constraint_source_codes(population)
+        measured = [row for row, code in enumerate(sources) if code == TRUE_SOURCE_CODE]
+        assert len(measured) == 2
+        np.testing.assert_allclose(
+            np.sort(population.get_array("cv")[measured]),
+            np.sort(10.0 + population.get_array("g")[measured, 0]),
+        )
+        np.testing.assert_allclose(
+            np.sort(population.get_array("cv")[measured]),
+            [4.03963, 5.23146],
+            atol=1e-5,
+        )
+        unfilled = [row for row in range(len(population)) if row not in measured]
+        for row in unfilled:
+            assert population.get_array("cv")[row] == pytest.approx(0.0)
+
+
+def test_fallback_artifacts_dropped_by_wrapper_get_no_cv_floor() -> None:
+    class _DroppingFallback(ComparatorWorstFallback):
+        def build(
+            self,
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem=None,
+            *,
+            population,
+            comparator,
+        ):
+            result = super().build(
+                candidates,
+                prediction,
+                evaluation,
+                evaluated_indices,
+                problem,
+                population=population,
+                comparator=comparator,
+            )
+            return FeedbackResult(
+                result.candidate_ids,
+                result.f,
+                result.g,
+                result.cv,
+                result.evaluated_mask,
+                result.source,
+                {},
+            )
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=GlobalSurrogateManager(_NaNRegression()),
+            feedback_builder=_DroppingFallback(MixedFeedback()),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        population = run.optimization.observation.population
+        imputed = [
+            row
+            for row, code in enumerate(objective_source_codes(population))
+            if code == IMPUTED_SOURCE_CODE
+        ]
+        assert imputed
+        assert all(
+            constraint_source_codes(population)[row] == UNKNOWN_SOURCE_CODE
+            for row in imputed
+        )
+        for row in imputed:
+            assert population.get_array("cv")[row] == pytest.approx(0.0)
+
+
+def test_filled_row_keeps_cv_at_smaller_aggregator_exchange() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=GlobalSurrogateManager(_NaNRegression()),
+            feedback_builder=ComparatorWorstFallback(MixedFeedback()),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        before = run.optimization.observation.population
+        filled = [
+            row
+            for row, code in enumerate(constraint_source_codes(before))
+            if code == UNKNOWN_SOURCE_CODE
+        ]
+        assert filled
+        old_floor = float(before.get_array("cv")[filled[0]])
+        assert old_floor > 0.0
+        run.request(
+            ReplaceComponent(
+                "violation_aggregator",
+                lambda violations, x, g: 0.1 * np.sum(violations, axis=1),
+            )
+        )
+        assert run.step() is StepStatus.FINISHED
+        population = run.optimization.observation.population
+        sources = constraint_source_codes(population)
+        unfilled = [
+            row for row, code in enumerate(sources) if code != UNKNOWN_SOURCE_CODE
+        ]
+        floor = float(np.max(population.get_array("cv")[unfilled]))
+        assert floor < old_floor
+        for row in filled:
+            assert population.get_array("cv")[row] == pytest.approx(old_floor)
+
+
+def test_builder_own_cv_is_untouched_before_and_after_exchange() -> None:
+    class _OwnCvFeedback(MixedFeedback):
+        def build(
+            self,
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem=None,
+            *,
+            population,
+            comparator,
+        ):
+            result = super().build(
+                candidates,
+                prediction,
+                evaluation,
+                evaluated_indices,
+                problem,
+                population=population,
+                comparator=comparator,
+            )
+            return FeedbackResult(
+                result.candidate_ids,
+                result.f,
+                result.g,
+                np.full(len(result.candidate_ids), 99.0),
+                result.evaluated_mask,
+                np.full(len(result.candidate_ids), 255, dtype=np.uint8),
+                result.artifacts,
+            )
+
+    artifacts_seen: list[dict[str, np.ndarray]] = []
+
+    class _CapturingFallback(ComparatorWorstFallback):
+        def build(
+            self,
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem=None,
+            *,
+            population,
+            comparator,
+        ):
+            result = super().build(
+                candidates,
+                prediction,
+                evaluation,
+                evaluated_indices,
+                problem,
+                population=population,
+                comparator=comparator,
+            )
+            artifacts_seen.append(dict(result.artifacts))
+            return result
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=PSO(),
+            manager=GlobalSurrogateManager(_NaNRegression()),
+            feedback_builder=_CapturingFallback(_OwnCvFeedback()),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        assert artifacts_seen and all(not seen for seen in artifacts_seen)
+        before = run.optimization.observation.population
+        assert np.all(before.get_array("cv") == 99.0)
+        run.request(
+            ReplaceComponent(
+                "violation_aggregator",
+                lambda violations, x, g: 10.0 + g[:, 0],
+            )
+        )
+        assert run.step() is StepStatus.FINISHED
+        population = run.optimization.observation.population
+        sources = constraint_source_codes(population)
+        measured = [row for row, code in enumerate(sources) if code == TRUE_SOURCE_CODE]
+        unmeasured = [
+            row for row, code in enumerate(sources) if code != TRUE_SOURCE_CODE
+        ]
+        assert len(measured) == 2
+        np.testing.assert_allclose(
+            population.get_array("cv")[measured],
+            10.0 + population.get_array("g")[measured, 0],
+        )
+        for row in unmeasured:
+            assert population.get_array("cv")[row] == pytest.approx(99.0)
+            assert sources[row] == UNKNOWN_SOURCE_CODE
+
+
+def test_prefilled_candidate_constraint_code_is_not_read_or_raised() -> None:
+    class _PrefilledAlgorithm(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, comparator
+            count = len(population) if n_offspring is None else n_offspring
+            candidates = population.empty_like(capacity=count)
+            candidates.extend({"x": np.asarray(population.get_array("x"))[:count, :]})
+            candidates.update_array(
+                "_constraint_source",
+                np.full(count, 2, dtype=np.uint8),
+            )
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del feedback, comparator
+            population.clear()
+            population._extend_internal(offspring, preserve_ids=True)
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=_PrefilledAlgorithm(),
+            manager=GlobalSurrogateManager(ConstantRegression(1.0)),
+            feedback_builder=MixedFeedback(),
+            ratio=0.4,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        population = run.optimization.observation.population
+        sources = constraint_source_codes(population)
+        assert set(sources) <= {TRUE_SOURCE_CODE, UNKNOWN_SOURCE_CODE}
+        assert TRUE_SOURCE_CODE in sources
+        for row, code in enumerate(sources):
+            if code == TRUE_SOURCE_CODE:
+                assert population.get_array("cv")[row] == pytest.approx(
+                    max(0.0, population.get_array("g")[row, 0])
+                )
+            else:
+                assert population.get_array("cv")[row] == pytest.approx(0.0)
+        run.request(
+            ReplaceComponent(
+                "violation_aggregator",
+                lambda violations, x, g: 10.0 + g[:, 0],
+            )
+        )
+        assert run.step() is StepStatus.FINISHED
+        population = run.optimization.observation.population
+        sources = constraint_source_codes(population)
+        for row, code in enumerate(sources):
+            if code == UNKNOWN_SOURCE_CODE:
+                assert population.get_array("cv")[row] == pytest.approx(0.0)
+            else:
+                assert code == TRUE_SOURCE_CODE
+                assert population.get_array("cv")[row] == pytest.approx(
+                    10.0 + population.get_array("g")[row, 0]
+                )
+
+
+def test_true_evaluation_overwrites_prefilled_constraint_code() -> None:
+    class _PrefilledAlgorithm(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, comparator
+            count = len(population) if n_offspring is None else n_offspring
+            candidates = population.empty_like(capacity=count)
+            candidates.extend({"x": np.asarray(population.get_array("x"))[:count, :]})
+            candidates.update_array(
+                "_constraint_source",
+                np.full(count, 2, dtype=np.uint8),
+            )
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del feedback, comparator
+            population.clear()
+            population._extend_internal(offspring, preserve_ids=True)
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            algorithm=_PrefilledAlgorithm(),
+            manager=GlobalSurrogateManager(ConstantRegression(1.0)),
+            feedback_builder=MixedFeedback(),
+            ratio=1.0,
+        ),
+        termination=max_gen(1),
+        seed=3,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        population = run.optimization.observation.population
+        assert all(
+            code == TRUE_SOURCE_CODE for code in constraint_source_codes(population)
+        )
 
 
 def test_nan_worst_fallback_and_pairwise_predictions() -> None:

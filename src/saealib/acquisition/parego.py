@@ -10,10 +10,11 @@ from scipy.stats import norm
 from saealib.acquisition.base import (
     PointwiseAcquisition,
     _require_comparable,
+    _scores_without_reference,
     direction_to_minimize_sign,
 )
 from saealib.component._direction import _refuse_direction
-from saealib.population.population import _finite_in_bounds_objectives
+from saealib.population.population import _incumbent_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.transforms import RangeScaling
 
@@ -104,7 +105,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
         self,
         archive: Archive,
         rng: np.random.Generator | None = None,
-    ) -> tuple[np.ndarray, np.ndarray, float]:
+    ) -> Any:
         """
         Sample a new weight vector and compute the ideal point.
 
@@ -127,7 +128,10 @@ class ParEGOAcquisition(PointwiseAcquisition):
         _require_comparable(self)
         n_obj = archive.f.shape[1]
         s = direction_to_minimize_sign(self.direction)
-        f_conv = _finite_in_bounds_objectives(archive) * s
+        best = _incumbent_objectives(self, archive)
+        if best is None:
+            return None
+        f_conv = best * s
         z_star = f_conv.min(axis=0)
         weights = (rng if rng is not None else self._rng).dirichlet(np.ones(n_obj))
         f_best = float(self._scalarize(f_conv, weights, z_star).min())
@@ -167,6 +171,8 @@ class ParEGOAcquisition(PointwiseAcquisition):
                 "ParEGOAcquisition requires uncertainty estimates "
                 "(prediction.std must not be None)."
             )
+        if reference is None:
+            return _scores_without_reference(prediction)
         z_star, weights, f_best = reference
 
         s = direction_to_minimize_sign(self.direction)

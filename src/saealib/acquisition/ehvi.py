@@ -11,6 +11,7 @@ from saealib._argument_checks import _positive_int
 from saealib.acquisition.base import (
     PointwiseAcquisition,
     _require_comparable,
+    _scores_without_reference,
     direction_to_minimize_sign,
 )
 from saealib.component._direction import _refuse_direction
@@ -18,7 +19,10 @@ from saealib.indicators import (
     _non_dominated,
     hypervolume,
 )
-from saealib.population.population import _finite_in_bounds_objectives
+from saealib.population.population import (
+    _finite_in_bounds_objectives,
+    _incumbent_objectives,
+)
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -84,7 +88,7 @@ class EHVIAcquisition(PointwiseAcquisition):
         self,
         archive: Archive,
         rng: np.random.Generator | None = None,
-    ) -> tuple[np.ndarray, np.ndarray, float]:
+    ) -> Any:
         """
         Extract the Pareto front and (if needed) compute the reference point.
 
@@ -104,7 +108,10 @@ class EHVIAcquisition(PointwiseAcquisition):
         _require_comparable(self)
         s = direction_to_minimize_sign(self.direction)
         f = _finite_in_bounds_objectives(archive) * s
-        pareto_f = _non_dominated(f)
+        best = _incumbent_objectives(self, archive)
+        if best is None:
+            return None
+        pareto_f = _non_dominated(best * s)
 
         if self.reference_point is not None:
             ref = self.reference_point * s
@@ -151,6 +158,8 @@ class EHVIAcquisition(PointwiseAcquisition):
                 "EHVIAcquisition requires uncertainty estimates "
                 "(prediction.std must not be None)."
             )
+        if reference is None:
+            return _scores_without_reference(prediction)
         pareto_f, ref_point, base_hv = reference
         assert prediction.std is not None
         s = direction_to_minimize_sign(self.direction)

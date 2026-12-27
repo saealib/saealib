@@ -385,6 +385,10 @@ class TestRankNormalize:
         result = _rank_normalize(scores)
         assert result[2] == pytest.approx(0.0), "NaN should map to 0.0 (lowest rank)"
 
+    def test_tied_scores_receive_equal_rank(self) -> None:
+        result = _rank_normalize(np.array([1.0, 1.0, 3.0]))
+        np.testing.assert_array_almost_equal(result, [0.25, 0.25, 1.0])
+
     def test_nan_never_highest(self) -> None:
         """NaN scores must never be selected as best in argsort(-normalized)."""
         scores = np.array([np.nan, 1.0, 2.0])
@@ -691,6 +695,23 @@ class TestCompositeSurrogateManager:
             )
         )
         assert scores.shape == (len(candidates),)
+
+    def test_rank_weighted_combine_keeps_ties_and_candidate_order_invariance(
+        self,
+    ) -> None:
+        combine = rank_weighted_combine()
+        first = np.array([1.0, 1.0, 2.0, 1.0])
+        second = np.array([3.0, 2.0, 1.0, 3.0])
+        combined = combine([first, second])
+        assert combined[0] == combined[3]
+        permutation = np.array([2, 0, 3, 1])
+        reordered = combine([first[permutation], second[permutation]])
+        np.testing.assert_allclose(reordered, combined[permutation])
+
+    def test_rank_weighted_combine_constant_for_equal_scores(self) -> None:
+        combine = rank_weighted_combine()
+        combined = combine([np.ones(4), np.ones(4)])
+        np.testing.assert_allclose(combined, np.full(4, 0.5))
 
 
 # ===========================================================================

@@ -222,6 +222,8 @@ from saealib.planning import (
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.population.population import (
+    _CONSTRAINT_SOURCE_CODES,
+    CONSTRAINT_SOURCE_COLUMN,
     IN_BOUNDS_COLUMN,
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
@@ -1147,6 +1149,7 @@ class _Runtime:
         self._reevaluated_point_warned = False
         self._infinite_training_rows_warned = False
         self._infinite_best_side_warned = False
+        self._constraint_prediction_warned = False
         self._outside_rows = {"initial": 0, "late": 0}
         self._outside_warned: set[str] = set()
         self._idle: tuple[int | None, int, bool] = (None, 0, False)
@@ -5849,6 +5852,15 @@ def _columns(
             OBJECTIVE_SOURCE_COLUMN, np.uint8, (), default=UNKNOWN_SOURCE_CODE
         ),
     ]
+    if problem.n_constraints:
+        attributes.append(
+            PopulationAttribute(
+                CONSTRAINT_SOURCE_COLUMN,
+                np.uint8,
+                (),
+                default=_CONSTRAINT_SOURCE_CODES["unrecorded"],
+            )
+        )
     by_name = {attribute.name: attribute for attribute in attributes}
     declared: dict[Position, frozenset[str]] = {}
     first: dict[str, Position] = {}

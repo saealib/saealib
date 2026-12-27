@@ -9,18 +9,20 @@ from saealib._rng import _operator_rng
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
+    _finite_prediction_rows,
     _reading,
     _require_comparable,
+    _scores_without_reference,
     _scoring_view,
     direction_to_minimize_sign,
 )
 from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
-from saealib.population.population import _finite_in_bounds_objectives
+from saealib.population.population import _incumbent_objectives
 from saealib.registry import register
 
 
-def _normal_draws(prediction, rng: np.random.Generator, n_draws: int) -> np.ndarray:
+def _normal_draws_inputs(prediction) -> tuple[np.ndarray, np.ndarray]:
     channel = prediction.channels[getattr(prediction, "_main", "objective")]
     mean = channel.value
     if mean.shape[1] != 1:
@@ -34,6 +36,11 @@ def _normal_draws(prediction, rng: np.random.Generator, n_draws: int) -> np.ndar
     covariance = np.asarray(covariance, dtype=np.float64)
     if covariance.shape != (len(mean), len(mean)):
         raise ValidationError("joint covariance must have shape (n, n)")
+    return mean, covariance
+
+
+def _normal_draws(prediction, rng: np.random.Generator, n_draws: int) -> np.ndarray:
+    mean, covariance = _normal_draws_inputs(prediction)
     return rng.multivariate_normal(mean[:, 0], covariance, size=n_draws)
 
 
@@ -94,11 +101,19 @@ class BatchExpectedImprovement(AcquisitionFunction):
         prediction = _scoring_view(self, prediction, direction)
         with _reading(self, prediction):
             _require_comparable(self, prediction)
-            draws = _normal_draws(prediction, _operator_rng(self, rng), self.n_draws)
             sign = float(
                 np.asarray(direction_to_minimize_sign(self.direction)).reshape(-1)[0]
             )
-            best = float(np.min(_finite_in_bounds_objectives(archive)[:, 0] * sign))
+            known = _incumbent_objectives(self, archive)
+            if known is None:
+                mean, covariance = _normal_draws_inputs(prediction)
+                if _finite_prediction_rows(prediction).all():
+                    _operator_rng(self, rng).multivariate_normal(
+                        mean[:, 0], covariance, size=self.n_draws
+                    )
+                return AcquisitionResult(scores=_scores_without_reference(prediction))
+            draws = _normal_draws(prediction, _operator_rng(self, rng), self.n_draws)
+            best = float(np.min(known[:, 0] * sign))
             order, marginal = _qei_order(draws * sign, best)
             scores = np.full(len(order), -np.inf, dtype=np.float64)
             scores[order] = np.arange(len(order), 0, -1, dtype=np.float64)

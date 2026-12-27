@@ -3,6 +3,8 @@ Tests for MOO acquisition functions: ParEGOAcquisition, SMSEGOAcquisition,
 EHVIAcquisition.
 """
 
+import warnings
+
 import numpy as np
 import pytest
 from _support.surrogate_fixtures import (
@@ -622,3 +624,70 @@ def test_hypervolume_acquisitions_return_ones_without_feasible_rows(factory) -> 
         scores = acquisition.score(prediction, reference)
     assert reference is None
     np.testing.assert_array_equal(scores, np.ones(2))
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: EHVIAcquisition(
+            n_samples=16, reference_point=[4.0, 4.0], rng=np.random.default_rng(0)
+        ),
+        lambda: SMSEGOAcquisition(reference_point=[4.0, 4.0]),
+        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
+    ],
+)
+def test_reported_moo_reference_example_warns_unbound_and_binds_in_standalone(
+    factory,
+) -> None:
+    from saealib import EqualityConstraint
+
+    problem = _constrained_problem(EqualityConstraint(lambda x: 0.0, tolerance=0.1))
+    archive = _constrained_archive(
+        [([1.0, 1.0], [0.05], 0.05), ([3.0, 3.0], [0.0], 0.0)]
+    )
+    acquisition = factory()
+    with pytest.warns(RuntimeWarning, match="infeasible rows") as caught:
+        unbound = acquisition.compute_reference(archive, rng=np.random.default_rng(0))
+    assert len(caught) == 1
+    assert unbound is not None
+    expected = (
+        [1.0, 1.0] if isinstance(acquisition, ParEGOAcquisition) else [[1.0, 1.0]]
+    )
+    np.testing.assert_allclose(unbound[0], expected)
+
+    with (
+        standalone(acquisition, problem=problem, rng=np.random.default_rng(0)) as bound,
+        warnings.catch_warnings(record=True) as caught_bound,
+    ):
+        warnings.simplefilter("always", RuntimeWarning)
+        bound_reference = bound.compute_reference(archive, rng=np.random.default_rng(0))
+    assert [item for item in caught_bound if item.category is RuntimeWarning] == []
+    assert bound_reference is not None
+    np.testing.assert_allclose(bound_reference[0], expected)
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: EHVIAcquisition(n_samples=16, rng=np.random.default_rng(0)),
+        lambda: SMSEGOAcquisition(),
+        lambda: ParEGOAcquisition(rng=np.random.default_rng(0)),
+    ],
+)
+def test_moo_acquisitions_zero_nonfinite_prediction_without_feasible_rows(
+    factory,
+) -> None:
+    problem = _constrained_problem(InequalityConstraint(lambda x: 0.0))
+    archive = _constrained_archive([([1.0, 2.0], [1.0], 1.0), ([2.0, 1.0], [2.0], 2.0)])
+    prediction = objective_prediction(
+        value=np.array([[np.inf, 1.0], [2.0, 2.0]]),
+        std=np.array([[0.2, 0.2], [0.2, 0.2]]),
+    )
+    acquisition = factory()
+    with standalone(
+        acquisition, problem=problem, rng=np.random.default_rng(0)
+    ) as bound:
+        reference = bound.compute_reference(archive, rng=np.random.default_rng(0))
+        scores = bound.score(prediction, reference)
+    assert reference is None
+    np.testing.assert_array_equal(scores, [0.0, 1.0])

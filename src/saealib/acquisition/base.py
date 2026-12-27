@@ -257,6 +257,35 @@ def _reading(
         yield
 
 
+def _finite_prediction_rows(prediction: Any) -> np.ndarray:
+    """Return the rows whose predicted objective values are all finite."""
+    rows = len(prediction.value)
+    if rows == 0:
+        return np.zeros(0, dtype=bool)
+    value = np.asarray(prediction.value, dtype=float).reshape(rows, -1)
+    finite = np.isfinite(value).all(axis=1)
+    std = getattr(prediction, "std", None)
+    if std is not None:
+        std_values = np.asarray(std, dtype=float).reshape(rows, -1)
+        finite = finite & np.isfinite(std_values).all(axis=1)
+    channel = prediction.channels.get(getattr(prediction, "_main", "objective"))
+    covariance = None if channel is None else channel.covariance
+    if covariance is not None:
+        covariance_values = np.asarray(covariance, dtype=float)
+        if covariance_values.ndim >= 2 and covariance_values.shape[0] == rows:
+            finite = finite & np.isfinite(covariance_values).all(
+                axis=tuple(range(1, covariance_values.ndim))
+            )
+    return np.asarray(finite, dtype=bool).reshape(-1)
+
+
+def _scores_without_reference(prediction: Any) -> np.ndarray:
+    """Return 1 for finite predictions and 0 for non-finite rows."""
+    scores = np.ones(len(prediction.value), dtype=np.float64)
+    scores[~_finite_prediction_rows(prediction)] = 0.0
+    return scores
+
+
 def _scoring_view(acquisition: Any, prediction: Any, direction: Any) -> Any:
     """Return the view of the declared channel and check a passed direction."""
     if prediction is None:

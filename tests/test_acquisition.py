@@ -15,6 +15,7 @@ Tests cover:
 
 import math
 import pickle
+import warnings
 
 import numpy as np
 import pytest
@@ -519,6 +520,63 @@ def test_ei_and_batch_ei_return_ones_without_feasible_rows() -> None:
     np.testing.assert_array_equal(result.scores, np.ones(2))
 
 
+def test_ei_score_without_reference_handles_empty_prediction() -> None:
+    prediction = objective_prediction(value=np.empty((0, 1)), std=np.empty((0, 1)))
+    scores = ExpectedImprovement(xi=0.0).score(prediction, reference=None)
+    assert scores.shape == (0,)
+    assert scores.dtype == np.float64
+
+
+def test_batch_ei_without_feasible_rows_preserves_validation_and_rng() -> None:
+    constraint = InequalityConstraint(lambda x: 0.0)
+    problem = _constrained_problem([constraint])
+    archive = _constrained_archive([([1.0], [1.0], 1.0), ([0.0], [2.0], 2.0)])
+    batch = BatchExpectedImprovement(n_draws=8)
+    candidates = np.zeros((2, 1))
+    with standalone(batch, problem=problem, rng=np.random.default_rng(0)):
+        with pytest.raises(ValidationError, match="one objective"):
+            batch.evaluate(
+                candidates,
+                SurrogatePrediction.objective(np.zeros((2, 2)), np.ones((2, 2))),
+                archive,
+                np.random.default_rng(0),
+            )
+        with pytest.raises(ValidationError, match="requires uncertainty"):
+            batch.evaluate(
+                candidates,
+                SurrogatePrediction.objective(np.zeros((2, 1))),
+                archive,
+                np.random.default_rng(0),
+            )
+        malformed = SurrogatePrediction(
+            {
+                "objective": PredictionChannel(
+                    np.zeros((2, 1)),
+                    np.ones((2, 1)),
+                    covariance=np.ones((2, 3)),
+                )
+            }
+        )
+        with pytest.raises(ValidationError, match="covariance"):
+            batch.evaluate(
+                candidates,
+                malformed,
+                archive,
+                np.random.default_rng(0),
+            )
+        prediction = objective_prediction(value=[[1.0], [3.0]], std=[[0.5], [0.5]])
+        rng = np.random.default_rng(17)
+        expected = np.random.default_rng(17)
+        expected.multivariate_normal(
+            prediction.value[:, 0],
+            np.diag(prediction.std[:, 0] ** 2),
+            size=batch.n_draws,
+        )
+        result = batch.evaluate(candidates, prediction, archive, rng)
+    np.testing.assert_array_equal(result.scores, np.ones(2))
+    assert rng.random() == expected.random()
+
+
 def test_ei_reference_ignores_comparator_eps_cv_relaxation() -> None:
     constraint = InequalityConstraint(lambda x: 0.0)
     problem = _constrained_problem([constraint])
@@ -587,6 +645,177 @@ def test_ei_reference_uses_strict_constraint_definitions() -> None:
     with standalone(ei, problem=problem, rng=np.random.default_rng(0)):
         reference = ei.compute_reference(archive)
     np.testing.assert_array_equal(reference, [2.0])
+
+
+def test_reported_reference_example_warns_unbound_and_binds_in_standalone() -> None:
+    problem = _constrained_problem([EqualityConstraint(lambda x: 0.0, tolerance=0.1)])
+    archive = _constrained_archive([([1.0], [0.05], 0.05), ([3.0], [0.0], 0.0)])
+    ei = ExpectedImprovement(xi=0.0)
+    with pytest.warns(
+        RuntimeWarning, match="standalone\\(acquisition, problem=problem\\)"
+    ) as caught:
+        reference = ei.compute_reference(archive)
+    assert len(caught) == 1
+    assert "infeasible rows may have been used" in str(caught[0].message)
+    np.testing.assert_array_equal(reference, [1.0])
+    prediction = objective_prediction(value=[[1.0], [2.0]], std=[[0.01], [1.0]])
+    candidates = np.zeros((2, 1))
+    with pytest.warns(RuntimeWarning, match="infeasible rows"):
+        unbound_scores = ei.evaluate(
+            candidates, prediction, archive, np.random.default_rng(1)
+        ).scores
+    assert int(np.argmax(unbound_scores)) == 1
+
+    with (
+        standalone(ei, problem=problem, rng=np.random.default_rng(0)) as bound,
+        warnings.catch_warnings(record=True) as caught_bound,
+    ):
+        warnings.simplefilter("always", RuntimeWarning)
+        bound_reference = bound.compute_reference(archive)
+        bound_scores = bound.evaluate(
+            candidates, prediction, archive, np.random.default_rng(1)
+        ).scores
+    assert [item for item in caught_bound if item.category is RuntimeWarning] == []
+    np.testing.assert_array_equal(bound_reference, [1.0])
+    np.testing.assert_allclose(bound_scores, unbound_scores)
+
+    batch = BatchExpectedImprovement(n_draws=32)
+    with pytest.warns(RuntimeWarning, match="infeasible rows"):
+        batch_scores = batch.evaluate(
+            candidates, prediction, archive, np.random.default_rng(1)
+        ).scores
+    assert int(np.argmax(batch_scores)) == 1
+    with (
+        standalone(batch, problem=problem, rng=np.random.default_rng(0)) as bound_batch,
+        warnings.catch_warnings(record=True) as caught_batch,
+    ):
+        warnings.simplefilter("always", RuntimeWarning)
+        bound_batch_scores = bound_batch.evaluate(
+            candidates, prediction, archive, np.random.default_rng(1)
+        ).scores
+    assert [item for item in caught_batch if item.category is RuntimeWarning] == []
+    np.testing.assert_allclose(bound_batch_scores, batch_scores)
+
+
+def test_reference_warns_when_constrained_problem_archive_lacks_g() -> None:
+    problem = _constrained_problem([InequalityConstraint(lambda x: 0.0)])
+    attrs = [
+        PopulationAttribute(name="x", dtype=np.float64, shape=(1,)),
+        PopulationAttribute(name="f", dtype=np.float64, shape=(1,)),
+        PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+    ]
+    archive = Archive(attrs, init_capacity=4)
+    archive.add(x=np.array([0.0]), f=np.asarray([1.0]), cv=10.0)
+    archive.add(x=np.array([1.0]), f=np.asarray([3.0]), cv=20.0)
+    acquisition = ExpectedImprovement(xi=0.0)
+    with (
+        standalone(acquisition, problem=problem, rng=np.random.default_rng(0)),
+        pytest.warns(RuntimeWarning, match="no constraint column 'g'") as caught,
+    ):
+        reference = acquisition.compute_reference(archive)
+    assert len(caught) == 1
+    assert "archive that holds 'g'" in str(caught[0].message)
+    np.testing.assert_array_equal(reference, [1.0])
+
+
+def test_reference_uses_all_finite_rows_without_warning_when_unconstrained() -> None:
+    acquisition = ExpectedImprovement(xi=0.0)
+    archive = _archive([[1.0], [3.0]])
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        reference = acquisition.compute_reference(archive)
+    assert [item for item in caught if item.category is RuntimeWarning] == []
+    np.testing.assert_array_equal(reference, [1.0])
+
+    problem = _problem_with_constraints([])
+    constrained_archive = _constrained_archive(
+        [([2.0], [1.0], 1.0), ([1.0], [2.0], 2.0)]
+    )
+    with (
+        standalone(acquisition, problem=problem, rng=np.random.default_rng(0)),
+        warnings.catch_warnings(record=True) as caught_bound,
+    ):
+        warnings.simplefilter("always", RuntimeWarning)
+        bound_reference = acquisition.compute_reference(constrained_archive)
+    assert [item for item in caught_bound if item.category is RuntimeWarning] == []
+    np.testing.assert_array_equal(bound_reference, [1.0])
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_ei_and_batch_ei_zero_nonfinite_prediction_without_feasible_rows(
+    bad: float,
+) -> None:
+    problem = _constrained_problem([InequalityConstraint(lambda x: 0.0)])
+    archive = _constrained_archive([([1.0], [1.0], 1.0)])
+    prediction = objective_prediction(value=[[bad], [2.0]], std=[[0.5], [0.5]])
+    candidates = np.zeros((2, 1))
+    ei = ExpectedImprovement(xi=0.0)
+    with standalone(ei, problem=problem, rng=np.random.default_rng(0)):
+        assert ei.compute_reference(archive) is None
+        ei_scores = ei.evaluate(
+            candidates, prediction, archive, np.random.default_rng(0)
+        ).scores
+    np.testing.assert_array_equal(ei_scores, [0.0, 1.0])
+
+    batch = BatchExpectedImprovement(n_draws=16)
+    with standalone(batch, problem=problem, rng=np.random.default_rng(0)):
+        batch_scores = batch.evaluate(
+            candidates, prediction, archive, np.random.default_rng(0)
+        ).scores
+    np.testing.assert_array_equal(batch_scores, [0.0, 1.0])
+
+
+def test_ei_and_batch_ei_zero_nonfinite_std_without_feasible_rows() -> None:
+    problem = _constrained_problem([InequalityConstraint(lambda x: 0.0)])
+    archive = _constrained_archive([([1.0], [1.0], 1.0)])
+    prediction = objective_prediction(value=[[2.0], [2.0]], std=[[np.nan], [0.5]])
+    candidates = np.zeros((2, 1))
+    ei = ExpectedImprovement(xi=0.0)
+    with standalone(ei, problem=problem, rng=np.random.default_rng(0)):
+        ei_scores = ei.evaluate(
+            candidates, prediction, archive, np.random.default_rng(0)
+        ).scores
+    np.testing.assert_array_equal(ei_scores, [0.0, 1.0])
+
+    batch = BatchExpectedImprovement(n_draws=16)
+    with standalone(batch, problem=problem, rng=np.random.default_rng(0)):
+        batch_scores = batch.evaluate(
+            candidates, prediction, archive, np.random.default_rng(0)
+        ).scores
+    np.testing.assert_array_equal(batch_scores, [0.0, 1.0])
+
+
+def test_ei_fixed_reference_wins_without_feasible_rows_and_no_warning() -> None:
+    problem = _constrained_problem([EqualityConstraint(lambda x: 0.0, tolerance=0.1)])
+    archive = _constrained_archive([([1.0], [0.2], 0.2), ([3.0], [0.3], 0.3)])
+    acquisition = ExpectedImprovement(xi=0.0, reference=5.0)
+    prediction = objective_prediction(value=[[2.0]], std=[[0.5]])
+    candidates = np.zeros((1, 1))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        reference = acquisition.compute_reference(archive)
+        scores = acquisition.evaluate(
+            candidates, prediction, archive, np.random.default_rng(0)
+        ).scores
+    assert [item for item in caught if item.category is RuntimeWarning] == []
+    np.testing.assert_array_equal(reference, [5.0])
+    assert scores[0] > 1.0
+    np.testing.assert_allclose(
+        scores, ExpectedImprovement(xi=0.0).score(prediction, reference=5.0)
+    )
+
+    with (
+        standalone(acquisition, problem=problem, rng=np.random.default_rng(0)),
+        warnings.catch_warnings(record=True) as caught_bound,
+    ):
+        warnings.simplefilter("always", RuntimeWarning)
+        bound_reference = acquisition.compute_reference(archive)
+        bound_scores = acquisition.evaluate(
+            candidates, prediction, archive, np.random.default_rng(0)
+        ).scores
+    assert [item for item in caught_bound if item.category is RuntimeWarning] == []
+    np.testing.assert_array_equal(bound_reference, [5.0])
+    np.testing.assert_allclose(bound_scores, scores)
 
 
 # ===========================================================================

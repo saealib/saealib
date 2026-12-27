@@ -10,6 +10,7 @@ from saealib.acquisition._kernels import expected_improvement_kernel
 from saealib.acquisition.base import (
     PointwiseAcquisition,
     _require_comparable,
+    _scores_without_reference,
     direction_to_minimize_sign,
 )
 from saealib.component._direction import _refuse_direction
@@ -114,7 +115,7 @@ class ExpectedImprovement(PointwiseAcquisition):
             )
         assert prediction.std is not None
         if reference is None:
-            return np.ones(len(prediction.value), dtype=np.float64)
+            return _scores_without_reference(prediction)
         s = direction_to_minimize_sign(self.direction)
         s_idx = s[self.obj_idx] if isinstance(s, np.ndarray) else s
         mu = prediction.value[:, self.obj_idx] * s_idx  # (n_samples,)

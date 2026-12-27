@@ -138,6 +138,26 @@ def _finite_in_bounds_objectives(archive: Any) -> Any:
     return rows[finite]
 
 
+def _warn_undecidable_feasibility(*, unbound: bool) -> None:
+    if unbound:
+        message = (
+            "The acquisition is not bound to a problem while the archive has "
+            "constraint columns 'g'; feasibility cannot be checked, so infeasible "
+            "rows may have been used in the reference. Hold the acquisition as an "
+            "attribute of the component, or use "
+            "`with standalone(acquisition, problem=problem):` outside a run to bind "
+            "the problem and decide feasibility from its constraints."
+        )
+    else:
+        message = (
+            "The acquisition is bound to a constrained problem, but the archive "
+            "has no constraint column 'g'; feasibility cannot be checked, so "
+            "infeasible rows may have been used in the reference. Use an archive "
+            "that holds 'g' (one column per constraint)."
+        )
+    warnings.warn(message, RuntimeWarning, stacklevel=3)
+
+
 def _incumbent_objectives(component: Any, archive: Any) -> Any:
     """Return the feasible finite in-bounds objectives, or None without one."""
     rows = _finite_in_bounds_objectives(archive)
@@ -145,7 +165,11 @@ def _incumbent_objectives(component: Any, archive: Any) -> Any:
 
     binding = _binding_of(component)
     problem = None if binding is None else binding.problem
-    constraints = tuple(problem.constraints or ()) if problem is not None else ()
+    constraints = (
+        tuple(getattr(problem, "constraints", None) or ())
+        if problem is not None
+        else ()
+    )
     if problem is not None and not constraints:
         return rows
     schema = getattr(archive, "schema", {})
@@ -159,13 +183,13 @@ def _incumbent_objectives(component: Any, archive: Any) -> Any:
             from saealib.problem.constraint import _feasible_mask
 
             mask = _feasible_mask(constraints, g)
-        elif "cv" in schema:
-            mask = np.asarray(archive.get_array("cv"), dtype=float) <= 0.0
         else:
+            _warn_undecidable_feasibility(unbound=True)
             return rows
-    elif problem is not None and "cv" in schema:
-        mask = np.asarray(archive.get_array("cv"), dtype=float) <= 0.0
+    elif problem is None:
+        return rows
     else:
+        _warn_undecidable_feasibility(unbound=False)
         return rows
     if IN_BOUNDS_COLUMN in schema:
         mask = mask & _in_bounds_rows(archive)

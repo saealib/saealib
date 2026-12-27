@@ -10,6 +10,7 @@ import numpy.typing as npt
 from saealib.acquisition.base import (
     PointwiseAcquisition,
     _require_comparable,
+    _scores_without_reference,
     direction_to_minimize_sign,
 )
 from saealib.component._direction import _refuse_direction
@@ -145,7 +146,7 @@ class SMSEGOAcquisition(PointwiseAcquisition):
                 "(prediction.std must not be None)."
             )
         if reference is None:
-            return np.ones(len(prediction.value), dtype=np.float64)
+            return _scores_without_reference(prediction)
         pareto_f, ref_point, base_hv = reference
         assert prediction.std is not None
         s = direction_to_minimize_sign(self.direction)

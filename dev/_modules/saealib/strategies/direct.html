@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev268+gb694cad0c documentation</title>
+    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev269+gfff383d8a documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=5a1116f6"></script>
+    <script src="../../../_static/documentation_options.js?v=30e898f9"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1095,12 +1095,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the proposal of one step.&quot;&quot;&quot;</span>
-        <span class="k">del</span> <span class="n">progress</span>
         <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">&quot;a driven </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> ranks its survivors with the &quot;</span>
@@ -1154,11 +1152,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Feed the evaluated proposal back and select the survivors.&quot;&quot;&quot;</span>
-        <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">progress</span>
+        <span class="k">del</span> <span class="n">archive</span>
         <span class="k">if</span> <span class="n">comparator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">&quot;a driven </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> selects its survivors with the &quot;</span>

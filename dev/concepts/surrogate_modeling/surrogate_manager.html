@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SurrogateManager &#8212; saealib 0.1.1.dev268+gb694cad0c documentation</title>
+    <title>SurrogateManager &#8212; saealib 0.1.1.dev269+gfff383d8a documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=5a1116f6"></script>
+    <script src="../../_static/documentation_options.js?v=30e898f9"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -597,9 +597,9 @@ Passing a bare <code class="docutils literal notranslate"><span class="pre">Surr
 <section id="surrogatemanager-s-role">
 <h2>SurrogateManager’s role<a class="headerlink" href="#surrogatemanager-s-role" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">SurrogateManager</span></code> coordinates training data, fitting, prediction, and accuracy reporting.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">fit(archive,</span> <span class="pre">*,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None,</span> <span class="pre">progress=None)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>: Fits the surrogate for the current archive and working population.
+<p><strong><code class="docutils literal notranslate"><span class="pre">fit(archive,</span> <span class="pre">*,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>: Fits the surrogate for the current archive and working population.
 A strategy calls it before a series of prediction calls.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">predict(candidates_x,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">refit=True,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None,</span> <span class="pre">progress=None)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code></strong>: Predicts candidates.
+<p><strong><code class="docutils literal notranslate"><span class="pre">predict(candidates_x,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">refit=True,</span> <span class="pre">population=None,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span> <span class="pre">-&gt;</span> <span class="pre">SurrogatePrediction</span></code></strong>: Predicts candidates.
 With <code class="docutils literal notranslate"><span class="pre">refit=True</span></code> (the default), the surrogate is retrained before prediction; <code class="docutils literal notranslate"><span class="pre">refit=False</span></code> reuses the latest fitted model when the archive has not changed.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">last_accuracy:</span> <span class="pre">SurrogateAccuracy</span> <span class="pre">|</span> <span class="pre">None</span></code></strong>: The accuracy computed by the most recent fit or prediction. Covered in detail in <a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">Surrogate accuracy evaluation and dynamic switching</span></a>.
 <code class="docutils literal notranslate"><span class="pre">reports_surrogate_accuracy</span></code> is the class attribute that declares whether the manager exposes this value.</p>
@@ -727,7 +727,6 @@ Every call of <code class="docutils literal notranslate"><span class="pre">predi
         <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">prepared</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;rank&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
 </pre></div>
@@ -770,7 +769,6 @@ Every call of <code class="docutils literal notranslate"><span class="pre">predi
         <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">prepared</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)))</span>
 </pre></div>

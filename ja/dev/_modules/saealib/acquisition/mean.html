@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.mean &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>saealib.acquisition.mean &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../../../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -978,7 +978,6 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">Progress</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>
 
 
@@ -1090,7 +1089,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    saealib accepts any non-empty finite sequence of beta values in ``[0, 1]``;</span>
 <span class="sd">    the paper&#39;s ordering and terminal-zero conditions are not required.</span>
 <span class="sd">    ``prepare()`` resolves the entry of ``search_pattern`` selected by</span>
-<span class="sd">    ``progress.decision_count``; the first decision uses ``search_pattern[0]``.</span>
+<span class="sd">    ``self.progress.decision_count``; the first decision uses</span>
+<span class="sd">    ``search_pattern[0]``.</span>
 <span class="sd">    The decision count is supplied by the runtime so repeated preparation</span>
 <span class="sd">    caused by archive changes cannot skip a CORS phase. ``compute_reference()``</span>
 <span class="sd">    remains available for context-free direct use and returns the first phase.</span>
@@ -1193,10 +1193,10 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CORSReference</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the archive reference using the first beta phase.</span>
 
-<span class="sd">        The runtime calls :meth:`prepare` with the decision&#39;s progress so</span>
-<span class="sd">        that the beta phase is derived from ``progress.decision_count``. Direct</span>
-<span class="sd">        calls to this context-free hook use the first phase and do not retain</span>
-<span class="sd">        mutable cycle state.</span>
+<span class="sd">        The runtime calls :meth:`prepare` so that the beta phase is derived</span>
+<span class="sd">        from ``self.progress.decision_count``. Direct calls to this</span>
+<span class="sd">        context-free hook use the first phase and do not retain mutable cycle</span>
+<span class="sd">        state.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="n">CORSReference</span><span class="p">(</span>
             <span class="n">evaluated_x</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">x</span><span class="p">,</span>
@@ -1211,16 +1211,17 @@ window.runMermaid = runMermaid;</script>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Progress</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CORSReference</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Resolve the CORS reference for the current runtime decision.</span>
 
-<span class="sd">        ``progress.decision_count`` counts confirmed evaluation plans, so it is</span>
-<span class="sd">        unchanged by repeated preparation within a decision and advances by</span>
-<span class="sd">        one for each new synchronous or asynchronous decision.</span>
+<span class="sd">        ``self.progress.decision_count`` counts confirmed evaluation plans, so</span>
+<span class="sd">        it is unchanged by repeated preparation within a decision and advances</span>
+<span class="sd">        by one for each new synchronous or asynchronous decision.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">beta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">[</span><span class="n">progress</span><span class="o">.</span><span class="n">decision_count</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">)]</span>
+        <span class="n">beta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">[</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">decision_count</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">search_pattern</span><span class="p">)</span>
+        <span class="p">]</span>
         <span class="k">return</span> <span class="n">CORSReference</span><span class="p">(</span><span class="n">evaluated_x</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">beta</span><span class="p">)</span></div>
 
 
@@ -1234,7 +1235,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">prepared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">direction</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Score candidates, taking missing coordinates from ``candidates_x``.</span>
@@ -1253,7 +1253,6 @@ window.runMermaid = runMermaid;</script>
             <span class="n">archive</span><span class="p">,</span>
             <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">,</span>
             <span class="n">prepared</span><span class="o">=</span><span class="n">prepared</span><span class="p">,</span>
-            <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
             <span class="n">direction</span><span class="o">=</span><span class="n">direction</span><span class="p">,</span>
         <span class="p">)</span></div>
 

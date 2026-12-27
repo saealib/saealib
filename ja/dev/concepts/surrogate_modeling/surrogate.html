@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -796,7 +796,7 @@
 <span class="n">logged</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">with_post_fit</span><span class="p">(</span><span class="n">log_fit</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">fn</span></code>のシグネチャは<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>で、<code class="docutils literal notranslate"><span class="pre">progress</span></code>は判断のカウンターまたは<code class="docutils literal notranslate"><span class="pre">None</span></code>です。</p>
+<p><code class="docutils literal notranslate"><span class="pre">fn</span></code>のシグネチャは<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>で、マネージャーは第3引数に自分の<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>を渡します。</p>
 </section>
 <section id="id7">
 <h2>独自Surrogateの実装方法<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>

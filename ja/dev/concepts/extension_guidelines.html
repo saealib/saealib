@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -682,9 +682,10 @@
 <section id="id4">
 <h2>文脈依存フック<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <p>一部のフックは文脈のキーワード引数を受け取ります。
-<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>は<code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>は<code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>はキーワード専用の<code class="docutils literal notranslate"><span class="pre">progress</span></code>を受け取ります。
-<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>と<code class="docutils literal notranslate"><span class="pre">predict</span></code>は<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>、<code class="docutils literal notranslate"><span class="pre">progress</span></code>をキーワード引数として受け取ります。
-独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。
+<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>は<code class="docutils literal notranslate"><span class="pre">(archive,</span> <span class="pre">population,</span> <span class="pre">candidate_x=None,</span> <span class="pre">*,</span> <span class="pre">comparator=None,</span> <span class="pre">feature_encoder=None)</span></code>、<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>は<code class="docutils literal notranslate"><span class="pre">(candidates,</span> <span class="pre">acquisition)</span></code>、<code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.prepare</span></code> / <code class="docutils literal notranslate"><span class="pre">evaluate</span></code>は<code class="docutils literal notranslate"><span class="pre">rng</span></code>と文書化されたキーワード専用引数を受け取ります。
+<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>と<code class="docutils literal notranslate"><span class="pre">predict</span></code>は<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>、<code class="docutils literal notranslate"><span class="pre">feature_encoder</span></code>をキーワード引数として受け取ります。
+コンポーネントは所属する最適化のカウンターを<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。
+独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。ロールメソッドの上書きに既定値の有無にかかわらず<code class="docutils literal notranslate"><span class="pre">progress</span></code>引数があると、クラス定義時に拒否されます。
 <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/training_set.html"><span class="std std-doc">TrainingSet</span></a>を参照してください。
 <code class="docutils literal notranslate"><span class="pre">SurrogateManager.predict</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">predicts</span></code>と<code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/surrogate_manager.html"><span class="std std-doc">SurrogateManager</span></a>を参照してください。
 <code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.evaluate</span></code>か<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition.score</span></code>を定義するクラスは、<code class="docutils literal notranslate"><span class="pre">reads</span></code>と<code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>も宣言します。<a class="reference internal" href="surrogate_modeling/acquisition_functions.html"><span class="std std-doc">AcquisitionFunction</span></a>を参照してください。</p>

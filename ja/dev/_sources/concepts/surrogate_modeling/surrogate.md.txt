@@ -127,7 +127,7 @@ base = RBFSurrogate(kernel=GaussianKernel())
 logged = base.with_post_fit(log_fit)
 ```
 
-`fn`のシグネチャは`fn(train_x, train_y, progress) -> None`で、`progress`は判断のカウンターまたは`None`です。
+`fn`のシグネチャは`fn(train_x, train_y, progress) -> None`で、マネージャーは第3引数に自分の`self.progress`を渡します。
 
 ## 独自Surrogateの実装方法
 

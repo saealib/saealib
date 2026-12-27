@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.CORSDistance &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>saealib.CORSDistance &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -887,7 +887,8 @@ all <code class="docutils literal notranslate"><span class="pre">i</span> <span 
 saealib accepts any non-empty finite sequence of beta values in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>;
 the paper's ordering and terminal-zero conditions are not required.
 <code class="docutils literal notranslate"><span class="pre">prepare()</span></code> resolves the entry of <code class="docutils literal notranslate"><span class="pre">search_pattern</span></code> selected by
-<code class="docutils literal notranslate"><span class="pre">progress.decision_count</span></code>; the first decision uses <code class="docutils literal notranslate"><span class="pre">search_pattern[0]</span></code>.
+<code class="docutils literal notranslate"><span class="pre">self.progress.decision_count</span></code>; the first decision uses
+<code class="docutils literal notranslate"><span class="pre">search_pattern[0]</span></code>.
 The decision count is supplied by the runtime so repeated preparation
 caused by archive changes cannot skip a CORS phase. <code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>
 remains available for context-free direct use and returns the first phase.</p>
@@ -1111,10 +1112,10 @@ reported without refusing.</p>
 <dt class="sig sig-object py" id="saealib.CORSDistance.compute_reference">
 <span class="sig-prename descclassname"><span class="pre">CORSDistance.</span></span><span class="sig-name descname"><span class="pre">compute_reference</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#CORSDistance.compute_reference"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.CORSDistance.compute_reference" title="Link to this definition">#</a></dt>
 <dd><p>Return the archive reference using the first beta phase.</p>
-<p>The runtime calls <a class="reference internal" href="#saealib.CORSDistance.prepare" title="saealib.CORSDistance.prepare"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare()</span></code></a> with the decision's progress so
-that the beta phase is derived from <code class="docutils literal notranslate"><span class="pre">progress.decision_count</span></code>. Direct
-calls to this context-free hook use the first phase and do not retain
-mutable cycle state.</p>
+<p>The runtime calls <a class="reference internal" href="#saealib.CORSDistance.prepare" title="saealib.CORSDistance.prepare"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare()</span></code></a> so that the beta phase is derived
+from <code class="docutils literal notranslate"><span class="pre">self.progress.decision_count</span></code>. Direct calls to this
+context-free hook use the first phase and do not retain mutable cycle
+state.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1130,7 +1131,7 @@ mutable cycle state.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.CORSDistance.evaluate">
-<span class="sig-prename descclassname"><span class="pre">CORSDistance.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction=None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#CORSDistance.evaluate"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.CORSDistance.evaluate" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">CORSDistance.</span></span><span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepared=&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction=None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#CORSDistance.evaluate"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.CORSDistance.evaluate" title="Link to this definition">#</a></dt>
 <dd><p>Score candidates, taking missing coordinates from <code class="docutils literal notranslate"><span class="pre">candidates_x</span></code>.</p>
 <p>When <code class="docutils literal notranslate"><span class="pre">prediction</span></code> carries <code class="docutils literal notranslate"><span class="pre">x</span></code>, scoring is unchanged. Otherwise a
 shallow copy of the prediction receives a copy of <code class="docutils literal notranslate"><span class="pre">candidates_x</span></code> as
@@ -1144,7 +1145,6 @@ not changed.</p>
 <li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>)</p></li>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>prepared</strong> (<em>Any</em>)</p></li>
-<li><p><strong>progress</strong> (<em>Any</em>)</p></li>
 <li><p><strong>direction</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
@@ -1156,17 +1156,16 @@ not changed.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.CORSDistance.prepare">
-<span class="sig-prename descclassname"><span class="pre">CORSDistance.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#CORSDistance.prepare"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.CORSDistance.prepare" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">CORSDistance.</span></span><span class="sig-name descname"><span class="pre">prepare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/mean.html#CORSDistance.prepare"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.CORSDistance.prepare" title="Link to this definition">#</a></dt>
 <dd><p>Resolve the CORS reference for the current runtime decision.</p>
-<p><code class="docutils literal notranslate"><span class="pre">progress.decision_count</span></code> counts confirmed evaluation plans, so it is
-unchanged by repeated preparation within a decision and advances by
-one for each new synchronous or asynchronous decision.</p>
+<p><code class="docutils literal notranslate"><span class="pre">self.progress.decision_count</span></code> counts confirmed evaluation plans, so
+it is unchanged by repeated preparation within a decision and advances
+by one for each new synchronous or asynchronous decision.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>archive</strong> (<a class="reference internal" href="saealib.Archive.html#saealib.Archive" title="saealib.Archive"><em>Archive</em></a>)</p></li>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> | </em><em>None</em>)</p></li>
-<li><p><strong>progress</strong> (<em>Progress</em>)</p></li>
 <li><p><strong>direction</strong> (<em>np.ndarray</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>

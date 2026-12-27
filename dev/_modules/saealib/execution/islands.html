@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev268+gb694cad0c documentation</title>
+    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev269+gfff383d8a documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=5a1116f6"></script>
+    <script src="../../../_static/documentation_options.js?v=30e898f9"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1165,11 +1165,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">pareto_archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance every island to its initial population without migration.&quot;&quot;&quot;</span>
-        <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span><span class="p">,</span> <span class="n">progress</span><span class="p">,</span> <span class="n">limit</span>
+        <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span><span class="p">,</span> <span class="n">limit</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">migration_events</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_last_migrations</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">island</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">:</span>
@@ -1185,11 +1184,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">pareto_archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance each live island once and check migration after each advance.&quot;&quot;&quot;</span>
-        <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span><span class="p">,</span> <span class="n">progress</span><span class="p">,</span> <span class="n">limit</span>
+        <span class="k">del</span> <span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span><span class="p">,</span> <span class="n">limit</span>
         <span class="k">for</span> <span class="n">island</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">islands</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">island</span><span class="o">.</span><span class="n">observation</span><span class="o">.</span><span class="n">finish_reason</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">continue</span>
@@ -1207,11 +1205,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">pareto_archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Consume nothing; the islands keep their own results.&quot;&quot;&quot;</span>
-        <span class="k">del</span> <span class="n">results</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span><span class="p">,</span> <span class="n">progress</span></div>
+        <span class="k">del</span> <span class="n">results</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span></div>
 
 
 <div class="viewcode-block" id="Islands.should_stop">

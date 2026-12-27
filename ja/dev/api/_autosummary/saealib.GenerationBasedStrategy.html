@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.GenerationBasedStrategy &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>saealib.GenerationBasedStrategy &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -950,7 +950,7 @@ its accuracy is still fitted every step, so a controller that lowered
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.GenerationBasedStrategy.apply_results">
-<span class="sig-prename descclassname"><span class="pre">GenerationBasedStrategy.</span></span><span class="sig-name descname"><span class="pre">apply_results</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">results</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/strategies/gb.html#GenerationBasedStrategy.apply_results"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.GenerationBasedStrategy.apply_results" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">GenerationBasedStrategy.</span></span><span class="sig-name descname"><span class="pre">apply_results</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">results</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/strategies/gb.html#GenerationBasedStrategy.apply_results"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.GenerationBasedStrategy.apply_results" title="Link to this definition">#</a></dt>
 <dd><p>Feed the final true-generation delivery back and close the generation.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
@@ -958,7 +958,6 @@ its accuracy is still fitted every step, so a controller that lowered
 <li><p><strong>results</strong> (<em>Any</em>)</p></li>
 <li><p><strong>population</strong> (<em>Any</em>)</p></li>
 <li><p><strong>archive</strong> (<em>Any</em>)</p></li>
-<li><p><strong>progress</strong> (<em>Any</em>)</p></li>
 <li><p><strong>comparator</strong> (<em>Any</em>)</p></li>
 </ul>
 </dd>
@@ -1065,14 +1064,13 @@ over.</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.GenerationBasedStrategy.propose">
-<span class="sig-prename descclassname"><span class="pre">GenerationBasedStrategy.</span></span><span class="sig-name descname"><span class="pre">propose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/strategies/gb.html#GenerationBasedStrategy.propose"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.GenerationBasedStrategy.propose" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">GenerationBasedStrategy.</span></span><span class="sig-name descname"><span class="pre">propose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">archive</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/strategies/gb.html#GenerationBasedStrategy.propose"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.GenerationBasedStrategy.propose" title="Link to this definition">#</a></dt>
 <dd><p>Run the surrogate-only generations, then propose the true generation.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>population</strong> (<em>Any</em>)</p></li>
 <li><p><strong>archive</strong> (<em>Any</em>)</p></li>
-<li><p><strong>progress</strong> (<em>Any</em>)</p></li>
 <li><p><strong>limit</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>comparator</strong> (<em>Any</em>)</p></li>
 </ul>

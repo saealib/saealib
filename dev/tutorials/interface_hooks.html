@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Choose a Hook, Controller, or Callback &#8212; saealib 0.1.1.dev268+gb694cad0c documentation</title>
+    <title>Choose a Hook, Controller, or Callback &#8212; saealib 0.1.1.dev269+gfff383d8a documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=5a1116f6"></script>
+    <script src="../_static/documentation_options.js?v=30e898f9"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -630,7 +630,7 @@
 <p>For post-processing after a Surrogate fit, pass <code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code> to <code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>.
 See the <a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogate concept</span></a> for the contract used by this Hook.</p>
 <p>The selections take a trailing, keyword-only, required <code class="docutils literal notranslate"><span class="pre">comparator</span></code> they borrow, and an <code class="docutils literal notranslate"><span class="pre">rng</span></code> that defaults to the generator the run bound to them.
-The acquisition functions take an <code class="docutils literal notranslate"><span class="pre">rng</span></code> that defaults to the generator the run bound to them and a keyword-only, required <code class="docutils literal notranslate"><span class="pre">progress</span></code> carrying the counters of the decision being made.
+The acquisition functions take an <code class="docutils literal notranslate"><span class="pre">rng</span></code> that defaults to the generator the run bound to them, and read the counters of the decision being made through <code class="docutils literal notranslate"><span class="pre">self.progress</span></code>.
 The feedback builders borrow the population and comparator of the run as keyword-only, required arguments.
 The context-dependent component arguments — <code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>, <code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>, and <code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code> — have their own named keyword arguments; check the base-class signature before overriding.
 See <a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">Extension guidelines</span></a> for the rule and how custom implementations declare it.</p>

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev268+gb694cad0c documentation</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev269+gfff383d8a documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=5a1116f6"></script>
+    <script src="../../../_static/documentation_options.js?v=30e898f9"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1115,9 +1115,8 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">Progress</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Counters of an optimization.</span>
 
-<span class="sd">    A role method receives one value fixed when the first attempt of the step</span>
-<span class="sd">    begins.  ``Component.progress`` builds a fresh value on every read, with</span>
-<span class="sd">    the counters as they stand at that moment.</span>
+<span class="sd">    ``Component.progress`` builds a fresh value on every read, with the</span>
+<span class="sd">    counters as they stand at that moment.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1125,7 +1124,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        Step number; step 0 runs the optimizer&#39;s ``initialize``.</span>
 <span class="sd">    fe : int</span>
 <span class="sd">        Rows charged for submitted evaluations, including rows still in flight</span>
-<span class="sd">        with asynchronous evaluation.</span>
+<span class="sd">        with asynchronous evaluation and rows that arrived earlier in the same</span>
+<span class="sd">        step when the run refills.</span>
 <span class="sd">    decision_count : int</span>
 <span class="sd">        Evaluated plans the run published.</span>
 <span class="sd">    gen : int</span>
@@ -1812,7 +1812,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">pareto_archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Progress</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the step-0 proposal of the initializer&#39;s candidates.</span>
@@ -1833,7 +1832,6 @@ window.runMermaid = runMermaid;</script>
             <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">initializer</span><span class="o">.</span><span class="n">initial_candidates</span><span class="p">(</span>
                 <span class="n">population</span><span class="p">,</span>
                 <span class="n">archive</span><span class="p">,</span>
-                <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
                 <span class="n">limit</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">limit</span> <span class="o">//</span> <span class="n">replicates</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_complete_written_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
@@ -1944,7 +1942,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">pareto_archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Progress</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the strategy&#39;s proposal of one step.</span>
@@ -1959,7 +1956,6 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">propose</span><span class="p">(</span>
             <span class="n">population</span><span class="p">,</span>
             <span class="n">archive</span><span class="p">,</span>
-            <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
             <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span>
             <span class="n">comparator</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">comparator</span><span class="p">,</span>
         <span class="p">)</span></div>
@@ -1973,8 +1969,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">pareto_archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Progress</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Consume the delivery of one step of the run.</span>
 
@@ -1986,7 +1980,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        population already holds stay.  Every later step hands the results to the</span>
 <span class="sd">        strategy; the Pareto archive belongs to this node and is not passed on.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="n">progress</span><span class="o">.</span><span class="n">step</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">step</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
                     <span class="s2">&quot;the optimizer has no strategy to apply results with&quot;</span>
@@ -1995,7 +1989,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">results</span><span class="p">,</span>
                 <span class="n">population</span><span class="p">,</span>
                 <span class="n">archive</span><span class="p">,</span>
-                <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
                 <span class="n">comparator</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">comparator</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="k">return</span>
@@ -2086,7 +2079,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">),</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;pareto_archive&quot;</span><span class="p">),</span>
-                <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;progress&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;limit&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
             <span class="p">),</span>
             <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the first Proposal of the run&quot;</span><span class="p">,</span>
@@ -2097,7 +2089,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">),</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;pareto_archive&quot;</span><span class="p">),</span>
-                <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;progress&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;limit&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
             <span class="p">),</span>
             <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the Proposal of one step&quot;</span><span class="p">,</span>
@@ -2109,7 +2100,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">),</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;pareto_archive&quot;</span><span class="p">),</span>
-                <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;progress&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
             <span class="p">),</span>
             <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;nothing&quot;</span><span class="p">,</span>
         <span class="p">),</span>

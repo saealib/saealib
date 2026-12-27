@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.gb &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>saealib.strategies.gb &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../../../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -961,7 +961,6 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -1186,7 +1185,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
@@ -1196,6 +1194,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_OWNER</span><span class="si">}</span><span class="s2"> ranks its survivors with the root&#39;s comparator, &quot;</span>
                 <span class="s2">&quot;and the run holds none&quot;</span>
             <span class="p">)</span>
+        <span class="n">_finished_inner_generations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
         <span class="n">full</span> <span class="o">=</span> <span class="n">_requires_full_population</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
         <span class="n">target</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span> <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="n">limit</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">limit</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
@@ -1220,7 +1219,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
                 <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
                 <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
-                <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">known</span> <span class="o">=</span> <span class="n">archive</span>
         <span class="k">if</span> <span class="n">feature_encoder</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1230,7 +1228,6 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">inner_builder</span> <span class="o">=</span> <span class="n">PredictedFeedback</span><span class="p">()</span>
             <span class="k">for</span> <span class="n">offset</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
-                <span class="n">inner_progress</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">progress</span><span class="p">,</span> <span class="n">gen</span><span class="o">=</span><span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="n">offset</span><span class="p">)</span>
                 <span class="n">_finished_inner_generations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">offset</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
                 <span class="n">inner_candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span>
                     <span class="n">population</span><span class="p">,</span>
@@ -1257,13 +1254,10 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
                     <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
                     <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
-                    <span class="n">progress</span><span class="o">=</span><span class="n">inner_progress</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">read</span> <span class="o">=</span> <span class="n">_reading_channel</span><span class="p">(</span><span class="n">inner_pred</span><span class="p">,</span> <span class="n">_channel_read</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="p">))</span>
                 <span class="k">with</span> <span class="n">_reading</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">read</span><span class="p">):</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
-                        <span class="n">inner_x</span><span class="p">,</span> <span class="n">read</span><span class="p">,</span> <span class="n">known</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">inner_progress</span>
-                    <span class="p">)</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">inner_x</span><span class="p">,</span> <span class="n">read</span><span class="p">,</span> <span class="n">known</span><span class="p">)</span>
                 <span class="n">inner_feedback</span> <span class="o">=</span> <span class="n">inner_builder</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
                     <span class="n">inner_candidates</span><span class="p">,</span>
                     <span class="n">_objective_values_only</span><span class="p">(</span><span class="n">inner_pred</span><span class="p">),</span>
@@ -1295,7 +1289,6 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="n">prediction</span> <span class="o">=</span> <span class="n">scored</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">predicts</span><span class="p">:</span>
-            <span class="n">final_progress</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">progress</span><span class="p">,</span> <span class="n">gen</span><span class="o">=</span><span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
             <span class="n">final_x</span> <span class="o">=</span> <span class="n">_encode_features</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">candidates</span><span class="o">.</span><span class="n">genomes</span><span class="p">,</span> <span class="n">feature_encoder</span>
             <span class="p">)</span>
@@ -1307,14 +1300,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
                 <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
                 <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
-                <span class="n">progress</span><span class="o">=</span><span class="n">final_progress</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_needs_scores</span><span class="p">():</span>
                 <span class="n">read</span> <span class="o">=</span> <span class="n">_reading_channel</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">_channel_read</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="p">))</span>
                 <span class="k">with</span> <span class="n">_reading</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">read</span><span class="p">):</span>
-                    <span class="n">scored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
-                        <span class="n">final_x</span><span class="p">,</span> <span class="n">read</span><span class="p">,</span> <span class="n">known</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">final_progress</span>
-                    <span class="p">)</span>
+                    <span class="n">scored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">final_x</span><span class="p">,</span> <span class="n">read</span><span class="p">,</span> <span class="n">known</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">_bounded_bundled_planner</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="p">):</span>
             <span class="n">plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">scored</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -1344,7 +1334,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Feed the final true-generation delivery back and close the generation.&quot;&quot;&quot;</span>
@@ -1359,9 +1348,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
             <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">on_generation_end</span><span class="p">(</span>
-                <span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">archive</span>
-            <span class="p">)</span></div>
+            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">on_generation_end</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span></div>
 </div>
 
 </pre></div>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev268+gb694cad0c documentation</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev269+gfff383d8a documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=5a1116f6"></script>
+    <script src="../../_static/documentation_options.js?v=30e898f9"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -696,7 +696,7 @@ Treat <code class="docutils literal notranslate"><span class="pre">ctx</span></c
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code></p></td>
 <td><p>Before and after a role-method call of a bound component</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">position</span></code>, <code class="docutils literal notranslate"><span class="pre">role</span></code>, <code class="docutils literal notranslate"><span class="pre">method</span></code>, <code class="docutils literal notranslate"><span class="pre">phase</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs</span></code>, <code class="docutils literal notranslate"><span class="pre">output</span></code>, <code class="docutils literal notranslate"><span class="pre">component</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">position</span></code>, <code class="docutils literal notranslate"><span class="pre">role</span></code>, <code class="docutils literal notranslate"><span class="pre">method</span></code>, <code class="docutils literal notranslate"><span class="pre">phase</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs</span></code>, <code class="docutils literal notranslate"><span class="pre">output</span></code>, <code class="docutils literal notranslate"><span class="pre">component</span></code>, <code class="docutils literal notranslate"><span class="pre">progress</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -713,7 +713,8 @@ Each later step around a strategy fires <code class="docutils literal notranslat
 <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code> fires once per <code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code> call that returns dense <code class="docutils literal notranslate"><span class="pre">x</span></code> candidates, so <code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy(gen_ctrl)</span></code> fires it <code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">+</span> <span class="pre">1</span></code> times per step; <code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code> and <code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code> fire once per crossover or mutation call, so <code class="docutils literal notranslate"><span class="pre">GA</span></code> fires them with <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>, while <code class="docutils literal notranslate"><span class="pre">PSO</span></code> fires only <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>.
 <code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code> fires once per published evaluation plan and not for evaluations a transition requests; <code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code> fires once for every counted evaluation request, including the initial request and transition requests.
 <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code> fires only on a publication that changes the configuration, and <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> fires before and after each observed role-method call.
-<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications are queued until the outermost step commits, so after a failed and retried step, the <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code> calls for rows evaluated before the failure still happen, but their <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications are not delivered.</p>
+<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications are queued until the outermost step commits, so after a failed and retried step, the <code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code> calls for rows evaluated before the failure still happen, but their <code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code> notifications are not delivered.
+<code class="docutils literal notranslate"><span class="pre">RoleCallEvent.progress</span></code> is the <code class="docutils literal notranslate"><span class="pre">Progress</span></code> of the component’s optimization when the event was built, so queued notifications and <code class="docutils literal notranslate"><span class="pre">solve()</span></code> or <code class="docutils literal notranslate"><span class="pre">branch()</span></code> copies carry the counters of their call; it is <code class="docutils literal notranslate"><span class="pre">None</span></code> for a call of an optimization that has not started.</p>
 </section>
 <section id="handler-failures-and-closing">
 <h2>Handler failures and closing<a class="headerlink" href="#handler-failures-and-closing" title="Link to this heading">#</a></h2>

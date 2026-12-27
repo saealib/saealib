@@ -127,7 +127,7 @@ base = RBFSurrogate(kernel=GaussianKernel())
 logged = base.with_post_fit(log_fit)
 ```
 
-`fn`'s signature is `fn(train_x, train_y, progress) -> None`, where `progress` is the decision counters or `None`.
+`fn`'s signature is `fn(train_x, train_y, progress) -> None`; the manager passes its `self.progress` as the third argument.
 
 ## Implementing a custom Surrogate
 

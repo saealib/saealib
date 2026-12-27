@@ -46,7 +46,7 @@ For post-processing after a Surrogate fit, pass `fn(train_x, train_y, progress) 
 See the [Surrogate concept](../concepts/surrogate_modeling/surrogate.md) for the contract used by this Hook.
 
 The selections take a trailing, keyword-only, required `comparator` they borrow, and an `rng` that defaults to the generator the run bound to them.
-The acquisition functions take an `rng` that defaults to the generator the run bound to them and a keyword-only, required `progress` carrying the counters of the decision being made.
+The acquisition functions take an `rng` that defaults to the generator the run bound to them, and read the counters of the decision being made through `self.progress`.
 The feedback builders borrow the population and comparator of the run as keyword-only, required arguments.
 The context-dependent component arguments — `EvaluationPlanner.plan`, `TrainingSet.build`, and `SurrogateManager.fit`/`predict` — have their own named keyword arguments; check the base-class signature before overriding.
 See [Extension guidelines](../concepts/extension_guidelines.md) for the rule and how custom implementations declare it.

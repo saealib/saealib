@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Initializer &#8212; saealib 0.1.1.dev268+gb694cad0c documentation</title>
+    <title>Initializer &#8212; saealib 0.1.1.dev269+gfff383d8a documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=5a1116f6"></script>
+    <script src="../../_static/documentation_options.js?v=30e898f9"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -600,7 +600,6 @@ To change the sampling method, pass a different Initializer to <code class="docu
     <span class="n">population</span><span class="p">,</span>
     <span class="n">archive</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">progress</span><span class="p">,</span>
     <span class="n">limit</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span>
 </pre></div>
@@ -608,7 +607,7 @@ To change the sampling method, pass a different Initializer to <code class="docu
 <p>The initializer returns candidate rows only. It does not evaluate them or count evaluations: the runtime repairs and evaluates the rows that do not carry objective values in one plan for step 0, then ranks the archive through the resolved comparator and keeps the head of that order as the initial population.
 <code class="docutils literal notranslate"><span class="pre">limit</span></code> is the number of rows the step may add to the hard evaluation budget, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is no hard budget; built-in initializers draw at most <code class="docutils literal notranslate"><span class="pre">min(n_init_archive,</span> <span class="pre">limit)</span></code> candidates.
 With <code class="docutils literal notranslate"><span class="pre">RepeatedEvaluation(k)</span></code> as the strategy’s planner, every initial candidate is evaluated <code class="docutils literal notranslate"><span class="pre">k</span></code> times as well: <code class="docutils literal notranslate"><span class="pre">limit</span></code> is the budget divided by <code class="docutils literal notranslate"><span class="pre">k</span></code>, and a hard budget below <code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">*</span> <span class="pre">n_init_population</span></code> is refused before the run starts.</p>
-<p><code class="docutils literal notranslate"><span class="pre">progress</span></code> gives the step counters of step 0 as a <code class="docutils literal notranslate"><span class="pre">Progress</span></code> object.</p>
+<p>Components read the step counters of step 0 as <code class="docutils literal notranslate"><span class="pre">self.progress</span></code>.</p>
 </section>
 <section id="built-in-initializers">
 <h2>Built-in Initializers<a class="headerlink" href="#built-in-initializers" title="Link to this heading">#</a></h2>
@@ -689,7 +688,7 @@ Return a <code class="docutils literal notranslate"><span class="pre">Population
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">initial_candidates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">progress</span><span class="p">,</span> <span class="n">limit</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">initial_candidates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">):</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">x</span> <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">[:</span><span class="n">limit</span><span class="p">]</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">))</span>
         <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">rows</span><span class="p">})</span>
@@ -708,7 +707,7 @@ Return a <code class="docutils literal notranslate"><span class="pre">Population
         <span class="bp">self</span><span class="o">.</span><span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">),</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">initial_candidates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">progress</span><span class="p">,</span> <span class="n">limit</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">initial_candidates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">):</span>
         <span class="n">columns</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="s2">&quot;f&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">f</span><span class="p">}</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">n_constraints</span><span class="p">:</span>
             <span class="n">evaluate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">evaluate_constraints</span>

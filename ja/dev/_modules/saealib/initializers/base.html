@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.initializers.base &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>saealib.initializers.base &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../../../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -973,7 +973,6 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.driving</span><span class="w"> </span><span class="kn">import</span> <span class="n">Progress</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Initializer&quot;</span><span class="p">]</span>
@@ -995,7 +994,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Progress</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the candidate rows the run starts from.</span>
@@ -1011,8 +1009,6 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Working population of the step.</span>
 <span class="sd">        archive : Archive</span>
 <span class="sd">            Working archive of the step.</span>
-<span class="sd">        progress : Progress</span>
-<span class="sd">            Step counters of the run.</span>
 <span class="sd">        limit : int or None</span>
 <span class="sd">            Rows the step may add to the evaluation budget, or ``None`` when</span>
 <span class="sd">            the run has no hard budget.  It is divided by the replicates of a</span>
@@ -1033,7 +1029,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">),</span>
-                    <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;progress&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;limit&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="p">),</span>
                 <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the candidate rows of step 0&quot;</span><span class="p">,</span>

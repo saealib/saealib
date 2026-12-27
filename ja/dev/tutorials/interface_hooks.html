@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Hook、Controller、Callbackを選ぶ &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>Hook、Controller、Callbackを選ぶ &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -629,7 +629,7 @@
 </div>
 <p>Surrogateのfit後処理は、<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>を<code class="docutils literal notranslate"><span class="pre">with_post_fit()</span></code>に渡します。このHookを使う具体的な契約は<a class="reference internal" href="../concepts/surrogate_modeling/surrogate.html"><span class="std std-doc">Surrogateの概念</span></a>を参照してください。</p>
 <p>選択は、借用する末尾のキーワード専用・必須引数<code class="docutils literal notranslate"><span class="pre">comparator</span></code>と、runが束縛した生成器を既定値とする<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取ります。
-獲得関数は、runが束縛した生成器を既定値とする<code class="docutils literal notranslate"><span class="pre">rng</span></code>と、その判断のカウンターを運ぶキーワード専用・必須引数<code class="docutils literal notranslate"><span class="pre">progress</span></code>を受け取ります。
+獲得関数は、runが束縛した生成器を既定値とする<code class="docutils literal notranslate"><span class="pre">rng</span></code>を受け取り、その判断のカウンターを<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。
 フィードバックビルダーは、runの集団と比較器をキーワード専用・必須引数として借用します。
 文脈依存のコンポーネント引数（<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner.plan</span></code>、<code class="docutils literal notranslate"><span class="pre">TrainingSet.build</span></code>、<code class="docutils literal notranslate"><span class="pre">SurrogateManager.fit</span></code>/<code class="docutils literal notranslate"><span class="pre">predict</span></code>）はそれぞれ名前付きキーワード引数を持つため、上書き前に基底クラスのシグネチャを確認します。
 規則の詳細と独自実装での宣言方法は<a class="reference internal" href="../concepts/extension_guidelines.html"><span class="std std-doc">拡張ガイドライン</span></a>を参照してください。</p>

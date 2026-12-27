@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>CallbackManager &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>CallbackManager &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -697,7 +697,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code></p></td>
 <td><p>結び付け済みコンポーネントのロールメソッド呼び出しの前後</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">position</span></code>、<code class="docutils literal notranslate"><span class="pre">role</span></code>、<code class="docutils literal notranslate"><span class="pre">method</span></code>、<code class="docutils literal notranslate"><span class="pre">phase</span></code>、<code class="docutils literal notranslate"><span class="pre">inputs</span></code>、<code class="docutils literal notranslate"><span class="pre">output</span></code>、<code class="docutils literal notranslate"><span class="pre">component</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">position</span></code>、<code class="docutils literal notranslate"><span class="pre">role</span></code>、<code class="docutils literal notranslate"><span class="pre">method</span></code>、<code class="docutils literal notranslate"><span class="pre">phase</span></code>、<code class="docutils literal notranslate"><span class="pre">inputs</span></code>、<code class="docutils literal notranslate"><span class="pre">output</span></code>、<code class="docutils literal notranslate"><span class="pre">component</span></code>、<code class="docutils literal notranslate"><span class="pre">progress</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -714,7 +714,8 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 <code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>は密な<code class="docutils literal notranslate"><span class="pre">x</span></code>候補を返す<code class="docutils literal notranslate"><span class="pre">Algorithm.ask()</span></code>呼び出しごとに1回発火するため、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy(gen_ctrl)</span></code>では1ステップに<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">+</span> <span class="pre">1</span></code>回発火します。<code class="docutils literal notranslate"><span class="pre">PostCrossoverEvent</span></code>と<code class="docutils literal notranslate"><span class="pre">PostMutationEvent</span></code>は交叉または変異の呼び出しごとに1回発火するため、<code class="docutils literal notranslate"><span class="pre">GA</span></code>では<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>とともに発火し、<code class="docutils literal notranslate"><span class="pre">PSO</span></code>では<code class="docutils literal notranslate"><span class="pre">PostAskEvent</span></code>だけが発火します。
 <code class="docutils literal notranslate"><span class="pre">PostEvaluationEvent</span></code>は公開された評価計画ごとに1回発火し、遷移が要求する評価では発火しません。<code class="docutils literal notranslate"><span class="pre">PostEvaluationRequestEvent</span></code>は、初期リクエストと遷移リクエストを含む計上対象の評価リクエストごとに1回発火します。
 <code class="docutils literal notranslate"><span class="pre">ConfigurationCommittedEvent</span></code>は構成を変える公開のときだけ発火し、<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>は観測対象のロールメソッド呼び出しの前後に1回ずつ発火します。
-<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>通知は最外側のステップがコミットするまでキューに置かれるため、失敗して再試行されたステップでは、失敗前に評価された行に対する<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>の呼び出し自体は行われますが、その<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>通知は配信されません。</p>
+<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>通知は最外側のステップがコミットするまでキューに置かれるため、失敗して再試行されたステップでは、失敗前に評価された行に対する<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>の呼び出し自体は行われますが、その<code class="docutils literal notranslate"><span class="pre">RoleCallEvent</span></code>通知は配信されません。
+<code class="docutils literal notranslate"><span class="pre">RoleCallEvent.progress</span></code>はイベントを作った時点のコンポーネントの最適化の<code class="docutils literal notranslate"><span class="pre">Progress</span></code>を保持するため、キューに入った通知や<code class="docutils literal notranslate"><span class="pre">solve()</span></code>または<code class="docutils literal notranslate"><span class="pre">branch()</span></code>の写しも呼び出し時のカウンターを持ちます。まだ始まっていない最適化の呼び出しでは<code class="docutils literal notranslate"><span class="pre">None</span></code>です。</p>
 </section>
 <section id="id3">
 <h2>ハンドラーの失敗とクローズ<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>

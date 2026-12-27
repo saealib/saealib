@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.ib &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
+    <title>saealib.strategies.ib &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=c30bad58"></script>
+    <script src="../../../_static/documentation_options.js?v=a9f22357"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1231,7 +1231,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
@@ -1270,7 +1269,6 @@ window.runMermaid = runMermaid;</script>
             <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
             <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
             <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
-            <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">read</span> <span class="o">=</span> <span class="n">_reading_channel</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">_channel_read</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="p">))</span>
         <span class="k">with</span> <span class="n">_reading</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">acquisition</span><span class="p">,</span> <span class="n">read</span><span class="p">):</span>
@@ -1278,7 +1276,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">candidates_x</span><span class="p">,</span>
                 <span class="n">read</span><span class="p">,</span>
                 <span class="n">_archive_like_candidates</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">),</span>
-                <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">acquisition_result</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
         <span class="n">_require_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;a driven </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
@@ -1296,7 +1293,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">_apply_completed_results</span><span class="p">(</span>
@@ -1307,7 +1303,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
             <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
         <span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">on_generation_end</span><span class="p">(</span><span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">on_generation_end</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="IndividualBasedStrategy">
@@ -1398,13 +1394,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
-        <span class="n">progress</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Proposal</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse a plan that withholds rows from an algorithm that needs them.&quot;&quot;&quot;</span>
         <span class="n">proposal</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">propose</span><span class="p">(</span>
-            <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">progress</span><span class="o">=</span><span class="n">progress</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
+            <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
         <span class="p">)</span>
         <span class="n">prediction</span> <span class="o">=</span> <span class="n">_objective_values_only</span><span class="p">(</span><span class="n">proposal</span><span class="o">.</span><span class="n">predictions</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>

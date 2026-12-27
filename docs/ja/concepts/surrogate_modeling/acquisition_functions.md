@@ -85,8 +85,9 @@ print(scores)  # [-2. -1.]
 不確実性の大きさや実行可能性確率は、目的の最大化と最小化という方向の概念を持たないためです。
 
 `ProbabilityOfFeasibility`/`ProductOfFeasibility`は、制約値`g`を予測する回帰サロゲートと組み合わせて使います。分類サロゲートとは組み合わせません。`FeasibilityClassificationSet`のラベルは実行可能な行を1とするため、小さいほど良い`g`とは向きが逆です。
-制約付き問題に束縛されているときは、予測列ごとに対応する制約の定義を使います。不等式`g(x) <= threshold`は`Phi((threshold - mu) / sigma)`、等式`|h(x)| <= tolerance`は区間`[-tolerance, tolerance]`に入る確率で、列の順は制約の順に従います。束縛された問題がない場合や、その問題に制約がない場合、境界は0のままです。
-予測列が束縛された制約と一対一に対応しない場合は`ProbabilityOfFeasibility(obj_idx=..., constraint_idx=...)`または`ProductOfFeasibility(constraint_indices=...)`を使います。これらの引数を省略したとき、列を制約に対応させるのは予測が制約ごとに1列のときだけで、それ以外はすべての制約がしきい値0の不等式のときに限り0と比較します。
+制約付き問題に束縛されているときは、予測列ごとに対応する制約の`feasible_intervals()`を使います。不等式`g(x) <= threshold`は`Phi((threshold - mu) / sigma)`、等式`|h(x)| <= tolerance`は区間`[-tolerance, tolerance]`に入る確率、複数の区間ならその和で、列の順は制約の順に従います。束縛された問題がない場合や、その問題に制約がない場合、境界は0のままです。
+`violation_from_value()`をオーバーライドする制約クラスは、`ProbabilityOfFeasibility`、`ProductOfFeasibility`、`GradientRepair`で使う場合に`feasible_intervals()`も定義する必要があります。詳しくは[制約と違反の集約](../problem_and_ranking/constraints.md)を参照してください。
+予測列が束縛された制約と一対一に対応しない場合は`ProbabilityOfFeasibility(obj_idx=..., constraint_idx=...)`または`ProductOfFeasibility(constraint_indices=...)`を使います。これらの引数を省略したとき、列を制約に対応させるのは予測が制約ごとに1列のときだけで、それ以外はすべての制約の実行可能区間が`((-inf, 0),)`のときに限り0と比較します。
 [TrainingSet](training_set.md)の`ConstraintObjectiveSet`で学習データを抽出し、目的側の獲得関数（EIなど）と`CompositeAcquisition`の`product_combine`で組み合わせるのが典型的な使い方です。
 
 ```python

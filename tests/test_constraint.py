@@ -332,3 +332,11 @@ def test_exponential_epsilon_schedule_decays() -> None:
     assert schedule(0) == pytest.approx(2.0)
     assert schedule(1) == pytest.approx(1.0)
     assert schedule(2) == pytest.approx(0.5)
+
+
+def test_bundled_constraints_state_their_feasible_intervals() -> None:
+    inequality = InequalityConstraint(lambda x: float(x[0]), threshold=0.5)
+    equality = EqualityConstraint(lambda x: float(x[0]), tolerance=0.1)
+
+    assert inequality.feasible_intervals() == ((-np.inf, 0.5),)
+    assert equality.feasible_intervals() == ((-0.1, 0.1),)

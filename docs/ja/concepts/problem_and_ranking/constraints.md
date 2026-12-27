@@ -99,7 +99,7 @@ pymooやDEAPの実行中は、制約規則の変更と同じ理由で集約の�
 
 ### 以前のepsilon集約
 
-以前の`EpsilonConstraintHandler`の集約（等式は`|h(x)|`、不等式は`max(0, g(x) - threshold) ** 2`、{cite}`mezuramontes2011epsilon`）は、生の`g`を読む関数として表せます。
+以前の`EpsilonConstraintHandler`の集約（等式は`|h(x)|`、不等式は`max(0, g(x) - threshold) ** 2`、{cite}`mezuramontes2011epsilon`）は、生の`g`を読む関数として表せます。この例は`constraint.threshold`を直接読むため、`g <= threshold`の形の制約を前提とします。
 `violations`は等式の許容幅を反映済みなので、許容幅の内側では違反量が0になります。一方この例は`abs(h)`を返します（許容幅0.1で等式値0.05なら0.05）。等式の許容幅を0に変えるのではなく生の`g`を読んでください。許容幅を0にすると報告される実行可能性が変わるためです。
 
 ```python
@@ -186,6 +186,26 @@ GA（交叉後と突然変異後）、PSO、pymoo、DEAPはすべてこの共通
 既定は`max(0, g - threshold)`です。
 `EqualityConstraint`はこのメソッドだけをオーバーライドし、`max(0, |h(x)| - tolerance)`を定義します。
 
+## 実行可能区間
+
+`InequalityConstraint.feasible_intervals()`と`EqualityConstraint.feasible_intervals()`は、生の制約値`g(x)`の実行可能な値を、互いに重ならない閉区間`(lower, upper)`のタプルとして返します。
+既定は`((-inf, threshold),)`と`((-tolerance, tolerance),)`です。
+
+`violation_from_value(g) == 0`は、結果、アーカイブ、分類学習データ、比較器の実行可能性の定義として残ります。以下に挙げる部品で使わない制約は新しいメソッドを必要とせず、検査もされません。
+区間を読むのは`ProbabilityOfFeasibility`、`ProductOfFeasibility`、`GradientRepair`だけで、実行の準備時、または直接の`score()`・`repair()`呼び出しの開始時に、呼び出しごとに1回だけ検査します。
+
+`violation_from_value()`を`feasible_intervals()`を定義するクラスより派生したクラスでオーバーライドする場合は、`feasible_intervals()`もオーバーライドする必要があります。
+違反量が基本の違反量を定数倍するだけなら`super().feasible_intervals()`を返し、そうでなければ違反量と一致する区間を返します。
+空の結果、NaN、上限より大きい下限、重なる区間、接する区間は拒否されます。書く順番は関係ありません。
+
+組み込みの2つの定義以外のクラスでは、各有限端の近くと遠方、および各隙間の内側の点で`violation_from_value(g) == 0`と区間を比較し、食い違う値で拒否します。
+この比較は書き間違いを見つけるためのもので、任意の制約で両者がいたるところ一致することの証明ではありません。
+
+実行可能性の確率は、各区間のガウス確率を合計して計算し、両側区間には打ち消しを避ける形を使います。
+制約の全区間が1点だけなら、確率は常に0なので`ProbabilityOfFeasibility`と`ProductOfFeasibility`は拒否します（等式の許容幅が0のときと同じです）。
+`GradientRepair`は実行不可能な値を最も近い区間の最も近い端へ動かします。基本の`violation_from_value()`を保つ`EqualityConstraint`は目標を0のままにします。
+組み込みの制約での結果は変わりません。
+
 ## 制約規則
 
 比較器は制約の扱いを子コンポーネントの`constraint_rule`に委ねます。規則は`apply(population)`から`(tier, values)`を返します。段が小さい行が常に勝ち、同じ段の行は`values`で比べます。`values`の先頭`n_obj`列は`self.direction`に従い、それより右の列は小さいほど良いです。`self.direction`は比較器が順位付けに使っている方向で、読み取り専用です。1目的問題に追加の違反列を付けると、`NSGA2Comparator`では2目的のPareto順位付けになります。
@@ -241,7 +261,7 @@ print(len(state.archive))
 
 ## コントローラーを使った拡張ラグランジュ法
 
-規則は生の`g`を読み、問題の制約が持つしきい値を使えます。乗数は規則自身のパラメータとし、コントローラーが確定点で`comparator.constraint_rule`への`SetParameter`によって更新します。
+規則は生の`g`を読み、問題の制約が持つしきい値を使えます。この例はコントローラーも含めて`g <= threshold`の形の制約を前提とします。乗数は規則自身のパラメータとし、コントローラーが確定点で`comparator.constraint_rule`への`SetParameter`によって更新します。
 
 ```python
 import numpy as np

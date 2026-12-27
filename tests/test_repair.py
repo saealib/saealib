@@ -381,3 +381,77 @@ def test_gradient_repair_max_iter_is_checked_when_set() -> None:
         assert "max_iter" in message
         assert repr(bad) in message
         assert repair.max_iter == 3
+
+
+class _StatedBand(InequalityConstraint):
+    def __init__(self, func, intervals):
+        super().__init__(func)
+        self._intervals = intervals
+        self.interval_reads = 0
+
+    def violation_from_value(self, g: float) -> float:
+        inside = any(lower <= g <= upper for lower, upper in self._intervals)
+        return 0.0 if inside else 1.0
+
+    def feasible_intervals(self):
+        self.interval_reads += 1
+        return self._intervals
+
+
+@pytest.mark.parametrize(
+    ("start", "expected"),
+    [(3.0, 5.0), (7.0, 6.0), (-2.0, -2.0)],
+    ids=("gap-to-right", "above-to-upper", "already-feasible"),
+)
+def test_gradient_repair_moves_to_the_nearest_end_of_the_nearest_interval(
+    start, expected
+) -> None:
+    constraint = _StatedBand(lambda x: float(x[0]), ((-np.inf, 0.0), (5.0, 6.0)))
+    repaired = GradientRepair(max_iter=1, epsilon=0.0).repair(
+        np.array([start, 0.0]),
+        constraints=[constraint],
+        lb=np.full(2, -4.0),
+        ub=np.full(2, 8.0),
+    )
+    assert repaired[0] == pytest.approx(expected, abs=1e-9)
+
+
+def test_gradient_repair_keeps_equality_target_zero_for_base_violation() -> None:
+    constraint = EqualityConstraint(lambda x: float(x[0]), tolerance=0.2)
+    repaired = GradientRepair(max_iter=1, epsilon=0.0).repair(
+        np.array([0.5, 0.0]),
+        constraints=[constraint],
+        lb=np.full(2, -2.0),
+        ub=np.full(2, 2.0),
+    )
+    assert repaired[0] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_gradient_repair_moves_custom_equality_to_its_nearest_interval_end() -> None:
+    class ScaledEquality(EqualityConstraint):
+        def violation_from_value(self, g: float) -> float:
+            return 10.0 * super().violation_from_value(g)
+
+        def feasible_intervals(self):
+            return super().feasible_intervals()
+
+    constraint = ScaledEquality(lambda x: float(x[0]), tolerance=0.2)
+    repaired = GradientRepair(max_iter=1, epsilon=0.0).repair(
+        np.array([0.5, 0.0]),
+        constraints=[constraint],
+        lb=np.full(2, -2.0),
+        ub=np.full(2, 2.0),
+    )
+    assert repaired[0] == pytest.approx(0.2, abs=1e-6)
+
+
+def test_gradient_repair_reads_intervals_once_per_call() -> None:
+    constraint = _StatedBand(lambda x: float(x[0]), ((-np.inf, 0.5),))
+    repaired = GradientRepair(max_iter=4, epsilon=0.0).repair(
+        np.array([3.0, 0.0]),
+        constraints=[constraint],
+        lb=np.full(2, -4.0),
+        ub=np.full(2, 8.0),
+    )
+    assert repaired[0] == pytest.approx(0.5, abs=1e-9)
+    assert constraint.interval_reads == 1

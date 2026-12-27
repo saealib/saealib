@@ -498,7 +498,7 @@ def _component_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
 def _repair_diagnostics(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
-    """Refuse repair parts for a problem whose space is not vectors."""
+    """Refuse repair for a non-vector space or unusable constraint intervals."""
     positions = _root_attribute_positions(part, "repair")
     if not positions:
         return ()
@@ -509,24 +509,58 @@ def _repair_diagnostics(
     if error is not None or representation is _MISSING or representation is None:
         return ()
     kind = getattr(representation, "kind", "unknown")
-    if kind == "vector":
-        return ()
-    return tuple(
-        Diagnostic(
-            severity=Severity.ERROR,
-            code="repair_requires_vector_space",
-            message=(
-                "repair= requires a vector space; this problem uses the "
-                f"{kind!r} representation, which has no candidate repair."
-            ),
-            path=position,
-            resolutions=(
-                "Drop repair= for this problem, or use a vector space for the "
-                "problem's variables.",
-            ),
+    if kind != "vector":
+        return tuple(
+            Diagnostic(
+                severity=Severity.ERROR,
+                code="repair_requires_vector_space",
+                message=(
+                    "repair= requires a vector space; this problem uses the "
+                    f"{kind!r} representation, which has no candidate repair."
+                ),
+                path=position,
+                resolutions=(
+                    "Drop repair= for this problem, or use a vector space for the "
+                    "problem's variables.",
+                ),
+            )
+            for position in positions
         )
-        for position in positions
-    )
+    return _repair_interval_diagnostics(part, problem)
+
+
+def _repair_interval_diagnostics(
+    part: _OptimizationPart, problem: object
+) -> tuple[Diagnostic, ...]:
+    """Refuse repair parts whose constraints have unusable feasible intervals."""
+    from saealib.exceptions import ValidationError
+    from saealib.problem.constraint import _feasible_intervals
+    from saealib.repair import GradientRepair
+
+    constraints = getattr(problem, "constraints", None) or ()
+    if not constraints:
+        return ()
+    found: list[Diagnostic] = []
+    for position in part.positions:
+        if not isinstance(part.tree[position], GradientRepair):
+            continue
+        try:
+            for constraint in constraints:
+                _feasible_intervals(constraint)
+        except ValidationError as error:
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="invalid_constraint_intervals",
+                    message=str(error),
+                    path=position,
+                    resolutions=(
+                        "Fix the constraint's feasible_intervals() so it agrees "
+                        "with violation_from_value().",
+                    ),
+                )
+            )
+    return tuple(found)
 
 
 def _reads_max_fe(component: object) -> tuple[bool, str | None]:

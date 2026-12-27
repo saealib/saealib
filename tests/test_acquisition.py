@@ -25,7 +25,7 @@ from _support.surrogate_fixtures import (
 )
 from scipy.stats import norm
 
-from saealib import EqualityConstraint, InequalityConstraint, Problem
+from saealib import EqualityConstraint, GradientRepair, InequalityConstraint, Problem
 from saealib.acquisition import (
     AcquisitionFunction,
     BatchExpectedImprovement,
@@ -1407,3 +1407,230 @@ def test_ei_and_batch_ei_refuse_an_archive_with_only_infinite_objectives() -> No
             prepared=None,
             progress=_progress(0),
         )
+
+
+class _StatedIntervals(InequalityConstraint):
+    def __init__(self, intervals):
+        super().__init__(lambda x: float(x[0]))
+        self._intervals = intervals
+
+    def violation_from_value(self, g: float) -> float:
+        inside = any(lower <= g <= upper for lower, upper in self._intervals)
+        return 0.0 if inside else 1.0
+
+    def feasible_intervals(self):
+        return self._intervals
+
+
+class _ScaledInequality(InequalityConstraint):
+    def violation_from_value(self, g: float) -> float:
+        return 100.0 * max(0.0, g - self.threshold)
+
+    def feasible_intervals(self):
+        return super().feasible_intervals()
+
+
+class _ScaledEquality(EqualityConstraint):
+    def violation_from_value(self, g: float) -> float:
+        return 10.0 * super().violation_from_value(g)
+
+    def feasible_intervals(self):
+        return super().feasible_intervals()
+
+
+def test_feasibility_probabilities_sum_over_disjoint_intervals_in_any_order() -> None:
+    intervals = ((5.0, 6.0), (-np.inf, 0.0))
+    mean = np.array([[0.5], [-1.0], [5.5], [7.0], [2.5]])
+    std = np.full_like(mean, 0.5)
+    prediction = objective_prediction(value=mean, std=std)
+    expected = norm.cdf((0.0 - mean[:, 0]) / 0.5) + (
+        norm.cdf((6.0 - mean[:, 0]) / 0.5) - norm.cdf((5.0 - mean[:, 0]) / 0.5)
+    )
+    problem = _problem_with_constraints([_StatedIntervals(intervals)])
+    for acquisition in (ProbabilityOfFeasibility(), ProductOfFeasibility()):
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(prediction)
+        np.testing.assert_allclose(scores, expected, rtol=1e-12, atol=1e-12)
+
+
+def test_scaled_violation_keeps_probability_when_it_reuses_base_intervals() -> None:
+    problem = _problem_with_constraints(
+        [_ScaledInequality(lambda x: float(x[0]), threshold=0.5)]
+    )
+    prediction = objective_prediction(value=[[0.4]], std=[[0.1]])
+    for acquisition in (ProbabilityOfFeasibility(), ProductOfFeasibility()):
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(prediction)
+        assert scores[0] == pytest.approx(norm.cdf(1.0), rel=1e-12)
+
+
+def test_scaled_equality_keeps_probability_when_it_reuses_base_intervals() -> None:
+    problem = _problem_with_constraints(
+        [_ScaledEquality(lambda x: float(x[0]), tolerance=0.1)]
+    )
+    prediction = objective_prediction(value=[[0.0]], std=[[0.1]])
+    for acquisition in (ProbabilityOfFeasibility(), ProductOfFeasibility()):
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(prediction)
+        assert scores[0] == pytest.approx(0.682689492, rel=1e-8)
+
+
+@pytest.mark.parametrize(
+    ("intervals", "message"),
+    [
+        ((), "returned no intervals"),
+        (((np.nan, 1.0),), "NaN"),
+        (((1.0, 0.0),), "lower greater than upper"),
+        (((0.0, 1.0), (0.5, 2.0)), "overlapping or touching"),
+        (((0.0, 1.0), (1.0, 2.0)), "overlapping or touching"),
+    ],
+)
+@pytest.mark.parametrize(
+    "acquisition",
+    (ProbabilityOfFeasibility(), ProductOfFeasibility()),
+    ids=("one", "all"),
+)
+def test_feasibility_probabilities_refuse_bad_intervals(
+    intervals, message, acquisition
+) -> None:
+    problem = _problem_with_constraints([_StatedIntervals(intervals)])
+    prediction = objective_prediction(value=[[0.5]], std=[[1.0]])
+    with (
+        _standalone(acquisition, problem, seed=0),
+        pytest.raises(ValidationError, match=message),
+    ):
+        acquisition.score(prediction)
+
+
+@pytest.mark.parametrize("component", ("pof", "product", "repair"))
+def test_components_refuse_violation_override_without_feasible_intervals(
+    component,
+) -> None:
+    class Custom(InequalityConstraint):
+        def violation_from_value(self, g: float) -> float:
+            return max(0.0, self.threshold - g)
+
+    constraint = Custom(lambda x: float(x[0]))
+    if component == "repair":
+        action = lambda: GradientRepair().repair(  # noqa: E731
+            np.array([1.0, 0.0]),
+            constraints=[constraint],
+            lb=np.full(2, -2.0),
+            ub=np.full(2, 2.0),
+        )
+    else:
+        acquisition = (
+            ProbabilityOfFeasibility() if component == "pof" else ProductOfFeasibility()
+        )
+        problem = _problem_with_constraints([constraint])
+        prediction = objective_prediction(value=[[1.0]], std=[[1.0]])
+
+        def action() -> None:
+            with _standalone(acquisition, problem, seed=0):
+                acquisition.score(prediction)
+
+    with pytest.raises(ValidationError) as raised:
+        action()
+    message = str(raised.value)
+    assert "Custom" in message
+    assert "feasible_intervals" in message
+    assert "return super().feasible_intervals()" in message
+
+
+@pytest.mark.parametrize(
+    ("intervals", "violation", "value"),
+    [
+        (((-np.inf, 1.0),), lambda g: max(0.0, g), 1.0),
+        (
+            ((-np.inf, 0.0), (5.0, 6.0)),
+            lambda g: 0.0 if g <= 0.0 or 2.0 <= g <= 3.0 or 5.0 <= g <= 6.0 else 1.0,
+            2.5,
+        ),
+    ],
+    ids=("end", "gap"),
+)
+@pytest.mark.parametrize("component", ("pof", "product", "repair"))
+def test_components_refuse_intervals_that_disagree_with_violation(
+    intervals, violation, value, component
+) -> None:
+    class Declared(InequalityConstraint):
+        def violation_from_value(self, g: float) -> float:
+            return violation(g)
+
+        def feasible_intervals(self):
+            return intervals
+
+    constraint = Declared(lambda x: float(x[0]))
+    if component == "repair":
+        action = lambda: GradientRepair().repair(  # noqa: E731
+            np.array([1.0, 0.0]),
+            constraints=[constraint],
+            lb=np.full(2, -2.0),
+            ub=np.full(2, 2.0),
+        )
+    else:
+        acquisition = (
+            ProbabilityOfFeasibility() if component == "pof" else ProductOfFeasibility()
+        )
+        problem = _problem_with_constraints([constraint])
+        prediction = objective_prediction(value=[[1.0]], std=[[1.0]])
+
+        def action() -> None:
+            with _standalone(acquisition, problem, seed=0):
+                acquisition.score(prediction)
+
+    with pytest.raises(ValidationError) as raised:
+        action()
+    message = str(raised.value)
+    assert "Declared" in message
+    assert "feasible_intervals" in message
+    assert repr(float(value)) in message
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    (ProbabilityOfFeasibility(), ProductOfFeasibility()),
+    ids=("one", "all"),
+)
+def test_single_point_intervals_are_refused_only_when_all_are_points(
+    acquisition,
+) -> None:
+    point_only = _StatedIntervals(((1.0, 1.0),))
+    prediction = objective_prediction(value=[[1.0]], std=[[0.5]])
+    problem = _problem_with_constraints([point_only])
+    with (
+        _standalone(acquisition, problem, seed=0),
+        pytest.raises(ValidationError, match="single point"),
+    ):
+        acquisition.score(prediction)
+
+    mixed = _StatedIntervals(((1.0, 1.0), (3.0, 4.0)))
+    problem = _problem_with_constraints([mixed])
+    mean = np.array([[1.0], [3.5], [4.5]])
+    with _standalone(acquisition, problem, seed=0):
+        scores = acquisition.score(
+            objective_prediction(value=mean, std=np.full_like(mean, 0.5))
+        )
+    expected = norm.cdf((4.0 - mean[:, 0]) / 0.5) - norm.cdf((3.0 - mean[:, 0]) / 0.5)
+    np.testing.assert_allclose(scores, expected, rtol=1e-12, atol=1e-12)
+
+
+def test_feasibility_component_reads_intervals_once_per_score_call() -> None:
+    class Counting(InequalityConstraint):
+        def __init__(self, func):
+            super().__init__(func)
+            self.calls = 0
+
+        def feasible_intervals(self):
+            self.calls += 1
+            return super().feasible_intervals()
+
+    for acquisition in (ProbabilityOfFeasibility(), ProductOfFeasibility()):
+        constraint = Counting(lambda x: float(x[0]))
+        problem = _problem_with_constraints([constraint])
+        prediction = objective_prediction(
+            value=[[-1.0], [0.0], [1.0]], std=np.ones((3, 1))
+        )
+        with _standalone(acquisition, problem, seed=0):
+            acquisition.score(prediction)
+        assert constraint.calls == 1

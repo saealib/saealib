@@ -15,7 +15,7 @@ from saealib.acquisition.base import PointwiseAcquisition
 from saealib.component._bindings import _binding_of
 from saealib.component.base import Component
 from saealib.exceptions import ValidationError
-from saealib.problem.constraint import EqualityConstraint
+from saealib.problem.constraint import _feasible_intervals
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -31,72 +31,81 @@ def _bound_constraints(component: Component) -> tuple[Any, ...]:
     return tuple(binding.problem.constraints or ())
 
 
-def _constraints_for_columns(
+_DEFAULT_INTERVALS: tuple[tuple[float, float], ...] = ((-np.inf, 0.0),)
+
+
+def _named_constraints(
     constraints: tuple[Any, ...],
-    selection: Sequence[int] | None,
+    selection: Sequence[int],
     n_columns: int | None,
     argument: str,
-) -> list[Any] | None:
-    """Return one constraint per predicted column, or ``None`` to compare with 0.
-
-    ``n_columns`` is ``None`` while the number of predicted columns is unknown.
-    """
-    if selection is not None:
-        for index in selection:
-            if not 0 <= index < len(constraints):
-                raise ValidationError(
-                    f"{argument} names constraint {index}, but the problem has "
-                    f"{len(constraints)} constraints"
-                )
-        if n_columns is not None and len(selection) != n_columns:
+) -> list[Any]:
+    """Return the constraints ``selection`` names, one per predicted column."""
+    for index in selection:
+        if not 0 <= index < len(constraints):
             raise ValidationError(
-                f"{argument} names {len(selection)} constraints for {n_columns} "
-                "predicted columns"
+                f"{argument} names constraint {index}, but the problem has "
+                f"{len(constraints)} constraints"
             )
-        return [constraints[index] for index in selection]
-    if all(
-        not isinstance(constraint, EqualityConstraint) and constraint.threshold == 0.0
-        for constraint in constraints
-    ):
-        return None
-    if n_columns is not None and n_columns != len(constraints):
+    if n_columns is not None and len(selection) != n_columns:
         raise ValidationError(
-            f"the surrogate predicts {n_columns} columns for {len(constraints)} "
-            f"constraints; pass {argument} to name the constraint of each column"
+            f"{argument} names {len(selection)} constraints for {n_columns} "
+            "predicted columns"
         )
-    return list(constraints)
+    return [constraints[index] for index in selection]
 
 
-def _check_tolerance(constraint: Any) -> None:
-    if isinstance(constraint, EqualityConstraint) and not constraint.tolerance > 0:
+def _check_probability_intervals(
+    intervals: tuple[tuple[float, float], ...],
+) -> None:
+    if all(lower == upper for lower, upper in intervals):
         raise ValidationError(
-            "the probability of satisfying an equality constraint with tolerance 0 "
-            "is always 0; set a tolerance greater than 0"
+            "every feasible interval is a single point, as for an equality "
+            "constraint with tolerance 0, so the probability of satisfying the "
+            "constraint is always 0; set a tolerance greater than 0"
         )
 
 
-def _probability(mean: np.ndarray, std: np.ndarray, constraint: Any) -> np.ndarray:
-    _check_tolerance(constraint)
-    if isinstance(constraint, EqualityConstraint):
-        # The interval is symmetric; the positive side keeps the difference of
-        # the two probabilities from cancelling to 0.
-        mean, tolerance = np.abs(mean), constraint.tolerance
-        return np.maximum(
-            0.0,
-            probability_of_feasibility_kernel(mean, std, tolerance)
-            - probability_of_feasibility_kernel(mean, std, -tolerance),
-        )
-    return probability_of_feasibility_kernel(mean, std, constraint.threshold)
+def _probability(
+    mean: np.ndarray, std: np.ndarray, intervals: tuple[tuple[float, float], ...]
+) -> np.ndarray:
+    _check_probability_intervals(intervals)
+    result: np.ndarray | None = None
+    for lower, upper in intervals:
+        if np.isneginf(lower):
+            part = probability_of_feasibility_kernel(mean, std, upper)
+        elif np.isposinf(upper):
+            part = probability_of_feasibility_kernel(-mean, std, -lower)
+        else:
+            # Measured from the centre, the positive side keeps the difference of
+            # the two probabilities from cancelling to 0.
+            centre, half = (lower + upper) / 2.0, (upper - lower) / 2.0
+            shifted = np.abs(mean - centre)
+            part = np.maximum(
+                0.0,
+                probability_of_feasibility_kernel(shifted, std, half)
+                - probability_of_feasibility_kernel(shifted, std, -half),
+            )
+        result = part if result is None else result + part
+    assert result is not None
+    return result
 
 
 class ProbabilityOfFeasibility(PointwiseAcquisition):
     """
     Probability of Feasibility (PoF) acquisition function.
 
-    Estimates the probability that a candidate satisfies a constraint
-    g(x) <= threshold, using a surrogate model that predicts the constraint value.
+    Estimates the probability that a candidate satisfies a constraint, using a
+    surrogate model that predicts the constraint value and the constraint's
+    feasible intervals of that value. For a single inequality
+    g(x) <= threshold the score is
 
     PoF(x) = Phi((threshold - mu(x)) / sigma(x))
+
+    and for several disjoint intervals the probabilities are summed. A
+    constraint class that overrides ``violation_from_value()`` must also state
+    ``feasible_intervals()``. A constraint whose every feasible interval is a
+    single point is refused, as an equality with tolerance 0 is.
 
     Typically used in combination with another acquisition function
     (e.g., EI * PoF) to handle black-box constraints.
@@ -110,8 +119,8 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     constraint_idx : int or None, optional
         Index of the problem's constraint that the column predicts. When
         omitted, the surrogate must predict one column per constraint, in the
-        order of the constraints. Inequalities that all have threshold 0 need
-        no such match.
+        order of the constraints. Constraints whose feasible intervals are all
+        ``(-inf, 0)`` need no such match.
 
     References
     ----------
@@ -147,30 +156,36 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         """Refuse a constraint selection that does not fit the problem."""
         if self.obj_idx < 0:
             raise ValidationError(f"obj_idx must be at least 0, got {self.obj_idx}")
-        constraint = self._constraint(tuple(problem.constraints or ()), None)
-        if constraint is not None:
-            _check_tolerance(constraint)
+        _check_probability_intervals(
+            self._intervals(tuple(problem.constraints or ()), None)
+        )
         return ()
 
-    def _constraint(
+    def _intervals(
         self, constraints: tuple[Any, ...], n_columns: int | None
-    ) -> Any | None:
+    ) -> tuple[tuple[float, float], ...]:
         if self.constraint_idx is not None:
-            selected = _constraints_for_columns(
+            selected = _named_constraints(
                 constraints, [self.constraint_idx], None, "constraint_idx"
             )
-            return None if selected is None else selected[0]
-        selected = _constraints_for_columns(
-            constraints, None, n_columns, "constraint_idx"
-        )
-        if selected is None:
-            return None
-        if self.obj_idx >= len(selected):
+            return _feasible_intervals(selected[0])
+        if not constraints:
+            return _DEFAULT_INTERVALS
+        intervals = tuple(_feasible_intervals(item) for item in constraints)
+        if all(item == _DEFAULT_INTERVALS for item in intervals):
+            return _DEFAULT_INTERVALS
+        if n_columns is not None and n_columns != len(constraints):
+            raise ValidationError(
+                f"the surrogate predicts {n_columns} columns for {len(constraints)} "
+                "constraints; pass constraint_idx to name the constraint of each "
+                "column"
+            )
+        if self.obj_idx >= len(constraints):
             raise ValidationError(
                 f"obj_idx {self.obj_idx} has no constraint at the same position; "
                 "pass constraint_idx to name the constraint it predicts"
             )
-        return selected[self.obj_idx]
+        return intervals[self.obj_idx]
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -206,7 +221,9 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         TypeError
             If prediction does not contain uncertainty estimates.
         ValidationError
-            If the constraint a predicted column stands for cannot be determined.
+            If the constraint a predicted column stands for cannot be determined,
+            its feasible intervals are unusable, or they disagree with its
+            ``violation_from_value()``.
         """
         if not prediction.has_uncertainty:
             raise TypeError(
@@ -222,10 +239,9 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
             )
         mu = prediction.value[:, self.obj_idx]  # (n_samples,)
         sigma = prediction.std[:, self.obj_idx]  # (n_samples,)
-        constraint = self._constraint(_bound_constraints(self), n_columns)
-        if constraint is None:
-            return probability_of_feasibility_kernel(mu, sigma)
-        return _probability(mu, sigma, constraint)
+        return _probability(
+            mu, sigma, self._intervals(_bound_constraints(self), n_columns)
+        )
 
 
 class ProductOfFeasibility(PointwiseAcquisition):
@@ -239,7 +255,10 @@ class ProductOfFeasibility(PointwiseAcquisition):
         \Phi\!\left(\frac{\mathrm{threshold}_i - \mu_i(x)}{\sigma_i(x)}\right)
 
     where :math:`\mu_i` and :math:`\sigma_i` are the surrogate's predicted
-    mean and standard deviation for the *i*-th constraint column.
+    mean and standard deviation for the *i*-th constraint column. For a general
+    constraint, each column uses its constraint's feasible intervals and sums
+    the probabilities over them. A constraint class that overrides
+    ``violation_from_value()`` must also state ``feasible_intervals()``.
 
     This is the standard acquisition function for constrained Bayesian
     optimisation with independent constraint surrogates
@@ -258,8 +277,8 @@ class ProductOfFeasibility(PointwiseAcquisition):
     constraint_indices : sequence of int or None, optional
         Index of the problem's constraint that each column predicts. When
         omitted, the surrogate must predict one column per constraint, in the
-        order of the constraints. Inequalities that all have threshold 0 need
-        no such match.
+        order of the constraints. Constraints whose feasible intervals are all
+        ``(-inf, 0)`` need no such match.
 
     Notes
     -----
@@ -290,15 +309,31 @@ class ProductOfFeasibility(PointwiseAcquisition):
         self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Refuse a constraint selection that does not fit the problem."""
-        constraints = _constraints_for_columns(
-            tuple(problem.constraints or ()),
-            self.constraint_indices,
-            None,
-            "constraint_indices",
-        )
-        for constraint in constraints or ():
-            _check_tolerance(constraint)
+        intervals = self._intervals(tuple(problem.constraints or ()), None)
+        for item in intervals or ():
+            _check_probability_intervals(item)
         return ()
+
+    def _intervals(
+        self, constraints: tuple[Any, ...], n_columns: int | None
+    ) -> list[tuple[tuple[float, float], ...]] | None:
+        if self.constraint_indices is not None:
+            named = _named_constraints(
+                constraints, self.constraint_indices, n_columns, "constraint_indices"
+            )
+            return [_feasible_intervals(item) for item in named]
+        if not constraints:
+            return None
+        intervals = [_feasible_intervals(item) for item in constraints]
+        if all(item == _DEFAULT_INTERVALS for item in intervals):
+            return None
+        if n_columns is not None and n_columns != len(constraints):
+            raise ValidationError(
+                f"the surrogate predicts {n_columns} columns for {len(constraints)} "
+                "constraints; pass constraint_indices to name the constraint of each "
+                "column"
+            )
+        return intervals
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -336,7 +371,9 @@ class ProductOfFeasibility(PointwiseAcquisition):
         TypeError
             If prediction does not contain uncertainty estimates.
         ValidationError
-            If the constraint a predicted column stands for cannot be determined.
+            If the constraint a predicted column stands for cannot be determined,
+            its feasible intervals are unusable, or they disagree with its
+            ``violation_from_value()``.
         """
         if not prediction.has_uncertainty:
             raise TypeError(
@@ -346,15 +383,10 @@ class ProductOfFeasibility(PointwiseAcquisition):
         assert prediction.std is not None
         mu = prediction.value  # (n_samples, n_constraints)
         sigma = prediction.std
-        constraints = _constraints_for_columns(
-            _bound_constraints(self),
-            self.constraint_indices,
-            mu.shape[1],
-            "constraint_indices",
-        )
-        if constraints is None:
+        intervals = self._intervals(_bound_constraints(self), mu.shape[1])
+        if intervals is None:
             return product_of_feasibility_kernel(mu, sigma)
         scores = np.ones(len(mu), dtype=np.float64)
-        for column, constraint in enumerate(constraints):
-            scores *= _probability(mu[:, column], sigma[:, column], constraint)
+        for column, item in enumerate(intervals):
+            scores *= _probability(mu[:, column], sigma[:, column], item)
         return scores

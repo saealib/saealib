@@ -35,6 +35,7 @@ from saealib import (
     DirectStrategy,
     EqualityConstraint,
     GenerationBasedStrategy,
+    GradientRepair,
     IndividualBasedStrategy,
     InequalityConstraint,
     PreSelectionStrategy,
@@ -633,3 +634,85 @@ def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
         assert root_strategy(runtime, DirectStrategy).algorithm is current
     finally:
         runtime.close()
+
+
+class _MissingIntervals(InequalityConstraint):
+    def violation_from_value(self, g: float) -> float:
+        return max(0.0, self.threshold - g)
+
+
+class _WrongIntervals(InequalityConstraint):
+    def violation_from_value(self, g: float) -> float:
+        return max(0.0, g)
+
+    def feasible_intervals(self):
+        return ((-np.inf, 1.0),)
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [ProbabilityOfFeasibility(), ProductOfFeasibility()],
+    ids=lambda acquisition: type(acquisition).__name__,
+)
+@pytest.mark.parametrize(
+    ("constraint", "message"),
+    [(_MissingIntervals, "_MissingIntervals"), (_WrongIntervals, "1.0")],
+    ids=("missing-method", "disagreeing-intervals"),
+)
+def test_acquisition_refuses_unusable_constraint_intervals_at_preparation(
+    acquisition: AcquisitionFunction, constraint, message
+) -> None:
+    problem = Problem(
+        lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[constraint(lambda x: float(x[0]))],
+    )
+    strategy = individual_strategy(
+        problem,
+        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+        acquisition=acquisition,
+    )
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    found = [
+        item
+        for item in diagnostics
+        if item.severity is Severity.ERROR
+        and item.path == Position.parse("strategy.acquisition")
+    ]
+    assert len(found) == 1
+    assert message in found[0].message
+
+
+def test_gradient_repair_refuses_unusable_constraint_intervals_at_preparation() -> None:
+    problem = Problem(
+        lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[_MissingIntervals(lambda x: float(x[0]))],
+    )
+    root = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        repair=GradientRepair(),
+        termination=max_gen(2),
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    found = [
+        item
+        for item in diagnostics
+        if item.severity is Severity.ERROR and item.path == Position.parse("repair")
+    ]
+    assert len(found) == 1
+    assert found[0].code == "invalid_constraint_intervals"
+    assert "_MissingIntervals" in found[0].message
+    assert "feasible_intervals" in found[0].message

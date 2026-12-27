@@ -2594,3 +2594,415 @@ def test_a_branch_takes_the_candidates_its_caller_hands_over() -> None:
     for fe, x in found:
         assert fe == 5
         assert (x == 0.0).all(axis=1).any()
+
+
+def _shared_recording_strategy(
+    seen: list[tuple[Any, dict[str, Any]]],
+    label: Any,
+    reads: tuple[str, ...] = ("v",),
+    writes: tuple[str, ...] = ("v",),
+) -> OptimizationStrategy:
+    class SharedRecordingStrategy(ScriptedStrategy):
+        reads_shared = reads
+        writes_shared = writes
+
+        def _propose(self, population: Any, progress: Any, limit: Any) -> Proposal:
+            current_label = label["value"] if isinstance(label, dict) else label
+            seen.append(
+                (
+                    current_label,
+                    {
+                        name: (
+                            self.shared[name].copy()
+                            if isinstance(self.shared[name], np.ndarray)
+                            else self.shared[name]
+                        )
+                        for name in reads
+                    },
+                )
+            )
+            for name in writes:
+                self.shared[name] = self.shared[name] + 1
+            return super()._propose(population, progress, limit)
+
+    return SharedRecordingStrategy(n=2)
+
+
+def test_solve_and_branch_shared_overrides_leave_template_values(
+    checked_runtime: Any,
+) -> None:
+    seen: list[tuple[Any, dict[str, Any]]] = []
+    template = Optimizer(
+        strategy=_shared_recording_strategy(
+            seen, "copy", reads=("v", "label"), writes=("v",)
+        ),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+        shared={"v": 5, "label": "template"},
+    )
+    branches: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step != 1:
+            return
+        strategy.solve(
+            strategy.template,
+            key="solve",
+            shared={"v": 7},
+        )
+        copied = strategy.branch(
+            strategy.template,
+            key="branch",
+            shared={"v": 9},
+        )
+        branches.append(copied)
+        while copied.step_once() is not StepStatus.FINISHED:
+            pass
+
+    caller = Caller(action)
+    caller.template = template
+    outer = Optimizer(
+        branch_sphere_problem(2),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 20, "label": "outer"},
+    )
+    with checked_runtime(outer, seed=1, evaluator=SerialEvaluator()) as runtime:
+        drive_to_finish(runtime)
+        assert runtime.optimizer._shared_values == {"v": 20, "label": "outer"}
+        assert runtime.optimizer.strategy.template._shared_values == {
+            "v": 5,
+            "label": "template",
+        }
+    assert template._shared_values == {"v": 5, "label": "template"}
+    solve_records = [
+        values
+        for entry_label, values in seen
+        if entry_label == "copy" and values["v"] == 7
+    ]
+    branch_records = [
+        values
+        for entry_label, values in seen
+        if entry_label == "copy" and values["v"] == 9
+    ]
+    assert solve_records and solve_records[0]["label"] == "template"
+    assert branch_records and branch_records[0]["label"] == "template"
+    assert all(values["label"] != "outer" for _, values in seen)
+    assert branches and branches[0]._shared_values["v"] == 9
+
+
+def test_failed_solve_call_keeps_template_shared_values_and_retry_same(
+    checked_runtime: Any,
+) -> None:
+    def run(fail: bool) -> tuple[Any, list[str], list[Any], dict[str, Any]]:
+        seen: list[tuple[Any, dict[str, Any]]] = []
+        calls = {"n": 0}
+
+        def score(x: Any) -> np.ndarray:
+            if fail and calls["n"] == 0:
+                calls["n"] += 1
+                raise RuntimeError("inner evaluation failed")
+            calls["n"] += 1
+            return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+        inner_problem = branch_sphere_problem(2, func=score)
+        template = Optimizer(
+            strategy=_shared_recording_strategy(
+                seen, "copy", reads=("v", "label"), writes=("v",)
+            ),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+            shared={"v": 5, "label": "template"},
+        )
+        results: list[Any] = []
+
+        def action(strategy: Caller, progress: Any) -> None:
+            if progress.step != 1:
+                return
+            results.append(
+                strategy.solve(
+                    strategy.template,
+                    key="retry",
+                    problem=inner_problem,
+                    shared={"v": 7},
+                )
+            )
+
+        caller = Caller(action)
+        caller.template = template
+        outer = Optimizer(
+            branch_sphere_problem(2),
+            strategy=caller,
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
+        )
+        failures: list[str] = []
+        with checked_runtime(outer, seed=2, evaluator=SerialEvaluator()) as runtime:
+            for _ in range(10):
+                try:
+                    status = runtime.step()
+                except RuntimeError as error:
+                    failures.append(str(error))
+                    continue
+                if status is StepStatus.FINISHED:
+                    break
+            result = results[-1]
+            count = len(result.archive)
+            snapshot = (
+                result.fe,
+                result.finish_reason,
+                result.archive.get_array("x")[:count].round(9).tolist(),
+                result.archive.get_array("f")[:count].round(9).tolist(),
+            )
+            template_values = dict(runtime.optimizer.strategy.template._shared_values)
+        assert template._shared_values == {"v": 5, "label": "template"}
+        return snapshot, failures, seen, template_values
+
+    clean_snapshot, clean_failures, clean_seen, clean_template = run(False)
+    failed_snapshot, failed_failures, failed_seen, failed_template = run(True)
+    assert clean_failures == []
+    assert failed_failures == ["inner evaluation failed"]
+    assert failed_snapshot[1:] == clean_snapshot[1:]
+    assert clean_template == failed_template == {"v": 5, "label": "template"}
+    assert clean_seen and failed_seen
+    assert all(values["v"] == 7 for _, values in clean_seen)
+    assert all(values["v"] == 7 for _, values in failed_seen)
+    assert failed_seen[0] == clean_seen[0]
+
+
+def test_solve_and_branch_refuse_shared_name_missing_in_template(
+    checked_runtime: Any,
+) -> None:
+    template = Optimizer(
+        strategy=ScriptedStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 0},
+    )
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step != 1:
+            return
+        for method in ("solve", "branch"):
+            try:
+                if method == "solve":
+                    strategy.solve(strategy.template, key=method, shared={"missing": 1})
+                else:
+                    strategy.branch(
+                        strategy.template, key=method, shared={"missing": 1}
+                    )
+            except ConfigurationError as error:
+                errors.append(error)
+
+    caller = Caller(action)
+    caller.template = template
+    outer = Optimizer(
+        branch_sphere_problem(2),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with checked_runtime(outer, seed=3, evaluator=SerialEvaluator()) as runtime:
+        drive_to_finish(runtime)
+        assert runtime.optimizer.strategy.template._shared_values == {"v": 0}
+    assert template._shared_values == {"v": 0}
+    assert len(errors) == 2
+    for error in errors:
+        assert error.code == "unknown_shared_value"
+        assert "missing" in str(error)
+        assert "['v']" in str(error)
+
+
+@pytest.mark.parametrize(
+    "shared",
+    [
+        pytest.param([], id="list-container"),
+        pytest.param("values", id="string-container"),
+        pytest.param({"": 1}, id="empty-name"),
+        pytest.param({"v": [1, 2]}, id="list-value"),
+        pytest.param({"v": {"a": 1}}, id="dict-value"),
+        pytest.param({"v": np.array(["x"])}, id="string-array"),
+    ],
+)
+def test_solve_and_branch_refuse_shared_values_outside_optimizer_rules(
+    shared: Any, checked_runtime: Any
+) -> None:
+    template = Optimizer(
+        strategy=ScriptedStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 0},
+    )
+    errors: list[ValidationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step != 1:
+            return
+        for method in ("solve", "branch"):
+            try:
+                if method == "solve":
+                    strategy.solve(strategy.template, key=method, shared=shared)
+                else:
+                    strategy.branch(strategy.template, key=method, shared=shared)
+            except ValidationError as error:
+                errors.append(error)
+
+    caller = Caller(action)
+    caller.template = template
+    outer = Optimizer(
+        branch_sphere_problem(2),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with checked_runtime(outer, seed=4, evaluator=SerialEvaluator()) as runtime:
+        drive_to_finish(runtime)
+        assert runtime.optimizer.strategy.template._shared_values == {"v": 0}
+    assert len(errors) == 2
+    assert template._shared_values == {"v": 0}
+
+
+def test_solve_and_branch_copy_shared_arrays_read_only_and_keep_tuples(
+    checked_runtime: Any,
+) -> None:
+    seen: list[tuple[Any, ...]] = []
+
+    class ArrayProbe(ScriptedStrategy):
+        reads_shared = ("arr", "pair")
+
+        def _propose(self, population: Any, progress: Any, limit: Any) -> Proposal:
+            arr = self.shared["arr"]
+            pair = self.shared["pair"]
+            locked = False
+            try:
+                arr[0] = 99
+            except ValueError:
+                locked = True
+            seen.append(
+                (
+                    arr.tolist(),
+                    str(arr.dtype),
+                    arr.shape,
+                    arr.flags.writeable,
+                    locked,
+                    type(pair) is tuple,
+                    type(pair[1]) is np.ndarray,
+                    pair[1].tolist(),
+                    pair[1].flags.writeable,
+                )
+            )
+            return super()._propose(population, progress, limit)
+
+    template = Optimizer(
+        strategy=ArrayProbe(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={
+            "arr": np.array([0, 0], dtype=np.int32),
+            "pair": (1, np.array([2.0], dtype=np.float64)),
+        },
+    )
+    first = np.array([1, 2], dtype=np.int32)
+    second = np.array([4, 5], dtype=np.int32)
+    tuple_value = (2, np.array([3.0], dtype=np.float64))
+    branches: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step != 1:
+            return
+        strategy.solve(
+            strategy.template,
+            key="solve",
+            shared={"arr": first, "pair": tuple_value},
+        )
+        first[0] = 77
+        copied = strategy.branch(
+            strategy.template,
+            key="branch",
+            shared={"arr": second, "pair": tuple_value},
+        )
+        second[0] = 88
+        tuple_value[1][0] = 66
+        branches.append(copied)
+        while copied.step_once() is not StepStatus.FINISHED:
+            pass
+
+    caller = Caller(action)
+    caller.template = template
+    outer = Optimizer(
+        branch_sphere_problem(2),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with checked_runtime(outer, seed=5, evaluator=SerialEvaluator()) as runtime:
+        drive_to_finish(runtime)
+        assert runtime.optimizer.strategy.template._shared_values["arr"].tolist() == [
+            0,
+            0,
+        ]
+    assert template._shared_values["arr"].tolist() == [0, 0]
+    assert [item[0] for item in seen[:2]] == [[1, 2], [4, 5]]
+    for item in seen:
+        assert item[1] == "int32"
+        assert item[2] == (2,)
+        assert item[3] is False
+        assert item[4] is True
+        assert item[5] is True
+        assert item[6] is True
+        assert item[7] == [3.0]
+        assert item[8] is False
+    assert branches[0]._shared_values["arr"].tolist() == [4, 5]
+    assert branches[0]._shared_values["pair"][1].tolist() == [3.0]
+
+
+def test_branch_shared_values_are_per_call_when_a_later_step_reuses_the_key(
+    checked_runtime: Any,
+) -> None:
+    seen: list[tuple[Any, dict[str, Any]]] = []
+    label = {"value": "step-1"}
+    template = Optimizer(
+        strategy=_shared_recording_strategy(
+            seen, label, reads=("v", "tag"), writes=("v",)
+        ),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"v": 5, "tag": "template"},
+    )
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            label["value"] = "step-1"
+            copied = strategy.branch(strategy.template, key="same", shared={"v": 8})
+        elif progress.step == 2:
+            label["value"] = "step-2"
+            copied = strategy.branch(strategy.template, key="same")
+        elif progress.step == 3:
+            label["value"] = "step-3"
+            copied = strategy.branch(strategy.template, key="same", shared={"v": 11})
+        else:
+            return
+        while copied.step_once() is not StepStatus.FINISHED:
+            pass
+
+    caller = Caller(action)
+    caller.template = template
+    outer = Optimizer(
+        branch_sphere_problem(2),
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(3),
+        shared={"v": 20, "tag": "outer"},
+    )
+    with checked_runtime(outer, seed=6, evaluator=SerialEvaluator()) as runtime:
+        drive_to_finish(runtime)
+        assert runtime.optimizer.strategy.template._shared_values["v"] == 5
+    first_by_step = {}
+    for entry_label, values in seen:
+        first_by_step.setdefault(entry_label, values)
+    assert first_by_step["step-1"] == {"v": 8, "tag": "template"}
+    assert first_by_step["step-2"] == {"v": 5, "tag": "template"}
+    assert first_by_step["step-3"] == {"v": 11, "tag": "template"}
+    assert template._shared_values == {"v": 5, "tag": "template"}

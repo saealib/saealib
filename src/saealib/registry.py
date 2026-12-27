@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import importlib
 import inspect
+import math
 from collections.abc import Callable, Mapping
 from typing import Any, Protocol, TypeVar, cast
 
@@ -59,7 +60,7 @@ from saealib.component._direction import _Directed
 from saealib.component._transforms import _given_steps, _own_setting
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.position import Position
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.transforms import (
     BoundsScaling,
     LogTransform,
@@ -210,6 +211,21 @@ def _restore_metadata(result: Any, metadata: Any, type_name: str) -> Any:
     return result
 
 
+def _construct_from_params(cls: Any, type_name: str, params: Any) -> Any:
+    """Restore one spec's arguments and construct its class from them."""
+    if isinstance(params, list):
+        args = [_build_value(v) for v in params]
+        try:
+            return cls(*args)
+        except TypeError as e:
+            raise ValidationError(f"Cannot construct {type_name!r}: {e}") from e
+    built_params = {k: _build_value(v) for k, v in params.items()}
+    try:
+        return cls(**built_params)
+    except TypeError as e:
+        raise ValidationError(f"Cannot construct {type_name!r}: {e}") from e
+
+
 def build(spec: Any) -> Any:
     """Recursively construct an object from a spec; non-spec values pass through.
 
@@ -224,26 +240,12 @@ def build(spec: Any) -> Any:
     if isinstance(spec, str):
         return get(spec)()
     if _is_spec(spec):
-        cls = get(spec["type"])
+        type_name = spec["type"]
+        cls = get(type_name)
         params = spec.get("params", {})
         metadata = spec.get("_registry_stage_metadata")
-        if isinstance(params, list):
-            args = [_build_value(v) for v in params]
-            try:
-                result = cls(*args)
-            except TypeError as e:
-                raise ValidationError(f"Cannot construct {spec['type']!r}: {e}") from e
-            return _with_built_setting(
-                _restore_metadata(result, metadata, spec["type"]), spec
-            )
-        built_params = {k: _build_value(v) for k, v in params.items()}
-        try:
-            result = cls(**built_params)
-        except TypeError as e:
-            raise ValidationError(f"Cannot construct {spec['type']!r}: {e}") from e
-        return _with_built_setting(
-            _restore_metadata(result, metadata, spec["type"]), spec
-        )
+        result = _construct_from_params(cls, type_name, params)
+        return _with_built_setting(_restore_metadata(result, metadata, type_name), spec)
     if isinstance(spec, (list, tuple, dict)):
         return _build_value(spec)
     return spec
@@ -369,6 +371,244 @@ class _UnrepresentableSpecError(ValidationError):
     """A configuration that must be refused even when unknown markers are allowed."""
 
 
+def _shared_not_serializable(
+    location: str, entry: str, detail: str, resolution: str
+) -> ConfigurationError:
+    """Return the refusal to write one shared start value."""
+    return ConfigurationError(
+        f"Cannot serialize shared value {entry!r} at {location}: {detail} "
+        f"(shared_values_not_serializable); {resolution}",
+        code="shared_values_not_serializable",
+    )
+
+
+def _wide_shared_dtype(dtype: np.dtype) -> bool:
+    """Return whether a float or complex dtype is wider than the Python type."""
+    if dtype.kind == "f":
+        return dtype.itemsize > np.dtype(np.float64).itemsize
+    if dtype.kind == "c":
+        return dtype.itemsize > np.dtype(np.complex128).itemsize
+    return False
+
+
+def _shared_array_entries(value: np.ndarray) -> Any:
+    """Return array values as YAML data with complex entries as buildable specs."""
+
+    def convert(item: Any) -> Any:
+        if isinstance(item, list):
+            return [convert(part) for part in item]
+        if type(item) is complex:
+            return {"type": "builtins.complex", "params": [item.real, item.imag]}
+        return item
+
+    return convert(value.tolist())
+
+
+def _shared_string_spec(value: str) -> dict[str, Any]:
+    """Return a string as buildable data so a marker name cannot capture it."""
+    return {"type": "builtins.str", "params": [value]}
+
+
+def _shared_value_spec(
+    value: Any, entry: str, location: str, *, inside_tuple: bool = False
+) -> Any:
+    """Return one shared start value in a form the registry can build after YAML."""
+    if type(value) is str:
+        return _shared_string_spec(value) if inside_tuple else value
+    if value is None or type(value) in (bool, int, float):
+        return value
+    if type(value) is complex:
+        return {
+            "type": "builtins.complex",
+            "params": [value.real, value.imag],
+        }
+    if type(value) is tuple:
+        return {
+            "type": "builtins.tuple",
+            "params": [
+                [
+                    _shared_value_spec(part, entry, location, inside_tuple=True)
+                    for part in value
+                ]
+            ],
+        }
+    if type(value) is np.ndarray:
+        dtype = value.dtype
+        if _wide_shared_dtype(dtype):
+            raise _shared_not_serializable(
+                location,
+                entry,
+                f"an array of dtype {dtype} cannot be written",
+                "convert it with astype(...) to a dtype with a plain Python value",
+            )
+        if np.array(value.tolist(), dtype=dtype.str).shape != value.shape:
+            return {
+                "type": "numpy.zeros",
+                "params": {"shape": list(value.shape), "dtype": dtype.str},
+            }
+        return {
+            "type": "numpy.array",
+            "params": {"object": _shared_array_entries(value), "dtype": dtype.str},
+        }
+    raise _shared_not_serializable(
+        location,
+        entry,
+        f"a {type(value).__name__} cannot be written",
+        "use a number, string, None, numeric array, or tuple of them",
+    )
+
+
+def _shared_mapping_spec(values: Mapping[str, Any], location_prefix: str) -> Any:
+    """Return the ``shared`` argument of an optimizer as buildable data."""
+    converted = {
+        name: _shared_value_spec(value, name, f"{location_prefix}[{name!r}]")
+        for name, value in values.items()
+    }
+    if type(converted.get("unknown")) is str:
+        converted["unknown"] = _shared_string_spec(converted["unknown"])
+    if any(type(key) is str and key in _LITERAL_DICT_KEYS for key in converted):
+        return {"type": _LITERAL_DICT_TYPE, _LITERAL_DICT_VALUE_KEY: converted}
+    return converted
+
+
+_SHARED_ARGUMENT = object()
+
+
+def _same_shared_float(left: float, right: float) -> bool:
+    """Compare floats with NaNs equal and signed zeros distinct."""
+    if math.isnan(left) or math.isnan(right):
+        return math.isnan(left) and math.isnan(right)
+    if left == 0.0 and right == 0.0:
+        return math.copysign(1.0, left) == math.copysign(1.0, right)
+    return left == right
+
+
+def _same_shared_float_array(left: np.ndarray, right: np.ndarray) -> bool:
+    if not np.array_equal(left, right, equal_nan=True):
+        return False
+    zeros = (left == 0) & (right == 0)
+    if not bool(np.any(zeros)):
+        return True
+    zero_indexes = zeros.reshape(-1)
+    return bool(
+        np.array_equal(
+            np.signbit(left.reshape(-1)[zero_indexes]),
+            np.signbit(right.reshape(-1)[zero_indexes]),
+        )
+    )
+
+
+def _same_shared_value(left: Any, right: Any) -> bool:
+    """Compare two shared start values by type, dtype, shape, and value."""
+    if type(left) is not type(right):
+        return False
+    if type(left) is np.ndarray:
+        if left.dtype != right.dtype or left.shape != right.shape:
+            return False
+        if left.dtype.kind == "f":
+            return _same_shared_float_array(left, right)
+        if left.dtype.kind == "c":
+            return _same_shared_float_array(
+                left.real, right.real
+            ) and _same_shared_float_array(left.imag, right.imag)
+        return bool(np.array_equal(left, right))
+    if type(left) is tuple:
+        return len(left) == len(right) and all(
+            _same_shared_value(a, b) for a, b in zip(left, right, strict=True)
+        )
+    if type(left) is complex:
+        return _same_shared_float(left.real, right.real) and _same_shared_float(
+            left.imag, right.imag
+        )
+    if type(left) is float:
+        return _same_shared_float(left, right)
+    return left == right
+
+
+def _same_shared_values(left: Any, right: Any) -> bool:
+    """Compare two shared start-value mappings."""
+    if not isinstance(left, Mapping) or not isinstance(right, Mapping):
+        return False
+    return set(left) == set(right) and all(
+        _same_shared_value(left[name], right[name]) for name in left
+    )
+
+
+def _optimizer_shared_value(obj: Any, recorded_value: Any, location: str) -> Any:
+    """Return the value to write for an optimizer's shared argument.
+
+    ``_SHARED_ARGUMENT`` means write it as any other constructor argument.
+    """
+    held = getattr(obj, "_shared_values", _MISSING)
+    if held is _MISSING:
+        return None
+    if (
+        getattr(obj, "_branch_shared_override", False) is True
+        and isinstance(held, Mapping)
+        and held
+    ):
+        return _shared_mapping_spec(held, location)
+    if not isinstance(recorded_value, dict):
+        return _SHARED_ARGUMENT
+    from saealib.component._shared import _shared_values
+
+    try:
+        normalized = _shared_values(recorded_value)
+    except ValidationError:
+        return _SHARED_ARGUMENT
+    return _shared_mapping_spec(normalized, location)
+
+
+def _policy_unknown_writes(policy: Any) -> int:
+    count = getattr(policy, "_unknown_writes", 0)
+    return count if type(count) is int else 0
+
+
+def _require_same_shared_values(
+    obj: Any,
+    params: Any,
+    location: str,
+    unknown_written: bool = False,
+    policy: Any = None,
+) -> None:
+    """Refuse ``params`` unless its construction gives ``obj``'s shared values."""
+    held = getattr(obj, "_shared_values", None)
+    if not isinstance(held, Mapping) or not held:
+        return
+    cls = type(obj)
+    if unknown_written:
+        warn = (
+            None
+            if policy is None
+            else getattr(policy, "shared_values_not_checked", None)
+        )
+        if callable(warn):
+            warn(cls.__name__, location)
+        return
+    type_name = _find_registered_name(cls) or _dotted_path(cls)
+    try:
+        again = _construct_from_params(cls, type_name, params)
+    except Exception as error:
+        refusal = ConfigurationError(
+            f"Cannot serialize {location}: constructing {cls.__name__} from "
+            "the arguments to write failed "
+            f"({type(error).__name__}: {error}); its shared start values would "
+            "not be reproduced (shared_values_not_serializable); pass the "
+            "shared values through the shared argument unchanged or define "
+            "_registry_spec",
+            code="shared_values_not_serializable",
+        )
+        raise refusal from error
+    if not _same_shared_values(getattr(again, "_shared_values", None), held):
+        raise ConfigurationError(
+            f"Cannot serialize {location}: constructing {cls.__name__} from "
+            "the arguments to write gives other shared start values "
+            "(shared_values_not_serializable); pass the shared values through "
+            "the shared argument unchanged or define _registry_spec",
+            code="shared_values_not_serializable",
+        )
+
+
 def _constructor_value(obj: Any, name: str) -> Any:
     if (
         name in _RESERVED_DESCRIPTORS
@@ -426,8 +666,11 @@ def _constructor_spec(
     position: Position | None = None,
     policy: Any = None,
 ) -> dict[str, Any]:
+    from saealib.execution.driving import Optimizer as _Optimizer
+
     cls = type(obj)
     type_name = _find_registered_name(cls) or _dotted_path(cls)
+    is_optimizer = isinstance(obj, _Optimizer)
     if cls.__init__ is object.__init__:
         spec = {"type": type_name, "params": {}}
         return _with_setting_spec(spec, obj, path, active, seen, root)
@@ -496,6 +739,11 @@ def _constructor_spec(
     def parameter_spec(parameter: inspect.Parameter, value: Any, reserved: bool) -> Any:
         value_path = (*path, parameter.name)
         value_position = _attribute_position(position, parameter.name)
+        if is_optimizer and parameter.name == "shared":
+            location = _path_text(value_path, root)
+            written = _optimizer_shared_value(obj, value, location)
+            if written is not _SHARED_ARGUMENT:
+                return written
         try:
             return _to_spec(
                 value,
@@ -518,6 +766,7 @@ def _constructor_spec(
     variable_positional = next(
         (p for p in parameters if p.kind is p.VAR_POSITIONAL), None
     )
+    unknown_writes_before = _policy_unknown_writes(policy)
     spec: dict[str, Any]
     if variable_positional is not None:
         parameter = variable_positional
@@ -584,6 +833,15 @@ def _constructor_spec(
                         f"attribute {name!r} matching **{name} constructor "
                         "parameter is not a mapping."
                     )
+                recorded_kwargs: Mapping[str, Any] | None = None
+                if recorded is not None:
+                    argument = recorded.get(name)
+                    if (
+                        argument is not None
+                        and argument.recorded
+                        and isinstance(argument.value, Mapping)
+                    ):
+                        recorded_kwargs = argument.value
                 for key, item in value.items():
                     if policy is not None and policy.skip_parameter(
                         str(key), item, obj
@@ -594,6 +852,22 @@ def _constructor_spec(
                             f"Cannot serialize {_path_text(path, root)}[{key!r}]: "
                             f"**{name} key collides with a constructor parameter"
                         )
+                    if is_optimizer and key == "shared":
+                        location = _path_text((*path, key), root)
+                        recorded_item = (
+                            recorded_kwargs.get("shared", _MISSING)
+                            if recorded_kwargs is not None
+                            else _MISSING
+                        )
+                        candidate = (
+                            recorded_item if recorded_item is not _MISSING else item
+                        )
+                        written = _optimizer_shared_value(obj, candidate, location)
+                        if written is not _SHARED_ARGUMENT:
+                            params[key] = written
+                            continue
+                        if recorded_item is not _MISSING:
+                            item = recorded_item
                     params[key] = _to_spec(
                         item,
                         (*path, key),
@@ -611,6 +885,15 @@ def _constructor_spec(
             params[name] = parameter_spec(parameter, value, reserved)
         spec = {"type": type_name, "params": params}
 
+    if is_optimizer and cls.__init__ is not _Optimizer.__init__:
+        unknown_written = _policy_unknown_writes(policy) != unknown_writes_before
+        _require_same_shared_values(
+            obj,
+            spec["params"],
+            _path_text(path, root),
+            unknown_written,
+            policy,
+        )
     return _with_setting_spec(spec, obj, path, active, seen, root)
 
 
@@ -665,25 +948,35 @@ def _to_spec(
         active.add(identity)
         try:
             if isinstance(obj, dict):
-                converted = {}
+                items = []
+                wrapped = False
                 for k, v in obj.items():
                     key = (
                         _numpy_scalar_value(k, (*path, k), root)
                         if isinstance(k, np.generic)
                         else k
                     )
+                    if type(key) is str and key in _LITERAL_DICT_KEYS:
+                        wrapped = True
+                    items.append((key, v))
+                value_path = (*path, _LITERAL_DICT_VALUE_KEY) if wrapped else path
+                value_position = (
+                    _mapping_position(position, _LITERAL_DICT_VALUE_KEY)
+                    if wrapped
+                    else position
+                )
+                converted = {}
+                for key, v in items:
                     converted[key] = _to_spec(
                         v,
-                        (*path, key),
+                        (*value_path, key),
                         active,
                         seen,
                         root,
-                        position=_mapping_position(position, key),
+                        position=_mapping_position(value_position, key),
                         policy=policy,
                     )
-                if any(
-                    type(key) is str and key in _LITERAL_DICT_KEYS for key in converted
-                ):
+                if wrapped:
                     return {
                         "type": _LITERAL_DICT_TYPE,
                         _LITERAL_DICT_VALUE_KEY: converted,
@@ -840,7 +1133,10 @@ def to_spec(obj: Any) -> Any:
     ``_registry_spec`` attribute overrides generic serialization. Plain
     dictionaries that contain a marker key are wrapped as ``{"type": "$literal",
     "value": mapping}``. Non-importable local classes and shared instances are rejected
-    with a location.
+    with a location. For an ``Optimizer`` its shared start values are written as
+    buildable data that preserves tuples and array dtypes and shapes through
+    YAML; arrays of ``longdouble`` or ``clongdouble`` dtype are refused with
+    ``ConfigurationError``.
     """
     return _to_spec(obj, (), set(), {}, "value")
 

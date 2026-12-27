@@ -7,6 +7,7 @@ from typing import Any, Final, cast
 
 import numpy as np
 
+from saealib.component._shared import _shared_values
 from saealib.component._transforms import _setting_above_copy
 from saealib.component.base import Component
 from saealib.component.position import Position
@@ -229,6 +230,7 @@ def _create_branch(
     common: Any,
     population: Any,
     solve: bool,
+    shared: Any = None,
 ) -> tuple[Any, Any, Any]:
     method = "solve()" if solve else "branch()"
     owner, component_position = _driver._require_caller_component(component, method)
@@ -297,6 +299,19 @@ def _create_branch(
         without_initializer=rows is not None,
         caller_enclosing=enclosing,
     )
+    given = _shared_values(shared)
+    if given:
+        held = _shared_values(getattr(copied, "_shared_values", None))
+        for name in given:
+            if name not in held:
+                _refuse(
+                    template_position,
+                    f"{method} gives the shared value {name!r}, and the template "
+                    f"has no start value for it; the template has {sorted(held)}",
+                    "unknown_shared_value",
+                )
+        copied._shared_values = {**held, **given}
+        object.__setattr__(copied, "_branch_shared_override", True)
     if solve and not _solve_can_finish(copied):
         raise ConfigurationError(
             f"{template_position}: a solve() copy needs a termination condition; "
@@ -406,6 +421,7 @@ def _branch_from_component(
     *,
     solve: bool = False,
     population: Any = None,
+    shared: Any = None,
 ) -> Any:
     copied, tables, owner = _create_branch(
         component,
@@ -416,6 +432,7 @@ def _branch_from_component(
         common=common,
         population=population,
         solve=solve,
+        shared=shared,
     )
     if not solve:
         return copied

@@ -90,7 +90,7 @@ class _Cooperative(Optimizer):
 
     def __init__(self, fail: dict[str, bool] | None = None) -> None:
         super().__init__(strategy=None, initializer=None, termination=None)
-        self.shared = np.zeros(4)
+        self.block_values = np.zeros(4)
         self.first: Optimizer | None = None
         self.second: Optimizer | None = None
         self.fail = fail
@@ -102,12 +102,16 @@ class _Cooperative(Optimizer):
         assert self.first is not None
         assert self.second is not None
         self.first.step_once()
-        self.shared = self._with_block(self.shared, 0, self.first.observation.archive)
+        self.block_values = self._with_block(
+            self.block_values, 0, self.first.observation.archive
+        )
         if self.fail is not None and self.fail["once"]:
             self.fail["once"] = False
             raise RuntimeError("the middle of the step failed")
         self.second.step_once()
-        self.shared = self._with_block(self.shared, 2, self.second.observation.archive)
+        self.block_values = self._with_block(
+            self.block_values, 2, self.second.observation.archive
+        )
         return Proposal(candidates=population.empty_like())
 
     def apply_results(self, results, population, archive, pareto_archive, *, progress):
@@ -137,7 +141,7 @@ def _cooperative_run(fail_once: bool) -> tuple[Any, ...]:
 
     def block(start: int) -> Any:
         def objective(x: Any) -> np.ndarray:
-            values = np.asarray(parent.shared, dtype=float).copy()
+            values = np.asarray(parent.block_values, dtype=float).copy()
             values[start : start + 2] = np.asarray(x, dtype=float)
             return np.array([float(np.sum((values - target) ** 2))])
 
@@ -172,7 +176,7 @@ def _cooperative_run(fail_once: bool) -> tuple[Any, ...]:
                 break
         assert failed is fail_once
         return (
-            parent.shared.tolist(),
+            parent.block_values.tolist(),
             first.observation.fe,
             second.observation.fe,
             first.observation.archive.get_array("id")[

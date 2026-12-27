@@ -326,7 +326,7 @@ class _RetryParent(Optimizer):
         self, first: Optimizer, second: Optimizer, fail: dict[str, Any], point: str
     ) -> None:
         super().__init__(strategy=None, initializer=None, termination=None)
-        self.shared = np.zeros(4)
+        self.block_values = np.zeros(4)
         self.first = first
         self.second = second
         self.fail = fail
@@ -337,11 +337,15 @@ class _RetryParent(Optimizer):
 
     def propose(self, population, archive, pareto_archive, *, progress, limit):
         self.first.step_once()
-        self.shared = self._with_block(self.shared, 0, self.first.observation.archive)
+        self.block_values = self._with_block(
+            self.block_values, 0, self.first.observation.archive
+        )
         if self.point == "after_first" and self.fail.pop("armed", False):
             raise RuntimeError("failed after first")
         self.second.step_once()
-        self.shared = self._with_block(self.shared, 2, self.second.observation.archive)
+        self.block_values = self._with_block(
+            self.block_values, 2, self.second.observation.archive
+        )
         if self.point == "after_both" and self.fail.pop("armed", False):
             raise RuntimeError("failed after both")
         return Proposal(candidates=population.empty_like())
@@ -395,12 +399,12 @@ def _retry_run(point: str | None, monkeypatch: pytest.MonkeyPatch) -> tuple[Any,
             pass
 
     def objective(x: Any) -> np.ndarray:
-        values = np.asarray(parent.shared, dtype=float).copy()
+        values = np.asarray(parent.block_values, dtype=float).copy()
         values[:2] = np.asarray(x, dtype=float)
         return np.array([float(np.sum(values**2))])
 
     def objective2(x: Any) -> np.ndarray:
-        values = np.asarray(parent.shared, dtype=float).copy()
+        values = np.asarray(parent.block_values, dtype=float).copy()
         values[2:] = np.asarray(x, dtype=float)
         return np.array([float(np.sum(values**2))])
 
@@ -456,7 +460,7 @@ def _retry_run(point: str | None, monkeypatch: pytest.MonkeyPatch) -> tuple[Any,
                 break
         assert failed is (point is not None)
         return (
-            parent.shared.tolist(),
+            parent.block_values.tolist(),
             first.observation.fe,
             second.observation.fe,
             first.observation.archive.get_array("id")[

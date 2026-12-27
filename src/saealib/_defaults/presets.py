@@ -22,6 +22,7 @@ from saealib.registry import (
     _numpy_array_is_plain,
     _numpy_array_values,
     _numpy_scalar_value,
+    _shared_mapping_spec,
     _strip_params,
     _to_spec_with_unknown,
     build,
@@ -34,6 +35,12 @@ _PRESET_TOP_LEVEL_KEYS = (
     "comparator",
     "repair",
     "violation_aggregator",
+    "shared",
+)
+_PASSTHROUGH_TOP_LEVEL_KEYS = tuple(
+    key
+    for key in _PRESET_TOP_LEVEL_KEYS
+    if key not in ("strategy", "initializer", "termination")
 )
 _FLAT_CHILD_KEYS = (
     "algorithm",
@@ -47,9 +54,7 @@ _FLAT_PRESET_KEYS = frozenset(
         "schema_version",
         "strategy",
         "termination",
-        "comparator",
-        "repair",
-        "violation_aggregator",
+        *_PASSTHROUGH_TOP_LEVEL_KEYS,
         *_FLAT_CHILD_KEYS,
     }
 )
@@ -64,6 +69,8 @@ class _PresetWritePolicy:
 
     def __init__(self) -> None:
         self.events: list[str] = []
+        self._unwritten_events: list[str] = []
+        self._unknown_writes = 0
 
     @staticmethod
     def _is_problem(value: object) -> bool:
@@ -100,15 +107,30 @@ class _PresetWritePolicy:
             return not component._obj_idx_given and component.obj_idx == 0
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
+    def _placeholder(self, type_name: str) -> dict[str, str]:
+        self._unknown_writes += 1
+        return {"unknown": type_name}
+
+    def shared_values_not_checked(self, type_name: str, location: str) -> None:
+        """Record that an unwritable argument kept shared values unchecked."""
+        self.events.append(
+            f"The shared values of {type_name} at {location} were not checked "
+            "and may differ after loading: an argument that could not be written "
+            "is among the arguments to write; supply the missing argument with "
+            "fill, keyed by the marker's position."
+        )
+
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
         """Record an unwritable value and return its unknown marker."""
         type_name = type(value).__name__
         where = self._position_text(position)
-        self.events.append(
+        message = (
             f"Cannot write the value at {where} ({type_name}); wrote "
             f'{{unknown: "{type_name}"}}.'
         )
-        return {"unknown": type_name}
+        self.events.append(message)
+        self._unwritten_events.append(message)
+        return self._placeholder(type_name)
 
     def unknown_component(
         self, obj: object, position: Position | None, reason: str
@@ -119,9 +141,13 @@ class _PresetWritePolicy:
         self.events.append(
             f"Cannot write the component at {where} ({type_name}): {reason} Wrote "
             f'{{unknown: "{type_name}"}} without that component\'s settings; '
-            "rebuild the component and pass it with fill."
+            "rebuild the component and supply it with fill, keyed by this position."
         )
-        return {"unknown": type_name}
+        self._unwritten_events.append(
+            f"Cannot write the component at {where} ({type_name}): {reason} Wrote "
+            f'{{unknown: "{type_name}"}}.'
+        )
+        return self._placeholder(type_name)
 
 
 def _bundled_default_strategy(strategy_position: Position, problem: Any) -> Any:
@@ -293,6 +319,8 @@ def _optimizer_params(
     pending = dict(pending_raw) if isinstance(pending_raw, Mapping) else {}
     params: dict[str, Any] = {}
     for name in _PRESET_TOP_LEVEL_KEYS:
+        if name == "shared":
+            continue
         if name == "strategy":
             strategy = getattr(opt, "strategy", None)
             strategy_position = position.child_attribute(name)
@@ -355,6 +383,11 @@ def _optimizer_params(
         )
         stripped = () if name == "comparator" else _STRIPPED_PARAMS
         params[name] = _strip_params(spec, *stripped)
+    shared_values = getattr(opt, "_shared_values", None)
+    if isinstance(shared_values, Mapping) and shared_values:
+        params["shared"] = _shared_mapping_spec(
+            shared_values, f"{str(position) or 'value'}['shared']"
+        )
     return params
 
 
@@ -365,9 +398,9 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     ----------
     opt : Optimizer
         Optimizer whose configured ``strategy``, ``initializer``,
-        ``termination``, ``comparator``, ``repair``, and
-        ``violation_aggregator`` are written.  Omitted or filled components are
-        not written.
+        ``termination``, ``comparator``, ``repair``, ``violation_aggregator``,
+        and ``shared`` start values are written.  Omitted or filled components
+        are not written.
     path : str or Path
         Destination file path.  The ``.yaml`` extension is added if absent.
 
@@ -379,7 +412,15 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     Notes
     -----
     Values that cannot be represented as constructors are written as
-    ``{"unknown": "TypeName"}`` with a warning naming their position.
+    ``{"unknown": "TypeName"}`` with a warning naming their position; supply the
+    missing value under that position with ``load_preset(..., fill=...)``.
+    Shared start values, never running values, are written for an optimiser; an
+    ``Optimizer`` subclass with its own constructor is checked by rebuilding it
+    from the written arguments, except when ``shared`` is empty or an argument
+    that could not be written is among the arguments (the shared values may then
+    differ after loading).  Arrays of ``longdouble`` or ``clongdouble`` dtype
+    raise ``ConfigurationError`` with code ``shared_values_not_serializable``
+    before the file is written.
     """
     preset: dict[str, Any] = {}
     policy = _PresetWritePolicy()
@@ -397,11 +438,12 @@ def save_preset(opt: Any, path: str | Path) -> Path:
             or not _is_component_spec(root_spec)
             or _contains_unknown(root_spec)
         ):
-            reason = (
-                policy.events[-1]
-                if policy.events
-                else f"cannot serialize {type(opt).__name__}"
-            )
+            if policy._unwritten_events:
+                reason = policy._unwritten_events[-1]
+            elif policy.events:
+                reason = policy.events[-1]
+            else:
+                reason = f"cannot serialize {type(opt).__name__}"
             raise ValidationError(
                 f"Cannot save preset for root optimizer {type(opt).__name__}: {reason}"
             )
@@ -566,7 +608,7 @@ def _nested_from_flat_keys(
         )
     if strategy is not None:
         merged["strategy"] = strategy
-    for key in ("comparator", "repair", "violation_aggregator"):
+    for key in _PASSTHROUGH_TOP_LEVEL_KEYS:
         if key in flat and flat[key] is not None:
             merged[key] = flat[key]
     return merged
@@ -825,7 +867,7 @@ def _checked_specs(
         )
         raise ValidationError(
             f"Cannot load preset: unwritable value(s) remain at {listed}. Pass "
-            "them with fill={...}."
+            "them with fill={...}, keyed by these positions."
         )
     return transformed
 
@@ -876,7 +918,9 @@ def load_preset(
     fill : mapping of str to object, optional
         Values or whole components keyed by positions such as
         ``"strategy.algorithm.pymoo_algorithm"``.  A value replaces the node at
-        its position before any component is built.
+        its position before any component is built.  For an ``{"unknown": ...}``
+        marker left by ``save_preset``, pass the original value or component as
+        the fill value under the marker's position string, not the marker itself.
 
     Returns
     -------

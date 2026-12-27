@@ -357,6 +357,15 @@ class Optimizer(Component):
         violation matrix, the solutions of those rows as the population stores
         them (the ``x`` column for vector genomes, the genome batch otherwise),
         and the raw constraint values.  ``None`` uses the default sum.
+    shared : dict of str to object or None, optional
+        Start values the components of this optimization read and write as
+        ``self.shared``.  A value is a number, a string, ``None``, a numeric
+        array, or a tuple of these; NumPy scalars become Python numbers, and
+        arrays are copied on entry and handed out read-only.  Write a new array
+        as ``self.shared["v"] = self.shared["v"] + 1``.  Every run, island, and
+        copy starts from its own running values; these start values do not
+        change, and with asynchronous evaluation the order of arrival decides
+        the order of writes.
 
     Attributes
     ----------
@@ -423,7 +432,9 @@ class Optimizer(Component):
         comparator: Comparator | None = None,
         repair: Any = None,
         violation_aggregator: Any = None,
+        shared: Any = None,
     ) -> None:
+        from saealib.component._shared import _shared_values
         from saealib.execution._bindings import _place_strategy_children
         from saealib.problem.constraint import (
             ViolationAggregator,
@@ -489,6 +500,7 @@ class Optimizer(Component):
         self.repair: Any = repair_value
         self.violation_aggregator: Any = aggregator_value
         self._requested_problem = problem
+        self._shared_values = _shared_values(shared)
 
     @property
     def completion(self) -> Any:

@@ -272,7 +272,6 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
         comparator: Any = None,
     ) -> Proposal:
@@ -311,7 +310,6 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             population=population,
             comparator=comparator,
             feature_encoder=feature_encoder,
-            progress=progress,
         )
         read = _reading_channel(prediction, _channel_read(self.acquisition))
         with _reading(self.acquisition, read):
@@ -319,7 +317,6 @@ class _ScoredStrategyComponent(OptimizationStrategy):
                 candidates_x,
                 read,
                 _archive_like_candidates(archive, self.problem.space, feature_encoder),
-                progress=progress,
             )
         plan = self._plan(candidates, acquisition_result, limit)
         _require_plan(plan, limit, owner=f"a driven {type(self).__name__}")
@@ -337,7 +334,6 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator: Any = None,
     ) -> None:
         if _apply_completed_results(
@@ -348,7 +344,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             population=population,
             comparator=comparator,
         ):
-            self.surrogate_manager.on_generation_end(progress.gen + 1, archive)
+            self.surrogate_manager.on_generation_end(self.progress.gen + 1, archive)
 
 
 @register()
@@ -432,13 +428,12 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
         comparator: Any = None,
     ) -> Proposal:
         """Refuse a plan that withholds rows from an algorithm that needs them."""
         proposal = super().propose(
-            population, archive, progress=progress, limit=limit, comparator=comparator
+            population, archive, limit=limit, comparator=comparator
         )
         prediction = _objective_values_only(proposal.predictions)
         if (

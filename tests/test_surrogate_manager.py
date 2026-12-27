@@ -24,6 +24,7 @@ from _support.component_fakes import RecordingComparison, archive_from_rows
 from _support.narrowing import random_state_tuple
 from _support.surrogate_fixtures import UncopyableSurrogate, acquisition_call_arguments
 
+from saealib import standalone
 from saealib.acquisition import CompositeAcquisition, MeanPrediction
 from saealib.acquisition.archive_based import (
     InverseDensityAcquisition,
@@ -33,7 +34,7 @@ from saealib.acquisition.archive_based import (
 from saealib.acquisition.base import AcquisitionResult
 from saealib.acquisition.winrate import WinRateAcquisition
 from saealib.comparators import SingleObjectiveComparator
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
@@ -44,7 +45,7 @@ from saealib.surrogate.accuracy import (
     SpearmanCorrelation,
     SurrogateAccuracy,
 )
-from saealib.surrogate.base import Surrogate
+from saealib.surrogate.base import PostFitSurrogate, Surrogate
 from saealib.surrogate.manager import (
     CompositeSurrogateManager,
     GlobalSurrogateManager,
@@ -997,7 +998,7 @@ class TestSurrogateManagerPostFitViaPredict:
 
         surrogate = surrogate_1obj.with_post_fit(hook)
         manager = GlobalSurrogateManager(surrogate)
-        with _standalone(manager, _manager_problem(), seed=0):
+        with standalone(manager, problem=_manager_problem()):
             manager.predict(candidates, archive_1obj)
         assert called[0]
 
@@ -1014,7 +1015,7 @@ class TestSurrogateManagerPostFitViaPredict:
 
         surrogate = surrogate_1obj.with_post_fit(hook)
         manager = LocalSurrogateManager(surrogate, training_set=KNNObjectiveSet(10))
-        with _standalone(manager, _manager_problem(), seed=0):
+        with standalone(manager, problem=_manager_problem()):
             manager.predict(candidates, archive_1obj)
         assert call_count[0] == len(candidates)
 
@@ -1022,6 +1023,32 @@ class TestSurrogateManagerPostFitViaPredict:
 # ===========================================================================
 # SurrogateManager.on_generation_end
 # ===========================================================================
+
+
+def test_post_fit_wrapper_without_a_hook_works_in_an_unbound_manager(
+    surrogate_1obj: RBFSurrogate,
+    archive_1obj: Archive,
+    candidates: np.ndarray,
+) -> None:
+    manager = GlobalSurrogateManager(PostFitSurrogate(surrogate_1obj))
+    with _standalone(manager, _manager_problem(), seed=0):
+        prediction = manager.predict(candidates, archive_1obj)
+    assert len(prediction.value) == len(candidates)
+
+
+def test_an_unbound_manager_with_a_real_post_fit_hook_is_refused(
+    surrogate_1obj: RBFSurrogate,
+    archive_1obj: Archive,
+    candidates: np.ndarray,
+) -> None:
+    surrogate = surrogate_1obj.with_post_fit(lambda tx, ty, ctx: None)
+    manager = GlobalSurrogateManager(surrogate)
+    with (
+        _standalone(manager, _manager_problem(), seed=0),
+        pytest.raises(ConfigurationError) as refused,
+    ):
+        manager.predict(candidates, archive_1obj)
+    assert refused.value.code == "component_unbound"
 
 
 class TestSurrogateManagerGenerationHook:
@@ -1336,7 +1363,7 @@ class _ShapeRecorder(_MeanOfTraining):
 def test_win_rate_is_the_mean_probability_of_beating_the_references():
     archive = archive_from_rows([[1.0, 0.0], [2.0, 0.0]], f=[[1.0], [4.0]])
     manager = PairwiseSurrogateManager(_CloserToOriginWins(), n_ref=2)
-    with _standalone(manager, _manager_problem(), seed=0):
+    with standalone(manager, problem=_manager_problem(), rng=np.random.default_rng(0)):
         prediction = manager.predict(
             np.array([[0.0, 0.0], [1.5, 0.0], [3.0, 0.0]]),
             archive,

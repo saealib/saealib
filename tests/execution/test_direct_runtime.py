@@ -52,7 +52,6 @@ from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
     Optimizer,
-    Progress,
     Proposal,
     ProposalResults,
     StepStatus,
@@ -260,8 +259,8 @@ class EvaluatedRows(Initializer):
     def __init__(self, rows: list[list[float]]) -> None:
         self.rows = rows
 
-    def initial_candidates(self, population, archive, *, progress, limit):
-        del archive, progress, limit
+    def initial_candidates(self, population, archive, *, limit):
+        del archive, limit
         candidates = population.empty_like(capacity=len(self.rows))
         candidates.extend({"x": np.asarray(self.rows, dtype=float)})
         candidates.update_array("f", np.asarray([_sphere(row) for row in self.rows]))
@@ -839,7 +838,6 @@ def test_only_rows_of_both_delivery_masks_reach_the_builder() -> None:
             results,
             template,
             runtime.optimization.published.archive,
-            progress=Progress(step=1, fe=8, decision_count=0, gen=0),
             comparator=runtime.optimization.root.comparator,
         )
         call = builder.calls[0]
@@ -1388,14 +1386,11 @@ class RecordingDirect(DirectStrategy):
         super().__init__(**options)
         self.limits: list[tuple[int, int | None]] = []
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
-        self.limits.append((progress.step, limit))
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
+        self.limits.append((self.progress.step, limit))
         return super().propose(
             population,
             archive,
-            progress=progress,
             limit=limit,
             comparator=comparator,
         )

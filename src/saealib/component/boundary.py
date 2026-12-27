@@ -86,6 +86,7 @@ from saealib.identity import IDAllocator
 if TYPE_CHECKING:
     from saealib.component._bindings import _Binding
     from saealib.component.base import Component
+    from saealib.execution.driving import Progress
     from saealib.population import Population
 
 _BEFORE: Final = "before"
@@ -127,6 +128,9 @@ class RoleCallEvent:
         Component whose role method runs.
     nested : bool
         Whether another call of the same role and method is still running.
+    progress : Progress or None
+        Counters of the component's optimization when the event was built, or
+        ``None`` when its optimization had not started.
     """
 
     position: Position | None
@@ -138,6 +142,7 @@ class RoleCallEvent:
     component: Component
     nested: bool = False
     _role_nested: bool = False
+    progress: Progress | None = None
 
 
 @dataclass
@@ -669,6 +674,7 @@ def _invoke_with_hooks(
                     component,
                     nested,
                     role_nested,
+                    _event_progress(hooks, position),
                 ),
             )
         if invocation is not None:
@@ -697,6 +703,7 @@ def _invoke_with_hooks(
                     component,
                     nested,
                     role_nested,
+                    _event_progress(hooks, position),
                 ),
             )
     except BaseException:
@@ -704,6 +711,16 @@ def _invoke_with_hooks(
             record.status = _FAILED
         raise
     return result
+
+
+def _event_progress(hooks: _RoleHooks, position: Position | None) -> Any:
+    """Return the counters of ``position`` when its role call runs."""
+    if hooks.progress_at is None or position is None:
+        return None
+    try:
+        return hooks.progress_at(position)
+    except ConfigurationError:
+        return None
 
 
 def _active_sequence(hooks: _RoleHooks) -> int | None:

@@ -165,8 +165,8 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
         def __init__(self, row: list[float]) -> None:
             self.row = row
 
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             candidates = population.empty_like(capacity=1)
             candidates.append({})
             candidates.update_array("x", np.asarray([self.row], dtype=float))
@@ -184,7 +184,6 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
             population,
             archive,
             *,
-            progress,
             comparator=None,
         ) -> None:
             return None
@@ -378,13 +377,12 @@ def test_take_accepts_rows_outside_caller_problem_bounds() -> None:
 def _predicted_result(problem: Problem, missing: bool) -> Optimizer:
     class Predicted(ScriptedStrategy):
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             super().apply_results(
                 results,
                 population,
                 archive,
-                progress=progress,
                 comparator=comparator,
             )
             entry: dict[str, Any] = {
@@ -503,7 +501,7 @@ def test_take_skips_existing_identifier_with_a_different_genome() -> None:
             self.added = False
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             if self.added:
                 return
@@ -585,8 +583,8 @@ def test_take_warns_when_an_inner_row_was_already_archived_with_another_value(
     )
 
     class Fixed(Initializer):
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             candidates = population.empty_like(capacity=3)
             candidates.extend({"x": np.array([[0.1], [0.2], [0.3]])})
             return candidates
@@ -602,15 +600,15 @@ def test_take_warns_when_an_inner_row_was_already_archived_with_another_value(
             super().__init__(2, algorithm=algorithm)
             self.template = template
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            del archive, progress, limit, comparator
+        def propose(self, population, archive, *, limit, comparator=None):
+            del archive, limit, comparator
             self.take(self.solve(self.template, key=0))
             return Proposal(candidates=population.empty_like(capacity=0), generations=1)
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
-            del results, population, archive, progress, comparator
+            del results, population, archive, comparator
 
     optimizer = Optimizer(
         problem,

@@ -64,14 +64,14 @@ class OperatorStrategy(ScriptedStrategy):
         """Run the operator role call the test observes, once per run."""
         raise NotImplementedError
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         if "first" not in self.draws:
             self.streams["first"] = copy.deepcopy(self.first.rng)
             self.draws["first"] = self.first.mutate_batch(CANDIDATES, BOUNDS)
             self.draws["second"] = self.second.mutate_batch(CANDIDATES, BOUNDS)
         if "call" not in self.draws:
             self.draws["call"] = self.call_operator()
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 class PlainStrategy(OperatorStrategy):

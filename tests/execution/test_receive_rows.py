@@ -247,18 +247,16 @@ def test_receive_works_for_a_child_inside_a_child() -> None:
             super().__init__(strategy=None, initializer=None, termination=max_gen(3))
             self.inner = inner
 
-        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        def initialize(self, population, archive, pareto_archive, *, limit):
             return Proposal(candidates=population.empty_like())
 
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
-            if progress.step == 1:
+        def propose(self, population, archive, pareto_archive, *, limit):
+            if self.progress.step == 1:
                 self.inner.receive([1.0, 2.0], target="population")
             self.inner.step_once()
             return Proposal(candidates=population.empty_like())
 
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ):
+        def apply_results(self, results, population, archive, pareto_archive):
             pass
 
         def should_stop(self, observation: Any) -> bool:
@@ -281,8 +279,8 @@ def test_receive_from_a_sibling_is_refused() -> None:
             super().__init__(n=1)
             self.reach = reach
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            if progress.step == 1:
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 1:
                 try:
                     self.reach()
                 except ConfigurationError as error:
@@ -290,7 +288,6 @@ def test_receive_from_a_sibling_is_refused() -> None:
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )
@@ -303,17 +300,15 @@ def test_receive_from_a_sibling_is_refused() -> None:
             self.first = first
             self.second = second
 
-        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        def initialize(self, population, archive, pareto_archive, *, limit):
             return Proposal(candidates=population.empty_like())
 
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             self.first.step_once()
             self.second.step_once()
             return Proposal(candidates=population.empty_like())
 
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ):
+        def apply_results(self, results, population, archive, pareto_archive):
             pass
 
         def should_stop(self, observation: Any) -> bool:
@@ -356,16 +351,15 @@ def test_received_rows_wait_across_parent_steps_until_the_child_steps() -> None:
             target.receive(received)
 
     class Patient(RelayOptimizer):
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
-            if progress.step == 2:
+        def propose(self, population, archive, pareto_archive, *, limit):
+            if self.progress.step == 2:
                 self.step_child = False
-            elif progress.step == 4:
+            elif self.progress.step == 4:
                 self.step_child = True
             return super().propose(
                 population,
                 archive,
                 pareto_archive,
-                progress=progress,
                 limit=limit,
             )
 
@@ -400,13 +394,12 @@ def test_retry_reuses_a_row_queued_before_the_failed_step() -> None:
                 raise RuntimeError("after reused evaluation")
 
         class Delayed(RelayOptimizer):
-            def propose(self, population, archive, pareto_archive, *, progress, limit):
-                self.step_child = progress.step != 2
+            def propose(self, population, archive, pareto_archive, *, limit):
+                self.step_child = self.progress.step != 2
                 return super().propose(
                     population,
                     archive,
                     pareto_archive,
-                    progress=progress,
                     limit=limit,
                 )
 
@@ -1057,8 +1050,8 @@ def test_receive_warns_when_a_received_row_repeats_an_archived_point(
         def __init__(self, rows):
             self.rows = np.asarray(rows, dtype=float).reshape(-1, 1)
 
-        def initial_candidates(self, population, archive, *, progress, limit):
-            del archive, progress, limit
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
             candidates = population.empty_like(capacity=len(self.rows))
             candidates.extend({"x": self.rows})
             return candidates
@@ -1075,8 +1068,8 @@ def test_receive_warns_when_a_received_row_repeats_an_archived_point(
             self.inner = template
             self.target = target
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            del progress, limit, comparator
+        def propose(self, population, archive, *, limit, comparator=None):
+            del limit, comparator
             branch = self.branch(self.inner, key=0)
             branch.step_once()
             branch.receive(np.array([[0.1], [0.2]]), self.target)
@@ -1084,9 +1077,9 @@ def test_receive_warns_when_a_received_row_repeats_an_archived_point(
             return Proposal(candidates=population.empty_like(capacity=0), generations=1)
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
-            del results, population, archive, progress, comparator
+            del results, population, archive, comparator
 
     optimizer = Optimizer(
         problem,

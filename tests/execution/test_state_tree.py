@@ -39,14 +39,13 @@ class _Reporting(ScriptedStrategy):
     seen_comparator: ClassVar[list[Any]] = []
     seen_strategy: ClassVar[list[Any]] = []
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         type(self).seen_problem.append(self.problem)
         type(self).seen_comparator.append(comparator)
         type(self).seen_strategy.append(self)
         return super().propose(
             population,
             archive,
-            progress=progress,
             limit=limit,
             comparator=comparator,
         )

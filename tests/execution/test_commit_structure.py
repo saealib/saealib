@@ -486,7 +486,7 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
     accepted: list[bool] = []
 
     class Strategy(ScaledStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             first, second = (
                 NamedChildComponent("held"),
                 NamedChildComponent("overwriting"),
@@ -498,7 +498,6 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
             return super().propose(
                 population,
                 archive,
-                progress=progress,
                 limit=limit,
                 comparator=comparator,
             )

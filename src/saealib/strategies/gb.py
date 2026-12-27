@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -217,7 +216,6 @@ class GenerationBasedStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: int | None,
         comparator: Any = None,
     ) -> Proposal:
@@ -227,6 +225,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 f"{_OWNER} ranks its survivors with the root's comparator, "
                 "and the run holds none"
             )
+        _finished_inner_generations(self, 0)
         full = _requires_full_population(self.algorithm)
         target = len(population) if limit is None else min(len(population), limit)
         if full and limit is not None and limit < len(population):
@@ -251,7 +250,6 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 population=population,
                 comparator=comparator,
                 feature_encoder=feature_encoder,
-                progress=progress,
             )
         known = archive
         if feature_encoder is not None:
@@ -261,7 +259,6 @@ class GenerationBasedStrategy(OptimizationStrategy):
         if self.gen_ctrl > 0:
             inner_builder = PredictedFeedback()
             for offset in range(1, self.gen_ctrl + 1):
-                inner_progress = replace(progress, gen=progress.gen + offset)
                 _finished_inner_generations(self, offset - 1)
                 inner_candidates = self.algorithm.ask(
                     population,
@@ -288,13 +285,10 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     population=population,
                     comparator=comparator,
                     feature_encoder=feature_encoder,
-                    progress=inner_progress,
                 )
                 read = _reading_channel(inner_pred, _channel_read(self.acquisition))
                 with _reading(self.acquisition, read):
-                    self.acquisition.evaluate(
-                        inner_x, read, known, progress=inner_progress
-                    )
+                    self.acquisition.evaluate(inner_x, read, known)
                 inner_feedback = inner_builder.build(
                     inner_candidates,
                     _objective_values_only(inner_pred),
@@ -326,7 +320,6 @@ class GenerationBasedStrategy(OptimizationStrategy):
             )
         prediction = scored = None
         if predicts:
-            final_progress = replace(progress, gen=progress.gen + self.gen_ctrl + 1)
             final_x = _encode_features(
                 self.problem.space, candidates.genomes, feature_encoder
             )
@@ -338,14 +331,11 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 population=population,
                 comparator=comparator,
                 feature_encoder=feature_encoder,
-                progress=final_progress,
             )
             if self._needs_scores():
                 read = _reading_channel(prediction, _channel_read(self.acquisition))
                 with _reading(self.acquisition, read):
-                    scored = self.acquisition.evaluate(
-                        final_x, read, known, progress=final_progress
-                    )
+                    scored = self.acquisition.evaluate(final_x, read, known)
         if _bounded_bundled_planner(self.evaluation_planner):
             plan = self.evaluation_planner.plan(candidates, scored, limit=limit)
         else:
@@ -372,7 +362,6 @@ class GenerationBasedStrategy(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator: Any = None,
     ) -> None:
         """Feed the final true-generation delivery back and close the generation."""
@@ -387,6 +376,4 @@ class GenerationBasedStrategy(OptimizationStrategy):
             )
             and self.surrogate_manager is not None
         ):
-            self.surrogate_manager.on_generation_end(
-                progress.gen + self.gen_ctrl + 1, archive
-            )
+            self.surrogate_manager.on_generation_end(self.progress.gen + 1, archive)

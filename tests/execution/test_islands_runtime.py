@@ -85,11 +85,9 @@ class RecordingInitializer(FixedInitializer):
         self.name = name
         self.events = events
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         self.events.append(f"init:{self.name}")
-        return super().initial_candidates(
-            population, archive, progress=progress, limit=limit
-        )
+        return super().initial_candidates(population, archive, limit=limit)
 
 
 class RecordingStrategy(FixedStrategy):
@@ -101,12 +99,11 @@ class RecordingStrategy(FixedStrategy):
         self.events = events
         self.generator = FixedDrawer([1.0, 1.0])
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        self.events.append(f"step:{self.name}:{progress.step}")
+    def propose(self, population, archive, *, limit, comparator=None):
+        self.events.append(f"step:{self.name}:{self.progress.step}")
         return super().propose(
             population,
             archive,
-            progress=progress,
             limit=limit,
             comparator=comparator,
         )
@@ -855,15 +852,13 @@ def test_islands_refuse_anything_but_optimizers() -> None:
 
 def test_islands_accept_a_component_carrying_the_optimization_role() -> None:
     class RoleOnly(Component):
-        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        def initialize(self, population, archive, pareto_archive, *, limit):
             return Proposal(candidates=population.empty_like())
 
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             return Proposal(candidates=population.empty_like())
 
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ) -> None:
+        def apply_results(self, results, population, archive, pareto_archive) -> None:
             pass
 
         def should_stop(self, observation: Any) -> bool:
@@ -1001,8 +996,8 @@ def test_subclass_overriding_only_propose_works() -> None:
             super().__init__([source, target], migration_interval=0)
             self.every = 1
 
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
-            del archive, pareto_archive, progress, limit
+        def propose(self, population, archive, pareto_archive, *, limit):
+            del archive, pareto_archive, limit
             source, target = self.islands
             source.step_once()
             calls.append("source")

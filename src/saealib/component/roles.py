@@ -129,6 +129,12 @@ _ROLE_DESCENDANTS: Final = "role_has_descendants"
 _ROLE_DEFINITION_LOCATION: Final = "role_definition_location"
 _ROLE_METHOD_KIND: Final = "role_method_kind"
 _ROLE_DEFAULT_POPULATION: Final = "role_default_population"
+_REMOVED_ROLE_PARAMETERS: Final = {
+    "progress": (
+        "adds parameter 'progress'; the role no longer passes it, "
+        "read self.progress instead"
+    ),
+}
 
 _CLASS_DICT_DESCRIPTOR: Final[Any] = type.__dict__["__dict__"]
 _MRO_DESCRIPTOR: Final[Any] = type.__dict__["__mro__"]
@@ -620,10 +626,17 @@ def _mismatch(
 ) -> str | None:
     receiver = actual[0]
     actual = actual[1:]
+    role_names = set(role_method_definition.parameter_names)
+    for parameter in actual:
+        if (
+            parameter.kind not in _VARIADIC_KINDS
+            and parameter.name in _REMOVED_ROLE_PARAMETERS
+            and parameter.name not in role_names
+        ):
+            return _REMOVED_ROLE_PARAMETERS[parameter.name]
     actual_by_name = {parameter.name: parameter for parameter in actual}
     if receiver.kind is ParameterKind.VAR_POSITIONAL:
         actual_by_name[receiver.name] = receiver
-    role_names = set(role_method_definition.parameter_names)
     var_keyword = any(
         parameter.kind is ParameterKind.VAR_KEYWORD for parameter in actual
     )

@@ -16,7 +16,8 @@ name of the construction record described further down.
 ``progress``
     Read-only counters of the optimization the component belongs to: its
     ``step``, ``fe``, ``gen``, and ``decision_count``.  A read builds a fresh
-    value, so ``fe`` includes rows submitted so far and ``gen`` the generations
+    value, so ``fe`` includes rows submitted so far, including rows that arrived
+    earlier in the same step when the run refills, and ``gen`` the generations
     finished so far.  Reading it on a component no run or standalone call has
     bound, or while the component declares its columns, raises
     :class:`~saealib.exceptions.ConfigurationError`.  Assigning, deleting, or
@@ -259,7 +260,14 @@ def _progress_property() -> property:
 
     def get(component: Component) -> Any:
         _declared_read(component, "progress")
-        binding = _bound_component(component, "progress")
+        binding = _binding_of(component)
+        if binding is None:
+            raise ConfigurationError(
+                f"{type(component).__name__} is not bound to a run, so progress is "
+                "unavailable; read self.progress inside a run or standalone(component, "
+                "...)",
+                code="component_unbound",
+            )
         read = None if binding.hooks is None else binding.hooks.progress_at
         if read is None:
             raise ConfigurationError(

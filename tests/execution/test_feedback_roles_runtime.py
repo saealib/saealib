@@ -54,7 +54,7 @@ class Reading(ScriptedStrategy):
         self.result = None
         self.unbound = None
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         try:
             NoFeedback().build(
                 population,
@@ -74,7 +74,7 @@ class Reading(ScriptedStrategy):
             population=population,
             comparator=single_objective_comparator(),
         )
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 class Wrapping(ScriptedStrategy):
@@ -84,7 +84,7 @@ class Wrapping(ScriptedStrategy):
         super().__init__()
         self.builder = ComparatorWorstFallback(MixedFeedback())
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         candidates = _candidates()
         self.builder.build(
             candidates,
@@ -94,7 +94,7 @@ class Wrapping(ScriptedStrategy):
             population=candidates,
             comparator=single_objective_comparator(),
         )
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 def _records(runtime, role: str) -> list[tuple[str, str, str]]:

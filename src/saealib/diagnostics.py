@@ -639,7 +639,8 @@ for _name, _severity, _description, _resolution in (
         "the optimization of the component has not started.",
         "Read rng, problem, progress, and shared only while a run drives the "
         "component, or through a standalone call that binds the component for "
-        "the block.",
+        "the block. Start a child optimization with step_once(), and run a "
+        "separate optimization copy with solve() or branch().",
     ),
     (
         "component_already_bound",

@@ -148,18 +148,16 @@ class _Holder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
         self.child.step_once()
         if self.strategy is None:
-            del archive, pareto_archive, progress, limit
+            del archive, pareto_archive, limit
             return Proposal(candidates=population.empty_like())
         return super().initialize(
             population,
             archive,
             pareto_archive,
-            progress=progress,
             limit=limit,
         )
 
@@ -169,17 +167,15 @@ class _Holder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
         if self.strategy is None:
-            del archive, pareto_archive, progress, limit
+            del archive, pareto_archive, limit
             return Proposal(candidates=population.empty_like())
         return super().propose(
             population,
             archive,
             pareto_archive,
-            progress=progress,
             limit=limit,
         )
 
@@ -226,10 +222,9 @@ class _CollectionHolder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
-        del archive, pareto_archive, progress, limit
+        del archive, pareto_archive, limit
         self.children[0].step_once()
         self.named["second"].step_once()
         return Proposal(candidates=population.empty_like())
@@ -240,22 +235,15 @@ class _CollectionHolder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
-        del archive, pareto_archive, progress, limit
+        del archive, pareto_archive, limit
         return Proposal(candidates=population.empty_like())
 
     def apply_results(
-        self,
-        results: Any,
-        population: Any,
-        archive: Any,
-        pareto_archive: Any,
-        *,
-        progress: Any,
+        self, results: Any, population: Any, archive: Any, pareto_archive: Any
     ) -> None:
-        del results, population, archive, pareto_archive, progress
+        del results, population, archive, pareto_archive
 
 
 def test_children_in_lists_and_dicts_finish_and_keep_their_last_observation() -> None:

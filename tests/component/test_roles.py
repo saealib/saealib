@@ -12,6 +12,13 @@ import numpy as np
 import pytest
 from _support.component_doubles import role_with_methods
 
+from saealib import (
+    AcquisitionFunction,
+    Initializer,
+    OptimizationStrategy,
+    Optimizer,
+    SurrogateManager,
+)
 from saealib.component import (
     Component,
     ParameterKind,
@@ -34,6 +41,165 @@ def _method(name: str, *parameters: ParameterSpec) -> RoleMethod:
 
 def _fitter_role() -> Role:
     return role_with_methods("fitter", _method("fit", ParameterSpec("data")))
+
+
+_ROLE_BASES = {
+    "optimizer": (
+        Optimizer,
+        "propose",
+        "self, population, archive, pareto_archive",
+        "limit",
+        "",
+    ),
+    "strategy": (
+        OptimizationStrategy,
+        "propose",
+        "self, population, archive",
+        "limit, comparator=None",
+        "",
+    ),
+    "acquisition": (
+        AcquisitionFunction,
+        "evaluate",
+        "self, candidates_x, prediction, archive, rng=None",
+        "prepared=None",
+        "    reads = ()\n    requires_uncertainty = False\n",
+    ),
+    "surrogate_manager": (
+        SurrogateManager,
+        "fit",
+        "self, archive",
+        "population=None, comparator=None, feature_encoder=None",
+        "",
+    ),
+    "initializer": (
+        Initializer,
+        "initial_candidates",
+        "self, population, archive",
+        "limit",
+        "",
+    ),
+}
+
+
+def _class_with_progress(role: str, *, defaulted: bool, keyword_only: bool) -> type:
+    base, method, positional, keyword, declarations = _ROLE_BASES[role]
+    progress = "progress=None" if defaulted else "progress"
+    if keyword_only:
+        parameters = f"{positional}, *, {progress}, {keyword}"
+    else:
+        parameters = f"{positional}, {progress}, *, {keyword}"
+    source = (
+        f"class WithProgress({base.__name__}):\n"
+        f"{declarations}"
+        f"    def {method}({parameters}):\n"
+        "        return None\n"
+    )
+    namespace = {base.__name__: base}
+    exec(source, namespace)
+    return namespace["WithProgress"]
+
+
+_PROGRESS_CASES = [
+    (role, defaulted, keyword_only)
+    for role in (
+        "optimizer",
+        "strategy",
+        "acquisition",
+        "surrogate_manager",
+        "initializer",
+    )
+    for defaulted in (False, True)
+    for keyword_only in (False, True)
+    # Acquisition's last positional role parameter has a default, so it cannot
+    # be followed by a required positional parameter.
+    if not (role == "acquisition" and not keyword_only and not defaulted)
+]
+
+
+@pytest.mark.parametrize(
+    ("role", "defaulted", "keyword_only"),
+    _PROGRESS_CASES,
+    ids=[
+        f"{role}-{'required' if not defaulted else 'defaulted'}-"
+        f"{'positional' if not keyword_only else 'keyword'}"
+        for role, defaulted, keyword_only in _PROGRESS_CASES
+    ],
+)
+def test_a_progress_parameter_on_a_role_override_is_refused(
+    role: str, defaulted: bool, keyword_only: bool
+) -> None:
+    with pytest.raises(ConfigurationError) as refused:
+        _class_with_progress(role, defaulted=defaulted, keyword_only=keyword_only)
+    assert refused.value.code == "role_signature_mismatch"
+    message = str(refused.value)
+    assert "adds parameter 'progress'" in message
+    assert "no longer passes it" in message
+    assert "self.progress" in message
+
+
+@pytest.mark.parametrize("role", tuple(_ROLE_BASES))
+def test_a_progress_parameter_between_role_parameters_prefers_self_progress(
+    role: str,
+) -> None:
+    base, method, positional, keyword, declarations = _ROLE_BASES[role]
+    parts = positional.split(", ")
+    parameters = ", ".join((parts[0], parts[1], "progress", *parts[2:]))
+    if keyword:
+        parameters += f", *, {keyword}"
+    source = (
+        f"class WithProgress({base.__name__}):\n"
+        f"{declarations}"
+        f"    def {method}({parameters}):\n"
+        "        return None\n"
+    )
+    namespace = {base.__name__: base}
+    with pytest.raises(ConfigurationError) as refused:
+        exec(source, namespace)
+    assert refused.value.code == "role_signature_mismatch"
+    message = str(refused.value)
+    assert "adds parameter 'progress'" in message
+    assert "no longer passes it" in message
+    assert "self.progress" in message
+    assert "moves parameter" not in message
+
+
+def test_a_keyword_variadic_parameter_named_progress_is_not_refused() -> None:
+    class Fitter(Component):
+        def fit(self, data):
+            return None
+
+    register_role(Fitter, _fitter_role())
+
+    class Extra(Fitter):
+        def fit(self, data, **progress):
+            return None
+
+    assert [role.name for role in roles_of(Extra)] == ["fitter"]
+
+
+def test_a_role_that_declares_progress_accepts_an_override_with_progress() -> None:
+    class Fitter(Component):
+        def fit(self, progress):
+            return progress
+
+    role = role_with_methods("fitter", _method("fit", ParameterSpec("progress")))
+    register_role(Fitter, role)
+
+    class Same(Fitter):
+        def fit(self, progress):
+            return progress
+
+    assert roles_of(Same) == (role,)
+    assert Same().fit(2) == 2
+
+
+def test_a_progress_parameter_without_the_role_is_not_refused() -> None:
+    class Plain(Component):
+        def evaluate(self, value, *, progress=None):
+            return value
+
+    assert roles_of(Plain) == ()
 
 
 def test_registering_a_role_binds_it_to_its_base_class() -> None:

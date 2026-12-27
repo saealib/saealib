@@ -15,7 +15,6 @@ from saealib._argument_checks import _positive_int
 from saealib.acquisition.base import _UNSET, AcquisitionFunction, AcquisitionResult
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Progress
     from saealib.population import Archive
     from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -49,7 +48,6 @@ class NoveltyAcquisition(AcquisitionFunction):
         rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """Compute mean k-NN distance from each candidate to the archive."""
@@ -89,7 +87,6 @@ class InverseDensityAcquisition(AcquisitionFunction):
         rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """Compute inverse eps-NN density for each candidate."""
@@ -125,7 +122,6 @@ class MaximinDistanceAcquisition(AcquisitionFunction):
         rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        progress: Progress,
         direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """Compute min intra-candidate distance plus min archive distance."""

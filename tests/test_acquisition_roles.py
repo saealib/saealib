@@ -19,6 +19,7 @@ import pytest
 from _support.component_doubles import SingleObjectiveProblemStub
 from _support.component_fakes import first_score as _first_score
 
+from saealib import standalone
 from saealib.acquisition.archive_based import (
     InverseDensityAcquisition,
     MaximinDistanceAcquisition,
@@ -46,7 +47,6 @@ from saealib.component._bindings import (
 from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.registry import build, to_spec
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
@@ -77,10 +77,6 @@ def _prediction(n_obj: int = 1, std: bool = False) -> SurrogatePrediction:
         std=np.full_like(value, 0.25) if std else None,
         x=CANDIDATES,
     )
-
-
-def _progress(decision_count: int = 0) -> Progress:
-    return Progress(step=0, fe=0, decision_count=decision_count, gen=0)
 
 
 def _state(generator: np.random.Generator) -> dict:
@@ -122,25 +118,20 @@ def test_the_role_parameters_are_the_borrowed_values() -> None:
     prepare = role_method(AcquisitionFunction, "prepare")
     evaluate = role_method(AcquisitionFunction, "evaluate")
     assert prepare is not None and evaluate is not None
-    assert prepare.parameter_names == ("archive", "rng", "progress")
+    assert prepare.parameter_names == ("archive", "rng")
     assert evaluate.parameter_names == (
         "candidates_x",
         "prediction",
         "archive",
         "rng",
         "prepared",
-        "progress",
     )
     parameters = {parameter.name: parameter for parameter in prepare.parameters}
     assert parameters["rng"].kind is ParameterKind.POSITIONAL_OR_KEYWORD
     assert parameters["rng"].default is None
-    assert parameters["progress"].kind is ParameterKind.KEYWORD_ONLY
-    assert not parameters["progress"].has_default
     parameters = {parameter.name: parameter for parameter in evaluate.parameters}
     assert parameters["prepared"].kind is ParameterKind.KEYWORD_ONLY
     assert parameters["prepared"].has_default
-    assert parameters["progress"].kind is ParameterKind.KEYWORD_ONLY
-    assert not parameters["progress"].has_default
 
 
 def test_omitting_prepared_prepares_and_an_explicit_none_does_not() -> None:
@@ -166,7 +157,6 @@ def test_omitting_prepared_prepares_and_an_explicit_none_does_not() -> None:
         prediction,
         archive,
         rng=np.random.default_rng(0),
-        progress=_progress(),
     )
     assert acquisition.prepares == 1
     explicit = acquisition.evaluate(
@@ -175,7 +165,6 @@ def test_omitting_prepared_prepares_and_an_explicit_none_does_not() -> None:
         archive,
         rng=np.random.default_rng(0),
         prepared=None,
-        progress=_progress(),
     )
     assert acquisition.prepares == 1
     np.testing.assert_array_equal(omitted.scores, explicit.scores)
@@ -230,14 +219,13 @@ def test_an_unbound_pointwise_acquisition_draws_from_the_given_generator() -> No
     explicit = np.random.default_rng(5)
     reference = np.random.default_rng(5)
     expected = EHVIAcquisition(n_samples=16).evaluate(
-        CANDIDATES, prediction, archive, rng=reference, progress=_progress()
+        CANDIDATES, prediction, archive, rng=reference
     )
     scores = unbound.evaluate(
         CANDIDATES,
         prediction,
         archive,
         rng=explicit,
-        progress=_progress(),
     )
     np.testing.assert_array_equal(scores.scores, expected.scores)
     assert _state(explicit) == _state(reference)
@@ -252,9 +240,7 @@ def test_an_unbound_pointwise_acquisition_draws_from_the_given_generator() -> No
         problem=SingleObjectiveProblemStub(),
     )
     try:
-        without_rng = bound.evaluate(
-            CANDIDATES, prediction, archive, progress=_progress()
-        )
+        without_rng = bound.evaluate(CANDIDATES, prediction, archive)
         np.testing.assert_array_equal(without_rng.scores, expected.scores)
         assert _state(bound_rng) == _state(reference)
     finally:
@@ -266,29 +252,54 @@ def test_an_unbound_pointwise_acquisition_without_a_generator_raises() -> None:
     prediction = _prediction()
     acquisition = MeanPrediction()
     with pytest.raises(ConfigurationError) as prepare:
-        acquisition.prepare(archive, progress=_progress())
+        acquisition.prepare(archive)
     assert prepare.value.code == "component_unbound"
     with pytest.raises(ConfigurationError) as evaluate:
-        acquisition.evaluate(CANDIDATES, prediction, archive, progress=_progress())
+        acquisition.evaluate(CANDIDATES, prediction, archive)
     assert evaluate.value.code == "component_unbound"
 
 
 def test_an_unbound_archive_acquisition_and_win_rate_work() -> None:
     archive = _archive()
-    novelty = NoveltyAcquisition(k=2).evaluate(
-        CANDIDATES, None, archive, progress=_progress()
-    )
+    novelty = NoveltyAcquisition(k=2).evaluate(CANDIDATES, None, archive)
     assert novelty.scores is not None
     assert novelty.scores.shape == (len(CANDIDATES),)
     win_rate = SurrogatePrediction(
         {"win_rate": PredictionChannel(np.linspace(0.0, 1.0, len(CANDIDATES))[:, None])}
     )
-    scores = WinRateAcquisition().evaluate(
-        CANDIDATES, win_rate, archive, progress=_progress()
-    )
+    scores = WinRateAcquisition().evaluate(CANDIDATES, win_rate, archive)
     np.testing.assert_array_equal(
         scores.scores, win_rate.channels["win_rate"].value[:, 0]
     )
+
+
+def test_components_without_counter_reads_work_unbound() -> None:
+    archive = _archive()
+    prediction = _prediction(std=True)
+    mean = MeanPrediction().evaluate(
+        CANDIDATES,
+        prediction,
+        archive,
+        rng=np.random.default_rng(0),
+    )
+    lower = LowerConfidenceBound().evaluate(
+        CANDIDATES,
+        prediction,
+        archive,
+        rng=np.random.default_rng(0),
+    )
+    assert mean.scores is not None and mean.scores.shape == (len(CANDIDATES),)
+    assert lower.scores is not None and lower.scores.shape == (len(CANDIDATES),)
+
+
+def test_a_component_that_reads_counters_needs_a_run_or_standalone() -> None:
+    archive = _archive()
+    acquisition = CORSDistance()
+    with pytest.raises(ConfigurationError) as refused:
+        acquisition.prepare(archive, rng=np.random.default_rng(0))
+    assert refused.value.code == "component_unbound"
+    assert "run" in str(refused.value)
+    assert "standalone" in str(refused.value)
 
 
 def test_lower_confidence_bound_reads_the_progress_decision_count() -> None:
@@ -300,12 +311,14 @@ def test_lower_confidence_bound_reads_the_progress_decision_count() -> None:
 
     acquisition = LowerConfidenceBound(beta_schedule=schedule)
     archive = _archive()
-    assert acquisition.prepare(
-        archive, rng=np.random.default_rng(0), progress=_progress(0)
-    ) == pytest.approx(2.0)
-    assert acquisition.prepare(
-        archive, rng=np.random.default_rng(0), progress=_progress(5)
-    ) == pytest.approx(2.0)
+    with standalone(acquisition, decision_count=0):
+        assert acquisition.prepare(
+            archive, rng=np.random.default_rng(0)
+        ) == pytest.approx(2.0)
+    with standalone(acquisition, decision_count=5):
+        assert acquisition.prepare(
+            archive, rng=np.random.default_rng(0)
+        ) == pytest.approx(2.0)
     assert seen == [1, 6]
 
 
@@ -313,10 +326,10 @@ def test_cors_distance_reads_the_progress_decision_count() -> None:
     pattern = (0.95, 0.5, 0.1)
     acquisition = CORSDistance(delta=10.0, search_pattern=pattern)
     archive = _archive()
-    betas = [
-        acquisition.prepare(archive, progress=_progress(decision_count)).beta
-        for decision_count in (0, 1, 2, 3, 4, 5)
-    ]
+    betas = []
+    for decision_count in (0, 1, 2, 3, 4, 5):
+        with standalone(acquisition, decision_count=decision_count):
+            betas.append(acquisition.prepare(archive).beta)
     assert betas == [
         pattern[0],
         pattern[1],
@@ -342,7 +355,6 @@ def test_a_renamed_role_parameter_is_refused() -> None:
                 rng=None,
                 *,
                 prepared=None,
-                progress,
             ):
                 return None
 
@@ -367,7 +379,6 @@ def test_an_override_with_trailing_kwargs_is_accepted() -> None:
         _prediction(),
         _archive(),
         rng=np.random.default_rng(0),
-        progress=_progress(),
     )
     assert result.scores is not None
 
@@ -400,13 +411,9 @@ def test_an_acquisition_may_absorb_the_optional_prepared_argument() -> None:
             prediction,
             archive,
             rng=None,
-            *,
-            progress,
             **options,
         ):
-            return super().evaluate(
-                candidates_x, prediction, archive, rng, progress=progress, **options
-            )
+            return super().evaluate(candidates_x, prediction, archive, rng, **options)
 
     class Naming(PrepareCounter):
         reads = ()
@@ -420,7 +427,6 @@ def test_an_acquisition_may_absorb_the_optional_prepared_argument() -> None:
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
             return super().evaluate(
                 candidates_x,
@@ -428,31 +434,25 @@ def test_an_acquisition_may_absorb_the_optional_prepared_argument() -> None:
                 archive,
                 rng,
                 prepared=prepared,
-                progress=progress,
             )
 
     generator = np.random.default_rng(0)
     forwarding = Forwarding()
 
-    omitted = forwarding.evaluate(
-        CANDIDATES, _prediction(), _archive(), rng=generator, progress=_progress()
-    )
+    omitted = forwarding.evaluate(CANDIDATES, _prediction(), _archive(), rng=generator)
     explicit = forwarding.evaluate(
         CANDIDATES,
         _prediction(),
         _archive(),
         rng=generator,
         prepared=None,
-        progress=_progress(),
     )
 
     assert omitted.scores is not None and explicit.scores is not None
     assert forwarding.prepared_count == 1
 
     naming = Naming()
-    naming.evaluate(
-        CANDIDATES, _prediction(), _archive(), rng=generator, progress=_progress()
-    )
+    naming.evaluate(CANDIDATES, _prediction(), _archive(), rng=generator)
 
     assert naming.prepared_count == 0
 

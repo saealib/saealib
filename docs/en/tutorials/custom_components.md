@@ -32,7 +32,7 @@ When you need new search, prediction, evaluation, or generation logic, choose th
 | Violation aggregation into `cv` | `ViolationAggregator` | `aggregate(violations, x, g)` |
 | Candidate repair before bounds clipping and rounding | `Repair` | `repair(x, *, constraints, lb, ub)` |
 | Step proposal and result application | `OptimizationStrategy` | `propose()` returning `Proposal`, `apply_results()` updating the working population |
-| Initial candidates of step 0 | `Initializer` | `initial_candidates(population, archive, *, progress, limit) -> Population` |
+| Initial candidates of step 0 | `Initializer` | `initial_candidates(population, archive, *, limit) -> Population` |
 | A runtime decision rule | `Controller` | `decide(observation)` returning `SetParameter` / `ReplaceComponent` commands |
 
 Check the exact required methods for each role in the [Algorithm concept](../concepts/search_algorithms/algorithm.md), [Surrogate concept](../concepts/surrogate_modeling/surrogate.md), [Acquisition concept](../concepts/surrogate_modeling/acquisition_functions.md), [Strategy concept](../concepts/execution_and_evaluation/strategies.md), and [Evaluation reference](../api/evaluation.md).

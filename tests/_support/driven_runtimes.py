@@ -41,15 +41,13 @@ class ScriptedOptimizer(Optimizer):
     while these tests script the rows and the plan through the strategy.
     """
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         assert self.strategy is not None
-        return self.strategy.propose(
-            population, archive, progress=progress, limit=limit
-        )
+        return self.strategy.propose(population, archive, limit=limit)
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         assert self.strategy is not None
-        self.strategy.apply_results(results, population, archive, progress=progress)
+        self.strategy.apply_results(results, population, archive)
 
 
 def scripted_optimizer_root(
@@ -140,11 +138,9 @@ def strategy_runtime_context(
 
 
 class ProposingScriptedOptimizer(ScriptedOptimizer):
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         assert self.strategy is not None
-        return self.strategy.propose(
-            population, archive, progress=progress, limit=limit
-        )
+        return self.strategy.propose(population, archive, limit=limit)
 
 
 def commit_runtime(

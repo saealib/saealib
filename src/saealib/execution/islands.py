@@ -200,11 +200,10 @@ class Islands(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: int | None,
     ) -> Proposal:
         """Advance every island to its initial population without migration."""
-        del archive, pareto_archive, progress, limit
+        del archive, pareto_archive, limit
         self.migration_events = []
         self._last_migrations = {}
         for island in self.islands:
@@ -217,11 +216,10 @@ class Islands(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: int | None,
     ) -> Proposal:
         """Advance each live island once and check migration after each advance."""
-        del archive, pareto_archive, progress, limit
+        del archive, pareto_archive, limit
         for island in self.islands:
             if island.observation.finish_reason is not None:
                 continue
@@ -236,11 +234,9 @@ class Islands(Optimizer):
         population: Any,
         archive: Any,
         pareto_archive: Any,
-        *,
-        progress: Any,
     ) -> None:
         """Consume nothing; the islands keep their own results."""
-        del results, population, archive, pareto_archive, progress
+        del results, population, archive, pareto_archive
 
     def should_stop(self, observation: OptimizationState) -> bool:
         """Return whether the islands' own stop condition holds.

@@ -86,6 +86,36 @@ def _gb(mutation: Any = None) -> GenerationBasedStrategy:
     )
 
 
+def test_post_fit_function_receives_the_manager_progress(
+    checked_runtime: Any,
+) -> None:
+    seen: list[Progress] = []
+
+    def hook(train_x: np.ndarray, train_y: np.ndarray, ctx: Any) -> None:
+        del train_x, train_y
+        seen.append(ctx)
+
+    surrogate = RBFSurrogate(GaussianKernel()).with_post_fit(hook)
+    manager = GlobalSurrogateManager(surrogate, ArchiveObjectiveSet())
+    strategy = GenerationBasedStrategy(
+        2,
+        algorithm=_ga(),
+        acquisition=MeanPrediction(),
+        surrogate_manager=manager,
+    )
+    optimizer = Optimizer(
+        _problem(),
+        strategy=strategy,
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(3),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+    assert seen
+    assert all(isinstance(ctx, Progress) for ctx in seen)
+    assert all(ctx.step == 1 and ctx.fe == 4 and ctx.gen == 0 for ctx in seen)
+
+
 def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
     checked_runtime: Any,
 ) -> None:
@@ -135,7 +165,6 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator: Any = None,
         ) -> None:
             counters = self.progress
@@ -152,7 +181,6 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
                 results,
                 population,
                 archive,
-                progress=progress,
                 comparator=comparator,
             )
 
@@ -472,7 +500,6 @@ def test_a_retried_step_restarts_the_inner_generation_count(
             population: Any = None,
             comparator: Any = None,
             feature_encoder: Any = None,
-            progress: Any = None,
         ) -> None:
             events.append(("fit", self.progress.gen))
             super().fit(
@@ -480,7 +507,6 @@ def test_a_retried_step_restarts_the_inner_generation_count(
                 population=population,
                 comparator=comparator,
                 feature_encoder=feature_encoder,
-                progress=progress,
             )
 
     strategy = GenerationBasedStrategy(
@@ -544,9 +570,8 @@ def test_generation_based_strategy_reports_nothing_without_an_open_trial() -> No
             population: Any = None,
             comparator: Any = None,
             feature_encoder: Any = None,
-            progress: Any = None,
         ) -> None:
-            del archive, population, comparator, feature_encoder, progress
+            del archive, population, comparator, feature_encoder
 
     strategy = GenerationBasedStrategy(
         2,
@@ -563,7 +588,6 @@ def test_generation_based_strategy_reports_nothing_without_an_open_trial() -> No
         proposal = strategy.propose(
             population,
             None,
-            progress=Progress(step=1, fe=0, decision_count=0, gen=0),
             limit=8,
             comparator=SingleObjectiveComparator(),
         )
@@ -1382,7 +1406,6 @@ def test_optimizer_subclass_template_solve_reads_max_fe_from_the_call_problem(
             archive: Any,
             pareto_archive: Any,
             *,
-            progress: Any,
             limit: int | None,
         ) -> Any:
             result = self.solve(
@@ -1393,7 +1416,6 @@ def test_optimizer_subclass_template_solve_reads_max_fe_from_the_call_problem(
                 population,
                 archive,
                 pareto_archive,
-                progress=progress,
                 limit=limit,
             )
 

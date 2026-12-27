@@ -114,15 +114,11 @@ class _HeldProblemStrategy(OptimizationStrategy):
         self.held_problem = problem
         self.payload = payload
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         self.solve(self.child, key="inner", problem=self.held_problem)
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         pass
 
 
@@ -357,7 +353,6 @@ class _Holder(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         limit: Any,
         comparator: Any = None,
     ) -> Proposal:
@@ -369,7 +364,6 @@ class _Holder(OptimizationStrategy):
         population: Any,
         archive: Any,
         *,
-        progress: Any,
         comparator: Any = None,
     ) -> None:
         pass
@@ -483,11 +477,10 @@ def test_nested_branch_inside_given_evaluator_without_evaluator_names_evaluator(
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             limit: Any,
             comparator: Any = None,
         ) -> Proposal:
-            if progress.step == 1:
+            if self.progress.step == 1:
                 self.solve(self.inner, key="sub")
             return Proposal(candidates=population.empty_like())
 
@@ -497,7 +490,6 @@ def test_nested_branch_inside_given_evaluator_without_evaluator_names_evaluator(
             population: Any,
             archive: Any,
             *,
-            progress: Any,
             comparator: Any = None,
         ) -> None:
             pass
@@ -536,7 +528,7 @@ def test_copy_inside_a_copy_is_checked_against_every_problem_around_it() -> None
     outer = _problem_with_func(score)
 
     class Mid(Caller):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             self.solve(self.inner, key="leaf", problem=_problem_with_func(score))
             return Proposal(candidates=population.empty_like())
 
@@ -691,7 +683,6 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 population: Any,
                 archive: Any,
                 *,
-                progress: Any,
                 limit: Any,
                 comparator: Any = None,
             ) -> Proposal:
@@ -709,7 +700,6 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 population: Any,
                 archive: Any,
                 *,
-                progress: Any,
                 comparator: Any = None,
             ) -> None:
                 pass
@@ -726,11 +716,10 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 population: Any,
                 archive: Any,
                 *,
-                progress: Any,
                 limit: Any,
                 comparator: Any = None,
             ) -> Proposal:
-                if progress.step == 1:
+                if self.progress.step == 1:
                     first = self.problem.derive()
                     problem = first.derive()
                     evaluator = SerialEvaluator() if mode == "given" else None
@@ -756,7 +745,6 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 population: Any,
                 archive: Any,
                 *,
-                progress: Any,
                 comparator: Any = None,
             ) -> None:
                 pass
@@ -774,11 +762,10 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 population: Any,
                 archive: Any,
                 *,
-                progress: Any,
                 limit: Any,
                 comparator: Any = None,
             ) -> Proposal:
-                if progress.step == 1:
+                if self.progress.step == 1:
                     if mode == "given":
                         problem = branch_sphere_problem(2)
                         self.result = self.solve(
@@ -808,7 +795,6 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 population: Any,
                 archive: Any,
                 *,
-                progress: Any,
                 comparator: Any = None,
             ) -> None:
                 pass

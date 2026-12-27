@@ -32,6 +32,7 @@ from saealib.exceptions import ConfigurationError
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
     Optimizer,
+    Progress,
     Proposal,
     StepStatus,
 )
@@ -147,9 +148,100 @@ def test_role_call_events_reach_a_solve_copy_after_the_outer_step_commits() -> N
         runtime.close()
 
 
+def test_role_call_event_progress_is_kept_from_the_call_until_delivery(
+    checked_runtime: Any,
+) -> None:
+    seen: list[tuple[str, Progress]] = []
+
+    class RecordingStrategy(ScriptedStrategy):
+        def propose(self, population, archive, *, limit, comparator=None):
+            seen.append(("propose", self.progress))
+            return super().propose(
+                population, archive, limit=limit, comparator=comparator
+            )
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            seen.append(("apply_results", self.progress))
+            return super().apply_results(
+                results, population, archive, comparator=comparator
+            )
+
+    optimizer = Optimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=RecordingStrategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    events: list[RoleCallEvent] = []
+    with checked_runtime(optimizer, seed=1) as runtime:
+        runtime.callbacks.register(RoleCallEvent, events.append)
+        runtime.run()
+    strategy_events = [
+        (event.method, event.progress)
+        for event in events
+        if event.role == "strategy"
+        and event.method in ("propose", "apply_results")
+        and event.phase == "after"
+    ]
+    assert strategy_events == seen
+
+
+def test_role_call_event_progress_of_a_solve_copy_is_the_copy_counters() -> None:
+    seen: list[Progress] = []
+
+    class RecordingStrategy(ScriptedStrategy):
+        def apply_results(self, results, population, archive, *, comparator=None):
+            seen.append(self.progress)
+            return super().apply_results(
+                results, population, archive, comparator=comparator
+            )
+
+    inner = Optimizer(
+        strategy=RecordingStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    events: list[RoleCallEvent] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                getattr(strategy, "inner"),
+                key="progress",
+                problem=shifted_maximise_sphere_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _root, _caller, _statuses = _branch_run(
+        action, _branch_problem(2), attrs={"inner": inner}, generations=1
+    )
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        runtime.step()
+        runtime.step()
+    finally:
+        runtime.close()
+    child_events = [
+        event
+        for event in events
+        if event.position is not None
+        and str(event.position).startswith("strategy.inner")
+    ]
+    assert child_events
+    assert all(event.progress is not None for event in child_events)
+    applied = [
+        event.progress
+        for event in child_events
+        if event.role == "strategy"
+        and event.method == "apply_results"
+        and event.phase == "after"
+    ]
+    assert applied == seen
+
+
 def test_role_call_events_of_a_failed_solve_copy_are_not_delivered() -> None:
     class Failing(ScriptedStrategy):
-        def propose(self, population, archive, *, progress, limit, comparator=None):
+        def propose(self, population, archive, *, limit, comparator=None):
             raise RuntimeError("the copy failed")
 
     inner = Optimizer(
@@ -193,15 +285,13 @@ def test_role_call_events_are_built_only_with_a_handler(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class RoleOnly(Component):
-        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        def initialize(self, population, archive, pareto_archive, *, limit):
             return Proposal(candidates=population.empty_like())
 
-        def propose(self, population, archive, pareto_archive, *, progress, limit):
+        def propose(self, population, archive, pareto_archive, *, limit):
             return Proposal(candidates=population.empty_like())
 
-        def apply_results(
-            self, results, population, archive, pareto_archive, *, progress
-        ) -> None:
+        def apply_results(self, results, population, archive, pareto_archive) -> None:
             pass
 
         def should_stop(self, observation: Any) -> bool:
@@ -243,14 +333,13 @@ class _FailOnce(ScriptedStrategy):
         super().__init__(n=n)
         self.fail_state = {"fail": True} if state is None else state
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        if self.fail_state["fail"] and progress.step >= 1:
+    def propose(self, population, archive, *, limit, comparator=None):
+        if self.fail_state["fail"] and self.progress.step >= 1:
             self.fail_state["fail"] = False
             raise RuntimeError("the root failed")
         return super().propose(
             population,
             archive,
-            progress=progress,
             limit=limit,
             comparator=comparator,
         )
@@ -413,8 +502,8 @@ def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
         def __init__(self, nested: Optimizer) -> None:
             self.child = nested
 
-        def propose(self, population, archive, *, progress, limit, comparator=None):
-            del archive, progress, limit, comparator
+        def propose(self, population, archive, *, limit, comparator=None):
+            del archive, limit, comparator
             self.child.step_once()
             seen_child.append(
                 (str(self.child.observation.position), self.child.observation.key)
@@ -422,7 +511,7 @@ def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
             return Proposal(candidates=population.empty_like())
 
         def apply_results(
-            self, results, population, archive, *, progress, comparator=None
+            self, results, population, archive, *, comparator=None
         ) -> None:
             pass
 

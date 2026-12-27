@@ -127,8 +127,7 @@ class AppendingStrategy(OptimizationStrategy):
             with contextlib.suppress(AttributeError):
                 limit.threshold = 2.0
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
-        del progress
+    def propose(self, population, archive, *, limit, comparator=None):
         self._misuse_the_problem()
         count = 2 if limit is None else min(2, limit)
         rows = self.source.ask(
@@ -142,8 +141,8 @@ class AppendingStrategy(OptimizationStrategy):
         ids = np.asarray(rows.get_array("id"), dtype=np.int64)
         return Proposal(candidates=rows, plan=EvaluationPlan.of(ids[:count]))
 
-    def apply_results(self, results, population, archive, *, progress, comparator=None):
-        del archive, progress, comparator
+    def apply_results(self, results, population, archive, *, comparator=None):
+        del archive, comparator
         rows, count = results.candidates, len(results.candidates)
         keep = np.asarray(results.evaluated, dtype=bool).copy()
         if self.guesses:
@@ -168,10 +167,8 @@ class ScriptedInitializer(LHSInitializer):
         super().__init__(3, 2)
         self.script = script
 
-    def initial_candidates(self, population, archive, *, progress, limit):
-        rows = super().initial_candidates(
-            population, archive, progress=progress, limit=limit
-        )
+    def initial_candidates(self, population, archive, *, limit):
+        rows = super().initial_candidates(population, archive, limit=limit)
         self.script.proposed.append(np.array(rows.get_array("x")))
         self.script.reach("propose")
         return rows

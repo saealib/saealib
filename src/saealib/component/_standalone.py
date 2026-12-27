@@ -68,6 +68,13 @@ def standalone(
         Evaluation count the components read as ``self.progress.fe``.
     gen : int, optional
         Finished generation count the components read as ``self.progress.gen``.
+        The counters of a block stay as given; while a strategy with inner
+        generations runs, its finished inner generations are added to
+        ``gen``.  ``GenerationBasedStrategy.propose`` starts again from the
+        given ``gen``; an overridden ``propose`` that reads
+        ``self.progress.gen`` before it calls ``super().propose()`` still sees
+        the finished inner generations of the preceding proposal in the same
+        block.  Open a new block for each step; runs are not affected.
     step : int, optional
         Step number the components read as ``self.progress.step``.
     decision_count : int, optional
@@ -133,18 +140,26 @@ def standalone(
     max_fe = _hard_max_fe_value(max_fe)
     values = _shared_values(shared)
 
+    finished_inner = 0
+
     def progress_at(position: Any) -> Any:
         del position
         return Progress(
             step=step,
             fe=fe,
             decision_count=decision_count,
-            gen=gen,
+            gen=gen + finished_inner,
             _max_fe=max_fe,
         )
 
+    def finished_inner_generations_at(position: Any, count: int) -> None:
+        del position
+        nonlocal finished_inner
+        finished_inner = count
+
     hooks = _RoleHooks(journal=_TrialJournal(), standalone=True)
     hooks.progress_at = progress_at
+    hooks.finished_inner_generations_at = finished_inner_generations_at
     hooks.shared_at = lambda position, part: _SharedView(
         values, part, lambda: hooks.journal
     )

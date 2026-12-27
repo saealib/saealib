@@ -480,11 +480,11 @@ def test_a_strategy_with_two_managers_and_acquisitions_is_checked_for_the_pair(
 class _OwnStrategy(PreSelectionStrategy):
     observed: ClassVar[list[dict[str, str | None]]] = []
 
-    def propose(self, population, archive, *, progress, limit, comparator=None):
+    def propose(self, population, archive, *, limit, comparator=None):
         candidates = self.algorithm.ask(
             population, archive, n_offspring=6, comparator=comparator
         )
-        options = dict(population=population, comparator=comparator, progress=progress)
+        options = dict(population=population, comparator=comparator)
         prediction = self.surrogate_manager.predict(
             candidates.genomes, archive, **options
         )
@@ -497,7 +497,6 @@ class _OwnStrategy(PreSelectionStrategy):
         return super().propose(
             population,
             archive,
-            progress=progress,
             limit=limit,
             comparator=comparator,
         )
@@ -710,7 +709,6 @@ def test_a_composite_subclass_with_its_own_evaluate_checks_whole_channels(
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
             return AcquisitionResult(scores=prediction.value[:, 0].copy())
 
@@ -726,11 +724,8 @@ def test_a_composite_subclass_with_its_own_evaluate_checks_whole_channels(
             rng=None,
             *,
             prepared=None,
-            progress,
         ):
-            return super().evaluate(
-                candidates_x, prediction, archive, rng, progress=progress
-            )
+            return super().evaluate(candidates_x, prediction, archive, rng)
 
     whole_manager = _stating("unknown", "unknown", objective="score")
     root, evaluated = _optimizer(

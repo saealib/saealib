@@ -18,7 +18,6 @@ initial_candidates(
     population,
     archive,
     *,
-    progress,
     limit,
 ) -> Population
 ```
@@ -27,7 +26,7 @@ Initializerは候補行を返すだけです。評価や評価回数の計上は
 `limit`はステップがハード評価予算に追加できる行数、ハード予算がなければ`None`です。組み込みInitializerは最大`min(n_init_archive, limit)`件の候補を生成します。
 戦略のプランナーが`RepeatedEvaluation(k)`なら、初期候補も1件につき`k`回評価します。このとき`limit`は予算を`k`で割った値になり、`k * n_init_population`に満たないハード予算は実行の開始前にエラーになります。
 
-`progress`はステップ0のカウンターを`Progress`として渡します。
+コンポーネントはステップ0のカウンターを`self.progress`として読みます。
 
 ## 組み込みInitializer
 
@@ -81,7 +80,7 @@ class StoredSolutions(Initializer):
     def __init__(self, x: np.ndarray) -> None:
         self.x = np.array(x, dtype=np.float64, copy=True)
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         rows = self.x if limit is None else self.x[:limit]
         candidates = population.empty_like(capacity=len(rows))
         candidates.extend({"x": rows})
@@ -102,7 +101,7 @@ class EvaluatedSolutions(Initializer):
         self.x = np.array(x, dtype=np.float64)
         self.f = np.array(f, dtype=np.float64).reshape(len(self.x), -1)
 
-    def initial_candidates(self, population, archive, *, progress, limit):
+    def initial_candidates(self, population, archive, *, limit):
         columns = {"x": self.x, "f": self.f}
         if self.problem.n_constraints:
             evaluate = self.problem.evaluate_constraints

@@ -77,9 +77,7 @@ class _CooperativeSearch(OptimizationStrategy):
         self.search = search
         self.evaluation_planner = EvaluateAll()
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         point = population.get_array("x")[0].copy()
         value = population.get_array("f")[0, 0]
         for index, group in enumerate(self.groups):
@@ -99,9 +97,7 @@ class _CooperativeSearch(OptimizationStrategy):
             plan=self.evaluation_planner.plan(candidates, None),
         )
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         rows = results.candidates
         if rows.get_array("f")[0, 0] <= population.get_array("f")[0, 0]:
             population.clear()
@@ -170,11 +166,9 @@ class _SearchPerWeight(OptimizationStrategy):
         self.surrogate_manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
         self.evaluation_planner = EvaluateAll()
 
-    def propose(
-        self, population, archive, *, progress, limit, comparator=None
-    ) -> Proposal:
+    def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         self.surrogate_manager.fit(
-            archive, population=population, comparator=comparator, progress=progress
+            archive, population=population, comparator=comparator
         )
 
         def predict(x: np.ndarray) -> np.ndarray:
@@ -184,7 +178,6 @@ class _SearchPerWeight(OptimizationStrategy):
                 refit=False,
                 population=population,
                 comparator=comparator,
-                progress=progress,
             ).value
 
         points = [
@@ -203,9 +196,7 @@ class _SearchPerWeight(OptimizationStrategy):
             plan=self.evaluation_planner.plan(candidates, None),
         )
 
-    def apply_results(
-        self, results, population, archive, *, progress, comparator=None
-    ) -> None:
+    def apply_results(self, results, population, archive, *, comparator=None) -> None:
         pass
 
 
@@ -247,10 +238,10 @@ class _TransferBetweenTasks(Optimizer):
         self.second = second
         self.exchange = exchange
 
-    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, limit):
         return Proposal(candidates=population.empty_like())
 
-    def propose(self, population, archive, pareto_archive, *, progress, limit):
+    def propose(self, population, archive, pareto_archive, *, limit):
         tasks = (self.first, self.second)
         for task in tasks:
             task.step_once()
@@ -261,7 +252,7 @@ class _TransferBetweenTasks(Optimizer):
                     taker.receive(best, target="population")
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+    def apply_results(self, results, population, archive, pareto_archive):
         pass
 
     def should_stop(self, observation: Any) -> bool:

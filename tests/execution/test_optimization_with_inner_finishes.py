@@ -90,10 +90,9 @@ class _Holder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
-        del archive, pareto_archive, progress, limit
+        del archive, pareto_archive, limit
         return Proposal(candidates=population.empty_like())
 
     def propose(
@@ -102,23 +101,16 @@ class _Holder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
-        del archive, pareto_archive, progress, limit
+        del archive, pareto_archive, limit
         self.child.step_once()
         return Proposal(candidates=population.empty_like())
 
     def apply_results(
-        self,
-        results: Any,
-        population: Any,
-        archive: Any,
-        pareto_archive: Any,
-        *,
-        progress: Any,
+        self, results: Any, population: Any, archive: Any, pareto_archive: Any
     ) -> None:
-        del results, population, archive, pareto_archive, progress
+        del results, population, archive, pareto_archive
 
 
 class _StrategyHolder(Optimizer):
@@ -138,7 +130,6 @@ class _StrategyHolder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
         self.child.step_once()
@@ -146,7 +137,6 @@ class _StrategyHolder(Optimizer):
             population,
             archive,
             pareto_archive,
-            progress=progress,
             limit=limit,
         )
 
@@ -156,7 +146,6 @@ class _StrategyHolder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
         self.child.step_once()
@@ -164,7 +153,6 @@ class _StrategyHolder(Optimizer):
             population,
             archive,
             pareto_archive,
-            progress=progress,
             limit=limit,
         )
 

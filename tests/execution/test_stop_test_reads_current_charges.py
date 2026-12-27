@@ -101,10 +101,9 @@ class _SiblingHolder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
-        del archive, pareto_archive, progress, limit
+        del archive, pareto_archive, limit
         self.first.step_once()
         return Proposal(candidates=population.empty_like())
 
@@ -114,23 +113,16 @@ class _SiblingHolder(Optimizer):
         archive: Any,
         pareto_archive: Any,
         *,
-        progress: Any,
         limit: Any,
     ) -> Proposal:
-        del archive, pareto_archive, progress, limit
+        del archive, pareto_archive, limit
         self.second.step_once()
         return Proposal(candidates=population.empty_like())
 
     def apply_results(
-        self,
-        results: Any,
-        population: Any,
-        archive: Any,
-        pareto_archive: Any,
-        *,
-        progress: Any,
+        self, results: Any, population: Any, archive: Any, pareto_archive: Any
     ) -> None:
-        del results, population, archive, pareto_archive, progress
+        del results, population, archive, pareto_archive
 
 
 def test_a_stop_decision_is_reused_only_while_observation_and_count_are_unchanged() -> (

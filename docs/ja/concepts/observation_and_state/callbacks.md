@@ -45,7 +45,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 | `InitialEvaluationStartEvent` | 初期サンプリングと修復の後、初期評価前 | `candidates_x` |
 | `InitialEvaluationEndEvent` | 初期評価後、archiveのソート前 | `archive` |
 | `ConfigurationCommittedEvent` | バインディングバージョンを上げる公開の後 | `version`、`changes` |
-| `RoleCallEvent` | 結び付け済みコンポーネントのロールメソッド呼び出しの前後 | `position`、`role`、`method`、`phase`、`inputs`、`output`、`component` |
+| `RoleCallEvent` | 結び付け済みコンポーネントのロールメソッド呼び出しの前後 | `position`、`role`、`method`、`phase`、`inputs`、`output`、`component`、`progress` |
 
 `PostEvaluationRequestEvent`は確認された各評価リクエストを、リクエストID、候補ID、件数、状態、`origin_kind`（フローのリクエストは`0`、遷移のリクエストは`1`）とともに報告します。
 `ConfigurationCommittedEvent.changes`は置き換えられた位置ごとの`ConfigurationChange(slot, previous, current, source, position)`を保持します。
@@ -61,6 +61,7 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 `PostEvaluationEvent`は公開された評価計画ごとに1回発火し、遷移が要求する評価では発火しません。`PostEvaluationRequestEvent`は、初期リクエストと遷移リクエストを含む計上対象の評価リクエストごとに1回発火します。
 `ConfigurationCommittedEvent`は構成を変える公開のときだけ発火し、`RoleCallEvent`は観測対象のロールメソッド呼び出しの前後に1回ずつ発火します。
 `RoleCallEvent`通知は最外側のステップがコミットするまでキューに置かれるため、失敗して再試行されたステップでは、失敗前に評価された行に対する`violation_aggregator`の呼び出し自体は行われますが、その`RoleCallEvent`通知は配信されません。
+`RoleCallEvent.progress`はイベントを作った時点のコンポーネントの最適化の`Progress`を保持するため、キューに入った通知や`solve()`または`branch()`の写しも呼び出し時のカウンターを持ちます。まだ始まっていない最適化の呼び出しでは`None`です。
 
 ## ハンドラーの失敗とクローズ
 

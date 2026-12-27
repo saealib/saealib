@@ -208,7 +208,7 @@ class _SequenceStrategy(ScriptedStrategy):
         )
         self.values: list[tuple[np.ndarray, np.ndarray]] = []
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         crossover_value = self.crossover.crossover_batch(
             WRAPPER_PARENTS, WRAPPER_BOUNDS
         )
@@ -217,7 +217,7 @@ class _SequenceStrategy(ScriptedStrategy):
         self.values.append(
             (np.array(crossover_value, copy=True), np.array(mutation_value, copy=True))
         )
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 def test_wrapper_parts_apply_several_hooks_in_order_and_change_driven_values() -> None:
@@ -264,10 +264,10 @@ class ComparisonWrapperStrategy(ScriptedStrategy):
         super().__init__()
         self.comparison = PostFitComparisonSurrogate(_ComparisonModel(), (hook,))
 
-    def _propose(self, population, progress, limit):
+    def _propose(self, population, limit):
         self.comparison.fit(WRAPPER_TRAIN_X, np.array([0, 1, 0]))
         self.prediction = self.comparison.predict_proba(WRAPPER_CANDIDATES)
-        return super()._propose(population, progress, limit)
+        return super()._propose(population, limit)
 
 
 def test_a_wrapped_comparison_surrogate_runs_in_a_driven_run() -> None:

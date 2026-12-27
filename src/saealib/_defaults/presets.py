@@ -68,7 +68,7 @@ class _PresetWritePolicy:
 
     def __init__(self) -> None:
         self.events: list[str] = []
-        self._unknown_component_writes = 0
+        self._unknown_writes = 0
 
     @staticmethod
     def _is_problem(value: object) -> bool:
@@ -104,14 +104,16 @@ class _PresetWritePolicy:
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
     def _placeholder(self, type_name: str) -> dict[str, str]:
+        self._unknown_writes += 1
         return {"unknown": type_name}
 
     def shared_values_not_checked(self, type_name: str, location: str) -> None:
-        """Record that an unknown component kept the shared values unchecked."""
+        """Record that an unwritable argument kept shared values unchecked."""
         self.events.append(
             f"The shared values of {type_name} at {location} were not checked "
-            "and may differ after loading: an unknown component is among the "
-            "arguments to write."
+            "and may differ after loading: an argument that could not be written "
+            "is among the arguments to write; supply the missing argument with "
+            "fill, keyed by the marker's position."
         )
 
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
@@ -133,9 +135,8 @@ class _PresetWritePolicy:
         self.events.append(
             f"Cannot write the component at {where} ({type_name}): {reason} Wrote "
             f'{{unknown: "{type_name}"}} without that component\'s settings; '
-            "rebuild the component and pass it with fill."
+            "rebuild the component and supply it with fill, keyed by this position."
         )
-        self._unknown_component_writes += 1
         return self._placeholder(type_name)
 
 
@@ -401,8 +402,9 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     Notes
     -----
     Values that cannot be represented as constructors are written as
-    ``{"unknown": "TypeName"}`` with a warning naming their position.  Shared
-    start values, never running values, are written for an optimiser; arrays of
+    ``{"unknown": "TypeName"}`` with a warning naming their position; supply the
+    missing value under that position with ``load_preset(..., fill=...)``.
+    Shared start values, never running values, are written for an optimiser; arrays of
     ``longdouble`` or ``clongdouble`` dtype raise ``ConfigurationError`` with code
     ``shared_values_not_serializable`` before the file is written.
     """
@@ -850,7 +852,7 @@ def _checked_specs(
         )
         raise ValidationError(
             f"Cannot load preset: unwritable value(s) remain at {listed}. Pass "
-            "them with fill={...}."
+            "them with fill={...}, keyed by these positions."
         )
     return transformed
 
@@ -901,7 +903,9 @@ def load_preset(
     fill : mapping of str to object, optional
         Values or whole components keyed by positions such as
         ``"strategy.algorithm.pymoo_algorithm"``.  A value replaces the node at
-        its position before any component is built.
+        its position before any component is built.  For an ``{"unknown": ...}``
+        marker left by ``save_preset``, pass the original value or component as
+        the fill value under the marker's position string, not the marker itself.
 
     Returns
     -------

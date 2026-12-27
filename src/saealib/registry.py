@@ -559,8 +559,8 @@ def _optimizer_shared_value(obj: Any, recorded_value: Any, location: str) -> Any
     return _shared_mapping_spec(normalized, location)
 
 
-def _policy_unknown_component_writes(policy: Any) -> int:
-    count = getattr(policy, "_unknown_component_writes", 0)
+def _policy_unknown_writes(policy: Any) -> int:
+    count = getattr(policy, "_unknown_writes", 0)
     return count if type(count) is int else 0
 
 
@@ -568,7 +568,7 @@ def _require_same_shared_values(
     obj: Any,
     params: Any,
     location: str,
-    unknown_component: bool = False,
+    unknown_written: bool = False,
     policy: Any = None,
 ) -> None:
     """Refuse ``params`` unless its construction gives ``obj``'s shared values."""
@@ -576,7 +576,7 @@ def _require_same_shared_values(
     if not isinstance(held, Mapping) or not held:
         return
     cls = type(obj)
-    if unknown_component:
+    if unknown_written:
         warn = (
             None
             if policy is None
@@ -766,7 +766,7 @@ def _constructor_spec(
     variable_positional = next(
         (p for p in parameters if p.kind is p.VAR_POSITIONAL), None
     )
-    unknown_components_before = _policy_unknown_component_writes(policy)
+    unknown_writes_before = _policy_unknown_writes(policy)
     spec: dict[str, Any]
     if variable_positional is not None:
         parameter = variable_positional
@@ -886,14 +886,12 @@ def _constructor_spec(
         spec = {"type": type_name, "params": params}
 
     if is_optimizer and cls.__init__ is not _Optimizer.__init__:
-        unknown_component = (
-            _policy_unknown_component_writes(policy) != unknown_components_before
-        )
+        unknown_written = _policy_unknown_writes(policy) != unknown_writes_before
         _require_same_shared_values(
             obj,
             spec["params"],
             _path_text(path, root),
-            unknown_component,
+            unknown_written,
             policy,
         )
     return _with_setting_spec(spec, obj, path, active, seen, root)

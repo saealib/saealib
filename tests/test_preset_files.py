@@ -337,6 +337,20 @@ class _ReconstructionChangingSharedOptimizer(driving.Optimizer):
         )
 
 
+@register("PresetPendingExtraSharedOptimizer")
+class _PendingExtraSharedOptimizer(driving.Optimizer):
+    def __init__(self, extra) -> None:
+        self.extra = extra
+        super().__init__(shared={"v": int(extra.strategy is None)})
+
+
+@register("PresetSetExtraSharedOptimizer")
+class _SetExtraSharedOptimizer(driving.Optimizer):
+    def __init__(self, extra) -> None:
+        self.extra = extra
+        super().__init__(shared={"v": sum(extra)})
+
+
 @register("PresetTypedLocalSharedOptimizer")
 class _TypedLocalSharedOptimizer(driving.Optimizer):
     def __init__(self, strategy, type: str = "builtins.dict") -> None:
@@ -2225,6 +2239,7 @@ def test_preset_with_unknown_component_and_shared_values_saves_and_can_be_filled
         "shared values" in message
         and "not checked" in message
         and "may differ after loading" in message
+        and "supply the missing argument with fill" in message
         for message in messages
     )
     saved = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -2336,6 +2351,59 @@ def test_none_passing_optimizer_writes_recorded_kwargs_shared_value() -> None:
 
 
 @pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            "pending-optimizer",
+            id="pending-optimizer",
+        ),
+        pytest.param("set", id="set"),
+    ],
+)
+def test_unwritable_argument_saves_with_warning_and_gives_values_after_fill(
+    case: str, tmp_path: Path
+) -> None:
+    if case == "pending-optimizer":
+        inner = _PendingExtraSharedOptimizer(driving.Optimizer(algorithm=_ga_variant()))
+        fill = driving.Optimizer(algorithm=_ga_variant())
+        expected = {"v": 1}
+        placeholder = {"unknown": "Optimizer"}
+    else:
+        inner = _SetExtraSharedOptimizer({3})
+        fill = {3}
+        expected = {"v": 3}
+        placeholder = {"unknown": "set"}
+    holder = _TemplateHolderStrategy(inner, ratio=0.7)
+    optimizer = driving.Optimizer(
+        _problem(),
+        strategy=holder,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(optimizer, tmp_path / f"{case}.yaml")
+
+    messages = [str(item.message) for item in recorded]
+    assert any(
+        type(inner).__name__ in message
+        and "shared values" in message
+        and "not checked" in message
+        and "may differ after loading" in message
+        and "supply the missing argument with fill" in message
+        and "argument that could not be written" in message
+        for message in messages
+    )
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    inner_params = saved["strategy"]["params"]["template"]["params"]
+    assert inner_params["extra"] == placeholder
+    loaded = load_preset(path, fill={"strategy.template.extra": fill})
+    template = loaded["strategy"].template
+    assert inner._shared_values == expected
+    assert template._shared_values == inner._shared_values
+
+
+@pytest.mark.parametrize(
     "factory",
     [
         pytest.param(_TypedLocalSharedOptimizer, id="typed"),
@@ -2372,6 +2440,7 @@ def test_type_dependent_optimizer_with_unknown_component_saves_and_fills(
         "shared values" in message
         and "not checked" in message
         and "may differ after loading" in message
+        and "supply the missing argument with fill" in message
         for message in messages
     )
     loaded = load_preset(path, fill={"strategy.template.strategy": _LocalStrategy()})
@@ -2410,6 +2479,7 @@ def test_doubling_optimizer_with_unknown_component_saves_with_shared_warning(
         and "shared values" in message
         and "not checked" in message
         and "may differ after loading" in message
+        and "supply the missing argument with fill" in message
         for message in messages
     )
     loaded = load_preset(path, fill={"strategy.template.strategy": _LocalStrategy()})
@@ -2470,6 +2540,7 @@ def test_branch_copy_with_start_and_unknown_component_saves_with_shared_warning(
         and "shared values" in message
         and "not checked" in message
         and "may differ after loading" in message
+        and "supply the missing argument with fill" in message
         for message in messages
     )
     saved = yaml.safe_load(path.read_text(encoding="utf-8"))

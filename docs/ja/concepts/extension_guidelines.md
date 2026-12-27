@@ -156,7 +156,7 @@ spec内の値が入れ子のspecなら再帰的に構築します。
 **`to_spec(obj)`**：`build()`の逆で、コンストラクタのシグネチャと同名属性を読み、再帰的にspecへシリアライズします。
 `TerminationCondition`のように`_registry_spec`属性を持つクラスは、汎用のリフレクションではなくその属性を返します。
 これは`save_preset()`が使う経路です。
-`Optimizer`では`to_spec()`と`save_preset()`が共有値の初期値（実行中の値ではない）を書き、tupleと配列のdtype・shapeをYAMLを通して保ちます。`longdouble`または`clongdouble`の配列は、`shared_values_not_serializable`コードの`ConfigurationError`で拒否されます。自前のコンストラクタと共有値を持つ派生クラスでは保存時にそれを書く引数でもう1回実行し、同じ共有値を戻さなければ`shared_values_not_serializable`で拒否します。`shared`が空の場合や未登録のコンポーネントが引数にある場合は検査を省くため、構築後に変更された引数は読み込み後の共有値を変えることがあります。
+`Optimizer`では`to_spec()`と`save_preset()`が共有値の初期値（実行中の値ではない）を書き、tupleと配列のdtype・shapeをYAMLを通して保ちます。`longdouble`または`clongdouble`の配列は、`shared_values_not_serializable`コードの`ConfigurationError`で拒否されます。自前のコンストラクタと共有値を持つ派生クラスでは保存時にそれを書く引数でもう1回実行し、同じ共有値を戻さなければ`shared_values_not_serializable`で拒否します。`shared`が空の場合や書けなかった引数が引数にある場合は検査を省くため（`fill`にはマーカーの位置をキーとして元の値を渡します）、構築後に変更された引数は読み込み後の共有値を変えることがあります。
 
 ```python
 from saealib.registry import build, get, to_spec

@@ -68,6 +68,7 @@ class _PresetWritePolicy:
 
     def __init__(self) -> None:
         self.events: list[str] = []
+        self._unwritten_events: list[str] = []
         self._unknown_writes = 0
 
     @staticmethod
@@ -120,10 +121,12 @@ class _PresetWritePolicy:
         """Record an unwritable value and return its unknown marker."""
         type_name = type(value).__name__
         where = self._position_text(position)
-        self.events.append(
+        message = (
             f"Cannot write the value at {where} ({type_name}); wrote "
             f'{{unknown: "{type_name}"}}.'
         )
+        self.events.append(message)
+        self._unwritten_events.append(message)
         return self._placeholder(type_name)
 
     def unknown_component(
@@ -136,6 +139,10 @@ class _PresetWritePolicy:
             f"Cannot write the component at {where} ({type_name}): {reason} Wrote "
             f'{{unknown: "{type_name}"}} without that component\'s settings; '
             "rebuild the component and supply it with fill, keyed by this position."
+        )
+        self._unwritten_events.append(
+            f"Cannot write the component at {where} ({type_name}): {reason} Wrote "
+            f'{{unknown: "{type_name}"}}.'
         )
         return self._placeholder(type_name)
 
@@ -404,9 +411,13 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     Values that cannot be represented as constructors are written as
     ``{"unknown": "TypeName"}`` with a warning naming their position; supply the
     missing value under that position with ``load_preset(..., fill=...)``.
-    Shared start values, never running values, are written for an optimiser; arrays of
-    ``longdouble`` or ``clongdouble`` dtype raise ``ConfigurationError`` with code
-    ``shared_values_not_serializable`` before the file is written.
+    Shared start values, never running values, are written for an optimiser; an
+    ``Optimizer`` subclass with its own constructor is checked by rebuilding it
+    from the written arguments, except when ``shared`` is empty or an argument
+    that could not be written is among the arguments (the shared values may then
+    differ after loading).  Arrays of ``longdouble`` or ``clongdouble`` dtype
+    raise ``ConfigurationError`` with code ``shared_values_not_serializable``
+    before the file is written.
     """
     preset: dict[str, Any] = {}
     policy = _PresetWritePolicy()
@@ -424,11 +435,12 @@ def save_preset(opt: Any, path: str | Path) -> Path:
             or not _is_component_spec(root_spec)
             or _contains_unknown(root_spec)
         ):
-            reason = (
-                policy.events[-1]
-                if policy.events
-                else f"cannot serialize {type(opt).__name__}"
-            )
+            if policy._unwritten_events:
+                reason = policy._unwritten_events[-1]
+            elif policy.events:
+                reason = policy.events[-1]
+            else:
+                reason = f"cannot serialize {type(opt).__name__}"
             raise ValidationError(
                 f"Cannot save preset for root optimizer {type(opt).__name__}: {reason}"
             )

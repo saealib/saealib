@@ -948,25 +948,35 @@ def _to_spec(
         active.add(identity)
         try:
             if isinstance(obj, dict):
-                converted = {}
+                items = []
+                wrapped = False
                 for k, v in obj.items():
                     key = (
                         _numpy_scalar_value(k, (*path, k), root)
                         if isinstance(k, np.generic)
                         else k
                     )
+                    if type(key) is str and key in _LITERAL_DICT_KEYS:
+                        wrapped = True
+                    items.append((key, v))
+                value_path = (*path, _LITERAL_DICT_VALUE_KEY) if wrapped else path
+                value_position = (
+                    _mapping_position(position, _LITERAL_DICT_VALUE_KEY)
+                    if wrapped
+                    else position
+                )
+                converted = {}
+                for key, v in items:
                     converted[key] = _to_spec(
                         v,
-                        (*path, key),
+                        (*value_path, key),
                         active,
                         seen,
                         root,
-                        position=_mapping_position(position, key),
+                        position=_mapping_position(value_position, key),
                         policy=policy,
                     )
-                if any(
-                    type(key) is str and key in _LITERAL_DICT_KEYS for key in converted
-                ):
+                if wrapped:
                     return {
                         "type": _LITERAL_DICT_TYPE,
                         _LITERAL_DICT_VALUE_KEY: converted,

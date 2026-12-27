@@ -351,6 +351,13 @@ class _SetExtraSharedOptimizer(driving.Optimizer):
         super().__init__(shared={"v": sum(extra)})
 
 
+@register("PresetWrappedSetExtraSharedOptimizer")
+class _WrappedSetExtraSharedOptimizer(driving.Optimizer):
+    def __init__(self, extra) -> None:
+        self.extra = extra
+        super().__init__(shared={"v": sum(extra["data"])})
+
+
 @register("PresetTypedLocalSharedOptimizer")
 class _TypedLocalSharedOptimizer(driving.Optimizer):
     def __init__(self, strategy, type: str = "builtins.dict") -> None:
@@ -2348,6 +2355,50 @@ def test_none_passing_optimizer_writes_recorded_kwargs_shared_value() -> None:
     optimizer = _NonePassingSharedOptimizer(shared=1)
     spec = to_spec(optimizer)
     assert spec["params"]["shared"] == 1
+
+
+def test_wrapped_dictionary_warning_position_is_a_valid_fill_key(
+    tmp_path: Path,
+) -> None:
+    inner = _WrappedSetExtraSharedOptimizer({"type": "label", "data": {3}})
+    holder = _TemplateHolderStrategy(inner, ratio=0.7)
+    optimizer = driving.Optimizer(
+        _problem(),
+        strategy=holder,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(optimizer, tmp_path / "wrapped.yaml")
+
+    messages = [str(item.message) for item in recorded]
+    expected_position = 'strategy.template.extra["value"]["data"]'
+    assert any(expected_position in message for message in messages)
+    assert any(
+        "shared values" in message
+        and "not checked" in message
+        and "may differ after loading" in message
+        for message in messages
+    )
+    loaded = load_preset(path, fill={expected_position: {3}})
+    template = loaded["strategy"].template
+    assert inner._shared_values == {"v": 3}
+    assert template._shared_values == inner._shared_values
+
+
+def test_root_optimizer_refusal_does_not_suggest_fill_or_write_file(
+    tmp_path: Path,
+) -> None:
+    inner = _SetExtraSharedOptimizer({3})
+    path = tmp_path / "root_refused.yaml"
+    with pytest.raises(ValidationError) as refused:
+        save_preset(inner, path)
+    message = str(refused.value)
+    assert "Cannot save preset for root optimizer _SetExtraSharedOptimizer" in message
+    assert "Cannot write the value at extra (set)" in message
+    assert "fill" not in message.lower()
+    assert not path.exists()
 
 
 @pytest.mark.parametrize(

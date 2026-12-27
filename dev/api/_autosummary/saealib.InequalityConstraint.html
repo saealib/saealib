@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.InequalityConstraint &#8212; saealib 0.1.1.dev267+g0bd2f30f6 documentation</title>
+    <title>saealib.InequalityConstraint &#8212; saealib 0.1.1.dev268+gb694cad0c documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=90755926"></script>
+    <script src="../../_static/documentation_options.js?v=5a1116f6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -892,13 +892,16 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.InequalityConstraint.evaluate_with_violation" title="saealib.InequalityConstraint.evaluate_with_violation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_with_violation</span></code></a></p></td>
 <td><p>Return the raw value and violation with a single function evaluation.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.InequalityConstraint.gradient" title="saealib.InequalityConstraint.gradient"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gradient</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.InequalityConstraint.feasible_intervals" title="saealib.InequalityConstraint.feasible_intervals"><code class="xref py py-obj docutils literal notranslate"><span class="pre">feasible_intervals</span></code></a></p></td>
+<td><p>Return the feasible values of g(x) as closed intervals.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.InequalityConstraint.gradient" title="saealib.InequalityConstraint.gradient"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gradient</span></code></a></p></td>
 <td><p>Return the gradient of g(x) with respect to x, if available.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.InequalityConstraint.violation" title="saealib.InequalityConstraint.violation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">violation</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.InequalityConstraint.violation" title="saealib.InequalityConstraint.violation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">violation</span></code></a></p></td>
 <td><p>Return constraint violation: max(0, g(x) - threshold).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.InequalityConstraint.violation_from_value" title="saealib.InequalityConstraint.violation_from_value"><code class="xref py py-obj docutils literal notranslate"><span class="pre">violation_from_value</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.InequalityConstraint.violation_from_value" title="saealib.InequalityConstraint.violation_from_value"><code class="xref py py-obj docutils literal notranslate"><span class="pre">violation_from_value</span></code></a></p></td>
 <td><p>Return the violation for an already-evaluated raw value g(x).</p></td>
 </tr>
 </tbody>
@@ -949,6 +952,25 @@
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>tuple[float, float]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.InequalityConstraint.feasible_intervals">
+<span class="sig-prename descclassname"><span class="pre">InequalityConstraint.</span></span><span class="sig-name descname"><span class="pre">feasible_intervals</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/problem/constraint.html#InequalityConstraint.feasible_intervals"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.InequalityConstraint.feasible_intervals" title="Link to this definition">#</a></dt>
+<dd><p>Return the feasible values of g(x) as closed intervals.</p>
+<p>A constraint of the form <code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code> is feasible for
+<code class="docutils literal notranslate"><span class="pre">(-inf,</span> <span class="pre">threshold)</span></code>. Components that need the boundary read the
+intervals here. Override this together with
+<a class="reference internal" href="#saealib.InequalityConstraint.violation_from_value" title="saealib.InequalityConstraint.violation_from_value"><code class="xref py py-meth docutils literal notranslate"><span class="pre">violation_from_value()</span></code></a> when a subclass changes which values are
+feasible.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Disjoint closed intervals <code class="docutils literal notranslate"><span class="pre">(lower,</span> <span class="pre">upper)</span></code> of feasible g(x).</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple of tuple of float</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1064,6 +1086,7 @@ raw value maps to a violation, without re-evaluating <code class="docutils liter
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.InequalityConstraint.__init__"><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.__init__()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.InequalityConstraint.evaluate"><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.evaluate()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.InequalityConstraint.evaluate_with_violation"><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.evaluate_with_violation()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.InequalityConstraint.feasible_intervals"><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.feasible_intervals()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.InequalityConstraint.gradient"><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.gradient()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.InequalityConstraint.violation"><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.violation()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.InequalityConstraint.violation_from_value"><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.violation_from_value()</span></code></a></li>

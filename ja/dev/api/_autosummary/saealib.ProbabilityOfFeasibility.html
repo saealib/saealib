@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ProbabilityOfFeasibility &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
+    <title>saealib.ProbabilityOfFeasibility &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=096fe288"></script>
+    <script src="../../_static/documentation_options.js?v=c30bad58"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -868,23 +868,39 @@
 <h1>saealib.ProbabilityOfFeasibility<a class="headerlink" href="#saealib-probabilityoffeasibility" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.ProbabilityOfFeasibility">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">ProbabilityOfFeasibility</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/pof.html#ProbabilityOfFeasibility"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.ProbabilityOfFeasibility" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">ProbabilityOfFeasibility</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/pof.html#ProbabilityOfFeasibility"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.ProbabilityOfFeasibility" title="Link to this definition">#</a></dt>
 <dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code></p>
 <p>Probability of Feasibility (PoF) acquisition function.</p>
-<p>Estimates the probability that a candidate satisfies a constraint
-g(x) &lt;= threshold, using a surrogate model that predicts the constraint value.</p>
+<p>Estimates the probability that a candidate satisfies a constraint, using a
+surrogate model that predicts the constraint value and the constraint's
+feasible intervals of that value. For a single inequality
+g(x) &lt;= threshold the score is</p>
 <p>PoF(x) = Phi((threshold - mu(x)) / sigma(x))</p>
+<p>and for several disjoint intervals the probabilities are summed. A
+constraint class that overrides <code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code> must also state
+<code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code>. A constraint whose every feasible interval is a
+single point is refused, as an equality with tolerance 0 is. Predictions of
+labels or ranks are refused; use a classification model with
+<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code> instead. With constraints, objective predictions are
+refused unless <code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code> names the constraint that is predicted.</p>
 <p>Typically used in combination with another acquisition function
 (e.g., EI * PoF) to handle black-box constraints.</p>
 <p>Requires a surrogate that provides uncertainty estimates (std).</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>obj_idx</strong> (<em>int</em>) -- Index of the predicted column to evaluate. Default: 0.</p></li>
+<li><p><strong>obj_idx</strong> (<em>int</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Index of the predicted column to evaluate. Default: None, which reads
+column 0; an explicit 0 counts as given. When <code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code> is
+given and the prediction has two or more columns, <code class="docutils literal notranslate"><span class="pre">obj_idx</span></code> must be
+given too.</p></li>
 <li><p><strong>constraint_idx</strong> (<em>int</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Index of the problem's constraint that the column predicts. When
 omitted, the surrogate must predict one column per constraint, in the
-order of the constraints. Inequalities that all have threshold 0 need
-no such match.</p></li>
+order of the constraints, or exactly one column when all constraints
+have the same feasible intervals; any other number of columns is
+refused, and pass <code class="docutils literal notranslate"><span class="pre">constraint_idx</span></code> and <code class="docutils literal notranslate"><span class="pre">obj_idx</span></code> to read a chosen
+column. A prediction of objective values needs this argument when the
+problem has constraints, because the predicted objective is otherwise
+not known to be constrained.</p></li>
 <li><p><strong>reference</strong> (<em>Any</em>)</p></li>
 </ul>
 </dd>
@@ -941,11 +957,11 @@ the 30th Conference on Uncertainty in Artificial Intelligence (UAI)</em>.
 <p class="rubric">Method Details</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.ProbabilityOfFeasibility.__init__">
-<span class="sig-prename descclassname"><span class="pre">ProbabilityOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/pof.html#ProbabilityOfFeasibility.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.ProbabilityOfFeasibility.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">ProbabilityOfFeasibility.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">constraint_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/acquisition/pof.html#ProbabilityOfFeasibility.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.ProbabilityOfFeasibility.__init__" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>obj_idx</strong> (<em>int</em>)</p></li>
+<li><p><strong>obj_idx</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>reference</strong> (<em>Any</em>)</p></li>
 <li><p><strong>constraint_idx</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
 </ul>
@@ -1138,7 +1154,10 @@ Higher scores indicate a higher probability of feasibility.</p>
 <dt class="field-even">例外<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><strong>TypeError</strong> -- If prediction does not contain uncertainty estimates.</p></li>
-<li><p><a class="reference internal" href="saealib.ValidationError.html#saealib.ValidationError" title="saealib.ValidationError"><strong>ValidationError</strong></a> -- If the constraint a predicted column stands for cannot be determined.</p></li>
+<li><p><a class="reference internal" href="saealib.ValidationError.html#saealib.ValidationError" title="saealib.ValidationError"><strong>ValidationError</strong></a> -- If the prediction holds labels or unnamed objective values with
+    constraints, the column or constraint selection does not fit, its
+    feasible intervals are unusable, or they disagree with its
+    <code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code>.</p></li>
 </ul>
 </dd>
 </dl>

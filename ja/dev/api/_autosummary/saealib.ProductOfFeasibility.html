@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.ProductOfFeasibility &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
+    <title>saealib.ProductOfFeasibility &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=096fe288"></script>
+    <script src="../../_static/documentation_options.js?v=c30bad58"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -878,7 +878,15 @@
 \[\text{PoF}_{\text{joint}}(x) = \prod_{i=1}^{m}
 \Phi\!\left(\frac{\mathrm{threshold}_i - \mu_i(x)}{\sigma_i(x)}\right)\]</div>
 <p>where <span class="math notranslate nohighlight">\(\mu_i\)</span> and <span class="math notranslate nohighlight">\(\sigma_i\)</span> are the surrogate's predicted
-mean and standard deviation for the <em>i</em>-th constraint column.</p>
+mean and standard deviation for the <em>i</em>-th constraint column. For a general
+constraint, each column uses its constraint's feasible intervals and sums
+the probabilities over them. A constraint class that overrides
+<code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code> must also state <code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code>.
+Predictions of labels or ranks are refused; use a classification model with
+<code class="docutils literal notranslate"><span class="pre">MeanPrediction</span></code> instead. With constraints, objective predictions are
+refused unless <code class="docutils literal notranslate"><span class="pre">constraint_indices</span></code> names the constraint of each column.
+One column for several constraints is refused, even when their intervals
+agree; use <code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code> there.</p>
 <p>This is the standard acquisition function for constrained Bayesian
 optimisation with independent constraint surrogates
 (<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id61" title="Benjamin Letham, Brian Karrer, Guilherme Ottoni, and Eytan Bakshy. Constrained bayesian optimization with noisy experiments. Bayesian Analysis, 14(2):495–519, 2019. doi:10.1214/18-BA1110.">23</a>]</span>; Eriksson &amp; Poloczek, 2021). Use it with
@@ -892,8 +900,9 @@ typically via <code class="docutils literal notranslate"><span class="pre">PerOb
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>constraint_indices</strong> (<em>sequence</em><em> of </em><em>int</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Index of the problem's constraint that each column predicts. When
 omitted, the surrogate must predict one column per constraint, in the
-order of the constraints. Inequalities that all have threshold 0 need
-no such match.</p>
+order of the constraints. A prediction of objective values needs this
+argument when the problem has constraints, because the predicted
+objective is otherwise not known to be constrained.</p>
 </dd>
 </dl>
 <p class="rubric">メモ</p>
@@ -1144,7 +1153,10 @@ Score is 1 when all constraints are clearly satisfied,
 <dt class="field-even">例外<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><strong>TypeError</strong> -- If prediction does not contain uncertainty estimates.</p></li>
-<li><p><a class="reference internal" href="saealib.ValidationError.html#saealib.ValidationError" title="saealib.ValidationError"><strong>ValidationError</strong></a> -- If the constraint a predicted column stands for cannot be determined.</p></li>
+<li><p><a class="reference internal" href="saealib.ValidationError.html#saealib.ValidationError" title="saealib.ValidationError"><strong>ValidationError</strong></a> -- If the prediction holds labels or unnamed objective values with
+    constraints, the columns do not fit the constraints, its feasible
+    intervals are unusable, or they disagree with its
+    <code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code>.</p></li>
 </ul>
 </dd>
 </dl>

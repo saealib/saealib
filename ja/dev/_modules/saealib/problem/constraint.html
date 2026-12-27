@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.problem.constraint &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
+    <title>saealib.problem.constraint &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=096fe288"></script>
+    <script src="../../../_static/documentation_options.js?v=c30bad58"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -961,7 +961,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">pairwise</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -1039,6 +1041,25 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            Constraint violation: max(0, g - threshold).</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">g</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="InequalityConstraint.feasible_intervals">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.InequalityConstraint.html#saealib.InequalityConstraint.feasible_intervals">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">feasible_intervals</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the feasible values of g(x) as closed intervals.</span>
+
+<span class="sd">        A constraint of the form ``g(x) &lt;= threshold`` is feasible for</span>
+<span class="sd">        ``(-inf, threshold)``. Components that need the boundary read the</span>
+<span class="sd">        intervals here. Override this together with</span>
+<span class="sd">        :meth:`violation_from_value` when a subclass changes which values are</span>
+<span class="sd">        feasible.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        tuple of tuple of float</span>
+<span class="sd">            Disjoint closed intervals ``(lower, upper)`` of feasible g(x).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="p">((</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">threshold</span><span class="p">)),)</span></div>
 
 
 <div class="viewcode-block" id="InequalityConstraint.violation">
@@ -1126,6 +1147,20 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">tolerance</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">_copy_bound</span><span class="p">(</span><span class="n">tolerance</span><span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="EqualityConstraint.feasible_intervals">
+<a class="viewcode-back" href="../../../api/_autosummary/saealib.EqualityConstraint.html#saealib.EqualityConstraint.feasible_intervals">[ドキュメント]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">feasible_intervals</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ``((-tolerance, tolerance),)``.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        tuple of tuple of float</span>
+<span class="sd">            The closed interval of feasible h(x).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">tolerance</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tolerance</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">((</span><span class="o">-</span><span class="n">tolerance</span><span class="p">,</span> <span class="n">tolerance</span><span class="p">),)</span></div>
+
+
 <div class="viewcode-block" id="EqualityConstraint.violation_from_value">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.EqualityConstraint.html#saealib.EqualityConstraint.violation_from_value">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">violation_from_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">g</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1133,6 +1168,146 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">g</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">tolerance</span><span class="p">)</span></div>
 </div>
 
+
+
+<span class="n">_BUNDLED_DEFINITIONS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="p">(</span>
+        <span class="n">InequalityConstraint</span><span class="o">.</span><span class="n">violation_from_value</span><span class="p">,</span>
+        <span class="n">InequalityConstraint</span><span class="o">.</span><span class="n">feasible_intervals</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="p">(</span><span class="n">EqualityConstraint</span><span class="o">.</span><span class="n">violation_from_value</span><span class="p">,</span> <span class="n">EqualityConstraint</span><span class="o">.</span><span class="n">feasible_intervals</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">_PROBE_STEPS</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1e-6</span><span class="p">,</span> <span class="mf">1e-3</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1e3</span><span class="p">)</span>
+<span class="n">_BASE_PROBES</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mf">1e6</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1e6</span><span class="p">)</span>
+<span class="n">_GAP_FRACTIONS</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_missing_intervals_message</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> overrides violation_from_value() but does not define &quot;</span>
+        <span class="s2">&quot;feasible_intervals(). Add feasible_intervals() to the class, returning &quot;</span>
+        <span class="s2">&quot;the feasible values of g(x) as closed intervals:</span><span class="se">\n\n</span><span class="s2">&quot;</span>
+        <span class="s2">&quot;    def feasible_intervals(self) -&gt; tuple[tuple[float, float], ...]:</span><span class="se">\n</span><span class="s2">&quot;</span>
+        <span class="s2">&quot;        ...</span><span class="se">\n\n</span><span class="s2">&quot;</span>
+        <span class="s2">&quot;If violation_from_value() only scales the base violation, return &quot;</span>
+        <span class="s2">&quot;super().feasible_intervals() instead:</span><span class="se">\n\n</span><span class="s2">&quot;</span>
+        <span class="s2">&quot;    def feasible_intervals(self) -&gt; tuple[tuple[float, float], ...]:</span><span class="se">\n</span><span class="s2">&quot;</span>
+        <span class="s2">&quot;        return super().feasible_intervals()&quot;</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_feasible_intervals</span><span class="p">(</span><span class="n">constraint</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the checked, ordered feasible intervals of ``constraint``.</span>
+
+<span class="sd">    The intervals are validated, and for a class other than a bundled</span>
+<span class="sd">    definition they are compared with :meth:`violation_from_value` at points</span>
+<span class="sd">    near and far from each finite end and inside each gap. The comparison</span>
+<span class="sd">    catches slips; it is not a proof that the two agree everywhere.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="bp">cls</span> <span class="o">=</span> <span class="n">constraint</span><span class="o">.</span><span class="vm">__class__</span>
+    <span class="n">mro</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__mro__</span>
+    <span class="n">violation_definer</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">base</span> <span class="k">for</span> <span class="n">base</span> <span class="ow">in</span> <span class="n">mro</span> <span class="k">if</span> <span class="s2">&quot;violation_from_value&quot;</span> <span class="ow">in</span> <span class="nb">vars</span><span class="p">(</span><span class="n">base</span><span class="p">)),</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">interval_definer</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">base</span> <span class="k">for</span> <span class="n">base</span> <span class="ow">in</span> <span class="n">mro</span> <span class="k">if</span> <span class="s2">&quot;feasible_intervals&quot;</span> <span class="ow">in</span> <span class="nb">vars</span><span class="p">(</span><span class="n">base</span><span class="p">)),</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">interval_definer</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span>
+        <span class="n">violation_definer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="n">mro</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">violation_definer</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">mro</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">interval_definer</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="n">_missing_intervals_message</span><span class="p">(</span><span class="bp">cls</span><span class="p">))</span>
+
+    <span class="n">raw_result</span> <span class="o">=</span> <span class="n">constraint</span><span class="o">.</span><span class="n">feasible_intervals</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">raw_items</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">raw_result</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() must return a sequence of &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;(lower, upper) pairs, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">raw_result</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">raw_items</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned no intervals; the &quot;</span>
+            <span class="s2">&quot;feasible values must be stated as at least one closed interval&quot;</span>
+        <span class="p">)</span>
+    <span class="n">checked</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">raw_items</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">lower_raw</span><span class="p">,</span> <span class="n">upper_raw</span> <span class="o">=</span> <span class="n">item</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned </span><span class="si">{</span><span class="n">item</span><span class="si">!r}</span><span class="s2">; every &quot;</span>
+                <span class="s2">&quot;entry must be a (lower, upper) pair&quot;</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">lower_raw</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">upper_raw</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned </span><span class="si">{</span><span class="n">item</span><span class="si">!r}</span><span class="s2">; both &quot;</span>
+                <span class="s2">&quot;ends must be numbers&quot;</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+        <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">lower</span><span class="p">)</span> <span class="ow">or</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">upper</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned NaN in &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">lower</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">upper</span><span class="si">}</span><span class="s2">)&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">lower</span> <span class="o">&gt;</span> <span class="n">upper</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned (</span><span class="si">{</span><span class="n">lower</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">upper</span><span class="si">}</span><span class="s2">) &quot;</span>
+                <span class="s2">&quot;with lower greater than upper&quot;</span>
+            <span class="p">)</span>
+        <span class="n">checked</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">lower</span><span class="p">,</span> <span class="n">upper</span><span class="p">))</span>
+    <span class="n">checked</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pair</span><span class="p">:</span> <span class="n">pair</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="ow">in</span> <span class="n">pairwise</span><span class="p">(</span><span class="n">checked</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">second</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">first</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.feasible_intervals() returned overlapping or &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;touching intervals (</span><span class="si">{</span><span class="n">first</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">first</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">) and &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">second</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">second</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">)&quot;</span>
+            <span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">violation_from_value</span><span class="p">,</span> <span class="bp">cls</span><span class="o">.</span><span class="n">feasible_intervals</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_BUNDLED_DEFINITIONS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">checked</span><span class="p">)</span>
+
+    <span class="n">probes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="n">finite_ends</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="p">{</span><span class="n">end</span> <span class="k">for</span> <span class="n">pair</span> <span class="ow">in</span> <span class="n">checked</span> <span class="k">for</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">pair</span> <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">end</span><span class="p">)}</span>
+    <span class="p">)</span>
+    <span class="n">margins</span> <span class="o">=</span> <span class="p">[(</span><span class="n">end</span><span class="p">,</span> <span class="n">_PROBE_STEPS</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">end</span><span class="p">)))</span> <span class="k">for</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">finite_ends</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_probe</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">end</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">margin</span> <span class="k">for</span> <span class="n">end</span><span class="p">,</span> <span class="n">margin</span> <span class="ow">in</span> <span class="n">margins</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="n">probes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">_BASE_PROBES</span><span class="p">:</span>
+        <span class="n">add_probe</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">finite_ends</span><span class="p">:</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">end</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">_PROBE_STEPS</span><span class="p">:</span>
+            <span class="n">add_probe</span><span class="p">(</span><span class="n">end</span> <span class="o">-</span> <span class="n">step</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span>
+            <span class="n">add_probe</span><span class="p">(</span><span class="n">end</span> <span class="o">+</span> <span class="n">step</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">first</span><span class="p">,</span> <span class="n">second</span> <span class="ow">in</span> <span class="n">pairwise</span><span class="p">(</span><span class="n">checked</span><span class="p">):</span>
+        <span class="n">gap_low</span><span class="p">,</span> <span class="n">gap_high</span> <span class="o">=</span> <span class="n">first</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">second</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">width</span> <span class="o">=</span> <span class="n">gap_high</span> <span class="o">-</span> <span class="n">gap_low</span>
+        <span class="k">for</span> <span class="n">fraction</span> <span class="ow">in</span> <span class="n">_GAP_FRACTIONS</span><span class="p">:</span>
+            <span class="n">add_probe</span><span class="p">(</span><span class="n">gap_low</span> <span class="o">+</span> <span class="n">fraction</span> <span class="o">*</span> <span class="n">width</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">probes</span><span class="p">:</span>
+        <span class="n">zero</span> <span class="o">=</span> <span class="n">constraint</span><span class="o">.</span><span class="n">violation_from_value</span><span class="p">(</span><span class="n">g</span><span class="p">)</span> <span class="o">==</span> <span class="mf">0.0</span>
+        <span class="n">inside</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">lower</span> <span class="o">&lt;=</span> <span class="n">g</span> <span class="o">&lt;=</span> <span class="n">upper</span> <span class="k">for</span> <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="ow">in</span> <span class="n">checked</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">zero</span> <span class="o">!=</span> <span class="n">inside</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.violation_from_value(</span><span class="si">{</span><span class="n">g</span><span class="si">!r}</span><span class="s2">) and &quot;</span>
+                <span class="s2">&quot;feasible_intervals() disagree at g=&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">g</span><span class="si">!r}</span><span class="s2">: violation_from_value returns &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;0&#39;</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">zero</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">&#39;a nonzero value&#39;</span><span class="si">}</span><span class="s2">, while feasible_intervals() &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;says the value is </span><span class="si">{</span><span class="s1">&#39;feasible&#39;</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">inside</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">&#39;infeasible&#39;</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">checked</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_constraint_matrix</span><span class="p">(</span><span class="n">g</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>

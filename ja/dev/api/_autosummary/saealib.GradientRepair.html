@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.GradientRepair &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
+    <title>saealib.GradientRepair &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=096fe288"></script>
+    <script src="../../_static/documentation_options.js?v=c30bad58"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -874,7 +874,11 @@
 <p>Implements the repair procedure of Chootinan &amp; Chen (2006): each iteration
 collects the violated constraints, their raw values, and their gradients
 into <code class="docutils literal notranslate"><span class="pre">ΔV</span></code> and <code class="docutils literal notranslate"><span class="pre">J</span></code>, and applies <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">&lt;-</span> <span class="pre">x</span> <span class="pre">+</span> <span class="pre">pinv(J)</span> <span class="pre">&#64;</span> <span class="pre">ΔV</span></code>.  A constraint
-without an analytical gradient uses a forward-difference approximation.</p>
+without an analytical gradient uses a forward-difference approximation.
+An infeasible value moves toward the nearest end of its nearest feasible
+interval from <code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code>; an <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code> that
+keeps the base <code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code> keeps target 0. The intervals
+are read and checked once per <code class="docutils literal notranslate"><span class="pre">repair()</span></code> call.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

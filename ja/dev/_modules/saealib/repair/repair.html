@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.repair.repair &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
+    <title>saealib.repair.repair &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=096fe288"></script>
+    <script src="../../../_static/documentation_options.js?v=c30bad58"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -977,6 +977,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">register_role</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">EqualityConstraint</span><span class="p">,</span> <span class="n">_feasible_intervals</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
@@ -1207,6 +1208,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    collects the violated constraints, their raw values, and their gradients</span>
 <span class="sd">    into ``ΔV`` and ``J``, and applies ``x &lt;- x + pinv(J) @ ΔV``.  A constraint</span>
 <span class="sd">    without an analytical gradient uses a forward-difference approximation.</span>
+<span class="sd">    An infeasible value moves toward the nearest end of its nearest feasible</span>
+<span class="sd">    interval from ``feasible_intervals()``; an ``EqualityConstraint`` that</span>
+<span class="sd">    keeps the base ``violation_from_value()`` keeps target 0. The intervals</span>
+<span class="sd">    are read and checked once per ``repair()`` call.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1239,22 +1244,37 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Apply simultaneous pseudoinverse updates toward feasibility.&quot;&quot;&quot;</span>
         <span class="k">del</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="n">EqualityConstraint</span>
-
+        <span class="n">checked</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">_feasible_intervals</span><span class="p">(</span><span class="n">constraint</span><span class="p">))</span> <span class="k">for</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="n">constraints</span>
+        <span class="p">]</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_iter</span><span class="p">):</span>
             <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
             <span class="n">delta_v</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="k">for</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="n">constraints</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">constraint</span><span class="p">,</span> <span class="n">intervals</span> <span class="ow">in</span> <span class="n">checked</span><span class="p">:</span>
                 <span class="n">value</span> <span class="o">=</span> <span class="n">constraint</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
-                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">EqualityConstraint</span><span class="p">):</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="nb">isinstance</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">EqualityConstraint</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="n">constraint</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="n">violation_from_value</span>
+                    <span class="ow">is</span> <span class="n">EqualityConstraint</span><span class="o">.</span><span class="n">violation_from_value</span>
+                <span class="p">):</span>
                     <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">constraint</span><span class="o">.</span><span class="n">tolerance</span><span class="p">:</span>
                         <span class="k">continue</span>
                     <span class="n">dv</span> <span class="o">=</span> <span class="o">-</span><span class="n">value</span>
+                <span class="k">elif</span> <span class="nb">any</span><span class="p">(</span><span class="n">lower</span> <span class="o">&lt;=</span> <span class="n">value</span> <span class="o">&lt;=</span> <span class="n">upper</span> <span class="k">for</span> <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="ow">in</span> <span class="n">intervals</span><span class="p">):</span>
+                    <span class="k">continue</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;=</span> <span class="n">constraint</span><span class="o">.</span><span class="n">threshold</span><span class="p">:</span>
-                        <span class="k">continue</span>
-                    <span class="n">dv</span> <span class="o">=</span> <span class="n">constraint</span><span class="o">.</span><span class="n">threshold</span> <span class="o">-</span> <span class="n">value</span>
+                    <span class="n">finite_ends</span> <span class="o">=</span> <span class="p">[</span>
+                        <span class="n">end</span>
+                        <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">intervals</span>
+                        <span class="k">for</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">interval</span>
+                        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">end</span><span class="p">)</span>
+                    <span class="p">]</span>
+                    <span class="n">ends</span> <span class="o">=</span> <span class="n">finite_ends</span> <span class="ow">or</span> <span class="p">[</span>
+                        <span class="n">end</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">intervals</span> <span class="k">for</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">interval</span>
+                    <span class="p">]</span>
+                    <span class="n">target</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">ends</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">end</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">end</span><span class="p">))</span>
+                    <span class="n">dv</span> <span class="o">=</span> <span class="n">target</span> <span class="o">-</span> <span class="n">value</span>
                 <span class="n">gradient</span> <span class="o">=</span> <span class="n">constraint</span><span class="o">.</span><span class="n">gradient</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">gradient</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">gradient</span> <span class="o">=</span> <span class="n">_numerical_gradient</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>

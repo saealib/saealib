@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Constraints and violation aggregation &#8212; saealib 0.1.1.dev267+g0bd2f30f6 documentation</title>
+    <title>Constraints and violation aggregation &#8212; saealib 0.1.1.dev268+gb694cad0c documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=90755926"></script>
+    <script src="../../_static/documentation_options.js?v=5a1116f6"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -675,7 +675,7 @@ Changing the aggregator while pymoo or DEAP is active is refused at the commit p
 When results of several islands are merged, their <code class="docutils literal notranslate"><span class="pre">cv</span></code> values are kept only if the islands use the same aggregator object, or the same type with equal parameters; otherwise a warning names the default sum and the merged rows are re-derived with it.</p>
 <section id="the-former-epsilon-aggregation">
 <h3>The former epsilon aggregation<a class="headerlink" href="#the-former-epsilon-aggregation" title="Link to this heading">#</a></h3>
-<p>The former <code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code> aggregation (<code class="docutils literal notranslate"><span class="pre">|h(x)|</span></code> for equalities and <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g(x)</span> <span class="pre">-</span> <span class="pre">threshold)</span> <span class="pre">**</span> <span class="pre">2</span></code> for inequalities, following <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id61" title="Efrén Mezura-Montes and Carlos A. Coello Coello. Constraint-handling in nature-inspired numerical optimization: past, present and future. Swarm and Evolutionary Computation, 1(4):173–194, 2011. doi:10.1016/j.swevo.2011.10.001.">1</a>]</span>) is a function of raw <code class="docutils literal notranslate"><span class="pre">g</span></code>.
+<p>The former <code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code> aggregation (<code class="docutils literal notranslate"><span class="pre">|h(x)|</span></code> for equalities and <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g(x)</span> <span class="pre">-</span> <span class="pre">threshold)</span> <span class="pre">**</span> <span class="pre">2</span></code> for inequalities, following <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id61" title="Efrén Mezura-Montes and Carlos A. Coello Coello. Constraint-handling in nature-inspired numerical optimization: past, present and future. Swarm and Evolutionary Computation, 1(4):173–194, 2011. doi:10.1016/j.swevo.2011.10.001.">1</a>]</span>) is a function of raw <code class="docutils literal notranslate"><span class="pre">g</span></code>. This example reads <code class="docutils literal notranslate"><span class="pre">constraint.threshold</span></code> directly, so it assumes constraints of the form <code class="docutils literal notranslate"><span class="pre">g</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>.
 Because <code class="docutils literal notranslate"><span class="pre">violations</span></code> already applies the equality tolerance, an equality inside its feasible band has violation zero there, while this example returns <code class="docutils literal notranslate"><span class="pre">abs(h)</span></code> (for example <code class="docutils literal notranslate"><span class="pre">0.05</span></code> for an equality value <code class="docutils literal notranslate"><span class="pre">0.05</span></code> with tolerance <code class="docutils literal notranslate"><span class="pre">0.1</span></code>); read raw <code class="docutils literal notranslate"><span class="pre">g</span></code> instead of changing the constraint’s tolerance, or you would change which solutions are reported as feasible.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -755,6 +755,22 @@ Override it to return an analytical gradient vector; otherwise <code class="docu
 The default is <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g</span> <span class="pre">-</span> <span class="pre">threshold)</span></code>.
 <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code> overrides only this method, defining its own conversion, <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">|h(x)|</span> <span class="pre">-</span> <span class="pre">tolerance)</span></code>.</p>
 </section>
+<section id="feasible-intervals">
+<h2>Feasible intervals<a class="headerlink" href="#feasible-intervals" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.feasible_intervals()</span></code> and <code class="docutils literal notranslate"><span class="pre">EqualityConstraint.feasible_intervals()</span></code> return the feasible values of the raw constraint value <code class="docutils literal notranslate"><span class="pre">g(x)</span></code> as a tuple of disjoint closed intervals <code class="docutils literal notranslate"><span class="pre">(lower,</span> <span class="pre">upper)</span></code>.
+The defaults are <code class="docutils literal notranslate"><span class="pre">((-inf,</span> <span class="pre">threshold),)</span></code> and <code class="docutils literal notranslate"><span class="pre">((-tolerance,</span> <span class="pre">tolerance),)</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">violation_from_value(g)</span> <span class="pre">==</span> <span class="pre">0</span></code> remains the definition of feasibility for results, archives, classification data, and comparators; a constraint used without the components below needs no new method and is never checked.
+Only <code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>, <code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>, and <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> read the intervals, and they check them before the first evaluation or at the start of a direct <code class="docutils literal notranslate"><span class="pre">score()</span></code> or <code class="docutils literal notranslate"><span class="pre">repair()</span></code> call, once per call.</p>
+<p>A subclass that overrides <code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code> in a class more derived than the one that defines <code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code> must also override <code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code>.
+When the violation only scales the base violation, return <code class="docutils literal notranslate"><span class="pre">super().feasible_intervals()</span></code>; otherwise return the intervals that agree with it.
+An empty result, NaN, a lower end above the upper end, and overlapping or touching intervals are refused; the order written does not matter.</p>
+<p>For a class other than the two bundled definitions, the components also compare <code class="docutils literal notranslate"><span class="pre">violation_from_value(g)</span> <span class="pre">==</span> <span class="pre">0</span></code> with the intervals at points far from every finite end and inside every gap, and refuse a mismatch with the value at which they differ; points closer than <code class="docutils literal notranslate"><span class="pre">1e-6</span> <span class="pre">*</span> <span class="pre">max(1,</span> <span class="pre">|end|)</span></code> to an end are not compared, so a difference or gap narrower than that step is not noticed.
+This comparison catches slips and is not a proof that an arbitrary constraint’s violation and intervals agree everywhere; if a correct declaration is refused because the violation was computed through a much larger centre value, write the violation as the distance from the interval ends.</p>
+<p>To compute the probability of feasibility, each interval contributes its Gaussian probability and the contributions are summed. An interval with <code class="docutils literal notranslate"><span class="pre">lower</span> <span class="pre">==</span> <span class="pre">-upper</span></code> uses the equality formula with <code class="docutils literal notranslate"><span class="pre">abs(mean)</span></code> and the upper end, bit for bit; other bounded intervals subtract the two end probabilities and use mirrored survival values when <code class="docutils literal notranslate"><span class="pre">mean</span> <span class="pre">&lt;=</span> <span class="pre">lower</span></code> so the upper tail does not cancel.
+If every interval of a constraint is a single point, <code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code> and <code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code> refuse it, because the probability is always 0 (as for an equality tolerance of 0).
+<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> moves an infeasible value to the nearest end of its nearest interval; an <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code> that keeps the base <code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code> keeps target 0.
+The results for the bundled constraints are unchanged.</p>
+</section>
 <section id="constraint-rules">
 <h2>Constraint rules<a class="headerlink" href="#constraint-rules" title="Link to this heading">#</a></h2>
 <p>A comparator delegates the treatment of constraints to its <code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>
@@ -814,9 +830,11 @@ one-objective problem with an extra violation column runs as a two-objective Par
 </section>
 <section id="augmented-lagrangian-with-a-controller">
 <h2>Augmented Lagrangian with a controller<a class="headerlink" href="#augmented-lagrangian-with-a-controller" title="Link to this heading">#</a></h2>
-<p>A rule can read raw <code class="docutils literal notranslate"><span class="pre">g</span></code> and use the problem constraints’ thresholds. Its
-multipliers are parameters of the rule; a controller updates them at commit
-points with <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> on <code class="docutils literal notranslate"><span class="pre">&quot;comparator.constraint_rule&quot;</span></code>.</p>
+<p>A rule can read raw <code class="docutils literal notranslate"><span class="pre">g</span></code> and use the problem constraints’ thresholds. This
+example, including its controller, assumes constraints of the form
+<code class="docutils literal notranslate"><span class="pre">g</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>. Its multipliers are parameters of the rule; a controller
+updates them at commit points with <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> on
+<code class="docutils literal notranslate"><span class="pre">&quot;comparator.constraint_rule&quot;</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ConstraintRule</span><span class="p">,</span>
@@ -972,6 +990,7 @@ points with <code class="docutils literal notranslate"><span class="pre">SetPara
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#repair">Repair</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#constraint-gradients">Constraint gradients</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#feasible-intervals">Feasible intervals</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#constraint-rules">Constraint rules</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#augmented-lagrangian-with-a-controller">Augmented Lagrangian with a controller</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related-components">Related components</a></li>

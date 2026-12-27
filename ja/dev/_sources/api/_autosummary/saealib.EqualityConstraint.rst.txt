@@ -18,6 +18,7 @@
    ~EqualityConstraint.__init__
    ~EqualityConstraint.evaluate
    ~EqualityConstraint.evaluate_with_violation
+   ~EqualityConstraint.feasible_intervals
    ~EqualityConstraint.gradient
    ~EqualityConstraint.violation
    ~EqualityConstraint.violation_from_value
@@ -37,6 +38,9 @@
 
 
 .. automethod:: saealib.EqualityConstraint.evaluate_with_violation
+
+
+.. automethod:: saealib.EqualityConstraint.feasible_intervals
 
 
 .. automethod:: saealib.EqualityConstraint.gradient

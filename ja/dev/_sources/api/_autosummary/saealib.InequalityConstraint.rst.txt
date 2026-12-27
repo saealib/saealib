@@ -18,6 +18,7 @@
    ~InequalityConstraint.__init__
    ~InequalityConstraint.evaluate
    ~InequalityConstraint.evaluate_with_violation
+   ~InequalityConstraint.feasible_intervals
    ~InequalityConstraint.gradient
    ~InequalityConstraint.violation
    ~InequalityConstraint.violation_from_value
@@ -37,6 +38,9 @@
 
 
 .. automethod:: saealib.InequalityConstraint.evaluate_with_violation
+
+
+.. automethod:: saealib.InequalityConstraint.feasible_intervals
 
 
 .. automethod:: saealib.InequalityConstraint.gradient

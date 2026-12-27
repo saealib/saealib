@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
+    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev268+gb694cad0c ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=096fe288"></script>
+    <script src="../../_static/documentation_options.js?v=c30bad58"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -676,7 +676,7 @@ pymooやDEAPの実行中は、制約規則の変更と同じ理由で集約の�
 複数の島の結果を統合するとき、すべての島の集約が同じオブジェクトか、同じ型で引数も等しければ<code class="docutils literal notranslate"><span class="pre">cv</span></code>の値を保ち、そうでなければ既定の合計を示す警告を出して統合した行を既定の合計で作り直します。</p>
 <section id="epsilon">
 <h3>以前のepsilon集約<a class="headerlink" href="#epsilon" title="Link to this heading">#</a></h3>
-<p>以前の<code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>の集約（等式は<code class="docutils literal notranslate"><span class="pre">|h(x)|</span></code>、不等式は<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g(x)</span> <span class="pre">-</span> <span class="pre">threshold)</span> <span class="pre">**</span> <span class="pre">2</span></code>、<span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id62" title="Efrén Mezura-Montes and Carlos A. Coello Coello. Constraint-handling in nature-inspired numerical optimization: past, present and future. Swarm and Evolutionary Computation, 1(4):173–194, 2011. doi:10.1016/j.swevo.2011.10.001.">1</a>]</span>）は、生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読む関数として表せます。
+<p>以前の<code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>の集約（等式は<code class="docutils literal notranslate"><span class="pre">|h(x)|</span></code>、不等式は<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g(x)</span> <span class="pre">-</span> <span class="pre">threshold)</span> <span class="pre">**</span> <span class="pre">2</span></code>、<span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id62" title="Efrén Mezura-Montes and Carlos A. Coello Coello. Constraint-handling in nature-inspired numerical optimization: past, present and future. Swarm and Evolutionary Computation, 1(4):173–194, 2011. doi:10.1016/j.swevo.2011.10.001.">1</a>]</span>）は、生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読む関数として表せます。この例は<code class="docutils literal notranslate"><span class="pre">constraint.threshold</span></code>を直接読むため、<code class="docutils literal notranslate"><span class="pre">g</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>の形の制約を前提とします。
 <code class="docutils literal notranslate"><span class="pre">violations</span></code>は等式の許容幅を反映済みなので、許容幅の内側では違反量が0になります。一方この例は<code class="docutils literal notranslate"><span class="pre">abs(h)</span></code>を返します（許容幅0.1で等式値0.05なら0.05）。等式の許容幅を0に変えるのではなく生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読んでください。許容幅を0にすると報告される実行可能性が変わるためです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -757,7 +757,23 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>はこのメソッドだけをオーバーライドし、<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">|h(x)|</span> <span class="pre">-</span> <span class="pre">tolerance)</span></code>を定義します。</p>
 </section>
 <section id="id8">
-<h2>制約規則<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<h2>実行可能区間<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.feasible_intervals()</span></code>と<code class="docutils literal notranslate"><span class="pre">EqualityConstraint.feasible_intervals()</span></code>は、生の制約値<code class="docutils literal notranslate"><span class="pre">g(x)</span></code>の実行可能な値を、互いに重ならない閉区間<code class="docutils literal notranslate"><span class="pre">(lower,</span> <span class="pre">upper)</span></code>のタプルとして返します。
+既定は<code class="docutils literal notranslate"><span class="pre">((-inf,</span> <span class="pre">threshold),)</span></code>と<code class="docutils literal notranslate"><span class="pre">((-tolerance,</span> <span class="pre">tolerance),)</span></code>です。</p>
+<p><code class="docutils literal notranslate"><span class="pre">violation_from_value(g)</span> <span class="pre">==</span> <span class="pre">0</span></code>は、結果、アーカイブ、分類学習データ、比較器の実行可能性の定義として残ります。以下に挙げる部品で使わない制約は新しいメソッドを必要とせず、検査もされません。
+区間を読むのは<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>、<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>、<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>だけで、実行の準備時、または直接の<code class="docutils literal notranslate"><span class="pre">score()</span></code>・<code class="docutils literal notranslate"><span class="pre">repair()</span></code>呼び出しの開始時に、呼び出しごとに1回だけ検査します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code>を<code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code>を定義するクラスより派生したクラスでオーバーライドする場合は、<code class="docutils literal notranslate"><span class="pre">feasible_intervals()</span></code>もオーバーライドする必要があります。
+違反量が基本の違反量を定数倍するだけなら<code class="docutils literal notranslate"><span class="pre">super().feasible_intervals()</span></code>を返し、そうでなければ違反量と一致する区間を返します。
+空の結果、NaN、上限より大きい下限、重なる区間、接する区間は拒否されます。書く順番は関係ありません。</p>
+<p>組み込みの2つの定義以外のクラスでは、各有限端の遠方、および各隙間の内側の点で<code class="docutils literal notranslate"><span class="pre">violation_from_value(g)</span> <span class="pre">==</span> <span class="pre">0</span></code>と区間を比較し、食い違う値で拒否します。各端から<code class="docutils literal notranslate"><span class="pre">1e-6</span> <span class="pre">*</span> <span class="pre">max(1,</span> <span class="pre">|end|)</span></code>より近い点は調べないため、その幅より狭い差や隙間は見つかりません。
+この比較は書き間違いを見つけるためのもので、任意の制約で両者がいたるところ一致することの証明ではなく、正しい宣言が拒否された場合は、大きな中心値を通した計算ではなく端からの距離として違反量を書いてください。</p>
+<p>実行可能性の確率は、各区間のガウス確率を合計して計算します。<code class="docutils literal notranslate"><span class="pre">lower</span> <span class="pre">==</span> <span class="pre">-upper</span></code>の区間は<code class="docutils literal notranslate"><span class="pre">abs(mean)</span></code>と上端を使う等式の式をビット単位でそのまま使い、それ以外の有界区間は両端の確率の差をとり、<code class="docutils literal notranslate"><span class="pre">mean</span> <span class="pre">&lt;=</span> <span class="pre">lower</span></code>では鏡像の生存確率の差を使って上側の裾の打ち消しを避けます。
+制約の全区間が1点だけなら、確率は常に0なので<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>と<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>は拒否します（等式の許容幅が0のときと同じです）。
+<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は実行不可能な値を最も近い区間の最も近い端へ動かします。基本の<code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code>を保つ<code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>は目標を0のままにします。
+組み込みの制約での結果は変わりません。</p>
+</section>
+<section id="id9">
+<h2>制約規則<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <p>比較器は制約の扱いを子コンポーネントの<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>に委ねます。規則は<code class="docutils literal notranslate"><span class="pre">apply(population)</span></code>から<code class="docutils literal notranslate"><span class="pre">(tier,</span> <span class="pre">values)</span></code>を返します。段が小さい行が常に勝ち、同じ段の行は<code class="docutils literal notranslate"><span class="pre">values</span></code>で比べます。<code class="docutils literal notranslate"><span class="pre">values</span></code>の先頭<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>列は<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>に従い、それより右の列は小さいほど良いです。<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は比較器が順位付けに使っている方向で、読み取り専用です。1目的問題に追加の違反列を付けると、<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>では2目的のPareto順位付けになります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -807,9 +823,9 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 </div>
 <p>組み込みの規則は<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=0.0)</span></code>（既定）、<code class="docutils literal notranslate"><span class="pre">Penalty(weight=10.0)</span></code>（全行を同じ段に置き、違反量で目的値を罰する）、<code class="docutils literal notranslate"><span class="pre">StochasticRanking(pf=0.45)</span></code>（Runarsson--Yaoの確率的ランキング。<code class="docutils literal notranslate"><span class="pre">rank_objectives</span></code>で比較器の目的順位を借ります）です。</p>
 </section>
-<section id="id9">
-<h2>コントローラーを使った拡張ラグランジュ法<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
-<p>規則は生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読み、問題の制約が持つしきい値を使えます。乗数は規則自身のパラメータとし、コントローラーが確定点で<code class="docutils literal notranslate"><span class="pre">comparator.constraint_rule</span></code>への<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>によって更新します。</p>
+<section id="id10">
+<h2>コントローラーを使った拡張ラグランジュ法<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<p>規則は生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読み、問題の制約が持つしきい値を使えます。この例はコントローラーも含めて<code class="docutils literal notranslate"><span class="pre">g</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>の形の制約を前提とします。乗数は規則自身のパラメータとし、コントローラーが確定点で<code class="docutils literal notranslate"><span class="pre">comparator.constraint_rule</span></code>への<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>によって更新します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ConstraintRule</span><span class="p">,</span>
@@ -887,16 +903,16 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 </pre></div>
 </div>
 </section>
-<section id="id10">
-<h2>関連コンポーネント<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<section id="id11">
+<h2>関連コンポーネント<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">制約付き最適化</span></a>：制約の定義と修復・違反集約の設定</p></li>
 <li><p><a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>：生の評価、実行可能性、Optimizerが持つ設定</p></li>
 <li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>を探索側の緩和として持つ<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code></p></li>
 </ul>
 </section>
-<section id="id11">
-<h2>参照<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
+<section id="id12">
+<h2>参照<a class="headerlink" href="#id12" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.ViolationAggregator.html#saealib.ViolationAggregator" title="saealib.ViolationAggregator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ViolationAggregator</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Repair.html#saealib.Repair" title="saealib.Repair"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Repair</span></code></a></p></li>
@@ -965,10 +981,11 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">修復</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">制約の勾配</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">制約規則</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">コントローラーを使った拡張ラグランジュ法</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">実行可能区間</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">制約規則</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">コントローラーを使った拡張ラグランジュ法</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">参照</a></li>
 </ul>
   </nav></div>
 

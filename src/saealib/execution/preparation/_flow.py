@@ -21,8 +21,10 @@ from saealib.surrogate.manager import (
     _predicts_declared,
 )
 from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
     ConstraintObjectiveSet,
     KNNConstraintObjectiveSet,
+    KNNObjectiveSet,
     TrainingSet,
 )
 
@@ -235,4 +237,14 @@ def _has_one_column_per_constraint(manager: Any, channel: str) -> bool:
     return own.build is TrainingSet.build and own._build in (
         ConstraintObjectiveSet._build,
         KNNConstraintObjectiveSet._build,
+    )
+
+
+def _has_one_column_per_objective(manager: Any, channel: str) -> bool:
+    """Return whether a bundled set builds the objective values of ``channel``."""
+    manager = _innermost_manager(manager, channel)
+    own = type(manager.training_set)
+    return own.build is TrainingSet.build and own._build in (
+        ArchiveObjectiveSet._build,
+        KNNObjectiveSet._build,
     )

@@ -67,7 +67,12 @@ from saealib.execution.preparation import _problem_checks, preparation_diagnosti
 from saealib.initializers import GenomeInitializer
 from saealib.initializers import RandomInitializer as DrivenRandom
 from saealib.space import PermutationSpace
-from saealib.surrogate import SklearnGPRSurrogate
+from saealib.surrogate import (
+    ConstraintObjectiveSet,
+    FeasibilityClassificationSet,
+    GlobalSurrogateManager,
+    SklearnGPRSurrogate,
+)
 
 
 def _box_problem(dim: int, low: float, high: float, direction: float = -1.0) -> Problem:
@@ -464,7 +469,7 @@ def test_acquisition_refuses_zero_equality_tolerance_at_preparation(
     )
     strategy = individual_strategy(
         problem,
-        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+        manager=GlobalSurrogateManager(SklearnGPRSurrogate(), ConstraintObjectiveSet()),
         acquisition=acquisition,
     )
     root = Optimizer(
@@ -716,3 +721,130 @@ def test_gradient_repair_refuses_unusable_constraint_intervals_at_preparation() 
     assert found[0].code == "invalid_constraint_intervals"
     assert "_MissingIntervals" in found[0].message
     assert "feasible_intervals" in found[0].message
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [ProbabilityOfFeasibility(), ProductOfFeasibility()],
+    ids=lambda acquisition: type(acquisition).__name__,
+)
+def test_feasibility_probabilities_refuse_labels_at_preparation_with_advice(
+    acquisition: AcquisitionFunction,
+) -> None:
+    problem = Problem(
+        lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0]), threshold=1.0)],
+    )
+    strategy = individual_strategy(
+        problem,
+        manager=GlobalSurrogateManager(
+            SklearnGPRSurrogate(), FeasibilityClassificationSet()
+        ),
+        acquisition=acquisition,
+    )
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    found = [
+        item
+        for item in diagnostics
+        if item.severity is Severity.ERROR
+        and item.path == Position.parse("strategy.acquisition")
+    ]
+    assert len(found) == 1
+    assert "classification model" in found[0].message
+    assert "MeanPrediction" in found[0].message
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [ProbabilityOfFeasibility(), ProductOfFeasibility()],
+    ids=lambda acquisition: type(acquisition).__name__,
+)
+def test_feasibility_probabilities_refuse_objective_predictions_at_preparation(
+    acquisition: AcquisitionFunction,
+) -> None:
+    problem = Problem(
+        lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0]), threshold=1.0)],
+    )
+    strategy = individual_strategy(
+        problem,
+        manager=rbf_surrogate_manager(SklearnGPRSurrogate()),
+        acquisition=acquisition,
+    )
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    found = [
+        item
+        for item in diagnostics
+        if item.severity is Severity.ERROR
+        and item.path == Position.parse("strategy.acquisition")
+    ]
+    assert len(found) == 1
+    assert "objective values" in found[0].message
+
+
+@pytest.mark.parametrize("kind", ("objective", "constraint"))
+def test_pof_requires_explicit_obj_idx_at_preparation_when_columns_are_known(
+    kind: str,
+) -> None:
+    if kind == "objective":
+        problem = Problem(
+            lambda x: np.asarray(
+                [float(x[0] ** 2 + x[1] ** 2), float((x[0] - 1.0) ** 2 + x[1] ** 2)]
+            ),
+            dim=2,
+            n_obj=2,
+            direction=np.asarray([-1.0, -1.0]),
+            lb=[-2.0, -2.0],
+            ub=[2.0, 2.0],
+            constraints=[InequalityConstraint(lambda x: float(x[0]), threshold=1.0)],
+        )
+        manager = rbf_surrogate_manager(SklearnGPRSurrogate())
+    else:
+        problem = Problem(
+            lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+            dim=2,
+            n_obj=1,
+            direction=np.asarray([-1.0]),
+            lb=[-2.0, -2.0],
+            ub=[2.0, 2.0],
+            constraints=[
+                InequalityConstraint(lambda x: float(x[0]), threshold=1.0),
+                InequalityConstraint(lambda x: float(x[1]), threshold=1.0),
+            ],
+        )
+        manager = GlobalSurrogateManager(
+            SklearnGPRSurrogate(), ConstraintObjectiveSet()
+        )
+    strategy = individual_strategy(
+        problem,
+        manager=manager,
+        acquisition=ProbabilityOfFeasibility(constraint_idx=0),
+    )
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    found = [
+        item
+        for item in diagnostics
+        if item.severity is Severity.ERROR
+        and item.path == Position.parse("strategy.acquisition")
+    ]
+    assert len(found) == 1
+    assert "obj_idx" in found[0].message

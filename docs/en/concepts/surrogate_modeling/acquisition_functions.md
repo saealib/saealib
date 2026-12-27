@@ -69,8 +69,8 @@ Acquisition functions with no notion of objective direction, such as feasibility
 | `EHVIAcquisition` | Expected Hypervolume Improvement {cite}`emmerich2006ehvi,hupkens2015ehvi,daulton2020ehvi`. For multi-objective use | objective | `True` |
 | `SMSEGOAcquisition` | An SMS-EMOA-style hypervolume indicator (SMS-EGO, proposed by Ponweiser et al., 2008). For multi-objective use | objective | `True` |
 | `ParEGOAcquisition` | ParEGO via random scalarization {cite}`knowles2006parego,chugh2020scalarizing`. For multi-objective use | objective | `True` |
-| `ProbabilityOfFeasibility` | Feasibility probability for a single constraint {cite}`schonlau1997pof,gelbart2014pof` | all three | `True` |
-| `ProductOfFeasibility` | Product of feasibility probabilities across multiple constraints {cite}`gelbart2014pof` | all three | `True` |
+| `ProbabilityOfFeasibility` | Feasibility probability for a single constraint {cite}`schonlau1997pof,gelbart2014pof` | objective, constraint | `True` |
+| `ProductOfFeasibility` | Product of feasibility probabilities across multiple constraints {cite}`gelbart2014pof` | objective, constraint | `True` |
 | `NoveltyAcquisition` | Mean distance to the nearest archive points | — | `False` |
 | `InverseDensityAcquisition` | Inverse archive neighborhood density | — | `False` |
 | `MaximinDistanceAcquisition` | Candidate and archive diversity criterion | — | `False` |
@@ -84,10 +84,11 @@ See the uncertainty-support table in [Surrogate](surrogate.md) for details.
 `MaxUncertainty`/`ProbabilityOfFeasibility`/`ProductOfFeasibility` have `direction_sensitive = False`.
 This is because the magnitude of uncertainty or a feasibility probability has no notion of maximizing vs. minimizing direction.
 
-`ProbabilityOfFeasibility`/`ProductOfFeasibility` are used paired with a regression surrogate that predicts a constraint value `g`, not with a classifier: the label of `FeasibilityClassificationSet` marks feasible rows with 1, the opposite direction from `g`, where smaller is better.
+`ProbabilityOfFeasibility`/`ProductOfFeasibility` are used paired with a regression surrogate that predicts a constraint value `g`, not with a classifier: the label of `FeasibilityClassificationSet` marks feasible rows with 1, the opposite direction from `g`, where smaller is better. Both refuse predictions of labels or ranks (`"score"`); to rank rows by a learned feasibility label, use a classification model with `MeanPrediction`.
 When bound to a problem with constraints, each predicted column uses that constraint's `feasible_intervals()`: an inequality `g(x) <= threshold` uses `Phi((threshold - mu) / sigma)`, an equality constraint `|h(x)| <= tolerance` uses the probability of the interval `[-tolerance, tolerance]`, and several intervals are summed, with the column order following the constraint order. Without a bound problem or without constraints on it, the boundary remains 0.
+Objective predictions are accepted without constraints; with constraints they are refused unless `constraint_idx` or `constraint_indices` names the constraint that the predicted objective itself is constrained by.
 A constraint class that overrides `violation_from_value()` must also state `feasible_intervals()` when it is used with `ProbabilityOfFeasibility`, `ProductOfFeasibility`, or `GradientRepair`; see [Constraints and violation aggregation](../problem_and_ranking/constraints.md).
-Use `ProbabilityOfFeasibility(obj_idx=..., constraint_idx=...)` or `ProductOfFeasibility(constraint_indices=...)` when the predicted columns do not name the bound constraints one-to-one; omitting those arguments maps columns to constraints only when the prediction has one column per constraint, and otherwise compares with 0 only when every constraint's feasible intervals are `((-inf, 0),)`.
+Use `ProbabilityOfFeasibility(obj_idx=..., constraint_idx=...)` or `ProductOfFeasibility(constraint_indices=...)` when the predicted columns do not name the bound constraints one-to-one; omitting those arguments maps columns to constraints only when the prediction has one column per constraint. `ProbabilityOfFeasibility` also accepts one column for several constraints when all of them have the same feasible intervals; it cannot notice that one of those constraints was not learned. `ProductOfFeasibility` refuses such a mismatch and names `ProbabilityOfFeasibility`. When `constraint_idx` is given and the prediction has two or more columns, `ProbabilityOfFeasibility` requires `obj_idx` to be given too: an explicit `0` counts as given, while an omitted `obj_idx` means column 0 elsewhere. Saved presets keep an omitted `obj_idx` distinct from an explicit `0`.
 The typical usage is to extract training data with [TrainingSet](training_set.md)'s `ConstraintObjectiveSet`, and combine it with the objective-side acquisition function (e.g. EI) via `CompositeAcquisition`'s `product_combine`.
 
 ```python

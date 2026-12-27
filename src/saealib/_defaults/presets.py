@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 import yaml
 
+from saealib.acquisition.pof import ProbabilityOfFeasibility
 from saealib.component._direction import _Directed
 from saealib.component.base import Component
 from saealib.component.position import Position
@@ -95,6 +96,8 @@ class _PresetWritePolicy:
         """Return whether a constructor parameter is left out of the file."""
         if name == "direction" and isinstance(component, _Directed):
             return True
+        if name == "obj_idx" and isinstance(component, ProbabilityOfFeasibility):
+            return not component._obj_idx_given and component.obj_idx == 0
         return name in _STRIPPED_PARAMS or self._is_problem(value)
 
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:

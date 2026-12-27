@@ -35,7 +35,11 @@ from saealib import (
     max_fe,
     save_preset,
 )
-from saealib.acquisition import MeanPrediction, NoveltyAcquisition
+from saealib.acquisition import (
+    MeanPrediction,
+    NoveltyAcquisition,
+    ProbabilityOfFeasibility,
+)
 from saealib.acquisition.ehvi import EHVIAcquisition
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.crossover import CrossoverCategorical, CrossoverIntegerSBX
@@ -1337,3 +1341,34 @@ def test_a_preset_with_a_component_direction_explains_what_to_do(
         ValidationError, match=f"{component} does not take a direction.*Problem"
     ):
         driving.Optimizer(problem, **load_preset(path)).create_runtime(seed=0)
+
+
+def test_saved_preset_keeps_omitted_and_explicit_obj_idx(tmp_path: Path) -> None:
+    problem = _problem()
+    omitted = driving.Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(
+            0.2, algorithm=_ga(), acquisition=ProbabilityOfFeasibility(constraint_idx=0)
+        ),
+    )
+    explicit = driving.Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(
+            0.2,
+            algorithm=_ga(),
+            acquisition=ProbabilityOfFeasibility(obj_idx=0, constraint_idx=0),
+        ),
+    )
+    omitted_path = save_preset(omitted, tmp_path / "omitted.yaml")
+    explicit_path = save_preset(explicit, tmp_path / "explicit.yaml")
+    omitted_text = omitted_path.read_text("utf-8")
+    explicit_text = explicit_path.read_text("utf-8")
+    assert "obj_idx" not in omitted_text
+    assert "obj_idx: 0" in explicit_text
+
+    omitted_reloaded = driving.Optimizer(problem, **load_preset(omitted_path))
+    explicit_reloaded = driving.Optimizer(problem, **load_preset(explicit_path))
+    omitted_again = save_preset(omitted_reloaded, tmp_path / "omitted_again.yaml")
+    explicit_again = save_preset(explicit_reloaded, tmp_path / "explicit_again.yaml")
+    assert "obj_idx" not in omitted_again.read_text("utf-8")
+    assert "obj_idx: 0" in explicit_again.read_text("utf-8")

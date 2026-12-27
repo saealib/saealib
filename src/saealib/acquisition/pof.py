@@ -16,7 +16,12 @@ from saealib.component._bindings import _binding_of
 from saealib.component.base import Component
 from saealib.exceptions import ValidationError
 from saealib.problem.constraint import _feasible_intervals
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate.prediction import (
+    _OBJECTIVE_TARGET,
+    _SCORE_TARGET,
+    SurrogatePrediction,
+    _stored_kind,
+)
 
 if TYPE_CHECKING:
     from saealib.diagnostics import Diagnostic
@@ -32,6 +37,31 @@ def _bound_constraints(component: Component) -> tuple[Any, ...]:
 
 
 _DEFAULT_INTERVALS: tuple[tuple[float, float], ...] = ((-np.inf, 0.0),)
+_LABEL_ADVICE = (
+    "Use a classification model for feasibility with MeanPrediction, or train a "
+    "regression surrogate on ConstraintObjectiveSet."
+)
+
+
+def _refuse_labels(kind: str | None) -> None:
+    if kind == _SCORE_TARGET:
+        raise ValidationError(
+            "the surrogate predicts labels or ranks, not constraint values. "
+            + _LABEL_ADVICE
+        )
+
+
+def _refuse_objectives(kind: str | None, argument: str) -> None:
+    if kind == _OBJECTIVE_TARGET:
+        raise ValidationError(
+            "the surrogate predicts objective values, not the constraints. Train it "
+            "on ConstraintObjectiveSet, read the channel that holds the constraints, "
+            f"or pass {argument} if the predicted objective is itself constrained"
+        )
+
+
+def _kind_of(prediction: SurrogatePrediction) -> str | None:
+    return _stored_kind(prediction.channels[prediction._main])
 
 
 def _named_constraints(
@@ -105,7 +135,10 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     and for several disjoint intervals the probabilities are summed. A
     constraint class that overrides ``violation_from_value()`` must also state
     ``feasible_intervals()``. A constraint whose every feasible interval is a
-    single point is refused, as an equality with tolerance 0 is.
+    single point is refused, as an equality with tolerance 0 is. Predictions of
+    labels or ranks are refused; use a classification model with
+    ``MeanPrediction`` instead. With constraints, objective predictions are
+    refused unless ``constraint_idx`` names the constraint that is predicted.
 
     Typically used in combination with another acquisition function
     (e.g., EI * PoF) to handle black-box constraints.
@@ -114,13 +147,18 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
 
     Parameters
     ----------
-    obj_idx : int
-        Index of the predicted column to evaluate. Default: 0.
+    obj_idx : int or None, optional
+        Index of the predicted column to evaluate. Default: None, which reads
+        column 0; an explicit 0 counts as given. When ``constraint_idx`` is
+        given and the prediction has two or more columns, ``obj_idx`` must be
+        given too.
     constraint_idx : int or None, optional
         Index of the problem's constraint that the column predicts. When
         omitted, the surrogate must predict one column per constraint, in the
-        order of the constraints. Constraints whose feasible intervals are all
-        ``(-inf, 0)`` need no such match.
+        order of the constraints, or one column when all constraints have the
+        same feasible intervals. A prediction of objective values needs this
+        argument when the problem has constraints, because the predicted
+        objective is otherwise not known to be constrained.
 
     References
     ----------
@@ -134,19 +172,20 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     (Constraint-handling with independent surrogates.)
     """
 
-    reads = ("objective", "score", "constraint")
+    reads = ("objective", "constraint")
     requires_uncertainty = True
     # Feasibility probability has no notion of objective direction.
     direction_sensitive: bool = False
 
     def __init__(
         self,
-        obj_idx: int = 0,
+        obj_idx: int | None = None,
         reference: Any = None,
         *,
         constraint_idx: int | None = None,
     ):
-        self.obj_idx = obj_idx
+        self._obj_idx_given = obj_idx is not None
+        self.obj_idx = 0 if obj_idx is None else obj_idx
         self.reference = reference
         self.constraint_idx = constraint_idx
 
@@ -157,35 +196,40 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         if self.obj_idx < 0:
             raise ValidationError(f"obj_idx must be at least 0, got {self.obj_idx}")
         _check_probability_intervals(
-            self._intervals(tuple(problem.constraints or ()), None)
+            self._check_columns(tuple(problem.constraints or ()), None, None)
         )
         return ()
 
-    def _intervals(
-        self, constraints: tuple[Any, ...], n_columns: int | None
+    def _check_columns(
+        self, constraints: tuple[Any, ...], kind: str | None, n_columns: int | None
     ) -> tuple[tuple[float, float], ...]:
+        """Return the feasible intervals of the column read, or refuse it."""
+        constraints = tuple(constraints)
+        _refuse_labels(kind)
         if self.constraint_idx is not None:
+            if n_columns is not None and n_columns >= 2 and not self._obj_idx_given:
+                raise ValidationError(
+                    f"constraint_idx selects a constraint and the prediction has "
+                    f"{n_columns} columns; pass obj_idx to name the column "
+                    "(obj_idx=0 reads the first column)"
+                )
             selected = _named_constraints(
                 constraints, [self.constraint_idx], None, "constraint_idx"
             )
             return _feasible_intervals(selected[0])
         if not constraints:
             return _DEFAULT_INTERVALS
+        _refuse_objectives(kind, "constraint_idx")
         intervals = tuple(_feasible_intervals(item) for item in constraints)
-        if all(item == _DEFAULT_INTERVALS for item in intervals):
-            return _DEFAULT_INTERVALS
-        if n_columns is not None and n_columns != len(constraints):
-            raise ValidationError(
-                f"the surrogate predicts {n_columns} columns for {len(constraints)} "
-                "constraints; pass constraint_idx to name the constraint of each "
-                "column"
-            )
-        if self.obj_idx >= len(constraints):
-            raise ValidationError(
-                f"obj_idx {self.obj_idx} has no constraint at the same position; "
-                "pass constraint_idx to name the constraint it predicts"
-            )
-        return intervals[self.obj_idx]
+        if n_columns is None or n_columns == len(constraints):
+            if self.obj_idx < len(constraints):
+                return intervals[self.obj_idx]
+        elif self.obj_idx < n_columns and len(set(intervals)) == 1:
+            return intervals[0]
+        raise ValidationError(
+            f"predicted column {self.obj_idx} does not say which of the "
+            f"{len(constraints)} constraints it holds; pass constraint_idx to name it"
+        )
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -221,8 +265,9 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         TypeError
             If prediction does not contain uncertainty estimates.
         ValidationError
-            If the constraint a predicted column stands for cannot be determined,
-            its feasible intervals are unusable, or they disagree with its
+            If the prediction holds labels or unnamed objective values with
+            constraints, the column or constraint selection does not fit, its
+            feasible intervals are unusable, or they disagree with its
             ``violation_from_value()``.
         """
         if not prediction.has_uncertainty:
@@ -240,7 +285,11 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         mu = prediction.value[:, self.obj_idx]  # (n_samples,)
         sigma = prediction.std[:, self.obj_idx]  # (n_samples,)
         return _probability(
-            mu, sigma, self._intervals(_bound_constraints(self), n_columns)
+            mu,
+            sigma,
+            self._check_columns(
+                _bound_constraints(self), _kind_of(prediction), n_columns
+            ),
         )
 
 
@@ -259,6 +308,11 @@ class ProductOfFeasibility(PointwiseAcquisition):
     constraint, each column uses its constraint's feasible intervals and sums
     the probabilities over them. A constraint class that overrides
     ``violation_from_value()`` must also state ``feasible_intervals()``.
+    Predictions of labels or ranks are refused; use a classification model with
+    ``MeanPrediction`` instead. With constraints, objective predictions are
+    refused unless ``constraint_indices`` names the constraint of each column.
+    One column for several constraints is refused, even when their intervals
+    agree; use ``ProbabilityOfFeasibility`` there.
 
     This is the standard acquisition function for constrained Bayesian
     optimisation with independent constraint surrogates
@@ -277,8 +331,9 @@ class ProductOfFeasibility(PointwiseAcquisition):
     constraint_indices : sequence of int or None, optional
         Index of the problem's constraint that each column predicts. When
         omitted, the surrogate must predict one column per constraint, in the
-        order of the constraints. Constraints whose feasible intervals are all
-        ``(-inf, 0)`` need no such match.
+        order of the constraints. A prediction of objective values needs this
+        argument when the problem has constraints, because the predicted
+        objective is otherwise not known to be constrained.
 
     Notes
     -----
@@ -295,7 +350,7 @@ class ProductOfFeasibility(PointwiseAcquisition):
     Conceptual origin also draws on Eriksson & Poloczek (2021), SCBO.
     """
 
-    reads = ("objective", "score", "constraint")
+    reads = ("objective", "constraint")
     requires_uncertainty = True
     # Feasibility probability has no notion of objective direction.
     direction_sensitive: bool = False
@@ -309,14 +364,17 @@ class ProductOfFeasibility(PointwiseAcquisition):
         self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Refuse a constraint selection that does not fit the problem."""
-        intervals = self._intervals(tuple(problem.constraints or ()), None)
+        intervals = self._check_columns(tuple(problem.constraints or ()), None, None)
         for item in intervals or ():
             _check_probability_intervals(item)
         return ()
 
-    def _intervals(
-        self, constraints: tuple[Any, ...], n_columns: int | None
+    def _check_columns(
+        self, constraints: tuple[Any, ...], kind: str | None, n_columns: int | None
     ) -> list[tuple[tuple[float, float], ...]] | None:
+        """Return the feasible intervals per column, or refuse the prediction."""
+        constraints = tuple(constraints)
+        _refuse_labels(kind)
         if self.constraint_indices is not None:
             named = _named_constraints(
                 constraints, self.constraint_indices, n_columns, "constraint_indices"
@@ -324,16 +382,15 @@ class ProductOfFeasibility(PointwiseAcquisition):
             return [_feasible_intervals(item) for item in named]
         if not constraints:
             return None
-        intervals = [_feasible_intervals(item) for item in constraints]
-        if all(item == _DEFAULT_INTERVALS for item in intervals):
-            return None
+        _refuse_objectives(kind, "constraint_indices")
         if n_columns is not None and n_columns != len(constraints):
             raise ValidationError(
                 f"the surrogate predicts {n_columns} columns for {len(constraints)} "
                 "constraints; pass constraint_indices to name the constraint of each "
-                "column"
+                "column, or use ProbabilityOfFeasibility for one column that combines "
+                "constraints with the same feasible intervals"
             )
-        return intervals
+        return [_feasible_intervals(item) for item in constraints]
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
@@ -371,8 +428,9 @@ class ProductOfFeasibility(PointwiseAcquisition):
         TypeError
             If prediction does not contain uncertainty estimates.
         ValidationError
-            If the constraint a predicted column stands for cannot be determined,
-            its feasible intervals are unusable, or they disagree with its
+            If the prediction holds labels or unnamed objective values with
+            constraints, the columns do not fit the constraints, its feasible
+            intervals are unusable, or they disagree with its
             ``violation_from_value()``.
         """
         if not prediction.has_uncertainty:
@@ -383,7 +441,9 @@ class ProductOfFeasibility(PointwiseAcquisition):
         assert prediction.std is not None
         mu = prediction.value  # (n_samples, n_constraints)
         sigma = prediction.std
-        intervals = self._intervals(_bound_constraints(self), mu.shape[1])
+        intervals = self._check_columns(
+            _bound_constraints(self), _kind_of(prediction), mu.shape[1]
+        )
         if intervals is None:
             return product_of_feasibility_kernel(mu, sigma)
         scores = np.ones(len(mu), dtype=np.float64)

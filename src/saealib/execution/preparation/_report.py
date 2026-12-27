@@ -7,6 +7,11 @@ from typing import Any, NamedTuple, TypeGuard
 
 from saealib._rules import _kind_is_read, _uncertainty_arrives, _weights_fit
 from saealib._weights import _validate_weights
+from saealib.acquisition.pof import (
+    _LABEL_ADVICE,
+    ProbabilityOfFeasibility,
+    ProductOfFeasibility,
+)
 from saealib.component.position import Position
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
@@ -22,6 +27,7 @@ from saealib.execution.preparation._flow import (
     _Flow,
     _has_known_columns,
     _has_one_column_per_constraint,
+    _has_one_column_per_objective,
     _Reading,
     _role_positions,
 )
@@ -140,8 +146,11 @@ def _kind_mismatch(
     manager: Position,
     reads: tuple[str, ...] = (_OBJECTIVE_TARGET,),
     hint: str = "",
+    advice_override: str | None = None,
 ) -> Diagnostic:
-    if not isinstance(provider, PairwiseSurrogateManager):
+    if advice_override is not None:
+        advice = advice_override + hint
+    elif not isinstance(provider, PairwiseSurrogateManager):
         advice = _advice(kind, reads) + hint
     else:
         advice = _PAIRWISE_PAIR if _OBJECTIVE_TARGET in reads else _OWN_WIN_RATE
@@ -238,6 +247,7 @@ def _kind_diagnostics(part: _OptimizationPart, flow: _Flow) -> Iterator[Diagnost
             misreading = _misreading(reading.acquisition, reading.kind)
             if misreading is not None:
                 text, reads = misreading
+                override = _label_advice_for(reading.acquisition, reading.kind)
                 yield _kind_mismatch(
                     path,
                     text,
@@ -246,7 +256,16 @@ def _kind_diagnostics(part: _OptimizationPart, flow: _Flow) -> Iterator[Diagnost
                     flow.manager_position,
                     reads,
                     _channel_hint(reading.acquisition, reads),
+                    override,
                 )
+
+
+def _label_advice_for(acquisition: Any, kind: str | None) -> str | None:
+    if kind != _SCORE_TARGET:
+        return None
+    if isinstance(acquisition, (ProbabilityOfFeasibility, ProductOfFeasibility)):
+        return _LABEL_ADVICE
+    return None
 
 
 def _objective_reader_diagnostics(
@@ -353,3 +372,61 @@ def _weight_count_diagnostics(
             name=name,
             expected=expected,
         )
+
+
+def _known_column_count(
+    flow: _Flow, reading: _Reading, problem: Any, constraints: tuple[Any, ...]
+) -> int | None:
+    if not _has_known_columns(flow.manager, reading.channel):
+        return None
+    if reading.kind == _CONSTRAINT_TARGET and _has_one_column_per_constraint(
+        flow.manager, reading.channel
+    ):
+        return len(constraints)
+    if reading.kind == _OBJECTIVE_TARGET and _has_one_column_per_objective(
+        flow.manager, reading.channel
+    ):
+        expected, _ = _read_declaration(problem, "n_obj")
+        return expected if isinstance(expected, int) else None
+    return None
+
+
+def _check_constraint_columns(
+    part: _OptimizationPart, problem: Any
+) -> tuple[Diagnostic, ...]:
+    """Refuse feasibility probabilities of columns that hold no named constraint."""
+    facts = _facts_of(part)
+    constraints = tuple(getattr(problem, "constraints", None) or ())
+    if facts.broken_declarations or not constraints:
+        return ()
+    found: list[Diagnostic] = []
+    for flow in facts.flows:
+        for path, readings in flow.readings:
+            for reading in readings:
+                reader = reading.acquisition
+                if (
+                    not isinstance(
+                        reader, (ProbabilityOfFeasibility, ProductOfFeasibility)
+                    )
+                    or reading.kind is None
+                    or _misreading(reader, reading.kind) is not None
+                ):
+                    continue
+                n_columns = _known_column_count(flow, reading, problem, constraints)
+                try:
+                    reader._check_columns(constraints, None, None)
+                except ValidationError:
+                    continue
+                try:
+                    reader._check_columns(constraints, reading.kind, n_columns)
+                except ValidationError as error:
+                    found.append(
+                        Diagnostic(
+                            severity=Severity.ERROR,
+                            code="prediction_kind_mismatch",
+                            message=str(error),
+                            path=path,
+                            related=(flow.manager_position,),
+                        )
+                    )
+    return tuple(found)

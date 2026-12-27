@@ -18,6 +18,7 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.problem.constraint import EqualityConstraint, _feasible_intervals
 from saealib.registry import register
 
 if TYPE_CHECKING:
@@ -253,11 +254,6 @@ class GradientRepair(Repair):
     ) -> np.ndarray:
         """Apply simultaneous pseudoinverse updates toward feasibility."""
         del lb, ub
-        from saealib.problem.constraint import (
-            EqualityConstraint,
-            _feasible_intervals,
-        )
-
         checked = [
             (constraint, _feasible_intervals(constraint)) for constraint in constraints
         ]

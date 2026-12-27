@@ -8,6 +8,7 @@ from typing import Any, cast
 from saealib.component.base import Component
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
+from saealib.exceptions import ValidationError
 from saealib.execution._optimization_parts import (
     _carries_role,
     _OptimizationPart,
@@ -17,7 +18,12 @@ from saealib.execution.preparation._common import (
     _declaration,
     _read_declaration,
 )
-from saealib.execution.preparation._report import _check_weights
+from saealib.execution.preparation._report import (
+    _check_constraint_columns,
+    _check_weights,
+)
+from saealib.problem.constraint import _feasible_intervals
+from saealib.repair import GradientRepair
 
 __all__ = ["_component_checks"]
 
@@ -533,10 +539,6 @@ def _repair_interval_diagnostics(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
     """Refuse repair parts whose constraints have unusable feasible intervals."""
-    from saealib.exceptions import ValidationError
-    from saealib.problem.constraint import _feasible_intervals
-    from saealib.repair import GradientRepair
-
     constraints = getattr(problem, "constraints", None) or ()
     if not constraints:
         return ()
@@ -629,5 +631,6 @@ def _problem_component_checks(
         *_comparator_diagnostics(part, problem),
         *_pymoo_constraint_rule_diagnostics(part),
         *_check_weights(part, problem),
+        *_check_constraint_columns(part, problem),
         *_repair_diagnostics(part, problem),
     )

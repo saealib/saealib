@@ -43,7 +43,7 @@ from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -1046,20 +1046,20 @@ class TestProbabilityOfFeasibility:
         ):
             acquisition.score(pred)
 
-    def test_mismatched_columns_with_zero_inequalities_compares_with_zero(
+    def test_one_column_for_several_constraints_with_same_intervals_is_accepted(
         self,
     ) -> None:
         problem = _problem_with_constraints(
             [
-                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
-                InequalityConstraint(lambda x: float(x[0]), threshold=0.0),
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.5),
+                InequalityConstraint(lambda x: float(x[0]), threshold=0.5),
             ]
         )
-        pred = objective_prediction(value=[[5.0]], std=[[1.0]])
+        pred = objective_prediction(value=[[0.5]], std=[[1.0]])
         acquisition = ProbabilityOfFeasibility()
         with _standalone(acquisition, problem, seed=0):
             score = acquisition.score(pred)[0]
-        assert score == pytest.approx(norm.cdf(-5.0), rel=1e-6)
+        assert score == pytest.approx(norm.cdf(0.0), rel=1e-6)
 
     def test_negative_obj_idx_is_rejected(self) -> None:
         pred = objective_prediction(value=[[-1.0]], std=[[1.0]])
@@ -1227,7 +1227,7 @@ class TestProductOfFeasibility:
         ):
             acquisition.score(pred)
 
-    def test_mismatched_columns_with_zero_inequalities_compares_with_zero(
+    def test_one_column_for_several_constraints_is_refused_and_names_pof(
         self,
     ) -> None:
         problem = _problem_with_constraints(
@@ -1238,9 +1238,11 @@ class TestProductOfFeasibility:
         )
         pred = objective_prediction(value=[[5.0]], std=[[1.0]])
         acquisition = ProductOfFeasibility()
-        with _standalone(acquisition, problem, seed=0):
-            score = acquisition.score(pred)[0]
-        assert score == pytest.approx(norm.cdf(-5.0), rel=1e-6)
+        with (
+            _standalone(acquisition, problem, seed=0),
+            pytest.raises(ValidationError, match="ProbabilityOfFeasibility"),
+        ):
+            acquisition.score(pred)
 
     def test_constraint_indices_length_must_match_columns(self) -> None:
         problem = _problem_with_constraints(
@@ -1634,3 +1636,122 @@ def test_feasibility_component_reads_intervals_once_per_score_call() -> None:
         with _standalone(acquisition, problem, seed=0):
             acquisition.score(prediction)
         assert constraint.calls == 1
+
+
+def _prediction_with_kind(kind, value, std):
+    return SurrogatePrediction(
+        channels={
+            "objective": PredictionChannel(
+                value=np.asarray(value, dtype=float),
+                std=np.asarray(std, dtype=float),
+                kind=kind,
+            )
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    (ProbabilityOfFeasibility(), ProductOfFeasibility()),
+    ids=("one", "all"),
+)
+def test_feasibility_probabilities_refuse_label_predictions(acquisition) -> None:
+    problem = _problem_with_constraints(
+        [InequalityConstraint(lambda x: float(x[0]), threshold=0.5)]
+    )
+    prediction = _prediction_with_kind("score", [[0.5]], [[1.0]])
+    with (
+        _standalone(acquisition, problem, seed=0),
+        pytest.raises(ValidationError) as raised,
+    ):
+        acquisition.score(prediction)
+    message = str(raised.value)
+    assert "classification model" in message
+    assert "MeanPrediction" in message
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    (ProbabilityOfFeasibility(), ProductOfFeasibility()),
+    ids=("one", "all"),
+)
+def test_feasibility_probabilities_refuse_unnamed_objective_predictions(
+    acquisition,
+) -> None:
+    problem = _problem_with_constraints(
+        [InequalityConstraint(lambda x: float(x[0]), threshold=0.5)]
+    )
+    prediction = _prediction_with_kind("objective", [[0.5]], [[1.0]])
+    with (
+        _standalone(acquisition, problem, seed=0),
+        pytest.raises(ValidationError, match="objective values"),
+    ):
+        acquisition.score(prediction)
+
+
+def test_feasibility_probabilities_accept_constraint_for_objective_prediction() -> None:
+    problem = _problem_with_constraints(
+        [InequalityConstraint(lambda x: float(x[0]), threshold=0.5)]
+    )
+    prediction = _prediction_with_kind("objective", [[0.5]], [[1.0]])
+    expected = norm.cdf(0.0)
+    for acquisition in (
+        ProbabilityOfFeasibility(constraint_idx=0),
+        ProductOfFeasibility(constraint_indices=[0]),
+    ):
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(prediction)
+        assert scores[0] == pytest.approx(expected, rel=1e-12)
+
+    free = _problem_with_constraints([])
+    for acquisition in (ProbabilityOfFeasibility(), ProductOfFeasibility()):
+        with _standalone(acquisition, free, seed=0):
+            scores = acquisition.score(prediction)
+        assert scores[0] == pytest.approx(norm.cdf(-0.5), rel=1e-12)
+
+
+@pytest.mark.parametrize("kind", ("objective", "constraint"))
+def test_pof_requires_explicit_obj_idx_with_constraint_idx_on_two_columns(
+    kind,
+) -> None:
+    problem = _problem_with_constraints(
+        [InequalityConstraint(lambda x: float(x[0]), threshold=1.0)]
+    )
+    two_columns = _prediction_with_kind(kind, [[0.5, 4.0]], [[1.0, 1.0]])
+    omitted = ProbabilityOfFeasibility(constraint_idx=0)
+    with (
+        _standalone(omitted, problem, seed=0),
+        pytest.raises(ValidationError, match="obj_idx"),
+    ):
+        omitted.score(two_columns)
+
+    explicit_zero = ProbabilityOfFeasibility(obj_idx=0, constraint_idx=0)
+    with _standalone(explicit_zero, problem, seed=0):
+        assert explicit_zero.score(two_columns)[0] == pytest.approx(
+            norm.cdf(0.5), rel=1e-12
+        )
+
+    explicit_one = ProbabilityOfFeasibility(obj_idx=1, constraint_idx=0)
+    with _standalone(explicit_one, problem, seed=0):
+        assert explicit_one.score(two_columns)[0] == pytest.approx(
+            norm.cdf(-3.0), rel=1e-12
+        )
+
+    one_column = _prediction_with_kind(kind, [[0.5]], [[1.0]])
+    with _standalone(omitted, problem, seed=0):
+        assert omitted.score(one_column)[0] == pytest.approx(norm.cdf(0.5), rel=1e-12)
+
+
+def test_ei_and_lcb_keep_column_zero_for_omitted_obj_idx() -> None:
+    prediction = objective_prediction(
+        value=[[1.0, 4.0], [3.0, 0.5]], std=[[0.5, 2.0], [0.2, 0.1]]
+    )
+    reference = np.array([2.0, 1.0])
+    np.testing.assert_array_equal(
+        ExpectedImprovement().score(prediction, reference),
+        ExpectedImprovement(obj_idx=0).score(prediction, reference),
+    )
+    np.testing.assert_array_equal(
+        LowerConfidenceBound().score(prediction, reference),
+        LowerConfidenceBound(obj_idx=0).score(prediction, reference),
+    )

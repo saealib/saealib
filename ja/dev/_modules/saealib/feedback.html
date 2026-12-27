@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.feedback &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
+    <title>saealib.feedback &#8212; saealib 0.1.1.dev270+gbfa42cf32 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=a9f22357"></script>
+    <script src="../../_static/documentation_options.js?v=0e0ef91a"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -994,6 +994,8 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.evaluators</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationResult</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_CONSTRAINT_SOURCE_CODES</span><span class="p">,</span>
+    <span class="n">CONSTRAINT_SOURCE_COLUMN</span><span class="p">,</span>
     <span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span>
     <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">,</span>
 <span class="p">)</span>
@@ -1005,6 +1007,7 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem</span><span class="w"> </span><span class="kn">import</span> <span class="n">Problem</span>
 
 <span class="n">_NO_DECLARATION</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
+<span class="n">_FILLED_ROWS_KEY</span> <span class="o">=</span> <span class="s2">&quot;_filled_rows&quot;</span>
 
 
 <div class="viewcode-block" id="FeedbackResult">
@@ -1316,6 +1319,26 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Mark the rows of an ``update_rows`` mapping as truly evaluated.&quot;&quot;&quot;</span>
     <span class="n">_set_objective_source</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="n">TRUE</span><span class="p">],</span> <span class="n">n_rows</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_set_constraint_source</span><span class="p">(</span>
+    <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
+    <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">codes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">n_rows</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Add per-row constraint source codes to an ``update_rows`` mapping.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">CONSTRAINT_SOURCE_COLUMN</span> <span class="ow">in</span> <span class="n">population</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+        <span class="n">values</span><span class="p">[</span><span class="n">CONSTRAINT_SOURCE_COLUMN</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">codes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="p">(</span><span class="n">n_rows</span><span class="p">,))</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_set_constraints_true</span><span class="p">(</span>
+    <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">n_rows</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Mark the constraint values of an ``update_rows`` mapping as evaluated.&quot;&quot;&quot;</span>
+    <span class="n">_set_constraint_source</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">_CONSTRAINT_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;true&quot;</span><span class="p">],</span> <span class="n">n_rows</span><span class="p">)</span>
 
 
 <span class="nd">@cache</span>
@@ -2058,6 +2081,17 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">fallback_policy</span><span class="o">.</span><span class="n">source</span> <span class="o">==</span> <span class="s2">&quot;unknown&quot;</span>
             <span class="k">else</span> <span class="mi">2</span>
         <span class="p">)</span>
+        <span class="n">artifacts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">artifacts</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">g</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">result</span><span class="o">.</span><span class="n">cv</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">filled</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">_FILLED_ROWS_KEY</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">artifacts</span>
+                <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">artifacts</span><span class="p">[</span><span class="n">_FILLED_ROWS_KEY</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">fulfilled</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+            <span class="n">fulfilled</span><span class="p">[</span><span class="n">missing</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">filled</span> <span class="o">|=</span> <span class="n">fulfilled</span>
+            <span class="n">artifacts</span><span class="p">[</span><span class="n">_FILLED_ROWS_KEY</span><span class="p">]</span> <span class="o">=</span> <span class="n">filled</span>
         <span class="k">return</span> <span class="n">FeedbackResult</span><span class="p">(</span>
             <span class="n">result</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">,</span>
             <span class="n">f</span><span class="p">,</span>
@@ -2065,7 +2099,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">result</span><span class="o">.</span><span class="n">cv</span><span class="p">,</span>
             <span class="n">result</span><span class="o">.</span><span class="n">evaluated_mask</span><span class="p">,</span>
             <span class="n">source</span><span class="p">,</span>
-            <span class="n">result</span><span class="o">.</span><span class="n">artifacts</span><span class="p">,</span>
+            <span class="n">artifacts</span><span class="p">,</span>
         <span class="p">)</span></div>
 </div>
 

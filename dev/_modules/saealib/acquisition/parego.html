@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.acquisition.parego &#8212; saealib 0.1.1.dev269+gfff383d8a documentation</title>
+    <title>saealib.acquisition.parego &#8212; saealib 0.1.1.dev270+gbfa42cf32 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=30e898f9"></script>
+    <script src="../../../_static/documentation_options.js?v=971442b4"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -968,10 +968,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.acquisition.base</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">PointwiseAcquisition</span><span class="p">,</span>
     <span class="n">_require_comparable</span><span class="p">,</span>
+    <span class="n">_scores_without_reference</span><span class="p">,</span>
     <span class="n">direction_to_minimize_sign</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._direction</span><span class="w"> </span><span class="kn">import</span> <span class="n">_refuse_direction</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_finite_in_bounds_objectives</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_incumbent_objectives</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.prediction</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogatePrediction</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.transforms</span><span class="w"> </span><span class="kn">import</span> <span class="n">RangeScaling</span>
 
@@ -1069,7 +1070,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Sample a new weight vector and compute the ideal point.</span>
 
@@ -1092,7 +1093,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">_require_comparable</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">n_obj</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">s</span> <span class="o">=</span> <span class="n">direction_to_minimize_sign</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>
-        <span class="n">f_conv</span> <span class="o">=</span> <span class="n">_finite_in_bounds_objectives</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="o">*</span> <span class="n">s</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="n">_incumbent_objectives</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">best</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">f_conv</span> <span class="o">=</span> <span class="n">best</span> <span class="o">*</span> <span class="n">s</span>
         <span class="n">z_star</span> <span class="o">=</span> <span class="n">f_conv</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
         <span class="n">weights</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span><span class="p">)</span><span class="o">.</span><span class="n">dirichlet</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_obj</span><span class="p">))</span>
         <span class="n">f_best</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_scalarize</span><span class="p">(</span><span class="n">f_conv</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">z_star</span><span class="p">)</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
@@ -1135,6 +1139,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">&quot;ParEGOAcquisition requires uncertainty estimates &quot;</span>
                 <span class="s2">&quot;(prediction.std must not be None).&quot;</span>
             <span class="p">)</span>
+        <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_scores_without_reference</span><span class="p">(</span><span class="n">prediction</span><span class="p">)</span>
         <span class="n">z_star</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">f_best</span> <span class="o">=</span> <span class="n">reference</span>
 
         <span class="n">s</span> <span class="o">=</span> <span class="n">direction_to_minimize_sign</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">)</span>

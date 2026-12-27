@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev270+gbfa42cf32 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=a9f22357"></script>
+    <script src="../../../_static/documentation_options.js?v=0e0ef91a"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1019,11 +1019,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span>
     <span class="n">TRUE</span><span class="p">,</span>
     <span class="n">UNKNOWN_SOURCE_CODE</span><span class="p">,</span>
+    <span class="n">_set_constraints_true</span><span class="p">,</span>
     <span class="n">_set_objectives_true</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.planning</span><span class="w"> </span><span class="kn">import</span> <span class="n">FidelityPromotion</span><span class="p">,</span> <span class="n">RepeatedEvaluation</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseVectorBatch</span><span class="p">,</span> <span class="n">Population</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">_in_bounds_rows</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population.population</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_CONSTRAINT_SOURCE_CODES</span><span class="p">,</span>
+    <span class="n">CONSTRAINT_SOURCE_COLUMN</span><span class="p">,</span>
+    <span class="n">_in_bounds_rows</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.termination</span><span class="w"> </span><span class="kn">import</span> <span class="n">Termination</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.variables</span><span class="w"> </span><span class="kn">import</span> <span class="n">CategoricalVariable</span><span class="p">,</span> <span class="n">IntegerVariable</span>
@@ -1851,6 +1856,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">_check_stored_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">stored_rows</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_repaired_candidates</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">unstored</span><span class="p">))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_derive_stored_cv</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">stored_rows</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">CONSTRAINT_SOURCE_COLUMN</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">schema</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">stored_rows</span><span class="p">):</span>
+            <span class="n">source</span> <span class="o">=</span> <span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">CONSTRAINT_SOURCE_COLUMN</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">source</span><span class="p">[</span><span class="n">stored_rows</span><span class="p">]</span> <span class="o">=</span> <span class="n">_CONSTRAINT_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;true&quot;</span><span class="p">]</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="n">CONSTRAINT_SOURCE_COLUMN</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
         <span class="n">_intake</span><span class="p">(</span>
             <span class="n">candidates</span><span class="p">,</span>
             <span class="n">stored_rows</span><span class="p">,</span>
@@ -1896,6 +1905,12 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">unknown</span><span class="p">):</span>
                 <span class="n">source</span><span class="p">[</span><span class="n">unknown</span><span class="p">]</span> <span class="o">=</span> <span class="n">OBJECTIVE_SOURCE_CODES</span><span class="p">[</span><span class="n">TRUE</span><span class="p">]</span>
                 <span class="n">archive</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="n">OBJECTIVE_SOURCE_COLUMN</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">CONSTRAINT_SOURCE_COLUMN</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
+            <span class="n">source</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">CONSTRAINT_SOURCE_COLUMN</span><span class="p">)</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">unknown</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="n">source</span><span class="p">[</span><span class="n">rows</span><span class="p">]</span> <span class="o">==</span> <span class="n">_CONSTRAINT_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;unrecorded&quot;</span><span class="p">]]</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">unknown</span><span class="p">):</span>
+                <span class="n">source</span><span class="p">[</span><span class="n">unknown</span><span class="p">]</span> <span class="o">=</span> <span class="n">_CONSTRAINT_SOURCE_CODES</span><span class="p">[</span><span class="s2">&quot;true&quot;</span><span class="p">]</span>
+                <span class="n">archive</span><span class="o">.</span><span class="n">update_array</span><span class="p">(</span><span class="n">CONSTRAINT_SOURCE_COLUMN</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
         <span class="n">archive</span><span class="o">.</span><span class="n">_refresh_in_bounds</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_derive_stored_cv</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">collection</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -2194,6 +2209,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">duplicates</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">values</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">_set_objectives_true</span><span class="p">(</span><span class="n">duplicates</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">))</span>
+    <span class="n">_set_constraints_true</span><span class="p">(</span><span class="n">duplicates</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">values</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">):</span>
         <span class="n">duplicates</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">),</span> <span class="n">values</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">duplicates</span>

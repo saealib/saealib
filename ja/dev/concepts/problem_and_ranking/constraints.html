@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev269+gfff383d8a ドキュメント</title>
+    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev270+gbfa42cf32 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=a9f22357"></script>
+    <script src="../../_static/documentation_options.js?v=0e0ef91a"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -597,8 +597,8 @@
 <section id="id2">
 <h2>制約違反と実行可能性<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p>実行可能性は集約値<code class="docutils literal notranslate"><span class="pre">cv</span></code>ではなく制約定義で決まります。各制約の許容幅を反映した<code class="docutils literal notranslate"><span class="pre">violation_from_value</span></code>がすべて厳密に0の解が実行可能であり、不等式は<code class="docutils literal notranslate"><span class="pre">g(x)</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>、等式は<code class="docutils literal notranslate"><span class="pre">|h(x)|</span> <span class="pre">&lt;=</span> <span class="pre">tolerance</span></code>です。ユーザー定義の制約が返す違反量がNaNまたは負なら実行不可能として扱います。
-<code class="docutils literal notranslate"><span class="pre">Result</span></code>、履歴の<code class="docutils literal notranslate"><span class="pre">best_f</span></code>と<code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>、<code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>学習データ、Paretoアーカイブはすべてこの判定を使うため、探索中に比較器を緩和したり集約を変えたりしても、報告される実行可能性は変わりません。
-<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>で<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>の場合、アルゴリズムの<code class="docutils literal notranslate"><span class="pre">tell()</span></code>の実装によっては、最終個体群にプレースホルダー<code class="docutils literal notranslate"><span class="pre">g=0</span></code>を持つ予測行が含まれることがあります。たとえばGAでは予測行を保持できます。
+<code class="docutils literal notranslate"><span class="pre">Result</span></code>、履歴の<code class="docutils literal notranslate"><span class="pre">best_f</span></code>と<code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>、<code class="docutils literal notranslate"><span class="pre">FeasibilityClassificationSet</span></code>学習データ、Paretoアーカイブ、および<code class="docutils literal notranslate"><span class="pre">ExpectedImprovement</span></code>、<code class="docutils literal notranslate"><span class="pre">EHVIAcquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">ParEGOAcquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">SMSEGOAcquisition</span></code>、<code class="docutils literal notranslate"><span class="pre">BatchExpectedImprovement</span></code>の組み込み獲得関数の基準値はすべてこの判定を使うため、探索中に比較器を緩和したり集約を変えたりしても、報告される実行可能性と獲得関数の基準値に使う実行可能行は変わりません。
+サロゲートが制約値を予測する場合、予測行に予測した制約値を付けられます（下記参照）。利用できる制約予測がない場合、真に評価されていない行はプレースホルダー<code class="docutils literal notranslate"><span class="pre">g=0</span></code>と<code class="docutils literal notranslate"><span class="pre">cv=0</span></code>を保ち、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>で<code class="docutils literal notranslate"><span class="pre">gen_ctrl</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>のときはアルゴリズムの<code class="docutils literal notranslate"><span class="pre">tell()</span></code>の実装によって最終個体群にそのような行が含まれることがあります。たとえばGAでは予測行を保持できます。
 Historyの<code class="docutils literal notranslate"><span class="pre">summary</span></code>にある<code class="docutils literal notranslate"><span class="pre">feasible_ratio</span></code>と<code class="docutils literal notranslate"><span class="pre">min_cv</span></code>は、<code class="docutils literal notranslate"><span class="pre">state.population</span></code>のうち真に評価された行だけから計算するため、これらの行は数えられません。真に評価された行が1つもないときは、どちらもNaNになります。
 真の評価値はアーカイブに保持されます。
 行を自分で分類する場合は、各行の<code class="docutils literal notranslate"><span class="pre">g</span></code>列に<code class="docutils literal notranslate"><span class="pre">violation_from_value</span></code>を適用し、すべての結果が0なら実行可能と判定します。</p>
@@ -606,7 +606,24 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
 評価器は生の<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>を返し、実行側がすべての評価経路（初期評価、driver、非同期、islands、transition、再試行、fidelity promotion、warm start）で1か所だけ<code class="docutils literal notranslate"><span class="pre">cv</span></code>を計算します。</p>
 </section>
 <section id="id3">
-<h2>違反の集約<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<h2>代理モデル行への制約予測の適用<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<p>戦略が真に評価されていない行を保持する場合（たとえば<code class="docutils literal notranslate"><span class="pre">IndividualBasedStrategy</span></code>の予測行、<code class="docutils literal notranslate"><span class="pre">MixedFeedback</span></code>を使う<code class="docutils literal notranslate"><span class="pre">PreSelectionStrategy</span></code>の予測行、<code class="docutils literal notranslate"><span class="pre">GenerationBasedStrategy</span></code>の内側の世代）、実行側はその行に予測した制約値と違反量を付けることができます。適用するのは、問題に制約があり、予測に保存種別<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>のチャンネルがちょうど1つあってその列数が制約数と一致し（チャンネル名は使いません）、フィードバックビルダーが<code class="docutils literal notranslate"><span class="pre">g</span></code>と<code class="docutils literal notranslate"><span class="pre">cv</span></code>の両方を<code class="docutils literal notranslate"><span class="pre">None</span></code>のまま返した場合だけです。
+真に評価されておらず目的値の出所が予測であるフィードバック行ごとに、候補IDが指す候補の予測制約値を読み、有効な最適化の<code class="docutils literal notranslate"><span class="pre">violation_aggregator</span></code>と制約定義で<code class="docutils literal notranslate"><span class="pre">cv</span></code>を計算します。そのため独自の<code class="docutils literal notranslate"><span class="pre">violation_from_value</span></code>や<code class="docutils literal notranslate"><span class="pre">x</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>を読む集約がそのまま効きます。行は候補IDで対応付けるので、自作のフィードバックビルダーが行を並べ替えたり一部だけ返したりしても対応します。<code class="docutils literal notranslate"><span class="pre">PredictedFeedback</span></code>のように目的値については全行を予測として扱うビルダーでも、実際に評価された候補は評価済みの<code class="docutils literal notranslate"><span class="pre">g</span></code>、<code class="docutils literal notranslate"><span class="pre">cv</span></code>、出所を保ち、そのビルダーの目的値の方針は変更しません。独自に<code class="docutils literal notranslate"><span class="pre">g</span></code>か<code class="docutils literal notranslate"><span class="pre">cv</span></code>を返すフィードバックも変更しません。
+制約予測チャンネルがない、制約チャンネルが複数ある、または列数が違う場合は行を変更しません。制約予測がない行は現在の<code class="docutils literal notranslate"><span class="pre">g</span></code>と<code class="docutils literal notranslate"><span class="pre">cv</span></code>を保ちます（既定の流れではプレースホルダーは<code class="docutils literal notranslate"><span class="pre">g=0</span></code>と<code class="docutils literal notranslate"><span class="pre">cv=0</span></code>です）。
+実行側は各行の制約値の出所を非公開の列に記録します。値は真の評価、予測した制約値、未記録です。このコードはこの列だけのもので、真の評価が記録を上書きします。この記録により、プレースホルダーの<code class="docutils literal notranslate"><span class="pre">g=0</span></code>と、実際に評価または予測した<code class="docutils literal notranslate"><span class="pre">g=0</span></code>を区別できます。フィードバックのコードは毎回新しく書き、評価済みの行は真、予測した<code class="docutils literal notranslate"><span class="pre">g</span></code>を与えた行は予測、それ以外は未記録とし、候補がすでに持っているこの列の値は読みません。補完された行は予測した<code class="docutils literal notranslate"><span class="pre">g</span></code>の有無にかかわらず未記録です。
+<code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は実際に埋めた行をフィードバックのartifactsの非公開の真偽値マスクに記録します。戦略はそのマスクを1回だけ読み、その行の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を個体群の有限な<code class="docutils literal notranslate"><span class="pre">cv</span></code>の最大値以上にします。予測した<code class="docutils literal notranslate"><span class="pre">g</span></code>がある場合はその集約値も使い、サロゲートが制約を予測しない場合も同じです。マスクは後へ渡しません。この下限を受けるのはマスクに記録された行だけで、artifactsを落とすラッパーのビルダーは下限を受けず、派生クラスは記録を継承し、独自に<code class="docutils literal notranslate"><span class="pre">g</span></code>か<code class="docutils literal notranslate"><span class="pre">cv</span></code>を返すビルダーは何も記録しません。<code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code>を差し替えたり引数を変更したりしたときは、真の評価を持つ行と有限な予測制約値を持つ予測行の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を<code class="docutils literal notranslate"><span class="pre">g</span></code>から作り直し、未記録の行（補完行を含む）は現在の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を保ちます。そのため、置き換えられるまで補完行は前の集約の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を持ちます。予測した制約値がNaNまたは無限大の行は値なしになり、目的値がNaN、<code class="docutils literal notranslate"><span class="pre">cv</span></code>が正の無限大になって、値のある行より後ろに並び、集約の変更後も値なしのままです。</p>
+<section id="id4">
+<h3>予測制約による候補の並べ替え<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
+<p>問題に制約があり、予測に利用できる制約予測があり、獲得関数（合成なら各部分）が制約予測を持つチャンネルを読んでいないとき、戦略は予測した制約値でも候補を並べ替えます。判定には獲得関数や合成の各部分が実際に読むチャンネルを使い、<code class="docutils literal notranslate"><span class="pre">reads</span></code>の宣言では判定しません。制約チャンネルを読めるが目的値チャンネルを読む獲得関数も並べ替えの対象になり、制約回帰チャンネルを読む部分を持つ<code class="docutils literal notranslate"><span class="pre">EI</span> <span class="pre">×</span> <span class="pre">PoF</span></code>では制約を二重に数えないよう並べ替えを行いません。
+目的値チャンネルも、獲得関数または合成の各部分が実際に読むチャンネルのうち目的値を持つものから選びます。目的値を持つそのようなチャンネルが1つだけなら、その値を比較に使い、比較値はそのチャンネル自身の名前で置き換えます。読む目的値チャンネルがない場合（ラベルや順位だけを読む場合）は、<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>という名前のチャンネルが目的値を持つならそれを使い、そうでなければ予測の中で目的値を持つ唯一のチャンネルを使います。目的値チャンネルを複数読む、目的値チャンネルが複数あって一意に選べない、または選んだチャンネルの列数が目的値の数と一致しない場合は推測せず並べ替えを行わず、制約予測の警告とは別の実行ごとに1回のフラグで、予測した制約値を候補の並べ替えに使わないことと理由を<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>で1回だけ通知します。目的値の予測チャンネルが1つもない場合は警告を出さずに並べ替えを行いません。
+戦略は選んだ予測目的値、制約値、集約した<code class="docutils literal notranslate"><span class="pre">cv</span></code>を持つ予測個体群を作り、比較器の制約規則から段と比較値を受け取ります（<code class="docutils literal notranslate"><span class="pre">Comparator._rule_result</span></code>）。その比較値を予測した目的値の代わりに獲得関数へ渡し、段が小さい順、同じ段の中は獲得点数の順に並べます。<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst</span></code>は実行可能な行（<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&lt;=</span> <span class="pre">eps_cv</span></code>）を点数の順に、実行不可能な行を予測違反の順に並べます。<code class="docutils literal notranslate"><span class="pre">Penalty</span></code>と自作のペナルティ規則は補正した値で点数を付け、実行可能な行では目的値と等しいため基準値と単位が合います。<code class="docutils literal notranslate"><span class="pre">StochasticRanking</span></code>は規則が決めた順に従います。個体ベースと事前選択の戦略、および評価計画が獲得点数を使うときの世代ベース戦略に適用されます。
+予測行がすべて同じ段なら獲得点数は変わりません。規則が複数の段を作るときは<code class="docutils literal notranslate"><span class="pre">Proposal.scores</span></code>が順位（大きいほど良い）になり、元の点数の大きさは残らず、段も点数も同じ候補は同じ順位になります。規則が返した追加の値列は獲得関数へ渡しません。拡張ラグランジュのように実行可能な行の値も変える規則では、獲得関数の基準値と単位がずれます（制限）。
+分類器と制約回帰を同じ合成サロゲート管理部品に置いた構成でも、獲得関数が制約回帰チャンネルではなく分類器のチャンネルを読む場合（たとえば目的値と実行可能性分類のチャンネルを組み合わせた獲得関数）は並べ替えを行います。比較器の段には制約回帰の予測を使い、分類器の点数はそのままにします。予測制約値は制約対応の獲得関数の代わりではありません。PoFのように制約回帰チャンネル自体を読む獲得関数は自分の点数を保ち、並べ替えの対象になりません。</p>
+<p>制限：適用するのは上記の予測制約値だけです。サロゲートを省略したときに制約モデルを自動で追加せず、<code class="docutils literal notranslate"><span class="pre">ProbabilityOfFeasibility</span></code>と<code class="docutils literal notranslate"><span class="pre">ProductOfFeasibility</span></code>も変更しません。制約の一部だけの予測、複数の制約チャンネル、列数の不一致は解釈せず無視します。制約予測チャンネルが1つ以上あるのに、複数の制約チャンネルがあるか列数が制約数と一致しないため使えない場合は、行を変更せず、実行ごとに1回<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>を送出します。この検査は予測制約値を必要とする行があるかどうかに依存せず、すべての候補が実評価済みの場合やフィードバック行がない場合にも行われます。制約チャンネルがない予測と制約のない問題は、その警告を出さず制約予測なしとして扱います。独自に<code class="docutils literal notranslate"><span class="pre">g</span></code>か<code class="docutils literal notranslate"><span class="pre">cv</span></code>を返すビルダーは、その値をそのまま使い、使えない制約予測についての警告も出しません。<code class="docutils literal notranslate"><span class="pre">PSO</span></code>のパーソナルベストは制約の出所を追わず従来の目的値の出所の規則を保ちます。制約値の出所の列は非公開で、公開スキーマの約束には含まれません。</p>
+</section>
+</section>
+<section id="id5">
+<h2>違反の集約<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <p>集約値<code class="docutils literal notranslate"><span class="pre">cv</span></code>の役割は、実行不可能な解どうしを順位付けることだけです。
 既定の合計は「すべての制約ごとの違反が0のとき、かつそのときに限り<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">==</span> <span class="pre">0</span></code>」と単調性を満たします。
 独自の集約はこの同値性から離れられます。下のepsilon集約は等式制約の許容幅の内側でも<code class="docutils literal notranslate"><span class="pre">|h|</span></code>を返すため、報告上は実行可能な行の<code class="docutils literal notranslate"><span class="pre">cv</span></code>が正になります。探索はその<code class="docutils literal notranslate"><span class="pre">cv</span></code>を使いますが、報告される実行可能性は制約定義で決まります。</p>
@@ -667,7 +684,7 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
 <p>部品として書く場合は<code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code>を継承し、<code class="docutils literal notranslate"><span class="pre">aggregate(self,</span> <span class="pre">violations,</span> <span class="pre">x,</span> <span class="pre">g)</span></code>をオーバーライドします。
 しきい値や制約の種類が必要な関数は、<code class="docutils literal notranslate"><span class="pre">self.problem</span></code>から読み取り専用の制約を参照できます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">EvaluationResult</span></code>は<code class="docutils literal notranslate"><span class="pre">cv</span></code>を持たなくなりました。自作評価器は生の<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>だけを返します。
-確定点で集約を差し替えたり、集約または子部品の引数を変更したりすると、実行中の評価の完了を待ってから、評価を実行せずに保存済みの<code class="docutils literal notranslate"><span class="pre">g</span></code>から<code class="docutils literal notranslate"><span class="pre">cv</span></code>を作り直します。対象は個体群とアーカイブの真の評価を持つ行、記録した由来が真の評価であるPSOの初期化済みパーソナルベスト、そしてアーカイブから独自の挿入規則で作り直すParetoアーカイブです。予測行と予測行由来のパーソナルベストは現在の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を保ちます。
+確定点で集約を差し替えたり、集約または子部品の引数を変更したりすると、実行中の評価の完了を待ってから、評価を実行せずに保存済みの<code class="docutils literal notranslate"><span class="pre">g</span></code>から<code class="docutils literal notranslate"><span class="pre">cv</span></code>を作り直します。対象は個体群とアーカイブの真の評価を持つ行、有限な予測制約値を持つ予測行、記録した由来が真の評価であるPSOの初期化済みパーソナルベスト、そしてアーカイブから独自の挿入規則で作り直すParetoアーカイブです。制約値の出所が未記録の行は現在の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を保ち、非有限の予測制約値を持つ行は値なしのままにし、予測行由来のパーソナルベストは現在の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を保ちます。
 新しい集約と子部品は呼び出す前に問題と乱数ストリームへ結び付けます。
 同じ確定点で集約を変更し、評価を要求する遷移を実行することはできません。二つの変更は別のステップに分けてください。
 新しい集約が失敗するか不正な値を返すと、コミットは拒否され、適用済みのパラメータ書き込みはすべて元に戻ります。
@@ -676,7 +693,7 @@ pymooやDEAPの実行中は、制約規則の変更と同じ理由で集約の�
 複数の島の結果を統合するとき、すべての島の集約が同じオブジェクトか、同じ型で引数も等しければ<code class="docutils literal notranslate"><span class="pre">cv</span></code>の値を保ち、そうでなければ既定の合計を示す警告を出して統合した行を既定の合計で作り直します。</p>
 <section id="epsilon">
 <h3>以前のepsilon集約<a class="headerlink" href="#epsilon" title="Link to this heading">#</a></h3>
-<p>以前の<code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>の集約（等式は<code class="docutils literal notranslate"><span class="pre">|h(x)|</span></code>、不等式は<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g(x)</span> <span class="pre">-</span> <span class="pre">threshold)</span> <span class="pre">**</span> <span class="pre">2</span></code>、<span class="bibtex-citation" id="id4">[<a class="reference internal" href="../../references.html#id62" title="Efrén Mezura-Montes and Carlos A. Coello Coello. Constraint-handling in nature-inspired numerical optimization: past, present and future. Swarm and Evolutionary Computation, 1(4):173–194, 2011. doi:10.1016/j.swevo.2011.10.001.">1</a>]</span>）は、生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読む関数として表せます。この例は<code class="docutils literal notranslate"><span class="pre">constraint.threshold</span></code>を直接読むため、<code class="docutils literal notranslate"><span class="pre">g</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>の形の制約を前提とします。
+<p>以前の<code class="docutils literal notranslate"><span class="pre">EpsilonConstraintHandler</span></code>の集約（等式は<code class="docutils literal notranslate"><span class="pre">|h(x)|</span></code>、不等式は<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g(x)</span> <span class="pre">-</span> <span class="pre">threshold)</span> <span class="pre">**</span> <span class="pre">2</span></code>、<span class="bibtex-citation" id="id6">[<a class="reference internal" href="../../references.html#id62" title="Efrén Mezura-Montes and Carlos A. Coello Coello. Constraint-handling in nature-inspired numerical optimization: past, present and future. Swarm and Evolutionary Computation, 1(4):173–194, 2011. doi:10.1016/j.swevo.2011.10.001.">1</a>]</span>）は、生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読む関数として表せます。この例は<code class="docutils literal notranslate"><span class="pre">constraint.threshold</span></code>を直接読むため、<code class="docutils literal notranslate"><span class="pre">g</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>の形の制約を前提とします。
 <code class="docutils literal notranslate"><span class="pre">violations</span></code>は等式の許容幅を反映済みなので、許容幅の内側では違反量が0になります。一方この例は<code class="docutils literal notranslate"><span class="pre">abs(h)</span></code>を返します（許容幅0.1で等式値0.05なら0.05）。等式の許容幅を0に変えるのではなく生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読んでください。許容幅を0にすると報告される実行可能性が変わるためです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -731,8 +748,8 @@ pymooやDEAPの実行中は、制約規則の変更と同じ理由で集約の�
 <code class="docutils literal notranslate"><span class="pre">branch</span></code>や<code class="docutils literal notranslate"><span class="pre">solve</span></code>のコピーは設定済みの集約と修復部品を保持し、入れ子の最適化の位置はコンポーネント木に従います（<code class="docutils literal notranslate"><span class="pre">&quot;islands[0].repair&quot;</span></code>、<code class="docutils literal notranslate"><span class="pre">&quot;islands[0].violation_aggregator&quot;</span></code>）。</p>
 </section>
 </section>
-<section id="id5">
-<h2>修復<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id7">
+<h2>修復<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Repair</span></code>は1つのメソッドを持つコンポーネントのロールです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Repair</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">repair</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">constraints</span><span class="p">,</span> <span class="n">lb</span><span class="p">,</span> <span class="n">ub</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span> <span class="o">...</span>
@@ -741,23 +758,23 @@ pymooやDEAPの実行中は、制約規則の変更と同じ理由で集約の�
 <p><code class="docutils literal notranslate"><span class="pre">Optimizer(repair=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">minimize(repair=...)</span></code>、<code class="docutils literal notranslate"><span class="pre">maximize(repair=...)</span></code>は<code class="docutils literal notranslate"><span class="pre">Repair</span></code>1つ、またはその並びを受け取ります。
 部品は各候補に順番に適用され、その後に共通の関数が必ず境界への切り詰めと整数・カテゴリ変数の丸めを行います。利用者の部品が何を返しても同じです。
 NaNや不正な形状を返した部品は、その部品名を示すエラーになります。
-組み込みの部品は<code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code>、<code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code>（部品の<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>から抽選）、<code class="docutils literal notranslate"><span class="pre">GradientRepair(max_iter=1,</span> <span class="pre">epsilon=1e-6)</span></code>です（<span class="bibtex-citation" id="id6">[<a class="reference internal" href="../../references.html#id63" title="Piya Chootinan and Anthony Chen. Constraint handling in genetic algorithms using a gradient-based repair method. Computers &amp; Operations Research, 33(8):2263–2281, 2006. doi:10.1016/j.cor.2005.02.002.">2</a>]</span>）。
+組み込みの部品は<code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code>、<code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code>（部品の<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>から抽選）、<code class="docutils literal notranslate"><span class="pre">GradientRepair(max_iter=1,</span> <span class="pre">epsilon=1e-6)</span></code>です（<span class="bibtex-citation" id="id8">[<a class="reference internal" href="../../references.html#id63" title="Piya Chootinan and Anthony Chen. Constraint handling in genetic algorithms using a gradient-based repair method. Computers &amp; Operations Research, 33(8):2263–2281, 2006. doi:10.1016/j.cor.2005.02.002.">2</a>]</span>）。
 <code class="docutils literal notranslate"><span class="pre">gradient()</span></code>が<code class="docutils literal notranslate"><span class="pre">None</span></code>を返す制約はスキップされず、前進差分の数値近似へフォールバックします。</p>
 <p><code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は最大<code class="docutils literal notranslate"><span class="pre">max_iter</span></code>回の外側反復を行い、違反した制約がなくなったとき、または最大の変化<code class="docutils literal notranslate"><span class="pre">dx</span></code>が<code class="docutils literal notranslate"><span class="pre">epsilon</span></code>より小さくなったときに早期終了します。<code class="docutils literal notranslate"><span class="pre">max_iter</span></code>は非負の整数または整数値の浮動小数で、構築時と<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>で検査されます。0も許され、解を変更せずに返します。各反復では、すべての制約の値を読むために1回ずつ評価します。<code class="docutils literal notranslate"><span class="pre">gradient()</span></code>が<code class="docutils literal notranslate"><span class="pre">None</span></code>を返す違反制約では、その値を再利用し、変数ごとに1回の前進差分評価を追加します。<code class="docutils literal notranslate"><span class="pre">h_j</span> <span class="pre">=</span> <span class="pre">sqrt(eps)</span> <span class="pre">*</span> <span class="pre">max(1,</span> <span class="pre">|x_j|)</span></code>として、勾配の成分は<code class="docutils literal notranslate"><span class="pre">(g(x</span> <span class="pre">+</span> <span class="pre">h_j</span> <span class="pre">e_j)</span> <span class="pre">-</span> <span class="pre">g(x))</span> <span class="pre">/</span> <span class="pre">h_j</span></code>です（<code class="docutils literal notranslate"><span class="pre">eps</span></code>は<code class="docutils literal notranslate"><span class="pre">float64</span></code>のイプシロン）。したがって1回の反復で、数値勾配を使う違反制約は<code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">dim</span></code>回、満たされた制約は1回呼ばれ、<code class="docutils literal notranslate"><span class="pre">gradient()</span></code>がベクトルを返す制約には差分評価が追加されません。これらの制約呼び出しは<code class="docutils literal notranslate"><span class="pre">fe</span></code>に数えられません。</p>
 <p>GA（交叉後と突然変異後）、PSO、pymoo、DEAPはすべてこの共通の修復経路を使います。
 目的値を持たない初期候補も、評価の前に1回この経路を通ります。詳しくは<a class="reference internal" href="../execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a>を参照してください。
 非ベクトルゲノム（順列や系列）では準備時に<code class="docutils literal notranslate"><span class="pre">repair=</span></code>が明確な診断付きで拒否され、既定の動作は変わりません。</p>
 </section>
-<section id="id7">
-<h2>制約の勾配<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<section id="id9">
+<h2>制約の勾配<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.gradient(x)</span></code>は既定で<code class="docutils literal notranslate"><span class="pre">None</span></code>を返します。
 解析的な勾配ベクトルを返すようオーバーライドしない場合、<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は数値近似へフォールバックします。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">violation_from_value(g)</span></code></strong>：生の制約値<code class="docutils literal notranslate"><span class="pre">g(x)</span></code>から違反量への変換を定義します。
 既定は<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">g</span> <span class="pre">-</span> <span class="pre">threshold)</span></code>です。
 <code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>はこのメソッドだけをオーバーライドし、<code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">|h(x)|</span> <span class="pre">-</span> <span class="pre">tolerance)</span></code>を定義します。</p>
 </section>
-<section id="id8">
-<h2>実行可能区間<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<section id="id10">
+<h2>実行可能区間<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">InequalityConstraint.feasible_intervals()</span></code>と<code class="docutils literal notranslate"><span class="pre">EqualityConstraint.feasible_intervals()</span></code>は、生の制約値<code class="docutils literal notranslate"><span class="pre">g(x)</span></code>の実行可能な値を、互いに重ならない閉区間<code class="docutils literal notranslate"><span class="pre">(lower,</span> <span class="pre">upper)</span></code>のタプルとして返します。
 既定は<code class="docutils literal notranslate"><span class="pre">((-inf,</span> <span class="pre">threshold),)</span></code>と<code class="docutils literal notranslate"><span class="pre">((-tolerance,</span> <span class="pre">tolerance),)</span></code>です。</p>
 <p><code class="docutils literal notranslate"><span class="pre">violation_from_value(g)</span> <span class="pre">==</span> <span class="pre">0</span></code>は、結果、アーカイブ、分類学習データ、比較器の実行可能性の定義として残ります。以下に挙げる部品で使わない制約は新しいメソッドを必要とせず、検査もされません。
@@ -772,8 +789,8 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は実行不可能な値を最も近い区間の最も近い端へ動かします。基本の<code class="docutils literal notranslate"><span class="pre">violation_from_value()</span></code>を保つ<code class="docutils literal notranslate"><span class="pre">EqualityConstraint</span></code>は目標を0のままにします。
 組み込みの制約での結果は変わりません。</p>
 </section>
-<section id="id9">
-<h2>制約規則<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<section id="id11">
+<h2>制約規則<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <p>比較器は制約の扱いを子コンポーネントの<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code>に委ねます。規則は<code class="docutils literal notranslate"><span class="pre">apply(population)</span></code>から<code class="docutils literal notranslate"><span class="pre">(tier,</span> <span class="pre">values)</span></code>を返します。段が小さい行が常に勝ち、同じ段の行は<code class="docutils literal notranslate"><span class="pre">values</span></code>で比べます。<code class="docutils literal notranslate"><span class="pre">values</span></code>の先頭<code class="docutils literal notranslate"><span class="pre">n_obj</span></code>列は<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>に従い、それより右の列は小さいほど良いです。<code class="docutils literal notranslate"><span class="pre">self.direction</span></code>は比較器が順位付けに使っている方向で、読み取り専用です。1目的問題に追加の違反列を付けると、<code class="docutils literal notranslate"><span class="pre">NSGA2Comparator</span></code>では2目的のPareto順位付けになります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -823,8 +840,8 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 </div>
 <p>組み込みの規則は<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=0.0)</span></code>（既定）、<code class="docutils literal notranslate"><span class="pre">Penalty(weight=10.0)</span></code>（全行を同じ段に置き、違反量で目的値を罰する）、<code class="docutils literal notranslate"><span class="pre">StochasticRanking(pf=0.45)</span></code>（Runarsson--Yaoの確率的ランキング。<code class="docutils literal notranslate"><span class="pre">rank_objectives</span></code>で比較器の目的順位を借ります）です。</p>
 </section>
-<section id="id10">
-<h2>コントローラーを使った拡張ラグランジュ法<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<section id="id12">
+<h2>コントローラーを使った拡張ラグランジュ法<a class="headerlink" href="#id12" title="Link to this heading">#</a></h2>
 <p>規則は生の<code class="docutils literal notranslate"><span class="pre">g</span></code>を読み、問題の制約が持つしきい値を使えます。この例はコントローラーも含めて<code class="docutils literal notranslate"><span class="pre">g</span> <span class="pre">&lt;=</span> <span class="pre">threshold</span></code>の形の制約を前提とします。乗数は規則自身のパラメータとし、コントローラーが確定点で<code class="docutils literal notranslate"><span class="pre">comparator.constraint_rule</span></code>への<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>によって更新します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -903,16 +920,16 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 </pre></div>
 </div>
 </section>
-<section id="id11">
-<h2>関連コンポーネント<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
+<section id="id13">
+<h2>関連コンポーネント<a class="headerlink" href="#id13" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../tutorials/constraints.html"><span class="std std-doc">制約付き最適化</span></a>：制約の定義と修復・違反集約の設定</p></li>
 <li><p><a class="reference internal" href="problem.html"><span class="std std-doc">Problem</span></a>：生の評価、実行可能性、Optimizerが持つ設定</p></li>
 <li><p><a class="reference internal" href="comparators.html"><span class="std std-doc">Comparator</span></a>：<code class="docutils literal notranslate"><span class="pre">eps_cv</span></code>を探索側の緩和として持つ<code class="docutils literal notranslate"><span class="pre">constraint_rule</span></code></p></li>
 </ul>
 </section>
-<section id="id12">
-<h2>参照<a class="headerlink" href="#id12" title="Link to this heading">#</a></h2>
+<section id="id14">
+<h2>参照<a class="headerlink" href="#id14" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.ViolationAggregator.html#saealib.ViolationAggregator" title="saealib.ViolationAggregator"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.ViolationAggregator</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.Repair.html#saealib.Repair" title="saealib.Repair"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.Repair</span></code></a></p></li>
@@ -975,17 +992,21 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">制約違反と実行可能性</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">違反の集約</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">代理モデル行への制約予測の適用</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">予測制約による候補の並べ替え</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">違反の集約</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#epsilon">以前のepsilon集約</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">修復</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">制約の勾配</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id8">実行可能区間</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">制約規則</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">コントローラーを使った拡張ラグランジュ法</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">関連コンポーネント</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">参照</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">修復</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id9">制約の勾配</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id10">実行可能区間</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">制約規則</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">コントローラーを使った拡張ラグランジュ法</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id13">関連コンポーネント</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id14">参照</a></li>
 </ul>
   </nav></div>
 

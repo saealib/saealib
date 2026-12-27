@@ -661,7 +661,7 @@ class _WrongIntervals(InequalityConstraint):
 )
 @pytest.mark.parametrize(
     ("constraint", "message"),
-    [(_MissingIntervals, "_MissingIntervals"), (_WrongIntervals, "1.0")],
+    [(_MissingIntervals, "_MissingIntervals"), (_WrongIntervals, "0.999999")],
     ids=("missing-method", "disagreeing-intervals"),
 )
 def test_acquisition_refuses_unusable_constraint_intervals_at_preparation(

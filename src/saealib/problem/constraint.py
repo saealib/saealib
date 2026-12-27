@@ -223,9 +223,6 @@ def _feasible_intervals(constraint: Any) -> tuple[tuple[float, float], ...]:
     ):
         raise ValidationError(_missing_intervals_message(cls))
 
-    def definition_pair() -> tuple[Any, Any]:
-        return cls.violation_from_value, cls.feasible_intervals
-
     raw_result = constraint.feasible_intervals()
     try:
         raw_items = tuple(raw_result)
@@ -274,27 +271,28 @@ def _feasible_intervals(constraint: Any) -> tuple[tuple[float, float], ...]:
                 f"touching intervals ({first[0]}, {first[1]}) and "
                 f"({second[0]}, {second[1]})"
             )
-    if definition_pair() in _BUNDLED_DEFINITIONS:
+    if (cls.violation_from_value, cls.feasible_intervals) in _BUNDLED_DEFINITIONS:
         return tuple(checked)
 
     probes: list[float] = []
     seen: set[float] = set()
-
-    def add_probe(value: float) -> None:
-        if math.isfinite(value) and value not in seen:
-            seen.add(value)
-            probes.append(value)
-
-    for value in _BASE_PROBES:
-        add_probe(value)
     finite_ends = sorted(
         {end for pair in checked for end in pair if math.isfinite(end)}
     )
+    margins = [(end, _PROBE_STEPS[0] * max(1.0, abs(end))) for end in finite_ends]
+
+    def add_probe(value: float) -> None:
+        if not math.isfinite(value) or value in seen:
+            return
+        if any(abs(value - end) < margin for end, margin in margins):
+            return
+        seen.add(value)
+        probes.append(value)
+
+    for value in _BASE_PROBES:
+        add_probe(value)
     for end in finite_ends:
         scale = max(1.0, abs(end))
-        add_probe(end)
-        add_probe(math.nextafter(end, -math.inf))
-        add_probe(math.nextafter(end, math.inf))
         for step in _PROBE_STEPS:
             add_probe(end - step * scale)
             add_probe(end + step * scale)
@@ -303,8 +301,6 @@ def _feasible_intervals(constraint: Any) -> tuple[tuple[float, float], ...]:
         width = gap_high - gap_low
         for fraction in _GAP_FRACTIONS:
             add_probe(gap_low + fraction * width)
-        add_probe(math.nextafter(gap_low, gap_high))
-        add_probe(math.nextafter(gap_high, gap_low))
     for g in probes:
         zero = constraint.violation_from_value(g) == 0.0
         inside = any(lower <= g <= upper for lower, upper in checked)

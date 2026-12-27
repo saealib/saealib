@@ -23,6 +23,7 @@ from _support.surrogate_fixtures import (
     objective_prediction,
     score_in_direction,
 )
+from scipy.special import ndtr
 from scipy.stats import norm
 
 from saealib import EqualityConstraint, GradientRepair, InequalityConstraint, Problem
@@ -1542,7 +1543,7 @@ def test_components_refuse_violation_override_without_feasible_intervals(
 @pytest.mark.parametrize(
     ("intervals", "violation", "value"),
     [
-        (((-np.inf, 1.0),), lambda g: max(0.0, g), 1.0),
+        (((-np.inf, 1.0),), lambda g: max(0.0, g), 1.0 - 1e-6),
         (
             ((-np.inf, 0.0), (5.0, 6.0)),
             lambda g: 0.0 if g <= 0.0 or 2.0 <= g <= 3.0 or 5.0 <= g <= 6.0 else 1.0,
@@ -1754,4 +1755,229 @@ def test_ei_and_lcb_keep_column_zero_for_omitted_obj_idx() -> None:
     np.testing.assert_array_equal(
         LowerConfidenceBound().score(prediction, reference),
         LowerConfidenceBound(obj_idx=0).score(prediction, reference),
+    )
+
+
+class _SquaredInequality(InequalityConstraint):
+    def violation_from_value(self, g: float) -> float:
+        return max(0.0, g - self.threshold) ** 2
+
+    def feasible_intervals(self):
+        return super().feasible_intervals()
+
+
+class _TenthInequality(InequalityConstraint):
+    def violation_from_value(self, g: float) -> float:
+        return 0.1 * max(0.0, g - self.threshold)
+
+    def feasible_intervals(self):
+        return super().feasible_intervals()
+
+
+class _OffsetBand(InequalityConstraint):
+    centre = 0.3
+    radius = 0.1
+
+    def violation_from_value(self, g: float) -> float:
+        return max(0.0, abs(g - self.centre) - self.radius)
+
+    def feasible_intervals(self):
+        return ((self.centre - self.radius, self.centre + self.radius),)
+
+
+class _RelativeInequality(InequalityConstraint):
+    def violation_from_value(self, g: float) -> float:
+        return max(0.0, g / self.threshold - 1.0)
+
+    def feasible_intervals(self):
+        return super().feasible_intervals()
+
+
+@pytest.mark.parametrize(
+    "constraint",
+    [
+        _SquaredInequality(lambda x: float(x[0]), threshold=0.0),
+        _SquaredInequality(lambda x: float(x[0]), threshold=0.5),
+        _TenthInequality(lambda x: float(x[0]), threshold=0.0),
+        _OffsetBand(lambda x: float(x[0])),
+        _RelativeInequality(lambda x: float(x[0]), threshold=3.7),
+        _RelativeInequality(lambda x: float(x[0]), threshold=49.0),
+    ],
+    ids=("square-zero", "square-half", "tenth", "band", "relative-3.7", "relative-49"),
+)
+def test_feasibility_components_accept_valid_intervals_with_end_rounding(
+    constraint,
+) -> None:
+    problem = _problem_with_constraints([constraint])
+    prediction = objective_prediction(value=[[0.0]], std=[[1.0]])
+    for acquisition in (ProbabilityOfFeasibility(), ProductOfFeasibility()):
+        with _standalone(acquisition, problem, seed=0):
+            scores = acquisition.score(prediction)
+        assert np.isfinite(scores).all()
+
+
+@pytest.mark.parametrize("threshold", (0.0, 0.5))
+@pytest.mark.parametrize("n_constraints", (1, 3))
+def test_pof_refuses_two_columns_for_one_or_three_constraints(
+    threshold, n_constraints
+) -> None:
+    constraints = [
+        InequalityConstraint(lambda x: float(x[0]), threshold=threshold)
+        for _ in range(n_constraints)
+    ]
+    problem = _problem_with_constraints(constraints)
+    prediction = objective_prediction(value=[[0.4, 0.6]], std=[[0.1, 0.1]])
+    acquisition = ProbabilityOfFeasibility()
+    with (
+        _standalone(acquisition, problem, seed=0),
+        pytest.raises(ValidationError) as raised,
+    ):
+        acquisition.score(prediction)
+    message = str(raised.value)
+    assert "constraint_idx" in message
+    assert "obj_idx" in message
+
+
+@pytest.mark.parametrize("obj_idx", (0, 1))
+@pytest.mark.parametrize("threshold", (0.0, 0.5))
+@pytest.mark.parametrize("n_constraints", (1, 3))
+def test_pof_accepts_two_columns_when_constraint_and_column_are_named(
+    obj_idx, threshold, n_constraints
+) -> None:
+    constraints = [
+        InequalityConstraint(lambda x: float(x[0]), threshold=threshold)
+        for _ in range(n_constraints)
+    ]
+    problem = _problem_with_constraints(constraints)
+    prediction = objective_prediction(value=[[0.4, 0.6]], std=[[0.1, 0.1]])
+    acquisition = ProbabilityOfFeasibility(obj_idx=obj_idx, constraint_idx=0)
+    with _standalone(acquisition, problem, seed=0):
+        scores = acquisition.score(prediction)
+    mean = (0.4, 0.6)[obj_idx]
+    assert scores[0] == pytest.approx(norm.cdf((threshold - mean) / 0.1), rel=1e-12)
+
+
+class _WideInequality(InequalityConstraint):
+    def violation_from_value(self, g: float) -> float:
+        return float(not 0.0 <= g <= 1e17)
+
+    def feasible_intervals(self):
+        return ((0.0, 1e17),)
+
+
+@pytest.mark.parametrize(
+    ("mean", "std"),
+    [
+        (-1.0, 1.0),
+        (-10.0, 1.0),
+        (-1e17 - 10.0, 1.0),
+        (1e17 + 1.0, 1.0),
+        (1e17 + 10.0, 1.0),
+        (0.0, 1.0),
+        (1e17, 1.0),
+        (-1.0, 0.0),
+        (0.0, 0.0),
+        (1e17, 0.0),
+        (1e17 + 1.0, 0.0),
+    ],
+)
+@pytest.mark.parametrize(
+    "acquisition",
+    (ProbabilityOfFeasibility(), ProductOfFeasibility()),
+    ids=("one", "all"),
+)
+def test_non_symmetric_bounded_interval_probabilities_match_survival_reference(
+    mean, std, acquisition
+) -> None:
+    problem = _problem_with_constraints([_WideInequality(lambda x: float(x[0]))])
+    prediction = objective_prediction(value=[[mean]], std=[[std]])
+    with _standalone(acquisition, problem, seed=0):
+        scores = acquisition.score(prediction)
+    scale = max(std, 1e-9)
+    if mean <= 0.0:
+        expected = norm.sf((0.0 - mean) / scale) - norm.sf((1e17 - mean) / scale)
+    else:
+        expected = norm.cdf((1e17 - mean) / scale) - norm.cdf((0.0 - mean) / scale)
+    assert scores[0] == pytest.approx(expected, rel=1e-10, abs=1e-300)
+
+
+@pytest.mark.parametrize("tolerance", (1e-4, 1e308))
+def test_symmetric_interval_probabilities_keep_the_main_formula_bits(
+    tolerance,
+) -> None:
+    means = np.array([[7e307], [-7e307], [0.0], [-0.5]])
+    stds = np.array([[3e307], [3e307], [1e308], [1e308]])
+    problem = _problem_with_constraints(
+        [EqualityConstraint(lambda x: float(x[0]), tolerance=tolerance)]
+    )
+    prediction = objective_prediction(value=means, std=stds)
+    acquisition = ProbabilityOfFeasibility()
+    with _standalone(acquisition, problem, seed=0):
+        scores = acquisition.score(prediction)
+    absolute = np.abs(means)
+    scale = np.maximum(stds, 1e-9)
+    expected = np.maximum(
+        0.0,
+        ndtr((tolerance - absolute) / scale) - ndtr((-tolerance - absolute) / scale),
+    )
+    assert scores.tobytes() == expected.tobytes()
+
+
+def test_pof_reads_only_the_constraint_of_the_column_it_scores() -> None:
+    class Undeclared(InequalityConstraint):
+        def violation_from_value(self, g: float) -> float:
+            return 100.0 * max(0.0, g - self.threshold)
+
+    first = InequalityConstraint(lambda x: float(x[0]), threshold=0.5)
+    problem = _problem_with_constraints(
+        [first, Undeclared(lambda x: float(x[0]), threshold=0.5)]
+    )
+    prediction = objective_prediction(value=[[0.4, 0.6]], std=[[0.1, 0.1]])
+    acquisition = ProbabilityOfFeasibility()
+    with _standalone(acquisition, problem, seed=0):
+        scores = acquisition.score(prediction)
+    assert scores[0] == pytest.approx(norm.cdf(1.0), rel=1e-12)
+
+
+def test_pof_reads_all_constraints_for_one_column_combining_them() -> None:
+    class Undeclared(InequalityConstraint):
+        def violation_from_value(self, g: float) -> float:
+            return 100.0 * max(0.0, g - self.threshold)
+
+    problem = _problem_with_constraints(
+        [
+            InequalityConstraint(lambda x: float(x[0]), threshold=0.5),
+            Undeclared(lambda x: float(x[0]), threshold=0.5),
+        ]
+    )
+    prediction = objective_prediction(value=[[0.4]], std=[[0.1]])
+    acquisition = ProbabilityOfFeasibility()
+    with (
+        _standalone(acquisition, problem, seed=0),
+        pytest.raises(ValidationError) as raised,
+    ):
+        acquisition.score(prediction)
+    assert "Undeclared" in str(raised.value)
+    assert "feasible_intervals" in str(raised.value)
+
+
+def test_product_reads_a_repeated_constraint_once_per_score_call() -> None:
+    class Counting(InequalityConstraint):
+        def __init__(self, func):
+            super().__init__(func, threshold=0.5)
+            self.calls = 0
+
+        def feasible_intervals(self):
+            self.calls += 1
+            return super().feasible_intervals()
+
+    constraint = Counting(lambda x: float(x[0]))
+    problem = _problem_with_constraints([constraint])
+    prediction = objective_prediction(value=[[0.4, 0.6]], std=[[0.1, 0.1]])
+    acquisition = ProductOfFeasibility(constraint_indices=[0, 0])
+    with _standalone(acquisition, problem, seed=0):
+        scores = acquisition.score(prediction)
+    assert constraint.calls == 1
+    assert scores[0] == pytest.approx(
+        norm.cdf((0.5 - 0.4) / 0.1) * norm.cdf((0.5 - 0.6) / 0.1), rel=1e-12
     )

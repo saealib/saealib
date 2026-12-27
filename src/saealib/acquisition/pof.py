@@ -106,16 +106,21 @@ def _probability(
             part = probability_of_feasibility_kernel(mean, std, upper)
         elif np.isposinf(upper):
             part = probability_of_feasibility_kernel(-mean, std, -lower)
-        else:
-            # Measured from the centre, the positive side keeps the difference of
-            # the two probabilities from cancelling to 0.
-            centre, half = (lower + upper) / 2.0, (upper - lower) / 2.0
-            shifted = np.abs(mean - centre)
+        elif lower == -upper:
+            absolute = np.abs(mean)
             part = np.maximum(
                 0.0,
-                probability_of_feasibility_kernel(shifted, std, half)
-                - probability_of_feasibility_kernel(shifted, std, -half),
+                probability_of_feasibility_kernel(absolute, std, upper)
+                - probability_of_feasibility_kernel(absolute, std, -upper),
             )
+        else:
+            direct = probability_of_feasibility_kernel(
+                mean, std, upper
+            ) - probability_of_feasibility_kernel(mean, std, lower)
+            mirrored = probability_of_feasibility_kernel(
+                -mean, std, -lower
+            ) - probability_of_feasibility_kernel(-mean, std, -upper)
+            part = np.maximum(0.0, np.where(mean <= lower, mirrored, direct))
         result = part if result is None else result + part
     assert result is not None
     return result
@@ -155,10 +160,12 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     constraint_idx : int or None, optional
         Index of the problem's constraint that the column predicts. When
         omitted, the surrogate must predict one column per constraint, in the
-        order of the constraints, or one column when all constraints have the
-        same feasible intervals. A prediction of objective values needs this
-        argument when the problem has constraints, because the predicted
-        objective is otherwise not known to be constrained.
+        order of the constraints, or exactly one column when all constraints
+        have the same feasible intervals; any other number of columns is
+        refused, and pass ``constraint_idx`` and ``obj_idx`` to read a chosen
+        column. A prediction of objective values needs this argument when the
+        problem has constraints, because the predicted objective is otherwise
+        not known to be constrained.
 
     References
     ----------
@@ -220,15 +227,29 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         if not constraints:
             return _DEFAULT_INTERVALS
         _refuse_objectives(kind, "constraint_idx")
-        intervals = tuple(_feasible_intervals(item) for item in constraints)
         if n_columns is None or n_columns == len(constraints):
             if self.obj_idx < len(constraints):
-                return intervals[self.obj_idx]
-        elif self.obj_idx < n_columns and len(set(intervals)) == 1:
-            return intervals[0]
+                return _feasible_intervals(constraints[self.obj_idx])
+            raise ValidationError(
+                f"predicted column {self.obj_idx} does not say which of the "
+                f"{len(constraints)} constraints it holds; pass constraint_idx and "
+                "obj_idx to name the constraint and the column"
+            )
+        if n_columns == 1:
+            intervals: dict[int, tuple[tuple[float, float], ...]] = {}
+            columns: list[tuple[tuple[float, float], ...]] = []
+            for item in constraints:
+                key = id(item)
+                if key not in intervals:
+                    intervals[key] = _feasible_intervals(item)
+                columns.append(intervals[key])
+            if len(set(columns)) == 1:
+                return columns[0]
         raise ValidationError(
-            f"predicted column {self.obj_idx} does not say which of the "
-            f"{len(constraints)} constraints it holds; pass constraint_idx to name it"
+            f"the surrogate predicts {n_columns} columns for {len(constraints)} "
+            "constraints; pass constraint_idx and obj_idx to name the constraint "
+            "and the column, or use one column for constraints with the same "
+            "feasible intervals"
         )
 
     def compute_reference(
@@ -379,7 +400,14 @@ class ProductOfFeasibility(PointwiseAcquisition):
             named = _named_constraints(
                 constraints, self.constraint_indices, n_columns, "constraint_indices"
             )
-            return [_feasible_intervals(item) for item in named]
+            cached: dict[int, tuple[tuple[float, float], ...]] = {}
+            columns: list[tuple[tuple[float, float], ...]] = []
+            for item in named:
+                key = id(item)
+                if key not in cached:
+                    cached[key] = _feasible_intervals(item)
+                columns.append(cached[key])
+            return columns
         if not constraints:
             return None
         _refuse_objectives(kind, "constraint_indices")
@@ -390,7 +418,14 @@ class ProductOfFeasibility(PointwiseAcquisition):
                 "column, or use ProbabilityOfFeasibility for one column that combines "
                 "constraints with the same feasible intervals"
             )
-        return [_feasible_intervals(item) for item in constraints]
+        cached = {}
+        columns = []
+        for item in constraints:
+            key = id(item)
+            if key not in cached:
+                cached[key] = _feasible_intervals(item)
+            columns.append(cached[key])
+        return columns
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None

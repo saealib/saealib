@@ -68,10 +68,13 @@ def standalone(
         Evaluation count the components read as ``self.progress.fe``.
     gen : int, optional
         Finished generation count the components read as ``self.progress.gen``.
-        The counters of a block stay as given; each proposal starts from the
-        given ``gen``, and while a strategy with inner generations runs, its
-        finished inner generations are added to it.  Open a new block with the
-        new counters for another step.
+        The counters of a block stay as given; while a strategy with inner
+        generations runs, its finished inner generations are added to
+        ``gen``.  ``GenerationBasedStrategy.propose`` starts again from the
+        given ``gen``; an overridden ``propose`` that reads
+        ``self.progress.gen`` before it calls ``super().propose()`` still sees
+        the finished inner generations of the preceding proposal in the same
+        block.  Open a new block for each step; runs are not affected.
     step : int, optional
         Step number the components read as ``self.progress.step``.
     decision_count : int, optional

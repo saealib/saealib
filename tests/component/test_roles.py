@@ -178,6 +178,22 @@ def test_a_keyword_variadic_parameter_named_progress_is_not_refused() -> None:
     assert [role.name for role in roles_of(Extra)] == ["fitter"]
 
 
+def test_a_role_that_declares_progress_accepts_an_override_with_progress() -> None:
+    class Fitter(Component):
+        def fit(self, progress):
+            return progress
+
+    role = role_with_methods("fitter", _method("fit", ParameterSpec("progress")))
+    register_role(Fitter, role)
+
+    class Same(Fitter):
+        def fit(self, progress):
+            return progress
+
+    assert roles_of(Same) == (role,)
+    assert Same().fit(2) == 2
+
+
 def test_a_progress_parameter_without_the_role_is_not_refused() -> None:
     class Plain(Component):
         def evaluate(self, value, *, progress=None):

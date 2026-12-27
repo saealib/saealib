@@ -626,16 +626,17 @@ def _mismatch(
 ) -> str | None:
     receiver = actual[0]
     actual = actual[1:]
+    role_names = set(role_method_definition.parameter_names)
     for parameter in actual:
         if (
             parameter.kind not in _VARIADIC_KINDS
             and parameter.name in _REMOVED_ROLE_PARAMETERS
+            and parameter.name not in role_names
         ):
             return _REMOVED_ROLE_PARAMETERS[parameter.name]
     actual_by_name = {parameter.name: parameter for parameter in actual}
     if receiver.kind is ParameterKind.VAR_POSITIONAL:
         actual_by_name[receiver.name] = receiver
-    role_names = set(role_method_definition.parameter_names)
     var_keyword = any(
         parameter.kind is ParameterKind.VAR_KEYWORD for parameter in actual
     )

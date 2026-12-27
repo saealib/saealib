@@ -412,6 +412,36 @@ def test_standalone_counts_finished_inner_generations(checked_runtime: Any) -> N
     assert [gen for gen, _ in manager.ends] == [3, 3, 6]
 
 
+def test_an_overridden_propose_reads_finished_generations_in_a_run(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem()
+    seen: list[int] = []
+
+    class Derived(GenerationBasedStrategy):
+        def propose(self, population, archive, *, limit, comparator=None):
+            seen.append(self.progress.gen)
+            return super().propose(
+                population, archive, limit=limit, comparator=comparator
+            )
+
+    strategy = Derived(
+        2,
+        algorithm=baseline_ga(problem),
+        surrogate_manager=rbf_surrogate_manager(),
+        acquisition=MeanPrediction(),
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(9),
+    )
+    with checked_runtime(optimizer, seed=17) as run:
+        run.run()
+    assert seen == [0, 3, 6]
+
+
 def test_gen_ctrl_zero_with_and_without_surrogate_children() -> None:
     problem = optional_constraint_sphere_problem()
     acquisition = _RecordingAcquisition()

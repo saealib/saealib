@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.accuracy &#8212; saealib 0.1.1.dev266+ga5d3f90af ドキュメント</title>
+    <title>saealib.surrogate.accuracy &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b9855775"></script>
+    <script src="../../../_static/documentation_options.js?v=096fe288"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1182,6 +1182,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    metrics : list[SurrogateAccuracyMetric] or None</span>
 <span class="sd">        Metrics to compute. Defaults to</span>
 <span class="sd">        :class:`SpearmanCorrelation`, :class:`RMSE`, :class:`R2Score`.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    A copy made for a fold or a held-out row binds ``self.rng``,</span>
+<span class="sd">    ``self.problem``, ``self.progress``, and ``self.shared`` as in the</span>
+<span class="sd">    original; its shared values are taken from the current values when a</span>
+<span class="sd">    component of the copy first uses ``self.shared``, arrays stay read-only and</span>
+<span class="sd">    are not copied, and a shared write stays in that copy.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="AccuracyEvaluator.__init__">
@@ -1241,8 +1249,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    the folds where it is defined; it is ``nan`` when no fold defines it. With</span>
 <span class="sd">    one row per fold the result is that of :class:`LOOAccuracyEvaluator`. The</span>
 <span class="sd">    shuffle follows the surrogate&#39;s</span>
-<span class="sd">    random stream without advancing it, and is fixed outside a run. An</span>
-<span class="sd">    exception from fitting or predicting propagates.</span>
+<span class="sd">    random stream without advancing it, and is fixed outside a run. Each fold</span>
+<span class="sd">    copy takes the current shared values when a component of the copy first</span>
+<span class="sd">    uses ``self.shared``, arrays stay read-only and are not copied, and its</span>
+<span class="sd">    shared writes stay in the copy. An exception from fitting or predicting</span>
+<span class="sd">    propagates.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1283,10 +1294,12 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluates surrogate accuracy via leave-one-out cross-validation.</span>
 
 <span class="sd">    Each sample is predicted once by a model fitted on the others, and the</span>
-<span class="sd">    metrics are computed over all of these predictions together. A model whose</span>
-<span class="sd">    predictions stay close to the mean of its training data then shows too low a</span>
-<span class="sd">    rank correlation, down to -1, because leaving out a high value lowers that</span>
-<span class="sd">    mean. :class:`KFoldAccuracyEvaluator` with fewer folds avoids this.</span>
+<span class="sd">    metrics are computed over all of these predictions together. Each copy</span>
+<span class="sd">    starts from the current shared values, and its shared writes stay in the</span>
+<span class="sd">    copy. A model whose predictions stay close to the mean of its training data</span>
+<span class="sd">    then shows too low a rank correlation, down to -1, because leaving out a</span>
+<span class="sd">    high value lowers that mean. :class:`KFoldAccuracyEvaluator` with fewer</span>
+<span class="sd">    folds avoids this.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1445,10 +1458,13 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_tree</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._component_streams</span><span class="w"> </span><span class="kn">import</span> <span class="n">_bind_tree</span>
 
-    <span class="n">hooks</span> <span class="o">=</span> <span class="n">_RoleHooks</span><span class="p">()</span>
-    <span class="n">hooks</span><span class="o">.</span><span class="n">progress_at</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span><span class="o">.</span><span class="n">progress_at</span>
-    <span class="n">store</span> <span class="o">=</span> <span class="n">_BindingStore</span><span class="p">(</span><span class="n">hooks</span><span class="o">=</span><span class="n">hooks</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">binding</span><span class="o">.</span><span class="n">settings</span><span class="p">,</span> <span class="n">placed</span><span class="o">=</span><span class="n">binding</span><span class="o">.</span><span class="n">placed</span><span class="p">)</span>
     <span class="n">position</span> <span class="o">=</span> <span class="n">binding</span><span class="o">.</span><span class="n">position</span> <span class="k">if</span> <span class="n">binding</span><span class="o">.</span><span class="n">position</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">()</span>
+    <span class="n">hooks</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">_RoleHooks</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">binding</span><span class="o">.</span><span class="n">hooks</span><span class="o">.</span><span class="n">temporary_copy</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">surrogate</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">_BindingStore</span><span class="p">(</span><span class="n">hooks</span><span class="o">=</span><span class="n">hooks</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">binding</span><span class="o">.</span><span class="n">settings</span><span class="p">,</span> <span class="n">placed</span><span class="o">=</span><span class="n">binding</span><span class="o">.</span><span class="n">placed</span><span class="p">)</span>
     <span class="n">streams</span> <span class="o">=</span> <span class="n">_accuracy_streams</span><span class="p">(</span><span class="n">binding</span><span class="o">.</span><span class="n">rng</span><span class="p">,</span> <span class="n">fold</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">tree</span> <span class="o">=</span> <span class="n">build_tree</span><span class="p">(</span><span class="n">copied</span><span class="p">)</span>

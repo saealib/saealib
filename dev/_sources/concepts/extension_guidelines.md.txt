@@ -157,6 +157,7 @@ The form `{"callable": "dotted.path"}` resolves a function or built-in function 
 It reflects the constructor signature, reads same-named attributes, and recursively serializes them into a spec.
 Classes with a `_registry_spec` attribute (such as `TerminationCondition`) return that attribute instead of generic reflection.
 This is the path `save_preset()` uses.
+For an `Optimizer`, `to_spec()` and `save_preset()` write the shared start values (never running values), preserving tuples and array dtypes and shapes through YAML; arrays of `longdouble` or `clongdouble` dtype are refused with `ConfigurationError` (`shared_values_not_serializable`). A subclass with its own constructor and shared values runs it once more on the written arguments and is refused with `shared_values_not_serializable` when it does not give back the same shared values; the check is skipped when `shared` is empty or an argument that could not be written is among the arguments (supply the missing argument with `fill`, keyed by the marker's position), so arguments changed after construction can give other shared values after loading.
 
 ```python
 from saealib.registry import build, get, to_spec

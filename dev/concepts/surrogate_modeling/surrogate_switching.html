@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AccuracyBasedSurrogateSwitcher &#8212; saealib 0.1.1.dev266+ga5d3f90af documentation</title>
+    <title>AccuracyBasedSurrogateSwitcher &#8212; saealib 0.1.1.dev267+g0bd2f30f6 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=209fecdb"></script>
+    <script src="../../_static/documentation_options.js?v=90755926"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -654,6 +654,7 @@ A run publishes <code class="docutils literal notranslate"><span class="pre">sur
 </table>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">KFoldAccuracyEvaluator</span></code> shuffles with the surrogate’s random stream without advancing it, so adding an evaluator does not change the other draws of a run.
+Each copy made for a fold or a held-out row binds <code class="docutils literal notranslate"><span class="pre">self.rng</span></code>, <code class="docutils literal notranslate"><span class="pre">self.problem</span></code>, <code class="docutils literal notranslate"><span class="pre">self.progress</span></code>, and <code class="docutils literal notranslate"><span class="pre">self.shared</span></code> as in the original; its shared values start from the current values, and a shared write stays in that copy.
 An exception while fitting or predicting a held-out row propagates.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>

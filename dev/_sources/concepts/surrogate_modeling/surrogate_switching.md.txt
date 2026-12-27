@@ -37,6 +37,7 @@ If `metrics` is omitted from `AccuracyEvaluator`'s constructor, all three metric
 | `HeldOutAccuracyEvaluator` | `held_x, held_y, metrics=None` | Evaluates an already-fitted surrogate on the given held-out data, without retraining |
 
 `KFoldAccuracyEvaluator` shuffles with the surrogate's random stream without advancing it, so adding an evaluator does not change the other draws of a run.
+Each copy made for a fold or a held-out row binds `self.rng`, `self.problem`, `self.progress`, and `self.shared` as in the original; its shared values start from the current values, and a shared write stays in that copy.
 An exception while fitting or predicting a held-out row propagates.
 
 :::{warning}

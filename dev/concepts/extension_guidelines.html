@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Extension guidelines &#8212; saealib 0.1.1.dev266+ga5d3f90af documentation</title>
+    <title>Extension guidelines &#8212; saealib 0.1.1.dev267+g0bd2f30f6 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=209fecdb"></script>
+    <script src="../_static/documentation_options.js?v=90755926"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -763,7 +763,8 @@ The form <code class="docutils literal notranslate"><span class="pre">{&quot;cal
 <p><strong><code class="docutils literal notranslate"><span class="pre">to_spec(obj)</span></code></strong>: The inverse of <code class="docutils literal notranslate"><span class="pre">build()</span></code>.
 It reflects the constructor signature, reads same-named attributes, and recursively serializes them into a spec.
 Classes with a <code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code> attribute (such as <code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>) return that attribute instead of generic reflection.
-This is the path <code class="docutils literal notranslate"><span class="pre">save_preset()</span></code> uses.</p>
+This is the path <code class="docutils literal notranslate"><span class="pre">save_preset()</span></code> uses.
+For an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>, <code class="docutils literal notranslate"><span class="pre">to_spec()</span></code> and <code class="docutils literal notranslate"><span class="pre">save_preset()</span></code> write the shared start values (never running values), preserving tuples and array dtypes and shapes through YAML; arrays of <code class="docutils literal notranslate"><span class="pre">longdouble</span></code> or <code class="docutils literal notranslate"><span class="pre">clongdouble</span></code> dtype are refused with <code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code> (<code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code>). A subclass with its own constructor and shared values runs it once more on the written arguments and is refused with <code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code> when it does not give back the same shared values; the check is skipped when <code class="docutils literal notranslate"><span class="pre">shared</span></code> is empty or an argument that could not be written is among the arguments (supply the missing argument with <code class="docutils literal notranslate"><span class="pre">fill</span></code>, keyed by the marker’s position), so arguments changed after construction can give other shared values after loading.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build</span><span class="p">,</span> <span class="n">get</span><span class="p">,</span> <span class="n">to_spec</span>
 
 <span class="n">obj</span> <span class="o">=</span> <span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;alpha&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>

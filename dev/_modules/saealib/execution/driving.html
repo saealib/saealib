@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev266+ga5d3f90af documentation</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev267+g0bd2f30f6 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=209fecdb"></script>
+    <script src="../../../_static/documentation_options.js?v=90755926"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1317,6 +1317,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        violation matrix, the solutions of those rows as the population stores</span>
 <span class="sd">        them (the ``x`` column for vector genomes, the genome batch otherwise),</span>
 <span class="sd">        and the raw constraint values.  ``None`` uses the default sum.</span>
+<span class="sd">    shared : dict of str to object or None, optional</span>
+<span class="sd">        Start values the components of this optimization read and write as</span>
+<span class="sd">        ``self.shared``.  A value is a number, a string, ``None``, a numeric</span>
+<span class="sd">        array, or a tuple of these; NumPy scalars become Python numbers, and</span>
+<span class="sd">        arrays are copied on entry and handed out read-only.  Write a new array</span>
+<span class="sd">        as ``self.shared[&quot;v&quot;] = self.shared[&quot;v&quot;] + 1``.  Every run, island, and</span>
+<span class="sd">        copy starts from its own running values; these start values do not</span>
+<span class="sd">        change, and with asynchronous evaluation the order of arrival decides</span>
+<span class="sd">        the order of writes.</span>
 
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
@@ -1385,7 +1394,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">repair</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">violation_aggregator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">shared</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">_shared_values</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_place_strategy_children</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.problem.constraint</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
             <span class="n">ViolationAggregator</span><span class="p">,</span>
@@ -1450,7 +1461,8 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">comparator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">repair</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">repair_value</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">violation_aggregator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">aggregator_value</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_requested_problem</span> <span class="o">=</span> <span class="n">problem</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_requested_problem</span> <span class="o">=</span> <span class="n">problem</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_shared_values</span> <span class="o">=</span> <span class="n">_shared_values</span><span class="p">(</span><span class="n">shared</span><span class="p">)</span></div>
 
 
     <span class="nd">@property</span>

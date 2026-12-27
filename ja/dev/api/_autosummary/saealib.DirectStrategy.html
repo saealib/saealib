@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.DirectStrategy &#8212; saealib 0.1.1.dev266+ga5d3f90af ドキュメント</title>
+    <title>saealib.DirectStrategy &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b9855775"></script>
+    <script src="../../_static/documentation_options.js?v=096fe288"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -960,7 +960,7 @@ required.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.DirectStrategy.branch">
-<span class="sig-prename descclassname"><span class="pre">DirectStrategy.</span></span><span class="sig-name descname"><span class="pre">branch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">template</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">common</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.DirectStrategy.branch" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">DirectStrategy.</span></span><span class="sig-name descname"><span class="pre">branch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">template</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">common</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.DirectStrategy.branch" title="Link to this definition">#</a></dt>
 <dd><p>Return a copy of an inner optimization to advance in this step.</p>
 <p>The copy is advanced with its <code class="docutils literal notranslate"><span class="pre">step_once()</span></code> and read through its
 <code class="docutils literal notranslate"><span class="pre">observation</span></code>.  It lives until the step of the optimization that calls
@@ -1014,6 +1014,17 @@ copy runs a swarm too.  Any other row without a
 value is refused: hand rows that are to be evaluated to
 <code class="docutils literal notranslate"><span class="pre">receive()</span></code> too.  A
 template that keeps its population elsewhere is refused.</p></li>
+<li><p><strong>shared</strong> (<em>dict</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Start values of the copy, replacing the template's start value for
+each name given.  A name not given keeps the template's start
+value, and a name the template has no start value for is refused
+with <code class="docutils literal notranslate"><span class="pre">unknown_shared_value</span></code>.  The values follow the rules of
+<code class="docutils literal notranslate"><span class="pre">Optimizer(shared=)</span></code>: checked, arrays copied and read-only.  The
+calling optimization's shared values are not inherited, and the
+template's own start values never change, also when the call
+fails.  A key repeated in a later step makes a new copy from the
+template; every argument comes from that call, including
+<code class="docutils literal notranslate"><span class="pre">shared</span></code>, and running values of an earlier copy are not carried
+over.</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>
@@ -1089,7 +1100,7 @@ not report them as external writes.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.DirectStrategy.solve">
-<span class="sig-prename descclassname"><span class="pre">DirectStrategy.</span></span><span class="sig-name descname"><span class="pre">solve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">template</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">common</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.DirectStrategy.solve" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">DirectStrategy.</span></span><span class="sig-name descname"><span class="pre">solve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">template</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">common</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#saealib.DirectStrategy.solve" title="Link to this definition">#</a></dt>
 <dd><p>Run a copy of an inner optimization to its end.</p>
 <p>See <a class="reference internal" href="#saealib.DirectStrategy.branch" title="saealib.DirectStrategy.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a> for the rules, for what the copy shares with the
 template, and for the meaning of the parameters.</p>
@@ -1103,6 +1114,7 @@ template, and for the meaning of the parameters.</p>
 computes at once.</p></li>
 <li><p><strong>common</strong> (<em>str</em><em>, </em><em>int</em><em>, or </em><em>None</em><em>, </em><em>optional</em>) -- Value that makes copies draw the same random numbers.</p></li>
 <li><p><strong>population</strong> (<a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population"><em>Population</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Starting rows of the copy; see <a class="reference internal" href="#saealib.DirectStrategy.branch" title="saealib.DirectStrategy.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a>.</p></li>
+<li><p><strong>shared</strong> (<em>dict</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Start values of the copy; see <a class="reference internal" href="#saealib.DirectStrategy.branch" title="saealib.DirectStrategy.branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">branch()</span></code></a>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値<span class="colon">:</span></dt>

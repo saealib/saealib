@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.KFoldAccuracyEvaluator &#8212; saealib 0.1.1.dev266+ga5d3f90af ドキュメント</title>
+    <title>saealib.KFoldAccuracyEvaluator &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b9855775"></script>
+    <script src="../../_static/documentation_options.js?v=096fe288"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -878,8 +878,11 @@ predicts the held-out fold. A metric is computed per fold and averaged over
 the folds where it is defined; it is <code class="docutils literal notranslate"><span class="pre">nan</span></code> when no fold defines it. With
 one row per fold the result is that of <a class="reference internal" href="saealib.LOOAccuracyEvaluator.html#saealib.LOOAccuracyEvaluator" title="saealib.LOOAccuracyEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">LOOAccuracyEvaluator</span></code></a>. The
 shuffle follows the surrogate's
-random stream without advancing it, and is fixed outside a run. An
-exception from fitting or predicting propagates.</p>
+random stream without advancing it, and is fixed outside a run. Each fold
+copy takes the current shared values when a component of the copy first
+uses <code class="docutils literal notranslate"><span class="pre">self.shared</span></code>, arrays stay read-only and are not copied, and its
+shared writes stay in the copy. An exception from fitting or predicting
+propagates.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

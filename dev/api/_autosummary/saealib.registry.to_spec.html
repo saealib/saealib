@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.registry.to_spec &#8212; saealib 0.1.1.dev266+ga5d3f90af documentation</title>
+    <title>saealib.registry.to_spec &#8212; saealib 0.1.1.dev267+g0bd2f30f6 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=209fecdb"></script>
+    <script src="../../_static/documentation_options.js?v=90755926"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -898,7 +898,10 @@ parameters cannot be represented; define <code class="docutils literal notransla
 <code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code> attribute overrides generic serialization. Plain
 dictionaries that contain a marker key are wrapped as <code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;$literal&quot;,</span>
 <span class="pre">&quot;value&quot;:</span> <span class="pre">mapping}</span></code>. Non-importable local classes and shared instances are rejected
-with a location.</p>
+with a location. For an <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> its shared start values are written as
+buildable data that preserves tuples and array dtypes and shapes through
+YAML; arrays of <code class="docutils literal notranslate"><span class="pre">longdouble</span></code> or <code class="docutils literal notranslate"><span class="pre">clongdouble</span></code> dtype are refused with
+<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>.</p>
 </dd></dl>
 
 </section>

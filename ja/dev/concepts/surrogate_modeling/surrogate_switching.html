@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート精度に基づく動的切り替え &#8212; saealib 0.1.1.dev266+ga5d3f90af ドキュメント</title>
+    <title>サロゲート精度に基づく動的切り替え &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b9855775"></script>
+    <script src="../../_static/documentation_options.js?v=096fe288"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -655,6 +655,7 @@
 </table>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">KFoldAccuracyEvaluator</span></code>は、サロゲートの乱数ストリームを進めずに行の順序を決めます。そのため、評価器を加えても実行中のほかの乱数は変わりません。
+foldまたは抜いた行ごとの写しでは<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>、<code class="docutils literal notranslate"><span class="pre">self.problem</span></code>、<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>、<code class="docutils literal notranslate"><span class="pre">self.shared</span></code>が元の部品と同じように読め、共有値は現在の値から始まって書き込みはその写しの中だけに残ります。
 抜いた行のための学習や予測で起きた例外は、そのまま送出されます。</p>
 <div class="admonition warning">
 <p class="admonition-title">警告</p>

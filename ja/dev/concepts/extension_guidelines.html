@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev266+ga5d3f90af ドキュメント</title>
+    <title>拡張ガイドライン &#8212; saealib 0.1.1.dev267+g0bd2f30f6 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=b9855775"></script>
+    <script src="../_static/documentation_options.js?v=096fe288"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -763,7 +763,8 @@ spec内の値が入れ子のspecなら再帰的に構築します。
 <code class="docutils literal notranslate"><span class="pre">{&quot;callable&quot;:</span> <span class="pre">&quot;dotted.path&quot;}</span></code>の形は関数や組み込み関数自体を（呼ばずに）解決します。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">to_spec(obj)</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">build()</span></code>の逆で、コンストラクタのシグネチャと同名属性を読み、再帰的にspecへシリアライズします。
 <code class="docutils literal notranslate"><span class="pre">TerminationCondition</span></code>のように<code class="docutils literal notranslate"><span class="pre">_registry_spec</span></code>属性を持つクラスは、汎用のリフレクションではなくその属性を返します。
-これは<code class="docutils literal notranslate"><span class="pre">save_preset()</span></code>が使う経路です。</p>
+これは<code class="docutils literal notranslate"><span class="pre">save_preset()</span></code>が使う経路です。
+<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>では<code class="docutils literal notranslate"><span class="pre">to_spec()</span></code>と<code class="docutils literal notranslate"><span class="pre">save_preset()</span></code>が共有値の初期値（実行中の値ではない）を書き、tupleと配列のdtype・shapeをYAMLを通して保ちます。<code class="docutils literal notranslate"><span class="pre">longdouble</span></code>または<code class="docutils literal notranslate"><span class="pre">clongdouble</span></code>の配列は、<code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code>コードの<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>で拒否されます。自前のコンストラクタと共有値を持つ派生クラスでは保存時にそれを書く引数でもう1回実行し、同じ共有値を戻さなければ<code class="docutils literal notranslate"><span class="pre">shared_values_not_serializable</span></code>で拒否します。<code class="docutils literal notranslate"><span class="pre">shared</span></code>が空の場合や書けなかった引数が引数にある場合は検査を省くため（<code class="docutils literal notranslate"><span class="pre">fill</span></code>にはマーカーの位置をキーとして元の値を渡します）、構築後に変更された引数は読み込み後の共有値を変えることがあります。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">build</span><span class="p">,</span> <span class="n">get</span><span class="p">,</span> <span class="n">to_spec</span>
 
 <span class="n">obj</span> <span class="o">=</span> <span class="n">build</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;MyCustomSurrogate&quot;</span><span class="p">,</span> <span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;alpha&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">}})</span>

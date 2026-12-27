@@ -18,6 +18,7 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.problem.constraint import EqualityConstraint, _feasible_intervals
 from saealib.registry import register
 
 if TYPE_CHECKING:
@@ -222,6 +223,10 @@ class GradientRepair(Repair):
     collects the violated constraints, their raw values, and their gradients
     into ``ΔV`` and ``J``, and applies ``x <- x + pinv(J) @ ΔV``.  A constraint
     without an analytical gradient uses a forward-difference approximation.
+    An infeasible value moves toward the nearest end of its nearest feasible
+    interval from ``feasible_intervals()``; an ``EqualityConstraint`` that
+    keeps the base ``violation_from_value()`` keeps target 0. The intervals
+    are read and checked once per ``repair()`` call.
 
     Parameters
     ----------
@@ -249,22 +254,37 @@ class GradientRepair(Repair):
     ) -> np.ndarray:
         """Apply simultaneous pseudoinverse updates toward feasibility."""
         del lb, ub
-        from saealib.problem.constraint import EqualityConstraint
-
+        checked = [
+            (constraint, _feasible_intervals(constraint)) for constraint in constraints
+        ]
         values = np.array(x, dtype=float, copy=True)
         for _ in range(self.max_iter):
             rows = []
             delta_v = []
-            for constraint in constraints:
+            for constraint, intervals in checked:
                 value = constraint.evaluate(values)
-                if isinstance(constraint, EqualityConstraint):
+                if (
+                    isinstance(constraint, EqualityConstraint)
+                    and constraint.__class__.violation_from_value
+                    is EqualityConstraint.violation_from_value
+                ):
                     if abs(value) <= constraint.tolerance:
                         continue
                     dv = -value
+                elif any(lower <= value <= upper for lower, upper in intervals):
+                    continue
                 else:
-                    if value <= constraint.threshold:
-                        continue
-                    dv = constraint.threshold - value
+                    finite_ends = [
+                        end
+                        for interval in intervals
+                        for end in interval
+                        if np.isfinite(end)
+                    ]
+                    ends = finite_ends or [
+                        end for interval in intervals for end in interval
+                    ]
+                    target = min(ends, key=lambda end: abs(value - end))
+                    dv = target - value
                 gradient = constraint.gradient(values)
                 if gradient is None:
                     gradient = _numerical_gradient(constraint, values, value)

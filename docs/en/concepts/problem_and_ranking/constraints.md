@@ -99,7 +99,7 @@ When results of several islands are merged, their `cv` values are kept only if t
 
 ### The former epsilon aggregation
 
-The former `EpsilonConstraintHandler` aggregation (`|h(x)|` for equalities and `max(0, g(x) - threshold) ** 2` for inequalities, following {cite}`mezuramontes2011epsilon`) is a function of raw `g`.
+The former `EpsilonConstraintHandler` aggregation (`|h(x)|` for equalities and `max(0, g(x) - threshold) ** 2` for inequalities, following {cite}`mezuramontes2011epsilon`) is a function of raw `g`. This example reads `constraint.threshold` directly, so it assumes constraints of the form `g <= threshold`.
 Because `violations` already applies the equality tolerance, an equality inside its feasible band has violation zero there, while this example returns `abs(h)` (for example `0.05` for an equality value `0.05` with tolerance `0.1`); read raw `g` instead of changing the constraint's tolerance, or you would change which solutions are reported as feasible.
 
 ```python
@@ -186,6 +186,26 @@ Override it to return an analytical gradient vector; otherwise `GradientRepair` 
 The default is `max(0, g - threshold)`.
 `EqualityConstraint` overrides only this method, defining its own conversion, `max(0, |h(x)| - tolerance)`.
 
+## Feasible intervals
+
+`InequalityConstraint.feasible_intervals()` and `EqualityConstraint.feasible_intervals()` return the feasible values of the raw constraint value `g(x)` as a tuple of disjoint closed intervals `(lower, upper)`.
+The defaults are `((-inf, threshold),)` and `((-tolerance, tolerance),)`.
+
+`violation_from_value(g) == 0` remains the definition of feasibility for results, archives, classification data, and comparators; a constraint used without the components below needs no new method and is never checked.
+Only `ProbabilityOfFeasibility`, `ProductOfFeasibility`, and `GradientRepair` read the intervals, and they check them before the first evaluation or at the start of a direct `score()` or `repair()` call, once per call.
+
+A subclass that overrides `violation_from_value()` in a class more derived than the one that defines `feasible_intervals()` must also override `feasible_intervals()`.
+When the violation only scales the base violation, return `super().feasible_intervals()`; otherwise return the intervals that agree with it.
+An empty result, NaN, a lower end above the upper end, and overlapping or touching intervals are refused; the order written does not matter.
+
+For a class other than the two bundled definitions, the components also compare `violation_from_value(g) == 0` with the intervals at points far from every finite end and inside every gap, and refuse a mismatch with the value at which they differ; points closer than `1e-6 * max(1, |end|)` to an end are not compared, so a difference or gap narrower than that step is not noticed.
+This comparison catches slips and is not a proof that an arbitrary constraint's violation and intervals agree everywhere; if a correct declaration is refused because the violation was computed through a much larger centre value, write the violation as the distance from the interval ends.
+
+To compute the probability of feasibility, each interval contributes its Gaussian probability and the contributions are summed. An interval with `lower == -upper` uses the equality formula with `abs(mean)` and the upper end, bit for bit; other bounded intervals subtract the two end probabilities and use mirrored survival values when `mean <= lower` so the upper tail does not cancel.
+If every interval of a constraint is a single point, `ProbabilityOfFeasibility` and `ProductOfFeasibility` refuse it, because the probability is always 0 (as for an equality tolerance of 0).
+`GradientRepair` moves an infeasible value to the nearest end of its nearest interval; an `EqualityConstraint` that keeps the base `violation_from_value()` keeps target 0.
+The results for the bundled constraints are unchanged.
+
 ## Constraint rules
 
 A comparator delegates the treatment of constraints to its `constraint_rule`
@@ -247,9 +267,11 @@ Built-in rules are `FeasibilityFirst(eps_cv=0.0)` (the default), `Penalty(weight
 
 ## Augmented Lagrangian with a controller
 
-A rule can read raw `g` and use the problem constraints' thresholds. Its
-multipliers are parameters of the rule; a controller updates them at commit
-points with `SetParameter` on `"comparator.constraint_rule"`.
+A rule can read raw `g` and use the problem constraints' thresholds. This
+example, including its controller, assumes constraints of the form
+`g <= threshold`. Its multipliers are parameters of the rule; a controller
+updates them at commit points with `SetParameter` on
+`"comparator.constraint_rule"`.
 
 ```python
 import numpy as np

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
@@ -70,6 +72,22 @@ class InequalityConstraint:
             Constraint violation: max(0, g - threshold).
         """
         return max(0.0, g - self.threshold)
+
+    def feasible_intervals(self) -> tuple[tuple[float, float], ...]:
+        """Return the feasible values of g(x) as closed intervals.
+
+        A constraint of the form ``g(x) <= threshold`` is feasible for
+        ``(-inf, threshold)``. Components that need the boundary read the
+        intervals here. Override this together with
+        :meth:`violation_from_value` when a subclass changes which values are
+        feasible.
+
+        Returns
+        -------
+        tuple of tuple of float
+            Disjoint closed intervals ``(lower, upper)`` of feasible g(x).
+        """
+        return ((-np.inf, float(self.threshold)),)
 
     def violation(self, x: np.ndarray) -> float:
         """Return constraint violation: max(0, g(x) - threshold)."""
@@ -141,9 +159,160 @@ class EqualityConstraint(InequalityConstraint):
         super().__init__(func, threshold=0.0)
         self.tolerance: float = _copy_bound(tolerance)
 
+    def feasible_intervals(self) -> tuple[tuple[float, float], ...]:
+        """Return ``((-tolerance, tolerance),)``.
+
+        Returns
+        -------
+        tuple of tuple of float
+            The closed interval of feasible h(x).
+        """
+        tolerance = float(self.tolerance)
+        return ((-tolerance, tolerance),)
+
     def violation_from_value(self, g: float) -> float:
         """Return equality violation: max(0, abs(h(x)) - tolerance)."""
         return max(0.0, abs(g) - self.tolerance)
+
+
+_BUNDLED_DEFINITIONS = (
+    (
+        InequalityConstraint.violation_from_value,
+        InequalityConstraint.feasible_intervals,
+    ),
+    (EqualityConstraint.violation_from_value, EqualityConstraint.feasible_intervals),
+)
+_PROBE_STEPS = (1e-6, 1e-3, 1.0, 1e3)
+_BASE_PROBES = (-1e6, -1.0, 0.0, 1.0, 1e6)
+_GAP_FRACTIONS = (0.25, 0.5, 0.75)
+
+
+def _missing_intervals_message(cls: type) -> str:
+    return (
+        f"{cls.__name__} overrides violation_from_value() but does not define "
+        "feasible_intervals(). Add feasible_intervals() to the class, returning "
+        "the feasible values of g(x) as closed intervals:\n\n"
+        "    def feasible_intervals(self) -> tuple[tuple[float, float], ...]:\n"
+        "        ...\n\n"
+        "If violation_from_value() only scales the base violation, return "
+        "super().feasible_intervals() instead:\n\n"
+        "    def feasible_intervals(self) -> tuple[tuple[float, float], ...]:\n"
+        "        return super().feasible_intervals()"
+    )
+
+
+def _feasible_intervals(constraint: Any) -> tuple[tuple[float, float], ...]:
+    """Return the checked, ordered feasible intervals of ``constraint``.
+
+    The intervals are validated, and for a class other than a bundled
+    definition they are compared with :meth:`violation_from_value` at points
+    near and far from each finite end and inside each gap. The comparison
+    catches slips; it is not a proof that the two agree everywhere.
+    """
+    cls = constraint.__class__
+    mro = cls.__mro__
+    violation_definer = next(
+        (base for base in mro if "violation_from_value" in vars(base)), None
+    )
+    interval_definer = next(
+        (base for base in mro if "feasible_intervals" in vars(base)), None
+    )
+    if interval_definer is None or (
+        violation_definer is not None
+        and mro.index(violation_definer) < mro.index(interval_definer)
+    ):
+        raise ValidationError(_missing_intervals_message(cls))
+
+    raw_result = constraint.feasible_intervals()
+    try:
+        raw_items = tuple(raw_result)
+    except TypeError as error:
+        raise ValidationError(
+            f"{cls.__name__}.feasible_intervals() must return a sequence of "
+            f"(lower, upper) pairs, not {type(raw_result).__name__}"
+        ) from error
+    if not raw_items:
+        raise ValidationError(
+            f"{cls.__name__}.feasible_intervals() returned no intervals; the "
+            "feasible values must be stated as at least one closed interval"
+        )
+    checked: list[tuple[float, float]] = []
+    for item in raw_items:
+        try:
+            lower_raw, upper_raw = item
+        except (TypeError, ValueError) as error:
+            raise ValidationError(
+                f"{cls.__name__}.feasible_intervals() returned {item!r}; every "
+                "entry must be a (lower, upper) pair"
+            ) from error
+        try:
+            lower, upper = float(lower_raw), float(upper_raw)
+        except (TypeError, ValueError) as error:
+            raise ValidationError(
+                f"{cls.__name__}.feasible_intervals() returned {item!r}; both "
+                "ends must be numbers"
+            ) from error
+        if math.isnan(lower) or math.isnan(upper):
+            raise ValidationError(
+                f"{cls.__name__}.feasible_intervals() returned NaN in "
+                f"({lower}, {upper})"
+            )
+        if lower > upper:
+            raise ValidationError(
+                f"{cls.__name__}.feasible_intervals() returned ({lower}, {upper}) "
+                "with lower greater than upper"
+            )
+        checked.append((lower, upper))
+    checked.sort(key=lambda pair: pair[0])
+    for first, second in pairwise(checked):
+        if second[0] <= first[1]:
+            raise ValidationError(
+                f"{cls.__name__}.feasible_intervals() returned overlapping or "
+                f"touching intervals ({first[0]}, {first[1]}) and "
+                f"({second[0]}, {second[1]})"
+            )
+    if (cls.violation_from_value, cls.feasible_intervals) in _BUNDLED_DEFINITIONS:
+        return tuple(checked)
+
+    probes: list[float] = []
+    seen: set[float] = set()
+    finite_ends = sorted(
+        {end for pair in checked for end in pair if math.isfinite(end)}
+    )
+    margins = [(end, _PROBE_STEPS[0] * max(1.0, abs(end))) for end in finite_ends]
+
+    def add_probe(value: float) -> None:
+        if not math.isfinite(value) or value in seen:
+            return
+        if any(abs(value - end) < margin for end, margin in margins):
+            return
+        seen.add(value)
+        probes.append(value)
+
+    for value in _BASE_PROBES:
+        add_probe(value)
+    for end in finite_ends:
+        scale = max(1.0, abs(end))
+        for step in _PROBE_STEPS:
+            add_probe(end - step * scale)
+            add_probe(end + step * scale)
+    for first, second in pairwise(checked):
+        gap_low, gap_high = first[1], second[0]
+        width = gap_high - gap_low
+        for fraction in _GAP_FRACTIONS:
+            add_probe(gap_low + fraction * width)
+    for g in probes:
+        zero = constraint.violation_from_value(g) == 0.0
+        inside = any(lower <= g <= upper for lower, upper in checked)
+        if zero != inside:
+            raise ValidationError(
+                f"{cls.__name__}.violation_from_value({g!r}) and "
+                "feasible_intervals() disagree at g="
+                f"{g!r}: violation_from_value returns "
+                f"{'0' if zero else 'a nonzero value'}, while feasible_intervals() "
+                f"says the value is {'feasible' if inside else 'infeasible'}"
+            )
+    return tuple(checked)
 
 
 def _constraint_matrix(g: Any, width: int) -> np.ndarray:

@@ -9,6 +9,7 @@ from saealib.component._shared import _is_shared_names, _missing_shared_advice
 from saealib.component.base import Component
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
+from saealib.exceptions import ValidationError
 from saealib.execution._optimization_parts import (
     _carries_role,
     _OptimizationPart,
@@ -18,7 +19,12 @@ from saealib.execution.preparation._common import (
     _declaration,
     _read_declaration,
 )
-from saealib.execution.preparation._report import _check_weights
+from saealib.execution.preparation._report import (
+    _check_constraint_columns,
+    _check_weights,
+)
+from saealib.problem.constraint import _feasible_intervals
+from saealib.repair import GradientRepair
 
 __all__ = ["_component_checks"]
 
@@ -587,7 +593,7 @@ def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]
 def _repair_diagnostics(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
-    """Refuse repair parts for a problem whose space is not vectors."""
+    """Refuse repair for a non-vector space or unusable constraint intervals."""
     positions = _root_attribute_positions(part, "repair")
     if not positions:
         return ()
@@ -598,24 +604,54 @@ def _repair_diagnostics(
     if error is not None or representation is _MISSING or representation is None:
         return ()
     kind = getattr(representation, "kind", "unknown")
-    if kind == "vector":
-        return ()
-    return tuple(
-        Diagnostic(
-            severity=Severity.ERROR,
-            code="repair_requires_vector_space",
-            message=(
-                "repair= requires a vector space; this problem uses the "
-                f"{kind!r} representation, which has no candidate repair."
-            ),
-            path=position,
-            resolutions=(
-                "Drop repair= for this problem, or use a vector space for the "
-                "problem's variables.",
-            ),
+    if kind != "vector":
+        return tuple(
+            Diagnostic(
+                severity=Severity.ERROR,
+                code="repair_requires_vector_space",
+                message=(
+                    "repair= requires a vector space; this problem uses the "
+                    f"{kind!r} representation, which has no candidate repair."
+                ),
+                path=position,
+                resolutions=(
+                    "Drop repair= for this problem, or use a vector space for the "
+                    "problem's variables.",
+                ),
+            )
+            for position in positions
         )
-        for position in positions
-    )
+    return _repair_interval_diagnostics(part, problem)
+
+
+def _repair_interval_diagnostics(
+    part: _OptimizationPart, problem: object
+) -> tuple[Diagnostic, ...]:
+    """Refuse repair parts whose constraints have unusable feasible intervals."""
+    constraints = getattr(problem, "constraints", None) or ()
+    if not constraints:
+        return ()
+    found: list[Diagnostic] = []
+    for position in part.positions:
+        if not isinstance(part.tree[position], GradientRepair):
+            continue
+        try:
+            for constraint in constraints:
+                _feasible_intervals(constraint)
+        except ValidationError as error:
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="invalid_constraint_intervals",
+                    message=str(error),
+                    path=position,
+                    resolutions=(
+                        "Fix the constraint's feasible_intervals() so it agrees "
+                        "with violation_from_value().",
+                    ),
+                )
+            )
+    return tuple(found)
 
 
 def _reads_max_fe(component: object) -> tuple[bool, str | None]:
@@ -684,5 +720,6 @@ def _problem_component_checks(
         *_comparator_diagnostics(part, problem),
         *_pymoo_constraint_rule_diagnostics(part),
         *_check_weights(part, problem),
+        *_check_constraint_columns(part, problem),
         *_repair_diagnostics(part, problem),
     )

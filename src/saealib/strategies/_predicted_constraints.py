@@ -63,15 +63,17 @@ def _population_cv_floor(population: Any) -> float | None:
     return None if not len(finite) else float(np.max(finite))
 
 
-def _warn_unusable_constraint_prediction(message: str) -> None:
+def _warn_unusable_constraint_prediction(
+    message: str, *, flag: str = "_constraint_prediction_warned"
+) -> None:
     from saealib.execution._active import _current_optimization
 
     optimization = _current_optimization()
     run = getattr(optimization, "_run", None)
     if run is not None:
-        if getattr(run, "_constraint_prediction_warned", False):
+        if getattr(run, flag, False):
             return
-        run._constraint_prediction_warned = True
+        setattr(run, flag, True)
     warnings.warn(message, RuntimeWarning, stacklevel=3)
 
 
@@ -119,15 +121,84 @@ def _predicted_cv(g: np.ndarray, x: Any, problem: Any) -> np.ndarray:
     return cv
 
 
-def _reads_constraint_prediction(acquisition: Any, prediction: Any) -> bool:
-    """Return whether ``acquisition`` reads a channel with constraint predictions."""
+def _read_channel_names(acquisition: Any) -> list[str]:
+    """Return the prediction channel names the acquisition or its parts read."""
     parts = getattr(acquisition, "acquisitions", None)
     names = list(parts) if isinstance(parts, Mapping) else [_channel_read(acquisition)]
+    return list(dict.fromkeys(names))
+
+
+def _reads_constraint_prediction(acquisition: Any, prediction: Any) -> bool:
+    """Return whether ``acquisition`` reads a channel with constraint predictions."""
     return any(
         name in prediction.channels
         and _channel_kind(prediction.channels[name]) == "constraint"
-        for name in names
+        for name in _read_channel_names(acquisition)
     )
+
+
+def _warn_ordering_prediction(message: str) -> None:
+    _warn_unusable_constraint_prediction(message, flag="_candidate_ordering_warned")
+
+
+def _objective_channel_for_ordering(
+    acquisition: Any, prediction: Any, problem: Any
+) -> tuple[str, Any] | None:
+    """Return the objective channel to replace and order with, if unambiguous."""
+    channels = prediction.channels
+    read = [
+        name
+        for name in _read_channel_names(acquisition)
+        if name in channels and _channel_kind(channels[name]) == "objective"
+    ]
+    if len(read) > 1:
+        names = ", ".join(repr(name) for name in read)
+        _warn_ordering_prediction(
+            f"the acquisition reads several objective prediction channels ({names}); "
+            "the predicted constraints are not used to order the candidates because "
+            "the objective channel is ambiguous."
+        )
+        return None
+    if read:
+        name = read[0]
+    else:
+        named = channels.get("objective")
+        if named is not None and _channel_kind(named) == "objective":
+            name = "objective"
+        else:
+            available = [
+                channel_name
+                for channel_name, channel in channels.items()
+                if _channel_kind(channel) == "objective"
+            ]
+            if not available:
+                return None
+            if len(available) > 1:
+                names = ", ".join(repr(item) for item in available)
+                _warn_ordering_prediction(
+                    f"several objective prediction channels ({names}) are available "
+                    "and none is named 'objective'; the predicted constraints are "
+                    "not used to order the candidates because the objective channel "
+                    "is ambiguous."
+                )
+                return None
+            name = available[0]
+    objective = channels[name]
+    n_obj = int(getattr(problem, "n_obj", objective.value.shape[1]))
+    if objective.value.ndim != 2 or objective.value.shape[1] != n_obj:
+        width = (
+            objective.value.shape[1]
+            if objective.value.ndim == 2
+            else objective.value.ndim
+        )
+        _warn_ordering_prediction(
+            f"objective prediction channel {name!r} has {width} column(s) for "
+            f"{n_obj} objective(s); the predicted constraints are not used to order "
+            "the candidates because the channel does not hold one column per "
+            "objective."
+        )
+        return None
+    return name, objective
 
 
 def _predicted_rule_result(
@@ -136,21 +207,22 @@ def _predicted_rule_result(
     prediction: Any,
     problem: Any,
     comparator: Any,
-) -> tuple[Any, np.ndarray, np.ndarray] | None:
+) -> tuple[str, Any, np.ndarray, np.ndarray] | None:
     """Return the predicted objective channel and comparator rule result."""
     n_constraints = len(problem.constraints or ())
     if n_constraints == 0 or prediction is None:
         return None
     if not {"f", "g", "cv"} <= set(candidates.schema):
         return None
-    objective = prediction.channels.get("objective")
-    if objective is None or _channel_kind(objective) != "objective":
-        return None
-    if objective.value.shape[0] != len(candidates):
-        return None
     matrices = _constraint_matrices(prediction)
     g = _predicted_g(matrices, n_constraints, len(candidates))
     if g is None or _reads_constraint_prediction(acquisition, prediction):
+        return None
+    selected = _objective_channel_for_ordering(acquisition, prediction, problem)
+    if selected is None:
+        return None
+    objective_name, objective = selected
+    if objective.value.shape[0] != len(candidates):
         return None
     x = collection_x(candidates)
     cv = _predicted_cv(g, x, problem)
@@ -166,10 +238,12 @@ def _predicted_rule_result(
         },
     )
     tier, values = comparator._rule_result(rows, problem)
-    return objective, tier, values
+    return objective_name, objective, tier, values
 
 
-def _with_rule_values(prediction: Any, objective: Any, values: np.ndarray) -> Any:
+def _with_rule_values(
+    prediction: Any, objective_name: str, objective: Any, values: np.ndarray
+) -> Any:
     """Return ``prediction`` with comparison values in place of objective values."""
     columns = objective.value.shape[1]
     comparison = np.asarray(values[:, :columns], dtype=np.float64)
@@ -177,7 +251,7 @@ def _with_rule_values(prediction: Any, objective: Any, values: np.ndarray) -> An
         return prediction
     replaced = copy.copy(prediction)
     replaced.channels = dict(prediction.channels)
-    replaced.channels["objective"] = PredictionChannel(
+    replaced.channels[objective_name] = PredictionChannel(
         value=comparison,
         std=objective.std,
         covariance=objective.covariance,
@@ -192,10 +266,13 @@ def _with_tiered_scores(
     result: AcquisitionResult, tier: np.ndarray | None
 ) -> AcquisitionResult:
     """Replace scores with tier-then-score ranks when the rule creates tiers."""
-    if tier is None or result.scores is None or len(np.unique(tier)) <= 1:
+    if tier is None or result.scores is None:
+        return result
+    unique, normalized = np.unique(tier, return_inverse=True)
+    if len(unique) <= 1:
         return result
     scores = np.where(np.isfinite(result.scores), result.scores, -np.inf)
-    keys = np.column_stack((-tier, scores))
+    keys = np.column_stack((-normalized, scores))
     _, places = np.unique(keys, axis=0, return_inverse=True)
     return AcquisitionResult(
         scores=np.asarray(places, dtype=np.float64).reshape(-1),
@@ -220,8 +297,10 @@ def _score_candidates(
         acquisition, candidates, prediction, problem, comparator
     )
     if ordered is not None:
-        objective, tier, values = ordered
-        evaluation_prediction = _with_rule_values(prediction, objective, values)
+        objective_name, objective, tier, values = ordered
+        evaluation_prediction = _with_rule_values(
+            prediction, objective_name, objective, values
+        )
     read = _reading_channel(evaluation_prediction, _channel_read(acquisition))
     with _reading(acquisition, read):
         result = acquisition.evaluate(candidates_x, read, archive)

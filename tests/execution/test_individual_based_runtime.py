@@ -806,6 +806,305 @@ def test_acquisition_declaring_constraint_reads_is_ordered_when_reading_objectiv
     np.testing.assert_array_equal(proposal.scores, [3.0, 1.0, 2.0, 4.0, 0.0])
 
 
+@pytest.mark.parametrize("dtype", [bool, np.uint8, float])
+def test_custom_tier_dtype_orders_predicted_candidates(
+    checked_runtime: Any, dtype: Any
+) -> None:
+    class _TypedTier(ConstraintRule):
+        def apply(self, population):
+            cv = np.asarray(population.get_array("cv"), dtype=float)
+            return (cv > 0).astype(dtype), population.get_array("f")
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_channel([0.0, 1.0, 0.0, 1.0, 0.0]),
+    }
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        MeanPrediction(),
+        rule=_TypedTier(),
+    )
+    np.testing.assert_array_equal(proposal.scores, [4.0, 1.0, 3.0, 0.0, 2.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[0, 2, 4, 1, 3]].tolist()
+    )
+
+
+def test_infinite_tier_ranks_after_finite_tiers(checked_runtime: Any) -> None:
+    class _InfiniteTier(ConstraintRule):
+        def apply(self, population):
+            f = np.asarray(population.get_array("f"), dtype=float)
+            tier = np.where(
+                np.isin(f[:, 0], [1.0, 4.0]),
+                np.inf,
+                np.where(f[:, 0] == 3.0, 1.0, 0.0),
+            )
+            return tier, f
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_channel([0.0, 0.0, 0.0, 0.0, 0.0]),
+    }
+    proposal, _ = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        MeanPrediction(),
+        rule=_InfiniteTier(),
+    )
+    np.testing.assert_array_equal(proposal.scores, [4.0, 1.0, 3.0, 2.0, 0.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[0, 2, 3, 1, 4]].tolist()
+    )
+
+
+@pytest.mark.parametrize("rule", [FeasibilityFirst(), Penalty(10.0)])
+def test_objective_channel_named_cost_is_ordered(
+    checked_runtime: Any, rule: Any
+) -> None:
+    class _CostAcquisition(ObjectiveValueAcquisition):
+        channel = "cost"
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        _CostAcquisition(),
+        rule=rule,
+    )
+    if isinstance(rule, FeasibilityFirst):
+        np.testing.assert_array_equal(proposal.scores, [1.0, 4.0, 3.0, 0.0, 2.0])
+        np.testing.assert_allclose(bound.seen[-1][:, 0], [0.0, 1.0, 2.0, 3.0, 4.0])
+    else:
+        expected = np.array([10.0, 1.0, 2.0, 13.0, 4.0])
+        np.testing.assert_allclose(bound.seen[-1][:, 0], expected)
+        np.testing.assert_allclose(proposal.scores, -expected)
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[1, 2, 4, 0, 3]].tolist()
+    )
+
+
+def test_nested_composite_reading_one_channel_twice_is_ordered(
+    checked_runtime: Any,
+) -> None:
+    inner = CompositeAcquisition(
+        {"objective": ObjectiveValueAcquisition()},
+        combine_fn=lambda scores: scores[0],
+    )
+    outer = CompositeAcquisition({"cost": inner}, combine_fn=lambda scores: scores[0])
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "cost": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime,
+        problem,
+        _five_rows(),
+        channels,
+        outer,
+        rule=Penalty(10.0),
+    )
+    expected = np.array([10.0, 1.0, 2.0, 13.0, 4.0])
+    part = bound.acquisitions["cost"].acquisitions["objective"]
+    np.testing.assert_allclose(part.seen[-1][:, 0], expected)
+    np.testing.assert_allclose(proposal.scores, -expected)
+
+
+def test_two_objective_channels_warn_and_keep_raw_scores(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "cost": _objective_channel([4.0, 3.0, 2.0, 1.0, 0.0]),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    acquisition = CompositeAcquisition(
+        {
+            "objective": FixedScoreAcquisition([10.0, 20.0, 30.0, 40.0, 50.0]),
+            "cost": FixedScoreAcquisition([1.0, 2.0, 3.0, 4.0, 5.0]),
+        },
+        combine_fn=lambda scores: scores[0],
+    )
+    with pytest.warns(RuntimeWarning, match="not used to order") as caught:
+        proposal, _ = _proposal_with_fixed_channels(
+            checked_runtime,
+            problem,
+            _five_rows(),
+            channels,
+            acquisition,
+        )
+    assert len(caught) == 1
+    np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
+    ids = proposal.candidates.get_array("id")
+    assert (
+        proposal.plan.requests[0].candidate_ids.tolist()
+        == ids[[4, 3, 2, 1, 0]].tolist()
+    )
+
+
+def test_objective_channel_column_mismatch_warns_and_keeps_raw_scores(
+    checked_runtime: Any,
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "objective": (
+            np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]]),
+            "objective",
+        ),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    acquisition = FixedScoreAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
+    with pytest.warns(RuntimeWarning, match="not used to order") as caught:
+        proposal, _ = _proposal_with_fixed_channels(
+            checked_runtime, problem, _five_rows(), channels, acquisition
+        )
+    assert len(caught) == 1
+    np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
+
+
+@pytest.mark.parametrize("objective_name", ["objective", "cost"])
+def test_label_only_acquisition_uses_the_objective_channel(
+    checked_runtime: Any, objective_name: str
+) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        objective_name: _objective_channel([0.0, 1.0, 2.0, 3.0, 4.0]),
+        "feasibility": (
+            np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
+            "score",
+        ),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+
+    class _LabelAcquisition(FixedScoreAcquisition):
+        reads = ("score",)
+        channel = "feasibility"
+
+    acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
+    proposal, bound = _proposal_with_fixed_channels(
+        checked_runtime, problem, _five_rows(), channels, acquisition
+    )
+    np.testing.assert_array_equal(proposal.scores, [0.0, 2.0, 3.0, 1.0, 4.0])
+    np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
+
+
+def test_label_only_acquisition_without_objective_channel_keeps_scores(
+    checked_runtime: Any,
+) -> None:
+    class _LabelAcquisition(FixedScoreAcquisition):
+        reads = ("score",)
+        channel = "feasibility"
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    channels = {
+        "feasibility": (
+            np.array([[0.2], [0.8], [0.4], [0.9], [0.1]]),
+            "score",
+        ),
+        "constraint": _constraint_channel([1.0, 0.0, 0.0, 1.0, 0.0]),
+    }
+    acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        proposal, bound = _proposal_with_fixed_channels(
+            checked_runtime, problem, _five_rows(), channels, acquisition
+        )
+    assert [item for item in caught if item.category is RuntimeWarning] == []
+    np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
+    np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
+
+
+def test_ordering_warning_is_separate_from_constraint_prediction_warning(
+    checked_runtime: Any,
+) -> None:
+    class _ChangingChannels(SurrogateManager):
+        predicts = "unknown"
+        provides_uncertainty = False
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def fit(self, archive, **options):
+            del archive, options
+
+        def predict(self, candidates_x, archive, **options):
+            del archive, options
+            self.calls += 1
+            count = len(candidates_x)
+            objective = np.arange(count, dtype=float).reshape(-1, 1)
+            channels = {
+                "objective": PredictionChannel(objective, kind="objective"),
+                "cost": PredictionChannel(objective, kind="objective"),
+            }
+            if self.calls <= 2:
+                channels["constraint"] = PredictionChannel(
+                    np.zeros((count, 1)), kind="constraint"
+                )
+            else:
+                channels["first"] = PredictionChannel(
+                    np.zeros((count, 1)), kind="constraint"
+                )
+                channels["second"] = PredictionChannel(
+                    np.ones((count, 1)), kind="constraint"
+                )
+            return SurrogatePrediction(channels=channels)
+
+    problem = optional_constraint_sphere_problem(constrained=True)
+    acquisition = CompositeAcquisition(
+        {
+            "objective": FixedScoreAcquisition([1.0] * 5),
+            "cost": FixedScoreAcquisition([1.0] * 5),
+        },
+        combine_fn=lambda scores: scores[0],
+    )
+    strategy = individual_strategy(
+        problem,
+        algorithm=TwoCandidatesAlgorithm(_five_rows()),
+        manager=_ChangingChannels(),
+        acquisition=acquisition,
+        ratio=0.4,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=strategy,
+        initializer=DrivenRandom(8, 5),
+        termination=max_gen(3),
+        comparator=SingleObjectiveComparator(),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        with checked_runtime(optimizer, seed=3) as runtime:
+            for _ in range(5):
+                if runtime.step() is StepStatus.FINISHED:
+                    break
+    messages = [str(item.message) for item in caught if item.category is RuntimeWarning]
+    assert len([message for message in messages if "not used to order" in message]) == 1
+    assert (
+        len([message for message in messages if "constraint channel" in message]) == 1
+    )
+    assert len(messages) == 2
+
+
 def test_predicted_rows_use_predicted_constraints_and_runtime_aggregation() -> None:
     problem = Problem(
         func=sphere_value,

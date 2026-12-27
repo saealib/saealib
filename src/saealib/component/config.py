@@ -801,6 +801,18 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
                 )
             keywords.update(supplied)
     rebuilt = cls(*arguments, **keywords)
+    from saealib.execution.driving import Optimizer
+
+    if isinstance(component, Optimizer):
+        held = getattr(component, "_shared_values", None)
+        if isinstance(held, Mapping) and held:
+            from saealib.registry import _same_shared_values
+
+            if not _same_shared_values(getattr(rebuilt, "_shared_values", None), held):
+                raise ValidationError(
+                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its shared "
+                    "values would change"
+                )
     _store_setting(rebuilt, _own_setting(component))
     return rebuilt
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping, Sized
 from typing import Any, cast
 
+from saealib.component._shared import _is_shared_names, _missing_shared_advice
 from saealib.component.base import Component
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
@@ -492,7 +493,95 @@ def _component_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
         *_protocol_diagnostics(part),
         *_slot_form_diagnostics(part),
         *_child_role_diagnostics(part),
+        *_shared_value_diagnostics(part),
     )
+
+
+def _shared_declaration(
+    component: Component, name: str, position: Position
+) -> tuple[tuple[str, ...], Diagnostic | None]:
+    """Return one shared-value declaration or the diagnostic refusing it."""
+    value, error = _read_declaration(component, name)
+    if error is not None:
+        reason = f"cannot be read ({type(error).__name__}: {error})"
+    elif value is _MISSING:
+        return (), None
+    elif _is_shared_names(value):
+        return cast(tuple[str, ...], value), None
+    else:
+        reason = f"must be a tuple of non-empty strings, not {value!r}"
+    return (), Diagnostic(
+        severity=Severity.ERROR,
+        code="unknown_declared_value",
+        message=f"{type(component).__name__}.{name} {reason}",
+        path=position,
+        resolutions=(
+            f"Set {name} to a tuple of non-empty strings, or make its property "
+            "return one.",
+        ),
+    )
+
+
+def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
+    """Check shared-value declarations against the optimization's start values."""
+    root = part.tree[part.root]
+    given = getattr(root, "_shared_values", None)
+    if not isinstance(given, Mapping):
+        given = {}
+    found: list[Diagnostic] = []
+    writers: dict[str, tuple[Position, str]] = {}
+    for position in part.positions:
+        component = part.tree[position]
+        reads, reads_error = _shared_declaration(component, "reads_shared", position)
+        writes, writes_error = _shared_declaration(component, "writes_shared", position)
+        for error in (reads_error, writes_error):
+            if error is not None:
+                found.append(error)
+        if reads_error is not None or writes_error is not None:
+            continue
+        for name in dict.fromkeys((*reads, *writes)):
+            if name in given:
+                continue
+            advice, resolutions = _missing_shared_advice(root, name)
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="unknown_shared_value",
+                    message=(
+                        f"{type(component).__name__} uses the shared value "
+                        f"{name!r}, and the optimization has no start value for "
+                        f"it; {advice}"
+                    ),
+                    path=position,
+                    resolutions=(
+                        *resolutions,
+                        f"Or remove {name!r} from the component's shared declaration.",
+                    ),
+                )
+            )
+        for name in dict.fromkeys(writes):
+            existing = writers.get(name)
+            if existing is None:
+                writers[name] = (position, type(component).__name__)
+                continue
+            earlier_position, earlier_name = existing
+            earlier = str(earlier_position) or "<root>"
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="shared_value_written_twice",
+                    message=(
+                        f"{type(component).__name__} and {earlier_name} at "
+                        f"{earlier} both write the shared value {name!r}"
+                    ),
+                    path=position,
+                    resolutions=(
+                        "Let only one component of the optimization write "
+                        f"{name!r}, and have the other read it.",
+                    ),
+                )
+            )
+    return tuple(found)
 
 
 def _repair_diagnostics(

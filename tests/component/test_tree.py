@@ -457,7 +457,7 @@ def test_a_component_with_its_own_getattribute_is_reported_and_not_read() -> Non
 
 def test_a_class_attribute_that_holds_a_component_is_reported() -> None:
     class Shared(Component):
-        shared = Leaf()
+        child = Leaf()
 
     tree = build_tree(Shared())
 
@@ -465,7 +465,7 @@ def test_a_class_attribute_that_holds_a_component_is_reported() -> None:
     (warning,) = tree.diagnostics
     assert warning.code == "uninferable_attribute"
     assert warning.path == Position.root()
-    assert "Shared.shared" in warning.message
+    assert "Shared.child" in warning.message
 
 
 def test_a_property_is_reported_without_being_executed() -> None:
@@ -814,7 +814,7 @@ def test_a_subclass_that_overrides_a_write_hook_is_reported() -> None:
 def test_the_checks_of_one_component_report_in_a_fixed_order() -> None:
     class Crowded(Component):
         __slots__ = ("slot_value",)
-        shared = Leaf()
+        child = Leaf()
 
         def __setattr__(self, name: str, value: Any) -> None:
             object.__setattr__(self, name, value)
@@ -829,7 +829,7 @@ def test_the_checks_of_one_component_report_in_a_fixed_order() -> None:
     messages = _messages(first.diagnostics)
     assert messages == _messages(second.diagnostics)
     assert [message.split()[0] for message in messages] == [
-        "Crowded.shared",
+        "Crowded.child",
         "Crowded.hidden",
         "Crowded.__setattr__",
         "__slots__",

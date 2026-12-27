@@ -47,7 +47,7 @@ Inspect diagnostics with `optimizer.diagnose()`. `Optimizer.validate()` returns 
 Because it reuses and refits the same `surrogate` instance across candidates, it isn't thread-safe.
 
 `CompositeSurrogateManager(managers)` calls each named manager's `predict()` and returns a multi-channel `SurrogatePrediction`.
-Use `CompositeAcquisition` to evaluate one acquisition per channel and combine the resulting score arrays with `product_combine` or `rank_weighted_combine(weights=None)`.
+Use `CompositeAcquisition` to evaluate one acquisition per channel and combine the resulting score arrays with `product_combine` or `rank_weighted_combine(weights=None)`. `rank_weighted_combine` gives tied scores the same rank, so reordering candidates with equal scores does not change the combined score.
 
 `PairwiseSurrogateManager(surrogate, training_set=None, n_ref=10)` uses `PairwiseComparisonSet()` when `training_set` is omitted. `n_ref` is a positive integer.
 

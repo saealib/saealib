@@ -13,7 +13,7 @@ from saealib.acquisition.base import (
     direction_to_minimize_sign,
 )
 from saealib.component._direction import _refuse_direction
-from saealib.population.population import _finite_in_bounds_objectives
+from saealib.population.population import _incumbent_objectives
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -68,15 +68,16 @@ class ExpectedImprovement(PointwiseAcquisition):
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None
-    ) -> np.ndarray:
-        """Return the fixed reference or the best archive values inside the bounds."""
+    ) -> Any:
+        """Return the fixed reference or the best feasible archive values."""
         if self.reference is not None:
             return np.asarray(self.reference, dtype=float) * direction_to_minimize_sign(
                 self.direction
             )
         _require_comparable(self)
         s = direction_to_minimize_sign(self.direction)
-        return (_finite_in_bounds_objectives(archive) * s).min(axis=0)
+        best = _incumbent_objectives(self, archive)
+        return None if best is None else (best * s).min(axis=0)
 
     def score(
         self,
@@ -112,6 +113,8 @@ class ExpectedImprovement(PointwiseAcquisition):
                 "estimates (prediction.std must not be None)."
             )
         assert prediction.std is not None
+        if reference is None:
+            return np.ones(len(prediction.value), dtype=np.float64)
         s = direction_to_minimize_sign(self.direction)
         s_idx = s[self.obj_idx] if isinstance(s, np.ndarray) else s
         mu = prediction.value[:, self.obj_idx] * s_idx  # (n_samples,)

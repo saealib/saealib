@@ -1112,17 +1112,25 @@ def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePredi
 
 def _rank_normalize(scores: np.ndarray) -> np.ndarray:
     """
-    Normalize scores to [0, 1] via rank transform.
+    Normalize scores to [0, 1] via rank transform with tied scores equal.
 
-    Rank 0 (lowest score) -> 0.0, rank n-1 (highest score) -> 1.0.
-    NaN scores are treated as the lowest rank (0.0) so that candidates
-    with failed surrogate predictions are never selected.
+    The lowest score maps to 0.0 and the highest to 1.0; tied scores receive
+    the same average rank. NaN scores are treated as the lowest rank so that
+    candidates with failed surrogate predictions are never selected.
     """
     n = len(scores)
     if n == 1:
         return np.ones(1)
     safe = np.where(np.isnan(scores), -np.inf, scores)
-    order = np.argsort(safe)
-    ranks = np.empty(n)
-    ranks[order] = np.arange(n)
+    order = np.argsort(safe, kind="stable")
+    sorted_scores = safe[order]
+    ranks_sorted = np.empty(n, dtype=float)
+    starts = np.flatnonzero(
+        np.concatenate(([True], sorted_scores[1:] != sorted_scores[:-1]))
+    )
+    ends = np.concatenate((starts[1:], [n]))
+    for start, end in zip(starts, ends):
+        ranks_sorted[start:end] = (start + end - 1) / 2.0
+    ranks = np.empty(n, dtype=float)
+    ranks[order] = ranks_sorted
     return ranks / (n - 1)

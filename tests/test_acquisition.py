@@ -36,6 +36,7 @@ from saealib import (
 from saealib.acquisition import (
     AcquisitionFunction,
     BatchExpectedImprovement,
+    CompositeAcquisition,
     CORSReference,
     ExpectedImprovement,
     LowerConfidenceBound,
@@ -46,9 +47,11 @@ from saealib.acquisition import (
     gp_ucb_beta_schedule,
 )
 from saealib.acquisition.mean import CORSDistance
+from saealib.comparators import FeasibilityFirst, SingleObjectiveComparator
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
+from saealib.surrogate.manager import product_combine
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 
 # ---------------------------------------------------------------------------
@@ -410,6 +413,180 @@ class TestExpectedImprovement:
         score_high_xi = ExpectedImprovement(xi=1.0).score(pred, reference=2.0)
         # xi=1.0 makes z=(2.0-1.9-1.0)/0.1 negative → lower EI
         assert score_low_xi[0] >= score_high_xi[0]
+
+
+def _constrained_archive(rows):
+    n_obj = len(rows[0][0])
+    n_constraints = len(rows[0][1])
+    attrs = [
+        PopulationAttribute(name="x", dtype=np.float64, shape=(1,)),
+        PopulationAttribute(name="f", dtype=np.float64, shape=(n_obj,)),
+        PopulationAttribute(name="g", dtype=np.float64, shape=(n_constraints,)),
+        PopulationAttribute(name="cv", dtype=np.float64, shape=()),
+    ]
+    arc = Archive(attrs, init_capacity=len(rows) + 4)
+    for index, (f_row, g_row, cv) in enumerate(rows):
+        arc.add(
+            x=np.array([float(index)]),
+            f=np.asarray(f_row, dtype=float),
+            g=np.asarray(g_row, dtype=float),
+            cv=float(cv),
+        )
+    return arc
+
+
+def _constrained_problem(constraints):
+    return Problem(
+        func=lambda x: 0.0,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0],
+        ub=[1.0],
+        constraints=constraints,
+    )
+
+
+def test_ei_and_batch_ei_ignore_infeasible_archive_objectives() -> None:
+    constraint = InequalityConstraint(lambda x: 0.0)
+    problem = _constrained_problem([constraint])
+    feasible = ([2.0], [-1.0], 0.0)
+    worse_infeasible = ([0.0], [1.0], 1.0)
+    boosted_infeasible = ([100.0], [1.0], 1.0)
+    base_archive = _constrained_archive([feasible, worse_infeasible])
+    changed_archive = _constrained_archive([feasible, boosted_infeasible])
+
+    ei = ExpectedImprovement(xi=0.0)
+    prediction = objective_prediction(value=[[1.5]], std=[[0.5]])
+    candidates = np.zeros((1, 1))
+    with standalone(ei, problem=problem, rng=np.random.default_rng(0)):
+        base_reference = ei.compute_reference(base_archive)
+        changed_reference = ei.compute_reference(changed_archive)
+        base_ei = ei.evaluate(
+            candidates, prediction, base_archive, np.random.default_rng(0)
+        ).scores
+        changed_ei = ei.evaluate(
+            candidates, prediction, changed_archive, np.random.default_rng(0)
+        ).scores
+    np.testing.assert_array_equal(base_reference, [2.0])
+    np.testing.assert_array_equal(changed_reference, [2.0])
+    np.testing.assert_allclose(base_ei, changed_ei)
+
+    batch = BatchExpectedImprovement(n_draws=32)
+    batch_prediction = objective_prediction(value=[[1.0], [3.0]], std=[[0.5], [0.5]])
+    batch_candidates = np.zeros((2, 1))
+    with standalone(batch, problem=problem, rng=np.random.default_rng(0)):
+        base_batch = batch.evaluate(
+            batch_candidates,
+            batch_prediction,
+            base_archive,
+            np.random.default_rng(4),
+        )
+        changed_batch = batch.evaluate(
+            batch_candidates,
+            batch_prediction,
+            changed_archive,
+            np.random.default_rng(4),
+        )
+    np.testing.assert_allclose(base_batch.scores, changed_batch.scores)
+    np.testing.assert_array_equal(
+        base_batch.artifacts["order"], changed_batch.artifacts["order"]
+    )
+    np.testing.assert_allclose(
+        base_batch.artifacts["qei"], changed_batch.artifacts["qei"]
+    )
+
+
+def test_ei_and_batch_ei_return_ones_without_feasible_rows() -> None:
+    constraint = InequalityConstraint(lambda x: 0.0)
+    problem = _constrained_problem([constraint])
+    archive = _constrained_archive([([1.0], [1.0], 1.0), ([0.0], [2.0], 2.0)])
+    prediction = objective_prediction(value=[[1.0], [3.0]], std=[[0.5], [0.5]])
+    candidates = np.zeros((2, 1))
+    ei = ExpectedImprovement(xi=0.0)
+    with standalone(ei, problem=problem, rng=np.random.default_rng(0)):
+        assert ei.compute_reference(archive) is None
+        scores = ei.evaluate(
+            candidates, prediction, archive, np.random.default_rng(0)
+        ).scores
+    np.testing.assert_array_equal(scores, np.ones(2))
+
+    batch = BatchExpectedImprovement(n_draws=16)
+    with standalone(batch, problem=problem, rng=np.random.default_rng(0)):
+        result = batch.evaluate(
+            candidates, prediction, archive, np.random.default_rng(0)
+        )
+    np.testing.assert_array_equal(result.scores, np.ones(2))
+
+
+def test_ei_reference_ignores_comparator_eps_cv_relaxation() -> None:
+    constraint = InequalityConstraint(lambda x: 0.0)
+    problem = _constrained_problem([constraint])
+    archive = _constrained_archive([([2.0], [-1.0], 0.0), ([0.0], [0.1], 0.1)])
+    comparator = SingleObjectiveComparator(constraint_rule=FeasibilityFirst(eps_cv=1.0))
+    assert comparator.sort_population(archive).tolist() == [1, 0]
+    ei = ExpectedImprovement(xi=0.0)
+    with standalone(ei, problem=problem, rng=np.random.default_rng(0)):
+        reference = ei.compute_reference(archive)
+    np.testing.assert_array_equal(reference, [2.0])
+
+
+def test_ei_times_pof_order_matches_pof_without_feasible_rows() -> None:
+    constraint = InequalityConstraint(lambda x: 0.0)
+    problem = _constrained_problem([constraint])
+    archive = _constrained_archive([([1.0], [1.0], 1.0), ([0.0], [2.0], 2.0)])
+    prediction = SurrogatePrediction(
+        channels={
+            "objective": PredictionChannel(
+                value=np.array([[1.0], [2.0], [3.0], [1.5]]),
+                std=np.array([[0.5], [0.5], [0.5], [0.5]]),
+                kind="objective",
+            ),
+            "constraint": PredictionChannel(
+                value=np.array([[-0.5], [0.5], [1.0], [0.0]]),
+                std=np.array([[0.4], [0.4], [0.4], [0.4]]),
+                kind="constraint",
+            ),
+        }
+    )
+    candidates = np.zeros((4, 1))
+    composite = CompositeAcquisition(
+        {
+            "objective": ExpectedImprovement(xi=0.0),
+            "constraint": ProbabilityOfFeasibility(),
+        },
+        combine_fn=product_combine,
+    )
+    with standalone(composite, problem=problem, rng=np.random.default_rng(0)) as bound:
+        composite_scores = bound.evaluate(
+            candidates, prediction, archive, np.random.default_rng(0)
+        ).scores
+        pof = bound.acquisitions["constraint"]
+        pof_scores = pof.evaluate(
+            candidates,
+            prediction.select_channel("constraint"),
+            archive,
+            np.random.default_rng(0),
+        ).scores
+    np.testing.assert_allclose(composite_scores, pof_scores)
+    np.testing.assert_array_equal(
+        np.argsort(-composite_scores, kind="stable"),
+        np.argsort(-pof_scores, kind="stable"),
+    )
+
+
+def test_ei_reference_uses_strict_constraint_definitions() -> None:
+    problem = _constrained_problem([EqualityConstraint(lambda x: 0.0, tolerance=0.1)])
+    archive = _constrained_archive(
+        [
+            ([2.0], [0.05], 7.0),
+            ([0.0], [0.2], 0.0),
+        ]
+    )
+    ei = ExpectedImprovement(xi=0.0)
+    with standalone(ei, problem=problem, rng=np.random.default_rng(0)):
+        reference = ei.compute_reference(archive)
+    np.testing.assert_array_equal(reference, [2.0])
 
 
 # ===========================================================================

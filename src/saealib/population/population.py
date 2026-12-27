@@ -138,6 +138,42 @@ def _finite_in_bounds_objectives(archive: Any) -> Any:
     return rows[finite]
 
 
+def _incumbent_objectives(component: Any, archive: Any) -> Any:
+    """Return the feasible finite in-bounds objectives, or None without one."""
+    rows = _finite_in_bounds_objectives(archive)
+    from saealib.component._bindings import _binding_of
+
+    binding = _binding_of(component)
+    problem = None if binding is None else binding.problem
+    constraints = tuple(problem.constraints or ()) if problem is not None else ()
+    if problem is not None and not constraints:
+        return rows
+    schema = getattr(archive, "schema", {})
+    g = None
+    if "g" in schema:
+        values = np.asarray(archive.get_array("g"))
+        if values.ndim == 2 and values.shape[1]:
+            g = values
+    if g is not None:
+        if problem is not None:
+            from saealib.problem.constraint import _feasible_mask
+
+            mask = _feasible_mask(constraints, g)
+        elif "cv" in schema:
+            mask = np.asarray(archive.get_array("cv"), dtype=float) <= 0.0
+        else:
+            return rows
+    elif problem is not None and "cv" in schema:
+        mask = np.asarray(archive.get_array("cv"), dtype=float) <= 0.0
+    else:
+        return rows
+    if IN_BOUNDS_COLUMN in schema:
+        mask = mask & _in_bounds_rows(archive)
+    objectives = np.asarray(archive.get_array("f"), dtype=float)
+    mask = mask & np.isfinite(objectives).all(axis=1)
+    return objectives[mask] if mask.any() else None
+
+
 def _same_column_spec(left: PopulationAttribute, right: PopulationAttribute) -> bool:
     """Return whether two column definitions produce equal storage."""
     if np.dtype(left.dtype) != np.dtype(right.dtype):

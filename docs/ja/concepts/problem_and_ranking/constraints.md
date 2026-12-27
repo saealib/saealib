@@ -11,7 +11,7 @@ page_type: concept
 ## 制約違反と実行可能性
 
 実行可能性は集約値`cv`ではなく制約定義で決まります。各制約の許容幅を反映した`violation_from_value`がすべて厳密に0の解が実行可能であり、不等式は`g(x) <= threshold`、等式は`|h(x)| <= tolerance`です。ユーザー定義の制約が返す違反量がNaNまたは負なら実行不可能として扱います。
-`Result`、履歴の`best_f`と`feasible_ratio`、`FeasibilityClassificationSet`学習データ、Paretoアーカイブはすべてこの判定を使うため、探索中に比較器を緩和したり集約を変えたりしても、報告される実行可能性は変わりません。
+`Result`、履歴の`best_f`と`feasible_ratio`、`FeasibilityClassificationSet`学習データ、Paretoアーカイブ、および`ExpectedImprovement`、`EHVIAcquisition`、`ParEGOAcquisition`、`SMSEGOAcquisition`、`BatchExpectedImprovement`の組み込み獲得関数の基準値はすべてこの判定を使うため、探索中に比較器を緩和したり集約を変えたりしても、報告される実行可能性と獲得関数の基準値に使う実行可能行は変わりません。
 サロゲートが制約値を予測する場合、予測行に予測した制約値を付けられます（下記参照）。利用できる制約予測がない場合、真に評価されていない行はプレースホルダー`g=0`と`cv=0`を保ち、`GenerationBasedStrategy`で`gen_ctrl > 0`のときはアルゴリズムの`tell()`の実装によって最終個体群にそのような行が含まれることがあります。たとえばGAでは予測行を保持できます。
 Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`のうち真に評価された行だけから計算するため、これらの行は数えられません。真に評価された行が1つもないときは、どちらもNaNになります。
 真の評価値はアーカイブに保持されます。

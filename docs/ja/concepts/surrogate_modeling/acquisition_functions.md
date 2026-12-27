@@ -19,6 +19,7 @@ page_type: concept
 **`compute_reference(archive, rng=None) -> Any`**：`PointwiseAcquisition`で、スコアリングに使う参照値（現在の最良値など）をアーカイブから計算します。
 参照値を使わない獲得関数は`None`を返してよいです。
 目的値から参照値を求める組み込み獲得関数は、境界内にあり目的値がすべて有限の行だけを使います。そのような行が残らない場合は、境界内に有限の目的値を持つ行がないと示す`ValidationError`を送出します。無限大の予測は目的値の採点では利用できない値のままです。
+`ExpectedImprovement`、`EHVIAcquisition`、`ParEGOAcquisition`、`SMSEGOAcquisition`、`BatchExpectedImprovement`の参照値は、境界内にあり、目的値がすべて有限で、問題の制約定義のもとで厳密に実行可能な行だけから取ります。実行不可能な行は参照値にも点数にも影響せず、この実行可能性は比較器の探索時の`eps_cv`でも任意の集約値`cv`でも決めません。実行可能な行がない場合、これらの獲得関数は全候補の点数を0ではなく1にします。そのため実行可能確率との積を取ると確率だけが残ります。`rank_weighted_combine`では同点に同じ順位を与えるので、候補の並び順が合成点数に混ざりません。`EHVIAcquisition`と`SMSEGOAcquisition`の自動のハイパーボリューム参照点は従来どおり境界内の有限な全行から決め、Pareto frontだけを実行可能な行から取ります。利用者が渡した`reference_point`はそのまま使います。
 
 **`score(prediction, reference, rng=None) -> np.ndarray`**：`PointwiseAcquisition`で、`SurrogatePrediction`と参照値からスコアを計算します。
 saealib全体の規約どおり、スコアは高いほど良いです。

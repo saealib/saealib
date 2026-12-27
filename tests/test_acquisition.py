@@ -1871,14 +1871,14 @@ class _WideInequality(InequalityConstraint):
         (-1.0, 1.0),
         (-10.0, 1.0),
         (-1e17 - 10.0, 1.0),
-        (1e17 + 1.0, 1.0),
+        (np.nextafter(1e17, np.inf), 1.0),
         (1e17 + 10.0, 1.0),
         (0.0, 1.0),
         (1e17, 1.0),
         (-1.0, 0.0),
         (0.0, 0.0),
         (1e17, 0.0),
-        (1e17 + 1.0, 0.0),
+        (np.nextafter(1e17, np.inf), 0.0),
     ],
 )
 @pytest.mark.parametrize(

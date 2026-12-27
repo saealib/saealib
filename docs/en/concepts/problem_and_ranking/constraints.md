@@ -198,8 +198,8 @@ A subclass that overrides `violation_from_value()` in a class more derived than 
 When the violation only scales the base violation, return `super().feasible_intervals()`; otherwise return the intervals that agree with it.
 An empty result, NaN, a lower end above the upper end, and overlapping or touching intervals are refused; the order written does not matter.
 
-For a class other than the two bundled definitions, the components also compare `violation_from_value(g) == 0` with the intervals at points far from every finite end and inside every gap, and refuse a mismatch with the value at which they differ; points within `1e-6 * max(1, |end|)` of an end are skipped so rounding of a correct violation at an end does not cause a refusal.
-This comparison catches slips; it is not a proof that an arbitrary constraint's violation and intervals agree everywhere.
+For a class other than the two bundled definitions, the components also compare `violation_from_value(g) == 0` with the intervals at points far from every finite end and inside every gap, and refuse a mismatch with the value at which they differ; points closer than `1e-6 * max(1, |end|)` to an end are not compared, so a difference or gap narrower than that step is not noticed.
+This comparison catches slips and is not a proof that an arbitrary constraint's violation and intervals agree everywhere; if a correct declaration is refused because the violation was computed through a much larger centre value, write the violation as the distance from the interval ends.
 
 To compute the probability of feasibility, each interval contributes its Gaussian probability and the contributions are summed. An interval with `lower == -upper` uses the equality formula with `abs(mean)` and the upper end, bit for bit; other bounded intervals subtract the two end probabilities and use mirrored survival values when `mean <= lower` so the upper tail does not cancel.
 If every interval of a constraint is a single point, `ProbabilityOfFeasibility` and `ProductOfFeasibility` refuse it, because the probability is always 0 (as for an equality tolerance of 0).

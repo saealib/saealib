@@ -64,6 +64,20 @@ def _kind_of(prediction: SurrogatePrediction) -> str | None:
     return _stored_kind(prediction.channels[prediction._main])
 
 
+def _intervals_for_columns(
+    constraints: Sequence[Any],
+) -> list[tuple[tuple[float, float], ...]]:
+    """Return checked intervals per column, reading each distinct constraint once."""
+    cached: dict[int, tuple[tuple[float, float], ...]] = {}
+    columns: list[tuple[tuple[float, float], ...]] = []
+    for item in constraints:
+        key = id(item)
+        if key not in cached:
+            cached[key] = _feasible_intervals(item)
+        columns.append(cached[key])
+    return columns
+
+
 def _named_constraints(
     constraints: tuple[Any, ...],
     selection: Sequence[int],
@@ -236,13 +250,7 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
                 "obj_idx to name the constraint and the column"
             )
         if n_columns == 1:
-            intervals: dict[int, tuple[tuple[float, float], ...]] = {}
-            columns: list[tuple[tuple[float, float], ...]] = []
-            for item in constraints:
-                key = id(item)
-                if key not in intervals:
-                    intervals[key] = _feasible_intervals(item)
-                columns.append(intervals[key])
+            columns = _intervals_for_columns(constraints)
             if len(set(columns)) == 1:
                 return columns[0]
         raise ValidationError(
@@ -400,14 +408,7 @@ class ProductOfFeasibility(PointwiseAcquisition):
             named = _named_constraints(
                 constraints, self.constraint_indices, n_columns, "constraint_indices"
             )
-            cached: dict[int, tuple[tuple[float, float], ...]] = {}
-            columns: list[tuple[tuple[float, float], ...]] = []
-            for item in named:
-                key = id(item)
-                if key not in cached:
-                    cached[key] = _feasible_intervals(item)
-                columns.append(cached[key])
-            return columns
+            return _intervals_for_columns(named)
         if not constraints:
             return None
         _refuse_objectives(kind, "constraint_indices")
@@ -418,14 +419,7 @@ class ProductOfFeasibility(PointwiseAcquisition):
                 "column, or use ProbabilityOfFeasibility for one column that combines "
                 "constraints with the same feasible intervals"
             )
-        cached = {}
-        columns = []
-        for item in constraints:
-            key = id(item)
-            if key not in cached:
-                cached[key] = _feasible_intervals(item)
-            columns.append(cached[key])
-        return columns
+        return _intervals_for_columns(constraints)
 
     def compute_reference(
         self, archive: Archive, rng: np.random.Generator | None = None

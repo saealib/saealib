@@ -285,6 +285,10 @@ class PostFitSurrogate(Surrogate):
         """Return whether the wrapped surrogate provides prediction uncertainty."""
         return self.inner.provides_uncertainty
 
+    def check_fit(self, data: Any) -> bool | str | None:
+        """Return the wrapped surrogate's answer about the fit description."""
+        return _fit_answer(self, self.inner.check_fit(data))
+
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """Fit the wrapped surrogate and run the hooks."""
         self.inner.fit(train_x, train_y)

@@ -685,7 +685,11 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
 
 @register()
 class LocalSurrogateManager(_SingleSurrogateManagerComponent):
-    """Fit one local model per candidate and predict each individually."""
+    """Fit one local model per candidate and predict each individually.
+
+    ``n_neighbors`` (default 50) sets the default ``KNNObjectiveSet`` or the
+    ``NearestRows`` with ``targets``; it cannot be given with ``training_set``.
+    """
 
     def __init__(
         self,

@@ -10,6 +10,7 @@ import pytest
 from _support.problems import optional_constraint_sphere_problem
 from _support.strategy_builders import diagnostics_root, individual_strategy
 from _support.surrogate_integration import mixed_problem
+from _support.transform_probes import ProbeSurrogate, probe_optimizer
 
 from saealib import (
     LOOAccuracyEvaluator,
@@ -19,17 +20,23 @@ from saealib.acquisition import MeanPrediction
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.surrogate import (
+    AllRows,
+    ConstraintObjectiveSet,
+    Data,
     GaussianKernel,
     GlobalSurrogateManager,
     KNNObjectiveSet,
     LocalSurrogateManager,
+    NearestRows,
     PerObjectiveSurrogate,
+    PostFitSurrogate,
     RBFSurrogate,
     RegressionSurrogate,
     SingleSurrogateManager,
     Surrogate,
     SurrogatePrediction,
 )
+from saealib.transforms import StandardScaling
 
 
 def _errors(manager: Any, problem: Any, **options: Any) -> list[Any]:
@@ -165,3 +172,129 @@ def test_check_fit_docstring_mentions_unknown_feature_width() -> None:
     doc = Surrogate.check_fit.__doc__
     assert doc is not None
     assert "``n_features`` is the encoded width, or ``None`` when unknown;" in doc
+
+
+@pytest.mark.parametrize(
+    ("rows", "listed"), [(AllRows(), False), (NearestRows(2), True)]
+)
+def test_transform_selected_lists_only_row_selectors_that_use_distances(
+    rows: Any, listed: bool
+) -> None:
+    manager = SingleSurrogateManager(
+        ProbeSurrogate(), targets=["f"], rows=rows, fit_scope="candidate"
+    )
+    optimizer = probe_optimizer(manager=manager)
+    optimizer.with_transform(x=StandardScaling())
+    messages = [
+        item.message
+        for item in optimizer.diagnose()
+        if item.code == "transform_selected"
+    ]
+    assert len(messages) == 1
+    line = "strategy.surrogate_manager.rows: x = StandardScaling()"
+    assert (line in messages[0]) is listed
+
+
+def test_a_row_selector_that_selects_all_never_reads_a_transform() -> None:
+    manager = LocalSurrogateManager(
+        ProbeSurrogate(),
+        ConstraintObjectiveSet(),
+        LOOAccuracyEvaluator(),
+    )
+    setattr(manager, "rows", AllRows())
+    optimizer = probe_optimizer(manager=manager)
+    optimizer.with_transform(x=StandardScaling())
+    messages = [
+        item.message
+        for item in optimizer.diagnose()
+        if item.code == "transform_selected"
+    ]
+    assert len(messages) == 1
+    assert "strategy.surrogate_manager.rows" not in messages[0]
+
+
+class _NamedTarget:
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.levels = None
+
+
+class _AnswerModel(RegressionSurrogate):
+    def __init__(self, answer: Any) -> None:
+        self.answer = answer
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        return SurrogatePrediction.objective(np.zeros((rows, 1)))
+
+    def check_fit(self, data: Any) -> Any:
+        if callable(self.answer):
+            return self.answer(data)
+        return self.answer
+
+
+def test_post_fit_check_fit_returns_the_inner_answer() -> None:
+    seen: list[tuple[Any, list[str]]] = []
+
+    def record(data: Data) -> str:
+        seen.append((data.n_features, [target.name for target in data.targets]))
+        return "inner reason"
+
+    wrapped = PostFitSurrogate(_AnswerModel(record))
+    data = Data(n_features=7, targets=(_NamedTarget("f[0]"),))
+    assert wrapped.check_fit(data) == "inner reason"
+    assert seen == [(7, ["f[0]"])]
+    assert PostFitSurrogate(_AnswerModel(True)).check_fit(data) is True
+    assert PostFitSurrogate(_AnswerModel(None)).check_fit(data) is None
+
+
+def test_per_objective_check_fit_passes_each_child_one_column() -> None:
+    seen: list[list[tuple[Any, list[str]]]] = [[], []]
+
+    def recorder(index: int, answer: Any) -> Any:
+        def record(data: Data) -> Any:
+            seen[index].append(
+                (data.n_features, [target.name for target in data.targets])
+            )
+            return answer
+
+        return _AnswerModel(record)
+
+    data = Data(
+        n_features=6,
+        targets=(_NamedTarget("f[0]"), _NamedTarget("f[1]")),
+    )
+    all_true = PerObjectiveSurrogate([recorder(0, True), recorder(1, True)])
+    assert all_true.check_fit(data) is True
+    assert seen == [[(6, ["f[0]"])], [(6, ["f[1]"])]]
+
+    first_refused = PerObjectiveSurrogate(
+        [_AnswerModel("first reason"), _AnswerModel("second reason")]
+    )
+    assert first_refused.check_fit(data) == "first reason"
+    unknown_then_refused = PerObjectiveSurrogate(
+        [_AnswerModel(None), _AnswerModel("second reason")]
+    )
+    assert unknown_then_refused.check_fit(data) == "second reason"
+    with_unknown = PerObjectiveSurrogate([_AnswerModel(True), _AnswerModel(None)])
+    assert with_unknown.check_fit(data) is None
+
+
+def test_per_objective_fit_override_keeps_returning_unknown() -> None:
+    class Overriding(PerObjectiveSurrogate):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            return super().fit(train_x, train_y)
+
+    data = Data(
+        n_features=4,
+        targets=(_NamedTarget("f[0]"), _NamedTarget("f[1]")),
+    )
+    model = Overriding([_AnswerModel("refused"), _AnswerModel(True)])
+    assert model.check_fit(data) is None
+    accepted = Overriding([_AnswerModel(True), _AnswerModel(True)])
+    assert accepted.check_fit(data) is None
+    mismatch = Overriding([_AnswerModel(True)])
+    assert mismatch.check_fit(data) is None

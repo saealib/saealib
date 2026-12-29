@@ -14,6 +14,7 @@ Everything outside the component stays in the units of the problem: the archive,
 
 - Variables are scaled so that the bounds become 0 and 1, for every surrogate, nearest-neighbor training set, and acquisition function.
 - Objectives are scaled for `ParEGOAcquisition` (by their range) and `SklearnGPRSurrogate` (to mean 0 and standard deviation 1). Other components read them as they are.
+- In a manager that uses `targets`, a transform without `columns` (including the model's default) applies to every learned target column, including `"g"`. The `training_set` path keeps its existing rule.
 - Rows encoded by a `feature_encoder` and variables that have no bounds are left as they are.
 
 A length or distance you give a component counts in the transformed units.
@@ -71,8 +72,10 @@ Steps run in order, and each one measures what the earlier steps left, including
 `RangeScaling` and `StandardScaling` measure the archive rows that are finite and inside the bounds, also for a surrogate that is trained on a few neighbors and for encoded rows.
 Each call of a surrogate manager measures them once, and when the archive has no such row these steps are not applied.
 
-`columns` counts from 0. For `f`, a setting on the `Optimizer` or on a component above names the objectives of the problem, and a surrogate that learns one objective, as in `PerObjectiveSurrogate`, takes the part that concerns it.
-A setting on that surrogate itself names its own columns, so its only objective is column 0.
+`columns` counts from 0. For `f`, a setting on the `Optimizer` or on a component above names the objectives of the problem.
+In a manager that uses `training_set`, a surrogate that learns one objective, as in `PerObjectiveSurrogate`, takes the part that concerns it; a setting on that child surrogate itself names its own columns, so its only objective is column 0.
+In a manager that uses `targets`, `columns` always names objectives of the problem, also on a surrogate or on a child of `PerObjectiveSurrogate`. For example, `with_transform(f=StandardScaling(columns=(0,)))` scales objective 0 even when `targets=["g", "f"]`. The same column number on a child still means objective 0, not the child's own column 0.
+A transform on a manager that uses `targets` without `columns` applies to every learned target column, including `"g"`; the `training_set` path keeps its existing rule.
 `minimize` and `maximize` take the same setting as `transform={"x": None}`, and a component spec takes it under the key `transform`.
 
 A setting is part of the configuration, so a run does not accept a new one.
@@ -83,8 +86,8 @@ A component called outside a run reads the values as given.
 
 - `f` takes only steps that subtract and divide, because a predicted mean and standard deviation cannot be changed back exactly through another function. Return the logarithm of an objective from `func` instead.
 - Before the first evaluation, each step for `x` is tried at 33 evenly spaced values between the bounds of each variable. A step that has no finite value there, such as a logarithm of 0 at a bound, or that is not strictly increasing or decreasing is refused. A gap between these values is found only when a component reads such a value, and stops the run.
-- Every prediction channel that holds objectives is changed back. A channel that states no `kind` counts as objectives unless a `predicts` mapping of the manager around the surrogate names another kind for that channel, while the `objective` channel stays objectives. For several objectives, `samples` need exactly one axis, besides the first, as long as the number of objectives, and `covariance` cannot be rescaled. The error names the component to call `with_transform(f=None)` on.
-- Labels, ranks, win rates, and constraint values are never transformed.
+- Every prediction channel that holds objectives is changed back. A channel that states no `kind` counts as objectives, unless a `predicts` mapping of the manager around the surrogate names another kind for that channel. The `objective` channel stays objectives. For several objectives, `samples` need exactly one axis, besides the first, as long as the number of objectives. `covariance` cannot be rescaled. The error names the component to call `with_transform(f=None)` on.
+- In the `training_set` path, labels, ranks, win rates, and constraint values are never transformed. In the `targets` path, a transform without `columns` applies to every learned target column, including constraint targets; explicit column numbers still name problem objectives.
 - `with_transform` changes what components read, not where candidates are generated. Sampling, crossover, and mutation still work in the units of the problem.
 - Comparators are not affected. `SPEA2Comparator` and `WeightedSumComparator` use the objectives as `func` returns them.
 - `ExpectedImprovement(xi=...)` is in the units of the objective unless the acquisition function has a step for `f`.

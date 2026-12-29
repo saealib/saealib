@@ -90,15 +90,18 @@ def test_per_objective_check_fit_counts_the_children() -> None:
     assert isinstance(reason, str) and "2" in reason
 
 
-def test_torch_and_post_fit_check_fit_are_unknown() -> None:
+def test_torch_check_fit_is_unknown_and_post_fit_forwards_inner() -> None:
     pytest.importorskip("torch")
     import torch
 
     torch_model = TorchSurrogate(torch.nn.Linear(2, 1))
     assert torch_model.check_fit(_data((_target(),))) is None
     assert torch_model.check_fit(_data((_target("label", (0, 1)),))) is None
-    wrapped = PostFitSurrogate(RBFSurrogate(GaussianKernel()))
-    assert wrapped.check_fit(_data((_target(),))) is None
+    inner = RBFSurrogate(GaussianKernel())
+    wrapped = PostFitSurrogate(inner)
+    data = _data((_target(),))
+    assert wrapped.check_fit(data) is True
+    assert wrapped.check_fit(data) == inner.check_fit(data)
 
 
 def test_fit_override_drops_bundled_check_fit_answers() -> None:

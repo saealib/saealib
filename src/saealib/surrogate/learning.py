@@ -29,7 +29,10 @@ def _readonly(array: Any) -> np.ndarray | None:
 
 
 class Data:
-    """Read-only attribute container for the prediction roles."""
+    """Read-only attribute container for the prediction roles.
+
+    Missing attributes report the available names; arrays are read-only.
+    """
 
     def __init__(self, **values: Any) -> None:
         for name, value in values.items():
@@ -99,15 +102,20 @@ def _split(usable: np.ndarray, together: bool) -> list[tuple[list[int], np.ndarr
 
 def _checked_groups(labels: Any, n: int) -> list[np.ndarray]:
     """Return the candidate row numbers of each group label."""
-    group = np.asarray(labels)
-    if group.shape != (n,) or (
-        np.issubdtype(group.dtype, np.inexact) and np.isnan(group).any()
-    ):
+    group = np.asarray(labels, dtype=object)
+    if group.shape != (n,):
         raise ValidationError(
             "groups() must return one group per candidate, shape "
-            f"({n},), without NaN; got shape {group.shape}"
+            f"({n},); got shape {group.shape}"
         )
-    return [np.flatnonzero(group == key) for key in dict.fromkeys(group.tolist())]
+    found = [np.flatnonzero(group == key) for key in dict.fromkeys(group.tolist())]
+    seen = np.concatenate(found) if found else np.empty(0, dtype=np.intp)
+    if len(seen) != n or len(np.unique(seen)) != n:
+        raise ValidationError(
+            "groups() must return labels that place every candidate in exactly "
+            f"one group, without NaN; got labels {labels!r}"
+        )
+    return found
 
 
 def _checked_rows(rows: Any, n: int) -> np.ndarray:
@@ -155,7 +163,10 @@ _role(PredictionTarget, "prediction_target", ("values", "one value per row"))
 
 
 class RowSelector(Component):
-    """Choose the source collection and the rows used to learn one model."""
+    """Choose the source collection and the rows used to learn one model.
+
+    ``select(data)`` returns unique row numbers into ``data.x``.
+    """
 
     needs_candidates = False
     selects_all = False
@@ -173,7 +184,10 @@ _role(RowSelector, "row_selector", ("source", "source rows"), ("select", "row nu
 
 
 class FitScope(Component):
-    """Split candidates into the groups that share one fitted model."""
+    """Split candidates into the groups that share one fitted model.
+
+    ``groups(data)`` returns one group label per candidate.
+    """
 
     one_fit = False
 

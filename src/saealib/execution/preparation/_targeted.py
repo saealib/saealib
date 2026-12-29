@@ -16,6 +16,25 @@ class _TargetInfo(NamedTuple):
     levels: Any = None
 
 
+def _diagnostic(
+    code: str,
+    message: str,
+    path: Any,
+    *,
+    severity: Severity = Severity.ERROR,
+    related: tuple[Any, ...] = (),
+    resolutions: tuple[str, ...] = (),
+) -> Diagnostic:
+    return Diagnostic(
+        severity=severity,
+        code=code,
+        message=message,
+        path=path,
+        related=related,
+        resolutions=resolutions,
+    )
+
+
 def _feature_width(part: _OptimizationPart, problem: Any) -> int | None:
     from saealib.execution.preparation._common import _strategy_component
 
@@ -74,15 +93,12 @@ def _missing_channel_diagnostics(
                     continue
                 seen.add(key)
                 found.append(
-                    Diagnostic(
-                        severity=Severity.ERROR,
-                        code="missing_acquisition_channel",
-                        message=(
-                            f"{type(part.tree[path]).__name__} requires prediction "
-                            f"channel {reading.channel!r}, but "
-                            f"{type(component).__name__} does not provide it."
-                        ),
-                        path=path,
+                    _diagnostic(
+                        "missing_acquisition_channel",
+                        f"{type(part.tree[path]).__name__} requires prediction "
+                        f"channel {reading.channel!r}, but "
+                        f"{type(component).__name__} does not provide it.",
+                        path,
                         related=(position,),
                         resolutions=(
                             f"Provide prediction channel {reading.channel!r}, or "
@@ -101,14 +117,11 @@ def _selection_diagnostics(component: Any, position: Any) -> list[Diagnostic]:
     found: list[Diagnostic] = []
     if getattr(rows, "needs_candidates", False) and getattr(scope, "one_fit", False):
         found.append(
-            Diagnostic(
-                severity=Severity.ERROR,
-                code="rows_need_candidates",
-                message=(
-                    f"{type(rows).__name__} needs candidates; give "
-                    'fit_scope="candidate" or use rows centered on the population.'
-                ),
-                path=position,
+            _diagnostic(
+                "rows_need_candidates",
+                f"{type(rows).__name__} needs candidates; give "
+                'fit_scope="candidate" or use rows centered on the population.',
+                position,
                 resolutions=(
                     'Set fit_scope="candidate", or use NearestRows with '
                     'around="population".',
@@ -117,14 +130,12 @@ def _selection_diagnostics(component: Any, position: Any) -> list[Diagnostic]:
         )
     if getattr(rows, "selects_all", False) and not getattr(scope, "one_fit", False):
         found.append(
-            Diagnostic(
+            _diagnostic(
+                "all_rows_with_candidate",
+                f"{type(rows).__name__} selects every row for each candidate; "
+                'use fit_scope="shared" or a local row selector.',
+                position,
                 severity=Severity.WARNING,
-                code="all_rows_with_candidate",
-                message=(
-                    f"{type(rows).__name__} selects every row for each candidate; "
-                    'use fit_scope="shared" or a local row selector.'
-                ),
-                path=position,
                 resolutions=(
                     'Set fit_scope="shared", or choose a row selector that limits '
                     "the rows.",
@@ -145,37 +156,30 @@ def _fit_diagnostic(
     try:
         answer = surrogate.check_fit(data)
     except Exception as error:
-        return Diagnostic(
-            severity=Severity.ERROR,
-            code="check_fit_error",
-            message=(
-                f"{type(surrogate).__name__}.check_fit failed for {text}: "
-                f"{type(error).__name__}: {error}"
-            ),
-            path=position,
+        return _diagnostic(
+            "check_fit_error",
+            f"{type(surrogate).__name__}.check_fit failed for {text}: "
+            f"{type(error).__name__}: {error}",
+            position,
             resolutions=("Return True, a reason string, or None from check_fit().",),
         )
     if answer is True or answer is None:
         return None
     if isinstance(answer, str) and answer:
-        return Diagnostic(
-            severity=Severity.ERROR,
-            code="check_fit_refused",
-            message=(f"{type(surrogate).__name__} cannot fit {text}: {answer}"),
-            path=position,
+        return _diagnostic(
+            "check_fit_refused",
+            f"{type(surrogate).__name__} cannot fit {text}: {answer}",
+            position,
             resolutions=(
                 "Choose a surrogate that supports these target columns, or "
                 "change targets.",
             ),
         )
-    return Diagnostic(
-        severity=Severity.ERROR,
-        code="invalid_check_fit_answer",
-        message=(
-            "Surrogate.check_fit: expected True, a non-empty reason string, "
-            f"or None, got {answer!r}."
-        ),
-        path=position,
+    return _diagnostic(
+        "invalid_check_fit_answer",
+        "Surrogate.check_fit: expected True, a non-empty reason string, "
+        f"or None, got {answer!r}.",
+        position,
         resolutions=(
             "Return True, a non-empty reason string, or None from check_fit().",
         ),
@@ -193,14 +197,11 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         parent = part.tree.parent_of(position)
         if parent is not None and _carries_role(part.tree[parent], "surrogate_manager"):
             found.append(
-                Diagnostic(
-                    severity=Severity.ERROR,
-                    code="unsupported_surrogate_targets",
-                    message=(
-                        f"{type(component).__name__} with targets is not supported "
-                        f"inside {type(part.tree[parent]).__name__} yet."
-                    ),
-                    path=position,
+                _diagnostic(
+                    "unsupported_surrogate_targets",
+                    f"{type(component).__name__} with targets is not supported "
+                    f"inside {type(part.tree[parent]).__name__} yet.",
+                    position,
                     resolutions=(
                         "Use the manager with targets directly, or keep training_set "
                         "for a composite child.",
@@ -216,15 +217,12 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         columns = _target_columns(component, problem)
         if not columns:
             found.append(
-                Diagnostic(
-                    severity=Severity.ERROR,
-                    code="empty_targets",
-                    message=(
-                        f"{type(component).__name__} targets "
-                        f"{list(getattr(component, 'targets', ()))!r} select no "
-                        "columns for this problem."
-                    ),
-                    path=position,
+                _diagnostic(
+                    "empty_targets",
+                    f"{type(component).__name__} targets "
+                    f"{list(getattr(component, 'targets', ()))!r} select no "
+                    "columns for this problem.",
+                    position,
                     resolutions=(
                         "Choose targets that the problem provides, or use "
                         "training_set instead.",

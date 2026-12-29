@@ -5,7 +5,8 @@ from __future__ import annotations
 import copy
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
-from typing import Any
+from types import MemberDescriptorType
+from typing import Any, NoReturn
 
 import numpy as np
 
@@ -24,11 +25,79 @@ def _tree_components(model: Component) -> tuple[Component, ...]:
     return tuple(tree[position] for position in tree)
 
 
+def _refuse_joint(model: Any, covariance: Any, samples: Any, reason: str) -> NoReturn:
+    returned = ", ".join(
+        name
+        for name, value in (("covariance", covariance), ("samples", samples))
+        if value is not None
+    )
+    raise ValidationError(
+        f"{type(model).__name__} returned {returned} while {reason}; use targets "
+        "of one kind or have the model return std only."
+    )
+
+
+def _channel_joints(
+    model: Any,
+    names: list[str],
+    joints: dict[tuple[int, ...], tuple[Any, Any]],
+) -> dict[str, tuple[Any, Any]]:
+    """Return each channel's joint output, refusing splits and cross-channel fits."""
+    channels: dict[str, tuple[int, ...]] = {}
+    for index, name in enumerate(names):
+        channels[name] = (*channels.get(name, ()), index)
+    found: dict[str, tuple[Any, Any]] = {}
+    for columns, joint in joints.items():
+        if joint[0] is None and joint[1] is None:
+            continue
+        used = {names[column] for column in columns}
+        if len(used) != 1:
+            _refuse_joint(
+                model,
+                joint[0],
+                joint[1],
+                "one fit spans more than one prediction channel",
+            )
+        name = next(iter(used))
+        if tuple(columns) != channels.get(name):
+            _refuse_joint(
+                model,
+                joint[0],
+                joint[1],
+                "the target columns were split across several fits",
+            )
+        found[name] = joint
+    return found
+
+
+def _slot_state(component: Component) -> tuple[str, str] | None:
+    """Return the class name and the first set slot attribute of a component."""
+    for base in type(component).__mro__:
+        for name, value in vars(base).items():
+            if not isinstance(value, MemberDescriptorType):
+                continue
+            try:
+                value.__get__(component, type(component))
+            except AttributeError:
+                continue
+            return type(component).__name__, name
+    return None
+
+
 def _take_state(
     model: Component,
 ) -> list[tuple[Component, dict[str, Any]]]:
     """Return the fitted state of ``model`` and its children as data."""
     components = _tree_components(model)
+    for component in components:
+        found = _slot_state(component)
+        if found is not None:
+            owner, attribute = found
+            raise ValidationError(
+                f"{owner} keeps fitted state in __slots__ attribute "
+                f"{attribute!r}; use ordinary instance attributes so the manager "
+                "can save and restore the fitted state"
+            )
     memo: dict[int, Any] = {id(component): component for component in components}
     state: list[tuple[Component, dict[str, Any]]] = []
     for component in components:
@@ -80,11 +149,11 @@ class _Learned:
         self.n = n
 
     def __call__(self, candidates_x: Any) -> Any:
-        """Return predicted values, standard deviations, and joint information."""
+        """Return predicted values, standard deviations, and joints per fit."""
         x = np.atleast_2d(np.asarray(candidates_x, dtype=float))
         value = np.full((len(x), self.n), np.nan, dtype=float)
         std: np.ndarray | None = None
-        joint: tuple[Any, Any] | None = None
+        joints: dict[tuple[int, ...], tuple[Any, Any]] = {}
         for cols, state in self.parts:
             with _with_state(state):
                 prediction = self.model.predict(x)
@@ -98,7 +167,6 @@ class _Learned:
                 if std is None:
                     std = np.full_like(value, np.nan)
                 std[:, cols] = prediction.std
-            if len(cols) == self.n:
-                main = prediction.channels[prediction._main]
-                joint = (main.covariance, main.samples)
-        return value, std, joint
+            main = prediction.channels[prediction._main]
+            joints[tuple(cols)] = (main.covariance, main.samples)
+        return value, std, joints

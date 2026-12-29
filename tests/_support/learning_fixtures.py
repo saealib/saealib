@@ -12,6 +12,7 @@ from saealib.problem import Problem
 from saealib.surrogate import (
     Data,
     FitScope,
+    NearestRows,
     PredictionTarget,
     RegressionSurrogate,
     RowSelector,
@@ -50,6 +51,27 @@ class ReverseRows(RowSelector):
 
     def select(self, data: Data) -> np.ndarray:
         return np.arange(len(data.x), dtype=np.intp)[::-1]
+
+
+class AuditedNearestRows(NearestRows):
+    """NearestRows that records the difference from scaled distances."""
+
+    def __init__(self, k: int = 50) -> None:
+        super().__init__(k)
+        self.max_difference: float | None = None
+
+    def select(self, data: Data) -> np.ndarray:
+        rows = np.asarray(data.x, dtype=float)
+        candidates = np.atleast_2d(np.asarray(data.candidates, dtype=float))
+        scales = rows.std(axis=0)
+        scales[scales == 0] = 1.0
+        expected = np.linalg.norm(
+            (candidates[:, None, :] - rows[None, :, :]) / scales[None, None, :],
+            axis=2,
+        )
+        actual = np.asarray(data.distances(data.candidates), dtype=float)
+        self.max_difference = float(np.max(np.abs(actual - expected)))
+        return super().select(data)
 
 
 class EmptyRows(RowSelector):
@@ -265,6 +287,135 @@ class JointPredictionModel(RegressionSurrogate):
         return SurrogatePrediction({"objective": channel})
 
 
+class CovarianceJointPredictionModel(JointPredictionModel):
+    """Return a prediction with covariance but no samples."""
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        base = super().predict(test_x)
+        channel = base.channels["objective"]
+        return SurrogatePrediction(
+            {
+                "objective": PredictionChannel(
+                    channel.value, channel.std, covariance=channel.covariance
+                )
+            }
+        )
+
+
+class SamplesJointPredictionModel(JointPredictionModel):
+    """Return a prediction with samples but no covariance."""
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        base = super().predict(test_x)
+        channel = base.channels["objective"]
+        return SurrogatePrediction(
+            {
+                "objective": PredictionChannel(
+                    channel.value, channel.std, samples=channel.samples
+                )
+            }
+        )
+
+
+class SplitJointModel(RegressionSurrogate):
+    """An independent-output model that returns joint uncertainty for its fit."""
+
+    independent_outputs = True
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self) -> None:
+        self.columns = 0
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        values = np.asarray(train_y, dtype=float).reshape(len(train_x), -1)
+        self.columns = values.shape[1]
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        value = np.zeros((rows, self.columns))
+        std = np.ones((rows, self.columns))
+        covariance = np.tile(np.eye(self.columns), (rows, 1, 1))
+        samples = np.zeros((rows, 2, self.columns))
+        return SurrogatePrediction(
+            {
+                "objective": PredictionChannel(
+                    value, std, covariance=covariance, samples=samples
+                )
+            }
+        )
+
+
+class SlotStateModel(RegressionSurrogate):
+    """A model that stores fitted state in a slot."""
+
+    __slots__ = ("mu",)
+    default_transform: ClassVar = {"x": None}
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x, train_y
+        self.mu = 1.0
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        return SurrogatePrediction.objective(np.full((rows, 1), self.mu))
+
+
+class BaseSlotStateModel(RegressionSurrogate):
+    """A base model that stores fitted state in a slot."""
+
+    __slots__ = ("base_mu",)
+    default_transform: ClassVar = {"x": None}
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x, train_y
+        self.base_mu = 1.0
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        return SurrogatePrediction.objective(np.full((rows, 1), self.base_mu))
+
+
+class ChildSlotStateModel(BaseSlotStateModel):
+    """A child model whose inherited slot holds fitted state."""
+
+    __slots__ = ()
+
+
+class PrivateSlotStateModel(RegressionSurrogate):
+    """A model whose fitted state is a private slot."""
+
+    __slots__ = ("__mu",)
+    default_transform: ClassVar = {"x": None}
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x, train_y
+        self.__mu = 1.0
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        return SurrogatePrediction.objective(np.full((rows, 1), self.__mu))
+
+
+class ChildPrivateSlotStateModel(PrivateSlotStateModel):
+    """A model that inherits a private slot holding fitted state."""
+
+    __slots__ = ()
+
+
+class EmptySlotStateModel(RegressionSurrogate):
+    """A model whose slot is declared but never set."""
+
+    __slots__ = ("unused",)
+    default_transform: ClassVar = {"x": None}
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        return SurrogatePrediction.objective(np.zeros((rows, 1)))
+
+
 def state_problem() -> Problem:
     """Return a one-objective problem for binding models in state tests."""
 
@@ -292,6 +443,28 @@ class IndependentStateForbiddenModel(RecordingScaledModel):
     def __init__(self) -> None:
         super().__init__()
         self._guard = _UncopyableValue()
+
+
+class PostFitRecordingModel(RecordingScaledModel):
+    """Record target column counts seen by fit and post_fit."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fit_columns: list[int] = []
+        self.post_fit_columns: list[int] = []
+
+    @staticmethod
+    def _columns(values: Any) -> int:
+        array = np.asarray(values, dtype=float)
+        return 1 if array.ndim == 1 else int(array.shape[1])
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        super().fit(train_x, train_y)
+        self.fit_columns.append(self._columns(train_y))
+
+    def post_fit(self, train_x: Any, train_y: Any, ctx: Any = None) -> None:
+        del train_x, ctx
+        self.post_fit_columns.append(self._columns(train_y))
 
 
 class IndependentRecordingModel(RecordingScaledModel):

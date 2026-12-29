@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from _support.branch_templates import Caller
 from _support.component_fakes import archive_from_rows
+from _support.learning_fixtures import AuditedNearestRows
 from _support.problems import (
     branch_sphere_problem,
     multi_objective_sphere_problem,
@@ -26,6 +27,7 @@ from _support.surrogate_integration import (
 
 from saealib import (
     AsyncEvaluator,
+    ConfigurationError,
     IndividualBasedStrategy,
     LHSInitializer,
     Optimizer,
@@ -50,6 +52,7 @@ from saealib.surrogate import (
     SingleSurrogateManager,
 )
 from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.transforms import BoundsScaling, StandardScaling
 
 
 def _strategy(problem: Any, manager: Any, kind: str = "IB", **options: Any) -> Any:
@@ -212,6 +215,52 @@ def test_mixed_variables_encode_for_single_surrogate_manager(
         assert live_model.width == 5
         assert live_model.fit_count > 0
     assert len(result.archive) > 6
+
+
+def test_mixed_variables_row_selector_distances_use_its_transform(
+    checked_runtime: Any,
+) -> None:
+    problem = mixed_problem()
+    manager = SingleSurrogateManager(
+        InPlaceRngModel(),
+        targets=["f"],
+        rows=AuditedNearestRows(3).with_transform(x=StandardScaling()),
+        fit_scope="candidate",
+    )
+    optimizer = _optimizer(
+        problem, manager, kind="IB", fe=20, feature_encoder=MixedEncoder()
+    )
+    with checked_runtime(optimizer, seed=2) as runtime:
+        result = runtime.run()
+        rows = runtime.optimizer.strategy.surrogate_manager.rows
+    assert isinstance(rows, AuditedNearestRows)
+    assert rows.max_difference is not None
+    assert rows.max_difference < 1e-12
+    assert len(result.archive) > 6
+
+
+def test_mixed_variables_row_selector_bounds_transform_is_refused() -> None:
+    problem = mixed_problem()
+    manager = SingleSurrogateManager(
+        InPlaceRngModel(),
+        targets=["f"],
+        rows=NearestRows(3).with_transform(x=BoundsScaling()),
+        fit_scope="candidate",
+    )
+    optimizer = _optimizer(
+        problem, manager, kind="IB", fe=20, feature_encoder=MixedEncoder()
+    )
+    errors = [
+        item for item in optimizer.diagnose() if item.code == "transform_not_applicable"
+    ]
+    assert len(errors) == 1
+    assert "NearestRows" in errors[0].message
+    assert "needs the bounds of the variables" in errors[0].message
+    with (
+        pytest.raises(ConfigurationError, match="needs the bounds of the variables"),
+        optimizer.create_runtime(seed=2) as runtime,
+    ):
+        runtime.run()
 
 
 def test_save_and_load_single_manager_spec_and_preset(

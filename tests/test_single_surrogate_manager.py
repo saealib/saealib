@@ -108,15 +108,28 @@ def test_manager_imports_from_its_public_module_and_declares_models() -> None:
     with standalone(objective, problem=problem, rng=np.random.default_rng(18)):
         objective.fit(archive)
     assert objective.last_accuracy is not None
-    constraint = SingleSurrogateManager(
-        RecordingScaledModel(),
-        targets=["g"],
-        rows=AllRows(),
-        accuracy_evaluator=evaluator,
+    with pytest.raises(ConfigurationError, match="no accuracy target") as error:
+        SingleSurrogateManager(
+            RecordingScaledModel(),
+            targets=["g"],
+            rows=AllRows(),
+            accuracy_evaluator=evaluator,
+        )
+    assert "include 'f'" in str(error.value)
+
+
+def test_accuracy_evaluator_checks_the_accuracy_target_flag(monkeypatch: Any) -> None:
+    from saealib.surrogate.learning import F, G
+
+    evaluator = FixedAccuracyEvaluator(0.8)
+    monkeypatch.setattr(G, "accuracy_target", True)
+    constrained = SingleSurrogateManager(
+        _model(), targets=["g"], accuracy_evaluator=evaluator
     )
-    with standalone(constraint, problem=problem, rng=np.random.default_rng(19)):
-        constraint.fit(archive)
-    assert constraint.last_accuracy is None
+    assert constrained.accuracy_evaluator is evaluator
+    monkeypatch.setattr(F, "accuracy_target", False)
+    with pytest.raises(ConfigurationError, match="no accuracy target"):
+        SingleSurrogateManager(_model(), targets=["f"], accuracy_evaluator=evaluator)
 
 
 @pytest.mark.parametrize("strategy", ["IB", "PS", "GB"])

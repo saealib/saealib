@@ -198,6 +198,9 @@ def test_checked_groups_uses_equal_labels_in_first_seen_order() -> None:
         np.array([0, 1]),
         np.array([[0, 1, 2]], dtype=int),
         np.array([0.0, np.nan, np.nan]),
+        np.array([0.0, np.nan, 1.0], dtype=object),
+        np.array([0.0, complex(np.nan, 0.0), 1.0]),
+        ["nan", np.nan, 0.0],
     ):
         bad = SingleSurrogateManager(
             RecordingScaledModel(),

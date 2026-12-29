@@ -28,6 +28,7 @@ related_layers: [layer3]
    saealib.SurrogateManager
    saealib.GlobalSurrogateManager
    saealib.LocalSurrogateManager
+   saealib.surrogate.SingleSurrogateManager
    saealib.CompositeSurrogateManager
    saealib.PairwiseSurrogateManager
    saealib.product_combine
@@ -88,6 +89,24 @@ related_layers: [layer3]
    :nosignatures:
 
    saealib.PerObjectiveSurrogate
+```
+
+## Prediction Targets, Rows, and Fit Scopes
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _autosummary
+   :nosignatures:
+
+   saealib.surrogate.Data
+   saealib.surrogate.PredictionTarget
+   saealib.surrogate.RowSelector
+   saealib.surrogate.FitScope
+   saealib.surrogate.AllRows
+   saealib.surrogate.PopulationRows
+   saealib.surrogate.NearestRows
+   saealib.surrogate.Shared
+   saealib.surrogate.PerCandidate
 ```
 
 ## Training Sets

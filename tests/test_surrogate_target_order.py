@@ -9,11 +9,15 @@ import pytest
 from _support.component_fakes import archive_from_rows
 from _support.learning_fixtures import (
     IndependentRecordingModel,
+    PostFitRecordingModel,
     RecordingScaledModel,
+    archive_with_columns,
 )
 from _support.problems import optional_constraint_sphere_problem
+from _support.surrogate_fixtures import FixedAccuracyEvaluator
 
 from saealib import (
+    HeldOutAccuracyEvaluator,
     InequalityConstraint,
     LOOAccuracyEvaluator,
     Problem,
@@ -236,3 +240,122 @@ def test_accuracy_and_predictions_do_not_depend_on_target_order() -> None:
             first[1].channels[channel].value,
             second[1].channels[channel].value,
         )
+
+
+def _missing_accuracy_archive() -> tuple[Problem, Archive, np.ndarray, np.ndarray]:
+    problem = _two_and_two_problem()
+    xs = np.array([[i * 0.1, j * 0.1] for i in range(4) for j in range(3)])
+    f = np.column_stack(
+        [
+            5000.0 + 1000.0 * xs[:, 0] + 50.0 * xs[:, 1],
+            0.02 + 0.005 * xs[:, 1],
+        ]
+    )
+    f[0, 0] = np.nan
+    f[5, 1] = np.nan
+    f[6, 1] = np.nan
+    g = np.column_stack([50.0 + 20.0 * xs[:, 0], 0.5 + 0.1 * xs[:, 1]])
+    held_x = np.array(
+        [[-0.1, -0.1], [0.4, 0.2], [0.8, 0.5], [-0.4, 0.7], [0.2, 0.9], [0.6, -0.2]]
+    )
+    held_y = np.column_stack(
+        [
+            5000.0 + 1000.0 * held_x[:, 0] + 50.0 * held_x[:, 1],
+            0.02 + 0.005 * held_x[:, 1],
+        ]
+    )
+    return problem, _archive(xs, f, g), held_x, held_y
+
+
+def test_accuracy_on_missing_targets_uses_common_rows_in_every_order() -> None:
+    problem, archive, held_x, held_y = _missing_accuracy_archive()
+    evaluators = [
+        ("loo", lambda: LOOAccuracyEvaluator()),
+        ("held", lambda: HeldOutAccuracyEvaluator(held_x, held_y)),
+    ]
+    for name, make_evaluator in evaluators:
+        results: dict[tuple[str, ...], Any] = {}
+        for order in (("f",), ("f", "g"), ("g", "f")):
+            manager = SingleSurrogateManager(
+                SklearnGPRSurrogate(optimizer=None, random_state=0),
+                targets=list(order),
+                rows=AllRows(),
+                accuracy_evaluator=make_evaluator(),
+            )
+            with standalone(manager, problem=problem, rng=np.random.default_rng(5)):
+                manager.fit(archive)
+            assert manager.last_accuracy is not None
+            results[order] = manager.last_accuracy
+        baseline = results[("f",)]
+        assert baseline.n_samples == 9
+        for order, accuracy in results.items():
+            assert accuracy.n_samples == baseline.n_samples, (name, order)
+            assert accuracy.metrics.keys() == baseline.metrics.keys()
+            for metric, value in baseline.metrics.items():
+                assert accuracy.metrics[metric] == pytest.approx(
+                    value, rel=1e-12, abs=1e-12
+                ), (name, order, metric)
+
+
+def test_no_common_objective_rows_reports_empty_accuracy() -> None:
+    problem = _two_and_two_problem()
+    full = archive_with_columns(
+        np.array([[0.0, 0.0], [1.0, 1.0]]),
+        np.array([[1.0, 2.0], [3.0, 4.0]]),
+    )
+    split = archive_with_columns(
+        np.array([[0.0, 0.0], [1.0, 1.0]]),
+        np.array([[1.0, np.nan], [np.nan, 2.0]]),
+    )
+    manager = SingleSurrogateManager(
+        IndependentRecordingModel(),
+        targets=["f"],
+        rows=AllRows(),
+        accuracy_evaluator=FixedAccuracyEvaluator(0.8),
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(7)):
+        manager.fit(full)
+        assert manager.last_accuracy is not None
+        assert manager.last_accuracy.n_samples == 2
+        manager.fit(split)
+    assert manager.last_accuracy is not None
+    assert manager.last_accuracy.metrics == {}
+    assert manager.last_accuracy.n_samples == 0
+
+
+def test_relearning_for_accuracy_calls_post_fit_like_the_first_fit() -> None:
+    problem, archive = _accuracy_archive()
+    model = PostFitRecordingModel()
+    manager = SingleSurrogateManager(
+        model,
+        targets=["f", "g"],
+        rows=AllRows(),
+        accuracy_evaluator=FixedAccuracyEvaluator(0.5),
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(8)):
+        manager.fit(archive)
+    assert model.fit_columns == [4, 2]
+    assert model.post_fit_columns == model.fit_columns
+
+
+def test_no_objective_columns_reports_empty_accuracy() -> None:
+    problem = Problem(
+        func=lambda x: np.empty(0),
+        dim=2,
+        n_obj=0,
+        direction=np.empty(0),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1.0],
+    )
+    archive = archive_with_columns(np.array([[0.0, 0.0], [1.0, 1.0]]), np.empty((2, 0)))
+    manager = SingleSurrogateManager(
+        RecordingScaledModel().with_transform(f=None),
+        targets=["f"],
+        rows=AllRows(),
+        accuracy_evaluator=FixedAccuracyEvaluator(0.8),
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(9)):
+        manager.fit(archive)
+    assert manager.last_accuracy is not None
+    assert manager.last_accuracy.metrics == {}
+    assert manager.last_accuracy.n_samples == 0

@@ -27,7 +27,8 @@ _ENCODED_TEXT: Final = (
 _NO_OBJECTIVE_TEXT: Final = (
     "does not learn objective values, so with_transform(f=...) cannot be applied to it"
 )
-_READERS: Final = ("surrogate", "acquisition", "training_set")
+_ROW_READERS: Final = ("training_set", "row_selector")
+_READERS: Final = ("surrogate", "acquisition", "training_set", "row_selector")
 
 
 @dataclass(frozen=True)
@@ -94,10 +95,10 @@ def _decide(
             manager = owner
             break
     parts = {}
-    if role != "training_set" or _measures_distances(component, manager):
+    if role not in _ROW_READERS or _measures_distances(component, manager):
         chosen = _choose(settings, position, component, "x")
         parts["x"] = _variables(chosen, problem, encoded)
-    if role != "training_set":
+    if role not in _ROW_READERS:
         chosen = _choose(settings, position, component, "f")
         parts["f"] = _objectives(chosen, component, around, manager, problem)
     return parts
@@ -288,6 +289,9 @@ def _measures_distances(training_set: Any, manager: Any) -> bool:
         KNNObjectiveSet,
     )
 
+    selects_all = getattr(training_set, "selects_all", None)
+    if selects_all is not None:
+        return not selects_all
     if isinstance(training_set, (KNNObjectiveSet, KNNConstraintObjectiveSet)):
         return True
     return (

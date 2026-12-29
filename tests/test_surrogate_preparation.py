@@ -261,10 +261,10 @@ def test_targeted_manager_inside_composite_is_refused() -> None:
     assert "not supported" in found[0].message
     assert "CompositeSurrogateManager" in found[0].message
 
-    old = CompositeSurrogateManager(
+    training_set_manager = CompositeSurrogateManager(
         {"objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))}
     )
-    assert _codes(old, problem) == []
+    assert _codes(training_set_manager, problem) == []
 
 
 def test_reads_targets_refuses_a_missing_prediction_channel() -> None:

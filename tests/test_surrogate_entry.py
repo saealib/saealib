@@ -1,4 +1,4 @@
-"""Old execution for derived managers and encoded feature width."""
+"""Training-set managers with targets attributes, and encoded feature width."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
 F = np.array([[1.0], [2.0], [3.0], [4.0]])
 
 
-def test_derived_old_managers_keep_working_with_a_targets_attribute() -> None:
+def test_derived_training_set_managers_ignore_a_targets_class_attribute() -> None:
     class GlobalWithTargets(GlobalSurrogateManager):
         targets: ClassVar[tuple[str, ...]] = ("g",)
 
@@ -75,7 +75,7 @@ def test_derived_old_managers_keep_working_with_a_targets_attribute() -> None:
         assert np.isfinite(prediction.value).all()
 
 
-def test_instance_targets_attribute_does_not_change_old_execution() -> None:
+def test_instance_targets_does_not_switch_a_training_set_manager() -> None:
     problem = optional_constraint_sphere_problem()
     archive = archive_from_rows(X, f=F)
     manager = GlobalSurrogateManager(

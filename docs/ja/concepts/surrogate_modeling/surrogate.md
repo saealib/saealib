@@ -73,6 +73,7 @@ page_type: concept
 
 **`PerObjectiveSurrogate(surrogates)`**：`RegressionSurrogate`のサブクラスで、目的ごとに異なるサロゲートを割り当てる合成クラス。
 `fit`時に`train_y`の列数と`len(surrogates)`が一致しないと`ValueError`になります。
+`check_fit(data)`はまずその列数を確認し、次に各子モデルへ対応する1列と`n_features`を渡します。最初の拒否の理由を返し、拒否がなく子のどれかが`None`を返した場合は`None`を返します。
 `provides_uncertainty`は、構成する全サロゲートが`True`の場合のみ`True`を返す複合判定になっています。
 
 ### 外部ライブラリアダプタ
@@ -128,11 +129,14 @@ logged = base.with_post_fit(log_fit)
 ```
 
 `fn`のシグネチャは`fn(train_x, train_y, progress) -> None`で、マネージャーは第3引数に自分の`self.progress`を渡します。
+`PostFitSurrogate`は別のサロゲートを包み、`check_fit`では内側のモデルの答えを返します。
 
 ## 独自Surrogateの実装方法
 
 独自の予測モデルが必要な場合は、`Surrogate`を継承して`fit()`/`predict()`を実装します。
 回帰なら`RegressionSurrogate`、比較なら`ComparisonSurrogate`（`predict_proba()`を実装）を継承先に選びます。
+
+`targets`を使う管理部品が学習した状態を保存するとき（`fit_scope.one_fit=True`）、その状態は通常のインスタンス属性で表します。学習後の値を`__slots__`の属性に保持するモデルは、継承元のスロットと子モデルも含めて確認され、クラス名と属性名を示して拒否されます。候補ごとの学習は状態を保存しません。
 
 次の例は、最近傍点の目的関数値をそのまま予測値として返す単純な回帰サロゲートです。
 

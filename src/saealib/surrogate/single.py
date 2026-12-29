@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar, NamedTuple, cast
 
 import numpy as np
 
@@ -47,18 +47,25 @@ from saealib.surrogate.prediction import (
 )
 from saealib.surrogate.training_set import _collection_features
 
-_TARGETS: Mapping[str, tuple[str, str, Callable[[int], Any], Callable[[Any], int]]] = {
-    "f": (
-        "objective",
-        _OBJECTIVE_TARGET,
-        F,
-        lambda problem: int(problem.n_obj),
+
+class _TargetSpec(NamedTuple):
+    channel: str
+    kind: str
+    quantity: Callable[[int], Any]
+    count: Callable[[Any], int]
+    column: str
+
+
+_TARGETS: Mapping[str, _TargetSpec] = {
+    "f": _TargetSpec(
+        "objective", _OBJECTIVE_TARGET, F, lambda problem: int(problem.n_obj), "f"
     ),
-    "g": (
+    "g": _TargetSpec(
         "constraint",
         _CONSTRAINT_TARGET,
         G,
         lambda problem: len(problem.constraints or ()),
+        "g",
     ),
 }
 
@@ -75,6 +82,266 @@ def _row_selector_of(value: Any) -> RowSelector:
     if value is None:
         return AllRows()
     return cast(RowSelector, _require_role(value, "row_selector", owner=_MANAGER_OWNER))
+
+
+def _configure_targeted(
+    manager: Any,
+    surrogate: Any,
+    targets: Any,
+    *,
+    rows: RowSelector,
+    fit_scope: FitScope,
+    accuracy_evaluator: AccuracyEvaluator | None,
+) -> None:
+    manager.surrogate = cast(
+        Surrogate, _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
+    )
+    if targets is None:
+        raise ValidationError("SingleSurrogateManager needs targets")
+    specs = []
+    for target in targets:
+        try:
+            spec = _TARGETS[target]
+        except (KeyError, TypeError) as error:
+            raise ValidationError(
+                f"targets currently accepts 'f' and 'g', got {target!r}"
+            ) from error
+        specs.append(spec)
+    if not specs:
+        raise ValidationError("SingleSurrogateManager needs at least one target")
+    manager.targets = list(targets)
+    if len(set(manager.targets)) != len(manager.targets):
+        raise ValidationError(
+            f"targets must not repeat an entry, got {manager.targets!r}"
+        )
+    manager._target_declarations = tuple(specs)
+    manager.rows = rows
+    manager.fit_scope = fit_scope
+    if accuracy_evaluator is not None and not manager.fit_scope.one_fit:
+        raise ConfigurationError(
+            f"{type(manager.fit_scope).__name__} does not have one_fit=True, so "
+            "accuracy_evaluator cannot be used with it; use a fit_scope with "
+            "one_fit=True or omit accuracy_evaluator"
+        )
+    manager.accuracy_evaluator = accuracy_evaluator
+    manager.predicts = {
+        spec.channel: spec.kind for spec in manager._target_declarations
+    }
+
+
+def _channel_kind_of(manager: Any, name: str) -> str | None:
+    kinds = {spec.channel: spec.kind for spec in manager._target_declarations}
+    if name in kinds:
+        return kinds[name]
+    if name == "objective":
+        return ""
+    return None
+
+
+def _columns_of(manager: Any) -> list[tuple[str, str, Any]]:
+    problem = manager.problem
+    columns: list[tuple[str, str, Any]] = []
+    for spec in manager._target_declarations:
+        columns.extend(
+            (spec.channel, spec.kind, spec.quantity(index))
+            for index in range(spec.count(problem))
+        )
+    return columns
+
+
+def _target_columns(manager: Any, problem: Any) -> tuple[tuple[str, str, str], ...]:
+    columns: list[tuple[str, str, str]] = []
+    for spec in manager._target_declarations:
+        columns.extend(
+            (f"{spec.column}[{index}]", spec.channel, spec.kind)
+            for index in range(spec.count(problem))
+        )
+    return tuple(columns)
+
+
+def _target_channel_counts(manager: Any, problem: Any) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for spec in manager._target_declarations:
+        counts[spec.channel] = counts.get(spec.channel, 0) + spec.count(problem)
+    return counts
+
+
+def _table_of(manager: Any, archive, population, encoder):
+    space = manager.problem.space
+    columns = _columns_of(manager)
+    rows = manager.rows.source(Data(archive=archive, population=population))
+    x = np.asarray(_collection_features(rows, space, encoder), dtype=float)
+    if columns:
+        y = np.column_stack(
+            [
+                np.asarray(quantity.values(Data(rows=rows)), dtype=float)
+                for _, _, quantity in columns
+            ]
+        )
+    else:
+        y = np.empty((len(rows), 0), dtype=float)
+    names = [name for name, _, _ in columns]
+    kinds = [kind for _, kind, _ in columns]
+    accuracy = [bool(quantity.accuracy_target) for _, _, quantity in columns]
+    inside = _in_bounds_rows(rows)
+    population_x = (
+        None
+        if population is None
+        else np.asarray(_collection_features(population, space, encoder), dtype=float)
+    )
+    return names, kinds, accuracy, x, y, inside, population_x
+
+
+def _learn_with(
+    manager: Any, table, candidates, *, keep: bool, query: np.ndarray | None = None
+):
+    _names, _kinds, accuracy, x, y, inside, population_x = table
+    ok = np.isfinite(y) & np.isfinite(x).all(axis=1)[:, None]
+    parts: list[tuple[Any, Any]] = []
+    value = std = joint = None
+    if not keep:
+        if query is None:
+            raise ValidationError("candidate learning needs rows to predict")
+        value = np.full((len(query), y.shape[1]), np.nan, dtype=float)
+    binding = _binding_of(manager.rows)
+    problem = manager.problem
+    scale = None
+    steps = (
+        _choose(binding.settings, binding.position, manager.rows, "x").steps
+        if binding is not None
+        else ()
+    )
+    if steps and x.shape[1] == len(problem.lb):
+        inside = (
+            np.isfinite(x).all(axis=1)
+            & (x >= problem.lb).all(axis=1)
+            & (x <= problem.ub).all(axis=1)
+        )
+        scale = _Fitted(tuple(steps), x[inside], (problem.lb, problem.ub), x.shape[1])
+    unit = (
+        (lambda values: np.asarray(values, dtype=float))
+        if scale is None
+        else scale.forward
+    )
+
+    def data_at(indexes: np.ndarray) -> Data:
+        here = unit(x[indexes])
+
+        def distances_to(points: Any) -> np.ndarray:
+            return _array_distances(here, unit(points))
+
+        return Data(
+            x=x[indexes],
+            distances=distances_to,
+            candidates=candidates,
+            population_x=population_x,
+        )
+
+    groups = _split(
+        ok, not bool(getattr(manager.surrogate, "independent_outputs", False))
+    )
+    missing: list[int] = []
+    for cols, usable in groups:
+        at = np.flatnonzero(usable)
+        local = _checked_rows(manager.rows.select(data_at(at)), len(at))
+        pick = at[local]
+        if not len(pick):
+            missing.extend(cols)
+            continue
+        targets = y[np.ix_(pick, cols)]
+        source = _running_source()
+        if source is not None:
+            source.learn(y[np.ix_(at[inside[at]], cols)], tuple(cols))
+        manager.surrogate.fit(x[pick], targets)
+        if _has_post_fit(manager.surrogate):
+            _call_post_fit(manager.surrogate, x[pick], targets, manager.progress)
+        if keep:
+            parts.append((cols, _take_state(manager.surrogate)))
+            objectives = [column for column in cols if accuracy[column]]
+            if objectives and manager.accuracy_evaluator is not None:
+                manager.last_accuracy = manager.accuracy_evaluator.evaluate(
+                    manager.surrogate, x[pick], y[np.ix_(pick, objectives)]
+                )
+        else:
+            assert value is not None
+            one_value, one_std, one_joint = _Learned(
+                manager.surrogate, [(cols, None)], y.shape[1]
+            )(query)
+            value[:, cols] = one_value[:, cols]
+            if one_std is not None:
+                if std is None:
+                    std = np.full_like(value, np.nan)
+                std[:, cols] = one_std[:, cols]
+            if one_joint is not None and len(cols) == y.shape[1]:
+                joint = one_joint
+    if missing:
+        columns = ", ".join(str(column) for column in sorted(set(missing)))
+        raise ValidationError(
+            f"target columns {columns} cannot be predicted because the row "
+            "selector returned no rows"
+        )
+    if keep:
+        return _Learned(manager.surrogate, parts, y.shape[1])
+    return value, std, joint
+
+
+def _fit_targeted(manager: Any, archive, population, comparator, feature_encoder):
+    del comparator
+    if not manager.fit_scope.one_fit:
+        return
+    if manager.rows.needs_candidates:
+        raise ConfigurationError(
+            f"{type(manager.rows).__name__} needs candidates; give "
+            'fit_scope="candidate"'
+        )
+    table = _table_of(manager, archive, population, feature_encoder)
+    manager._names, manager._kinds = table[0], table[1]
+    manager._learned = _learn_with(manager, table, None, keep=True)
+
+
+def _predict_targeted(
+    manager: Any, xs, archive, refit, population, comparator, encoder
+):
+    q = np.asarray(xs, dtype=float)
+    if manager.fit_scope.one_fit:
+        if refit or getattr(manager, "_learned", None) is None:
+            _fit_targeted(manager, archive, population, comparator, encoder)
+        names, kinds = manager._names, manager._kinds
+        value, std, joint = manager._learned(q)
+    else:
+        table = _table_of(manager, archive, population, encoder)
+        names, kinds = table[0], table[1]
+        value = np.full((len(q), len(names)), np.nan, dtype=float)
+        std = None
+        joint = None
+        groups = _checked_groups(manager.fit_scope.groups(Data(candidates=q)), len(q))
+        for group in groups:
+            values, deviations, one = _learn_with(
+                manager, table, q[group], keep=False, query=q[group]
+            )
+            value[group] = values
+            if deviations is not None:
+                if std is None:
+                    std = np.full_like(value, np.nan)
+                std[group] = deviations
+            if len(group) == len(q):
+                joint = one
+    channels: dict[str, PredictionChannel] = {}
+    for name in dict.fromkeys(names):
+        positions = [index for index, item in enumerate(names) if item == name]
+        covariance, samples = (
+            joint
+            if joint is not None and len(positions) == len(names)
+            else (None, None)
+        )
+        channels[name] = PredictionChannel(
+            value=value[:, positions],
+            std=None if std is None else std[:, positions],
+            covariance=covariance,
+            samples=samples,
+            kind=kinds[positions[0]],
+        )
+    return SurrogatePrediction(channels=channels)
 
 
 @register()
@@ -96,223 +363,31 @@ class SingleSurrogateManager(SurrogateManager):
         fit_scope: Any = "shared",
         accuracy_evaluator: AccuracyEvaluator | None = None,
     ) -> None:
-        self.surrogate = cast(
-            Surrogate, _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
+        _configure_targeted(
+            self,
+            surrogate,
+            targets,
+            rows=_row_selector_of(rows),
+            fit_scope=_fit_scope_of(fit_scope),
+            accuracy_evaluator=accuracy_evaluator,
         )
-        if targets is None:
-            raise ValidationError("SingleSurrogateManager needs targets")
-        specs = []
-        for target in targets:
-            try:
-                spec = _TARGETS[target]
-            except (KeyError, TypeError) as error:
-                raise ValidationError(
-                    f"targets currently accepts 'f' and 'g', got {target!r}"
-                ) from error
-            specs.append(spec)
-        if not specs:
-            raise ValidationError("SingleSurrogateManager needs at least one target")
-        self.targets = list(targets)
-        if len(set(self.targets)) != len(self.targets):
-            raise ValidationError(
-                f"targets must not repeat an entry, got {self.targets!r}"
-            )
-        self._targets = tuple(specs)
-        self.rows = _row_selector_of(rows)
-        self.fit_scope = _fit_scope_of(fit_scope)
-        if accuracy_evaluator is not None and not self.fit_scope.one_fit:
-            raise ConfigurationError(
-                f"{type(self.fit_scope).__name__} does not have one_fit=True, so "
-                "accuracy_evaluator cannot be used with it; use a fit_scope with "
-                "one_fit=True or omit accuracy_evaluator"
-            )
-        self.accuracy_evaluator = accuracy_evaluator
 
     def _derived_channel_kind(self, name: str) -> str | None:
-        kinds = {channel: kind for channel, kind, _, _ in self._targets}
-        if name in kinds:
-            return kinds[name]
-        if name == "objective":
-            return ""
-        return None
+        return _channel_kind_of(self, name)
 
     def _columns(self) -> list[tuple[str, str, Any]]:
-        problem = self.problem
-        columns: list[tuple[str, str, Any]] = []
-        for name, kind, factory, count in self._targets:
-            columns.extend((name, kind, factory(i)) for i in range(count(problem)))
-        return columns
+        return _columns_of(self)
 
     def _table(self, archive, population, encoder):
-        space = self.problem.space
-        columns = self._columns()
-        rows = self.rows.source(Data(archive=archive, population=population))
-        x = np.asarray(_collection_features(rows, space, encoder), dtype=float)
-        if columns:
-            y = np.column_stack(
-                [
-                    np.asarray(quantity.values(Data(rows=rows)), dtype=float)
-                    for _, _, quantity in columns
-                ]
-            )
-        else:
-            y = np.empty((len(rows), 0), dtype=float)
-        names = [name for name, _, _ in columns]
-        kinds = [kind for _, kind, _ in columns]
-        accuracy = [bool(quantity.accuracy_target) for _, _, quantity in columns]
-        inside = _in_bounds_rows(rows)
-        population_x = (
-            None
-            if population is None
-            else np.asarray(
-                _collection_features(population, space, encoder), dtype=float
-            )
-        )
-        return names, kinds, accuracy, x, y, inside, population_x
+        return _table_of(self, archive, population, encoder)
 
     def _learn(self, table, candidates, *, keep: bool, query: np.ndarray | None = None):
-        _names, _kinds, accuracy, x, y, inside, population_x = table
-        ok = np.isfinite(y) & np.isfinite(x).all(axis=1)[:, None]
-        parts: list[tuple[Any, Any]] = []
-        value = std = joint = None
-        if not keep:
-            if query is None:
-                raise ValidationError("candidate learning needs rows to predict")
-            value = np.full((len(query), y.shape[1]), np.nan, dtype=float)
-        binding = _binding_of(self.rows)
-        problem = self.problem
-        scale = None
-        steps = (
-            _choose(binding.settings, binding.position, self.rows, "x").steps
-            if binding is not None
-            else ()
-        )
-        if steps and x.shape[1] == len(problem.lb):
-            inside = (
-                np.isfinite(x).all(axis=1)
-                & (x >= problem.lb).all(axis=1)
-                & (x <= problem.ub).all(axis=1)
-            )
-            scale = _Fitted(
-                tuple(steps), x[inside], (problem.lb, problem.ub), x.shape[1]
-            )
-        unit = (
-            (lambda values: np.asarray(values, dtype=float))
-            if scale is None
-            else scale.forward
-        )
-
-        def data_at(indexes: np.ndarray) -> Data:
-            here = unit(x[indexes])
-
-            def distances_to(points: Any) -> np.ndarray:
-                return _array_distances(here, unit(points))
-
-            return Data(
-                x=x[indexes],
-                distances=distances_to,
-                candidates=candidates,
-                population_x=population_x,
-            )
-
-        groups = _split(
-            ok, not bool(getattr(self.surrogate, "independent_outputs", False))
-        )
-        missing: list[int] = []
-        for cols, usable in groups:
-            at = np.flatnonzero(usable)
-            local = _checked_rows(self.rows.select(data_at(at)), len(at))
-            pick = at[local]
-            if not len(pick):
-                missing.extend(cols)
-                continue
-            targets = y[np.ix_(pick, cols)]
-            source = _running_source()
-            if source is not None:
-                source.learn(y[np.ix_(at[inside[at]], cols)], tuple(cols))
-            self.surrogate.fit(x[pick], targets)
-            if _has_post_fit(self.surrogate):
-                _call_post_fit(self.surrogate, x[pick], targets, self.progress)
-            if keep:
-                parts.append((cols, _take_state(self.surrogate)))
-                objectives = [column for column in cols if accuracy[column]]
-                if objectives and self.accuracy_evaluator is not None:
-                    self.last_accuracy = self.accuracy_evaluator.evaluate(
-                        self.surrogate, x[pick], y[np.ix_(pick, objectives)]
-                    )
-            else:
-                assert value is not None
-                one_value, one_std, one_joint = _Learned(
-                    self.surrogate, [(cols, None)], y.shape[1]
-                )(query)
-                value[:, cols] = one_value[:, cols]
-                if one_std is not None:
-                    if std is None:
-                        std = np.full_like(value, np.nan)
-                    std[:, cols] = one_std[:, cols]
-                if one_joint is not None and len(cols) == y.shape[1]:
-                    joint = one_joint
-        if missing:
-            columns = ", ".join(str(column) for column in sorted(set(missing)))
-            raise ValidationError(
-                f"target columns {columns} cannot be predicted because the row "
-                "selector returned no rows"
-            )
-        if keep:
-            return _Learned(self.surrogate, parts, y.shape[1])
-        return value, std, joint
+        return _learn_with(self, table, candidates, keep=keep, query=query)
 
     def _fit(self, archive, population, comparator, feature_encoder):
-        del comparator
-        if not self.fit_scope.one_fit:
-            return
-        if self.rows.needs_candidates:
-            raise ConfigurationError(
-                f"{type(self.rows).__name__} needs candidates; give "
-                'fit_scope="candidate"'
-            )
-        table = self._table(archive, population, feature_encoder)
-        self._names, self._kinds = table[0], table[1]
-        self._learned = self._learn(table, None, keep=True)
+        return _fit_targeted(self, archive, population, comparator, feature_encoder)
 
     def _predict(self, xs, archive, refit, population, comparator, encoder):
-        q = np.asarray(xs, dtype=float)
-        if self.fit_scope.one_fit:
-            if refit or getattr(self, "_learned", None) is None:
-                self._fit(archive, population, comparator, encoder)
-            names, kinds = self._names, self._kinds
-            value, std, joint = self._learned(q)
-        else:
-            table = self._table(archive, population, encoder)
-            names, kinds = table[0], table[1]
-            value = np.full((len(q), len(names)), np.nan, dtype=float)
-            std = None
-            joint = None
-            groups = _checked_groups(self.fit_scope.groups(Data(candidates=q)), len(q))
-            for group in groups:
-                values, deviations, one = self._learn(
-                    table, q[group], keep=False, query=q[group]
-                )
-                value[group] = values
-                if deviations is not None:
-                    if std is None:
-                        std = np.full_like(value, np.nan)
-                    std[group] = deviations
-                if len(group) == len(q):
-                    joint = one
-        channels: dict[str, PredictionChannel] = {}
-        for name in dict.fromkeys(names):
-            positions = [index for index, item in enumerate(names) if item == name]
-            covariance, samples = (
-                joint
-                if joint is not None and len(positions) == len(names)
-                else (None, None)
-            )
-            channels[name] = PredictionChannel(
-                value=value[:, positions],
-                std=None if std is None else std[:, positions],
-                covariance=covariance,
-                samples=samples,
-                kind=kinds[positions[0]],
-            )
-        return SurrogatePrediction(channels=channels)
+        return _predict_targeted(
+            self, xs, archive, refit, population, comparator, encoder
+        )

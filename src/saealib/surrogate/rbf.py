@@ -7,14 +7,18 @@ independent RBF model per objective (ensemble approach).
 """
 
 import logging
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ValidationError
 from saealib.registry import register
-from saealib.surrogate.base import RegressionSurrogate
+from saealib.surrogate.base import (
+    RegressionSurrogate,
+    _fit_answer,
+    _regression_targets_check,
+)
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernels import RBFKernel
 
@@ -257,6 +261,10 @@ class RBFSurrogate(RegressionSurrogate):
         self._resolved_kernel: RBFKernel | None = None
         self.n_features_in_: int | None = None
         self._last_singular = False
+
+    def check_fit(self, data: Any) -> bool | str | None:
+        """Return whether the target columns are all real-valued."""
+        return _fit_answer(self, _regression_targets_check(data))
 
     def _invalidate_fit(self) -> None:
         self._models = None

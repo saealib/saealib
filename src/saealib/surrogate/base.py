@@ -64,6 +64,24 @@ class Surrogate(Component):
         """
         pass
 
+    def check_fit(self, data: Any) -> bool | str | None:
+        """Return whether this model can fit the described target columns.
+
+        Parameters
+        ----------
+        data : Data
+            Read-only fit description with ``n_features`` and ``targets``;
+            each target has ``name`` and ``levels``.
+
+        Returns
+        -------
+        bool or str or None
+            ``True`` when the columns can be fitted, a non-empty reason string
+            when they cannot, and ``None`` when it is unknown.
+        """
+        del data
+        return None
+
     @abstractmethod
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         """
@@ -150,6 +168,37 @@ register_role(
 )
 
 
+def _definition_index(cls: type, name: str) -> int:
+    for index, base in enumerate(cls.__mro__):
+        if name in vars(base):
+            return index
+    return len(cls.__mro__)
+
+
+def _fit_answer(model: Any, answer: bool | str | None) -> bool | str | None:
+    cls = type(model)
+    if _definition_index(cls, "fit") < _definition_index(cls, "check_fit"):
+        return None
+    return answer
+
+
+def _target_levels(target: Any) -> Any:
+    return getattr(target, "levels", None)
+
+
+def _regression_targets_check(data: Any) -> bool | str:
+    if all(_target_levels(target) is None for target in data.targets):
+        return True
+    return "regression surrogate supports real targets only"
+
+
+def _label_column_check(data: Any) -> bool | str:
+    targets = tuple(data.targets)
+    if len(targets) == 1 and _target_levels(targets[0]) is not None:
+        return True
+    return "expected one label column"
+
+
 class RegressionSurrogate(Surrogate):
     """Marker base class for absolute-fitness (regression) surrogates.
 
@@ -183,6 +232,10 @@ class ComparisonSurrogate(Surrogate):
             ``value`` shape: ``(n_samples, 1)``, values in ``[0, 1]``.
             ``std`` is ``None`` unless the model supports uncertainty.
         """
+
+    def check_fit(self, data: Any) -> bool | str | None:
+        """Return whether the target columns are one label column."""
+        return _fit_answer(self, _label_column_check(data))
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         """Delegate to ``predict_proba``."""

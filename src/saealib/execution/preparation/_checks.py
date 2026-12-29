@@ -32,6 +32,7 @@ from saealib.execution.preparation._provenance import (
 from saealib.execution.preparation._report import _check_predictions
 from saealib.execution.preparation._representation import _check_representation
 from saealib.execution.preparation._requirements import _requirement_checks
+from saealib.execution.preparation._targeted import _targeted_checks
 from saealib.execution.preparation._transforms import (
     _check_transforms,
     _unused_settings,
@@ -54,4 +55,5 @@ _PROBLEM_CHECKS: tuple[_ProblemCheck, ...] = (
     _check_representation,
     _check_transforms,
     _unused_settings,
+    _targeted_checks,
 )

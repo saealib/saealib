@@ -43,6 +43,26 @@ def _declared_flag(component: object, name: str) -> tuple[bool | None, str | Non
     return None, f"{name} is not a boolean, but {type(value).__name__}"
 
 
+def _uncertainty_requirement(
+    component: object, channel: str
+) -> tuple[bool | None, str | None]:
+    value, error = _read_declaration(component, "requires_uncertainty")
+    if error is not None:
+        return None, f"{type(error).__name__}: {error}"
+    if value is _MISSING:
+        return None, None
+    if isinstance(value, bool):
+        return value, None
+    if isinstance(value, tuple):
+        if not value or any(not isinstance(name, str) for name in value):
+            return None, (
+                "requires_uncertainty is not a boolean or a tuple of target "
+                f"names, but {type(value).__name__}"
+            )
+        return channel in value, None
+    return None, f"requires_uncertainty is not a boolean, but {type(value).__name__}"
+
+
 def _string_sequence(value: object, name: str) -> tuple[tuple[str, ...], str | None]:
     if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Iterable):
         return (), f"{name} is not a sequence of strings, but {type(value).__name__}"

@@ -99,6 +99,11 @@ class TorchSurrogate(RegressionSurrogate):
         self.epochs = epochs
         self.n_obj: int | None = None
 
+    def check_fit(self, data: Any) -> None:
+        """Return ``None`` because the adapter does not know which targets fit."""
+        del data
+        return None
+
     @classmethod
     def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
         if name != "model":

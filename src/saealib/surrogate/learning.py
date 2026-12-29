@@ -158,6 +158,7 @@ class RowSelector(Component):
     """Choose the source collection and the rows used to learn one model."""
 
     needs_candidates = False
+    selects_all = False
 
     def source(self, data: Data) -> Any:
         """Return the source collection; the archive is the default."""
@@ -225,6 +226,8 @@ class G(PredictionTarget):
 @register()
 class AllRows(RowSelector):
     """Use every row of the selected collection."""
+
+    selects_all = True
 
     def select(self, data: Data) -> np.ndarray:
         """Return every row number of ``data.x``."""

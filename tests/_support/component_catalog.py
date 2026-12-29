@@ -167,6 +167,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "GlobalSurrogateManager",
         "LocalSurrogateManager",
         "PairwiseSurrogateManager",
+        "SingleSurrogateManager",
     ),
     "survivor_selection": ("TruncationSelection",),
     "training_set": (

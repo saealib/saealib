@@ -247,7 +247,7 @@ def _declarations(cls: type) -> dict[str, Declared]:
     found: dict[str, Declared] = {}
     for base in cls.__mro__:
         for name, value in vars(base).items():
-            if type(value) is Declared:
+            if isinstance(value, Declared):
                 found.setdefault(name, value)
     return found
 

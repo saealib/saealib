@@ -305,20 +305,94 @@ def _objective_columns(archive: Any) -> int | None:
     return f.shape[1] if f.ndim == 2 else None
 
 
+_TARGET_NAMES: tuple[str, ...] = ("objective", "constraint")
+
+
+def _declaration_value(cls: type, name: str) -> Any:
+    for base in cls.__mro__:
+        if name in vars(base):
+            value = vars(base)[name]
+            return None if isinstance(value, Declared) else value
+    return None
+
+
+def _checks_target_name(name: Any) -> bool:
+    return isinstance(name, str) and name in _TARGET_NAMES
+
+
+def _checked_reads_targets(cls: type, value: Any) -> tuple[str, ...]:
+    if (
+        not isinstance(value, tuple)
+        or not value
+        or any(not _checks_target_name(name) for name in value)
+        or len(set(value)) != len(value)
+    ):
+        raise ConfigurationError(
+            f"{cls.__name__}.reads_targets must be a non-empty tuple of distinct "
+            f"target names from {', '.join(map(repr, _TARGET_NAMES))}; got {value!r}",
+            code="unknown_declared_value",
+        )
+    return value
+
+
+class _RequiresUncertainty(Declared):
+    def __init__(self) -> None:
+        super().__init__(
+            {
+                False: "works without uncertainty estimates",
+                True: "needs the standard deviation of its prediction channel",
+            },
+            about=("evaluate", "score"),
+            meaning="whether it needs the standard deviation of its prediction channel",
+        )
+
+    def accepts(self, value: Any) -> bool:
+        if type(value) is bool:
+            return True
+        return (
+            isinstance(value, tuple)
+            and bool(value)
+            and all(_checks_target_name(name) for name in value)
+            and len(set(value)) == len(value)
+        )
+
+    def _unusable(self, cls: type, problem: str) -> ConfigurationError:
+        return ConfigurationError(
+            f"{cls.__name__}.requires_uncertainty {problem}; use True, False, or "
+            "a non-empty tuple of distinct target names from reads_targets",
+            code="unknown_declared_value",
+        )
+
+    def check(self, cls: type, value: Any) -> None:
+        if type(value) is bool:
+            return
+        if not self.accepts(value):
+            raise self._unusable(cls, f"is {value!r}")
+        declared = _declaration_value(cls, "reads_targets")
+        if declared is None:
+            reads = _declaration_value(cls, "reads")
+            declared = (
+                tuple(name for name in reads if _checks_target_name(name))
+                if isinstance(reads, tuple)
+                else ()
+            )
+        missing = [name for name in value if name not in declared]
+        if missing:
+            names = ", ".join(repr(name) for name in dict.fromkeys(missing))
+            raise self._unusable(
+                cls,
+                f"names {names} that are not declared by reads_targets or reads "
+                f"({value!r})",
+            )
+
+
 _READS = Declared(
     _KIND_NAMES,
     about=("evaluate", "score"),
     meaning="which predictions it reads",
     several=True,
 )
-_REQUIRES_UNCERTAINTY = Declared(
-    {
-        False: "works without uncertainty estimates",
-        True: "needs the standard deviation of its prediction channel",
-    },
-    about=("evaluate", "score"),
-    meaning="whether it needs the standard deviation of its prediction channel",
-)
+_REQUIRES_UNCERTAINTY = _RequiresUncertainty()
 
 
 class AcquisitionFunction(_Directed, Component):
@@ -344,8 +418,11 @@ class AcquisitionFunction(_Directed, Component):
         for constraint values. ``()`` reads no prediction. There is no default: a
         class that defines ``evaluate()`` or ``score()`` states it, and a subclass
         that leaves both alone inherits it.
-    requires_uncertainty : bool
-        Whether the scoring needs uncertainty estimates. Stated like ``reads``.
+    requires_uncertainty : bool or tuple of str
+        Whether the scoring needs uncertainty estimates. Stated like ``reads``;
+        a non-empty tuple names the targets that need it.
+    reads_targets : tuple of str or None
+        Target names the scoring reads. When stated, ``reads`` may be omitted.
     channel : str
         Name of the prediction channel the scoring reads.
     direction_sensitive : bool
@@ -354,10 +431,27 @@ class AcquisitionFunction(_Directed, Component):
     """
 
     reads: tuple[str, ...] = cast(Any, _READS)
-    requires_uncertainty: bool = cast(Any, _REQUIRES_UNCERTAINTY)
+    requires_uncertainty: bool | tuple[str, ...] = cast(Any, _REQUIRES_UNCERTAINTY)
+    reads_targets: tuple[str, ...] | None = None
     channel: str = "objective"
 
     direction_sensitive: bool = True
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if any(name in vars(cls) for name in ("evaluate", "score")) and (
+            "reads_targets" not in vars(cls)
+        ):
+            cls.reads_targets = None
+        if "reads_targets" in vars(cls):
+            declared = vars(cls)["reads_targets"]
+            if declared is not None:
+                checked = _checked_reads_targets(cls, declared)
+                cls.reads_targets = checked
+                if "reads" not in vars(cls):
+                    cls.reads = checked
+                if "channel" not in vars(cls):
+                    cls.channel = checked[0]
 
     # Whether the reference is taken from the objectives in the archive.
     _compares_with_objectives: bool = False
@@ -693,11 +787,17 @@ class CompositeAcquisition(AcquisitionFunction):
         return tuple(kind for kind in _KIND_NAMES if any(kind in r for r in held))
 
     @property
-    def requires_uncertainty(self) -> bool:  # ty: ignore[incompatible-property-override]
+    def requires_uncertainty(self) -> bool | tuple[str, ...]:  # ty: ignore[incompatible-property-override]
         """Whether at least one part needs uncertainty estimates."""
-        return any(
-            part.requires_uncertainty is True for part in self.acquisitions.values()
+        held = [part.requires_uncertainty for part in self.acquisitions.values()]
+        if any(value is True for value in held):
+            return True
+        names = tuple(
+            dict.fromkeys(
+                name for value in held if isinstance(value, tuple) for name in value
+            )
         )
+        return names if names else False
 
     def _direction_columns(
         self, method: str, arguments: Mapping[str, Any]

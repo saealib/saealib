@@ -127,6 +127,13 @@ def _readings(acquisition: Any, manager: Any, kind_known: bool) -> Iterator[_Rea
     """Yield every channel ``acquisition`` or a part of it reads from ``manager``."""
     parts = _named(acquisition, "acquisitions")
     if parts is None:
+        targets = getattr(acquisition, "reads_targets", None)
+        if isinstance(targets, tuple) and targets:
+            for channel in targets:
+                reading = _reading(channel, acquisition, manager, kind_known=kind_known)
+                if reading.present is not None or _reads(acquisition) != ():
+                    yield reading
+            return
         reading = _reading(
             _channel_read(acquisition), acquisition, manager, kind_known=kind_known
         )

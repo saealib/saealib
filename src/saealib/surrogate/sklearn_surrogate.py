@@ -10,7 +10,13 @@ import numpy as np
 
 from saealib.component._bindings import _binding_of
 from saealib.component.config import _ExternalRebuild
-from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate
+from saealib.surrogate.base import (
+    ComparisonSurrogate,
+    RegressionSurrogate,
+    _fit_answer,
+    _label_column_check,
+    _regression_targets_check,
+)
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.transforms import StandardScaling
 
@@ -177,6 +183,10 @@ class SklearnSurrogate(RegressionSurrogate):
     def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
         return _external_configuration_of(name, value)
 
+    def check_fit(self, data: Any) -> bool | str | None:
+        """Return whether the target columns are all real-valued."""
+        return _fit_answer(self, _regression_targets_check(data))
+
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """
         Fit the surrogate model.
@@ -329,6 +339,7 @@ class SklearnGPRSurrogate(SklearnSurrogate):
     """
 
     provides_uncertainty: bool = True
+    independent_outputs: bool = True
     default_transform: ClassVar = {"f": StandardScaling()}
 
     def __init__(self, **kwargs: object) -> None:
@@ -473,6 +484,10 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
     @classmethod
     def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
         return _external_configuration_of(name, value)
+
+    def check_fit(self, data: Any) -> bool | str | None:
+        """Return whether the target columns are one label column."""
+        return _fit_answer(self, _label_column_check(data))
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """

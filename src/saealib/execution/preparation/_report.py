@@ -18,8 +18,8 @@ from saealib.exceptions import ValidationError
 from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.preparation._common import (
     _cannot_verify_requirement,
-    _declared_flag,
     _read_declaration,
+    _uncertainty_requirement,
 )
 from saealib.execution.preparation._flow import (
     _Facts,
@@ -218,7 +218,9 @@ def _missing_diagnostics(
         nested = type(reading.lacks_objective).__name__
         yield found(_NESTED_CHANNEL_MISSING, nested=nested)
         return
-    required, unreadable = _declared_flag(reading.acquisition, "requires_uncertainty")
+    required, unreadable = _uncertainty_requirement(
+        reading.acquisition, reading.channel
+    )
     if unreadable is not None:
         yield _cannot_verify_requirement(
             reading.acquisition,

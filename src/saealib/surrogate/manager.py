@@ -26,7 +26,7 @@ rank_weighted_combine
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from inspect import getattr_static
 from typing import TYPE_CHECKING, Any, ClassVar, cast
@@ -577,6 +577,8 @@ class _SingleSurrogateManagerComponent(SurrogateManager):
     _child_roles: ClassVar[Mapping[str, str]] = {
         "surrogate": "surrogate",
         "training_set": "training_set",
+        "rows": "row_selector",
+        "fit_scope": "fit_scope",
     }
 
     def __init__(
@@ -605,6 +607,10 @@ class _SingleSurrogateManagerComponent(SurrogateManager):
         return kind
 
     def _derived_channel_kind(self, name: str) -> str | None:
+        if getattr(self, "_target_declarations", None) is not None:
+            from saealib.surrogate.single import _channel_kind_of
+
+            return _channel_kind_of(self, name)
         own = type(self)
         if (
             name != "objective"
@@ -624,7 +630,27 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
         surrogate: Surrogate,
         training_set: TrainingSet | None = None,
         accuracy_evaluator: AccuracyEvaluator | None = None,
+        *,
+        targets: Sequence[Any] | None = None,
     ) -> None:
+        if targets is not None:
+            if training_set is not None:
+                raise ValidationError(
+                    "GlobalSurrogateManager cannot use targets and "
+                    "training_set together"
+                )
+            from saealib.surrogate.learning import AllRows, Shared
+            from saealib.surrogate.single import _configure_targeted
+
+            _configure_targeted(
+                self,
+                surrogate,
+                targets,
+                rows=AllRows(),
+                fit_scope=Shared(),
+                accuracy_evaluator=accuracy_evaluator,
+            )
+            return
         super().__init__(
             surrogate=surrogate,
             training_set=training_set
@@ -634,6 +660,10 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
         )
 
     def _fit(self, archive, population, comparator, feature_encoder):
+        if getattr(self, "_target_declarations", None) is not None:
+            from saealib.surrogate.single import _fit_targeted
+
+            return _fit_targeted(self, archive, population, comparator, feature_encoder)
         data = self._fit_batch(archive, population, comparator, feature_encoder)
         if self.accuracy_evaluator is not None:
             self.last_accuracy = self.accuracy_evaluator.evaluate(
@@ -641,6 +671,12 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
             )
 
     def _predict(self, xs, archive, refit, population, comparator, encoder):
+        if getattr(self, "_target_declarations", None) is not None:
+            from saealib.surrogate.single import _predict_targeted
+
+            return _predict_targeted(
+                self, xs, archive, refit, population, comparator, encoder
+            )
         self._maybe_fit(refit, archive, population, comparator, encoder)
         return _with_kinds(
             self.surrogate.predict(xs), {"objective": self._prediction_kind()}
@@ -649,23 +685,56 @@ class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
 
 @register()
 class LocalSurrogateManager(_SingleSurrogateManagerComponent):
-    """Fit one local model per candidate and predict each individually."""
+    """Fit one local model per candidate and predict each individually.
+
+    ``n_neighbors`` (default 50) sets the default ``KNNObjectiveSet`` or the
+    ``NearestRows`` with ``targets``; it cannot be given with ``training_set``.
+    """
 
     def __init__(
         self,
         surrogate: Surrogate,
         training_set: TrainingSet | None = None,
         accuracy_evaluator: AccuracyEvaluator | None = None,
+        *,
+        targets: Sequence[Any] | None = None,
+        n_neighbors: int | None = None,
     ) -> None:
+        neighbors = 50 if n_neighbors is None else n_neighbors
+        if targets is not None:
+            if training_set is not None:
+                raise ValidationError(
+                    "LocalSurrogateManager cannot use targets and training_set together"
+                )
+            from saealib.surrogate.learning import NearestRows, PerCandidate
+            from saealib.surrogate.single import _configure_targeted
+
+            _configure_targeted(
+                self,
+                surrogate,
+                targets,
+                rows=NearestRows(neighbors),
+                fit_scope=PerCandidate(),
+                accuracy_evaluator=accuracy_evaluator,
+            )
+            return
+        if training_set is not None and n_neighbors is not None:
+            raise ValidationError(
+                "LocalSurrogateManager cannot use n_neighbors and training_set together"
+            )
         super().__init__(
             surrogate=surrogate,
             training_set=training_set
             if training_set is not None
-            else KNNObjectiveSet(n_neighbors=50),
+            else KNNObjectiveSet(n_neighbors=neighbors),
             accuracy_evaluator=accuracy_evaluator,
         )
 
     def _fit(self, archive, population, comparator, feature_encoder):
+        if getattr(self, "_target_declarations", None) is not None:
+            from saealib.surrogate.single import _fit_targeted
+
+            return _fit_targeted(self, archive, population, comparator, feature_encoder)
         if self.accuracy_evaluator is not None:
             rows_x, rows_y, n_neighbors = self._accuracy_rows(
                 archive, population, comparator, feature_encoder
@@ -701,6 +770,13 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
         )
 
     def _predict(self, xs, archive, refit, population, comparator, encoder):
+        if getattr(self, "_target_declarations", None) is not None:
+            from saealib.surrogate.single import _predict_targeted
+
+            return _predict_targeted(
+                self, xs, archive, refit, population, comparator, encoder
+            )
+
         def build_data(x):
             return self._training_data(archive, population, x, comparator, encoder)
 

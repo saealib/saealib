@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 from saealib.exceptions import ValidationError
-from saealib.surrogate.base import RegressionSurrogate, Surrogate
+from saealib.surrogate.base import RegressionSurrogate, Surrogate, _fit_answer
+from saealib.surrogate.learning import Data
 from saealib.surrogate.prediction import SurrogatePrediction
 
 
@@ -45,6 +48,25 @@ class PerObjectiveSurrogate(RegressionSurrogate):
     def provides_uncertainty(self) -> bool:  # ty: ignore[incompatible-property-override]
         """True only when every constituent surrogate provides uncertainty."""
         return all(s.provides_uncertainty for s in self.surrogates)
+
+    def check_fit(self, data: Any) -> bool | str | None:
+        """Return whether the columns match and the child models accept them."""
+        count = len(self.surrogates)
+        if len(data.targets) != count:
+            return _fit_answer(
+                self,
+                f"expects {count} target columns, got {len(data.targets)}",
+            )
+        answers = []
+        for child, target in zip(self.surrogates, data.targets):
+            child_data = Data(n_features=data.n_features, targets=(target,))
+            answer = child.check_fit(child_data)
+            if answer is not True and answer is not None:
+                return _fit_answer(self, answer)
+            answers.append(answer)
+        if any(answer is None for answer in answers):
+            return _fit_answer(self, None)
+        return _fit_answer(self, True)
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """

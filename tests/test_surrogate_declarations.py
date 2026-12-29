@@ -1,0 +1,332 @@
+"""Declarations for fitting models and acquisition prediction requests."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+
+from saealib.acquisition import PointwiseAcquisition
+from saealib.exceptions import ConfigurationError
+from saealib.surrogate import (
+    ComparisonSurrogate,
+    Data,
+    GaussianKernel,
+    PerObjectiveSurrogate,
+    PostFitSurrogate,
+    RBFSurrogate,
+    RegressionSurrogate,
+    SklearnClassificationSurrogate,
+    SklearnGPRSurrogate,
+    SurrogatePrediction,
+    TorchSurrogate,
+)
+
+
+def _target(name: str = "f[0]", levels: Any = None) -> SimpleNamespace:
+    return SimpleNamespace(name=name, levels=levels)
+
+
+def _data(targets: tuple[Any, ...]) -> Data:
+    return Data(n_features=2, targets=targets)
+
+
+class PlainModel(RegressionSurrogate):
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        return SurrogatePrediction.objective(value=np.zeros((rows, 1)))
+
+
+def test_default_check_fit_is_unknown_and_accepts_data() -> None:
+    data = _data((_target(),))
+    assert PlainModel().check_fit(data) is None
+    assert data.targets[0].name == "f[0]"
+    assert data.targets[0].levels is None
+
+
+def test_rbf_check_fit_accepts_real_targets_and_reports_labels() -> None:
+    model = RBFSurrogate(GaussianKernel())
+    assert model.check_fit(_data((_target("f[0]"), _target("g[0]")))) is True
+    reason = model.check_fit(_data((_target("f[0]", (0, 1)),)))
+    assert isinstance(reason, str) and reason
+
+
+def test_sklearn_regression_check_fit_accepts_real_targets_and_reports_labels() -> None:
+    pytest.importorskip("sklearn")
+    model = SklearnGPRSurrogate()
+    assert model.check_fit(_data((_target("f[0]"),))) is True
+    reason = model.check_fit(_data((_target("f[0]", (0, 1)),)))
+    assert isinstance(reason, str) and reason
+
+
+def test_classification_check_fit_accepts_one_label_column() -> None:
+    pytest.importorskip("sklearn")
+    from sklearn.linear_model import LogisticRegression
+
+    model = SklearnClassificationSurrogate(LogisticRegression())
+    assert model.check_fit(_data((_target("label", (0, 1)),))) is True
+    for targets in (
+        (_target("label", (0, 1)), _target("other", (0, 1))),
+        (_target("f[0]"),),
+        (),
+    ):
+        reason = model.check_fit(_data(targets))
+        assert isinstance(reason, str) and reason
+
+
+def test_per_objective_check_fit_counts_the_children() -> None:
+    model = PerObjectiveSurrogate(
+        [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
+    )
+    assert model.check_fit(_data((_target("f[0]"), _target("f[1]")))) is True
+    reason = model.check_fit(_data((_target("f[0]"),)))
+    assert isinstance(reason, str) and "1" in reason
+    reason = model.check_fit(_data((_target(), _target(), _target())))
+    assert isinstance(reason, str) and "2" in reason
+
+
+def test_torch_check_fit_is_unknown_and_post_fit_forwards_inner() -> None:
+    pytest.importorskip("torch")
+    import torch
+
+    torch_model = TorchSurrogate(torch.nn.Linear(2, 1))
+    assert torch_model.check_fit(_data((_target(),))) is None
+    assert torch_model.check_fit(_data((_target("label", (0, 1)),))) is None
+    inner = RBFSurrogate(GaussianKernel())
+    wrapped = PostFitSurrogate(inner)
+    data = _data((_target(),))
+    assert wrapped.check_fit(data) is True
+    assert wrapped.check_fit(data) == inner.check_fit(data)
+
+
+def test_fit_override_drops_bundled_check_fit_answers() -> None:
+    class Keeps(RBFSurrogate):
+        pass
+
+    class Overrides(RBFSurrogate):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            return super().fit(train_x, train_y)
+
+    class Grandchild(Keeps):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            return super().fit(train_x, train_y)
+
+    class AnswersAgain(Overrides):
+        def check_fit(self, data: Any) -> bool | str | None:
+            return super().check_fit(data)
+
+    data = _data((_target(),))
+    assert Keeps(GaussianKernel()).check_fit(data) is True
+    assert Overrides(GaussianKernel()).check_fit(data) is None
+    assert Grandchild(GaussianKernel()).check_fit(data) is None
+    assert AnswersAgain(GaussianKernel()).check_fit(data) is True
+
+    class OverridesPerObjective(PerObjectiveSurrogate):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            return super().fit(train_x, train_y)
+
+    two = _data((_target(), _target()))
+    assert (
+        OverridesPerObjective(
+            [RBFSurrogate(GaussianKernel()), RBFSurrogate(GaussianKernel())]
+        ).check_fit(two)
+        is None
+    )
+
+
+def test_sklearn_fit_override_drops_check_fit_answers() -> None:
+    pytest.importorskip("sklearn")
+    from sklearn.linear_model import LogisticRegression
+
+    class RegressionOverride(SklearnGPRSurrogate):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            return super().fit(train_x, train_y)
+
+    class ClassificationOverride(SklearnClassificationSurrogate):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            return super().fit(train_x, train_y)
+
+    assert SklearnGPRSurrogate().check_fit(_data((_target(),))) is True
+    assert RegressionOverride().check_fit(_data((_target(),))) is None
+    label = _data((_target("label", (0, 1)),))
+    assert SklearnClassificationSurrogate(LogisticRegression()).check_fit(label) is True
+    assert ClassificationOverride(LogisticRegression()).check_fit(label) is None
+
+
+def _methods() -> dict[str, Any]:
+    return {
+        "compute_reference": lambda self, archive, rng=None: None,
+        "score": lambda self, prediction, reference=None, rng=None: prediction.value[
+            :, 0
+        ],
+    }
+
+
+def test_reads_targets_allows_omitting_reads_and_sets_channel() -> None:
+    class TwoTargets(PointwiseAcquisition):
+        reads_targets = ("objective", "constraint")
+        requires_uncertainty = ("objective",)
+        compute_reference = _methods()["compute_reference"]
+        score = _methods()["score"]
+
+    two = TwoTargets()
+    assert two.reads == ("objective", "constraint")
+    assert two.reads_targets == ("objective", "constraint")
+    assert two.requires_uncertainty == ("objective",)
+    assert two.channel == "objective"
+
+    class ConstraintOnly(PointwiseAcquisition):
+        reads_targets = ("constraint",)
+        requires_uncertainty = True
+        compute_reference = _methods()["compute_reference"]
+        score = _methods()["score"]
+
+    constraint = ConstraintOnly()
+    assert constraint.reads == ("constraint",)
+    assert constraint.reads_targets == ("constraint",)
+    assert constraint.requires_uncertainty is True
+    assert constraint.channel == "constraint"
+
+    class ExplicitChannel(PointwiseAcquisition):
+        reads_targets = ("objective", "constraint")
+        requires_uncertainty = False
+        channel = "constraint"
+        compute_reference = _methods()["compute_reference"]
+        score = _methods()["score"]
+
+    assert ExplicitChannel().channel == "constraint"
+
+
+def test_reads_targets_is_not_inherited_when_scoring_is_replaced() -> None:
+    class Base(PointwiseAcquisition):
+        reads_targets = ("objective", "constraint")
+        requires_uncertainty = False
+        compute_reference = _methods()["compute_reference"]
+        score = _methods()["score"]
+
+    class Inherits(Base):
+        pass
+
+    class ReplacesScore(Base):
+        reads = ("objective",)
+        requires_uncertainty = False
+
+        def score(self, prediction: Any, reference: Any = None, rng: Any = None) -> Any:
+            del reference, rng
+            return prediction.value[:, 0]
+
+    assert Inherits.reads_targets == ("objective", "constraint")
+    assert Inherits().reads == ("objective", "constraint")
+    assert ReplacesScore.reads_targets is None
+    assert ReplacesScore().reads == ("objective",)
+
+
+def test_an_acquisition_with_explicit_reads_keeps_them() -> None:
+    class ExplicitReads(PointwiseAcquisition):
+        reads = ("objective",)
+        requires_uncertainty = False
+        compute_reference = _methods()["compute_reference"]
+        score = _methods()["score"]
+
+    acquisition = ExplicitReads()
+    assert acquisition.reads == ("objective",)
+    assert acquisition.requires_uncertainty is False
+    assert acquisition.reads_targets is None
+
+
+def test_reads_targets_requires_uncertainty_and_scoring_definition() -> None:
+    with pytest.raises(ConfigurationError, match="requires_uncertainty"):
+
+        class MissingRequirement(PointwiseAcquisition):
+            reads_targets = ("objective",)
+            compute_reference = _methods()["compute_reference"]
+            score = _methods()["score"]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        (),
+        ("objective", "objective"),
+        ("missing",),
+        ("objective", 1),
+        "objective",
+        ["objective"],
+    ],
+)
+def test_invalid_reads_targets_are_refused(value: Any) -> None:
+    with pytest.raises(ConfigurationError, match="reads_targets"):
+        type(
+            "BadReads",
+            (PointwiseAcquisition,),
+            {
+                "reads_targets": value,
+                "requires_uncertainty": False,
+                **_methods(),
+            },
+        )
+
+
+@pytest.mark.parametrize(
+    ("reads_targets", "requires"),
+    [
+        (("objective", "constraint"), ()),
+        (("objective", "constraint"), ("objective", "objective")),
+        (("objective",), ("constraint",)),
+        (("objective",), ("objective", "constraint")),
+        (("objective",), ("missing",)),
+        (("objective",), "objective"),
+        (("objective",), ["objective"]),
+    ],
+)
+def test_invalid_uncertainty_name_lists_are_refused(
+    reads_targets: tuple[str, ...], requires: Any
+) -> None:
+    with pytest.raises(ConfigurationError, match="requires_uncertainty"):
+        type(
+            "BadRequirement",
+            (PointwiseAcquisition,),
+            {
+                "reads_targets": reads_targets,
+                "requires_uncertainty": requires,
+                **_methods(),
+            },
+        )
+
+
+def test_uncertainty_names_can_use_names_declared_by_reads() -> None:
+    class ReadsObjective(PointwiseAcquisition):
+        reads = ("objective",)
+        requires_uncertainty = ("objective",)
+        compute_reference = _methods()["compute_reference"]
+        score = _methods()["score"]
+
+    assert ReadsObjective().requires_uncertainty == ("objective",)
+
+
+def test_comparison_surrogate_base_declares_the_label_request() -> None:
+    class ComparisonModel(ComparisonSurrogate):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            del train_x, train_y
+
+        def predict_proba(self, test_x: Any) -> SurrogatePrediction:
+            rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+            return SurrogatePrediction.objective(value=np.zeros((rows, 1)))
+
+    class RepeatsDeclaration(ComparisonModel):
+        check_fit = ComparisonSurrogate.check_fit
+
+    declared = RepeatsDeclaration()
+    assert declared.check_fit(_data((_target("label", (0, 1)),))) is True
+    for targets in (
+        (_target("f[0]"),),
+        (_target("a", (0, 1)), _target("b", (0, 1))),
+    ):
+        reason = declared.check_fit(_data(targets))
+        assert isinstance(reason, str) and reason
+    assert ComparisonModel().check_fit(_data((_target("label", (0, 1)),))) is None

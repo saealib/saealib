@@ -73,6 +73,7 @@ All six kernels and all three `solver` values are supported: each is covered by 
 
 **`PerObjectiveSurrogate(surrogates)`**: A `RegressionSurrogate` subclass, a composite class that assigns a different surrogate per objective.
 Raises `ValueError` at `fit` time if `train_y`'s column count doesn't match `len(surrogates)`.
+`check_fit(data)` checks that column count, then asks each child about its single corresponding column and `n_features`. It returns the first refusal, or `None` when no child refuses and any child returns `None`.
 `provides_uncertainty` is a composite judgment, returning `True` only if every constituent surrogate is `True`.
 
 ### External library adapters
@@ -128,11 +129,14 @@ logged = base.with_post_fit(log_fit)
 ```
 
 `fn`'s signature is `fn(train_x, train_y, progress) -> None`; the manager passes its `self.progress` as the third argument.
+`PostFitSurrogate` wraps another surrogate and returns the wrapped model's answer from `check_fit`.
 
 ## Implementing a custom Surrogate
 
 If you need a custom predictive model, subclass `Surrogate` and implement `fit()`/`predict()`.
 Choose `RegressionSurrogate` for regression, or `ComparisonSurrogate` (implementing `predict_proba()`) for comparison, as the class to subclass.
+
+When a manager that uses `targets` saves fitted state (`fit_scope.one_fit=True`), represent that state with ordinary instance attributes. A model that keeps fitted state in a `__slots__` attribute is refused with its class name and attribute name; this also checks inherited slots and child models. Candidate-by-candidate learning does not save state.
 
 The following example is a simple regression surrogate that returns the nearest training point's objective value directly as the prediction.
 

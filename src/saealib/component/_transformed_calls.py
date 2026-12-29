@@ -38,7 +38,10 @@ class _Arguments:
     __slots__ = ("args", "kwargs", "places")
 
     def __init__(
-        self, places: Mapping[str, int], args: tuple[Any, ...], kwargs: dict[str, Any]
+        self,
+        places: Mapping[str, int],
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
     ) -> None:
         self.places = places
         self.args = args
@@ -78,6 +81,28 @@ class _Source:
         self.parts: dict[Any, dict[str, _Part]] = {}
         self.fitted: dict[tuple[Any, str, int], _Fitted | None] = {}
         self._searched: tuple[_Fitted, np.ndarray] | None = None
+        self.targets: np.ndarray | None = None
+        self.target_objectives: tuple[int | None, ...] | None = None
+        self._learning: tuple[int, ...] | None = None
+
+    def learn(
+        self,
+        targets: np.ndarray,
+        columns: tuple[int, ...],
+        objectives: tuple[int | None, ...],
+    ) -> None:
+        """Take the rows and problem objectives of the targets now learned."""
+        objectives = tuple(objectives)
+        if (
+            self.targets is None
+            or columns != self._learning
+            or objectives != self.target_objectives
+        ):
+            self._learning = columns
+            self.targets = targets
+            self.target_objectives = objectives
+            for found in [key for key in self.fitted if key[1] == "f"]:
+                del self.fitted[found]
 
     @cached_property
     def features(self) -> np.ndarray:
@@ -92,6 +117,8 @@ class _Source:
         """Return the rows a step is measured on: finite and inside the bounds."""
         from saealib.population.population import _in_bounds_rows
 
+        if name == "f" and self.targets is not None:
+            return self.targets
         values = self.features if name == "x" else self.archive.get_array("f")
         values = np.asarray(values, dtype=float)
         return values[_in_bounds_rows(self.archive) & np.isfinite(values).all(axis=1)]
@@ -181,10 +208,44 @@ def _fit_x(
     return _measured(part.steps, width, None, position, "x", own)
 
 
+def _target_steps(
+    steps: tuple[Any, ...], objectives: tuple[int | None, ...]
+) -> tuple[Any, ...]:
+    """Return the steps whose columns name problem objectives, for a target table."""
+    found = []
+    for step in steps:
+        if step.columns is None:
+            found.append(step)
+            continue
+        places = tuple(
+            index
+            for index, objective in enumerate(objectives)
+            if objective is not None and objective in step.columns
+        )
+        if not places:
+            continue
+        step = copy.copy(step)
+        step.columns = places
+        found.append(step)
+    return tuple(found)
+
+
 def _fit_f(
     part: _Part | None, position: Any, source: _Source | None, width: int, own: Any
 ) -> _Fitted | None:
     """Measure the steps for objectives, or targets, in ``width`` columns."""
+    if part is not None and source is not None and source.targets is not None:
+        steps = part.steps
+        if not steps:
+            return None
+        whole = width == source.targets.shape[1]
+        columns = list(range(width)) if whole else list(part.objectives)
+        known = source.target_objectives or ()
+        objectives = tuple(known[column] for column in columns)
+        steps = _target_steps(steps, objectives)
+        if not steps:
+            return None
+        return _measured(steps, width, source, position, "f", own, columns=columns)
     steps = () if part is None else part.objective_steps(width)
     if part is None or not steps:
         return None

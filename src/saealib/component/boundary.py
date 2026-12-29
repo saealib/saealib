@@ -63,6 +63,7 @@ from saealib.component._direction import (
 from saealib.component._transformed_calls import (
     _ADAPTERS,
     _Arguments,
+    _is_transformed,
     _warn_unbound,
 )
 from saealib.component.base import (
@@ -568,7 +569,9 @@ def _run_body(
 ) -> Any:
     """Run the role method on the values its transform setting asks for."""
     outer = _ACTIVE_ROLE.get()
-    call = _Arguments(contract.places, args, kwargs)
+    call = _Arguments(
+        contract.places, args, kwargs, transformed=_is_transformed(component)
+    )
     with _RoleFrame(component, contract.method, contract.role, call):
         adapter = _ADAPTERS.get((contract.role, contract.method))
         if adapter is None or (outer is not None and outer.owns(component)):

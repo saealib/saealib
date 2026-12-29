@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import copy
 import warnings
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import cached_property
 from typing import Any, Final
 
@@ -30,19 +32,47 @@ from saealib.component._transforms import _Fitted, _own_setting
 from saealib.exceptions import ConfigurationError, ValidationError
 
 _FITTED: Final = "_fitted_transform"
+_TRANSFORMED_TARGETS: Final[ContextVar[frozenset[int]]] = ContextVar(
+    "saealib_transformed_targets", default=frozenset()
+)
+
+
+@contextmanager
+def _transformed_targets(model: Any) -> Generator[None]:
+    """Mark fits of ``model`` and its child components as already transformed."""
+    from saealib.component.tree import build_tree
+
+    tree = build_tree(model)
+    marked = frozenset(id(tree[position]) for position in tree)
+    token = _TRANSFORMED_TARGETS.set(_TRANSFORMED_TARGETS.get() | marked)
+    try:
+        yield
+    finally:
+        _TRANSFORMED_TARGETS.reset(token)
+
+
+def _is_transformed(component: Any) -> bool:
+    """Return whether ``component`` is marked as already transformed."""
+    return id(component) in _TRANSFORMED_TARGETS.get()
 
 
 class _Arguments:
     """The arguments of one role call, read and replaced by parameter name."""
 
-    __slots__ = ("args", "kwargs", "places")
+    __slots__ = ("args", "kwargs", "places", "transformed")
 
     def __init__(
-        self, places: Mapping[str, int], args: tuple[Any, ...], kwargs: dict[str, Any]
+        self,
+        places: Mapping[str, int],
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+        *,
+        transformed: bool = False,
     ) -> None:
         self.places = places
         self.args = args
         self.kwargs = kwargs
+        self.transformed = transformed
 
     def get(self, name: str) -> Any:
         """Return the argument, or ``None`` when the call does not give it."""
@@ -339,7 +369,7 @@ def _fit_surrogate(
         if parts["x"].steps:
             x = np.asarray(x, dtype=float)
             fitted_x = _fit_x(parts["x"], binding.position, source, x.shape[1], x)
-        if parts["f"].steps:
+        if parts["f"].steps and not call.transformed:
             y = np.asarray(y, dtype=float)
             columns = y.reshape(len(y), -1)
             fitted_f = _fit_f(

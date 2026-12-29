@@ -1,0 +1,222 @@
+"""Fixtures for prediction targets, row selectors, and fit scopes."""
+
+from __future__ import annotations
+
+from typing import Any, ClassVar
+
+import numpy as np
+
+from saealib import AcquisitionFunction, AcquisitionResult
+from saealib.problem import Problem
+from saealib.surrogate import (
+    Data,
+    FitScope,
+    PredictionTarget,
+    RegressionSurrogate,
+    RowSelector,
+)
+from saealib.surrogate.learning import distances
+from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.transforms import StandardScaling
+
+
+class RowCollection:
+    """A minimal collection with objective and constraint columns."""
+
+    def __init__(self, f: Any, g: Any | None = None) -> None:
+        self.f = np.asarray(f, dtype=float)
+        self.g = (
+            np.empty((len(self.f), 0), dtype=float)
+            if g is None
+            else np.asarray(g, dtype=float)
+        )
+
+    def get_array(self, name: str) -> np.ndarray:
+        return getattr(self, name)
+
+
+class PenalizedTarget(PredictionTarget):
+    """A custom target combining an objective and a constraint column."""
+
+    direction = -1
+
+    def values(self, data: Data) -> np.ndarray:
+        return data.rows.get_array("f")[:, 0] + 10.0 * data.rows.get_array("g")[:, 0]
+
+
+class ReverseRows(RowSelector):
+    """A custom row selector that returns whole rows in reverse order."""
+
+    def select(self, data: Data) -> np.ndarray:
+        return np.arange(len(data.x), dtype=np.intp)[::-1]
+
+
+class AlternatingGroups(FitScope):
+    """A custom fit scope assigning candidates alternately to two groups."""
+
+    def groups(self, data: Data) -> np.ndarray:
+        return np.arange(len(data.candidates), dtype=np.intp) % 2
+
+
+def mixed_direction_problem() -> Problem:
+    """Return a two-objective problem with one minimized and one maximized."""
+
+    return Problem(
+        func=lambda x: np.asarray([float(x[0]), float(x[1])]),
+        dim=2,
+        n_obj=2,
+        direction=np.asarray([-1.0, 1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+
+
+def sample_rows() -> RowCollection:
+    """Return three rows with two objective and one constraint column."""
+
+    return RowCollection(
+        [[1.0, 10.0], [2.0, 20.0], [3.0, 30.0]],
+        [[4.0], [5.0], [6.0]],
+    )
+
+
+def selection_data(
+    x: Any,
+    *,
+    candidates: Any | None = None,
+    population_x: Any | None = None,
+    rows: RowCollection | None = None,
+) -> Data:
+    """Return row-selection data with Euclidean distances to the given points."""
+
+    matrix = np.asarray(x, dtype=float)
+    return Data(
+        x=matrix,
+        candidates=candidates,
+        population_x=population_x,
+        rows=rows,
+        archive="archive",
+        population="population",
+        distances=lambda points: distances(matrix, points),
+    )
+
+
+class InPlaceStateModel(RegressionSurrogate):
+    """A model whose fit rewrites its arrays in place."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def __init__(self, offset: float = 0.0) -> None:
+        self.offset = float(offset)
+        self._state = np.zeros(3)
+        self._matrix = np.zeros((2, 2))
+        self.calls = 0
+        self.fail = False
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        values = np.asarray(train_y, dtype=float).reshape(len(train_x), -1)[:, 0]
+        self.calls += 1
+        self._state[:] = [len(train_x), float(np.mean(values)), self.offset]
+        self._matrix[:] = [[float(values[0]), 1.0], [2.0, float(values[-1])]]
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        if self.fail:
+            raise RuntimeError("prediction failed")
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        value = np.full((rows, 1), self._state[1] + self._state[2])
+        return SurrogatePrediction.objective(value=value)
+
+
+class UncopyableStateModel(InPlaceStateModel):
+    """An in-place model that refuses to be copied."""
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Any:
+        del memo
+        raise RuntimeError("the model was copied")
+
+
+class RecordingScaledModel(RegressionSurrogate):
+    """Record the targets fit receives under the default scaling."""
+
+    default_transform: ClassVar = {"x": None, "f": StandardScaling()}
+
+    def __init__(self) -> None:
+        self.seen_x: list[np.ndarray] = []
+        self.seen_y: list[np.ndarray] = []
+        self._values = np.zeros((1, 1))
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        self.seen_x.append(np.array(train_x, dtype=float, copy=True))
+        values = np.asarray(train_y, dtype=float).reshape(len(train_x), -1)
+        self.seen_y.append(np.array(values, copy=True))
+        self._values = np.array(values, copy=True)
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        mean = self._values.mean(axis=0).reshape(1, -1)
+        return SurrogatePrediction.objective(value=np.tile(mean, (rows, 1)))
+
+
+class CallsOtherModel(RecordingScaledModel):
+    """Call another model fit from inside this model fit."""
+
+    def __init__(self, callback: Any) -> None:
+        super().__init__()
+        self.callback = callback
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        super().fit(train_x, train_y)
+        self.callback(train_x, train_y)
+
+
+class ArchiveRecorder(AcquisitionFunction):
+    """Record the objective column an acquisition call reads."""
+
+    reads = ("objective",)
+    requires_uncertainty = False
+
+    def __init__(self) -> None:
+        self.seen: list[np.ndarray] = []
+
+    def evaluate(
+        self,
+        candidates_x: Any,
+        prediction: Any,
+        archive: Any,
+        rng: Any = None,
+        **options,
+    ) -> AcquisitionResult:
+        del prediction, rng, options
+        self.seen.append(np.array(archive.get_array("f")))
+        return AcquisitionResult(scores=np.zeros(len(candidates_x)))
+
+
+class JointPredictionModel(RegressionSurrogate):
+    """Return a prediction with std, covariance, and samples."""
+
+    default_transform: ClassVar = {"x": None}
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        value = np.column_stack([np.ones(rows), np.full(rows, 2.0)])
+        std = np.column_stack([np.full(rows, 0.5), np.full(rows, 0.25)])
+        covariance = np.tile(np.eye(2), (rows, 1, 1))
+        samples = np.arange(rows * 3 * 2, dtype=float).reshape(rows, 3, 2)
+        channel = PredictionChannel(value, std, covariance=covariance, samples=samples)
+        return SurrogatePrediction({"objective": channel})
+
+
+def state_problem() -> Problem:
+    """Return a one-objective problem for binding models in state tests."""
+
+    return Problem(
+        func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )

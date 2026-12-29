@@ -17,6 +17,7 @@
 
    ~Surrogate.__init__
    ~Surrogate.branch
+   ~Surrogate.check_fit
    ~Surrogate.check_problem
    ~Surrogate.fit
    ~Surrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.Surrogate.branch
+
+
+.. automethod:: saealib.Surrogate.check_fit
 
 
 .. automethod:: saealib.Surrogate.check_problem

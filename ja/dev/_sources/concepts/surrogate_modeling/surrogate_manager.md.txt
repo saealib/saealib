@@ -40,9 +40,10 @@ page_type: concept
 | `CompositeSurrogateManager` | 名前付きの予測チャンネルを組み合わせる |
 | `PairwiseSurrogateManager` | ペア比較サロゲートで勝率を予測する |
 
-`GlobalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None)`は、`training_set`省略時に`ArchiveObjectiveSet()`が使われます。
+`GlobalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None)`は、`training_set`省略時に`ArchiveObjectiveSet()`が使われます。`targets`を指定すると`AllRows()`と共有学習を使い、`training_set`とは同時に指定できません。
 
-`LocalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None)`は、`training_set`省略時に`KNNObjectiveSet(n_neighbors=50)`が使われます。`n_neighbors`は`LocalSurrogateManager`自体のコンストラクタ引数ではなく、既定の`training_set`が持つパラメータです。候補間で同一の`surrogate`インスタンスを使い回して再フィットする実装のため、スレッドセーフではありません。
+`LocalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None, n_neighbors=None)`は、`training_set`と`targets`をどちらも省略すると`KNNObjectiveSet(n_neighbors=n_neighbors)`を使います。`n_neighbors`の既定は50です。
+`targets`を指定すると`NearestRows(n_neighbors)`と候補ごとの学習を使い、`training_set`とは同時に指定できません。`training_set`と`n_neighbors`の同時指定も拒否されます。候補間で同じ`surrogate`を使い回して再フィットするため、このマネージャーはスレッドセーフではありません。
 
 `CompositeSurrogateManager(managers)`は各名前付きマネージャーの`predict()`を呼び出し、複数チャンネルの`SurrogatePrediction`を返します。`CompositeAcquisition`を使うとチャンネルごとにacquisitionを評価し、結果のスコア配列を`product_combine`または`rank_weighted_combine(weights=None)`で組み合わせられます。`rank_weighted_combine`は同点のスコアに同じ順位を与えるため、同点の候補を並べ替えても合成点数は変わりません。
 
@@ -60,6 +61,77 @@ page_type: concept
 | `NoveltyAcquisition` | `k=1` | アーカイブへのk近傍平均距離が大きいほど良い |
 | `InverseDensityAcquisition` | `eps=1.0` | ε近傍密度の逆数 |
 | `MaximinDistanceAcquisition` | なし | 候補間の最小距離とアーカイブまでの最小距離の合計 |
+
+## targets、行、学習の単位
+
+`SingleSurrogateManager`は、予測するものを`targets`で、学習に使う行を`rows`で選びます。`GlobalSurrogateManager`と`LocalSurrogateManager`は、よく使う2組を短く書くためのものです。`targets`を省略すると、`training_set`で学習データを選びます。この経路では、制約値、ラベル、順位、勝率は変換されず、子サロゲートに付けた変換の`columns`はその子自身の列の番号を表します（目的が1つだけなら0列目です）。
+`targets`は`"f"`と`"g"`を受け付け、それぞれ問題の全列に展開します。次の例は目的と制約を1つのモデルで予測します。
+
+```python
+import numpy as np
+from saealib import (
+    GaussianKernel,
+    GlobalSurrogateManager,
+    IndividualBasedStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    RBFSurrogate,
+    max_fe,
+)
+
+problem = Problem(
+    func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.asarray([-1.0]),
+    lb=[-1.0, -1.0],
+    ub=[1.0, 1.0],
+    constraints=[InequalityConstraint(lambda x: float(x[0] + x[1] - 1.0))],
+)
+manager = GlobalSurrogateManager(
+    RBFSurrogate(GaussianKernel()), targets=["f", "g"]
+)
+optimizer = Optimizer(
+    problem,
+    strategy=IndividualBasedStrategy(0.1, surrogate_manager=manager),
+    initializer=LHSInitializer(8, 8),
+    termination=max_fe(20),
+)
+runtime = optimizer.create_runtime(seed=0)
+runtime.run()
+result = runtime.result()
+print(result.archive.get_array("f").shape[1], result.archive.get_array("g").shape[1])
+```
+
+`rows`は学習元と学習に使う行を決めます。`AllRows()`はアーカイブの全行、`PopulationRows()`は個体群、`NearestRows(k)`は候補ごとに最も近い`k`行を使います。`NearestRows(k, around="population")`は個体群に最も近い行を使い、共有学習にも使えます。独自の`RowSelector`は`select(data)`から`data.x`の行番号を返します。
+`fit_scope`は学習の単位を決めます。`"shared"`は1回だけ学習して全候補で使い回し、`"candidate"`は候補または候補の群ごとに学習します。独自の`FitScope`は候補ごとに1つの群ラベルを返します。ラベルは全候補をちょうど1回ずつ含む必要があり、型によらずNaNは拒否されます。`one_fit = True`は全候補で1回学習することを表します。`around="population"`を書かない`NearestRows(k)`は候補ごとの学習が必要なので、`"shared"`との組み合わせは準備時に拒否されます。`AllRows()`と候補ごとの学習の組み合わせは警告になります。
+`accuracy_evaluator`は`one_fit=True`の学習単位が必要で、目的（`"f"`）の列だけを評価します。実行前の検査では、目的列だけについても`check_fit`を呼びます。`targets`を使う場合、精度はすべての目的列が有限な共通行のうち、行の部品が選んだ行で1回だけ計算します。直前に学習した列と行がその目的列と共通行に一致しない場合は、目的列と共通行だけで学び直してから評価し、この学び直しでも`post_fit`を呼びます。その選択が0行なら、前回の値を残さず空の`SurrogateAccuracy()`にします。`targets=["g"]`のように目的の列を含まない指定に`accuracy_evaluator`を付けると、構築時に拒否されます。
+
+```python
+from saealib import GaussianKernel, RBFSurrogate
+from saealib.surrogate import NearestRows, SingleSurrogateManager
+
+local = SingleSurrogateManager(
+    RBFSurrogate(GaussianKernel()),
+    targets=["f", "g"],
+    rows=NearestRows(20),
+    fit_scope="candidate",
+)
+shared = SingleSurrogateManager(
+    RBFSurrogate(GaussianKernel()),
+    targets=["f", "g"],
+    rows=NearestRows(20, around="population"),
+    fit_scope="shared",
+)
+```
+
+`"f[0]"`のような列の一部、`"cv"`、独自の`PredictionTarget`はまだ使えません。`targets`を使う管理部品を`CompositeSurrogateManager`や別の管理部品の中に入れる構成も、まだ使えません。入れ子の`targets`管理部品は準備時に拒否されます。`targets`と`training_set`は同時に指定できません。
+この経路の変換は[値の変換](transforms.md)を参照してください。`targets`を使う場合、`with_transform(f=...)`の`columns`は`PerObjectiveSurrogate`の子でも常に問題の目的の番号を表します。`columns`を指定しない変換は、学習するすべての対象列に掛かります。
+
+モデルが`covariance`か`samples`を返したとき、1回の学習がそのチャンネルの全列だけを持つなら、別のチャンネルを別の学習で学んでいても、マネージャーはそのチャンネルの値を保ちます。1回の学習が複数のチャンネルにまたがる場合や、1つのチャンネルが複数の学習に分かれる場合は拒否します。エラーにはモデル名、返した物、直し方（対象を1種類にする、またはモデルが`std`だけを返す）を示します。候補ごとの学習では、候補間の共分散と標本を`LocalSurrogateManager`と同様に捨てます。
+`targets`を使う管理部品が学習した状態を保存するとき（`fit_scope.one_fit=True`）、モデルはその状態を通常のインスタンス属性に持ちます。`__slots__`の属性に学習後の値が入っているモデルは、継承元や子モデルの分も含めて、クラス名と属性名を示して拒否されます。候補ごとの学習はモデルをすぐ使うだけで、状態を保存しません。
 
 ## SurrogateManagerとアーカイブベースacquisitionの拡張
 
@@ -123,6 +195,9 @@ class RankAcquisition(AcquisitionFunction):
 別のマネージャーを包み、予測をそのまま返すマネージャーでは、2つの宣言に`"unknown"`と書きます。内側のマネージャーが返す各チャンネルには、それぞれの`kind`が付きます。
 
 ```python
+from saealib.surrogate import SurrogateManager
+
+
 class CachedManager(SurrogateManager):
     """Record fit calls and return the inner manager's predictions."""
 
@@ -167,6 +242,70 @@ class ConstantAcquisition(AcquisitionFunction):
         return AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```
 
+`targets`を使う管理部品では、行、モデル、獲得関数も同じ境界で拡張できます。独自の`RowSelector`は`select(data)`から`data.x`の行番号を返し、`source(data)`を上書きするとアーカイブではなく個体群を使えます。
+
+```python
+import numpy as np
+from saealib.surrogate import RowSelector
+
+
+class CenterRows(RowSelector):
+    """Use the k rows nearest to the center of the selected collection."""
+
+    def __init__(self, k=5):
+        self.k = k
+
+    def select(self, data):
+        center = np.mean(data.x, axis=0, keepdims=True)
+        return np.argsort(data.distances(center)[0])[: self.k]
+```
+
+独自の`RegressionSurrogate`は`fit`と`predict`を実装します。`check_fit(data)`は`data.n_features`（符号化後の幅。分からないときは`None`）と`data.targets`（各項目は`name`と`levels`を持つ）を受け取り、`True`、理由の文字列、または`None`を返します。`PostFitSurrogate.check_fit`は内側のモデルの答えを返します。`PerObjectiveSurrogate.check_fit`は自分の列数を確認した後、各子モデルに対応する1列と同じ`n_features`を渡します。最初の拒否の理由を返し、拒否がなく子のどれかが`None`を返した場合は`None`を返します。`fit`を上書きした派生クラスでは、組み込みの`check_fit`規則により`None`になります。
+
+```python
+import numpy as np
+from saealib import RegressionSurrogate, SurrogatePrediction
+
+
+class MeanSurrogate(RegressionSurrogate):
+    """Predict the training mean for every target column."""
+
+    def fit(self, train_x, train_y):
+        values = np.asarray(train_y, dtype=float).reshape(len(train_x), -1)
+        self.mean = values.mean(axis=0)
+
+    def predict(self, test_x):
+        rows = len(np.atleast_2d(test_x))
+        return SurrogatePrediction.objective(np.tile(self.mean, (rows, 1)))
+
+    def check_fit(self, data):
+        return "expects two target columns" if len(data.targets) != 2 else True
+```
+
+独自の`PointwiseAcquisition`は`reads_targets = ("objective", "constraint")`と`requires_uncertainty`を宣言できます。準備時にチャンネルの有無が確認されます。
+
+```python
+import numpy as np
+from saealib import PointwiseAcquisition
+
+
+class PenalizedMean(PointwiseAcquisition):
+    """Prefer low objectives with small constraint violations."""
+
+    reads_targets = ("objective", "constraint")
+    requires_uncertainty = False
+
+    def compute_reference(self, archive, rng=None):
+        return None
+
+    def score(self, prediction, reference=None, rng=None):
+        gain = prediction.channels["objective"].value[:, 0] * self.problem.direction[0]
+        violation = np.maximum(
+            prediction.channels["constraint"].value, 0.0
+        ).sum(axis=1)
+        return gain - 10.0 * violation
+```
+
 ## 関連コンポーネント
 
 - [Surrogate](surrogate.md)：`SurrogateManager`が協調させるfit/predictの実体
@@ -182,6 +321,9 @@ class ConstantAcquisition(AcquisitionFunction):
 - {py:class}`saealib.LocalSurrogateManager`
 - {py:class}`saealib.CompositeSurrogateManager`
 - {py:class}`saealib.PairwiseSurrogateManager`
+- {py:class}`saealib.surrogate.SingleSurrogateManager`
+- {py:class}`saealib.surrogate.RowSelector`
+- {py:class}`saealib.surrogate.FitScope`
 - {py:func}`saealib.product_combine`
 - {py:func}`saealib.rank_weighted_combine`
 - {py:class}`saealib.NoveltyAcquisition`

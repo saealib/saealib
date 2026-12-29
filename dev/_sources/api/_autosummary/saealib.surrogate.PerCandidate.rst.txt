@@ -1,0 +1,59 @@
+﻿saealib.surrogate.PerCandidate
+==============================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: PerCandidate
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PerCandidate.__init__
+   ~PerCandidate.branch
+   ~PerCandidate.check_problem
+   ~PerCandidate.groups
+   ~PerCandidate.set_params
+   ~PerCandidate.solve
+   ~PerCandidate.take
+   ~PerCandidate.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.PerCandidate.__init__
+
+
+.. automethod:: saealib.surrogate.PerCandidate.branch
+
+
+.. automethod:: saealib.surrogate.PerCandidate.check_problem
+
+
+.. automethod:: saealib.surrogate.PerCandidate.groups
+
+
+.. automethod:: saealib.surrogate.PerCandidate.set_params
+
+
+.. automethod:: saealib.surrogate.PerCandidate.solve
+
+
+.. automethod:: saealib.surrogate.PerCandidate.take
+
+
+.. automethod:: saealib.surrogate.PerCandidate.with_transform
+
+
+

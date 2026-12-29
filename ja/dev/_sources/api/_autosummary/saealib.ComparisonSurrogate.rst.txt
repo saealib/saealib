@@ -17,6 +17,7 @@
 
    ~ComparisonSurrogate.__init__
    ~ComparisonSurrogate.branch
+   ~ComparisonSurrogate.check_fit
    ~ComparisonSurrogate.check_problem
    ~ComparisonSurrogate.fit
    ~ComparisonSurrogate.post_fit
@@ -40,6 +41,9 @@
 
 
 .. automethod:: saealib.ComparisonSurrogate.branch
+
+
+.. automethod:: saealib.ComparisonSurrogate.check_fit
 
 
 .. automethod:: saealib.ComparisonSurrogate.check_problem

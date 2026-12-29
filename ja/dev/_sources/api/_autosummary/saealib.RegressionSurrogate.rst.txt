@@ -17,6 +17,7 @@
 
    ~RegressionSurrogate.__init__
    ~RegressionSurrogate.branch
+   ~RegressionSurrogate.check_fit
    ~RegressionSurrogate.check_problem
    ~RegressionSurrogate.fit
    ~RegressionSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.RegressionSurrogate.branch
+
+
+.. automethod:: saealib.RegressionSurrogate.check_fit
 
 
 .. automethod:: saealib.RegressionSurrogate.check_problem

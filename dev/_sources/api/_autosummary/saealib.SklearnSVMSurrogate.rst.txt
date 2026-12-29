@@ -17,6 +17,7 @@
 
    ~SklearnSVMSurrogate.__init__
    ~SklearnSVMSurrogate.branch
+   ~SklearnSVMSurrogate.check_fit
    ~SklearnSVMSurrogate.check_problem
    ~SklearnSVMSurrogate.fit
    ~SklearnSVMSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.SklearnSVMSurrogate.branch
+
+
+.. automethod:: saealib.SklearnSVMSurrogate.check_fit
 
 
 .. automethod:: saealib.SklearnSVMSurrogate.check_problem

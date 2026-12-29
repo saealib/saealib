@@ -17,6 +17,7 @@
 
    ~SklearnRFCClassificationSurrogate.__init__
    ~SklearnRFCClassificationSurrogate.branch
+   ~SklearnRFCClassificationSurrogate.check_fit
    ~SklearnRFCClassificationSurrogate.check_problem
    ~SklearnRFCClassificationSurrogate.fit
    ~SklearnRFCClassificationSurrogate.post_fit
@@ -40,6 +41,9 @@
 
 
 .. automethod:: saealib.SklearnRFCClassificationSurrogate.branch
+
+
+.. automethod:: saealib.SklearnRFCClassificationSurrogate.check_fit
 
 
 .. automethod:: saealib.SklearnRFCClassificationSurrogate.check_problem

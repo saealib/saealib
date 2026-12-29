@@ -17,6 +17,7 @@
 
    ~PerObjectiveSurrogate.__init__
    ~PerObjectiveSurrogate.branch
+   ~PerObjectiveSurrogate.check_fit
    ~PerObjectiveSurrogate.check_problem
    ~PerObjectiveSurrogate.fit
    ~PerObjectiveSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.PerObjectiveSurrogate.branch
+
+
+.. automethod:: saealib.PerObjectiveSurrogate.check_fit
 
 
 .. automethod:: saealib.PerObjectiveSurrogate.check_problem

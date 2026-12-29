@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev270+gbfa42cf32 documentation</title>
+    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev271+gc852ab65d documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=971442b4"></script>
+    <script src="../../../_static/documentation_options.js?v=2a16da2f"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -984,7 +984,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">inspect</span><span class="w"> </span><span class="kn">import</span> <span class="n">getattr_static</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">cast</span>
@@ -1553,6 +1553,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_child_roles</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">&quot;surrogate&quot;</span><span class="p">:</span> <span class="s2">&quot;surrogate&quot;</span><span class="p">,</span>
         <span class="s2">&quot;training_set&quot;</span><span class="p">:</span> <span class="s2">&quot;training_set&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;rows&quot;</span><span class="p">:</span> <span class="s2">&quot;row_selector&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;fit_scope&quot;</span><span class="p">:</span> <span class="s2">&quot;fit_scope&quot;</span><span class="p">,</span>
     <span class="p">}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -1581,6 +1583,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">kind</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_derived_channel_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_target_declarations&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.single</span><span class="w"> </span><span class="kn">import</span> <span class="n">_channel_kind_of</span>
+
+            <span class="k">return</span> <span class="n">_channel_kind_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
         <span class="n">own</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">name</span> <span class="o">!=</span> <span class="s2">&quot;objective&quot;</span>
@@ -1604,7 +1610,27 @@ window.runMermaid = runMermaid;</script>
         <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
         <span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">targets</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">targets</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                    <span class="s2">&quot;GlobalSurrogateManager cannot use targets and &quot;</span>
+                    <span class="s2">&quot;training_set together&quot;</span>
+                <span class="p">)</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.learning</span><span class="w"> </span><span class="kn">import</span> <span class="n">AllRows</span><span class="p">,</span> <span class="n">Shared</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.single</span><span class="w"> </span><span class="kn">import</span> <span class="n">_configure_targeted</span>
+
+            <span class="n">_configure_targeted</span><span class="p">(</span>
+                <span class="bp">self</span><span class="p">,</span>
+                <span class="n">surrogate</span><span class="p">,</span>
+                <span class="n">targets</span><span class="p">,</span>
+                <span class="n">rows</span><span class="o">=</span><span class="n">AllRows</span><span class="p">(),</span>
+                <span class="n">fit_scope</span><span class="o">=</span><span class="n">Shared</span><span class="p">(),</span>
+                <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">accuracy_evaluator</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">return</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
             <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate</span><span class="p">,</span>
             <span class="n">training_set</span><span class="o">=</span><span class="n">training_set</span>
@@ -1615,6 +1641,10 @@ window.runMermaid = runMermaid;</script>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_target_declarations&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.single</span><span class="w"> </span><span class="kn">import</span> <span class="n">_fit_targeted</span>
+
+            <span class="k">return</span> <span class="n">_fit_targeted</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">)</span>
         <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_batch</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">last_accuracy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
@@ -1622,6 +1652,12 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_target_declarations&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.single</span><span class="w"> </span><span class="kn">import</span> <span class="n">_predict_targeted</span>
+
+            <span class="k">return</span> <span class="n">_predict_targeted</span><span class="p">(</span>
+                <span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span>
+            <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_maybe_fit</span><span class="p">(</span><span class="n">refit</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_with_kinds</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">xs</span><span class="p">),</span> <span class="p">{</span><span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prediction_kind</span><span class="p">()}</span>
@@ -1633,7 +1669,11 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager">[docs]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">LocalSurrogateManager</span><span class="p">(</span><span class="n">_SingleSurrogateManagerComponent</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fit one local model per candidate and predict each individually.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fit one local model per candidate and predict each individually.</span>
+
+<span class="sd">    ``n_neighbors`` (default 50) sets the default ``KNNObjectiveSet`` or the</span>
+<span class="sd">    ``NearestRows`` with ``targets``; it cannot be given with ``training_set``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="LocalSurrogateManager.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager.__init__">[docs]</a>
@@ -1642,17 +1682,46 @@ window.runMermaid = runMermaid;</script>
         <span class="n">surrogate</span><span class="p">:</span> <span class="n">Surrogate</span><span class="p">,</span>
         <span class="n">training_set</span><span class="p">:</span> <span class="n">TrainingSet</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">accuracy_evaluator</span><span class="p">:</span> <span class="n">AccuracyEvaluator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">targets</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">n_neighbors</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">neighbors</span> <span class="o">=</span> <span class="mi">50</span> <span class="k">if</span> <span class="n">n_neighbors</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">n_neighbors</span>
+        <span class="k">if</span> <span class="n">targets</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                    <span class="s2">&quot;LocalSurrogateManager cannot use targets and training_set together&quot;</span>
+                <span class="p">)</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.learning</span><span class="w"> </span><span class="kn">import</span> <span class="n">NearestRows</span><span class="p">,</span> <span class="n">PerCandidate</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.single</span><span class="w"> </span><span class="kn">import</span> <span class="n">_configure_targeted</span>
+
+            <span class="n">_configure_targeted</span><span class="p">(</span>
+                <span class="bp">self</span><span class="p">,</span>
+                <span class="n">surrogate</span><span class="p">,</span>
+                <span class="n">targets</span><span class="p">,</span>
+                <span class="n">rows</span><span class="o">=</span><span class="n">NearestRows</span><span class="p">(</span><span class="n">neighbors</span><span class="p">),</span>
+                <span class="n">fit_scope</span><span class="o">=</span><span class="n">PerCandidate</span><span class="p">(),</span>
+                <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">accuracy_evaluator</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">n_neighbors</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;LocalSurrogateManager cannot use n_neighbors and training_set together&quot;</span>
+            <span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
             <span class="n">surrogate</span><span class="o">=</span><span class="n">surrogate</span><span class="p">,</span>
             <span class="n">training_set</span><span class="o">=</span><span class="n">training_set</span>
             <span class="k">if</span> <span class="n">training_set</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">KNNObjectiveSet</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="mi">50</span><span class="p">),</span>
+            <span class="k">else</span> <span class="n">KNNObjectiveSet</span><span class="p">(</span><span class="n">n_neighbors</span><span class="o">=</span><span class="n">neighbors</span><span class="p">),</span>
             <span class="n">accuracy_evaluator</span><span class="o">=</span><span class="n">accuracy_evaluator</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_target_declarations&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.single</span><span class="w"> </span><span class="kn">import</span> <span class="n">_fit_targeted</span>
+
+            <span class="k">return</span> <span class="n">_fit_targeted</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">accuracy_evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">rows_x</span><span class="p">,</span> <span class="n">rows_y</span><span class="p">,</span> <span class="n">n_neighbors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_accuracy_rows</span><span class="p">(</span>
                 <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span>
@@ -1688,6 +1757,13 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_target_declarations&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.single</span><span class="w"> </span><span class="kn">import</span> <span class="n">_predict_targeted</span>
+
+            <span class="k">return</span> <span class="n">_predict_targeted</span><span class="p">(</span>
+                <span class="bp">self</span><span class="p">,</span> <span class="n">xs</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">refit</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span>
+            <span class="p">)</span>
+
         <span class="k">def</span><span class="w"> </span><span class="nf">build_data</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_training_data</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">encoder</span><span class="p">)</span>
 

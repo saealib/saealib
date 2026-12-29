@@ -1,0 +1,63 @@
+﻿saealib.surrogate.AllRows
+=========================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: AllRows
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~AllRows.__init__
+   ~AllRows.branch
+   ~AllRows.check_problem
+   ~AllRows.select
+   ~AllRows.set_params
+   ~AllRows.solve
+   ~AllRows.source
+   ~AllRows.take
+   ~AllRows.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.AllRows.__init__
+
+
+.. automethod:: saealib.surrogate.AllRows.branch
+
+
+.. automethod:: saealib.surrogate.AllRows.check_problem
+
+
+.. automethod:: saealib.surrogate.AllRows.select
+
+
+.. automethod:: saealib.surrogate.AllRows.set_params
+
+
+.. automethod:: saealib.surrogate.AllRows.solve
+
+
+.. automethod:: saealib.surrogate.AllRows.source
+
+
+.. automethod:: saealib.surrogate.AllRows.take
+
+
+.. automethod:: saealib.surrogate.AllRows.with_transform
+
+
+

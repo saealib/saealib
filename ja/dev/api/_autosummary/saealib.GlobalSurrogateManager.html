@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.GlobalSurrogateManager &#8212; saealib 0.1.1.dev270+gbfa42cf32 ドキュメント</title>
+    <title>saealib.GlobalSurrogateManager &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=0e0ef91a"></script>
+    <script src="../../_static/documentation_options.js?v=b30c6181"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -660,6 +660,7 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.SurrogateManager.html">saealib.SurrogateManager</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">saealib.GlobalSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.LocalSurrogateManager.html">saealib.LocalSurrogateManager</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SingleSurrogateManager.html">saealib.surrogate.SingleSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.CompositeSurrogateManager.html">saealib.CompositeSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.PairwiseSurrogateManager.html">saealib.PairwiseSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.product_combine.html">saealib.product_combine</a></li>
@@ -684,6 +685,15 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.SklearnSVCClassificationSurrogate.html">saealib.SklearnSVCClassificationSurrogate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.TorchSurrogate.html">saealib.TorchSurrogate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.PerObjectiveSurrogate.html">saealib.PerObjectiveSurrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.Data.html">saealib.surrogate.Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PredictionTarget.html">saealib.surrogate.PredictionTarget</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.RowSelector.html">saealib.surrogate.RowSelector</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.FitScope.html">saealib.surrogate.FitScope</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.AllRows.html">saealib.surrogate.AllRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PopulationRows.html">saealib.surrogate.PopulationRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.NearestRows.html">saealib.surrogate.NearestRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.Shared.html">saealib.surrogate.Shared</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PerCandidate.html">saealib.surrogate.PerCandidate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.TrainingData.html">saealib.TrainingData</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.TrainingSet.html">saealib.TrainingSet</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ArchiveObjectiveSet.html">saealib.ArchiveObjectiveSet</a></li>
@@ -868,7 +878,7 @@
 <h1>saealib.GlobalSurrogateManager<a class="headerlink" href="#saealib-globalsurrogatemanager" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.GlobalSurrogateManager">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">GlobalSurrogateManager</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">surrogate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">training_set</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">accuracy_evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/manager.html#GlobalSurrogateManager"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.GlobalSurrogateManager" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">GlobalSurrogateManager</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">surrogate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">training_set</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">accuracy_evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">targets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/manager.html#GlobalSurrogateManager"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.GlobalSurrogateManager" title="Link to this definition">#</a></dt>
 <dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">_SingleSurrogateManagerComponent</span></code></p>
 <p>Fit once on the full archive and predict all candidates in one batch.</p>
 <dl class="field-list simple">
@@ -877,6 +887,7 @@
 <li><p><strong>surrogate</strong> (<em>Any</em>)</p></li>
 <li><p><strong>training_set</strong> (<em>Any</em>)</p></li>
 <li><p><strong>accuracy_evaluator</strong> (<a class="reference internal" href="saealib.AccuracyEvaluator.html#saealib.AccuracyEvaluator" title="saealib.AccuracyEvaluator"><em>AccuracyEvaluator</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>targets</strong> (<em>Sequence</em><em>[</em><em>Any</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -921,13 +932,14 @@
 <p class="rubric">Method Details</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.GlobalSurrogateManager.__init__">
-<span class="sig-prename descclassname"><span class="pre">GlobalSurrogateManager.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">surrogate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">training_set</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">accuracy_evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/manager.html#GlobalSurrogateManager.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.GlobalSurrogateManager.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">GlobalSurrogateManager.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">surrogate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">training_set</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">accuracy_evaluator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">targets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/manager.html#GlobalSurrogateManager.__init__"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.GlobalSurrogateManager.__init__" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>surrogate</strong> (<a class="reference internal" href="saealib.Surrogate.html#saealib.Surrogate" title="saealib.surrogate.base.Surrogate"><em>Surrogate</em></a>)</p></li>
 <li><p><strong>training_set</strong> (<a class="reference internal" href="saealib.TrainingSet.html#saealib.TrainingSet" title="saealib.surrogate.training_set.TrainingSet"><em>TrainingSet</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>accuracy_evaluator</strong> (<a class="reference internal" href="saealib.AccuracyEvaluator.html#saealib.AccuracyEvaluator" title="saealib.surrogate.accuracy.AccuracyEvaluator"><em>AccuracyEvaluator</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>targets</strong> (<em>Sequence</em><em>[</em><em>Any</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>

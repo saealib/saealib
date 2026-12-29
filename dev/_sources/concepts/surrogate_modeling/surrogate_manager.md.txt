@@ -40,10 +40,9 @@ Inspect diagnostics with `optimizer.diagnose()`. `Optimizer.validate()` returns 
 | `CompositeSurrogateManager` | Combines named prediction channels |
 | `PairwiseSurrogateManager` | Predicts win rates with a pairwise-comparison surrogate |
 
-`GlobalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None)` uses `ArchiveObjectiveSet()` when `training_set` is omitted.
+`GlobalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None)` uses `ArchiveObjectiveSet()` when `training_set` is omitted. With `targets`, it uses `AllRows()` and shared learning instead, and cannot be given with `training_set`.
 
-`LocalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None)` uses `KNNObjectiveSet(n_neighbors=50)` when `training_set` is omitted.
-`n_neighbors` isn't a constructor argument of `LocalSurrogateManager` itself — it's a parameter of the default `training_set`.
+`LocalSurrogateManager(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None, n_neighbors=None)` uses `KNNObjectiveSet(n_neighbors=n_neighbors)` when both `training_set` and `targets` are omitted, with `n_neighbors` defaulting to 50. With `targets`, it uses `NearestRows(n_neighbors)` and candidate learning, and cannot be combined with `training_set`. Passing `training_set` and `n_neighbors` together is refused.
 Because it reuses and refits the same `surrogate` instance across candidates, it isn't thread-safe.
 
 `CompositeSurrogateManager(managers)` calls each named manager's `predict()` and returns a multi-channel `SurrogatePrediction`.
@@ -63,6 +62,77 @@ These acquisitions score candidate geometry directly against the archive and do 
 | `NoveltyAcquisition` | `k=1` | Higher when the average distance to the k nearest archive points is larger |
 | `InverseDensityAcquisition` | `eps=1.0` | The reciprocal of the ε-neighborhood density |
 | `MaximinDistanceAcquisition` | None | The minimum distance among candidates plus the minimum distance to the archive |
+
+## Targets, rows, and fit scopes
+
+`SingleSurrogateManager` chooses what to predict with `targets` and which rows to learn from with `rows`. `GlobalSurrogateManager` and `LocalSurrogateManager` are shortcuts for two common pairs. When `targets` is omitted, they use `training_set` to choose the training data; in that path, constraint values, labels, ranks, and win rates are not transformed, and a transform set on a child surrogate numbers columns among that child's own outputs, so its only objective is column 0.
+`targets` accepts `"f"` and `"g"` and expands each to all columns of the problem. The example below predicts the objective and the constraint in one model.
+
+```python
+import numpy as np
+from saealib import (
+    GaussianKernel,
+    GlobalSurrogateManager,
+    IndividualBasedStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    RBFSurrogate,
+    max_fe,
+)
+
+problem = Problem(
+    func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.asarray([-1.0]),
+    lb=[-1.0, -1.0],
+    ub=[1.0, 1.0],
+    constraints=[InequalityConstraint(lambda x: float(x[0] + x[1] - 1.0))],
+)
+manager = GlobalSurrogateManager(
+    RBFSurrogate(GaussianKernel()), targets=["f", "g"]
+)
+optimizer = Optimizer(
+    problem,
+    strategy=IndividualBasedStrategy(0.1, surrogate_manager=manager),
+    initializer=LHSInitializer(8, 8),
+    termination=max_fe(20),
+)
+runtime = optimizer.create_runtime(seed=0)
+runtime.run()
+result = runtime.result()
+print(result.archive.get_array("f").shape[1], result.archive.get_array("g").shape[1])
+```
+
+`rows` decides the source and the rows used for learning. `AllRows()` takes every archive row, `PopulationRows()` takes the population, `NearestRows(k)` takes the `k` rows nearest to each candidate, and `NearestRows(k, around="population")` takes the rows nearest to the population; this last form can also be shared. A custom `RowSelector` returns row numbers into `data.x` from `select(data)`.
+`fit_scope` decides the learning unit: `"shared"` learns once and reuses the model for every candidate, while `"candidate"` learns for each candidate or candidate group. A custom `FitScope` returns one group label per candidate; the labels must place every candidate in exactly one group and NaN is refused for every dtype. `one_fit = True` marks a scope that learns once. `NearestRows(k)` without `around="population"` needs candidate scope and is refused with `"shared"` at preparation; `AllRows()` with candidate scope warns.
+`accuracy_evaluator` requires a scope with `one_fit=True` and evaluates objective (`"f"`) targets alone. Preparation checks `check_fit` for that objective subset before a run. With `targets`, accuracy is computed once on the rows the row selector chooses from the common rows where every objective target column is finite. If the last fit covered other columns or rows, the manager first refits on those objective columns and common rows, including `post_fit`. When that selection is empty, `last_accuracy` is an empty `SurrogateAccuracy` instead of the previous value. A target list with no objective column, such as `targets=["g"]`, is refused at construction when `accuracy_evaluator` is given.
+
+```python
+from saealib import GaussianKernel, RBFSurrogate
+from saealib.surrogate import NearestRows, SingleSurrogateManager
+
+local = SingleSurrogateManager(
+    RBFSurrogate(GaussianKernel()),
+    targets=["f", "g"],
+    rows=NearestRows(20),
+    fit_scope="candidate",
+)
+shared = SingleSurrogateManager(
+    RBFSurrogate(GaussianKernel()),
+    targets=["f", "g"],
+    rows=NearestRows(20, around="population"),
+    fit_scope="shared",
+)
+```
+
+Column subsets such as `"f[0]"`, `"cv"`, custom `PredictionTarget` classes, and placing a manager that uses `targets` inside `CompositeSurrogateManager` or another surrogate manager are not supported yet; preparation refuses nested targeted managers. `targets` and `training_set` cannot be given together.
+For transforms in this path, see [Transforming values](transforms.md): `columns` in `with_transform(f=...)` (also on a child of `PerObjectiveSurrogate`) always names problem objectives when `targets` is used, and a transform without `columns` applies to every learned target column.
+
+When a model returns `covariance` or `samples`, the manager keeps them for a channel when one fit covers all columns of that channel, even when another channel is learned in a separate fit. It refuses them when a fit spans several prediction channels or a channel is split across several fits; the error names the model, what it returned, and the fix: use targets of one kind, or make the model return `std` only. Candidate-by-candidate learning drops covariance and samples between candidates, as `LocalSurrogateManager` does.
+When a manager that uses `targets` saves fitted state (`fit_scope.one_fit=True`), the model keeps it as ordinary instance attributes. A model with a fitted value in a `__slots__` attribute, including inherited slots and child models, is refused with its class name and attribute name. Candidate-by-candidate learning reuses the model immediately and does not save state.
 
 ## Extending SurrogateManager and archive-based acquisitions
 
@@ -126,6 +196,9 @@ class RankAcquisition(AcquisitionFunction):
 A manager that wraps another manager and returns its predictions unchanged states `"unknown"` for both declarations; every channel the inner manager returns then carries its own `kind`.
 
 ```python
+from saealib.surrogate import SurrogateManager
+
+
 class CachedManager(SurrogateManager):
     """Record fit calls and return the inner manager's predictions."""
 
@@ -170,6 +243,70 @@ class ConstantAcquisition(AcquisitionFunction):
         return AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```
 
+With managers that use `targets`, the same extension points cover rows, models, and acquisitions. A custom `RowSelector` returns row numbers into `data.x` from `select(data)` and may override `source(data)` to use the population instead of the archive.
+
+```python
+import numpy as np
+from saealib.surrogate import RowSelector
+
+
+class CenterRows(RowSelector):
+    """Use the k rows nearest to the center of the selected collection."""
+
+    def __init__(self, k=5):
+        self.k = k
+
+    def select(self, data):
+        center = np.mean(data.x, axis=0, keepdims=True)
+        return np.argsort(data.distances(center)[0])[: self.k]
+```
+
+A custom `RegressionSurrogate` implements `fit`/`predict`. `check_fit(data)` receives `data.n_features` (the encoded width, or `None` when unknown) and `data.targets` (each has `name` and `levels`), and returns `True`, a reason string, or `None`. `PostFitSurrogate.check_fit` returns the inner model's answer. `PerObjectiveSurrogate.check_fit` checks its column count first, then asks each child about its single column with the same `n_features`; it returns the first refusal, or `None` when no child refuses and any child returns `None`. For a derived class that overrides `fit`, the bundled `check_fit` rule returns `None`.
+
+```python
+import numpy as np
+from saealib import RegressionSurrogate, SurrogatePrediction
+
+
+class MeanSurrogate(RegressionSurrogate):
+    """Predict the training mean for every target column."""
+
+    def fit(self, train_x, train_y):
+        values = np.asarray(train_y, dtype=float).reshape(len(train_x), -1)
+        self.mean = values.mean(axis=0)
+
+    def predict(self, test_x):
+        rows = len(np.atleast_2d(test_x))
+        return SurrogatePrediction.objective(np.tile(self.mean, (rows, 1)))
+
+    def check_fit(self, data):
+        return "expects two target columns" if len(data.targets) != 2 else True
+```
+
+A custom `PointwiseAcquisition` can declare `reads_targets = ("objective", "constraint")` and `requires_uncertainty`; preparation checks the channels before a run.
+
+```python
+import numpy as np
+from saealib import PointwiseAcquisition
+
+
+class PenalizedMean(PointwiseAcquisition):
+    """Prefer low objectives with small constraint violations."""
+
+    reads_targets = ("objective", "constraint")
+    requires_uncertainty = False
+
+    def compute_reference(self, archive, rng=None):
+        return None
+
+    def score(self, prediction, reference=None, rng=None):
+        gain = prediction.channels["objective"].value[:, 0] * self.problem.direction[0]
+        violation = np.maximum(
+            prediction.channels["constraint"].value, 0.0
+        ).sum(axis=1)
+        return gain - 10.0 * violation
+```
+
 ## Related components
 
 - [Surrogate](surrogate.md): The fit/predict implementation `SurrogateManager` coordinates
@@ -185,6 +322,9 @@ class ConstantAcquisition(AcquisitionFunction):
 - {py:class}`saealib.LocalSurrogateManager`
 - {py:class}`saealib.CompositeSurrogateManager`
 - {py:class}`saealib.PairwiseSurrogateManager`
+- {py:class}`saealib.surrogate.SingleSurrogateManager`
+- {py:class}`saealib.surrogate.RowSelector`
+- {py:class}`saealib.surrogate.FitScope`
 - {py:func}`saealib.product_combine`
 - {py:func}`saealib.rank_weighted_combine`
 - {py:class}`saealib.NoveltyAcquisition`

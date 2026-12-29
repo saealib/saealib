@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Surrogate &#8212; saealib 0.1.1.dev270+gbfa42cf32 documentation</title>
+    <title>saealib.Surrogate &#8212; saealib 0.1.1.dev271+gc852ab65d documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=971442b4"></script>
+    <script src="../../_static/documentation_options.js?v=2a16da2f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -659,6 +659,7 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.SurrogateManager.html">saealib.SurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.GlobalSurrogateManager.html">saealib.GlobalSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.LocalSurrogateManager.html">saealib.LocalSurrogateManager</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SingleSurrogateManager.html">saealib.surrogate.SingleSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.CompositeSurrogateManager.html">saealib.CompositeSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.PairwiseSurrogateManager.html">saealib.PairwiseSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.product_combine.html">saealib.product_combine</a></li>
@@ -683,6 +684,15 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.SklearnSVCClassificationSurrogate.html">saealib.SklearnSVCClassificationSurrogate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.TorchSurrogate.html">saealib.TorchSurrogate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.PerObjectiveSurrogate.html">saealib.PerObjectiveSurrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.Data.html">saealib.surrogate.Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PredictionTarget.html">saealib.surrogate.PredictionTarget</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.RowSelector.html">saealib.surrogate.RowSelector</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.FitScope.html">saealib.surrogate.FitScope</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.AllRows.html">saealib.surrogate.AllRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PopulationRows.html">saealib.surrogate.PopulationRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.NearestRows.html">saealib.surrogate.NearestRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.Shared.html">saealib.surrogate.Shared</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PerCandidate.html">saealib.surrogate.PerCandidate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.TrainingData.html">saealib.TrainingData</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.TrainingSet.html">saealib.TrainingSet</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ArchiveObjectiveSet.html">saealib.ArchiveObjectiveSet</a></li>
@@ -881,31 +891,34 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.branch" title="saealib.Surrogate.branch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">branch</span></code></a></p></td>
 <td><p>Return a copy of an inner optimization to advance in this step.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.check_problem" title="saealib.Surrogate.check_problem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_problem</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.check_fit" title="saealib.Surrogate.check_fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_fit</span></code></a></p></td>
+<td><p>Return whether this model can fit the described target columns.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.check_problem" title="saealib.Surrogate.check_problem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_problem</span></code></a></p></td>
 <td><p>Check the problem this component is used with before it enters.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.fit" title="saealib.Surrogate.fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.fit" title="saealib.Surrogate.fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit</span></code></a></p></td>
 <td><p>Fit the surrogate model.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.post_fit" title="saealib.Surrogate.post_fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">post_fit</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.post_fit" title="saealib.Surrogate.post_fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">post_fit</span></code></a></p></td>
 <td><p>Post-fit lifecycle hook; override to inject custom processing.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.predict" title="saealib.Surrogate.predict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">predict</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.predict" title="saealib.Surrogate.predict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">predict</span></code></a></p></td>
 <td><p>Predict using the surrogate model.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.set_params" title="saealib.Surrogate.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.set_params" title="saealib.Surrogate.set_params"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_params</span></code></a></p></td>
 <td><p>Change the values the component declares as settable during a run.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.solve" title="saealib.Surrogate.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.solve" title="saealib.Surrogate.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
 <td><p>Run a copy of an inner optimization to its end.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.take" title="saealib.Surrogate.take"><code class="xref py py-obj docutils literal notranslate"><span class="pre">take</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.take" title="saealib.Surrogate.take"><code class="xref py py-obj docutils literal notranslate"><span class="pre">take</span></code></a></p></td>
 <td><p>Take the evaluated rows of an inner optimization into this one.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.with_post_fit" title="saealib.Surrogate.with_post_fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_post_fit</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.with_post_fit" title="saealib.Surrogate.with_post_fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_post_fit</span></code></a></p></td>
 <td><p>Return a copy of this surrogate with <code class="docutils literal notranslate"><span class="pre">fn</span></code> appended to the post-fit hook.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Surrogate.with_transform" title="saealib.Surrogate.with_transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_transform</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Surrogate.with_transform" title="saealib.Surrogate.with_transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_transform</span></code></a></p></td>
 <td><p>Set how values are transformed right before a component reads them.</p></td>
 </tr>
 </tbody>
@@ -991,6 +1004,26 @@ over.</p></li>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="saealib.Optimizer.html#saealib.Optimizer" title="saealib.Optimizer">Optimizer</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="saealib.Surrogate.check_fit">
+<span class="sig-prename descclassname"><span class="pre">Surrogate.</span></span><span class="sig-name descname"><span class="pre">check_fit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/base.html#Surrogate.check_fit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.Surrogate.check_fit" title="Link to this definition">#</a></dt>
+<dd><p>Return whether this model can fit the described target columns.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<a class="reference internal" href="saealib.surrogate.Data.html#saealib.surrogate.Data" title="saealib.surrogate.Data"><em>Data</em></a>) – Read-only fit description with <code class="docutils literal notranslate"><span class="pre">n_features</span></code> and <code class="docutils literal notranslate"><span class="pre">targets</span></code>;
+<code class="docutils literal notranslate"><span class="pre">n_features</span></code> is the encoded width, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when unknown;
+each target has <code class="docutils literal notranslate"><span class="pre">name</span></code> and <code class="docutils literal notranslate"><span class="pre">levels</span></code>.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when the columns can be fitted, a non-empty reason string
+when they cannot, and <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is unknown.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>bool or str or None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1284,6 +1317,7 @@ setting.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Surrogate"><code class="docutils literal notranslate"><span class="pre">Surrogate</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Surrogate.__init__"><code class="docutils literal notranslate"><span class="pre">Surrogate.__init__()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Surrogate.branch"><code class="docutils literal notranslate"><span class="pre">Surrogate.branch()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Surrogate.check_fit"><code class="docutils literal notranslate"><span class="pre">Surrogate.check_fit()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Surrogate.check_problem"><code class="docutils literal notranslate"><span class="pre">Surrogate.check_problem()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Surrogate.fit"><code class="docutils literal notranslate"><span class="pre">Surrogate.fit()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Surrogate.post_fit"><code class="docutils literal notranslate"><span class="pre">Surrogate.post_fit()</span></code></a></li>

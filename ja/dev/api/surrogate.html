@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate Models &#8212; saealib 0.1.1.dev270+gbfa42cf32 ドキュメント</title>
+    <title>Surrogate Models &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=0e0ef91a"></script>
+    <script src="../_static/documentation_options.js?v=b30c6181"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -660,6 +660,7 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SurrogateManager.html">saealib.SurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.GlobalSurrogateManager.html">saealib.GlobalSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.LocalSurrogateManager.html">saealib.LocalSurrogateManager</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.SingleSurrogateManager.html">saealib.surrogate.SingleSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.CompositeSurrogateManager.html">saealib.CompositeSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PairwiseSurrogateManager.html">saealib.PairwiseSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.product_combine.html">saealib.product_combine</a></li>
@@ -684,6 +685,15 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.SklearnSVCClassificationSurrogate.html">saealib.SklearnSVCClassificationSurrogate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.TorchSurrogate.html">saealib.TorchSurrogate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.PerObjectiveSurrogate.html">saealib.PerObjectiveSurrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.Data.html">saealib.surrogate.Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.PredictionTarget.html">saealib.surrogate.PredictionTarget</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.RowSelector.html">saealib.surrogate.RowSelector</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.FitScope.html">saealib.surrogate.FitScope</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.AllRows.html">saealib.surrogate.AllRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.PopulationRows.html">saealib.surrogate.PopulationRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.NearestRows.html">saealib.surrogate.NearestRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.Shared.html">saealib.surrogate.Shared</a></li>
+<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.surrogate.PerCandidate.html">saealib.surrogate.PerCandidate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.TrainingData.html">saealib.TrainingData</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.TrainingSet.html">saealib.TrainingSet</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ArchiveObjectiveSet.html">saealib.ArchiveObjectiveSet</a></li>
@@ -896,16 +906,19 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager" title="saealib.LocalSurrogateManager"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.LocalSurrogateManager</span></code></a></p></td>
 <td><p>Fit one local model per candidate and predict each individually.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager" title="saealib.CompositeSurrogateManager"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.CompositeSurrogateManager</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.SingleSurrogateManager.html#saealib.surrogate.SingleSurrogateManager" title="saealib.surrogate.SingleSurrogateManager"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.SingleSurrogateManager</span></code></a></p></td>
+<td><p>Fit one model on full <code class="docutils literal notranslate"><span class="pre">&quot;f&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;g&quot;</span></code> targets and predict channels.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager" title="saealib.CompositeSurrogateManager"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.CompositeSurrogateManager</span></code></a></p></td>
 <td><p>Compose named prediction channels from several child managers.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.PairwiseSurrogateManager.html#saealib.PairwiseSurrogateManager" title="saealib.PairwiseSurrogateManager"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.PairwiseSurrogateManager</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.PairwiseSurrogateManager.html#saealib.PairwiseSurrogateManager" title="saealib.PairwiseSurrogateManager"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.PairwiseSurrogateManager</span></code></a></p></td>
 <td><p>Fit a pairwise comparison surrogate and predict mean win rates.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.product_combine.html#saealib.product_combine" title="saealib.product_combine"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.product_combine</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.product_combine.html#saealib.product_combine" title="saealib.product_combine"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.product_combine</span></code></a></p></td>
 <td><p>Combine scores by element-wise product.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.rank_weighted_combine.html#saealib.rank_weighted_combine" title="saealib.rank_weighted_combine"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.rank_weighted_combine</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.rank_weighted_combine.html#saealib.rank_weighted_combine" title="saealib.rank_weighted_combine"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.rank_weighted_combine</span></code></a></p></td>
 <td><p>Return a combine function that rank-normalises then takes a weighted average.</p></td>
 </tr>
 </tbody>
@@ -999,6 +1012,41 @@
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.PerObjectiveSurrogate.html#saealib.PerObjectiveSurrogate" title="saealib.PerObjectiveSurrogate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.PerObjectiveSurrogate</span></code></a></p></td>
 <td><p>Assigns a different surrogate model to each objective function.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="prediction-targets-rows-and-fit-scopes">
+<h2>Prediction Targets, Rows, and Fit Scopes<a class="headerlink" href="#prediction-targets-rows-and-fit-scopes" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.Data.html#saealib.surrogate.Data" title="saealib.surrogate.Data"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.Data</span></code></a></p></td>
+<td><p>Read-only attribute container for the prediction roles.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.PredictionTarget.html#saealib.surrogate.PredictionTarget" title="saealib.surrogate.PredictionTarget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.PredictionTarget</span></code></a></p></td>
+<td><p>A quantity predicted for every row of the selected collection.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.RowSelector.html#saealib.surrogate.RowSelector" title="saealib.surrogate.RowSelector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.RowSelector</span></code></a></p></td>
+<td><p>Choose the source collection and the rows used to learn one model.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.FitScope.html#saealib.surrogate.FitScope" title="saealib.surrogate.FitScope"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.FitScope</span></code></a></p></td>
+<td><p>Split candidates into the groups that share one fitted model.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.AllRows.html#saealib.surrogate.AllRows" title="saealib.surrogate.AllRows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.AllRows</span></code></a></p></td>
+<td><p>Use every row of the selected collection.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.PopulationRows.html#saealib.surrogate.PopulationRows" title="saealib.surrogate.PopulationRows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.PopulationRows</span></code></a></p></td>
+<td><p>Use the population instead of the archive as the source collection.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.NearestRows.html#saealib.surrogate.NearestRows" title="saealib.surrogate.NearestRows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.NearestRows</span></code></a></p></td>
+<td><p>Use the <code class="docutils literal notranslate"><span class="pre">k</span></code> rows nearest to the candidates or the population.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.Shared.html#saealib.surrogate.Shared" title="saealib.surrogate.Shared"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.Shared</span></code></a></p></td>
+<td><p>Learn one model for all candidates together.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.surrogate.PerCandidate.html#saealib.surrogate.PerCandidate" title="saealib.surrogate.PerCandidate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.surrogate.PerCandidate</span></code></a></p></td>
+<td><p>Learn one model for each candidate.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1155,6 +1203,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#rbf-kernels">RBF Kernels</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#scikit-learn">scikit-learn / 外部ライブラリアダプター</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">目的ごとのサロゲート</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#prediction-targets-rows-and-fit-scopes">Prediction Targets, Rows, and Fit Scopes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#training-sets">Training Sets</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#surrogate-switching">Surrogate Switching</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#accuracy-evaluation">Accuracy Evaluation</a></li>

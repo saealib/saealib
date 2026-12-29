@@ -17,6 +17,7 @@
 
    ~SklearnLGBMSurrogate.__init__
    ~SklearnLGBMSurrogate.branch
+   ~SklearnLGBMSurrogate.check_fit
    ~SklearnLGBMSurrogate.check_problem
    ~SklearnLGBMSurrogate.fit
    ~SklearnLGBMSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.SklearnLGBMSurrogate.branch
+
+
+.. automethod:: saealib.SklearnLGBMSurrogate.check_fit
 
 
 .. automethod:: saealib.SklearnLGBMSurrogate.check_problem

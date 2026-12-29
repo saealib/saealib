@@ -17,6 +17,7 @@
 
    ~SklearnGPRSurrogate.__init__
    ~SklearnGPRSurrogate.branch
+   ~SklearnGPRSurrogate.check_fit
    ~SklearnGPRSurrogate.check_problem
    ~SklearnGPRSurrogate.fit
    ~SklearnGPRSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.SklearnGPRSurrogate.branch
+
+
+.. automethod:: saealib.SklearnGPRSurrogate.check_fit
 
 
 .. automethod:: saealib.SklearnGPRSurrogate.check_problem

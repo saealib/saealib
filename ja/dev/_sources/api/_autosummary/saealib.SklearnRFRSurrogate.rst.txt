@@ -17,6 +17,7 @@
 
    ~SklearnRFRSurrogate.__init__
    ~SklearnRFRSurrogate.branch
+   ~SklearnRFRSurrogate.check_fit
    ~SklearnRFRSurrogate.check_problem
    ~SklearnRFRSurrogate.fit
    ~SklearnRFRSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.SklearnRFRSurrogate.branch
+
+
+.. automethod:: saealib.SklearnRFRSurrogate.check_fit
 
 
 .. automethod:: saealib.SklearnRFRSurrogate.check_problem

@@ -17,6 +17,7 @@
 
    ~SklearnSVCClassificationSurrogate.__init__
    ~SklearnSVCClassificationSurrogate.branch
+   ~SklearnSVCClassificationSurrogate.check_fit
    ~SklearnSVCClassificationSurrogate.check_problem
    ~SklearnSVCClassificationSurrogate.fit
    ~SklearnSVCClassificationSurrogate.post_fit
@@ -40,6 +41,9 @@
 
 
 .. automethod:: saealib.SklearnSVCClassificationSurrogate.branch
+
+
+.. automethod:: saealib.SklearnSVCClassificationSurrogate.check_fit
 
 
 .. automethod:: saealib.SklearnSVCClassificationSurrogate.check_problem

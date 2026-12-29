@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev270+gbfa42cf32 ドキュメント</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=0e0ef91a"></script>
+    <script src="../../_static/documentation_options.js?v=b30c6181"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -714,6 +714,7 @@
 <p>6種類のカーネルと3種類の<code class="docutils literal notranslate"><span class="pre">solver</span></code>はいずれもサポート対象です。それぞれテストで検証されており、そのまま利用できます。<code class="docutils literal notranslate"><span class="pre">GaussianKernel</span></code>や<code class="docutils literal notranslate"><span class="pre">MaternKernel</span></code>に<code class="docutils literal notranslate"><span class="pre">polynomial_degree=None</span></code>を渡すこともサポートしており、<code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code>が追加する定数項を落とせます。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate(surrogates)</span></code></strong>：<code class="docutils literal notranslate"><span class="pre">RegressionSurrogate</span></code>のサブクラスで、目的ごとに異なるサロゲートを割り当てる合成クラス。
 <code class="docutils literal notranslate"><span class="pre">fit</span></code>時に<code class="docutils literal notranslate"><span class="pre">train_y</span></code>の列数と<code class="docutils literal notranslate"><span class="pre">len(surrogates)</span></code>が一致しないと<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>になります。
+<code class="docutils literal notranslate"><span class="pre">check_fit(data)</span></code>はまずその列数を確認し、次に各子モデルへ対応する1列と<code class="docutils literal notranslate"><span class="pre">n_features</span></code>を渡します。最初の拒否の理由を返し、拒否がなく子のどれかが<code class="docutils literal notranslate"><span class="pre">None</span></code>を返した場合は<code class="docutils literal notranslate"><span class="pre">None</span></code>を返します。
 <code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code>は、構成する全サロゲートが<code class="docutils literal notranslate"><span class="pre">True</span></code>の場合のみ<code class="docutils literal notranslate"><span class="pre">True</span></code>を返す複合判定になっています。</p>
 <section id="id4">
 <h3>外部ライブラリアダプタ<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
@@ -796,12 +797,14 @@
 <span class="n">logged</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">with_post_fit</span><span class="p">(</span><span class="n">log_fit</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">fn</span></code>のシグネチャは<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>で、マネージャーは第3引数に自分の<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>を渡します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">fn</span></code>のシグネチャは<code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>で、マネージャーは第3引数に自分の<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>を渡します。
+<code class="docutils literal notranslate"><span class="pre">PostFitSurrogate</span></code>は別のサロゲートを包み、<code class="docutils literal notranslate"><span class="pre">check_fit</span></code>では内側のモデルの答えを返します。</p>
 </section>
 <section id="id7">
 <h2>独自Surrogateの実装方法<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <p>独自の予測モデルが必要な場合は、<code class="docutils literal notranslate"><span class="pre">Surrogate</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">fit()</span></code>/<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を実装します。
 回帰なら<code class="docutils literal notranslate"><span class="pre">RegressionSurrogate</span></code>、比較なら<code class="docutils literal notranslate"><span class="pre">ComparisonSurrogate</span></code>（<code class="docutils literal notranslate"><span class="pre">predict_proba()</span></code>を実装）を継承先に選びます。</p>
+<p><code class="docutils literal notranslate"><span class="pre">targets</span></code>を使う管理部品が学習した状態を保存するとき（<code class="docutils literal notranslate"><span class="pre">fit_scope.one_fit=True</span></code>）、その状態は通常のインスタンス属性で表します。学習後の値を<code class="docutils literal notranslate"><span class="pre">__slots__</span></code>の属性に保持するモデルは、継承元のスロットと子モデルも含めて確認され、クラス名と属性名を示して拒否されます。候補ごとの学習は状態を保存しません。</p>
 <p>次の例は、最近傍点の目的関数値をそのまま予測値として返す単純な回帰サロゲートです。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">RegressionSurrogate</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>

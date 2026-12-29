@@ -17,6 +17,7 @@
 
    ~SklearnNNSurrogate.__init__
    ~SklearnNNSurrogate.branch
+   ~SklearnNNSurrogate.check_fit
    ~SklearnNNSurrogate.check_problem
    ~SklearnNNSurrogate.fit
    ~SklearnNNSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.SklearnNNSurrogate.branch
+
+
+.. automethod:: saealib.SklearnNNSurrogate.check_fit
 
 
 .. automethod:: saealib.SklearnNNSurrogate.check_problem

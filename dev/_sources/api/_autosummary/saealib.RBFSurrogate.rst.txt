@@ -17,6 +17,7 @@
 
    ~RBFSurrogate.__init__
    ~RBFSurrogate.branch
+   ~RBFSurrogate.check_fit
    ~RBFSurrogate.check_problem
    ~RBFSurrogate.fit
    ~RBFSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.RBFSurrogate.branch
+
+
+.. automethod:: saealib.RBFSurrogate.check_fit
 
 
 .. automethod:: saealib.RBFSurrogate.check_problem

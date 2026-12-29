@@ -1,0 +1,59 @@
+﻿saealib.surrogate.FitScope
+==========================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: FitScope
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~FitScope.__init__
+   ~FitScope.branch
+   ~FitScope.check_problem
+   ~FitScope.groups
+   ~FitScope.set_params
+   ~FitScope.solve
+   ~FitScope.take
+   ~FitScope.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.FitScope.__init__
+
+
+.. automethod:: saealib.surrogate.FitScope.branch
+
+
+.. automethod:: saealib.surrogate.FitScope.check_problem
+
+
+.. automethod:: saealib.surrogate.FitScope.groups
+
+
+.. automethod:: saealib.surrogate.FitScope.set_params
+
+
+.. automethod:: saealib.surrogate.FitScope.solve
+
+
+.. automethod:: saealib.surrogate.FitScope.take
+
+
+.. automethod:: saealib.surrogate.FitScope.with_transform
+
+
+

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Surrogate &#8212; saealib 0.1.1.dev270+gbfa42cf32 documentation</title>
+    <title>Surrogate &#8212; saealib 0.1.1.dev271+gc852ab65d documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=971442b4"></script>
+    <script src="../../_static/documentation_options.js?v=2a16da2f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -713,6 +713,7 @@ Reassigning <code class="docutils literal notranslate"><span class="pre">kernel<
 <p>All six kernels and all three <code class="docutils literal notranslate"><span class="pre">solver</span></code> values are supported: each is covered by tests and usable as shipped. Passing <code class="docutils literal notranslate"><span class="pre">polynomial_degree=None</span></code> to <code class="docutils literal notranslate"><span class="pre">GaussianKernel</span></code> or <code class="docutils literal notranslate"><span class="pre">MaternKernel</span></code> is likewise supported, and drops the constant term that <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> would have added.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate(surrogates)</span></code></strong>: A <code class="docutils literal notranslate"><span class="pre">RegressionSurrogate</span></code> subclass, a composite class that assigns a different surrogate per objective.
 Raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> at <code class="docutils literal notranslate"><span class="pre">fit</span></code> time if <code class="docutils literal notranslate"><span class="pre">train_y</span></code>’s column count doesn’t match <code class="docutils literal notranslate"><span class="pre">len(surrogates)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">check_fit(data)</span></code> checks that column count, then asks each child about its single corresponding column and <code class="docutils literal notranslate"><span class="pre">n_features</span></code>. It returns the first refusal, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when no child refuses and any child returns <code class="docutils literal notranslate"><span class="pre">None</span></code>.
 <code class="docutils literal notranslate"><span class="pre">provides_uncertainty</span></code> is a composite judgment, returning <code class="docutils literal notranslate"><span class="pre">True</span></code> only if every constituent surrogate is <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
 <section id="external-library-adapters">
 <h3>External library adapters<a class="headerlink" href="#external-library-adapters" title="Link to this heading">#</a></h3>
@@ -795,12 +796,14 @@ pymoo has adapters, but at the <a class="reference internal" href="../problem_an
 <span class="n">logged</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">with_post_fit</span><span class="p">(</span><span class="n">log_fit</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">fn</span></code>’s signature is <code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>; the manager passes its <code class="docutils literal notranslate"><span class="pre">self.progress</span></code> as the third argument.</p>
+<p><code class="docutils literal notranslate"><span class="pre">fn</span></code>’s signature is <code class="docutils literal notranslate"><span class="pre">fn(train_x,</span> <span class="pre">train_y,</span> <span class="pre">progress)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>; the manager passes its <code class="docutils literal notranslate"><span class="pre">self.progress</span></code> as the third argument.
+<code class="docutils literal notranslate"><span class="pre">PostFitSurrogate</span></code> wraps another surrogate and returns the wrapped model’s answer from <code class="docutils literal notranslate"><span class="pre">check_fit</span></code>.</p>
 </section>
 <section id="implementing-a-custom-surrogate">
 <h2>Implementing a custom Surrogate<a class="headerlink" href="#implementing-a-custom-surrogate" title="Link to this heading">#</a></h2>
 <p>If you need a custom predictive model, subclass <code class="docutils literal notranslate"><span class="pre">Surrogate</span></code> and implement <code class="docutils literal notranslate"><span class="pre">fit()</span></code>/<code class="docutils literal notranslate"><span class="pre">predict()</span></code>.
 Choose <code class="docutils literal notranslate"><span class="pre">RegressionSurrogate</span></code> for regression, or <code class="docutils literal notranslate"><span class="pre">ComparisonSurrogate</span></code> (implementing <code class="docutils literal notranslate"><span class="pre">predict_proba()</span></code>) for comparison, as the class to subclass.</p>
+<p>When a manager that uses <code class="docutils literal notranslate"><span class="pre">targets</span></code> saves fitted state (<code class="docutils literal notranslate"><span class="pre">fit_scope.one_fit=True</span></code>), represent that state with ordinary instance attributes. A model that keeps fitted state in a <code class="docutils literal notranslate"><span class="pre">__slots__</span></code> attribute is refused with its class name and attribute name; this also checks inherited slots and child models. Candidate-by-candidate learning does not save state.</p>
 <p>The following example is a simple regression surrogate that returns the nearest training point’s objective value directly as the prediction.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">RegressionSurrogate</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>

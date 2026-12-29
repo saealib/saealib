@@ -1,0 +1,67 @@
+﻿saealib.surrogate.SingleSurrogateManager
+========================================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: SingleSurrogateManager
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~SingleSurrogateManager.__init__
+   ~SingleSurrogateManager.branch
+   ~SingleSurrogateManager.check_problem
+   ~SingleSurrogateManager.fit
+   ~SingleSurrogateManager.on_generation_end
+   ~SingleSurrogateManager.predict
+   ~SingleSurrogateManager.set_params
+   ~SingleSurrogateManager.solve
+   ~SingleSurrogateManager.take
+   ~SingleSurrogateManager.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.__init__
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.branch
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.check_problem
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.fit
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.on_generation_end
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.predict
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.set_params
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.solve
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.take
+
+
+.. automethod:: saealib.surrogate.SingleSurrogateManager.with_transform
+
+
+

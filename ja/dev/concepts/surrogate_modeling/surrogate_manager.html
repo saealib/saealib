@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>サロゲート管理 &#8212; saealib 0.1.1.dev270+gbfa42cf32 ドキュメント</title>
+    <title>サロゲート管理 &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=0e0ef91a"></script>
+    <script src="../../_static/documentation_options.js?v=b30c6181"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -635,8 +635,9 @@
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>省略時に<code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet()</span></code>が使われます。</p>
-<p><code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>省略時に<code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet(n_neighbors=50)</span></code>が使われます。<code class="docutils literal notranslate"><span class="pre">n_neighbors</span></code>は<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>自体のコンストラクタ引数ではなく、既定の<code class="docutils literal notranslate"><span class="pre">training_set</span></code>が持つパラメータです。候補間で同一の<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>インスタンスを使い回して再フィットする実装のため、スレッドセーフではありません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None,</span> <span class="pre">*,</span> <span class="pre">targets=None)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>省略時に<code class="docutils literal notranslate"><span class="pre">ArchiveObjectiveSet()</span></code>が使われます。<code class="docutils literal notranslate"><span class="pre">targets</span></code>を指定すると<code class="docutils literal notranslate"><span class="pre">AllRows()</span></code>と共有学習を使い、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>とは同時に指定できません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">accuracy_evaluator=None,</span> <span class="pre">*,</span> <span class="pre">targets=None,</span> <span class="pre">n_neighbors=None)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>と<code class="docutils literal notranslate"><span class="pre">targets</span></code>をどちらも省略すると<code class="docutils literal notranslate"><span class="pre">KNNObjectiveSet(n_neighbors=n_neighbors)</span></code>を使います。<code class="docutils literal notranslate"><span class="pre">n_neighbors</span></code>の既定は50です。
+<code class="docutils literal notranslate"><span class="pre">targets</span></code>を指定すると<code class="docutils literal notranslate"><span class="pre">NearestRows(n_neighbors)</span></code>と候補ごとの学習を使い、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>とは同時に指定できません。<code class="docutils literal notranslate"><span class="pre">training_set</span></code>と<code class="docutils literal notranslate"><span class="pre">n_neighbors</span></code>の同時指定も拒否されます。候補間で同じ<code class="docutils literal notranslate"><span class="pre">surrogate</span></code>を使い回して再フィットするため、このマネージャーはスレッドセーフではありません。</p>
 <p><code class="docutils literal notranslate"><span class="pre">CompositeSurrogateManager(managers)</span></code>は各名前付きマネージャーの<code class="docutils literal notranslate"><span class="pre">predict()</span></code>を呼び出し、複数チャンネルの<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction</span></code>を返します。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>を使うとチャンネルごとにacquisitionを評価し、結果のスコア配列を<code class="docutils literal notranslate"><span class="pre">product_combine</span></code>または<code class="docutils literal notranslate"><span class="pre">rank_weighted_combine(weights=None)</span></code>で組み合わせられます。<code class="docutils literal notranslate"><span class="pre">rank_weighted_combine</span></code>は同点のスコアに同じ順位を与えるため、同点の候補を並べ替えても合成点数は変わりません。</p>
 <p><code class="docutils literal notranslate"><span class="pre">PairwiseSurrogateManager(surrogate,</span> <span class="pre">training_set=None,</span> <span class="pre">n_ref=10)</span></code>は、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>省略時に<code class="docutils literal notranslate"><span class="pre">PairwiseComparisonSet()</span></code>が使われます。<code class="docutils literal notranslate"><span class="pre">n_ref</span></code>は1以上の整数です。</p>
 <p>各マネージャーの<code class="docutils literal notranslate"><span class="pre">training_set</span></code>/<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>引数の詳細は、それぞれ<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>と<a class="reference internal" href="surrogate_switching.html"><span class="std std-doc">サロゲート精度評価と動的切り替え</span></a>を参照してください。
@@ -668,6 +669,72 @@
 </table>
 </div>
 </section>
+</section>
+<section id="targets">
+<h2>targets、行、学習の単位<a class="headerlink" href="#targets" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">SingleSurrogateManager</span></code>は、予測するものを<code class="docutils literal notranslate"><span class="pre">targets</span></code>で、学習に使う行を<code class="docutils literal notranslate"><span class="pre">rows</span></code>で選びます。<code class="docutils literal notranslate"><span class="pre">GlobalSurrogateManager</span></code>と<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>は、よく使う2組を短く書くためのものです。<code class="docutils literal notranslate"><span class="pre">targets</span></code>を省略すると、<code class="docutils literal notranslate"><span class="pre">training_set</span></code>で学習データを選びます。この経路では、制約値、ラベル、順位、勝率は変換されず、子サロゲートに付けた変換の<code class="docutils literal notranslate"><span class="pre">columns</span></code>はその子自身の列の番号を表します（目的が1つだけなら0列目です）。
+<code class="docutils literal notranslate"><span class="pre">targets</span></code>は<code class="docutils literal notranslate"><span class="pre">&quot;f&quot;</span></code>と<code class="docutils literal notranslate"><span class="pre">&quot;g&quot;</span></code>を受け付け、それぞれ問題の全列に展開します。次の例は目的と制約を1つのモデルで予測します。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">GaussianKernel</span><span class="p">,</span>
+    <span class="n">GlobalSurrogateManager</span><span class="p">,</span>
+    <span class="n">IndividualBasedStrategy</span><span class="p">,</span>
+    <span class="n">InequalityConstraint</span><span class="p">,</span>
+    <span class="n">LHSInitializer</span><span class="p">,</span>
+    <span class="n">Optimizer</span><span class="p">,</span>
+    <span class="n">Problem</span><span class="p">,</span>
+    <span class="n">RBFSurrogate</span><span class="p">,</span>
+    <span class="n">max_fe</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>
+    <span class="n">func</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)),</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">n_obj</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">direction</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">lb</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">],</span>
+    <span class="n">ub</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span>
+    <span class="n">constraints</span><span class="o">=</span><span class="p">[</span><span class="n">InequalityConstraint</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">))],</span>
+<span class="p">)</span>
+<span class="n">manager</span> <span class="o">=</span> <span class="n">GlobalSurrogateManager</span><span class="p">(</span>
+    <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">GaussianKernel</span><span class="p">()),</span> <span class="n">targets</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">Optimizer</span><span class="p">(</span>
+    <span class="n">problem</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="o">=</span><span class="n">IndividualBasedStrategy</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">surrogate_manager</span><span class="o">=</span><span class="n">manager</span><span class="p">),</span>
+    <span class="n">initializer</span><span class="o">=</span><span class="n">LHSInitializer</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">),</span>
+    <span class="n">termination</span><span class="o">=</span><span class="n">max_fe</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">runtime</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">create_runtime</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">runtime</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">result</span><span class="o">.</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;g&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">rows</span></code>は学習元と学習に使う行を決めます。<code class="docutils literal notranslate"><span class="pre">AllRows()</span></code>はアーカイブの全行、<code class="docutils literal notranslate"><span class="pre">PopulationRows()</span></code>は個体群、<code class="docutils literal notranslate"><span class="pre">NearestRows(k)</span></code>は候補ごとに最も近い<code class="docutils literal notranslate"><span class="pre">k</span></code>行を使います。<code class="docutils literal notranslate"><span class="pre">NearestRows(k,</span> <span class="pre">around=&quot;population&quot;)</span></code>は個体群に最も近い行を使い、共有学習にも使えます。独自の<code class="docutils literal notranslate"><span class="pre">RowSelector</span></code>は<code class="docutils literal notranslate"><span class="pre">select(data)</span></code>から<code class="docutils literal notranslate"><span class="pre">data.x</span></code>の行番号を返します。
+<code class="docutils literal notranslate"><span class="pre">fit_scope</span></code>は学習の単位を決めます。<code class="docutils literal notranslate"><span class="pre">&quot;shared&quot;</span></code>は1回だけ学習して全候補で使い回し、<code class="docutils literal notranslate"><span class="pre">&quot;candidate&quot;</span></code>は候補または候補の群ごとに学習します。独自の<code class="docutils literal notranslate"><span class="pre">FitScope</span></code>は候補ごとに1つの群ラベルを返します。ラベルは全候補をちょうど1回ずつ含む必要があり、型によらずNaNは拒否されます。<code class="docutils literal notranslate"><span class="pre">one_fit</span> <span class="pre">=</span> <span class="pre">True</span></code>は全候補で1回学習することを表します。<code class="docutils literal notranslate"><span class="pre">around=&quot;population&quot;</span></code>を書かない<code class="docutils literal notranslate"><span class="pre">NearestRows(k)</span></code>は候補ごとの学習が必要なので、<code class="docutils literal notranslate"><span class="pre">&quot;shared&quot;</span></code>との組み合わせは準備時に拒否されます。<code class="docutils literal notranslate"><span class="pre">AllRows()</span></code>と候補ごとの学習の組み合わせは警告になります。
+<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>は<code class="docutils literal notranslate"><span class="pre">one_fit=True</span></code>の学習単位が必要で、目的（<code class="docutils literal notranslate"><span class="pre">&quot;f&quot;</span></code>）の列だけを評価します。実行前の検査では、目的列だけについても<code class="docutils literal notranslate"><span class="pre">check_fit</span></code>を呼びます。<code class="docutils literal notranslate"><span class="pre">targets</span></code>を使う場合、精度はすべての目的列が有限な共通行のうち、行の部品が選んだ行で1回だけ計算します。直前に学習した列と行がその目的列と共通行に一致しない場合は、目的列と共通行だけで学び直してから評価し、この学び直しでも<code class="docutils literal notranslate"><span class="pre">post_fit</span></code>を呼びます。その選択が0行なら、前回の値を残さず空の<code class="docutils literal notranslate"><span class="pre">SurrogateAccuracy()</span></code>にします。<code class="docutils literal notranslate"><span class="pre">targets=[&quot;g&quot;]</span></code>のように目的の列を含まない指定に<code class="docutils literal notranslate"><span class="pre">accuracy_evaluator</span></code>を付けると、構築時に拒否されます。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">GaussianKernel</span><span class="p">,</span> <span class="n">RBFSurrogate</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">NearestRows</span><span class="p">,</span> <span class="n">SingleSurrogateManager</span>
+
+<span class="n">local</span> <span class="o">=</span> <span class="n">SingleSurrogateManager</span><span class="p">(</span>
+    <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">GaussianKernel</span><span class="p">()),</span>
+    <span class="n">targets</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">],</span>
+    <span class="n">rows</span><span class="o">=</span><span class="n">NearestRows</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span>
+    <span class="n">fit_scope</span><span class="o">=</span><span class="s2">&quot;candidate&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">shared</span> <span class="o">=</span> <span class="n">SingleSurrogateManager</span><span class="p">(</span>
+    <span class="n">RBFSurrogate</span><span class="p">(</span><span class="n">GaussianKernel</span><span class="p">()),</span>
+    <span class="n">targets</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;f&quot;</span><span class="p">,</span> <span class="s2">&quot;g&quot;</span><span class="p">],</span>
+    <span class="n">rows</span><span class="o">=</span><span class="n">NearestRows</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="n">around</span><span class="o">=</span><span class="s2">&quot;population&quot;</span><span class="p">),</span>
+    <span class="n">fit_scope</span><span class="o">=</span><span class="s2">&quot;shared&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">&quot;f[0]&quot;</span></code>のような列の一部、<code class="docutils literal notranslate"><span class="pre">&quot;cv&quot;</span></code>、独自の<code class="docutils literal notranslate"><span class="pre">PredictionTarget</span></code>はまだ使えません。<code class="docutils literal notranslate"><span class="pre">targets</span></code>を使う管理部品を<code class="docutils literal notranslate"><span class="pre">CompositeSurrogateManager</span></code>や別の管理部品の中に入れる構成も、まだ使えません。入れ子の<code class="docutils literal notranslate"><span class="pre">targets</span></code>管理部品は準備時に拒否されます。<code class="docutils literal notranslate"><span class="pre">targets</span></code>と<code class="docutils literal notranslate"><span class="pre">training_set</span></code>は同時に指定できません。
+この経路の変換は<a class="reference internal" href="transforms.html"><span class="std std-doc">値の変換</span></a>を参照してください。<code class="docutils literal notranslate"><span class="pre">targets</span></code>を使う場合、<code class="docutils literal notranslate"><span class="pre">with_transform(f=...)</span></code>の<code class="docutils literal notranslate"><span class="pre">columns</span></code>は<code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>の子でも常に問題の目的の番号を表します。<code class="docutils literal notranslate"><span class="pre">columns</span></code>を指定しない変換は、学習するすべての対象列に掛かります。</p>
+<p>モデルが<code class="docutils literal notranslate"><span class="pre">covariance</span></code>か<code class="docutils literal notranslate"><span class="pre">samples</span></code>を返したとき、1回の学習がそのチャンネルの全列だけを持つなら、別のチャンネルを別の学習で学んでいても、マネージャーはそのチャンネルの値を保ちます。1回の学習が複数のチャンネルにまたがる場合や、1つのチャンネルが複数の学習に分かれる場合は拒否します。エラーにはモデル名、返した物、直し方（対象を1種類にする、またはモデルが<code class="docutils literal notranslate"><span class="pre">std</span></code>だけを返す）を示します。候補ごとの学習では、候補間の共分散と標本を<code class="docutils literal notranslate"><span class="pre">LocalSurrogateManager</span></code>と同様に捨てます。
+<code class="docutils literal notranslate"><span class="pre">targets</span></code>を使う管理部品が学習した状態を保存するとき（<code class="docutils literal notranslate"><span class="pre">fit_scope.one_fit=True</span></code>）、モデルはその状態を通常のインスタンス属性に持ちます。<code class="docutils literal notranslate"><span class="pre">__slots__</span></code>の属性に学習後の値が入っているモデルは、継承元や子モデルの分も含めて、クラス名と属性名を示して拒否されます。候補ごとの学習はモデルをすぐ使うだけで、状態を保存しません。</p>
 </section>
 <section id="surrogatemanageracquisition">
 <h2>SurrogateManagerとアーカイブベースacquisitionの拡張<a class="headerlink" href="#surrogatemanageracquisition" title="Link to this heading">#</a></h2>
@@ -730,7 +797,10 @@
 </pre></div>
 </div>
 <p>別のマネージャーを包み、予測をそのまま返すマネージャーでは、2つの宣言に<code class="docutils literal notranslate"><span class="pre">&quot;unknown&quot;</span></code>と書きます。内側のマネージャーが返す各チャンネルには、それぞれの<code class="docutils literal notranslate"><span class="pre">kind</span></code>が付きます。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">CachedManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurrogateManager</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CachedManager</span><span class="p">(</span><span class="n">SurrogateManager</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Record fit calls and return the inner manager&#39;s predictions.&quot;&quot;&quot;</span>
 
     <span class="n">_child_roles</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;inner&quot;</span><span class="p">:</span> <span class="s2">&quot;surrogate_manager&quot;</span><span class="p">}</span>
@@ -771,6 +841,64 @@
         <span class="k">return</span> <span class="n">AcquisitionResult</span><span class="p">(</span><span class="n">scores</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates_x</span><span class="p">)))</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">targets</span></code>を使う管理部品では、行、モデル、獲得関数も同じ境界で拡張できます。独自の<code class="docutils literal notranslate"><span class="pre">RowSelector</span></code>は<code class="docutils literal notranslate"><span class="pre">select(data)</span></code>から<code class="docutils literal notranslate"><span class="pre">data.x</span></code>の行番号を返し、<code class="docutils literal notranslate"><span class="pre">source(data)</span></code>を上書きするとアーカイブではなく個体群を使えます。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">RowSelector</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CenterRows</span><span class="p">(</span><span class="n">RowSelector</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Use the k rows nearest to the center of the selected collection.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">5</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="o">=</span> <span class="n">k</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
+        <span class="n">center</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">distances</span><span class="p">(</span><span class="n">center</span><span class="p">)[</span><span class="mi">0</span><span class="p">])[:</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>独自の<code class="docutils literal notranslate"><span class="pre">RegressionSurrogate</span></code>は<code class="docutils literal notranslate"><span class="pre">fit</span></code>と<code class="docutils literal notranslate"><span class="pre">predict</span></code>を実装します。<code class="docutils literal notranslate"><span class="pre">check_fit(data)</span></code>は<code class="docutils literal notranslate"><span class="pre">data.n_features</span></code>（符号化後の幅。分からないときは<code class="docutils literal notranslate"><span class="pre">None</span></code>）と<code class="docutils literal notranslate"><span class="pre">data.targets</span></code>（各項目は<code class="docutils literal notranslate"><span class="pre">name</span></code>と<code class="docutils literal notranslate"><span class="pre">levels</span></code>を持つ）を受け取り、<code class="docutils literal notranslate"><span class="pre">True</span></code>、理由の文字列、または<code class="docutils literal notranslate"><span class="pre">None</span></code>を返します。<code class="docutils literal notranslate"><span class="pre">PostFitSurrogate.check_fit</span></code>は内側のモデルの答えを返します。<code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate.check_fit</span></code>は自分の列数を確認した後、各子モデルに対応する1列と同じ<code class="docutils literal notranslate"><span class="pre">n_features</span></code>を渡します。最初の拒否の理由を返し、拒否がなく子のどれかが<code class="docutils literal notranslate"><span class="pre">None</span></code>を返した場合は<code class="docutils literal notranslate"><span class="pre">None</span></code>を返します。<code class="docutils literal notranslate"><span class="pre">fit</span></code>を上書きした派生クラスでは、組み込みの<code class="docutils literal notranslate"><span class="pre">check_fit</span></code>規則により<code class="docutils literal notranslate"><span class="pre">None</span></code>になります。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">RegressionSurrogate</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">MeanSurrogate</span><span class="p">(</span><span class="n">RegressionSurrogate</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Predict the training mean for every target column.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">train_x</span><span class="p">,</span> <span class="n">train_y</span><span class="p">):</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">train_y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">train_x</span><span class="p">),</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mean</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">test_x</span><span class="p">):</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">test_x</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">SurrogatePrediction</span><span class="o">.</span><span class="n">objective</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">check_fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">&quot;expects two target columns&quot;</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">True</span>
+</pre></div>
+</div>
+<p>独自の<code class="docutils literal notranslate"><span class="pre">PointwiseAcquisition</span></code>は<code class="docutils literal notranslate"><span class="pre">reads_targets</span> <span class="pre">=</span> <span class="pre">(&quot;objective&quot;,</span> <span class="pre">&quot;constraint&quot;)</span></code>と<code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>を宣言できます。準備時にチャンネルの有無が確認されます。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointwiseAcquisition</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">PenalizedMean</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Prefer low objectives with small constraint violations.&quot;&quot;&quot;</span>
+
+    <span class="n">reads_targets</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;constraint&quot;</span><span class="p">)</span>
+    <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">score</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">gain</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;objective&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">direction</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">violation</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
+            <span class="n">prediction</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;constraint&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="mf">0.0</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">gain</span> <span class="o">-</span> <span class="mf">10.0</span> <span class="o">*</span> <span class="n">violation</span>
+</pre></div>
+</div>
 </section>
 <section id="id3">
 <h2>関連コンポーネント<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
@@ -790,6 +918,9 @@
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.LocalSurrogateManager.html#saealib.LocalSurrogateManager" title="saealib.LocalSurrogateManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.LocalSurrogateManager</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.CompositeSurrogateManager.html#saealib.CompositeSurrogateManager" title="saealib.CompositeSurrogateManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.CompositeSurrogateManager</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.PairwiseSurrogateManager.html#saealib.PairwiseSurrogateManager" title="saealib.PairwiseSurrogateManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.PairwiseSurrogateManager</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.SingleSurrogateManager.html#saealib.surrogate.SingleSurrogateManager" title="saealib.surrogate.SingleSurrogateManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.SingleSurrogateManager</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.RowSelector.html#saealib.surrogate.RowSelector" title="saealib.surrogate.RowSelector"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.RowSelector</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../api/_autosummary/saealib.surrogate.FitScope.html#saealib.surrogate.FitScope" title="saealib.surrogate.FitScope"><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.surrogate.FitScope</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.product_combine.html#saealib.product_combine" title="saealib.product_combine"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.product_combine()</span></code></a></p></li>
 <li><p><a class="reference internal" href="../../api/_autosummary/saealib.rank_weighted_combine.html#saealib.rank_weighted_combine" title="saealib.rank_weighted_combine"><code class="xref py py-func docutils literal notranslate"><span class="pre">saealib.rank_weighted_combine()</span></code></a></p></li>
 <li><p><code class="xref py py-class docutils literal notranslate"><span class="pre">saealib.NoveltyAcquisition</span></code></p></li>
@@ -851,6 +982,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#acquisition">アーカイブベースのacquisition</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#targets">targets、行、学習の単位</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#surrogatemanageracquisition">SurrogateManagerとアーカイブベースacquisitionの拡張</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">関連コンポーネント</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">参照</a></li>

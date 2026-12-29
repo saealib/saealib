@@ -17,6 +17,7 @@
 
    ~SklearnXGBSurrogate.__init__
    ~SklearnXGBSurrogate.branch
+   ~SklearnXGBSurrogate.check_fit
    ~SklearnXGBSurrogate.check_problem
    ~SklearnXGBSurrogate.fit
    ~SklearnXGBSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.SklearnXGBSurrogate.branch
+
+
+.. automethod:: saealib.SklearnXGBSurrogate.check_fit
 
 
 .. automethod:: saealib.SklearnXGBSurrogate.check_problem

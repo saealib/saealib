@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>値の変換 &#8212; saealib 0.1.1.dev270+gbfa42cf32 ドキュメント</title>
+    <title>値の変換 &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=0e0ef91a"></script>
+    <script src="../../_static/documentation_options.js?v=b30c6181"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -672,8 +672,9 @@
 <p>手順は書いた順に適用され、それぞれが前の手順を終えた値と上下限を測ります。
 <code class="docutils literal notranslate"><span class="pre">RangeScaling</span></code>と<code class="docutils literal notranslate"><span class="pre">StandardScaling</span></code>は、アーカイブのうち上下限の内側にあり、値が有限の行を測ります。少数の近傍で学習するサロゲートでも、符号化した行でも同じです。
 測るのは、サロゲートマネージャーの呼び出し1回につき1度です。そのような行がないときは、これらの手順は適用されません。</p>
-<p><code class="docutils literal notranslate"><span class="pre">columns</span></code>は0から数えます。<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>や上の部品に付けた<code class="docutils literal notranslate"><span class="pre">f</span></code>の指定では、問題の目的の番号を表します。<code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>の子のように1つの目的を学習するサロゲートは、そのうち自分に関係する部分だけを使います。
-そのサロゲート自身に付けた指定では自分の列の番号を表すので、ただ1つの目的は0列目です。
+<p><code class="docutils literal notranslate"><span class="pre">columns</span></code>は0から数えます。<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>や上の部品に付けた<code class="docutils literal notranslate"><span class="pre">f</span></code>の指定では、問題の目的の番号を表します。
+<code class="docutils literal notranslate"><span class="pre">training_set</span></code>を使う管理部品では、制約値、ラベル、順位、勝率は変換されません。<code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>の子のように1つの目的を学習するサロゲートは、変換のうち自分に関係する部分だけを使います。子サロゲート自身に付けた指定の<code class="docutils literal notranslate"><span class="pre">columns</span></code>は自分の列の番号を表すため、目的が1つだけなら0列目です。
+<code class="docutils literal notranslate"><span class="pre">targets</span></code>を使う管理部品では、サロゲート自身や<code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>の子に付けた指定でも、<code class="docutils literal notranslate"><span class="pre">columns</span></code>は常に問題の目的の番号を表します。たとえば<code class="docutils literal notranslate"><span class="pre">targets=[&quot;g&quot;,</span> <span class="pre">&quot;f&quot;]</span></code>でも<code class="docutils literal notranslate"><span class="pre">with_transform(f=StandardScaling(columns=(0,)))</span></code>は目的0に掛かります。子に同じ列番号を書いた場合も、子自身の0列目ではなく目的0を表します。こうした管理部品で<code class="docutils literal notranslate"><span class="pre">columns</span></code>を指定しない変換（モデルの既定を含む）は、<code class="docutils literal notranslate"><span class="pre">&quot;g&quot;</span></code>を含む学習するすべての対象列に掛かります。
 <code class="docutils literal notranslate"><span class="pre">minimize</span></code>と<code class="docutils literal notranslate"><span class="pre">maximize</span></code>には同じ指定を<code class="docutils literal notranslate"><span class="pre">transform={&quot;x&quot;:</span> <span class="pre">None}</span></code>として渡せます。部品のspecでは<code class="docutils literal notranslate"><span class="pre">transform</span></code>というキーに書きます。</p>
 <p>指定は構成の一部なので、実行中に付け直すことはできません。
 変えるときは、新しい指定を持つ部品に置き換えます。
@@ -684,8 +685,7 @@
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">f</span></code>に使えるのは、引いて割る手順だけです。ほかの関数を通すと、予測の平均と標準偏差を正確に戻せません。目的の対数を使いたいときは、<code class="docutils literal notranslate"><span class="pre">func</span></code>から対数を返します。</p></li>
 <li><p>最初の評価の前に、<code class="docutils literal notranslate"><span class="pre">x</span></code>の各手順を、変数ごとに上下限の間の等間隔の33点で試します。下限の0の対数のように、そこで有限の値にならない手順や、単調に増えも減りもしない手順は拒否されます。33点の間にある欠けは、部品がその値を読んだときに初めて見つかり、実行が止まります。</p></li>
-<li><p>目的を持つ予測チャネルは、すべて問題の単位に戻されます。<code class="docutils literal notranslate"><span class="pre">kind</span></code>を示さないチャネルは、そのチャネルについてサロゲートを取り囲むマネージャーの<code class="docutils literal notranslate"><span class="pre">predicts</span></code>の辞書が別の種類を名付けていなければ目的とみなし、<code class="docutils literal notranslate"><span class="pre">objective</span></code>チャネルは目的のままです。目的が複数のとき、<code class="docutils literal notranslate"><span class="pre">samples</span></code>には、先頭以外に長さが目的の数と等しい軸がちょうど1つ必要です。<code class="docutils literal notranslate"><span class="pre">covariance</span></code>は換算できません。エラーは、<code class="docutils literal notranslate"><span class="pre">with_transform(f=None)</span></code>を呼ぶ部品を示します。</p></li>
-<li><p>ラベル、順位、勝率、制約値は変換されません。</p></li>
+<li><p>目的を持つ予測チャネルは、すべて問題の単位に戻されます。<code class="docutils literal notranslate"><span class="pre">kind</span></code>を示さないチャネルは目的とみなします。ただし、そのチャネルについてサロゲートを取り囲むマネージャーの<code class="docutils literal notranslate"><span class="pre">predicts</span></code>辞書が別の種類を名付けている場合は除きます。<code class="docutils literal notranslate"><span class="pre">objective</span></code>チャネルは常に目的として扱います。目的が複数のとき、<code class="docutils literal notranslate"><span class="pre">samples</span></code>には、先頭以外に長さが目的の数と等しい軸がちょうど1つ必要です。<code class="docutils literal notranslate"><span class="pre">covariance</span></code>は換算できません。エラーには、<code class="docutils literal notranslate"><span class="pre">with_transform(f=None)</span></code>を呼ぶ部品が示されます。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">with_transform</span></code>が変えるのは部品が読む値であり、候補の作り方ではありません。サンプリング、交叉、突然変異は問題の単位で動きます。</p></li>
 <li><p>比較器には効きません。<code class="docutils literal notranslate"><span class="pre">SPEA2Comparator</span></code>と<code class="docutils literal notranslate"><span class="pre">WeightedSumComparator</span></code>は、<code class="docutils literal notranslate"><span class="pre">func</span></code>が返した目的をそのまま使います。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ExpectedImprovement(xi=...)</span></code>は、獲得関数に<code class="docutils literal notranslate"><span class="pre">f</span></code>の手順がない限り、目的の単位で数えます。</p></li>

@@ -1,0 +1,63 @@
+﻿saealib.surrogate.PopulationRows
+================================
+
+.. currentmodule:: saealib.surrogate
+
+.. autoclass:: PopulationRows
+   :show-inheritance:
+   :no-members:
+
+
+
+.. rubric:: Methods
+
+.. autosummary::
+   :nosignatures:
+
+
+   ~PopulationRows.__init__
+   ~PopulationRows.branch
+   ~PopulationRows.check_problem
+   ~PopulationRows.select
+   ~PopulationRows.set_params
+   ~PopulationRows.solve
+   ~PopulationRows.source
+   ~PopulationRows.take
+   ~PopulationRows.with_transform
+
+
+
+
+
+
+.. rubric:: Method Details
+
+
+.. automethod:: saealib.surrogate.PopulationRows.__init__
+
+
+.. automethod:: saealib.surrogate.PopulationRows.branch
+
+
+.. automethod:: saealib.surrogate.PopulationRows.check_problem
+
+
+.. automethod:: saealib.surrogate.PopulationRows.select
+
+
+.. automethod:: saealib.surrogate.PopulationRows.set_params
+
+
+.. automethod:: saealib.surrogate.PopulationRows.solve
+
+
+.. automethod:: saealib.surrogate.PopulationRows.source
+
+
+.. automethod:: saealib.surrogate.PopulationRows.take
+
+
+.. automethod:: saealib.surrogate.PopulationRows.with_transform
+
+
+

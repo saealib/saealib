@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.AcquisitionFunction &#8212; saealib 0.1.1.dev270+gbfa42cf32 ドキュメント</title>
+    <title>saealib.AcquisitionFunction &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=0e0ef91a"></script>
+    <script src="../../_static/documentation_options.js?v=b30c6181"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -660,6 +660,7 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.SurrogateManager.html">saealib.SurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.GlobalSurrogateManager.html">saealib.GlobalSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.LocalSurrogateManager.html">saealib.LocalSurrogateManager</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.SingleSurrogateManager.html">saealib.surrogate.SingleSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.CompositeSurrogateManager.html">saealib.CompositeSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.PairwiseSurrogateManager.html">saealib.PairwiseSurrogateManager</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.product_combine.html">saealib.product_combine</a></li>
@@ -684,6 +685,15 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.SklearnSVCClassificationSurrogate.html">saealib.SklearnSVCClassificationSurrogate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.TorchSurrogate.html">saealib.TorchSurrogate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.PerObjectiveSurrogate.html">saealib.PerObjectiveSurrogate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.Data.html">saealib.surrogate.Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PredictionTarget.html">saealib.surrogate.PredictionTarget</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.RowSelector.html">saealib.surrogate.RowSelector</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.FitScope.html">saealib.surrogate.FitScope</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.AllRows.html">saealib.surrogate.AllRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PopulationRows.html">saealib.surrogate.PopulationRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.NearestRows.html">saealib.surrogate.NearestRows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.Shared.html">saealib.surrogate.Shared</a></li>
+<li class="toctree-l2"><a class="reference internal" href="saealib.surrogate.PerCandidate.html">saealib.surrogate.PerCandidate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.TrainingData.html">saealib.TrainingData</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.TrainingSet.html">saealib.TrainingSet</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ArchiveObjectiveSet.html">saealib.ArchiveObjectiveSet</a></li>
@@ -908,10 +918,22 @@ that leaves both alone inherits it.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="saealib.AcquisitionFunction.requires_uncertainty">
 <span class="sig-name descname"><span class="pre">requires_uncertainty</span></span><a class="headerlink" href="#saealib.AcquisitionFunction.requires_uncertainty" title="Link to this definition">#</a></dt>
-<dd><p>Whether the scoring needs uncertainty estimates. Stated like <code class="docutils literal notranslate"><span class="pre">reads</span></code>.</p>
+<dd><p>Whether the scoring needs uncertainty estimates. Stated like <code class="docutils literal notranslate"><span class="pre">reads</span></code>;
+a non-empty tuple names the targets that need it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>bool</p>
+<dd class="field-odd"><p>bool or tuple of str</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="saealib.AcquisitionFunction.reads_targets">
+<span class="sig-name descname"><span class="pre">reads_targets</span></span><a class="headerlink" href="#saealib.AcquisitionFunction.reads_targets" title="Link to this definition">#</a></dt>
+<dd><p>Target names the scoring reads. When stated, <code class="docutils literal notranslate"><span class="pre">reads</span></code> may be omitted.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple of str or None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1337,6 +1359,7 @@ setting.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.direction"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.direction</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.reads"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.reads</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.requires_uncertainty"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.requires_uncertainty</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.reads_targets"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.reads_targets</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.channel"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.channel</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.AcquisitionFunction.direction_sensitive"><code class="docutils literal notranslate"><span class="pre">AcquisitionFunction.direction_sensitive</span></code></a></li>
 </ul>

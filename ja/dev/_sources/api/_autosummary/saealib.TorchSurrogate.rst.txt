@@ -17,6 +17,7 @@
 
    ~TorchSurrogate.__init__
    ~TorchSurrogate.branch
+   ~TorchSurrogate.check_fit
    ~TorchSurrogate.check_problem
    ~TorchSurrogate.fit
    ~TorchSurrogate.post_fit
@@ -39,6 +40,9 @@
 
 
 .. automethod:: saealib.TorchSurrogate.branch
+
+
+.. automethod:: saealib.TorchSurrogate.check_fit
 
 
 .. automethod:: saealib.TorchSurrogate.check_problem

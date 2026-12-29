@@ -233,6 +233,8 @@ class RBFSurrogate(RegressionSurrogate):
     Gaussian processes for machine learning. MIT Press.
     """
 
+    independent_outputs = True
+
     def __init__(
         self,
         kernel: RBFKernel,

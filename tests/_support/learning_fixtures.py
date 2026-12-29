@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 import numpy as np
 
 from saealib import AcquisitionFunction, AcquisitionResult
+from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
 from saealib.surrogate import (
     Data,
@@ -49,6 +50,14 @@ class ReverseRows(RowSelector):
 
     def select(self, data: Data) -> np.ndarray:
         return np.arange(len(data.x), dtype=np.intp)[::-1]
+
+
+class EmptyRows(RowSelector):
+    """A row selector that returns no rows."""
+
+    def select(self, data: Data) -> np.ndarray:
+        del data
+        return np.empty(0, dtype=np.intp)
 
 
 class AlternatingGroups(FitScope):
@@ -220,3 +229,41 @@ def state_problem() -> Problem:
         lb=[-5.0, -5.0],
         ub=[5.0, 5.0],
     )
+
+
+class _UncopyableValue:
+    def __deepcopy__(self, memo: dict[int, Any]) -> Any:
+        del memo
+        raise RuntimeError("state data was copied")
+
+
+class IndependentStateForbiddenModel(RecordingScaledModel):
+    """Independent-output model that refuses any state data copy."""
+
+    independent_outputs = True
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._guard = _UncopyableValue()
+
+
+def archive_with_columns(x: Any, f: Any) -> Archive:
+    """Return an archive with two-dimensional objective columns."""
+
+    matrix = np.asarray(x, dtype=float)
+    objectives = np.asarray(f, dtype=float)
+    attrs = [
+        PopulationAttribute("x", np.float64, (matrix.shape[1],)),
+        PopulationAttribute("f", np.float64, (objectives.shape[1],)),
+        PopulationAttribute("g", np.float64, (0,)),
+        PopulationAttribute("cv", np.float64, (), default=0.0),
+    ]
+    archive = Archive(attrs, init_capacity=len(matrix) + 4)
+    for index in range(len(matrix)):
+        archive.add(
+            x=matrix[index],
+            f=objectives[index],
+            g=np.empty(0, dtype=float),
+            cv=0.0,
+        )
+    return archive

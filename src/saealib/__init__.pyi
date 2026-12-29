@@ -152,6 +152,7 @@ __all__ = [
     "MutationUniform",
     "NSGA2Comparator",
     "NSGA3Comparator",
+    "NearestRows",
     "NoFeedback",
     "NonDominatedSorter",
     "NoveltyAcquisition",
@@ -170,6 +171,7 @@ __all__ = [
     "ParetoMixin",
     "Penalty",
     "PendingEvaluation",
+    "PerCandidate",
     "PerObjectiveSurrogate",
     "PointwiseAcquisition",
     "Population",
@@ -1144,10 +1146,16 @@ from saealib.surrogate import (
     ManagerSwitcher as ManagerSwitcher,
 )
 from saealib.surrogate import (
+    NearestRows as NearestRows,
+)
+from saealib.surrogate import (
     PairwiseComparisonSet as PairwiseComparisonSet,
 )
 from saealib.surrogate import (
     PairwiseSurrogateManager as PairwiseSurrogateManager,
+)
+from saealib.surrogate import (
+    PerCandidate as PerCandidate,
 )
 from saealib.surrogate import (
     PerObjectiveSurrogate as PerObjectiveSurrogate,

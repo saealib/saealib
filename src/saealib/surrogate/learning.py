@@ -150,6 +150,7 @@ class PredictionTarget(Component):
 
     direction: float | None = None
     levels: tuple[Any, ...] | None = None
+    accuracy_target = False
 
     def values(self, data: Data) -> np.ndarray:
         """Return one value for every row of ``data.rows``."""
@@ -179,6 +180,8 @@ _role(RowSelector, "row_selector", ("source", "source rows"), ("select", "row nu
 class FitScope(Component):
     """Split candidates into the groups that share one fitted model."""
 
+    one_fit = False
+
     def groups(self, data: Data) -> np.ndarray:
         """Return one group label per candidate."""
         raise NotImplementedError
@@ -197,6 +200,8 @@ def _candidate_count(data: Data) -> int:
 @register()
 class F(PredictionTarget):
     """The ``i``-th objective column of the selected rows."""
+
+    accuracy_target = True
 
     def __init__(self, i: int = 0) -> None:
         self.i = _non_negative_int("i", i)
@@ -277,6 +282,8 @@ class NearestRows(RowSelector):
 @register()
 class Shared(FitScope):
     """Learn one model for all candidates together."""
+
+    one_fit = True
 
     def groups(self, data: Data) -> np.ndarray:
         """Return one group holding every candidate."""

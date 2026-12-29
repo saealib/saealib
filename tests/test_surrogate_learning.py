@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 from _support.learning_fixtures import (
@@ -62,6 +64,7 @@ def test_readonly_handles_none_and_non_buffer_values() -> None:
     assert readonly(None) is None
     labels = np.array(["a", "b"], dtype=object)
     frozen = readonly(labels)
+    assert frozen is not None
     assert frozen.flags.writeable is False
     with pytest.raises(ValueError):
         frozen.setflags(write=True)
@@ -214,11 +217,16 @@ def test_roles_cover_the_three_component_kinds_and_refuse_changed_signatures() -
     assert [(r.name, [m.name for m in r.methods]) for r in roles_of(Shared)] == [
         ("fit_scope", ["groups"])
     ]
+    namespace: dict[str, Any] = {
+        "PredictionTarget": PredictionTarget,
+        "Data": Data,
+        "np": np,
+    }
     with pytest.raises(ConfigurationError) as refused:
-
-        class BadTarget(PredictionTarget):
-            def values(self, wrong: Data) -> np.ndarray:
-                del wrong
-                return np.zeros(0)
-
+        exec(
+            "class BadTarget(PredictionTarget):\n"
+            "    def values(self, wrong: Data) -> np.ndarray:\n"
+            "        return np.zeros(0)\n",
+            namespace,
+        )
     assert refused.value.code == "role_signature_mismatch"

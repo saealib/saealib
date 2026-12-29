@@ -329,6 +329,7 @@ class SklearnGPRSurrogate(SklearnSurrogate):
     """
 
     provides_uncertainty: bool = True
+    independent_outputs: bool = True
     default_transform: ClassVar = {"f": StandardScaling()}
 
     def __init__(self, **kwargs: object) -> None:

@@ -130,6 +130,7 @@ def test_learned_rescales_values_std_and_equal_width_joint_information() -> None
     )
     value, std, joint = learned(np.zeros((2, 2)))
     np.testing.assert_allclose(value, [[3.0, 7.0], [3.0, 7.0]])
+    assert std is not None
     np.testing.assert_allclose(std, [[1.0, 0.5], [1.0, 0.5]])
     assert joint is not None
     covariance, samples = joint
@@ -151,6 +152,7 @@ def test_learned_drops_covariance_when_widths_differ_and_checks_shape() -> None:
     )
     value, std, joint = learned(np.zeros((2, 2)))
     np.testing.assert_allclose(value, [[3.0, 9.0], [3.0, 9.0]])
+    assert std is not None
     np.testing.assert_allclose(std, [[1.0, 0.75], [1.0, 0.75]])
     assert joint is not None
     covariance, samples = joint

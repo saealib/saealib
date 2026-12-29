@@ -223,17 +223,17 @@ def test_reads_targets_is_not_inherited_when_scoring_is_replaced() -> None:
     assert ReplacesScore().reads == ("objective",)
 
 
-def test_a_legacy_acquisition_keeps_its_declarations() -> None:
-    class Legacy(PointwiseAcquisition):
+def test_an_acquisition_with_explicit_reads_keeps_them() -> None:
+    class ExplicitReads(PointwiseAcquisition):
         reads = ("objective",)
         requires_uncertainty = False
         compute_reference = _methods()["compute_reference"]
         score = _methods()["score"]
 
-    legacy = Legacy()
-    assert legacy.reads == ("objective",)
-    assert legacy.requires_uncertainty is False
-    assert legacy.reads_targets is None
+    acquisition = ExplicitReads()
+    assert acquisition.reads == ("objective",)
+    assert acquisition.requires_uncertainty is False
+    assert acquisition.reads_targets is None
 
 
 def test_reads_targets_requires_uncertainty_and_scoring_definition() -> None:

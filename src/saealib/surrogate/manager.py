@@ -694,8 +694,9 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
         accuracy_evaluator: AccuracyEvaluator | None = None,
         *,
         targets: Sequence[Any] | None = None,
-        n_neighbors: int = 50,
+        n_neighbors: int | None = None,
     ) -> None:
+        neighbors = 50 if n_neighbors is None else n_neighbors
         if targets is not None:
             if training_set is not None:
                 raise ValidationError(
@@ -708,16 +709,20 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
                 self,
                 surrogate,
                 targets,
-                rows=NearestRows(n_neighbors),
+                rows=NearestRows(neighbors),
                 fit_scope=PerCandidate(),
                 accuracy_evaluator=accuracy_evaluator,
             )
             return
+        if training_set is not None and n_neighbors is not None:
+            raise ValidationError(
+                "LocalSurrogateManager cannot use n_neighbors and training_set together"
+            )
         super().__init__(
             surrogate=surrogate,
             training_set=training_set
             if training_set is not None
-            else KNNObjectiveSet(n_neighbors=50),
+            else KNNObjectiveSet(n_neighbors=neighbors),
             accuracy_evaluator=accuracy_evaluator,
         )
 

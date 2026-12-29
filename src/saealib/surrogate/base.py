@@ -71,6 +71,7 @@ class Surrogate(Component):
         ----------
         data : Data
             Read-only fit description with ``n_features`` and ``targets``;
+            ``n_features`` is the encoded width, or ``None`` when unknown;
             each target has ``name`` and ``levels``.
 
         Returns

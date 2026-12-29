@@ -16,7 +16,7 @@ class _TargetInfo(NamedTuple):
     levels: Any = None
 
 
-def _feature_width(part: _OptimizationPart, problem: Any) -> int:
+def _feature_width(part: _OptimizationPart, problem: Any) -> int | None:
     from saealib.execution.preparation._common import _strategy_component
 
     space = getattr(problem, "space", None)
@@ -28,6 +28,12 @@ def _feature_width(part: _OptimizationPart, problem: Any) -> int:
         getter = getattr(services, "get", None)
         if callable(getter):
             encoder = getter("FeatureEncoder")
+    if encoder is None and space is not None:
+        from saealib.execution._bindings import _feature_encoder_default
+
+        found = _feature_encoder_default(space)
+        if found is not None:
+            encoder = found[0]
     if encoder is not None:
         sample = getattr(space, "sample", None)
         encode = getattr(encoder, "encode", None)
@@ -38,10 +44,7 @@ def _feature_width(part: _OptimizationPart, problem: Any) -> int:
                 shaped = None
             if shaped is not None and shaped.ndim == 2:
                 return int(shaped.shape[1])
-    width = None if space is None else getattr(space, "dim", None)
-    if not isinstance(width, int):
-        width = getattr(problem, "dim", None)
-    return width if isinstance(width, int) else 0
+    return None
 
 
 def _declarations_of(component: Any) -> tuple[Any, ...] | None:
@@ -131,6 +134,54 @@ def _selection_diagnostics(component: Any, position: Any) -> list[Diagnostic]:
     return found
 
 
+def _fit_diagnostic(
+    surrogate: Any,
+    items: tuple[_TargetInfo, ...],
+    n_features: int | None,
+    position: Any,
+) -> Diagnostic | None:
+    text = ", ".join(item.name for item in items)
+    data = Data(n_features=n_features, targets=items)
+    try:
+        answer = surrogate.check_fit(data)
+    except Exception as error:
+        return Diagnostic(
+            severity=Severity.ERROR,
+            code="check_fit_error",
+            message=(
+                f"{type(surrogate).__name__}.check_fit failed for {text}: "
+                f"{type(error).__name__}: {error}"
+            ),
+            path=position,
+            resolutions=("Return True, a reason string, or None from check_fit().",),
+        )
+    if answer is True or answer is None:
+        return None
+    if isinstance(answer, str) and answer:
+        return Diagnostic(
+            severity=Severity.ERROR,
+            code="check_fit_refused",
+            message=(f"{type(surrogate).__name__} cannot fit {text}: {answer}"),
+            path=position,
+            resolutions=(
+                "Choose a surrogate that supports these target columns, or "
+                "change targets.",
+            ),
+        )
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="invalid_check_fit_answer",
+        message=(
+            "Surrogate.check_fit: expected True, a non-empty reason string, "
+            f"or None, got {answer!r}."
+        ),
+        path=position,
+        resolutions=(
+            "Return True, a non-empty reason string, or None from check_fit().",
+        ),
+    )
+
+
 def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic, ...]:
     found: list[Diagnostic] = []
     for position in part.positions:
@@ -187,74 +238,26 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
             _missing_channel_diagnostics(part, position, component, missing_channels)
         )
         found.extend(_selection_diagnostics(component, position))
-        items = [_TargetInfo(name) for name, _, _ in columns]
-        names = [item.name for item in items]
-        duplicates = sorted({name for name in names if names.count(name) > 1})
-        if duplicates:
-            found.append(
-                Diagnostic(
-                    severity=Severity.ERROR,
-                    code="duplicate_targets",
-                    message=(
-                        f"{type(component).__name__} targets repeat "
-                        f"{', '.join(duplicates)}."
-                    ),
-                    path=position,
-                    resolutions=("Keep one target for each predicted column.",),
-                )
-            )
-            continue
+        items = tuple(_TargetInfo(name) for name, _, _, _ in columns)
         surrogate = getattr(component, "surrogate", None)
         if surrogate is None:
             continue
-        text = ", ".join(names)
-        data = Data(n_features=_feature_width(part, problem), targets=tuple(items))
-        try:
-            answer = surrogate.check_fit(data)
-        except Exception as error:
-            found.append(
-                Diagnostic(
-                    severity=Severity.ERROR,
-                    code="check_fit_error",
-                    message=(
-                        f"{type(surrogate).__name__}.check_fit failed for {text}: "
-                        f"{type(error).__name__}: {error}"
-                    ),
-                    path=position,
-                    resolutions=(
-                        "Fix check_fit() so it returns True, a reason string, or None.",
-                    ),
-                )
-            )
+        n_features = _feature_width(part, problem)
+        diagnostic = _fit_diagnostic(surrogate, items, n_features, position)
+        if diagnostic is not None:
+            found.append(diagnostic)
             continue
-        if answer is True or answer is None:
-            continue
-        if isinstance(answer, str) and answer:
-            found.append(
-                Diagnostic(
-                    severity=Severity.ERROR,
-                    code="check_fit_refused",
-                    message=(f"{type(surrogate).__name__} cannot fit {text}: {answer}"),
-                    path=position,
-                    resolutions=(
-                        "Choose a surrogate that supports these target columns, or "
-                        "change targets.",
-                    ),
-                )
-            )
-            continue
-        found.append(
-            Diagnostic(
-                severity=Severity.ERROR,
-                code="invalid_check_fit_answer",
-                message=(
-                    "Surrogate.check_fit: expected True, a non-empty reason string, "
-                    f"or None, got {answer!r}."
-                ),
-                path=position,
-                resolutions=(
-                    "Return True, a non-empty reason string, or None from check_fit().",
-                ),
-            )
+        objective_items = tuple(
+            _TargetInfo(name) for name, _, _, accuracy in columns if accuracy
         )
+        if (
+            objective_items
+            and len(objective_items) != len(items)
+            and getattr(component, "accuracy_evaluator", None) is not None
+        ):
+            diagnostic = _fit_diagnostic(
+                surrogate, objective_items, n_features, position
+            )
+            if diagnostic is not None:
+                found.append(diagnostic)
     return tuple(found)

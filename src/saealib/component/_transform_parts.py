@@ -211,18 +211,33 @@ def _objectives(
     count = int(getattr(problem, "n_obj", 1))
     objectives = tuple(range(count))
     known = True
+    targeted = manager is not None and (
+        getattr(manager, "_target_declarations", None) is not None
+    )
     if manager is not None:
         from saealib.surrogate.training_set import _uses_bundled_objective_kind
 
         if _learned_kind(manager) != "objective":
-            refused = chosen.source == "own setting" and chosen.steps
-            return _Part(
-                chosen,
-                default_counts=False,
-                refusal=_NO_OBJECTIVE_TEXT if refused else None,
-            )
+            if targeted:
+                explicit = any(step.columns is not None for step in chosen.steps)
+                refused = chosen.source == "own setting" and explicit
+                if refused:
+                    return _Part(
+                        chosen,
+                        default_counts=False,
+                        refusal=_NO_OBJECTIVE_TEXT,
+                    )
+            else:
+                refused = chosen.source == "own setting" and chosen.steps
+                return _Part(
+                    chosen,
+                    default_counts=False,
+                    refusal=_NO_OBJECTIVE_TEXT if refused else None,
+                )
         training_set = getattr(manager, "training_set", None)
-        known = training_set is not None and _uses_bundled_objective_kind(training_set)
+        known = targeted or (
+            training_set is not None and _uses_bundled_objective_kind(training_set)
+        )
     child = component
     for owner in around:
         name = getattr(type(owner), "_one_child_per_objective", None)
@@ -235,11 +250,15 @@ def _objectives(
             for step in chosen.steps:
                 _used_columns(step, count)
         elif known:
+            limit = count if targeted else len(objectives)
             for step in chosen.steps:
-                _used_columns(step, len(objectives))
+                _used_columns(step, limit)
     except ValidationError as error:
         return _Part(chosen, chosen.steps, objectives=objectives, refusal=str(error))
-    steps = chosen.steps if chosen.own else _renumbered(chosen.steps, objectives)
+    if targeted:
+        steps = chosen.steps
+    else:
+        steps = chosen.steps if chosen.own else _renumbered(chosen.steps, objectives)
     return _Part(chosen, steps, objectives=objectives)
 
 

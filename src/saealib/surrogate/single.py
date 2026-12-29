@@ -54,18 +54,21 @@ class _TargetSpec(NamedTuple):
     quantity: Callable[[int], Any]
     count: Callable[[Any], int]
     column: str
+    objective: bool
+
+
+def _objective_count(problem: Any) -> int:
+    return int(problem.n_obj)
+
+
+def _constraint_count(problem: Any) -> int:
+    return len(problem.constraints or ())
 
 
 _TARGETS: Mapping[str, _TargetSpec] = {
-    "f": _TargetSpec(
-        "objective", _OBJECTIVE_TARGET, F, lambda problem: int(problem.n_obj), "f"
-    ),
+    "f": _TargetSpec("objective", _OBJECTIVE_TARGET, F, _objective_count, "f", True),
     "g": _TargetSpec(
-        "constraint",
-        _CONSTRAINT_TARGET,
-        G,
-        lambda problem: len(problem.constraints or ()),
-        "g",
+        "constraint", _CONSTRAINT_TARGET, G, _constraint_count, "g", False
     ),
 }
 
@@ -97,7 +100,7 @@ def _configure_targeted(
         Surrogate, _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
     )
     if targets is None:
-        raise ValidationError("SingleSurrogateManager needs targets")
+        raise ValidationError(f"{type(manager).__name__} needs targets")
     specs = []
     for target in targets:
         try:
@@ -108,7 +111,7 @@ def _configure_targeted(
             ) from error
         specs.append(spec)
     if not specs:
-        raise ValidationError("SingleSurrogateManager needs at least one target")
+        raise ValidationError(f"{type(manager).__name__} needs at least one target")
     manager.targets = list(targets)
     if len(set(manager.targets)) != len(manager.targets):
         raise ValidationError(
@@ -138,22 +141,34 @@ def _channel_kind_of(manager: Any, name: str) -> str | None:
     return None
 
 
-def _columns_of(manager: Any) -> list[tuple[str, str, Any]]:
+def _columns_of(manager: Any) -> list[tuple[str, str, Any, int | None]]:
     problem = manager.problem
-    columns: list[tuple[str, str, Any]] = []
+    columns: list[tuple[str, str, Any, int | None]] = []
     for spec in manager._target_declarations:
         columns.extend(
-            (spec.channel, spec.kind, spec.quantity(index))
+            (
+                spec.channel,
+                spec.kind,
+                spec.quantity(index),
+                index if spec.objective else None,
+            )
             for index in range(spec.count(problem))
         )
     return columns
 
 
-def _target_columns(manager: Any, problem: Any) -> tuple[tuple[str, str, str], ...]:
-    columns: list[tuple[str, str, str]] = []
+def _target_columns(
+    manager: Any, problem: Any
+) -> tuple[tuple[str, str, str, bool], ...]:
+    columns: list[tuple[str, str, str, bool]] = []
     for spec in manager._target_declarations:
         columns.extend(
-            (f"{spec.column}[{index}]", spec.channel, spec.kind)
+            (
+                f"{spec.column}[{index}]",
+                spec.channel,
+                spec.kind,
+                bool(spec.quantity(index).accuracy_target),
+            )
             for index in range(spec.count(problem))
         )
     return tuple(columns)
@@ -175,27 +190,28 @@ def _table_of(manager: Any, archive, population, encoder):
         y = np.column_stack(
             [
                 np.asarray(quantity.values(Data(rows=rows)), dtype=float)
-                for _, _, quantity in columns
+                for _, _, quantity, _ in columns
             ]
         )
     else:
         y = np.empty((len(rows), 0), dtype=float)
-    names = [name for name, _, _ in columns]
-    kinds = [kind for _, kind, _ in columns]
-    accuracy = [bool(quantity.accuracy_target) for _, _, quantity in columns]
-    inside = _in_bounds_rows(rows)
+    names = [name for name, _, _, _ in columns]
+    kinds = [kind for _, kind, _, _ in columns]
+    accuracy = [bool(quantity.accuracy_target) for _, _, quantity, _ in columns]
+    column_objectives = tuple(objective for _, _, _, objective in columns)
+    in_bounds = _in_bounds_rows(rows)
     population_x = (
         None
         if population is None
         else np.asarray(_collection_features(population, space, encoder), dtype=float)
     )
-    return names, kinds, accuracy, x, y, inside, population_x
+    return names, kinds, accuracy, column_objectives, x, y, in_bounds, population_x
 
 
 def _learn_with(
     manager: Any, table, candidates, *, keep: bool, query: np.ndarray | None = None
 ):
-    _names, _kinds, accuracy, x, y, inside, population_x = table
+    _names, _kinds, accuracy, column_objectives, x, y, in_bounds, population_x = table
     ok = np.isfinite(y) & np.isfinite(x).all(axis=1)[:, None]
     parts: list[tuple[Any, Any]] = []
     value = std = joint = None
@@ -211,13 +227,14 @@ def _learn_with(
         if binding is not None
         else ()
     )
+    kept = in_bounds
     if steps and x.shape[1] == len(problem.lb):
-        inside = (
+        kept = (
             np.isfinite(x).all(axis=1)
             & (x >= problem.lb).all(axis=1)
             & (x <= problem.ub).all(axis=1)
         )
-        scale = _Fitted(tuple(steps), x[inside], (problem.lb, problem.ub), x.shape[1])
+        scale = _Fitted(tuple(steps), x[kept], (problem.lb, problem.ub), x.shape[1])
     unit = (
         (lambda values: np.asarray(values, dtype=float))
         if scale is None
@@ -251,7 +268,11 @@ def _learn_with(
         targets = y[np.ix_(pick, cols)]
         source = _running_source()
         if source is not None:
-            source.learn(y[np.ix_(at[inside[at]], cols)], tuple(cols))
+            source.learn(
+                y[np.ix_(at[kept[at]], cols)],
+                tuple(cols),
+                tuple(column_objectives[column] for column in cols),
+            )
         manager.surrogate.fit(x[pick], targets)
         if _has_post_fit(manager.surrogate):
             _call_post_fit(manager.surrogate, x[pick], targets, manager.progress)
@@ -259,6 +280,12 @@ def _learn_with(
             parts.append((cols, _take_state(manager.surrogate)))
             objectives = [column for column in cols if accuracy[column]]
             if objectives and manager.accuracy_evaluator is not None:
+                if source is not None:
+                    source.learn(
+                        y[np.ix_(at[kept[at]], objectives)],
+                        tuple(objectives),
+                        tuple(column_objectives[column] for column in objectives),
+                    )
                 manager.last_accuracy = manager.accuracy_evaluator.evaluate(
                     manager.surrogate, x[pick], y[np.ix_(pick, objectives)]
                 )
@@ -374,15 +401,6 @@ class SingleSurrogateManager(SurrogateManager):
 
     def _derived_channel_kind(self, name: str) -> str | None:
         return _channel_kind_of(self, name)
-
-    def _columns(self) -> list[tuple[str, str, Any]]:
-        return _columns_of(self)
-
-    def _table(self, archive, population, encoder):
-        return _table_of(self, archive, population, encoder)
-
-    def _learn(self, table, candidates, *, keep: bool, query: np.ndarray | None = None):
-        return _learn_with(self, table, candidates, keep=keep, query=query)
 
     def _fit(self, archive, population, comparator, feature_encoder):
         return _fit_targeted(self, archive, population, comparator, feature_encoder)

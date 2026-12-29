@@ -87,7 +87,6 @@ def _codes(manager: Any, problem: Any, acquisition: Any = None) -> list[Any]:
         in {
             "check_fit_error",
             "check_fit_refused",
-            "duplicate_targets",
             "empty_targets",
             "invalid_check_fit_answer",
             "missing_acquisition_channel",

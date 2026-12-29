@@ -65,7 +65,7 @@ These acquisitions score candidate geometry directly against the archive and do 
 
 ## Targets, rows, and fit scopes
 
-`SingleSurrogateManager` chooses what to predict with `targets` and which rows to learn from with `rows`. `GlobalSurrogateManager` and `LocalSurrogateManager` are shortcuts for two common pairs. When `targets` is omitted, they keep the `training_set` path.
+`SingleSurrogateManager` chooses what to predict with `targets` and which rows to learn from with `rows`. `GlobalSurrogateManager` and `LocalSurrogateManager` are shortcuts for two common pairs. When `targets` is omitted, they use `training_set` to choose the training data; in that path, constraint values, labels, ranks, and win rates are not transformed, and a transform set on a child surrogate numbers columns among that child's own outputs, so its only objective is column 0.
 `targets` accepts `"f"` and `"g"` and expands each to all columns of the problem. The example below predicts the objective and the constraint in one model.
 
 ```python

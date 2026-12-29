@@ -64,7 +64,7 @@ page_type: concept
 
 ## targets、行、学習の単位
 
-`SingleSurrogateManager`は、予測するものを`targets`で、学習に使う行を`rows`で選びます。`GlobalSurrogateManager`と`LocalSurrogateManager`は、よく使う2組を短く書くためのものです。`targets`を省略すると、従来の`training_set`経路を使います。
+`SingleSurrogateManager`は、予測するものを`targets`で、学習に使う行を`rows`で選びます。`GlobalSurrogateManager`と`LocalSurrogateManager`は、よく使う2組を短く書くためのものです。`targets`を省略すると、`training_set`で学習データを選びます。この経路では、制約値、ラベル、順位、勝率は変換されず、子サロゲートに付けた変換の`columns`はその子自身の列の番号を表します（目的が1つだけなら0列目です）。
 `targets`は`"f"`と`"g"`を受け付け、それぞれ問題の全列に展開します。次の例は目的と制約を1つのモデルで予測します。
 
 ```python

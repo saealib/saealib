@@ -9,7 +9,6 @@ from typing import Any
 
 import numpy as np
 
-from saealib.component._transformed_calls import _rescaled_samples
 from saealib.component.base import Component
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.tree import build_tree
@@ -71,8 +70,7 @@ def _with_state(
 class _Learned:
     """Predict columns from ``x`` while restoring the fitted state per part.
 
-    ``parts`` holds ``(columns, state, maps)`` entries.  ``maps`` holds the
-    shift and width of each column in ``columns``.  A state of ``None`` uses
+    ``parts`` holds ``(columns, state)`` entries.  A state of ``None`` uses
     the model as it is and is not put back.
     """
 
@@ -81,19 +79,13 @@ class _Learned:
         self.parts = tuple(parts)
         self.n = n
 
-    def __call__(
-        self, candidates_x: Any
-    ) -> tuple[np.ndarray, np.ndarray | None, tuple[Any, Any] | None]:
+    def __call__(self, candidates_x: Any) -> Any:
         """Return predicted values, standard deviations, and joint information."""
         x = np.atleast_2d(np.asarray(candidates_x, dtype=float))
         value = np.full((len(x), self.n), np.nan, dtype=float)
         std: np.ndarray | None = None
         joint: tuple[Any, Any] | None = None
-        for cols, state, maps in self.parts:
-            if len(maps) != len(cols):
-                raise ValidationError(
-                    f"maps has {len(maps)} entries for {len(cols)} columns"
-                )
+        for cols, state in self.parts:
             with _with_state(state):
                 prediction = self.model.predict(x)
             if prediction.value.shape != (len(x), len(cols)):
@@ -101,26 +93,12 @@ class _Learned:
                     f"{type(self.model).__name__}.predict returned shape "
                     f"{prediction.value.shape}; expected {(len(x), len(cols))}"
                 )
-            for position, target in enumerate(cols):
-                shift, width = maps[position]
-                value[:, target] = prediction.value[:, position] * width + shift
-                if prediction.std is not None:
-                    if std is None:
-                        std = np.full_like(value, np.nan)
-                    std[:, target] = prediction.std[:, position] * width
+            value[:, cols] = prediction.value
+            if prediction.std is not None:
+                if std is None:
+                    std = np.full_like(value, np.nan)
+                std[:, cols] = prediction.std
             if len(cols) == self.n:
                 main = prediction.channels[prediction._main]
-                widths = np.asarray([width for _, width in maps], dtype=float)
-                shifts = np.asarray([shift for shift, _ in maps], dtype=float)
-                covariance = main.covariance
-                if covariance is not None and not (
-                    self.n == 1 or bool(np.all(widths == widths[0]))
-                ):
-                    covariance = None
-                elif covariance is not None:
-                    covariance = covariance * widths[0] ** 2
-                samples = main.samples
-                if samples is not None:
-                    samples = _rescaled_samples(samples, shifts, widths, True)
-                joint = (covariance, samples)
+                joint = (main.covariance, main.samples)
         return value, std, joint

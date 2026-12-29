@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, ClassVar, cast
 
@@ -10,10 +9,12 @@ import numpy as np
 
 from saealib.algorithms.base import _require_role
 from saealib.component._bindings import _binding_of
+from saealib.component._transformed_calls import _running_source
 from saealib.component._transforms import _choose, _Fitted
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population.population import _in_bounds_rows
 from saealib.registry import register
+from saealib.surrogate._learning_state import _Learned, _take_state
 from saealib.surrogate.accuracy import AccuracyEvaluator
 from saealib.surrogate.base import Surrogate
 from saealib.surrogate.learning import (
@@ -25,15 +26,12 @@ from saealib.surrogate.learning import (
     PerCandidate,
     RowSelector,
     Shared,
-    _Learned,
-    _take_state,
-    _transformed_targets,
-    checked_groups,
-    checked_rows,
-    split,
+    _checked_groups,
+    _checked_rows,
+    _split,
 )
 from saealib.surrogate.learning import (
-    distances as _array_distances,
+    _distances as _array_distances,
 )
 from saealib.surrogate.manager import (
     _MANAGER_OWNER,
@@ -115,9 +113,19 @@ class SingleSurrogateManager(SurrogateManager):
         if not specs:
             raise ValidationError("SingleSurrogateManager needs at least one target")
         self.targets = list(targets)
+        if len(set(self.targets)) != len(self.targets):
+            raise ValidationError(
+                f"targets must not repeat an entry, got {self.targets!r}"
+            )
         self._targets = tuple(specs)
         self.rows = _row_selector_of(rows)
         self.fit_scope = _fit_scope_of(fit_scope)
+        if accuracy_evaluator is not None and not self.fit_scope.one_fit:
+            raise ConfigurationError(
+                f"{type(self.fit_scope).__name__} does not have one_fit=True, so "
+                "accuracy_evaluator cannot be used with it; use a fit_scope with "
+                "one_fit=True or omit accuracy_evaluator"
+            )
         self.accuracy_evaluator = accuracy_evaluator
 
     def _derived_channel_kind(self, name: str) -> str | None:
@@ -152,23 +160,7 @@ class SingleSurrogateManager(SurrogateManager):
         names = [name for name, _, _ in columns]
         kinds = [kind for _, kind, _ in columns]
         accuracy = [bool(quantity.accuracy_target) for _, _, quantity in columns]
-        binding = _binding_of(self.surrogate)
-        steps = (
-            _choose(binding.settings, binding.position, self.surrogate, "f").steps
-            if binding is not None
-            else ()
-        )
         inside = _in_bounds_rows(rows)
-        maps: list[tuple[float, float]] = []
-        for column in range(y.shape[1]):
-            ok = inside & np.isfinite(y[:, column])
-            if steps and ok.any():
-                shift, width = _Fitted(
-                    tuple(steps), y[ok, column : column + 1], None, 1
-                ).shift_and_width
-                maps.append((float(shift[0]), float(width[0])))
-            else:
-                maps.append((0.0, 1.0))
         population_x = (
             None
             if population is None
@@ -176,12 +168,12 @@ class SingleSurrogateManager(SurrogateManager):
                 _collection_features(population, space, encoder), dtype=float
             )
         )
-        return names, kinds, accuracy, x, y, maps, population_x
+        return names, kinds, accuracy, x, y, inside, population_x
 
     def _learn(self, table, candidates, *, keep: bool, query: np.ndarray | None = None):
-        _names, _kinds, accuracy, x, y, maps, population_x = table
+        _names, _kinds, accuracy, x, y, inside, population_x = table
         ok = np.isfinite(y) & np.isfinite(x).all(axis=1)[:, None]
-        parts: list[tuple[Any, Any, Any]] = []
+        parts: list[tuple[Any, Any]] = []
         value = std = joint = None
         if not keep:
             if query is None:
@@ -223,30 +215,26 @@ class SingleSurrogateManager(SurrogateManager):
                 population_x=population_x,
             )
 
-        groups = split(
+        groups = _split(
             ok, not bool(getattr(self.surrogate, "independent_outputs", False))
         )
         missing: list[int] = []
         for cols, usable in groups:
             at = np.flatnonzero(usable)
-            local = checked_rows(self.rows.select(data_at(at)), len(at))
+            local = _checked_rows(self.rows.select(data_at(at)), len(at))
             pick = at[local]
             if not len(pick):
                 missing.extend(cols)
                 continue
-            targets = np.column_stack(
-                [
-                    (y[pick, column] - maps[column][0]) / maps[column][1]
-                    for column in cols
-                ]
-            )
-            with _transformed_targets(self.surrogate):
-                self.surrogate.fit(x[pick], targets)
-                if _has_post_fit(self.surrogate):
-                    _call_post_fit(self.surrogate, x[pick], targets, self.progress)
-            column_maps = [maps[column] for column in cols]
+            targets = y[np.ix_(pick, cols)]
+            source = _running_source()
+            if source is not None:
+                source.learn(y[np.ix_(at[inside[at]], cols)], tuple(cols))
+            self.surrogate.fit(x[pick], targets)
+            if _has_post_fit(self.surrogate):
+                _call_post_fit(self.surrogate, x[pick], targets, self.progress)
             if keep:
-                parts.append((cols, _take_state(self.surrogate), column_maps))
+                parts.append((cols, _take_state(self.surrogate)))
                 objectives = [column for column in cols if accuracy[column]]
                 if objectives and self.accuracy_evaluator is not None:
                     self.last_accuracy = self.accuracy_evaluator.evaluate(
@@ -255,7 +243,7 @@ class SingleSurrogateManager(SurrogateManager):
             else:
                 assert value is not None
                 one_value, one_std, one_joint = _Learned(
-                    self.surrogate, [(cols, None, column_maps)], y.shape[1]
+                    self.surrogate, [(cols, None)], y.shape[1]
                 )(query)
                 value[:, cols] = one_value[:, cols]
                 if one_std is not None:
@@ -266,12 +254,6 @@ class SingleSurrogateManager(SurrogateManager):
                     joint = one_joint
         if missing:
             columns = ", ".join(str(column) for column in sorted(set(missing)))
-            warnings.warn(
-                f"{type(self).__name__} could not learn target columns {columns}: "
-                "the row selector returned no rows",
-                RuntimeWarning,
-                stacklevel=3,
-            )
             raise ValidationError(
                 f"target columns {columns} cannot be predicted because the row "
                 "selector returned no rows"
@@ -306,7 +288,7 @@ class SingleSurrogateManager(SurrogateManager):
             value = np.full((len(q), len(names)), np.nan, dtype=float)
             std = None
             joint = None
-            groups = checked_groups(self.fit_scope.groups(Data(candidates=q)), len(q))
+            groups = _checked_groups(self.fit_scope.groups(Data(candidates=q)), len(q))
             for group in groups:
                 values, deviations, one = self._learn(
                     table, q[group], keep=False, query=q[group]

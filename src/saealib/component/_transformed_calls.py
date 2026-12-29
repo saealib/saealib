@@ -11,9 +11,7 @@ from __future__ import annotations
 
 import copy
 import warnings
-from collections.abc import Generator, Mapping
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Mapping
 from functools import cached_property
 from typing import Any, Final
 
@@ -32,47 +30,22 @@ from saealib.component._transforms import _Fitted, _own_setting
 from saealib.exceptions import ConfigurationError, ValidationError
 
 _FITTED: Final = "_fitted_transform"
-_TRANSFORMED_TARGETS: Final[ContextVar[frozenset[int]]] = ContextVar(
-    "saealib_transformed_targets", default=frozenset()
-)
-
-
-@contextmanager
-def _transformed_targets(model: Any) -> Generator[None]:
-    """Mark fits of ``model`` and its child components as already transformed."""
-    from saealib.component.tree import build_tree
-
-    tree = build_tree(model)
-    marked = frozenset(id(tree[position]) for position in tree)
-    token = _TRANSFORMED_TARGETS.set(_TRANSFORMED_TARGETS.get() | marked)
-    try:
-        yield
-    finally:
-        _TRANSFORMED_TARGETS.reset(token)
-
-
-def _is_transformed(component: Any) -> bool:
-    """Return whether ``component`` is marked as already transformed."""
-    return id(component) in _TRANSFORMED_TARGETS.get()
 
 
 class _Arguments:
     """The arguments of one role call, read and replaced by parameter name."""
 
-    __slots__ = ("args", "kwargs", "places", "transformed")
+    __slots__ = ("args", "kwargs", "places")
 
     def __init__(
         self,
         places: Mapping[str, int],
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
-        *,
-        transformed: bool = False,
     ) -> None:
         self.places = places
         self.args = args
         self.kwargs = kwargs
-        self.transformed = transformed
 
     def get(self, name: str) -> Any:
         """Return the argument, or ``None`` when the call does not give it."""
@@ -108,6 +81,16 @@ class _Source:
         self.parts: dict[Any, dict[str, _Part]] = {}
         self.fitted: dict[tuple[Any, str, int], _Fitted | None] = {}
         self._searched: tuple[_Fitted, np.ndarray] | None = None
+        self.targets: np.ndarray | None = None
+        self._learning: tuple[int, ...] | None = None
+
+    def learn(self, targets: np.ndarray, columns: tuple[int, ...]) -> None:
+        """Take the rows chosen for ``columns``, the targets now learned."""
+        if self.targets is None or columns != self._learning:
+            self._learning = columns
+            self.targets = targets
+            for found in [key for key in self.fitted if key[1] == "f"]:
+                del self.fitted[found]
 
     @cached_property
     def features(self) -> np.ndarray:
@@ -122,6 +105,8 @@ class _Source:
         """Return the rows a step is measured on: finite and inside the bounds."""
         from saealib.population.population import _in_bounds_rows
 
+        if name == "f" and self.targets is not None:
+            return self.targets
         values = self.features if name == "x" else self.archive.get_array("f")
         values = np.asarray(values, dtype=float)
         return values[_in_bounds_rows(self.archive) & np.isfinite(values).all(axis=1)]
@@ -215,6 +200,13 @@ def _fit_f(
     part: _Part | None, position: Any, source: _Source | None, width: int, own: Any
 ) -> _Fitted | None:
     """Measure the steps for objectives, or targets, in ``width`` columns."""
+    if part is not None and source is not None and source.targets is not None:
+        steps = part.steps
+        if not steps:
+            return None
+        whole = width == source.targets.shape[1]
+        columns = list(range(width)) if whole else list(part.objectives)
+        return _measured(steps, width, source, position, "f", own, columns=columns)
     steps = () if part is None else part.objective_steps(width)
     if part is None or not steps:
         return None
@@ -369,7 +361,7 @@ def _fit_surrogate(
         if parts["x"].steps:
             x = np.asarray(x, dtype=float)
             fitted_x = _fit_x(parts["x"], binding.position, source, x.shape[1], x)
-        if parts["f"].steps and not call.transformed:
+        if parts["f"].steps:
             y = np.asarray(y, dtype=float)
             columns = y.reshape(len(y), -1)
             fitted_f = _fit_f(

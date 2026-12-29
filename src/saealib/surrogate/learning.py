@@ -7,21 +7,15 @@ from typing import Any, cast
 import numpy as np
 
 from saealib._argument_checks import _non_negative_int
-from saealib.component._transformed_calls import _transformed_targets  # noqa: F401
 from saealib.component.base import Component
 from saealib.component.roles import ParameterSpec, Role, RoleMethod, register_role
 from saealib.exceptions import ValidationError
 from saealib.registry import register
-from saealib.surrogate._learning_state import (  # noqa: F401
-    _Learned,
-    _take_state,
-    _with_state,
-)
 
 _MISSING_DATA = "data has no {name!r}; available: {available}"
 
 
-def readonly(array: Any) -> np.ndarray | None:
+def _readonly(array: Any) -> np.ndarray | None:
     """Return a read-only view that cannot become writable again."""
     if array is None:
         return None
@@ -40,7 +34,7 @@ class Data:
     def __init__(self, **values: Any) -> None:
         for name, value in values.items():
             self.__dict__[name] = (
-                readonly(value) if isinstance(value, np.ndarray) else value
+                _readonly(value) if isinstance(value, np.ndarray) else value
             )
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -56,7 +50,7 @@ class Data:
         raise AttributeError(_MISSING_DATA.format(name=name, available=available))
 
 
-def distances(rows: np.ndarray, points: np.ndarray) -> np.ndarray:
+def _distances(rows: np.ndarray, points: np.ndarray) -> np.ndarray:
     """Return the Euclidean distances from every point to every row."""
     row_array = np.asarray(rows, dtype=float)
     point_array = np.atleast_2d(np.asarray(points, dtype=float))
@@ -73,7 +67,7 @@ def distances(rows: np.ndarray, points: np.ndarray) -> np.ndarray:
     )
 
 
-def nearest(distance_rows: np.ndarray, k: int) -> np.ndarray:
+def _nearest(distance_rows: np.ndarray, k: int) -> np.ndarray:
     """Return the row numbers nearest to one or more points."""
     matrix = np.asarray(distance_rows, dtype=float)
     if matrix.ndim != 2:
@@ -89,7 +83,7 @@ def nearest(distance_rows: np.ndarray, k: int) -> np.ndarray:
     return np.unique(np.concatenate(near)).astype(np.intp, copy=False)
 
 
-def split(usable: np.ndarray, together: bool) -> list[tuple[list[int], np.ndarray]]:
+def _split(usable: np.ndarray, together: bool) -> list[tuple[list[int], np.ndarray]]:
     """Group columns that can use the same rows."""
     mask = np.asarray(usable, dtype=bool)
     if mask.ndim != 2:
@@ -103,7 +97,7 @@ def split(usable: np.ndarray, together: bool) -> list[tuple[list[int], np.ndarra
     return [(cols, mask[:, cols[0]]) for cols in groups.values()]
 
 
-def checked_groups(labels: Any, n: int) -> list[np.ndarray]:
+def _checked_groups(labels: Any, n: int) -> list[np.ndarray]:
     """Return the candidate row numbers of each group label."""
     group = np.asarray(labels)
     if group.shape != (n,) or (
@@ -116,7 +110,7 @@ def checked_groups(labels: Any, n: int) -> list[np.ndarray]:
     return [np.flatnonzero(group == key) for key in dict.fromkeys(group.tolist())]
 
 
-def checked_rows(rows: Any, n: int) -> np.ndarray:
+def _checked_rows(rows: Any, n: int) -> np.ndarray:
     """Return unique row numbers in ``[0, n)`` as an integer array."""
     picked = np.asarray(rows)
     bad = f"select() must return unique row numbers in [0, {n}); got {rows!r}"
@@ -276,7 +270,7 @@ class NearestRows(RowSelector):
             points = data.candidates
             if points is None:
                 raise ValidationError("NearestRows needs candidates")
-        return nearest(data.distances(points), self.k)
+        return _nearest(data.distances(points), self.k)
 
 
 @register()

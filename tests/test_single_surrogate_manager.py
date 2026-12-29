@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+import warnings
 from typing import Any
 
 import numpy as np
 import pytest
 from _support.component_fakes import archive_from_rows
 from _support.learning_fixtures import (
+    AlternatingGroups,
     EmptyRows,
+    IndependentRecordingModel,
     IndependentStateForbiddenModel,
+    JointScaledModel,
+    OverridingFitDeclaredModel,
+    OverridingFitModel,
+    OverridingPredictModel,
+    RecordingGPR,
     RecordingScaledModel,
     archive_with_columns,
 )
@@ -17,6 +25,8 @@ from _support.problems import (
     multi_objective_sphere_problem,
     optional_constraint_sphere_problem,
 )
+from _support.surrogate_fixtures import FixedAccuracyEvaluator
+from _support.transform_probes import probe_optimizer, probe_problem
 
 import saealib as sl
 from saealib import (
@@ -32,16 +42,17 @@ from saealib import (
 )
 from saealib.surrogate import (
     AllRows,
-    F,
-    G,
+    FitScope,
     NearestRows,
     PerCandidate,
+    PerObjectiveSurrogate,
+    PostFitSurrogate,
     RBFSurrogate,
     Shared,
+    SingleSurrogateManager,
     SklearnGPRSurrogate,
 )
 from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.surrogate.single import SingleSurrogateManager
 
 ARCHIVE_X = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [0.5, 0.5]])
 ARCHIVE_F = np.array([[1.0], [2.0], [3.0], [4.0]])
@@ -68,19 +79,44 @@ def _model() -> RBFSurrogate:
 
 
 def test_manager_imports_from_its_public_module_and_declares_models() -> None:
+    import saealib.surrogate as surrogate
+
     assert SingleSurrogateManager.__module__ == "saealib.surrogate.single"
+    assert surrogate.SingleSurrogateManager is SingleSurrogateManager
+    assert "SingleSurrogateManager" in surrogate.__all__
+    assert "F" not in surrogate.__all__ and not hasattr(surrogate, "F")
+    assert "G" not in surrogate.__all__ and not hasattr(surrogate, "G")
     assert not hasattr(sl, "SingleSurrogateManager")
     assert sl.NearestRows is NearestRows
     assert sl.PerCandidate is PerCandidate
     assert RBFSurrogate.independent_outputs is True
     assert SklearnGPRSurrogate.independent_outputs is True
-    assert F(0).accuracy_target is True
-    assert G(0).accuracy_target is False
     model = _model()
     manager = SingleSurrogateManager(model, targets=["f"])
     assert manager.surrogate is model
     assert isinstance(manager.fit_scope, Shared)
     assert manager.fit_scope.one_fit is True
+    problem = optional_constraint_sphere_problem(constrained=True)
+    archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F, g=ARCHIVE_G)
+    evaluator = FixedAccuracyEvaluator(0.8)
+    objective = SingleSurrogateManager(
+        RecordingScaledModel(),
+        targets=["f"],
+        rows=AllRows(),
+        accuracy_evaluator=evaluator,
+    )
+    with standalone(objective, problem=problem, rng=np.random.default_rng(18)):
+        objective.fit(archive)
+    assert objective.last_accuracy is not None
+    constraint = SingleSurrogateManager(
+        RecordingScaledModel(),
+        targets=["g"],
+        rows=AllRows(),
+        accuracy_evaluator=evaluator,
+    )
+    with standalone(constraint, problem=problem, rng=np.random.default_rng(19)):
+        constraint.fit(archive)
+    assert constraint.last_accuracy is None
 
 
 @pytest.mark.parametrize("strategy", ["IB", "PS", "GB"])
@@ -204,7 +240,7 @@ def test_invalid_targets_scopes_and_shared_candidate_rows_are_refused() -> None:
         manager.fit(archive)
 
 
-def test_empty_row_selection_warns_and_refuses_before_prediction() -> None:
+def test_empty_row_selection_is_refused_without_warning() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F)
     manager = SingleSurrogateManager(
@@ -212,10 +248,12 @@ def test_empty_row_selection_warns_and_refuses_before_prediction() -> None:
     )
     with (
         standalone(manager, problem=problem, rng=np.random.default_rng(8)),
-        pytest.warns(RuntimeWarning, match="returned no rows"),
-        pytest.raises(ValidationError, match="cannot be predicted"),
+        warnings.catch_warnings(record=True) as caught,
     ):
-        manager.predict(np.array([[0.0, 0.0]]), archive, refit=True)
+        warnings.simplefilter("always")
+        with pytest.raises(ValidationError, match="row selector returned no rows"):
+            manager.predict(np.array([[0.0, 0.0]]), archive, refit=True)
+    assert not [w for w in caught if issubclass(w.category, RuntimeWarning)]
 
 
 def test_candidate_scope_predicts_immediately_without_state_data() -> None:
@@ -233,3 +271,200 @@ def test_candidate_scope_predicts_immediately_without_state_data() -> None:
     assert len(model.seen_y) == 4
     assert prediction.value.shape == (2, 2)
     assert np.isfinite(prediction.value).all()
+
+
+def test_per_objective_gpr_children_receive_standardized_targets() -> None:
+    pytest.importorskip("sklearn")
+    problem = multi_objective_sphere_problem(2)
+    objectives = np.array(
+        [
+            [5000.0, 0.020],
+            [5200.0, 0.022],
+            [5100.0, 0.018],
+            [5400.0, 0.024],
+        ]
+    )
+    archive = archive_with_columns(ARCHIVE_X, objectives)
+    children = [RecordingGPR(), RecordingGPR()]
+    manager = SingleSurrogateManager(
+        PerObjectiveSurrogate(children), targets=["f"], rows=AllRows()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(11)):
+        prediction = manager.predict(
+            np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
+        )
+    for child in children:
+        seen = child.seen_y[0]
+        assert seen.shape[1] == 1
+        np.testing.assert_allclose(seen.mean(axis=0), 0.0, atol=1e-12)
+        np.testing.assert_allclose(seen.std(axis=0), 1.0, atol=1e-12)
+    assert prediction.channels["objective"].value.shape == (2, 2)
+    assert np.isfinite(prediction.value).all()
+
+
+def test_post_fit_gpr_inner_receives_standardized_targets() -> None:
+    pytest.importorskip("sklearn")
+    problem = multi_objective_sphere_problem(1)
+    objectives = np.array([[5000.0], [5300.0], [5600.0], [5100.0]])
+    archive = archive_with_columns(ARCHIVE_X, objectives)
+    inner = RecordingGPR()
+    manager = SingleSurrogateManager(
+        PostFitSurrogate(inner), targets=["f"], rows=AllRows()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(12)):
+        prediction = manager.predict(
+            np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
+        )
+    seen = inner.seen_y[0]
+    np.testing.assert_allclose(seen.mean(axis=0), 0.0, atol=1e-12)
+    np.testing.assert_allclose(seen.std(axis=0), 1.0, atol=1e-12)
+    assert prediction.value.shape == (2, 1)
+    assert np.isfinite(prediction.value).all()
+
+
+def test_combined_objective_and_constraint_columns_are_scaled_separately() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    objectives = np.array([[5000.0], [5200.0], [5100.0], [5400.0]])
+    constraints = np.array([[0.020], [0.024], [0.016], [0.028]])
+    archive = archive_from_rows(ARCHIVE_X, f=objectives, g=constraints)
+    model = RecordingScaledModel()
+    manager = SingleSurrogateManager(model, targets=["f", "g"], rows=AllRows())
+    with standalone(manager, problem=problem, rng=np.random.default_rng(13)):
+        prediction = manager.predict(
+            np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
+        )
+    seen = model.seen_y[0]
+    assert seen.shape == (4, 2)
+    np.testing.assert_allclose(seen.mean(axis=0), 0.0, atol=1e-12)
+    np.testing.assert_allclose(seen.std(axis=0), 1.0, atol=1e-12)
+    np.testing.assert_allclose(
+        prediction.channels["objective"].value,
+        np.broadcast_to(objectives.mean(axis=0), (2, 1)),
+    )
+    np.testing.assert_allclose(
+        prediction.channels["constraint"].value,
+        np.broadcast_to(constraints.mean(axis=0), (2, 1)),
+    )
+
+
+def test_per_objective_children_scale_combined_objective_and_constraint() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    objectives = np.array([[5000.0], [5200.0], [5100.0], [5400.0]])
+    constraints = np.array([[0.020], [0.024], [0.016], [0.028]])
+    archive = archive_from_rows(ARCHIVE_X, f=objectives, g=constraints)
+    children = [RecordingScaledModel(), RecordingScaledModel()]
+    manager = SingleSurrogateManager(
+        PerObjectiveSurrogate(children), targets=["f", "g"], rows=AllRows()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(15)):
+        prediction = manager.predict(
+            np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True
+        )
+    for child in children:
+        seen = child.seen_y[0]
+        np.testing.assert_allclose(seen.mean(axis=0), 0.0, atol=1e-12)
+        np.testing.assert_allclose(seen.std(axis=0), 1.0, atol=1e-12)
+    np.testing.assert_allclose(
+        prediction.channels["objective"].value,
+        np.broadcast_to(objectives.mean(axis=0), (2, 1)),
+    )
+    np.testing.assert_allclose(
+        prediction.channels["constraint"].value,
+        np.broadcast_to(constraints.mean(axis=0), (2, 1)),
+    )
+
+
+def test_checked_runtime_scales_per_objective_children_and_restores_units(
+    checked_runtime: Any,
+) -> None:
+    children = [RecordingScaledModel(), RecordingScaledModel()]
+    manager = SingleSurrogateManager(
+        PerObjectiveSurrogate(children), targets=["f"], rows=AllRows()
+    )
+    optimizer = probe_optimizer(manager=manager, problem=probe_problem(2))
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        live = runtime.optimizer.strategy.surrogate_manager.surrogate
+        seen = [np.array(child.seen_y[0], copy=True) for child in live.surrogates]
+        values = np.array(
+            runtime.optimizer.strategy.acquisition.seen[0]["value"], copy=True
+        )
+    for column in seen:
+        np.testing.assert_allclose(column.mean(axis=0), 0.0, atol=1e-12)
+        np.testing.assert_allclose(column.std(axis=0), 1.0, atol=1e-12)
+    assert values.shape[1] == 2
+    assert not np.allclose(values, 0.0)
+
+
+def test_multi_column_covariance_that_cannot_be_rescaled_is_refused() -> None:
+    problem = multi_objective_sphere_problem(2)
+    objectives = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0], [7.0, 8.0]])
+    archive = archive_with_columns(ARCHIVE_X, objectives)
+    manager = SingleSurrogateManager(JointScaledModel(), targets=["f"], rows=AllRows())
+    with (
+        standalone(manager, problem=problem, rng=np.random.default_rng(14)),
+        pytest.raises(ValidationError, match="cannot be rescaled"),
+    ):
+        manager.predict(np.array([[0.0, 0.0], [1.0, 1.0]]), archive, refit=True)
+
+
+def test_candidate_or_custom_group_scope_refuses_accuracy_evaluator() -> None:
+    evaluator = FixedAccuracyEvaluator(0.8)
+
+    class OneFitScope(FitScope):
+        one_fit = True
+
+        def groups(self, data: Any) -> np.ndarray:
+            return np.zeros(len(data.candidates), dtype=np.intp)
+
+    with pytest.raises(ConfigurationError, match="accuracy_evaluator"):
+        SingleSurrogateManager(
+            _model(),
+            targets=["f"],
+            rows=NearestRows(2),
+            fit_scope="candidate",
+            accuracy_evaluator=evaluator,
+        )
+    with pytest.raises(ConfigurationError, match="accuracy_evaluator"):
+        SingleSurrogateManager(
+            _model(),
+            targets=["f"],
+            fit_scope=AlternatingGroups(),
+            accuracy_evaluator=evaluator,
+        )
+    scope = OneFitScope()
+    manager = SingleSurrogateManager(
+        _model(), targets=["f"], fit_scope=scope, accuracy_evaluator=evaluator
+    )
+    assert manager.fit_scope is scope
+    assert manager.accuracy_evaluator is evaluator
+
+
+def test_repeated_targets_are_refused_at_construction() -> None:
+    for targets in (["f", "f"], ["g", "g"], ["f", "g", "f"]):
+        with pytest.raises(ValidationError, match="must not repeat"):
+            SingleSurrogateManager(_model(), targets=targets)
+
+
+def test_fit_override_drops_inherited_independent_outputs() -> None:
+    assert IndependentRecordingModel.independent_outputs is True
+    assert getattr(OverridingFitModel, "independent_outputs", False) is False
+    assert OverridingFitDeclaredModel.independent_outputs is True
+    assert OverridingPredictModel.independent_outputs is True
+
+    problem = multi_objective_sphere_problem(2)
+    values = np.array([[1.0, 10.0], [np.nan, 20.0], [3.0, 30.0], [4.0, np.inf]])
+    archive = archive_with_columns(ARCHIVE_X, values)
+    grouped = OverridingFitModel()
+    manager = SingleSurrogateManager(grouped, targets=["f"], fit_scope=Shared())
+    with standalone(manager, problem=problem, rng=np.random.default_rng(16)):
+        manager.predict(np.array([[0.0, 0.0]]), archive, refit=True)
+    assert len(grouped.seen_y) == 1
+    assert grouped.seen_y[0].shape == (2, 2)
+
+    declared = OverridingFitDeclaredModel()
+    manager = SingleSurrogateManager(declared, targets=["f"], fit_scope=Shared())
+    with standalone(manager, problem=problem, rng=np.random.default_rng(17)):
+        manager.predict(np.array([[0.0, 0.0]]), archive, refit=True)
+    assert len(declared.seen_y) == 2
+    assert all(seen.shape == (3, 1) for seen in declared.seen_y)

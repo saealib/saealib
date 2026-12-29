@@ -15,8 +15,8 @@ from saealib.surrogate import (
     PredictionTarget,
     RegressionSurrogate,
     RowSelector,
+    SklearnGPRSurrogate,
 )
-from saealib.surrogate.learning import distances
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 from saealib.transforms import StandardScaling
 
@@ -106,7 +106,16 @@ def selection_data(
         rows=rows,
         archive="archive",
         population="population",
-        distances=lambda points: distances(matrix, points),
+        distances=lambda points: np.sqrt(
+            np.sum(
+                (
+                    np.atleast_2d(np.asarray(points, dtype=float))[:, None, :]
+                    - matrix[None, :, :]
+                )
+                ** 2,
+                axis=2,
+            )
+        ),
     )
 
 
@@ -134,6 +143,14 @@ class InPlaceStateModel(RegressionSurrogate):
         rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
         value = np.full((rows, 1), self._state[1] + self._state[2])
         return SurrogatePrediction.objective(value=value)
+
+
+class ToggleFailModel(InPlaceStateModel):
+    """Fail prediction while fitted on the mean 2.0 state."""
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        super().fit(train_x, train_y)
+        self.fail = bool(self._state[1] == 2.0)
 
 
 class UncopyableStateModel(InPlaceStateModel):
@@ -164,6 +181,36 @@ class RecordingScaledModel(RegressionSurrogate):
         rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
         mean = self._values.mean(axis=0).reshape(1, -1)
         return SurrogatePrediction.objective(value=np.tile(mean, (rows, 1)))
+
+
+class RecordingGPR(SklearnGPRSurrogate):
+    """Record the targets each fit receives before fitting the GPR."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(optimizer=None, random_state=0, **kwargs)
+        self.seen_y: list[np.ndarray] = []
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        values = np.asarray(train_y, dtype=float).reshape(len(train_x), -1)
+        self.seen_y.append(np.array(values, copy=True))
+        return super().fit(train_x, train_y)
+
+
+class JointScaledModel(RegressionSurrogate):
+    """Predict a covariance for two objectives under the default scaling."""
+
+    default_transform: ClassVar = {"x": None, "f": StandardScaling()}
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        channel = PredictionChannel(
+            value=np.zeros((rows, 2)),
+            covariance=np.tile(np.eye(2), (rows, 1, 1)),
+        )
+        return SurrogatePrediction({"objective": channel})
 
 
 class CallsOtherModel(RecordingScaledModel):
@@ -245,6 +292,35 @@ class IndependentStateForbiddenModel(RecordingScaledModel):
     def __init__(self) -> None:
         super().__init__()
         self._guard = _UncopyableValue()
+
+
+class IndependentRecordingModel(RecordingScaledModel):
+    """A recording model that declares outputs independent."""
+
+    independent_outputs = True
+
+
+class OverridingFitModel(IndependentRecordingModel):
+    """An independent model whose own fit override drops that declaration."""
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        return super().fit(train_x, train_y)
+
+
+class OverridingFitDeclaredModel(IndependentRecordingModel):
+    """An overriding-fit model that declares outputs independent itself."""
+
+    independent_outputs = True
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        return super().fit(train_x, train_y)
+
+
+class OverridingPredictModel(IndependentRecordingModel):
+    """An independent model that overrides predict, not fit."""
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        return super().predict(test_x)
 
 
 def archive_with_columns(x: Any, f: Any) -> Archive:

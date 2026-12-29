@@ -36,6 +36,15 @@ class Surrogate(Component):
     # GP implementation will override this with True.
     provides_uncertainty: bool = False
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if (
+            "fit" in cls.__dict__
+            and "independent_outputs" not in cls.__dict__
+            and getattr(cls, "independent_outputs", False)
+        ):
+            cls.independent_outputs = False
+
     @abstractmethod
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """

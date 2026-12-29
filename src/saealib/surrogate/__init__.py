@@ -19,9 +19,7 @@ from saealib.surrogate.base import (
 from saealib.surrogate.learning import (
     AllRows,
     Data,
-    F,
     FitScope,
-    G,
     NearestRows,
     PerCandidate,
     PopulationRows,
@@ -50,6 +48,7 @@ from saealib.surrogate.rbf_kernels import (
     RBFKernel,
     ThinPlateSplineKernel,
 )
+from saealib.surrogate.single import SingleSurrogateManager
 from saealib.surrogate.sklearn_surrogate import (
     SklearnClassificationSurrogate,
     SklearnGPRSurrogate,
@@ -94,10 +93,8 @@ __all__ = [
     "ConstraintObjectiveSet",
     "CubicKernel",
     "Data",
-    "F",
     "FeasibilityClassificationSet",
     "FitScope",
-    "G",
     "GaussianKernel",
     "GenCtrlSwitcher",
     "GlobalSurrogateManager",
@@ -129,6 +126,7 @@ __all__ = [
     "RegressionSurrogate",
     "RowSelector",
     "Shared",
+    "SingleSurrogateManager",
     "SklearnClassificationSurrogate",
     "SklearnGPRSurrogate",
     "SklearnLGBMSurrogate",

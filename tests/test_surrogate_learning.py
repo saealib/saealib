@@ -6,13 +6,22 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_fakes import archive_from_rows
 from _support.learning_fixtures import (
     AlternatingGroups,
+    IndependentRecordingModel,
+    OverridingFitModel,
     PenalizedTarget,
+    RecordingScaledModel,
     ReverseRows,
+    archive_with_columns,
     mixed_direction_problem,
     sample_rows,
     selection_data,
+)
+from _support.problems import (
+    multi_objective_sphere_problem,
+    optional_constraint_sphere_problem,
 )
 
 from saealib import ConfigurationError, ValidationError, standalone
@@ -20,22 +29,14 @@ from saealib.component import roles_of
 from saealib.surrogate import (
     AllRows,
     Data,
-    F,
-    G,
+    FitScope,
     NearestRows,
     PerCandidate,
     PopulationRows,
     PredictionTarget,
     RowSelector,
     Shared,
-)
-from saealib.surrogate.learning import (
-    checked_groups,
-    checked_rows,
-    distances,
-    nearest,
-    readonly,
-    split,
+    SingleSurrogateManager,
 )
 
 X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 2.0], [2.0, 2.0]])
@@ -60,104 +61,230 @@ def test_data_refuses_writes_and_reports_available_names() -> None:
         data.__missing_dunder__
 
 
-def test_readonly_handles_none_and_non_buffer_values() -> None:
-    assert readonly(None) is None
+def test_data_read_only_handles_none_and_non_buffer_values() -> None:
     labels = np.array(["a", "b"], dtype=object)
-    frozen = readonly(labels)
-    assert frozen is not None
-    assert frozen.flags.writeable is False
+    data = Data(labels=labels, missing=None)
+    assert data.missing is None
+    assert data.labels.flags.writeable is False
     with pytest.raises(ValueError):
-        frozen.setflags(write=True)
+        data.labels.setflags(write=True)
 
 
 def test_distances_computes_euclidean_rows_and_refuses_shape_mismatch() -> None:
-    result = distances(X, np.array([[0.0, 0.0], [1.0, 2.0]]))
+    seen: list[np.ndarray] = []
+    errors: list[str] = []
+
+    class CaptureRows(RowSelector):
+        def select(self, data: Data) -> np.ndarray:
+            seen.append(np.array(data.distances(np.array([[0.0, 0.0], [1.0, 2.0]]))))
+            try:
+                data.distances(np.zeros((1, 3)))
+            except ValidationError as error:
+                errors.append(str(error))
+            return np.arange(len(data.x), dtype=np.intp)
+
+    archive = archive_from_rows(X, f=np.zeros((4, 1)))
+    rows = CaptureRows().with_transform(x=None)
+    manager = SingleSurrogateManager(
+        RecordingScaledModel(), targets=["f"], rows=rows, fit_scope="shared"
+    )
+    with standalone(
+        manager,
+        problem=multi_objective_sphere_problem(1),
+        rng=np.random.default_rng(0),
+    ):
+        manager.fit(archive)
+    result = seen[0]
     np.testing.assert_allclose(result[0], [0.0, 1.0, 2.0, np.sqrt(8.0)])
-    np.testing.assert_allclose(result[1], [np.sqrt(5.0), 2.0, np.sqrt(1.0), 1.0])
-    assert distances(X, np.empty((0, 2))).shape == (0, 4)
-    with pytest.raises(ValidationError):
-        distances(X, np.zeros((2, 3)))
-    with pytest.raises(ValidationError):
-        distances(np.zeros(2), np.zeros((1, 2)))
+    np.testing.assert_allclose(result[1], [np.sqrt(5.0), 2.0, 1.0, 1.0])
+    assert errors and "width differs" in errors[0]
 
 
 def test_nearest_preserves_tie_order_for_one_point_and_unions_multiple_points() -> None:
+    def data_with(matrix: np.ndarray) -> Data:
+        return Data(
+            x=X,
+            distances=lambda points: matrix,
+            candidates=np.array([[0.0, 0.5]]),
+            population_x=None,
+        )
+
     one = np.array([[0.5, 0.5, 0.1, 0.1]])
-    np.testing.assert_array_equal(nearest(one, 2), [2, 3])
+    np.testing.assert_array_equal(NearestRows(2).select(data_with(one)), [2, 3])
     many = np.array([[0.1, 0.4, 0.2], [0.9, 0.1, 0.8]])
-    np.testing.assert_array_equal(nearest(many, 2), [0, 1, 2])
-    assert nearest(many, 0).size == 0
-    assert nearest(np.empty((0, 3)), 2).size == 0
+    np.testing.assert_array_equal(NearestRows(2).select(data_with(many)), [0, 1, 2])
+    assert NearestRows(0).select(data_with(many)).size == 0
+    assert (
+        NearestRows(2)
+        .select(
+            Data(
+                x=np.zeros((3, 2)),
+                distances=lambda points: np.empty((0, 3)),
+                candidates=np.array([[0.0, 0.0]]),
+                population_x=None,
+            )
+        )
+        .size
+        == 0
+    )
     with pytest.raises(ValidationError):
-        nearest(np.array([0.1, 0.2]), 1)
+        NearestRows(1).select(data_with(np.array([0.1, 0.2])))
     with pytest.raises(ValidationError):
-        nearest(many, -1)
+        NearestRows(-1)
+    with pytest.raises(ValidationError):
+        NearestRows(1).select(
+            Data(x=X, distances=lambda points: np.empty((1, 4)), candidates=None)
+        )
 
 
 def test_split_groups_columns_by_usable_mask_or_intersects_rows() -> None:
-    usable = np.array([[True, False, True], [False, False, True], [True, True, False]])
-    independent = split(usable, False)
-    assert [cols for cols, _ in independent] == [[0], [1], [2]]
-    shared = split(usable, True)
-    assert [cols for cols, _ in shared] == [[0, 1, 2]]
-    np.testing.assert_array_equal(shared[0][1], [False, False, False])
+    problem = multi_objective_sphere_problem(2)
 
-    same = np.array([[True, True, False], [False, False, False]])
-    grouped = split(same, False)
-    assert [cols for cols, _ in grouped] == [[0, 1], [2]]
-    np.testing.assert_array_equal(grouped[0][1], [True, False])
-    np.testing.assert_array_equal(grouped[1][1], [False, False])
-    with pytest.raises(ValidationError):
-        split(np.array([True, False]), False)
+    def seen_targets(values: np.ndarray, model: Any, seed: int) -> list[np.ndarray]:
+        archive = archive_with_columns(X, values)
+        manager = SingleSurrogateManager(model, targets=["f"], rows=AllRows())
+        with standalone(manager, problem=problem, rng=np.random.default_rng(seed)):
+            manager.fit(archive)
+        return model.seen_y
+
+    same_mask = np.array([[1.0, 10.0], [np.nan, np.nan], [3.0, 30.0], [np.nan, np.nan]])
+    independent = IndependentRecordingModel()
+    seen = seen_targets(same_mask, independent, 1)
+    assert len(seen) == 1 and seen[0].shape == (2, 2)
+
+    different_mask = np.array([[1.0, 10.0], [np.nan, 20.0], [3.0, 30.0], [4.0, np.inf]])
+    independent = IndependentRecordingModel()
+    seen = seen_targets(different_mask, independent, 2)
+    assert [item.shape for item in seen] == [(3, 1), (3, 1)]
+
+    grouped = OverridingFitModel()
+    seen = seen_targets(different_mask, grouped, 3)
+    assert len(seen) == 1 and seen[0].shape == (2, 2)
 
 
 def test_checked_groups_uses_equal_labels_in_first_seen_order() -> None:
-    groups = checked_groups(np.array([5, 5, -1, 5, 2]), 5)
-    assert [group.tolist() for group in groups] == [[0, 1, 3], [2], [4]]
-    assert checked_groups(np.array([], dtype=float), 0) == []
-    with pytest.raises(ValidationError):
-        checked_groups(np.array([0, 1]), 3)
-    with pytest.raises(ValidationError):
-        checked_groups(np.array([[0, 1]], dtype=int), 1)
-    with pytest.raises(ValidationError):
-        checked_groups(np.array([0.0, np.nan]), 2)
+    class FixedGroups(FitScope):
+        def __init__(self, labels: Any) -> None:
+            self.labels = labels
+
+        def groups(self, data: Data) -> np.ndarray:
+            del data
+            return self.labels
+
+    class CandidateRecorder(RowSelector):
+        def __init__(self) -> None:
+            self.seen: list[np.ndarray] = []
+
+        def select(self, data: Data) -> np.ndarray:
+            self.seen.append(np.array(data.candidates, copy=True))
+            return np.arange(len(data.x), dtype=np.intp)
+
+    problem = multi_objective_sphere_problem(1)
+    archive = archive_with_columns(X, np.zeros((4, 1)))
+    rows = CandidateRecorder()
+    manager = SingleSurrogateManager(
+        RecordingScaledModel(),
+        targets=["f"],
+        rows=rows,
+        fit_scope=FixedGroups(np.array([5, 5, -1, 5, 2])),
+    )
+    q = np.column_stack([np.arange(5.0), np.arange(5.0)])
+    with standalone(manager, problem=problem, rng=np.random.default_rng(4)):
+        manager.predict(q, archive, refit=True)
+    groups = [seen[:, 0].tolist() for seen in rows.seen]
+    assert groups == [[0.0, 1.0, 3.0], [2.0], [4.0]]
+
+    for labels in (
+        np.array([0, 1]),
+        np.array([[0, 1, 2]], dtype=int),
+        np.array([0.0, np.nan, np.nan]),
+    ):
+        bad = SingleSurrogateManager(
+            RecordingScaledModel(),
+            targets=["f"],
+            rows=AllRows(),
+            fit_scope=FixedGroups(labels),
+        )
+        with (
+            standalone(bad, problem=problem, rng=np.random.default_rng(5)),
+            pytest.raises(ValidationError, match=r"groups\(\) must return"),
+        ):
+            bad.predict(np.zeros((3, 2)), archive, refit=True)
+
+    empty = SingleSurrogateManager(
+        RecordingScaledModel(),
+        targets=["f"],
+        rows=AllRows(),
+        fit_scope=FixedGroups(np.array([], dtype=float)),
+    )
+    with standalone(empty, problem=problem, rng=np.random.default_rng(6)):
+        result = empty.predict(np.empty((0, 2)), archive, refit=True)
+    assert result.value.shape == (0, 1)
 
 
 def test_checked_rows_accepts_unique_in_range_rows_and_refuses_the_rest() -> None:
-    picked = checked_rows([2, 0], 3)
-    assert picked.dtype == np.dtype(np.intp)
-    np.testing.assert_array_equal(picked, [2, 0])
-    assert checked_rows([], 0).size == 0
-    for bad in (
-        [0, 0],
-        [3],
-        [-1],
-        [0.5],
-        [True],
-        [[0]],
-    ):
-        with pytest.raises(ValidationError):
-            checked_rows(bad, 3)
+    class FixedRows(RowSelector):
+        def __init__(self, rows: Any) -> None:
+            self.rows = rows
+
+        def select(self, data: Data) -> Any:
+            del data
+            return self.rows
+
+    problem = multi_objective_sphere_problem(1)
+    archive = archive_with_columns(X[:3], np.zeros((3, 1)))
+    model = RecordingScaledModel()
+    manager = SingleSurrogateManager(
+        model, targets=["f"], rows=FixedRows([2, 0]), fit_scope=Shared()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(7)):
+        manager.fit(archive)
+    np.testing.assert_array_equal(model.seen_x[0], X[:3][[2, 0]])
+
+    for bad in ([0, 0], [3], [-1], [0.5], [True], [[0]]):
+        rejected = SingleSurrogateManager(
+            RecordingScaledModel(),
+            targets=["f"],
+            rows=FixedRows(bad),
+            fit_scope=Shared(),
+        )
+        with (
+            standalone(rejected, problem=problem, rng=np.random.default_rng(8)),
+            pytest.raises(ValidationError, match=r"select\(\) must return"),
+        ):
+            rejected.fit(archive)
 
 
-def test_bundled_targets_read_the_selected_rows_and_answer_direction() -> None:
+def test_bundled_targets_read_the_selected_rows_and_report_means() -> None:
     rows = sample_rows()
     data = Data(rows=rows)
-    np.testing.assert_array_equal(F(1).values(data), [10.0, 20.0, 30.0])
-    np.testing.assert_array_equal(G(0).values(data), [4.0, 5.0, 6.0])
-    assert F(0).levels is None
     np.testing.assert_array_equal(PenalizedTarget().values(data), [41.0, 52.0, 63.0])
 
-    problem = mixed_direction_problem()
-    second = F(1)
-    with standalone(second, problem=problem):
-        assert second.direction == 1.0
-    with pytest.raises(ConfigurationError):
-        _ = second.direction
-    with pytest.raises(ValidationError):
-        F(-1)
-    with pytest.raises(ValidationError):
-        G(True)
+    mixed = mixed_direction_problem()
+    objective_archive = archive_with_columns(X[:3], rows.f)
+    objective_manager = SingleSurrogateManager(
+        RecordingScaledModel(), targets=["f"], rows=AllRows(), fit_scope=Shared()
+    )
+    with standalone(objective_manager, problem=mixed, rng=np.random.default_rng(9)):
+        prediction = objective_manager.predict(
+            np.zeros((1, 2)), objective_archive, refit=True
+        )
+    np.testing.assert_allclose(prediction.channels["objective"].value[0], [2.0, 20.0])
+
+    constrained = optional_constraint_sphere_problem(constrained=True)
+    constraint_archive = archive_from_rows(X[:3], f=rows.f[:, :1], g=rows.g)
+    constraint_manager = SingleSurrogateManager(
+        RecordingScaledModel(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
+    )
+    with standalone(
+        constraint_manager, problem=constrained, rng=np.random.default_rng(10)
+    ):
+        constraint_prediction = constraint_manager.predict(
+            np.zeros((1, 2)), constraint_archive, refit=True
+        )
+    np.testing.assert_allclose(
+        constraint_prediction.channels["constraint"].value[0], [5.0]
+    )
 
 
 def test_row_selectors_choose_sources_and_rows_without_hard_coded_names() -> None:
@@ -208,9 +335,10 @@ def test_fit_scopes_split_candidates_and_refuse_missing_candidates() -> None:
 
 
 def test_roles_cover_the_three_component_kinds_and_refuse_changed_signatures() -> None:
-    assert [(r.name, [m.name for m in r.methods]) for r in roles_of(F)] == [
-        ("prediction_target", ["values"])
+    target_roles = [
+        (r.name, [m.name for m in r.methods]) for r in roles_of(PredictionTarget)
     ]
+    assert target_roles == [("prediction_target", ["values"])]
     assert [(r.name, [m.name for m in r.methods]) for r in roles_of(NearestRows)] == [
         ("row_selector", ["source", "select"])
     ]
@@ -230,3 +358,20 @@ def test_roles_cover_the_three_component_kinds_and_refuse_changed_signatures() -
             namespace,
         )
     assert refused.value.code == "role_signature_mismatch"
+
+
+def test_learning_helpers_are_private_and_state_names_are_not_reimported() -> None:
+    import saealib.surrogate.learning as learning
+
+    for name in (
+        "readonly",
+        "distances",
+        "nearest",
+        "split",
+        "checked_groups",
+        "checked_rows",
+        "_Learned",
+        "_take_state",
+        "_with_state",
+    ):
+        assert not hasattr(learning, name), name

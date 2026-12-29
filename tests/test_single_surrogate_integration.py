@@ -47,9 +47,9 @@ from saealib.surrogate import (
     PerCandidate,
     RBFSurrogate,
     Shared,
+    SingleSurrogateManager,
 )
 from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.surrogate.single import SingleSurrogateManager
 
 
 def _strategy(problem: Any, manager: Any, kind: str = "IB", **options: Any) -> Any:

@@ -35,7 +35,7 @@ page_type: concept
 
 交叉を行うかどうかは、親の組ごとに、全型に共通の現在の`crossover.prob`で決まります。組み込みの整数・カテゴリ用交叉演算子に別の`prob`を指定しても、この判定は変わりません。整数交叉の変数ごとの確率を設定するには、`prob_var`を指定した`CrossoverIntegerSBX`を`integer_crossover`に渡してください。
 
-`GA.ask()`は親個体を変数型ごとの列に分割し、各`Crossover`を該当する列だけに適用してから結果を組み立て直します。既定のバッチモードでは型ごとの`crossover_batch()`を各列に適用し、逐次モードでは型ごとの`crossover()`を呼び出して従来のペア単位のルーティングと乱数列を保ちます。この仕組み上、`integer_crossover`/`categorical_crossover`へ独自クラスを渡す場合、その`n_children`/`n_parents`を連続変数用の`crossover`と一致させる必要があります。一致しない場合は`ConfigurationError`になります。
+`GA.ask()`は親個体を変数型ごとの列に分割し、各`Crossover`を該当する列だけに適用してから結果を組み立て直します。既定のバッチモードでは型ごとの`crossover_batch()`を各列に適用し、逐次モードでは型ごとの`crossover()`を呼び出して従来のペア単位のルーティングと乱数列を保ちます。この仕組み上、`integer_crossover`/`categorical_crossover`へ独自クラスを渡す場合、その`n_children`/`n_parents`を、問題にその変数型があるときに連続変数用の`crossover`と一致させる必要があります。有効な変数型で一致しない場合は`ConfigurationError`になります。問題に含まれない型の演算子は無視されるため、連続変数だけの問題では`PymooCrossover(PCX())`のような親3・子1の交叉を既定の整数用・カテゴリ用演算子のまま使えます。
 
 変数の型と`Crossover`の対応づけは[Problem](../problem_and_ranking/problem.md)の`variables`引数で決まります。
 

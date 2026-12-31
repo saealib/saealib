@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.EqualityConstraint &#8212; saealib 0.1.1.dev272+g523ba6d3e documentation</title>
+    <title>saealib.EqualityConstraint &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=00226664"></script>
+    <script src="../../_static/documentation_options.js?v=561a4424"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -875,7 +875,7 @@
 <h1>saealib.EqualityConstraint<a class="headerlink" href="#saealib-equalityconstraint" title="Link to this heading">#</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="saealib.EqualityConstraint">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">EqualityConstraint</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">func</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tolerance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0001</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/problem/constraint.html#EqualityConstraint"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.EqualityConstraint" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">EqualityConstraint</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">func</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tolerance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0001</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">computed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/problem/constraint.html#EqualityConstraint"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.EqualityConstraint" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="saealib.InequalityConstraint.html#saealib.InequalityConstraint" title="saealib.problem.constraint.InequalityConstraint"><code class="xref py py-class docutils literal notranslate"><span class="pre">InequalityConstraint</span></code></a></p>
 <p>A single equality constraint: h(x) = 0, satisfied within a tolerance.</p>
 <p>The violation is <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">|h(x)|</span> <span class="pre">-</span> <span class="pre">tolerance)</span></code>, reusing the inequality
@@ -891,6 +891,7 @@ the equality behavior automatically.</p>
 the equality tolerance used by CEC 2006 and pymoo. The tolerance
 decides reported feasibility; an aggregator that needs the raw
 equality residual reads <code class="docutils literal notranslate"><span class="pre">g</span></code> instead of changing this tolerance.</p></li>
+<li><p><strong>computed</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -929,12 +930,13 @@ equality residual reads <code class="docutils literal notranslate"><span class="
 <p class="rubric">Method Details</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.EqualityConstraint.__init__">
-<span class="sig-prename descclassname"><span class="pre">EqualityConstraint.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">func</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tolerance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0001</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/problem/constraint.html#EqualityConstraint.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.EqualityConstraint.__init__" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">EqualityConstraint.</span></span><span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">func</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tolerance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0001</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">computed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/problem/constraint.html#EqualityConstraint.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.EqualityConstraint.__init__" title="Link to this definition">#</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>func</strong> (<em>Callable</em><em>[</em><em>[</em><em>...</em><em>]</em><em>, </em><em>Any</em><em>]</em>)</p></li>
 <li><p><strong>tolerance</strong> (<em>float</em>)</p></li>
+<li><p><strong>computed</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>
 </dl>

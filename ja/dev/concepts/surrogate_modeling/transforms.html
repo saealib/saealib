@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>値の変換 &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
+    <title>値の変換 &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=9938ddca"></script>
+    <script src="../../_static/documentation_options.js?v=cf00ff8a"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -671,10 +671,11 @@
 </div>
 <p>手順は書いた順に適用され、それぞれが前の手順を終えた値と上下限を測ります。
 <code class="docutils literal notranslate"><span class="pre">RangeScaling</span></code>と<code class="docutils literal notranslate"><span class="pre">StandardScaling</span></code>は、アーカイブのうち上下限の内側にあり、値が有限の行を測ります。少数の近傍で学習するサロゲートでも、符号化した行でも同じです。
-測るのは、サロゲートマネージャーの呼び出し1回につき1度です。そのような行がないときは、これらの手順は適用されません。</p>
+測るのは、サロゲートマネージャーの呼び出し1回につき1度です。そのような行がないときは、これらの手順は適用されません。
+入れ子にした<code class="docutils literal notranslate"><span class="pre">RowSelector</span></code>はそれぞれ自分の<code class="docutils literal notranslate"><span class="pre">x</span></code>変換で距離を計算し、自分の<code class="docutils literal notranslate"><span class="pre">f</span></code>変換で目的値を読むため、外側と内側で別の手順を使え、内側は<code class="docutils literal notranslate"><span class="pre">f=None</span></code>で変換前の目的値を読めます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">columns</span></code>は0から数えます。<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>や上の部品に付けた<code class="docutils literal notranslate"><span class="pre">f</span></code>の指定では、問題の目的の番号を表します。
 <code class="docutils literal notranslate"><span class="pre">training_set</span></code>を使う管理部品では、制約値、ラベル、順位、勝率は変換されません。<code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>の子のように1つの目的を学習するサロゲートは、変換のうち自分に関係する部分だけを使います。子サロゲート自身に付けた指定の<code class="docutils literal notranslate"><span class="pre">columns</span></code>は自分の列の番号を表すため、目的が1つだけなら0列目です。
-<code class="docutils literal notranslate"><span class="pre">targets</span></code>を使う管理部品では、サロゲート自身や<code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>の子に付けた指定でも、<code class="docutils literal notranslate"><span class="pre">columns</span></code>は常に問題の目的の番号を表します。たとえば<code class="docutils literal notranslate"><span class="pre">targets=[&quot;g&quot;,</span> <span class="pre">&quot;f&quot;]</span></code>でも<code class="docutils literal notranslate"><span class="pre">with_transform(f=StandardScaling(columns=(0,)))</span></code>は目的0に掛かります。子に同じ列番号を書いた場合も、子自身の0列目ではなく目的0を表します。こうした管理部品で<code class="docutils literal notranslate"><span class="pre">columns</span></code>を指定しない変換（モデルの既定を含む）は、<code class="docutils literal notranslate"><span class="pre">&quot;g&quot;</span></code>を含む学習するすべての対象列に掛かります。
+<code class="docutils literal notranslate"><span class="pre">targets</span></code>を使う管理部品では、サロゲート自身や<code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>の子に付けた指定でも、<code class="docutils literal notranslate"><span class="pre">columns</span></code>は常に問題の目的の番号を表します。たとえば<code class="docutils literal notranslate"><span class="pre">targets=[&quot;g&quot;,</span> <span class="pre">&quot;f&quot;]</span></code>でも<code class="docutils literal notranslate"><span class="pre">with_transform(f=StandardScaling(columns=(0,)))</span></code>は目的0に掛かります。子に同じ列番号を書いた場合も、子自身の0列目ではなく目的0を表します。こうした管理部品で<code class="docutils literal notranslate"><span class="pre">columns</span></code>を指定しない変換（モデルの既定を含む）は、<code class="docutils literal notranslate"><span class="pre">&quot;g&quot;</span></code>を含む学習するすべての対象列に掛かります。<code class="docutils literal notranslate"><span class="pre">RowSelector</span></code>は<code class="docutils literal notranslate"><span class="pre">f</span></code>の指定に従って目的値を読むため、行選択部品またはその上に付けた<code class="docutils literal notranslate"><span class="pre">with_transform(f=...)</span></code>は<code class="docutils literal notranslate"><span class="pre">data.f</span></code>に掛かります。
 <code class="docutils literal notranslate"><span class="pre">minimize</span></code>と<code class="docutils literal notranslate"><span class="pre">maximize</span></code>には同じ指定を<code class="docutils literal notranslate"><span class="pre">transform={&quot;x&quot;:</span> <span class="pre">None}</span></code>として渡せます。部品のspecでは<code class="docutils literal notranslate"><span class="pre">transform</span></code>というキーに書きます。</p>
 <p>指定は構成の一部なので、実行中に付け直すことはできません。
 変えるときは、新しい指定を持つ部品に置き換えます。

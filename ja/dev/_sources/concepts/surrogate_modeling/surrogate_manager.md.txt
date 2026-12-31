@@ -10,6 +10,8 @@ page_type: concept
 マネージャーは`Optimizer(problem, surrogate=manager)`で渡すか、実行時に`ReplaceComponent("strategy.surrogate_manager", manager)`で置き換えます。
 `surrogate=`に素の`Surrogate`を渡すと、問題向けの既定マネージャーで包まれます。学習データや精度評価を選ぶ場合はマネージャーを渡します。
 
+制約のある問題では、既定の管理部品が、`minimize`、`maximize`、`Optimizer`、実行時の組み立てのいずれでも、mainアーカイブの行で目的とすべての制約を学習します。既定であることはフレームワークが作成したときに記録し、設定が変わるまでコピーとpresetを通して保ちます。`n_neighbors`や`transform`、`accuracy_evaluator`などを追加した場合は保持して明示した管理部品として扱います。明示した管理部品は設定どおりに動かし、制約を学習しない場合は準備時に`constraints_not_learned`警告を出します。既定の管理部品では、モデルの`check_fit`が制約列を拒否して目的列を受け入れる場合、目的と制約を要求したのにモデルが目的列の数だけを返す場合、またはモデルが受け取る行で制約列を学習できない場合（有限の値がない、RBFで有限の行が1本だけ、`CubicKernel`・`ThinPlateSplineKernel`・`polynomial_degree=1`の多項式基底に対して行が少なすぎるかアフィン従属、`SklearnLGBMSurrogate`で2行未満、出力をまとめて学ぶモデルで全列が有限な行がない）に、そのすべての行で目的だけを学ぶフォールバックにして、そのモデルについて`constraint_learning_fallback`警告を1回出し、`LocalSurrogateManager(model)`で警告なしに目的だけを学び続ける方法と`PerObjectiveSurrogate([...])`で制約も学ぶ方法を示します。モデルを替えると新しいモデルに判断し直し、そのモデルもフォールバックする場合は改めて警告を出します。既定の管理部品では、`TorchSurrogate.check_fit`は厳密に`nn.Linear`である層、または最後のモジュールが厳密に`nn.Linear`である厳密な`nn.Sequential`からのみ対象列の幅を読み取り、それ以外のモジュールと`predict`を上書きした派生クラスには幅を返しません。読み取れた幅が一致しない場合はフィット前に拒否し、目的列だけを返すモデルは予測の形から検出して、目的だけを学ぶ場合に使う行で目的に再フィットします。制約の`targets`を明示した管理部品でモデルがその列を拒否する場合は実行前に`check_fit_refused`で拒否し、モデルが目的列だけを返す場合はフォールバックせず予測の形のエラーを出します。どちらにも同じ案内を含めます。既定の管理部品で制約列を要求しているときにサロゲートの`fit`が例外を送出すると、同じ2つの案内を含む実行時警告を出した後で元の例外をそのまま再送出します。警告を例外にする設定でも、警告が元の例外を置き換えることはありません。目的だけを学ぶフォールバックが学習対象の制約を落とした場合、計算指定の列も含めて部分的な制約チャンネルは公開せず、獲得関数が制約チャンネルを読むときは準備時に不足を報告します。`computed=True`の制約は学習せず、`evaluation_adapter`を含む評価器のペイロードを使って、評価回数に数えずに候補ごとに直接計算し、目的だけを学ぶ管理部品でも予測標準偏差は0になります。すべての制約が計算指定のときは、目的だけを学ぶ管理部品でも完全な正確値の制約チャンネルを供給します。詳細は[制約と違反の集約](../problem_and_ranking/constraints.md)を参照してください。
+
 ## SurrogateManagerの役割
 
 `SurrogateManager`は、学習データ、フィット、予測、精度報告を協調させます。
@@ -65,7 +67,7 @@ page_type: concept
 ## targets、行、学習の単位
 
 `SingleSurrogateManager`は、予測するものを`targets`で、学習に使う行を`rows`で選びます。`GlobalSurrogateManager`と`LocalSurrogateManager`は、よく使う2組を短く書くためのものです。`targets`を省略すると、`training_set`で学習データを選びます。この経路では、制約値、ラベル、順位、勝率は変換されず、子サロゲートに付けた変換の`columns`はその子自身の列の番号を表します（目的が1つだけなら0列目です）。
-`targets`は`"f"`と`"g"`を受け付け、それぞれ問題の全列に展開します。次の例は目的と制約を1つのモデルで予測します。
+`targets`は`"f"`と`"g"`を受け付け、それぞれ問題の列に展開します。`computed=True`の制約は学習する制約列から除き、直接計算した値で埋めます。次の例は目的と制約を1つのモデルで予測します。
 
 ```python
 import numpy as np
@@ -105,7 +107,7 @@ result = runtime.result()
 print(result.archive.get_array("f").shape[1], result.archive.get_array("g").shape[1])
 ```
 
-`rows`は学習元と学習に使う行を決めます。`AllRows()`はアーカイブの全行、`PopulationRows()`は個体群、`NearestRows(k)`は候補ごとに最も近い`k`行を使います。`NearestRows(k, around="population")`は個体群に最も近い行を使い、共有学習にも使えます。独自の`RowSelector`は`select(data)`から`data.x`の行番号を返します。
+`rows`は学習元と学習に使う行を決めます。`AllRows()`はアーカイブの全行、`PopulationRows()`は個体群、`NearestRows(k)`は候補ごとに最も近い`k`行を使います。`NearestRows(k, around="population")`は個体群に最も近い行を使い、共有学習にも使えます。独自の`RowSelector`は`select(data)`から`data.x`の行番号を返し、対応する目的列を`data.f`で読めます。`data.f`にはその部品の`f`変換が掛かります。距離にはその行選択部品自身の`x`変換を使い、行選択部品を別の行選択部品の中に入れた場合も、それぞれが自分の変換で距離を計算します。
 `fit_scope`は学習の単位を決めます。`"shared"`は1回だけ学習して全候補で使い回し、`"candidate"`は候補または候補の群ごとに学習します。独自の`FitScope`は候補ごとに1つの群ラベルを返します。ラベルは全候補をちょうど1回ずつ含む必要があり、型によらずNaNは拒否されます。`one_fit = True`は全候補で1回学習することを表します。`around="population"`を書かない`NearestRows(k)`は候補ごとの学習が必要なので、`"shared"`との組み合わせは準備時に拒否されます。`AllRows()`と候補ごとの学習の組み合わせは警告になります。
 `accuracy_evaluator`は`one_fit=True`の学習単位が必要で、目的（`"f"`）の列だけを評価します。実行前の検査では、目的列だけについても`check_fit`を呼びます。`targets`を使う場合、精度はすべての目的列が有限な共通行のうち、行の部品が選んだ行で1回だけ計算します。直前に学習した列と行がその目的列と共通行に一致しない場合は、目的列と共通行だけで学び直してから評価し、この学び直しでも`post_fit`を呼びます。その選択が0行なら、前回の値を残さず空の`SurrogateAccuracy()`にします。`targets=["g"]`のように目的の列を含まない指定に`accuracy_evaluator`を付けると、構築時に拒否されます。
 
@@ -242,7 +244,7 @@ class ConstantAcquisition(AcquisitionFunction):
         return AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```
 
-`targets`を使う管理部品では、行、モデル、獲得関数も同じ境界で拡張できます。独自の`RowSelector`は`select(data)`から`data.x`の行番号を返し、`source(data)`を上書きするとアーカイブではなく個体群を使えます。
+`targets`を使う管理部品では、行、モデル、獲得関数も同じ境界で拡張できます。独自の`RowSelector`は`select(data)`から`data.x`の行番号を返し、対応する目的列を`data.f`で読めます。`source(data)`を上書きするとアーカイブではなく個体群を使えます。
 
 ```python
 import numpy as np
@@ -260,7 +262,7 @@ class CenterRows(RowSelector):
         return np.argsort(data.distances(center)[0])[: self.k]
 ```
 
-独自の`RegressionSurrogate`は`fit`と`predict`を実装します。`check_fit(data)`は`data.n_features`（符号化後の幅。分からないときは`None`）と`data.targets`（各項目は`name`と`levels`を持つ）を受け取り、`True`、理由の文字列、または`None`を返します。`PostFitSurrogate.check_fit`は内側のモデルの答えを返します。`PerObjectiveSurrogate.check_fit`は自分の列数を確認した後、各子モデルに対応する1列と同じ`n_features`を渡します。最初の拒否の理由を返し、拒否がなく子のどれかが`None`を返した場合は`None`を返します。`fit`を上書きした派生クラスでは、組み込みの`check_fit`規則により`None`になります。
+独自の`RegressionSurrogate`は`fit`と`predict`を実装します。`check_fit(data)`は`data.n_features`（符号化後の幅。分からないときは`None`）と`data.targets`（各項目は`name`と`levels`を持つ）を受け取り、`True`、理由の文字列、または`None`を返します。`PostFitSurrogate.check_fit`は内側のモデルの答えを返します。`PerObjectiveSurrogate.check_fit`は自分の列数を確認した後、各子モデルに対応する1列と同じ`n_features`を渡します。最初の拒否の理由を返し、拒否がなく子のどれかが`None`を返した場合は`None`を返します。`fit`を上書きした派生クラスでは、組み込みの`check_fit`規則により`None`になります。`TorchSurrogate.check_fit`でも、`predict`を上書きした派生クラスには幅の答えを返しません。
 
 ```python
 import numpy as np

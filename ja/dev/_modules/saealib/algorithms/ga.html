@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.ga &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
+    <title>saealib.algorithms.ga &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=9938ddca"></script>
+    <script src="../../../_static/documentation_options.js?v=cf00ff8a"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1114,12 +1114,17 @@ window.runMermaid = runMermaid;</script>
     <span class="n">crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
     <span class="n">integer_crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
     <span class="n">categorical_crossover</span><span class="p">:</span> <span class="n">Crossover</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">integer</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">categorical</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse typed crossovers that cannot route the configured parent groups.&quot;&quot;&quot;</span>
-    <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_op</span> <span class="ow">in</span> <span class="p">(</span>
-        <span class="p">(</span><span class="s2">&quot;integer_crossover&quot;</span><span class="p">,</span> <span class="n">integer_crossover</span><span class="p">),</span>
-        <span class="p">(</span><span class="s2">&quot;categorical_crossover&quot;</span><span class="p">,</span> <span class="n">categorical_crossover</span><span class="p">),</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Refuse typed crossovers that cannot route the active parent groups.&quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">_op</span><span class="p">,</span> <span class="n">_used</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="s2">&quot;integer_crossover&quot;</span><span class="p">,</span> <span class="n">integer_crossover</span><span class="p">,</span> <span class="n">integer</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">&quot;categorical_crossover&quot;</span><span class="p">,</span> <span class="n">categorical_crossover</span><span class="p">,</span> <span class="n">categorical</span><span class="p">),</span>
     <span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_used</span><span class="p">:</span>
+            <span class="k">continue</span>
         <span class="k">if</span> <span class="n">_op</span><span class="o">.</span><span class="n">n_children</span> <span class="o">!=</span> <span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_name</span><span class="si">}</span><span class="s2">.n_children=</span><span class="si">{</span><span class="n">_op</span><span class="o">.</span><span class="n">n_children</span><span class="si">}</span><span class="s2"> must equal &quot;</span>
@@ -1366,7 +1371,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">popsize</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pop</span><span class="p">)</span>
     <span class="n">mixed</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">or</span> <span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="o">.</span><span class="n">any</span><span class="p">())</span>
     <span class="k">if</span> <span class="n">mixed</span><span class="p">:</span>
-        <span class="n">_require_typed_crossover</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="n">integer_crossover</span><span class="p">,</span> <span class="n">categorical_crossover</span><span class="p">)</span>
+        <span class="n">_require_typed_crossover</span><span class="p">(</span>
+            <span class="n">crossover</span><span class="p">,</span>
+            <span class="n">integer_crossover</span><span class="p">,</span>
+            <span class="n">categorical_crossover</span><span class="p">,</span>
+            <span class="n">integer</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()),</span>
+            <span class="n">categorical</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()),</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="n">n_pair</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">count</span> <span class="o">/</span> <span class="n">crossover</span><span class="o">.</span><span class="n">n_children</span><span class="p">)</span>
@@ -1621,10 +1632,6 @@ window.runMermaid = runMermaid;</script>
             <span class="n">categorical_mutation</span>
             <span class="k">if</span> <span class="n">categorical_mutation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="k">else</span> <span class="n">MutationCategorical</span><span class="p">(</span><span class="n">prob_var</span><span class="o">=</span><span class="n">typed_prob_var</span><span class="p">)</span>
-        <span class="p">)</span>
-
-        <span class="n">_require_typed_crossover</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span>
         <span class="p">)</span></div>
 
 
@@ -1635,9 +1642,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">check_problem</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">problem</span><span class="p">:</span> <span class="n">ProblemView</span><span class="p">,</span> <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Check the bound problem&#39;s bounds before the component enters.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Check the bound problem&#39;s bounds and active typed crossovers.&quot;&quot;&quot;</span>
         <span class="k">del</span> <span class="n">population_size</span>
         <span class="n">_driver_bounds</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">problem</span><span class="p">))</span>
+        <span class="n">_require_typed_crossover</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">crossover</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">integer_crossover</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">categorical_crossover</span><span class="p">,</span>
+            <span class="n">integer</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()),</span>
+            <span class="n">categorical</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">categorical_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()),</span>
+        <span class="p">)</span>
         <span class="k">for</span> <span class="n">prefix</span><span class="p">,</span> <span class="n">mask</span> <span class="ow">in</span> <span class="p">(</span>
             <span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">continuous_mask</span><span class="p">),</span>
             <span class="p">(</span><span class="s2">&quot;integer_&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">integer_mask</span><span class="p">),</span>

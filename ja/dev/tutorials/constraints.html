@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>制約付き最適化 &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
+    <title>制約付き最適化 &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=9938ddca"></script>
+    <script src="../_static/documentation_options.js?v=cf00ff8a"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -588,7 +588,8 @@
 <span class="n">UB</span> <span class="o">=</span> <span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="n">DIM</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">g1(x)</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>を満たす解だけが実行可能解です。</p>
+<p><code class="docutils literal notranslate"><span class="pre">g1(x)</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code>を満たす解だけが実行可能解です。
+制約のある問題では、既定のサロゲートがmainアーカイブの行で目的とすべての制約を学習します。明示した管理部品は設定どおりに動かし、制約を省いた場合は警告を出します。制約の<code class="docutils literal notranslate"><span class="pre">targets</span></code>を明示した管理部品でモデルがその列を拒否する場合は実行前に拒否します。自分の関数を持つ制約は<code class="docutils literal notranslate"><span class="pre">computed=True</span></code>を付けると、学習せず候補ごとに直接計算できます。詳細は<a class="reference internal" href="../concepts/problem_and_ranking/constraints.html"><span class="std std-doc">制約と違反の集約</span></a>を参照してください。</p>
 </section>
 <section id="id2">
 <h2>制約を定義する<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
@@ -739,7 +740,7 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>非ベクトルゲノム（順列や系列）は準備時に<code class="docutils literal notranslate"><span class="pre">repair=</span></code>を拒否し、既定の動作を保ちます。
+<p><code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は整数変数だけの問題を準備時と直接の修復呼び出しで拒否します。有限差分には小数の摂動が必要なためです。連続・整数の混合問題は変わりなく動作し、修復後に整数変数を丸めます。非ベクトルゲノム（順列や系列）は準備時に<code class="docutils literal notranslate"><span class="pre">repair=</span></code>を拒否し、既定の動作を保ちます。
 探索側の移動する緩和には、引き続き比較器の規則の<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=...)</span></code>と<code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>を使います。その緩和は報告される実行可能性も違反の集約も変えません。</p>
 </section>
 <section id="conceptreference">

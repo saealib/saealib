@@ -48,8 +48,8 @@ For each parent pair, `GA` uses the current `crossover.prob` to make one crossov
 
 `GA.ask()` splits parent individuals into columns by variable type, applies each `Crossover` only to its corresponding columns, and then reassembles the results.
 The default batch mode calls each type's `crossover_batch()` on its columns; sequential mode calls each type's `crossover()` and preserves the earlier per-pair routing and random-number sequence.
-Because of this mechanism, if you pass a custom class to `integer_crossover`/`categorical_crossover`, its `n_children`/`n_parents` must match the continuous-variable `crossover`.
-A mismatch raises `ConfigurationError`.
+Because of this mechanism, if you pass a custom class to `integer_crossover`/`categorical_crossover`, its `n_children`/`n_parents` must match the continuous-variable `crossover` when the problem has that variable type.
+A mismatch for an active variable type raises `ConfigurationError`; operators for types absent from the problem are ignored, so a continuous-only problem can use a 3-parent, 1-child crossover such as `PymooCrossover(PCX())` with the default typed operators.
 
 The correspondence between variable types and `Crossover` is determined by [Problem](../problem_and_ranking/problem.md)'s `variables` argument.
 

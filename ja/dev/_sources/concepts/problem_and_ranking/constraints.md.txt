@@ -20,6 +20,58 @@ Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`�
 `Problem`は生の値だけを保持します。`evaluate_constraints(x)`は生の`g(x)`を、`evaluate(x)`は生の目的値を返します。
 評価器は生の`f`と`g`を返し、実行側がすべての評価経路（初期評価、driver、非同期、islands、transition、再試行、warm start）で1か所だけ`cv`を計算します。
 
+## 制約の学習
+
+制約のある問題では、既定のサロゲート管理部品が、`minimize`、`maximize`、`Optimizer`、実行時の組み立てのいずれでも、mainアーカイブの行で目的とすべての制約を学習します。既定であることはフレームワークが作成したときに記録し、設定が変わるまでコピーとpresetを通して保ちます。明示した`SurrogateManager`は設定どおりに動かし、制約を学習しない場合は準備時に`constraints_not_learned`警告を出します。既定の管理部品（サロゲートを省略したとき、または素のモデルを渡したとき）では、モデルの`check_fit`が制約列を拒否して目的列を受け入れる場合、目的と制約を要求したのにモデルが目的列の数だけを返す場合、またはモデルが受け取る行で制約列を学習できない場合（有限の値がない、RBFで有限の行が1本だけ、`CubicKernel`・`ThinPlateSplineKernel`・`polynomial_degree=1`の多項式基底に対して行が少なすぎるかアフィン従属、`SklearnLGBMSurrogate`で2行未満、出力をまとめて学ぶモデルで全列が有限な行がない）に、そのすべての行で目的だけを学ぶフォールバックにして、そのモデルについて`constraint_learning_fallback`警告を1回出し、`LocalSurrogateManager(model)`で警告なしに目的だけを学び続ける方法と`PerObjectiveSurrogate([...])`で制約も学ぶ方法を示します。モデルを替えると新しいモデルに判断し直し、そのモデルもフォールバックする場合は改めて警告を出します。`TorchSurrogate.check_fit`はフィット前に厳密に`nn.Linear`である層、または最後のモジュールが厳密に`nn.Linear`である厳密な`nn.Sequential`からのみ対象列の幅を読み取り、それ以外のモジュールと`predict`を上書きした派生クラスには幅を返しません。目的列だけを返すモデルは目的だけを学ぶ場合に使う行で目的に再フィットします。既定の管理部品で制約列を要求しているときにサロゲートの`fit`が例外を送出すると、同じ2つの案内を含む実行時警告を出した後で元の例外をそのまま再送出し、警告を例外にする設定でも警告が元の例外を置き換えることはありません。制約の`targets`を明示した管理部品でモデルがその列を拒否する場合は、フォールバックせず実行前に`check_fit_refused`で拒否し、モデルが目的列だけを返す場合は予測の形のエラーを出します。どちらにも同じ案内を含めます。
+
+自分の関数を持つ制約は、`InequalityConstraint(func, computed=True)`や`EqualityConstraint(func, computed=True)`のように`computed=True`を付けると、学習せず候補ごとに直接計算できます。計算する制約は`ConstraintObjectiveSet`、`KNNConstraintObjectiveSet`、および局所精度評価のleave-one-outの学習からも除かれ、すべての制約が計算指定のときは学習する制約列が残らないためこれらの学習データ集合は拒否します。計算する制約の関数は、予測を作るときに評価器のペイロード（候補のゲノムと`Problem.evaluation_adapter`、予測時に利用できる候補ID）で候補ごとに評価されます。リクエストIDやメタデータなど計画前には得られない情報に依存するアダプターでは、採点時と評価時で値が変わりえます。予測列は正確な値を持ち、その列の標準偏差を0にし（すべての制約が計算指定で目的だけを学ぶ管理部品の場合も同じです）、これらの呼び出しは評価回数（`fe`）に数えません。すべての制約が計算指定のときは、目的だけを学ぶ管理部品でも完全な正確値の制約チャンネルを供給し、標準偏差は0なので`ProbabilityOfFeasibility`や`ProductOfFeasibility`のような不確かさを使う獲得関数でも利用できます。自分の関数を持たない制約に`computed=True`を付けると構築時に`ValidationError`になります。それ以外の制約は等式制約も含めて学習します。等式制約は学習すると予測上の候補が最適から遠い点に集まりやすいため、候補の採点に正確な値が要る安価な等式制約には`computed=True`を選べます。`FeasibilityClassificationSet`は計算指定の制約も含む全制約の実行可能性にラベルを付けます。目的だけを学ぶフォールバックが学習対象の制約を落とし、計算指定の制約もある問題では、部分的な制約チャンネルは公開しません。獲得関数や戦略が完全な制約値を必要とする場合は、準備時に制約チャンネル不足を報告します。
+
+制約ごとの分類モデルは組み込みにありません。1つの制約用の`TrainingSet`を書き、分類サロゲートと組み合わせます。組み込みの`FeasibilityClassificationSet`は全制約をまとめて1つのラベルにします。制約を使う独自の`target_kind = "score"`の学習データ集合は`learns_constraints = True`を設定します。設定しないと、管理部品が制約を学習しないという警告が準備時に出ます。
+
+```python
+import numpy as np
+from saealib import GlobalSurrogateManager, SklearnRFCClassificationSurrogate
+from saealib.surrogate import TrainingData, TrainingSet
+
+
+class ConstraintFeasibilitySet(TrainingSet):
+    """Label one constraint's feasible rows as 1 and the rest as 0."""
+
+    target_kind = "score"
+    learns_constraints = True
+
+    def __init__(self, index=0):
+        self.index = index
+
+    def build(
+        self,
+        archive,
+        population,
+        candidate_x=None,
+        *,
+        comparator=None,
+        feature_encoder=None,
+    ):
+        del population, candidate_x, comparator, feature_encoder
+        values = archive.get_array("g")[:, self.index]
+        constraint = self.problem.constraints[self.index]
+        labels = np.array(
+            [float(constraint.violation_from_value(value) == 0.0) for value in values]
+        )
+        return TrainingData(
+            train_x=archive.get_array("x"),
+            train_y=labels[:, None],
+        )
+
+
+classifier = GlobalSurrogateManager(
+    SklearnRFCClassificationSurrogate(n_estimators=20, random_state=0),
+    ConstraintFeasibilitySet(0),
+)
+```
+
+制約ごとに1つの分類器を作り、そのチャンネルを`CompositeSurrogateManager`でまとめるか、自作の管理部品や獲得関数から読みます。
+
 ## 代理モデル行への制約予測の適用
 
 戦略が真に評価されていない行を保持する場合（たとえば`IndividualBasedStrategy`の予測行、`MixedFeedback`を使う`PreSelectionStrategy`の予測行、`GenerationBasedStrategy`の内側の世代）、実行側はその行に予測した制約値と違反量を付けることができます。適用するのは、問題に制約があり、予測に保存種別`"constraint"`のチャンネルがちょうど1つあってその列数が制約数と一致し（チャンネル名は使いません）、フィードバックビルダーが`g`と`cv`の両方を`None`のまま返した場合だけです。
@@ -35,7 +87,7 @@ Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`�
 予測行がすべて同じ段なら獲得点数は変わりません。規則が複数の段を作るときは`Proposal.scores`が順位（大きいほど良い）になり、元の点数の大きさは残らず、段も点数も同じ候補は同じ順位になります。規則が返した追加の値列は獲得関数へ渡しません。拡張ラグランジュのように実行可能な行の値も変える規則では、獲得関数の基準値と単位がずれます（制限）。
 分類器と制約回帰を同じ合成サロゲート管理部品に置いた構成でも、獲得関数が制約回帰チャンネルではなく分類器のチャンネルを読む場合（たとえば目的値と実行可能性分類のチャンネルを組み合わせた獲得関数）は並べ替えを行います。比較器の段には制約回帰の予測を使い、分類器の点数はそのままにします。予測制約値は制約対応の獲得関数の代わりではありません。PoFのように制約回帰チャンネル自体を読む獲得関数は自分の点数を保ち、並べ替えの対象になりません。
 
-制限：適用するのは上記の予測制約値だけです。サロゲートを省略したときに制約モデルを自動で追加せず、`ProbabilityOfFeasibility`と`ProductOfFeasibility`も変更しません。制約の一部だけの予測、複数の制約チャンネル、列数の不一致は解釈せず無視します。制約予測チャンネルが1つ以上あるのに、複数の制約チャンネルがあるか列数が制約数と一致しないため使えない場合は、行を変更せず、実行ごとに1回`RuntimeWarning`を送出します。この検査は予測制約値を必要とする行があるかどうかに依存せず、すべての候補が実評価済みの場合やフィードバック行がない場合にも行われます。制約チャンネルがない予測と制約のない問題は、その警告を出さず制約予測なしとして扱います。独自に`g`か`cv`を返すビルダーは、その値をそのまま使い、使えない制約予測についての警告も出しません。`PSO`のパーソナルベストは制約の出所を追わず従来の目的値の出所の規則を保ちます。制約値の出所の列は非公開で、公開スキーマの約束には含まれません。
+制限：適用するのは上記の予測制約値だけです。サロゲートを省略したときは既定の管理部品が目的とすべての制約を学習し、明示した管理部品は設定どおりに動かします。`ProbabilityOfFeasibility`と`ProductOfFeasibility`は変更しません。`computed=True`の制約は、これらの判定の前に制約予測チャンネル内で直接計算した値に置き換えられます。制約の一部だけの予測、複数の制約チャンネル、列数の不一致は解釈せず無視します。制約予測チャンネルが1つ以上あるのに、複数の制約チャンネルがあるか列数が制約数と一致しないため使えない場合は、行を変更せず、実行ごとに1回`RuntimeWarning`を送出します。この検査は予測制約値を必要とする行があるかどうかに依存せず、すべての候補が実評価済みの場合やフィードバック行がない場合にも行われます。制約チャンネルがない予測と制約のない問題は、その警告を出さず制約予測なしとして扱います。独自に`g`か`cv`を返すビルダーは、その値をそのまま使い、使えない制約予測についての警告も出しません。`PSO`のパーソナルベストは制約の出所を追わず従来の目的値の出所の規則を保ちます。制約値の出所の列は非公開で、公開スキーマの約束には含まれません。
 
 ## 違反の集約
 
@@ -192,6 +244,7 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 
 GA（交叉後と突然変異後）、PSO、pymoo、DEAPはすべてこの共通の修復経路を使います。
 目的値を持たない初期候補も、評価の前に1回この経路を通ります。詳しくは[Initializer](../execution_and_evaluation/initialization.md)を参照してください。
+`GradientRepair`は整数変数だけの問題を準備時と直接の修復呼び出しで拒否します。差分勾配には小数の摂動が必要ですが、整数変数だけの問題では制約関数に整数配列が渡されるためです。連続変数を使うか`GradientRepair`を外してください。連続変数だけの問題と連続・整数の混合問題は変わりなく動作します。これらの問題では制約関数に浮動小数点配列が渡るため、すべての変数を有限差分で摂動できます。混合問題では修復後に共通の境界切り詰めと丸めの手順で整数変数を丸めます。
 非ベクトルゲノム（順列や系列）では準備時に`repair=`が明確な診断付きで拒否され、既定の動作は変わりません。
 
 ## 制約の勾配

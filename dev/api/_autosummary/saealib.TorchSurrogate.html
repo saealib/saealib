@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.TorchSurrogate &#8212; saealib 0.1.1.dev272+g523ba6d3e documentation</title>
+    <title>saealib.TorchSurrogate &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=00226664"></script>
+    <script src="../../_static/documentation_options.js?v=561a4424"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -926,7 +926,7 @@ global generators unseeded and is not restored.</p>
 <td><p>Return a copy of an inner optimization to advance in this step.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.TorchSurrogate.check_fit" title="saealib.TorchSurrogate.check_fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_fit</span></code></a></p></td>
-<td><p>Return <code class="docutils literal notranslate"><span class="pre">None</span></code> because the adapter does not know which targets fit.</p></td>
+<td><p>Refuse a target column count the readable output layer cannot return.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.TorchSurrogate.check_problem" title="saealib.TorchSurrogate.check_problem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_problem</span></code></a></p></td>
 <td><p>Check the problem this component is used with before it enters.</p></td>
@@ -1059,13 +1059,13 @@ over.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.TorchSurrogate.check_fit">
 <span class="sig-prename descclassname"><span class="pre">TorchSurrogate.</span></span><span class="sig-name descname"><span class="pre">check_fit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/surrogate/torch_surrogate.html#TorchSurrogate.check_fit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.TorchSurrogate.check_fit" title="Link to this definition">#</a></dt>
-<dd><p>Return <code class="docutils literal notranslate"><span class="pre">None</span></code> because the adapter does not know which targets fit.</p>
+<dd><p>Refuse a target column count the readable output layer cannot return.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+<dd class="field-even"><p>bool | str | None</p>
 </dd>
 </dl>
 </dd></dl>

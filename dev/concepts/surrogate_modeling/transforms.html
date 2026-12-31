@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Transforming values &#8212; saealib 0.1.1.dev272+g523ba6d3e documentation</title>
+    <title>Transforming values &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=00226664"></script>
+    <script src="../../_static/documentation_options.js?v=561a4424"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -670,10 +670,11 @@ The nearest setting wins, separately for <code class="docutils literal notransla
 </div>
 <p>Steps run in order, and each one measures what the earlier steps left, including the bounds.
 <code class="docutils literal notranslate"><span class="pre">RangeScaling</span></code> and <code class="docutils literal notranslate"><span class="pre">StandardScaling</span></code> measure the archive rows that are finite and inside the bounds, also for a surrogate that is trained on a few neighbors and for encoded rows.
-Each call of a surrogate manager measures them once, and when the archive has no such row these steps are not applied.</p>
+Each call of a surrogate manager measures them once, and when the archive has no such row these steps are not applied.
+Each nested <code class="docutils literal notranslate"><span class="pre">RowSelector</span></code> computes its distances and objective values with its own <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">f</span></code> transforms, so an outer selector and an inner selector can use different steps and an inner selector can read untransformed objectives with <code class="docutils literal notranslate"><span class="pre">f=None</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">columns</span></code> counts from 0. For <code class="docutils literal notranslate"><span class="pre">f</span></code>, a setting on the <code class="docutils literal notranslate"><span class="pre">Optimizer</span></code> or on a component above names the objectives of the problem.
 In a manager that uses <code class="docutils literal notranslate"><span class="pre">training_set</span></code>, constraint values, labels, ranks, and win rates are not transformed. A surrogate that learns one objective, as in <code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>, takes the part of the transform that concerns it; a setting on that child surrogate itself names its own columns, so its only objective is column 0.
-In a manager that uses <code class="docutils literal notranslate"><span class="pre">targets</span></code>, <code class="docutils literal notranslate"><span class="pre">columns</span></code> always names objectives of the problem, also on a surrogate or on a child of <code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>. For example, <code class="docutils literal notranslate"><span class="pre">with_transform(f=StandardScaling(columns=(0,)))</span></code> scales objective 0 even when <code class="docutils literal notranslate"><span class="pre">targets=[&quot;g&quot;,</span> <span class="pre">&quot;f&quot;]</span></code>. On a child, the same column number names objective 0, not the child’s own column 0. A transform on such a manager without <code class="docutils literal notranslate"><span class="pre">columns</span></code>, including the model’s default, applies to every learned target column, including <code class="docutils literal notranslate"><span class="pre">&quot;g&quot;</span></code>.
+In a manager that uses <code class="docutils literal notranslate"><span class="pre">targets</span></code>, <code class="docutils literal notranslate"><span class="pre">columns</span></code> always names objectives of the problem, also on a surrogate or on a child of <code class="docutils literal notranslate"><span class="pre">PerObjectiveSurrogate</span></code>. For example, <code class="docutils literal notranslate"><span class="pre">with_transform(f=StandardScaling(columns=(0,)))</span></code> scales objective 0 even when <code class="docutils literal notranslate"><span class="pre">targets=[&quot;g&quot;,</span> <span class="pre">&quot;f&quot;]</span></code>. On a child, the same column number names objective 0, not the child’s own column 0. A transform on such a manager without <code class="docutils literal notranslate"><span class="pre">columns</span></code>, including the model’s default, applies to every learned target column, including <code class="docutils literal notranslate"><span class="pre">&quot;g&quot;</span></code>. A <code class="docutils literal notranslate"><span class="pre">RowSelector</span></code> reads its objective values through its <code class="docutils literal notranslate"><span class="pre">f</span></code> setting, so <code class="docutils literal notranslate"><span class="pre">with_transform(f=...)</span></code> on a row selector (or above it) applies to <code class="docutils literal notranslate"><span class="pre">data.f</span></code>.
 <code class="docutils literal notranslate"><span class="pre">minimize</span></code> and <code class="docutils literal notranslate"><span class="pre">maximize</span></code> take the same setting as <code class="docutils literal notranslate"><span class="pre">transform={&quot;x&quot;:</span> <span class="pre">None}</span></code>, and a component spec takes it under the key <code class="docutils literal notranslate"><span class="pre">transform</span></code>.</p>
 <p>A setting is part of the configuration, so a run does not accept a new one.
 To change it, replace the component with one that has the new setting.

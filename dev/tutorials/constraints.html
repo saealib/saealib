@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Constrained Optimization &#8212; saealib 0.1.1.dev272+g523ba6d3e documentation</title>
+    <title>Constrained Optimization &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=00226664"></script>
+    <script src="../_static/documentation_options.js?v=561a4424"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -589,7 +589,8 @@ This page covers defining constraints on a <code class="docutils literal notrans
 <span class="n">UB</span> <span class="o">=</span> <span class="p">[</span><span class="mf">5.0</span><span class="p">]</span> <span class="o">*</span> <span class="n">DIM</span>
 </pre></div>
 </div>
-<p>Only solutions satisfying <code class="docutils literal notranslate"><span class="pre">g1(x)</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code> are feasible.</p>
+<p>Only solutions satisfying <code class="docutils literal notranslate"><span class="pre">g1(x)</span> <span class="pre">&lt;=</span> <span class="pre">0</span></code> are feasible.
+On a constrained problem the default surrogate learns the objective and all constraints on the main archive rows; explicit managers are honored and warned about when they omit them, and explicit constraint targets whose model refuses them are rejected before the run. A constraint with its own function can be marked <code class="docutils literal notranslate"><span class="pre">computed=True</span></code> to evaluate it directly for candidates instead of learning it; see <a class="reference internal" href="../concepts/problem_and_ranking/constraints.html"><span class="std std-doc">Constraints and violation aggregation</span></a>.</p>
 </section>
 <section id="define-constraints">
 <h2>Define constraints<a class="headerlink" href="#define-constraints" title="Link to this heading">#</a></h2>
@@ -740,7 +741,7 @@ Built-in parts are <code class="docutils literal notranslate"><span class="pre">
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>Non-vector genomes (permutations and sequences) refuse <code class="docutils literal notranslate"><span class="pre">repair=</span></code> at preparation and keep their default behavior.
+<p><code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> refuses an integer-only problem at preparation and on direct repair calls because its finite differences need fractional perturbations; mixed continuous-plus-integer problems keep working and round their integer variables after repair. Non-vector genomes (permutations and sequences) refuse <code class="docutils literal notranslate"><span class="pre">repair=</span></code> at preparation and keep their default behavior.
 For a moving search-side relaxation, keep using <code class="docutils literal notranslate"><span class="pre">FeasibilityFirst(eps_cv=...)</span></code> on the comparator rule with <code class="docutils literal notranslate"><span class="pre">EpsilonSchedule</span></code>; that relaxation changes neither reported feasibility nor the violation aggregator.</p>
 </section>
 <section id="related-concepts-and-reference">

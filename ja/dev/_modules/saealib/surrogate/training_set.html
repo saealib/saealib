@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.training_set &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
+    <title>saealib.surrogate.training_set &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=9938ddca"></script>
+    <script src="../../../_static/documentation_options.js?v=cf00ff8a"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1165,15 +1165,20 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_rows_for_indices</span><span class="p">(</span>
-    <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span> <span class="n">indices</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">archive</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
+    <span class="n">indices</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">columns</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainingData</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the selected archive rows, using dense storage when available.&quot;&quot;&quot;</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">_dense_archive_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">rows</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">train_y</span><span class="o">=</span><span class="n">rows</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
-    <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span>
-        <span class="n">train_x</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">x</span><span class="p">[</span><span class="n">indices</span><span class="p">],</span> <span class="n">train_y</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">target</span><span class="p">)[</span><span class="n">indices</span><span class="p">]</span>
-    <span class="p">)</span>
+        <span class="n">train_y</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rows</span><span class="p">[</span><span class="mi">1</span><span class="p">][:,</span> <span class="n">columns</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">train_y</span><span class="o">=</span><span class="n">train_y</span><span class="p">)</span>
+    <span class="n">train_y</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">target</span><span class="p">)[</span><span class="n">indices</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">train_y</span> <span class="o">=</span> <span class="n">train_y</span><span class="p">[:,</span> <span class="n">columns</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">archive</span><span class="o">.</span><span class="n">x</span><span class="p">[</span><span class="n">indices</span><span class="p">],</span> <span class="n">train_y</span><span class="o">=</span><span class="n">train_y</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_finite_target_mask</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -1194,6 +1199,26 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
         <span class="n">_warn_excluded_training_rows</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">mask</span><span class="p">)))</span>
     <span class="k">return</span> <span class="n">mask</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_excluded_target_rows</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Warn once per run that constraint target rows were left out per column.&quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
+
+    <span class="n">optimization</span> <span class="o">=</span> <span class="n">_current_optimization</span><span class="p">()</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="s2">&quot;_run&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">run</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="s2">&quot;_infinite_training_rows_warned&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">run</span><span class="o">.</span><span class="n">_infinite_training_rows_warned</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">count</span><span class="si">}</span><span class="s2"> rows were left out of fitting the affected target columns &quot;</span>
+        <span class="s2">&quot;because a constraint target is infinite; other target columns can &quot;</span>
+        <span class="s2">&quot;still use them. If an evaluation failed, raise an exception, or &quot;</span>
+        <span class="s1">&#39;return NaN and use on_failure=&quot;skip&quot; to skip the row&#39;</span><span class="p">,</span>
+        <span class="ne">RuntimeWarning</span><span class="p">,</span>
+        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_warn_excluded_training_rows</span><span class="p">(</span><span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1243,6 +1268,30 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_learned_constraint_indices</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the constraint indices that the surrogate learns.&quot;&quot;&quot;</span>
+    <span class="n">constraints</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="s2">&quot;constraints&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="n">index</span>
+        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">constraint</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">constraints</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">constraint</span><span class="p">,</span> <span class="s2">&quot;computed&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_learned_constraint_columns</span><span class="p">(</span><span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the columns of constraints that the surrogate learns.&quot;&quot;&quot;</span>
+    <span class="n">constraints</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="s2">&quot;constraints&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">constraints</span><span class="p">)</span> <span class="o">!=</span> <span class="n">width</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">width</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+    <span class="n">columns</span> <span class="o">=</span> <span class="n">_learned_constraint_indices</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">columns</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> has no constraint columns to learn: every constraint is &quot;</span>
+            <span class="s2">&quot;computed=True and evaluated directly&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_knn_data</span><span class="p">(</span>
     <span class="n">collection</span><span class="p">:</span> <span class="n">Archive</span><span class="p">,</span>
     <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -1259,10 +1308,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">candidate_x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2"> requires candidate_x.&quot;</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">target</span> <span class="o">==</span> <span class="s2">&quot;g&quot;</span><span class="p">:</span>
-        <span class="n">_constraint_values</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span>
+        <span class="n">raw_values</span> <span class="o">=</span> <span class="n">_constraint_values</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span>
+        <span class="n">columns</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">_learned_constraint_columns</span><span class="p">(</span>
+            <span class="n">component</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">raw_values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">owner</span>
+        <span class="p">)</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">raw_values</span><span class="p">[:,</span> <span class="n">columns</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
     <span class="n">mask</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">exclude_nonfinite</span><span class="p">:</span>
-        <span class="n">mask</span> <span class="o">=</span> <span class="n">_finite_target_mask</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">target</span><span class="p">))</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">_finite_target_mask</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">mask</span><span class="o">.</span><span class="n">all</span><span class="p">()</span> <span class="ow">and</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
             <span class="n">_warn_excluded_training_rows</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">mask</span><span class="p">)))</span>
         <span class="n">usable</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span>
@@ -1272,7 +1328,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">dense</span> <span class="o">=</span> <span class="n">_dense_feature_path</span><span class="p">(</span><span class="n">space</span><span class="p">,</span> <span class="n">effective</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">collection</span><span class="p">):</span>
         <span class="n">features</span> <span class="o">=</span> <span class="n">_collection_features</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">space</span><span class="p">,</span> <span class="n">effective</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">features</span><span class="p">,</span> <span class="n">train_y</span><span class="o">=</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">target</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">features</span><span class="p">,</span> <span class="n">train_y</span><span class="o">=</span><span class="n">values</span><span class="p">)</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="n">_Source</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">component</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">effective</span><span class="p">)</span>
     <span class="n">source</span><span class="p">,</span> <span class="n">search</span> <span class="o">=</span> <span class="n">_search_transform</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">candidate_x</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">rows</span><span class="p">)</span>
     <span class="k">if</span> <span class="p">(</span>
@@ -1283,11 +1339,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">source</span>
     <span class="k">if</span> <span class="n">dense</span> <span class="ow">and</span> <span class="n">search</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">mask</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">mask</span><span class="o">.</span><span class="n">all</span><span class="p">()):</span>
         <span class="n">idx</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">get_knn</span><span class="p">(</span><span class="n">candidate_x</span><span class="p">,</span> <span class="n">n_neighbors</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">_rows_for_indices</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">idx</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_rows_for_indices</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">idx</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">usable</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span>
-            <span class="n">train_x</span><span class="o">=</span><span class="n">rows</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="n">usable</span><span class="p">],</span> <span class="n">train_y</span><span class="o">=</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">target</span><span class="p">)[</span><span class="n">usable</span><span class="p">]</span>
-        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">rows</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="n">usable</span><span class="p">],</span> <span class="n">train_y</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="n">usable</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">search</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">coordinates</span> <span class="o">=</span> <span class="n">rows</span><span class="o">.</span><span class="n">searched</span><span class="p">(</span><span class="n">search</span><span class="p">)[</span><span class="n">usable</span><span class="p">]</span>
         <span class="n">point</span> <span class="o">=</span> <span class="n">search</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">candidate_x</span><span class="p">)</span>
@@ -1296,9 +1350,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">point</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidate_x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
     <span class="n">local</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_nearest_rows</span><span class="p">(</span><span class="n">coordinates</span><span class="p">,</span> <span class="n">point</span><span class="p">,</span> <span class="n">n_neighbors</span><span class="p">)</span>
     <span class="n">idx</span> <span class="o">=</span> <span class="n">usable</span><span class="p">[</span><span class="n">local</span><span class="p">]</span>
-    <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span>
-        <span class="n">train_x</span><span class="o">=</span><span class="n">rows</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">train_y</span><span class="o">=</span><span class="n">collection</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="n">target</span><span class="p">)[</span><span class="n">idx</span><span class="p">]</span>
-    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">TrainingData</span><span class="p">(</span><span class="n">train_x</span><span class="o">=</span><span class="n">rows</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">train_y</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_archive_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1561,11 +1613,17 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``ProbabilityOfFeasibility`` or ``ProductOfFeasibility``. There is no</span>
 <span class="sd">        default: a class that defines ``build()`` states it, and a subclass that</span>
 <span class="sd">        leaves ``build()`` alone inherits it.</span>
+<span class="sd">    learns_constraints : bool</span>
+<span class="sd">        Whether the labels or ranks of a ``&quot;score&quot;`` training set use the</span>
+<span class="sd">        problem&#39;s constraints. Bundled score sets set this to ``True``; a custom</span>
+<span class="sd">        score set sets it to ``True`` when it reads constraint values or applies</span>
+<span class="sd">        a constraint-aware comparator.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">source</span><span class="p">:</span> <span class="n">Any</span>
     <span class="n">_label</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">target_kind</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="n">Any</span><span class="p">,</span> <span class="n">_TARGET_KIND</span><span class="p">)</span>
+    <span class="n">learns_constraints</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
 <div class="viewcode-block" id="TrainingSet.build">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TrainingSet.html#saealib.TrainingSet.build">[ドキュメント]</a>
@@ -1672,7 +1730,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_CONSTRAINT_TARGET</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">candidate_x</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">feature_encoder</span><span class="p">):</span>
-        <span class="n">g</span> <span class="o">=</span> <span class="n">_constraint_values</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;ConstraintObjectiveSet&quot;</span><span class="p">)</span>
+        <span class="n">g_full</span> <span class="o">=</span> <span class="n">_constraint_values</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;ConstraintObjectiveSet&quot;</span><span class="p">)</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="n">_learned_constraint_columns</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">g_full</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;ConstraintObjectiveSet&quot;</span>
+        <span class="p">)</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">g_full</span><span class="p">[:,</span> <span class="n">columns</span><span class="p">]</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">_usable_target_mask</span><span class="p">(</span><span class="n">g</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">_target_kind_of</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_OBJECTIVE_TARGET</span><span class="p">,</span> <span class="n">_CONSTRAINT_TARGET</span><span class="p">)</span>
@@ -1718,6 +1780,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;FeasibilityClassificationSet&quot;</span>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
+    <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="FeasibilityClassificationSet.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.FeasibilityClassificationSet.html#saealib.FeasibilityClassificationSet.__init__">[ドキュメント]</a>
@@ -1738,6 +1801,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;TopKBipartitionSet&quot;</span>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
+    <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="TopKBipartitionSet.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TopKBipartitionSet.html#saealib.TopKBipartitionSet.__init__">[ドキュメント]</a>
@@ -1760,6 +1824,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;LevelBasedSet&quot;</span>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
+    <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="LevelBasedSet.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.LevelBasedSet.html#saealib.LevelBasedSet.__init__">[ドキュメント]</a>
@@ -1782,6 +1847,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">_label</span> <span class="o">=</span> <span class="s2">&quot;PairwiseComparisonSet&quot;</span>
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
+    <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="PairwiseComparisonSet.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.PairwiseComparisonSet.html#saealib.PairwiseComparisonSet.__init__">[ドキュメント]</a>
@@ -1803,6 +1869,7 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Label archive rows against the best point of the reference collection.&quot;&quot;&quot;</span>
 
     <span class="n">target_kind</span> <span class="o">=</span> <span class="n">_SCORE_TARGET</span>
+    <span class="n">learns_constraints</span> <span class="o">=</span> <span class="kc">True</span>
 
 <div class="viewcode-block" id="ReferencePointComparisonSet.__init__">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.ReferencePointComparisonSet.html#saealib.ReferencePointComparisonSet.__init__">[ドキュメント]</a>

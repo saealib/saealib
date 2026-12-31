@@ -50,6 +50,7 @@ A subclass that leaves `build()` alone inherits the value. A class that takes `b
 An abstract class, one with methods marked `@abstractmethod`, may leave the declaration to its first concrete subclass.
 Any other value is refused when the class is defined. `create_runtime()` and a change during a run check what is not known at that point: a value computed by a property, set on an instance, or given as a dataclass `field()`, and a `build()` assigned to the class later. A `target_kind` that cannot be read, such as a property that raises `AttributeError`, is refused there too.
 `ArchiveObjectiveSet` and `KNNObjectiveSet` count as labels when they are used with a `ComparisonSurrogate`. Set `target_kind = "objective"` in a subclass or on the instance when such a surrogate predicts the objective itself, for example an objective that is 0 or 1.
+A `"score"` training set also declares `learns_constraints = True` when its labels or ranks use the problem's constraints. The bundled score sets set it to `True`; a custom score set that reads only objective values leaves it `False`, and preparation then reports `constraints_not_learned` for an explicit manager that uses it.
 
 Labels and constraint values guide which candidates are evaluated, but they are never stored as objective values.
 `create_runtime()` and changes during a run raise `ConfigurationError` or refuse the change when such predictions meet a part that needs objective values: `GenerationBasedStrategy` with `gen_ctrl > 0`, `PredictedFeedback`, and the acquisitions that compare predictions with the archive (`ExpectedImprovement`, `BatchExpectedImprovement`, `EHVIAcquisition`, `SMSEGOAcquisition`, `ParEGOAcquisition`).
@@ -85,9 +86,9 @@ A custom surrogate manager with its own `predict()` declares what it returns wit
 | `PairwiseComparisonSet` | `source="archive", n_pairs=None` | Pairs up two points and labels the win/loss of their comparison |
 | `ReferencePointComparisonSet` | `ref_source="population_best"` | A binary label for whether an archive point dominates a reference point |
 
-`ConstraintObjectiveSet`/`KNNConstraintObjectiveSet` raise `ValidationError` if the problem has no constraints (`archive.g` has 0 columns).
+`ConstraintObjectiveSet`/`KNNConstraintObjectiveSet` raise `ValidationError` if the problem has no constraints (`archive.g` has 0 columns). They leave out constraints marked `computed=True`, since those are evaluated directly for candidates; local leave-one-out accuracy fits also use only the remaining constraint columns. When every constraint is computed they raise because no constraint column remains to learn.
 
-`FeasibilityClassificationSet` labels a sample feasible when every per-constraint violation in `g` is zero after its own tolerance, the same decision `Result` and the summary history use. When the bound problem exposes no constraints, it falls back to `cv <= 0`.
+`FeasibilityClassificationSet` labels a sample feasible when every per-constraint violation in `g` is zero after its own tolerance, the same decision `Result` and the summary history use; this includes constraints marked `computed=True`. When the bound problem exposes no constraints, it falls back to `cv <= 0`.
 
 Classes with a `source` argument (`FeasibilityClassificationSet`/`TopKBipartitionSet`/`LevelBasedSet`/`PairwiseComparisonSet`) all raise `ValidationError` if `source="population"` is specified while `population=None`.
 Ranking-based sets also raise `ValidationError` when no comparator is available.

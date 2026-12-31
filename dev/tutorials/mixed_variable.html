@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mixed-Variable Optimization &#8212; saealib 0.1.1.dev272+g523ba6d3e documentation</title>
+    <title>Mixed-Variable Optimization &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=00226664"></script>
+    <script src="../_static/documentation_options.js?v=561a4424"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -574,10 +574,11 @@ This page defines variable types in a <code class="docutils literal notranslate"
 <p>Assume an objective function where each design variable is one of three types: continuous, integer, or categorical.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">func</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="c1"># x[0]: continuous, x[1]: integer, x[2]: categorical index</span>
-    <span class="k">return</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mi">3</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="mf">5.0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">-</span> <span class="mi">3</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="p">(</span><span class="mf">0.0</span> <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="mf">5.0</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">x[2]</span></code> represents one of three categories (<code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code>), and no penalty is applied only when <code class="docutils literal notranslate"><span class="pre">1</span></code> is chosen.</p>
+<p><code class="docutils literal notranslate"><span class="pre">x[2]</span></code> represents one of three categories (<code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code>), and no penalty is applied only when <code class="docutils literal notranslate"><span class="pre">1</span></code> is chosen.
+When a problem contains continuous and integer variables without categorical ones, <code class="docutils literal notranslate"><span class="pre">x</span></code> is a floating-point array; cast integer entries with <code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code> when an integer is needed. When every variable is an <code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>, <code class="docutils literal notranslate"><span class="pre">x</span></code> passed to the objective and constraints is an integer array; the original design values must be integral (fractional values are refused rather than rounded), while payload rows returned by an <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> are passed through unchanged. <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> works on continuous and mixed continuous-plus-integer problems because finite differences can perturb the floating-point array; it refuses an integer-only problem before a run and on direct repair calls.</p>
 </section>
 <section id="define-variables">
 <h2>Define variables<a class="headerlink" href="#define-variables" title="Link to this heading">#</a></h2>

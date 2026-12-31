@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev272+g523ba6d3e documentation</title>
+    <title>Problem &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=00226664"></script>
+    <script src="../../_static/documentation_options.js?v=561a4424"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -608,6 +608,7 @@ The design of <code class="docutils literal notranslate"><span class="pre">Searc
 </div>
 <p><strong><code class="docutils literal notranslate"><span class="pre">func</span></code></strong>: The objective function used by the evaluator.
 For a vector problem it normally receives an array of design variables; a non-vector problem may receive the payload produced by its evaluation adapter.
+An integer-only problem passes an integer array to <code class="docutils literal notranslate"><span class="pre">func</span></code> and constraint functions; continuous, continuous-plus-integer, and categorical problems pass a floating-point array (a continuous-plus-integer value needs <code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code> where an integer is required). On an integer-only problem the original design values are checked to be integral and converted without rounding; <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> output is passed to <code class="docutils literal notranslate"><span class="pre">func</span></code> and constraint functions unchanged, never converted or rounded.
 <strong><code class="docutils literal notranslate"><span class="pre">dim</span></code></strong>: The number of design-variable dimensions.
 It can be omitted when <code class="docutils literal notranslate"><span class="pre">space</span></code> provides <code class="docutils literal notranslate"><span class="pre">dim</span></code>.
 <strong><code class="docutils literal notranslate"><span class="pre">n_obj</span></code></strong>: The number of objective functions.</p>

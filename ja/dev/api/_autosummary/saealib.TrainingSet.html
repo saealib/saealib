@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.TrainingSet &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
+    <title>saealib.TrainingSet &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=9938ddca"></script>
+    <script src="../../_static/documentation_options.js?v=cf00ff8a"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -896,6 +896,20 @@ leaves <code class="docutils literal notranslate"><span class="pre">build()</spa
 </dl>
 </dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="saealib.TrainingSet.learns_constraints">
+<span class="sig-name descname"><span class="pre">learns_constraints</span></span><a class="headerlink" href="#saealib.TrainingSet.learns_constraints" title="Link to this definition">#</a></dt>
+<dd><p>Whether the labels or ranks of a <code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code> training set use the
+problem's constraints. Bundled score sets set this to <code class="docutils literal notranslate"><span class="pre">True</span></code>; a custom
+score set sets it to <code class="docutils literal notranslate"><span class="pre">True</span></code> when it reads constraint values or applies
+a constraint-aware comparator.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <p class="rubric">Methods</p>
@@ -1249,6 +1263,7 @@ setting.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet"><code class="docutils literal notranslate"><span class="pre">TrainingSet</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet.target_kind"><code class="docutils literal notranslate"><span class="pre">TrainingSet.target_kind</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet.learns_constraints"><code class="docutils literal notranslate"><span class="pre">TrainingSet.learns_constraints</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.TrainingSet.__init__"><code class="docutils literal notranslate"><span class="pre">TrainingSet.__init__()</span></code></a></li>

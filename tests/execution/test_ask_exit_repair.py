@@ -158,12 +158,12 @@ def test_custom_algorithm_candidates_are_clipped_at_the_ask_exit(
     )
 
     class RecordingPlanner(EvaluateAll):
-        def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        def plan(self, candidates, acquisition):
             np.testing.assert_array_equal(
                 np.asarray(candidates.get_array("x"), dtype=float),
                 [[1.0, -1.0], [1.0, -1.0]],
             )
-            return super().plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+            return super().plan(candidates, acquisition)
 
     optimizer = Optimizer(
         problem,
@@ -211,12 +211,12 @@ def test_exit_projection_rounds_integer_variables_after_repair(checked_runtime) 
     )
 
     class RecordingPlanner(EvaluateAll):
-        def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        def plan(self, candidates, acquisition):
             np.testing.assert_array_equal(
                 np.asarray(candidates.get_array("x"), dtype=float),
                 [[2.0, -1.0], [2.0, -1.0]],
             )
-            return super().plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+            return super().plan(candidates, acquisition)
 
     optimizer = Optimizer(
         problem,
@@ -286,9 +286,9 @@ def test_nested_algorithm_ask_repairs_once_at_outermost_exit(
             return 0.5 * values
 
     class RecordingPlanner(EvaluateAll):
-        def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        def plan(self, candidates, acquisition):
             records.append(np.asarray(candidates.get_array("x"), dtype=float).copy())
-            return super().plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+            return super().plan(candidates, acquisition)
 
     class InnerAlgorithm(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -359,11 +359,11 @@ def test_nested_solve_repairs_once_at_each_independent_ask(checked_runtime) -> N
             return 0.5 * values
 
     class RecordingPlanner(EvaluateAll):
-        def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        def plan(self, candidates, acquisition):
             planner_inputs.append(
                 np.asarray(candidates.get_array("x"), dtype=float).copy()
             )
-            return super().plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+            return super().plan(candidates, acquisition)
 
     class RawProposal(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -449,14 +449,14 @@ def test_ask_exit_repair_skips_rows_carrying_objectives(checked_runtime) -> None
             return 0.5 * values
 
     class RecordingPlanner(EvaluateAll):
-        def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        def plan(self, candidates, acquisition):
             rows.append(
                 (
                     np.asarray(candidates.get_array("x"), dtype=float).copy(),
                     np.asarray(candidates.get_array("f"), dtype=float).copy(),
                 )
             )
-            return super().plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+            return super().plan(candidates, acquisition)
 
     class StoredAndNewRows(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -586,6 +586,7 @@ def _standalone_population(problem: Problem, x: np.ndarray) -> Population:
         }
     )
     population._data["id"][: len(x)] = np.arange(len(x), dtype=np.int64)
+    population._load_present_ids()
     return population
 
 
@@ -604,11 +605,11 @@ def test_custom_strategy_calls_see_repaired_candidates_before_planning(
             return np.full_like(values, 3.0)
 
     class RecordingPlanner(EvaluateAll):
-        def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        def plan(self, candidates, acquisition):
             planner_inputs.append(
                 np.asarray(candidates.get_array("x"), dtype=float).copy()
             )
-            return super().plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+            return super().plan(candidates, acquisition)
 
     class RawAskStrategy(DirectStrategy):
         def propose(self, population, archive, *, limit, comparator=None):

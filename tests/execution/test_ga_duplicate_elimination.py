@@ -224,14 +224,14 @@ def test_duplicate_elimination_replacements_are_processed_by_column_ga_subclass(
             return candidates
 
     class RecordingPlanner(EvaluateAll):
-        def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        def plan(self, candidates, acquisition):
             records.append(
                 (
                     np.asarray(candidates.get_array("x"), dtype=float).copy(),
                     np.asarray(candidates.get_array("sum_x"), dtype=float).copy(),
                 )
             )
-            return super().plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+            return super().plan(candidates, acquisition)
 
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),

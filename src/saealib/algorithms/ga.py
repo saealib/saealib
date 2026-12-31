@@ -705,9 +705,6 @@ class GA(Algorithm):
             Mutation,
             _require_role(self.categorical_mutation, "mutation", owner=owner),
         )
-        _require_typed_crossover(
-            self.crossover, self.integer_crossover, self.categorical_crossover
-        )
 
     @updates("population_size")
     def _change_population_size(self, population_size: int | None) -> None:

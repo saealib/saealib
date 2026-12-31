@@ -1525,6 +1525,43 @@ def test_deferred_surrogate_preset_keeps_constrained_defaults(
         runtime_again.close()
 
 
+def test_default_preset_creates_and_runs_on_constrained_problem_silently(
+    tmp_path: Path, checked_runtime: Any
+) -> None:
+    constrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    optimizer = driving.Optimizer(
+        None,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        initializer=LHSInitializer(4, 4),
+        termination=max_fe(8),
+    )
+    path = save_preset(optimizer, tmp_path / "deferred_constrained.yaml")
+    reloaded = driving.Optimizer(constrained, **load_preset(path))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with checked_runtime(reloaded, seed=1) as runtime:
+            manager = runtime.optimizer.strategy.surrogate_manager
+            assert isinstance(manager, LocalSurrogateManager)
+            assert manager.targets == ["f", "g"]
+            result = runtime.run()
+    assert result.fe > 0
+    assert not [
+        item
+        for item in caught
+        if issubclass(item.category, RuntimeWarning)
+        and "constraints_not_learned" in str(item.message)
+    ]
+
+
 def test_deferred_surrogate_preset_preserves_explicit_manager_settings(
     tmp_path: Path,
 ) -> None:

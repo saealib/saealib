@@ -166,9 +166,9 @@ class ZeroModel(RegressionSurrogate):
 
 
 class ConstraintReader(PointwiseAcquisition):
-    reads = ("constraint",)
+    accepts = ("constraint",)
+    channels = ("constraint",)
     requires_uncertainty = False
-    channel = "constraint"
 
     def compute_reference(self, archive: Any, rng: Any = None) -> Any:
         del archive, rng
@@ -182,9 +182,9 @@ class ConstraintReader(PointwiseAcquisition):
 
 
 class ConstraintRecorder(PointwiseAcquisition):
-    reads = ("constraint",)
+    accepts = ("constraint",)
+    channels = ("constraint",)
     requires_uncertainty = False
-    channel = "constraint"
 
     def __init__(self) -> None:
         self.values: list[np.ndarray] = []
@@ -226,7 +226,7 @@ class FixedCandidates(Algorithm):
         feedback: Any,
         *,
         comparator: Any,
-    ) -> None:
+    ) -> Any:
         del feedback, comparator
         keep = offspring.extract(
             np.arange(min(len(population), len(offspring)), dtype=np.intp)
@@ -234,6 +234,7 @@ class FixedCandidates(Algorithm):
         population._replace_from_population(
             keep, np.arange(len(keep), dtype=np.intp), preserve_ids=True
         )
+        return population
 
 
 def _pickle_objective(x: Any) -> float:
@@ -392,11 +393,12 @@ def test_default_manager_learns_only_main_archive_rows(checked_runtime: Any) -> 
             feedback: Any,
             *,
             comparator: Any,
-        ) -> None:
+        ) -> Any:
             del feedback, comparator
             keep = offspring.extract(np.arange(len(offspring), dtype=np.intp))
             population.clear()
             population._extend_internal(keep, preserve_ids=True)
+            return population
 
     FIT_INPUTS.clear()
     strategy = GenerationBasedStrategy(2, algorithm=AlternatingRows())
@@ -473,6 +475,75 @@ def test_explicit_objective_only_manager_is_honored_and_warns(
         runtime.run()
     assert FIT_COLUMNS
     assert set(FIT_COLUMNS) == {1}
+
+
+def _constraints_not_learned_warnings(caught: list[Any]) -> list[Any]:
+    return [
+        item
+        for item in caught
+        if issubclass(item.category, RuntimeWarning)
+        and "constraints_not_learned" in str(item.message)
+    ]
+
+
+@pytest.mark.parametrize("entry", ["minimize", "optimizer"])
+def test_explicit_objective_only_manager_warns_once_at_runtime_creation(
+    entry: str, checked_runtime: Any
+) -> None:
+    problem = _constrained_problem()
+    manager = LocalSurrogateManager(RecordingModel(), KNNObjectiveSet(50))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        if entry == "minimize":
+            result = minimize(
+                problem,
+                surrogate=manager,
+                max_fe=8,
+                seed=0,
+                verbose=False,
+            )
+        else:
+            optimizer = Optimizer(
+                problem,
+                strategy=IndividualBasedStrategy(0.5, surrogate_manager=manager),
+                initializer=LHSInitializer(4, 4),
+                termination=max_fe(8),
+            )
+            with checked_runtime(optimizer, seed=0) as runtime:
+                assert len(_constraints_not_learned_warnings(caught)) == 1
+                result = runtime.run()
+    assert result.fe > 0
+    assert len(_constraints_not_learned_warnings(caught)) == 1
+
+
+@pytest.mark.parametrize("entry", ["minimize", "optimizer"])
+@pytest.mark.parametrize("surrogate", ["omitted", "bare_model"])
+def test_default_learning_has_no_constraints_not_learned_warning(
+    entry: str, surrogate: str, checked_runtime: Any
+) -> None:
+    problem = _constrained_problem()
+    kwargs = {} if surrogate == "omitted" else {"surrogate": RecordingModel()}
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        if entry == "minimize":
+            result = minimize(
+                problem,
+                max_fe=8,
+                seed=0,
+                verbose=False,
+                **kwargs,
+            )
+        else:
+            optimizer = Optimizer(
+                problem,
+                initializer=LHSInitializer(4, 4),
+                termination=max_fe(8),
+                **kwargs,
+            )
+            with checked_runtime(optimizer, seed=0) as runtime:
+                result = runtime.run()
+    assert result.fe > 0
+    assert _constraints_not_learned_warnings(caught) == []
 
 
 def test_explicit_objective_training_set_manager_warns_about_constraints() -> None:

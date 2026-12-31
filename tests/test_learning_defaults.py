@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pickle
 import warnings
 from collections.abc import Callable
 from typing import Any, ClassVar, cast
@@ -233,6 +234,14 @@ class FixedCandidates(Algorithm):
         population._replace_from_population(
             keep, np.arange(len(keep), dtype=np.intp), preserve_ids=True
         )
+
+
+def _pickle_objective(x: Any) -> float:
+    return -float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+
+def _pickle_constraint(x: Any) -> float:
+    return float(1.0 - x[0] - x[1])
 
 
 def _constrained_problem(*, maximize_objective: bool = False) -> Problem:
@@ -886,6 +895,70 @@ def test_replacing_model_after_constraint_fallback_learns_constraints_again(
         runtime.run()
     assert FIT_COLUMNS
     assert set(FIT_COLUMNS) == {2}
+
+
+def test_replacing_model_that_falls_back_warns_again(
+    checked_runtime: Any,
+) -> None:
+    class OtherObjectiveOnlyModel(ObjectiveOnlyModel):
+        pass
+
+    problem = _constrained_problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=ObjectiveOnlyModel(),
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with checked_runtime(optimizer, seed=0) as runtime:
+            runtime.step()
+            runtime.step()
+            runtime.request(
+                ReplaceComponent(
+                    "strategy.surrogate_manager.surrogate", OtherObjectiveOnlyModel()
+                )
+            )
+            runtime.run()
+    messages = [
+        str(item.message)
+        for item in caught
+        if "learning objective values only" in str(item.message)
+    ]
+    assert len(messages) == 2
+    assert "ObjectiveOnlyModel" in messages[0]
+    assert "OtherObjectiveOnlyModel" in messages[1]
+
+
+def test_optimizer_can_be_pickled_after_constraint_fallback(
+    checked_runtime: Any,
+) -> None:
+    problem = Problem(
+        _pickle_objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(_pickle_constraint)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=ObjectiveOnlyModel(),
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+        restored = pickle.loads(pickle.dumps(runtime.optimizer))
+    assert isinstance(restored, Optimizer)
+    assert restored.strategy is not None
 
 
 def test_default_manager_rejects_objective_columns_with_wrong_row_count(
@@ -2247,6 +2320,33 @@ def test_default_manager_fit_error_is_not_hidden(
     warning_text = " ".join(str(item.message) for item in caught)
     assert "LocalSurrogateManager(model)" in warning_text
     assert "PerObjectiveSurrogate([...])" in warning_text
+
+
+def test_default_manager_fit_error_survives_warning_as_error(
+    checked_runtime: Any,
+) -> None:
+    problem = _constrained_problem()
+    failure = RuntimeError("surrogate fit failed")
+
+    class FailingModel(RecordingModel):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            raise failure
+
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=FailingModel(),
+        initializer=FixedInitializer([[-1.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+        termination=max_fe(6),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        with (
+            pytest.raises(RuntimeError) as raised,
+            checked_runtime(optimizer, seed=0) as runtime,
+        ):
+            runtime.run()
+    assert raised.value is failure
 
 
 def test_mixed_learned_and_computed_channel_without_std_keeps_learned_column() -> None:

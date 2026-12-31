@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import warnings
 import weakref
 from collections.abc import Callable, Mapping, Sequence
@@ -453,9 +454,12 @@ def _target_decision(
 
 
 def _warn_constraint_fallback(manager: Any, reason: str) -> None:
-    if getattr(manager, "_constraint_fallback_warned", False):
+    memory = getattr(manager, "_constraint_fallback_warning_memory", None)
+    if memory is not None and memory.matches(manager.surrogate):
         return
-    manager._constraint_fallback_warned = True
+    manager._constraint_fallback_warning_memory = _FallbackModelMemory(
+        manager.surrogate
+    )
     warnings.warn(
         f"{type(manager).__name__} cannot learn the problem's constraints with "
         f"{type(manager.surrogate).__name__}: {reason}; learning objective values "
@@ -496,12 +500,14 @@ def _remember_constraint_fallback(manager: Any, reason: str) -> None:
 
 
 def _warn_constraint_fit_failure(manager: Any, error: Exception) -> None:
-    warnings.warn(
-        f"{type(manager).__name__} could not fit the problem's constraints with "
-        f"{type(manager.surrogate).__name__}: {error}; {_CONSTRAINT_FALLBACK_ADVICE}",
-        RuntimeWarning,
-        stacklevel=3,
-    )
+    with contextlib.suppress(Warning):
+        warnings.warn(
+            f"{type(manager).__name__} could not fit the problem's constraints with "
+            f"{type(manager.surrogate).__name__}: {error}; "
+            f"{_CONSTRAINT_FALLBACK_ADVICE}",
+            RuntimeWarning,
+            stacklevel=3,
+        )
 
 
 def _rows_objectives(rows: Any, n_rows: int) -> np.ndarray:

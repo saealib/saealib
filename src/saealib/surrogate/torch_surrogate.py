@@ -10,7 +10,7 @@ import numpy as np
 
 from saealib.component._bindings import _binding_of
 from saealib.exceptions import ValidationError
-from saealib.surrogate.base import RegressionSurrogate, _fit_answer
+from saealib.surrogate.base import RegressionSurrogate, _definition_index, _fit_answer
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -114,6 +114,10 @@ class TorchSurrogate(RegressionSurrogate):
 
     def check_fit(self, data: Any) -> bool | str | None:
         """Refuse a target column count the readable output layer cannot return."""
+        if _definition_index(type(self), "predict") < _definition_index(
+            type(self), "check_fit"
+        ):
+            return _fit_answer(self, None)
         width = self._module_output_width(self.model)
         if width is None:
             return _fit_answer(self, None)

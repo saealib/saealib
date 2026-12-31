@@ -191,6 +191,27 @@ def test_torch_check_fit_reads_only_linear_or_sequential_ending_in_linear() -> N
     assert TorchSurrogate(DerivedSequential(nn.Linear(2, 1))).check_fit(two) is None
 
 
+def test_torch_check_fit_drops_width_when_predict_is_overridden() -> None:
+    pytest.importorskip("torch")
+    import torch.nn as nn
+
+    class OverridesPredict(TorchSurrogate):
+        def predict(self, test_x: Any) -> SurrogatePrediction:
+            rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+            return SurrogatePrediction.objective(
+                value=np.zeros((rows, 1)), std=np.ones((rows, 1))
+            )
+
+    model = nn.Sequential(nn.Linear(2, 8), nn.Linear(8, 2))
+    one = _data((_target(),))
+    two = _data((_target(), _target()))
+    assert isinstance(TorchSurrogate(model).check_fit(one), str)
+    assert TorchSurrogate(model).check_fit(two) is None
+    overridden = OverridesPredict(model)
+    assert overridden.check_fit(one) is None
+    assert overridden.check_fit(two) is None
+
+
 def test_sklearn_fit_override_drops_check_fit_answers() -> None:
     pytest.importorskip("sklearn")
     from sklearn.linear_model import LogisticRegression

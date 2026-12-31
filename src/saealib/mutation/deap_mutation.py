@@ -14,6 +14,15 @@ from saealib.exceptions import ValidationError
 from saealib.mutation.mutation import Mutation
 
 
+def _clip_finite(values: np.ndarray, bounds: tuple) -> np.ndarray:
+    """Project ``values`` onto finite bounds, leaving unbounded axes unchanged."""
+    lb = np.asarray(bounds[0], dtype=float)
+    ub = np.asarray(bounds[1], dtype=float)
+    lower = np.where(np.isfinite(lb), lb, -np.inf)
+    upper = np.where(np.isfinite(ub), ub, np.inf)
+    return np.clip(values, lower, upper)
+
+
 class _DeapMutationLike(Protocol):
     """Structural interface of a registered DEAP mutation callable."""
 
@@ -36,9 +45,10 @@ class DeapMutation(Mutation):
     The adapter supports fixed-length numeric mutable sequences only. GP
     trees, variable-length and permutation genomes, and custom DEAP creator
     classes are outside its scope. The callable owns its hyperparameters and
-    bounds; ``mutate_range`` is accepted only for the base interface. DEAP
-    mutates its arguments in place, so the adapter passes fresh list copies
-    and uses one Python ``random`` bridge for all gated rows.
+    bounds. ``mutate_range`` supplies finite bounds for clipping gated rows
+    before and after the callable; ungated rows keep their original values.
+    DEAP mutates its arguments in place, so the adapter passes fresh list
+    copies and uses one Python ``random`` bridge for all gated rows.
     """
 
     def __init__(self, operator: _DeapMutationLike, *, prob: float = 1.0) -> None:
@@ -74,7 +84,8 @@ class DeapMutation(Mutation):
         candidates_batch : numpy.ndarray
             Candidate individuals with shape ``(n, dim)``.
         mutate_range : tuple
-            Accepted for the base interface and intentionally unused.
+            Tuple of (lower_bound, upper_bound) used to clip gated inputs and
+            outputs to finite bounds. Ungated rows are left unchanged.
         rng : numpy.random.Generator or None, optional
             Source of gate draws and the bridged DEAP seed. ``None`` uses the
             generator the run bound to the operator.
@@ -96,11 +107,13 @@ class DeapMutation(Mutation):
         gated = rng.random(n) < self.prob
         if not np.any(gated):
             return result
+        selected = _clip_finite(candidates[gated], mutate_range)
         with seeded_global_random(rng):
-            for i in np.flatnonzero(gated):
+            for row, i in enumerate(np.flatnonzero(gated)):
                 result[i] = self._validate_result(
-                    self.operator(candidates[i].tolist()), dim
+                    self.operator(selected[row].tolist()), dim
                 )
+        result[gated] = _clip_finite(result[gated], mutate_range)
         return result
 
     @staticmethod

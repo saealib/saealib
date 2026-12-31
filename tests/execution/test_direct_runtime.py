@@ -253,7 +253,9 @@ class AlwaysDrawingTruncation(TruncationSelection):
         super().__init__()
         self.draws: list[int] = StickyList()
 
-    def select(self, pool, n_survivors, rng=None, *, comparator):
+    def select(  # ty: ignore[incompatible-method-override]
+        self, pool, n_survivors, rng=None, *, comparator
+    ):
         generator = _operator_rng(self, rng)
         generator.random()
         self.draws.append(1)
@@ -1863,7 +1865,9 @@ class DrawingSurvivorSelection(TruncationSelection):
         super().__init__()
         self.generators: list[Any] = []
 
-    def select(self, pool, n_survivors, rng=None, *, comparator):
+    def select(  # ty: ignore[incompatible-method-override]
+        self, pool, n_survivors, rng=None, *, comparator
+    ):
         generator = _operator_rng(self, rng)
         self.generators.append(generator)
         generator.random()
@@ -2011,7 +2015,7 @@ class BoostMutation(Mutation):
         return candidates_batch + 1.0
 
 
-def test_a_constrained_generation_repairs_before_and_after_the_mutation() -> None:
+def test_a_generation_repairs_once_at_the_ask_exit_after_the_mutation() -> None:
     handler = ClampRepair()
     problem = _constrained_problem()
     hooks = []
@@ -2031,9 +2035,8 @@ def test_a_constrained_generation_repairs_before_and_after_the_mutation() -> Non
         assert runtime.step() is StepStatus.ADVANCED
         evaluated = np.asarray(evaluator.requests[-1]["x"])
         assert evaluated.max() <= 0.5
-        assert handler.repairs == 16
-        assert max(handler.before[8:12]) > 0.5
-        assert max(handler.before[12:]) > 0.5
+        assert handler.repairs == 11
+        assert max(handler.before[8:]) > 0.5
         assert hooks[0:2] == ["crossover", "crossover"]
         assert hooks[2:] == ["mutation"] * 4
     finally:

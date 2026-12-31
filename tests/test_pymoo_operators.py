@@ -509,7 +509,9 @@ class TestGABatchDispatch:
 
     def test_tell_survivors_are_identical_for_the_same_seed(self):
         class _SampledSurvivors(SurvivorSelection):
-            def select(self, pool, n_survivors, rng=None, *, comparator):
+            def select(  # ty: ignore[incompatible-method-override]
+                self, pool, n_survivors, rng=None, *, comparator
+            ):
                 from saealib._rng import _operator_rng
 
                 del comparator

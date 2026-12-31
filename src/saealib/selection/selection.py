@@ -272,6 +272,7 @@ class SurvivorSelection(Component):
         n_survivors: int,
         rng: np.random.Generator | None = None,
         *,
+        first_child: int | None = None,
         comparator: Comparator,
     ) -> np.ndarray:
         """
@@ -290,6 +291,10 @@ class SurvivorSelection(Component):
         rng : np.random.Generator or None, optional
             Random number generator. ``None`` draws from the generator the
             run bound to the operator.
+        first_child : int or None, optional
+            Row index in ``pool`` where offspring begin, when the pool orders
+            parents before offspring. ``None`` when the algorithm does not
+            distinguish them.
         comparator : Comparator
             Comparator the selection ranks candidates with.
 
@@ -312,6 +317,9 @@ register_role(
                     ParameterSpec("pool"),
                     ParameterSpec("n_survivors"),
                     ParameterSpec("rng", default=None),
+                    ParameterSpec(
+                        "first_child", kind=ParameterKind.KEYWORD_ONLY, default=None
+                    ),
                     ParameterSpec("comparator", kind=ParameterKind.KEYWORD_ONLY),
                 ),
                 returns="the indices of the selected survivors",
@@ -354,6 +362,7 @@ class TruncationSelection(SurvivorSelection):
         n_survivors: int,
         rng: np.random.Generator | None = None,
         *,
+        first_child: int | None = None,
         comparator: Comparator,
     ) -> np.ndarray:
         """
@@ -368,6 +377,9 @@ class TruncationSelection(SurvivorSelection):
         rng : np.random.Generator or None, optional
             Random number generator, read only when the order of individuals
             tied at the truncation boundary is randomized.
+        first_child : int or None, optional
+            Row index where offspring begin. Truncation ranks the whole pool,
+            so the value does not change its selection.
         comparator : Comparator
             Comparator the selection ranks candidates with.
 

@@ -192,6 +192,7 @@ from saealib.execution.commit import (
     _outside_tree_message,
     _place_key,
     _portable_checkpointing_refusal,
+    _Record,
     _record_pending,
     _RecordStore,
     _request_payloads,
@@ -1313,6 +1314,7 @@ class _Runtime:
         self._sigint_deferral: _SigintDeferral | None = None
         self._closing = False
         self._records = _RecordStore()
+        self._orphaned_write_targets: set[tuple[Any, str]] = set()
         self.attempt: _Attempt | None = None
         self._role_events: list[Any] = []
         self._role_event_drops = 0
@@ -1799,7 +1801,29 @@ class _Runtime:
         if commit is not None:
             commit._accept_controller_command(command)
             return
-        record = _accept_command(self, command, self._commit_source(), self._earlier)
+        try:
+            record = _accept_command(
+                self, command, self._commit_source(), self._earlier
+            )
+        except ConfigurationError:
+            if (
+                isinstance(command, SetParameter)
+                and (command.parsed, command.name) in self._orphaned_write_targets
+            ):
+                self._records.put(
+                    _Record(
+                        "value",
+                        command.parsed,
+                        command.value,
+                        component=self._tables.tree.get(command.parsed),
+                        name=command.name,
+                        source=self._commit_source(),
+                        command=command,
+                        orphaned=True,
+                    )
+                )
+                return
+            raise
         self._records.put(record)
 
     def _keep_original_optimizations(self) -> None:

@@ -107,6 +107,7 @@ print(result.fe)
 | `SmoothedController` | `position="strategy", name="gen_ctrl", gm_max=5, gm_min=0, update_rate=0.5, metric="spearman", initial_error=0.5, source="strategy.surrogate_manager"` | An integer parameter smoothed from the metric |
 | `StagnationController` | `patience, commands, measure` | Arbitrary commands after steps without improvement |
 | `FixedSchedule` | `schedule, key="step"` | Fixed commands at chosen steps or generations |
+| `ParameterSchedule` | `position, name, schedule, max_fe=None` | Writes `schedule(ratio)` with `max_fe` or `schedule(state)` without it to one runtime parameter |
 
 `ThresholdController` with two levels gives a binary switch; three or more levels give a multi-way split. For a strategy switch, pass `position="strategy"` and the fallback and primary strategy instances as levels. `SmoothedController` continuously adjusts `gen_ctrl` via exponential smoothing {cite}`repicky2017genctrl`; it keeps its smoothed error on the controller instance, so use one instance per run.
 

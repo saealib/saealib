@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 from abc import abstractmethod
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from typing_extensions import Self
@@ -294,6 +294,9 @@ class CrossoverBLXAlpha(_CheckedProbabilityCrossover):
 
     Notes
     -----
+    Off-bounds parents give finite children; children can still fall outside
+    ``bounds`` and are left for the optimizer repair and final clipping.
+
     Originates from Eshelman & Schaffer (1993); the primary paper has not
     been obtained and is credited here by name only. The interval
     ``[c_min - alpha*I, c_max + alpha*I]`` formula implemented in
@@ -444,6 +447,13 @@ class CrossoverSBX(_CheckedProbabilityCrossover):
 
         Notes
         -----
+        With finite ``bounds`` the parents are clipped to the bounds before the
+        bounded formula and the children are kept inside them, which also
+        keeps fractional ``eta`` finite for out-of-bounds inputs. When only
+        some axes have finite bounds, each finite axis uses that bounded
+        handling and each unbounded axis uses the unbounded formula. Without
+        any finite bounds the inputs are used as given.
+
         For ``n_pair > 1``, a loop of separate single-pair
         ``crossover_batch`` calls (equivalently, separate :meth:`crossover`
         calls) does not reproduce the same per-row results as one batched
@@ -457,22 +467,64 @@ class CrossoverSBX(_CheckedProbabilityCrossover):
         dim = p1.shape[1]
         n_pair = p1.shape[0]
 
-        use_bounded = (
-            bounds is not None
-            and np.all(np.isfinite(bounds[0]))
-            and np.all(np.isfinite(bounds[1]))
-        )
+        finite_mask = None
+        lb = ub = None
+        if bounds is not None:
+            lb = np.broadcast_to(np.asarray(bounds[0], dtype=float), (dim,))
+            ub = np.broadcast_to(np.asarray(bounds[1], dtype=float), (dim,))
+            finite_mask = np.isfinite(lb) & np.isfinite(ub)
 
-        if use_bounded:
-            lb, ub = bounds  # type: ignore[misc]
-            y1 = np.minimum(p1, p2)
-            y2 = np.maximum(p1, p2)
+        if finite_mask is not None and finite_mask.any():
+            assert lb is not None and ub is not None
+            if finite_mask.all():
+                q1 = np.clip(p1, lb, ub)
+                q2 = np.clip(p2, lb, ub)
+                y1 = np.minimum(q1, q2)
+                y2 = np.maximum(q1, q2)
+                diff = y2 - y1
+                separated = diff > 1e-14
+                safe_diff = np.where(separated, diff, 1.0)
+                u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
+
+                def _beta_q(beta_limit: np.ndarray) -> np.ndarray:
+                    alpha = 2.0 - beta_limit ** (-(self.eta + 1))
+                    return np.where(
+                        u <= 1.0 / alpha,
+                        (alpha * u) ** (1.0 / (self.eta + 1)),
+                        (1.0 / (2.0 - alpha * u)) ** (1.0 / (self.eta + 1)),
+                    )
+
+                beta_q1 = _beta_q(1.0 + 2.0 * (y1 - lb) / safe_diff)
+                beta_q2 = _beta_q(1.0 + 2.0 * (ub - y2) / safe_diff)
+                o1 = np.clip(0.5 * ((y1 + y2) - beta_q1 * diff), lb, ub)
+                o2 = np.clip(0.5 * ((y1 + y2) + beta_q2 * diff), lb, ub)
+                swap = rng.random(size=(n_pair, dim)) < 0.5
+                c1_sbx = np.where(swap, o2, o1)
+                c2_sbx = np.where(swap, o1, o2)
+                c1_sbx = np.where(separated, c1_sbx, q1)
+                c2_sbx = np.where(separated, c2_sbx, q2)
+                do_cross = rng.random(size=(n_pair, dim)) < self.prob_var
+                c1 = np.clip(np.where(do_cross, c1_sbx, q1), lb, ub)
+                c2 = np.clip(np.where(do_cross, c2_sbx, q2), lb, ub)
+                return np.stack([c1, c2], axis=1)
+            u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
+            lb_safe = np.where(finite_mask, lb, 0.0)
+            ub_safe = np.where(finite_mask, ub, 1.0)
+            q1 = np.where(finite_mask, np.clip(p1, lb, ub), p1)
+            q2 = np.where(finite_mask, np.clip(p2, lb, ub), p2)
+            y1 = np.minimum(q1, q2)
+            y2 = np.maximum(q1, q2)
             diff = y2 - y1
             separated = diff > 1e-14
             safe_diff = np.where(separated, diff, 1.0)
-            u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
+            beta_limit1 = np.where(
+                finite_mask, 1.0 + 2.0 * (y1 - lb_safe) / safe_diff, 1.0
+            )
+            beta_limit2 = np.where(
+                finite_mask, 1.0 + 2.0 * (ub_safe - y2) / safe_diff, 1.0
+            )
 
-            def _beta_q(beta_limit: np.ndarray) -> np.ndarray:
+            def _beta_q_mixed(beta_limit: np.ndarray) -> np.ndarray:
                 alpha = 2.0 - beta_limit ** (-(self.eta + 1))
                 return np.where(
                     u <= 1.0 / alpha,
@@ -480,30 +532,48 @@ class CrossoverSBX(_CheckedProbabilityCrossover):
                     (1.0 / (2.0 - alpha * u)) ** (1.0 / (self.eta + 1)),
                 )
 
-            beta_q1 = _beta_q(1.0 + 2.0 * (y1 - lb) / safe_diff)
-            beta_q2 = _beta_q(1.0 + 2.0 * (ub - y2) / safe_diff)
-            o1 = np.clip(0.5 * ((y1 + y2) - beta_q1 * diff), lb, ub)
-            o2 = np.clip(0.5 * ((y1 + y2) + beta_q2 * diff), lb, ub)
-            # assign the lower/upper-side offspring to c1/c2 with a fresh
-            # 50/50 draw per dimension, independent of parent identity
-            # (matches DEAP's cxSimulatedBinaryBounded and pymoo's net effect)
+            beta_q1 = _beta_q_mixed(beta_limit1)
+            beta_q2 = _beta_q_mixed(beta_limit2)
+            o1 = np.clip(0.5 * ((y1 + y2) - beta_q1 * diff), lb_safe, ub_safe)
+            o2 = np.clip(0.5 * ((y1 + y2) + beta_q2 * diff), lb_safe, ub_safe)
             swap = rng.random(size=(n_pair, dim)) < 0.5
-            c1_sbx = np.where(swap, o2, o1)
-            c2_sbx = np.where(swap, o1, o2)
-            # skip crossover where parents are identical
-            c1_sbx = np.where(separated, c1_sbx, p1)
-            c2_sbx = np.where(separated, c2_sbx, p2)
-        else:
-            u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
-            beta_q = np.where(
+            c1_bounded = np.where(swap, o2, o1)
+            c2_bounded = np.where(swap, o1, o2)
+            c1_bounded = np.where(separated, c1_bounded, q1)
+            c2_bounded = np.where(separated, c2_bounded, q2)
+            beta_u = np.where(
                 u <= 0.5,
                 (2.0 * u) ** (1.0 / (self.eta + 1)),
                 (1.0 / (2.0 * (1.0 - u))) ** (1.0 / (self.eta + 1)),
             )
             mid = 0.5 * (p1 + p2)
-            half_diff = 0.5 * beta_q * (p2 - p1)
-            c1_sbx = mid - half_diff
-            c2_sbx = mid + half_diff
+            half_diff = 0.5 * beta_u * (p2 - p1)
+            c1_sbx = np.where(finite_mask, c1_bounded, mid - half_diff)
+            c2_sbx = np.where(finite_mask, c2_bounded, mid + half_diff)
+            do_cross = rng.random(size=(n_pair, dim)) < self.prob_var
+            c1 = np.where(
+                do_cross,
+                c1_sbx,
+                np.where(finite_mask, q1, p1),
+            )
+            c2 = np.where(
+                do_cross,
+                c2_sbx,
+                np.where(finite_mask, q2, p2),
+            )
+            c1 = np.where(finite_mask, np.clip(c1, lb_safe, ub_safe), c1)
+            c2 = np.where(finite_mask, np.clip(c2, lb_safe, ub_safe), c2)
+            return np.stack([c1, c2], axis=1)
+        u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
+        beta_q = np.where(
+            u <= 0.5,
+            (2.0 * u) ** (1.0 / (self.eta + 1)),
+            (1.0 / (2.0 * (1.0 - u))) ** (1.0 / (self.eta + 1)),
+        )
+        mid = 0.5 * (p1 + p2)
+        half_diff = 0.5 * beta_q * (p2 - p1)
+        c1_sbx = mid - half_diff
+        c2_sbx = mid + half_diff
 
         do_cross = rng.random(size=(n_pair, dim)) < self.prob_var
         c1 = np.where(do_cross, c1_sbx, p1)
@@ -808,7 +878,10 @@ class CrossoverIntegerSBX(_CheckedProbabilityCrossover):
         Execute integer SBX crossover on a batch of parent pairs at once.
 
         This is the primary integer SBX implementation, vectorized over the
-        leading ``n_pair`` axis.
+        leading ``n_pair`` axis. With finite bounds, parents are clipped to
+        the bounds before computing and children stay inside them, so
+        fractional ``eta`` stays finite for out-of-bounds inputs; mixed finite
+        and unbounded axes are handled per axis.
 
         Parameters
         ----------
@@ -840,22 +913,64 @@ class CrossoverIntegerSBX(_CheckedProbabilityCrossover):
         p2 = parents_batch[:, 1, :]
         n_pair, dim = p1.shape
 
-        use_bounded = (
-            bounds is not None
-            and np.all(np.isfinite(bounds[0]))
-            and np.all(np.isfinite(bounds[1]))
-        )
+        finite_mask = None
+        lb = ub = None
+        if bounds is not None:
+            lb = np.broadcast_to(np.asarray(bounds[0], dtype=float), (dim,))
+            ub = np.broadcast_to(np.asarray(bounds[1], dtype=float), (dim,))
+            finite_mask = np.isfinite(lb) & np.isfinite(ub)
 
-        if use_bounded:
-            lb, ub = bounds  # type: ignore[misc]
-            y1 = np.minimum(p1, p2)
-            y2 = np.maximum(p1, p2)
+        if finite_mask is not None and finite_mask.any():
+            assert lb is not None and ub is not None
+            if finite_mask.all():
+                q1 = np.clip(p1, lb, ub)
+                q2 = np.clip(p2, lb, ub)
+                y1 = np.minimum(q1, q2)
+                y2 = np.maximum(q1, q2)
+                diff = y2 - y1
+                separated = diff > 1e-14
+                safe_diff = np.where(separated, diff, 1.0)
+                u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
+
+                def _beta_q(beta_limit: np.ndarray) -> np.ndarray:
+                    alpha = 2.0 - beta_limit ** (-(self.eta + 1))
+                    return np.where(
+                        u <= 1.0 / alpha,
+                        (alpha * u) ** (1.0 / (self.eta + 1)),
+                        (1.0 / (2.0 - alpha * u)) ** (1.0 / (self.eta + 1)),
+                    )
+
+                beta_q1 = _beta_q(1.0 + 2.0 * (y1 - lb) / safe_diff)
+                beta_q2 = _beta_q(1.0 + 2.0 * (ub - y2) / safe_diff)
+                o1 = np.clip(np.round(0.5 * ((y1 + y2) - beta_q1 * diff)), lb, ub)
+                o2 = np.clip(np.round(0.5 * ((y1 + y2) + beta_q2 * diff)), lb, ub)
+                swap = rng.random(size=(n_pair, dim)) < 0.5
+                c1_sbx = np.where(swap, o2, o1)
+                c2_sbx = np.where(swap, o1, o2)
+                c1_sbx = np.where(separated, c1_sbx, q1)
+                c2_sbx = np.where(separated, c2_sbx, q2)
+                do_cross = rng.random(size=(n_pair, dim)) < self.prob_var
+                c1 = np.clip(np.where(do_cross, c1_sbx, q1), lb, ub)
+                c2 = np.clip(np.where(do_cross, c2_sbx, q2), lb, ub)
+                return np.stack([c1, c2], axis=1)
+            u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
+            lb_safe = np.where(finite_mask, lb, 0.0)
+            ub_safe = np.where(finite_mask, ub, 1.0)
+            q1 = np.where(finite_mask, np.clip(p1, lb, ub), p1)
+            q2 = np.where(finite_mask, np.clip(p2, lb, ub), p2)
+            y1 = np.minimum(q1, q2)
+            y2 = np.maximum(q1, q2)
             diff = y2 - y1
             separated = diff > 1e-14
             safe_diff = np.where(separated, diff, 1.0)
-            u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
+            beta_limit1 = np.where(
+                finite_mask, 1.0 + 2.0 * (y1 - lb_safe) / safe_diff, 1.0
+            )
+            beta_limit2 = np.where(
+                finite_mask, 1.0 + 2.0 * (ub_safe - y2) / safe_diff, 1.0
+            )
 
-            def _beta_q(beta_limit: np.ndarray) -> np.ndarray:
+            def _beta_q_mixed(beta_limit: np.ndarray) -> np.ndarray:
                 alpha = 2.0 - beta_limit ** (-(self.eta + 1))
                 return np.where(
                     u <= 1.0 / alpha,
@@ -863,26 +978,48 @@ class CrossoverIntegerSBX(_CheckedProbabilityCrossover):
                     (1.0 / (2.0 - alpha * u)) ** (1.0 / (self.eta + 1)),
                 )
 
-            beta_q1 = _beta_q(1.0 + 2.0 * (y1 - lb) / safe_diff)
-            beta_q2 = _beta_q(1.0 + 2.0 * (ub - y2) / safe_diff)
-            o1 = np.clip(np.round(0.5 * ((y1 + y2) - beta_q1 * diff)), lb, ub)
-            o2 = np.clip(np.round(0.5 * ((y1 + y2) + beta_q2 * diff)), lb, ub)
+            beta_q1 = _beta_q_mixed(beta_limit1)
+            beta_q2 = _beta_q_mixed(beta_limit2)
+            o1 = np.clip(np.round(0.5 * ((y1 + y2) - beta_q1 * diff)), lb_safe, ub_safe)
+            o2 = np.clip(np.round(0.5 * ((y1 + y2) + beta_q2 * diff)), lb_safe, ub_safe)
             swap = rng.random(size=(n_pair, dim)) < 0.5
-            c1_sbx = np.where(swap, o2, o1)
-            c2_sbx = np.where(swap, o1, o2)
-            c1_sbx = np.where(separated, c1_sbx, p1)
-            c2_sbx = np.where(separated, c2_sbx, p2)
-        else:
-            u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
-            beta_q = np.where(
+            c1_bounded = np.where(swap, o2, o1)
+            c2_bounded = np.where(swap, o1, o2)
+            c1_bounded = np.where(separated, c1_bounded, q1)
+            c2_bounded = np.where(separated, c2_bounded, q2)
+            beta_u = np.where(
                 u <= 0.5,
                 (2.0 * u) ** (1.0 / (self.eta + 1)),
                 (1.0 / (2.0 * (1.0 - u))) ** (1.0 / (self.eta + 1)),
             )
             mid = 0.5 * (p1 + p2)
-            half_diff = 0.5 * beta_q * (p2 - p1)
-            c1_sbx = np.round(mid - half_diff)
-            c2_sbx = np.round(mid + half_diff)
+            half_diff = 0.5 * beta_u * (p2 - p1)
+            c1_sbx = np.where(finite_mask, c1_bounded, np.round(mid - half_diff))
+            c2_sbx = np.where(finite_mask, c2_bounded, np.round(mid + half_diff))
+            do_cross = rng.random(size=(n_pair, dim)) < self.prob_var
+            c1 = np.where(
+                do_cross,
+                c1_sbx,
+                np.where(finite_mask, q1, p1),
+            )
+            c2 = np.where(
+                do_cross,
+                c2_sbx,
+                np.where(finite_mask, q2, p2),
+            )
+            c1 = np.where(finite_mask, np.clip(c1, lb_safe, ub_safe), c1)
+            c2 = np.where(finite_mask, np.clip(c2, lb_safe, ub_safe), c2)
+            return np.stack([c1, c2], axis=1)
+        u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
+        beta_q = np.where(
+            u <= 0.5,
+            (2.0 * u) ** (1.0 / (self.eta + 1)),
+            (1.0 / (2.0 * (1.0 - u))) ** (1.0 / (self.eta + 1)),
+        )
+        mid = 0.5 * (p1 + p2)
+        half_diff = 0.5 * beta_q * (p2 - p1)
+        c1_sbx = np.round(mid - half_diff)
+        c2_sbx = np.round(mid + half_diff)
 
         do_cross = rng.random(size=(n_pair, dim)) < self.prob_var
         c1 = np.where(do_cross, c1_sbx, p1)
@@ -983,6 +1120,8 @@ class PostCrossover(Crossover):
         inner: Crossover,
         hooks: Sequence[_CrossoverHook] = (),
     ) -> None:
+        from saealib.algorithms.base import _require_role
+
         if "post_crossover" in vars(inner):
             from saealib.exceptions import ConfigurationError
 
@@ -990,7 +1129,10 @@ class PostCrossover(Crossover):
                 "Apply with_post to the wrapper, since the inner crossover "
                 "does not receive lifecycle hooks"
             )
-        self.inner = inner
+        self.inner = cast(
+            Crossover,
+            _require_role(inner, "crossover", owner=f"a {type(self).__name__}"),
+        )
         self.hooks = tuple(hooks)
         _copy_declarations(self, inner)
 

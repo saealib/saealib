@@ -9,14 +9,16 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 import numpy as np
 
-from saealib._argument_checks import _probability, _variable_probability
+from saealib._argument_checks import _positive_int, _probability, _variable_probability
 from saealib._rng import _operator_rng
 from saealib.algorithms.base import (
     Algorithm,
     _copy_population_rows,
     _driver_bounds,
+    _require_role,
 )
 from saealib.callback import PostCrossoverEvent, PostMutationEvent
+from saealib.component.parameters import updates
 from saealib.crossover.crossover import (
     Crossover,
     CrossoverCategorical,
@@ -355,36 +357,19 @@ def _variation(
     *,
     crossover: Callable[[np.ndarray], np.ndarray],
     mutation: Callable[[np.ndarray], np.ndarray],
-    repair: Callable[[np.ndarray], np.ndarray],
     emit: Callable[
         [type[PostCrossoverEvent] | type[PostMutationEvent], np.ndarray], None
     ]
     | None = None,
 ) -> np.ndarray:
-    """Return crossover, repair, mutation and repair; events only with ``emit``."""
-    cand = repair(crossover(parents))
+    """Return crossover then mutation; events only with ``emit``."""
+    cand = crossover(parents)
     if emit is not None:
         emit(PostCrossoverEvent, cand)
-    cand = repair(mutation(cand))
+    cand = mutation(cand)
     if emit is not None:
         emit(PostMutationEvent, cand)
     return cand
-
-
-def _regenerate_duplicates(
-    candidates: np.ndarray,
-    target: int,
-    parents: np.ndarray,
-    elimination: DuplicateElimination,
-    regenerate: Callable[[int], np.ndarray],
-) -> None:
-    """Replace the duplicate rows of ``candidates[:target]``."""
-    for _ in range(elimination.max_retries):
-        duplicate = elimination.find_duplicates(candidates[:target], parents)
-        if not duplicate.any():
-            break
-        indices = np.where(duplicate)[0]
-        candidates[indices] = regenerate(len(indices))[: len(indices)]
 
 
 def _offspring_genomes(
@@ -404,9 +389,7 @@ def _offspring_genomes(
     integer_mutation: Mutation,
     categorical_crossover: Crossover,
     categorical_mutation: Mutation,
-    duplicate_elimination: DuplicateElimination | None,
     gate_rng: np.random.Generator,
-    repair: Callable[[np.ndarray], np.ndarray],
 ) -> np.ndarray:
     """Return the driven offspring genomes, before truncation."""
     pop = population.get_array("x")
@@ -460,15 +443,9 @@ def _offspring_genomes(
                 operator_rng=lambda: None,
                 context=None,
             ),
-            repair=repair,
         )
 
-    cand = generate(target)
-    if duplicate_elimination is not None:
-        pop_x = population.get_array("x")
-        _regenerate_duplicates(cand, target, pop_x, duplicate_elimination, generate)
-
-    return cand
+    return generate(target)
 
 
 def _select_survivors(
@@ -478,20 +455,22 @@ def _select_survivors(
     *,
     rng: np.random.Generator | None,
     comparator: Comparator,
+    n_survivors: int | None = None,
 ) -> None:
-    """Write the (mu+lambda) survivors of ``population`` and ``offspring``."""
+    """Write the survivors of ``population`` and ``offspring``."""
     popsize = len(population)
     pool = population.empty_like(capacity=popsize + len(offspring))
     pool._extend_internal(population, preserve_ids=True)
     pool._extend_internal(offspring, preserve_ids=True)
 
+    asked = min(popsize if n_survivors is None else n_survivors, len(pool))
     survivor_idx = survivor_selection.select(
         pool,
-        popsize,
+        asked,
         rng=rng,
+        first_child=popsize,
         comparator=comparator,
     )
-    asked = min(popsize, len(pool))
     returned = len(survivor_idx)
     if returned != asked:
         raise ValidationError(
@@ -502,6 +481,11 @@ def _select_survivors(
     if not population._replace_from_population(pool, survivor_idx, preserve_ids=True):
         population.clear()
         population._extend_internal(pool.extract(survivor_idx), preserve_ids=True)
+
+
+def _checked_population_size(value: int | None) -> int | None:
+    """Return a positive integer population size, or ``None`` when omitted."""
+    return None if value is None else _positive_int("population_size", value)
 
 
 @register()
@@ -531,6 +515,13 @@ class GA(Algorithm):
         When set, offspring that duplicate any member of the current population
         are replaced by re-generated candidates (up to ``max_retries`` attempts).
         ``None`` disables duplicate elimination (default behaviour).
+    population_size : int or None
+        Optional runtime population size. When set, it sets the number of
+        candidates requested per generation and the number of survivors, unless
+        the strategy requests another offspring count. ``None`` follows the
+        current population size. It is separate from the initializer's
+        ``n_init_population`` and can be changed with ``SetParameter`` or
+        :class:`~saealib.ParameterSchedule`.
     variation_execution : {"batch", "sequential"} or dict
         Execution mode for crossover and mutation. A string applies to both;
         a dict may set ``"crossover"`` and ``"mutation"`` independently, with
@@ -569,6 +560,7 @@ class GA(Algorithm):
         variation_execution: (
             Literal["batch", "sequential"] | dict[str, Literal["batch", "sequential"]]
         ) = "batch",
+        population_size: int | None = None,
         integer_crossover: Crossover | None = None,
         integer_mutation: Mutation | None = None,
         categorical_crossover: Crossover | None = None,
@@ -607,6 +599,12 @@ class GA(Algorithm):
             Mixed-variable problems use per-type batch operations by default,
             changing their historical random-number sequence; use sequential
             mode to preserve it.
+        population_size : int or None, optional
+            Runtime population size.  A positive integer sets the number of
+            candidates requested per generation and the number of survivors;
+            ``None`` follows the current population size.  It is separate from
+            the initializer's ``n_init_population`` and can be changed with
+            ``SetParameter`` or a ``ParameterSchedule``.
         integer_crossover : Crossover, optional
             Crossover operator for integer dimensions.
             Defaults to ``CrossoverIntegerSBX`` with
@@ -639,13 +637,32 @@ class GA(Algorithm):
         mutation rates or the integer crossover's ``prob_var``.
         """
         super().__init__()
-        self.crossover = crossover
-        self.mutation = mutation
-        self.parent_selection = parent_selection
-        self.survivor_selection = survivor_selection
-        self.duplicate_elimination = duplicate_elimination
+        owner = f"a driven {type(self).__name__}"
+        self.crossover = cast(
+            Crossover, _require_role(crossover, "crossover", owner=owner)
+        )
+        self.mutation = cast(Mutation, _require_role(mutation, "mutation", owner=owner))
+        self.parent_selection = cast(
+            Any,
+            _require_role(parent_selection, "parent_selection", owner=owner),
+        )
+        self.survivor_selection = cast(
+            Any,
+            _require_role(survivor_selection, "survivor_selection", owner=owner),
+        )
+        self.duplicate_elimination = (
+            None
+            if duplicate_elimination is None
+            else cast(
+                DuplicateElimination,
+                _require_role(
+                    duplicate_elimination, "duplicate_elimination", owner=owner
+                ),
+            )
+        )
         self.variation_execution = variation_execution
         _resolve_variation_execution(self.variation_execution, "crossover")
+        self.population_size = _checked_population_size(population_size)
 
         prob_ok, prob = _accepted_probability(getattr(crossover, "prob", 1.0))
         prob_var_ok, prob_var = _accepted_prob_var(getattr(mutation, "prob_var", None))
@@ -671,6 +688,30 @@ class GA(Algorithm):
             if categorical_mutation is not None
             else MutationCategorical(prob_var=typed_prob_var)
         )
+
+        self.integer_crossover = cast(
+            Crossover,
+            _require_role(self.integer_crossover, "crossover", owner=owner),
+        )
+        self.integer_mutation = cast(
+            Mutation,
+            _require_role(self.integer_mutation, "mutation", owner=owner),
+        )
+        self.categorical_crossover = cast(
+            Crossover,
+            _require_role(self.categorical_crossover, "crossover", owner=owner),
+        )
+        self.categorical_mutation = cast(
+            Mutation,
+            _require_role(self.categorical_mutation, "mutation", owner=owner),
+        )
+        _require_typed_crossover(
+            self.crossover, self.integer_crossover, self.categorical_crossover
+        )
+
+    @updates("population_size")
+    def _change_population_size(self, population_size: int | None) -> None:
+        self.population_size = _checked_population_size(population_size)
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
@@ -735,18 +776,15 @@ class GA(Algorithm):
                 )
         return ()
 
-    def ask(
+    def _raw_offspring(
         self,
         population: Population,
-        archive: Archive,
-        *,
-        n_offspring: int | None,
         comparator: Comparator,
-    ) -> Population:
-        """Return one generation of offspring for the working population."""
-        del archive
-        target = n_offspring if n_offspring is not None else len(population)
-        cand = _offspring_genomes(
+        *,
+        target: int,
+    ) -> np.ndarray:
+        """Return unprojected offspring genomes for ``target`` candidates."""
+        return _offspring_genomes(
             self.problem,
             _driver_bounds(self.problem).bounds,
             population,
@@ -760,10 +798,76 @@ class GA(Algorithm):
             integer_mutation=self.integer_mutation,
             categorical_crossover=self.categorical_crossover,
             categorical_mutation=self.categorical_mutation,
-            duplicate_elimination=self.duplicate_elimination,
             gate_rng=self.rng,
-            repair=self.repair_candidate,
         )
+
+    def _after_ask_repair(
+        self, candidates: Any, population: Any, comparator: Any
+    ) -> Any:
+        """Replace duplicates of parent rows after repair and projection."""
+        elimination = self.duplicate_elimination
+        if (
+            elimination is None
+            or population is None
+            or comparator is None
+            or not len(candidates)
+        ):
+            return candidates
+        x = np.asarray(candidates.get_array("x"), dtype=float).copy()
+        original = x.copy()
+        parent_x = np.asarray(population.get_array("x"), dtype=float)
+        for _ in range(elimination.max_retries):
+            duplicate = np.asarray(elimination.find_duplicates(x, parent_x), dtype=bool)
+            if duplicate.shape != (len(x),):
+                raise ValidationError(
+                    f"{type(elimination).__name__}.find_duplicates() returned shape "
+                    f"{duplicate.shape}; expected ({len(x)},)"
+                )
+            indices = np.flatnonzero(duplicate)
+            if not len(indices):
+                break
+            raw = self._raw_offspring(population, comparator, target=len(indices))
+            repaired = np.asarray(
+                self.repair_candidate(raw[: len(indices)]), dtype=float
+            )
+            if repaired.shape != (len(indices), x.shape[1]):
+                raise ValidationError(
+                    "repair_candidate() returned a wrong shape while replacing "
+                    "duplicate offspring"
+                )
+            x[indices] = repaired
+        if np.array_equal(x, original, equal_nan=True):
+            return candidates
+        updated = candidates.extract(np.arange(len(candidates), dtype=np.intp))
+        if "x" in updated.schema:
+            updated.update_rows(np.arange(len(updated), dtype=np.intp), {"x": x})
+        else:
+            from saealib.population.genome import DenseVectorBatch
+
+            updated.update_rows(
+                np.arange(len(updated), dtype=np.intp),
+                {},
+                genome=DenseVectorBatch(x),
+            )
+        return updated
+
+    def ask(
+        self,
+        population: Population,
+        archive: Archive,
+        *,
+        n_offspring: int | None,
+        comparator: Comparator,
+    ) -> Population:
+        """Return one generation of offspring for the working population."""
+        del archive
+        if n_offspring is not None:
+            target = n_offspring
+        elif self.population_size is not None:
+            target = self.population_size
+        else:
+            target = len(population)
+        cand = self._raw_offspring(population, comparator, target=target)
         candidates = population.empty_like(capacity=target)
         candidates.extend({"x": cand[:target]})
         return candidates
@@ -785,5 +889,6 @@ class GA(Algorithm):
             self.survivor_selection,
             rng=None,
             comparator=comparator,
+            n_survivors=self.population_size,
         )
         return next_population

@@ -80,7 +80,6 @@ def _ind_init(row: np.ndarray, fitness_class: type) -> _DeapIndividual:
 def _prepared_individuals(
     problem: Problem,
     individuals: list[_DeapIndividual],
-    repair: Callable[[np.ndarray], np.ndarray],
 ) -> np.ndarray:
     if not individuals:
         raise ConfigurationError("The DEAP strategy generated no individuals")
@@ -94,9 +93,6 @@ def _prepared_individuals(
         raise ConfigurationError(
             f"The DEAP strategy generated shape {x.shape}; expected (n, {problem.dim})"
         )
-    x = repair(x)
-    for individual, row in zip(individuals, x, strict=True):
-        individual[:] = row
     return x
 
 
@@ -126,8 +122,10 @@ def _told_individuals(
         )
     f = offspring.get_array("f")
     told: list[_DeapIndividual] = []
+    x = offspring.get_array("x")
     for row, position in enumerate(idx):
         individual = last_individuals[int(position)]
+        individual[:] = x[row]
         individual.fitness.values = tuple(float(value) for value in f[row])
         told.append(individual)
     return told
@@ -150,8 +148,9 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
     """Wrap a DEAP ``generate``/``update`` strategy.
 
     The wrapped strategy owns its evolving state; this adapter does not mirror
-    a strategy population. Generated individuals are repaired before evaluation
-    and the told offspring becomes saealib's main population.
+    a strategy population. Generated individuals become candidates, the run
+    repairs them once at the ask exit before evaluation, and the told offspring
+    with their repaired values becomes saealib's main population.
 
     Supported: synchronous and asynchronous flows.  An instance that has
     already run is rebuilt from a copy taken when it was constructed whenever
@@ -261,7 +260,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         n_offspring: int | None,
         comparator: Any,
     ) -> Population:
-        """Return the strategy's next generated individuals, repaired."""
+        """Return the strategy's next generated individuals as candidates."""
         del archive, n_offspring, comparator
         problem = self.problem
         if self._fitness_class is None:
@@ -273,7 +272,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
             self.rng,
         )
         self._last_individuals = individuals
-        x = _prepared_individuals(problem, individuals, self.repair_candidate)
+        x = _prepared_individuals(problem, individuals)
         candidates = population.empty_like(capacity=len(x))
         candidates.extend({"x": x, "deap_idx": np.arange(len(x), dtype=np.int64)})
         return candidates

@@ -14,6 +14,17 @@ from saealib.crossover.crossover import _CheckedProbabilityCrossover
 from saealib.exceptions import ValidationError
 
 
+def _clip_finite(values: np.ndarray, bounds: tuple | None) -> np.ndarray:
+    """Project ``values`` onto finite bounds, leaving unbounded axes unchanged."""
+    if bounds is None:
+        return values
+    lb = np.asarray(bounds[0], dtype=float)
+    ub = np.asarray(bounds[1], dtype=float)
+    lower = np.where(np.isfinite(lb), lb, -np.inf)
+    upper = np.where(np.isfinite(ub), ub, np.inf)
+    return np.clip(values, lower, upper)
+
+
 class _DeapCrossoverLike(Protocol):
     """Structural interface of a registered DEAP crossover callable."""
 
@@ -38,9 +49,9 @@ class DeapCrossover(_CheckedProbabilityCrossover):
     The adapter supports fixed-length numeric mutable sequences only. GP
     trees, variable-length and permutation genomes, and custom DEAP creator
     classes are outside its scope. The callable owns its hyperparameters and
-    bounds; ``bounds`` is accepted only for the base interface. DEAP mutates
-    its arguments in place, so the adapter passes fresh list copies and uses
-    one Python ``random`` bridge for the whole batch.
+    bounds; finite ``bounds`` clip parents before the callable and children
+    after it. DEAP mutates its arguments in place, so the adapter passes fresh
+    list copies and uses one Python ``random`` bridge for the whole batch.
     """
 
     def __init__(self, operator: _DeapCrossoverLike, *, prob: float = 1.0) -> None:
@@ -75,7 +86,8 @@ class DeapCrossover(_CheckedProbabilityCrossover):
         parents_batch : numpy.ndarray
             Parent pairs with shape ``(n_pair, 2, dim)``.
         bounds : tuple of numpy.ndarray or None, optional
-            Accepted for the base interface and intentionally unused.
+            Finite bounds used to clip parent values before the callable and
+            child values after it.
         rng : numpy.random.Generator or None, optional
             Source of the bridged DEAP seed. ``None`` uses the generator the
             run bound to the operator.
@@ -96,13 +108,14 @@ class DeapCrossover(_CheckedProbabilityCrossover):
         offspring = np.empty((n_pair, 2, dim), dtype=float)
         if n_pair == 0:
             return offspring
+        parents = _clip_finite(parents, bounds)
         with seeded_global_random(rng):
             for i in range(n_pair):
                 result = self.operator(parents[i, 0].tolist(), parents[i, 1].tolist())
                 child1, child2 = self._validate_result(result, dim)
                 offspring[i, 0] = child1
                 offspring[i, 1] = child2
-        return offspring
+        return _clip_finite(offspring, bounds)
 
     @staticmethod
     def _validate_result(result: object, dim: int) -> tuple[np.ndarray, np.ndarray]:

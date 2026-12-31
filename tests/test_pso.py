@@ -235,15 +235,16 @@ class TestPSOAsk:
         v = cand.get_array("velocity")
         assert np.all(np.abs(v) <= v_max + 1e-9)
 
-    def test_repair_clips_to_bounds(self):
-        # Large velocity: handler.repair (default = clip) keeps positions in bounds.
+    def test_proposal_leaves_final_projection_to_the_run(self):
+        # A large velocity proposes positions outside the bounds; the run
+        # repairs and projects the ask result once at its exit.
         pso = PSO(w=100.0, c1=0.0, c2=0.0)
         ctx = _make_pso_ctx(init_pbest=True, init_velocity=True)
         cand = _ask(pso, ctx)
         x = cand.get_array("x")
         lb = np.array(ctx.problem.lb)
         ub = np.array(ctx.problem.ub)
-        assert np.all(x >= lb) and np.all(x <= ub)
+        assert not np.all((x >= lb) & (x <= ub))
 
 
 # ---------------------------------------------------------------------------

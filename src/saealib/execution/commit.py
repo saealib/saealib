@@ -414,6 +414,7 @@ class _Record:
     transition: Any = None
     arguments: tuple[str, ...] = ()
     command: Any = None
+    orphaned: bool = False
 
     def key(self) -> tuple[Any, ...]:
         """Return the key the record deduplicates under."""
@@ -421,6 +422,8 @@ class _Record:
             return (_REFUSED_COMMAND, id(self.command))
         if self.kind is _VALUE:
             assert self.name is not None
+            if self.orphaned:
+                return (_VALUE, "orphan", self.position, self.name)
             return _value_key(self.component, self.name)
         return _place_key(self.position)
 
@@ -1107,6 +1110,9 @@ class _CommitPoint:
         self._changed_parts: dict[Position, set[Position]] = {}
         self._applied_parts: dict[Position, _OptimizationPart] = {}
         self._random_states: list[tuple[np.random.Generator, Any]] = []
+        self._orphaned_writes: list[str] = []
+        self.new_orphaned: set[tuple[Position, str]] = set()
+        self.restored_orphans: set[tuple[Position, str]] = set()
         root_prepared = _PreparedOptimization(
             self,
             optimization,
@@ -1149,6 +1155,7 @@ class _CommitPoint:
                     self._run_transitions()
                 else:
                     if not self._row_work():
+                        self._emit_orphaned_write_warnings()
                         return
                     self.applied_tree = self.tables.tree
                     root_prepared = self.prepared[self.optimization.position]
@@ -1181,6 +1188,7 @@ class _CommitPoint:
                                 gc.enable()
                                 collecting = False
                             runtime._commit = None
+                        self._emit_orphaned_write_warnings()
                         runtime._deliver_after_publication(
                             self._published_events(version)
                         )
@@ -1310,6 +1318,23 @@ class _CommitPoint:
         try:
             record = _accept_command(self.runtime, command, source, self.earlier)
         except ConfigurationError as error:
+            if (
+                isinstance(command, SetParameter)
+                and (position, command.name) in self.runtime._orphaned_write_targets
+            ):
+                self.add_operation(
+                    _Record(
+                        _VALUE,
+                        position,
+                        command.value,
+                        component=self.tables.tree.get(position),
+                        name=command.name,
+                        source=source,
+                        command=command,
+                        orphaned=True,
+                    )
+                )
+                return
             path = getattr(next(iter(error.diagnostics), None), "path", None)
             self.refusals.append(
                 _RejectionError(
@@ -1403,21 +1428,35 @@ class _CommitPoint:
         for record in self.taken:
             if record.kind is _VALUE:
                 name = _record_name(record)
-                prior = _raw_value(record.component, name)
+                component = record.component
+                prior = MISSING if component is None else _raw_value(component, name)
                 self.priors[record.key()] = prior
-                group: list[Any] | None = self.value_groups.get(id(record.component))
+                group_key: Any = (
+                    ("orphan", record.position, name)
+                    if record.orphaned
+                    else id(component)
+                )
+                group: list[Any] | None = self.value_groups.get(group_key)
                 if group is None:
-                    group = [record.component, [], []]
-                    self.value_groups[id(record.component)] = group
+                    group = [component, [], []]
+                    self.value_groups[group_key] = group
                 group[1].append(record)
-                if (
-                    not _unchanged(record.value, prior)
-                    or getattr(
-                        record.component, "_always_apply_parameter_writes", False
+                if not _unchanged(record.value, prior) or (
+                    component is not None
+                    and (
+                        getattr(
+                            component,
+                            "_always_apply_parameter_writes",
+                            False,
+                        )
+                        is True
+                        or getattr(
+                            component,
+                            "_framework_default_comparator",
+                            False,
+                        )
+                        is True
                     )
-                    is True
-                    or getattr(record.component, "_framework_default_comparator", False)
-                    is True
                 ):
                     group[2].append(record)
         self.places = [r for r in self.taken if r.kind is _PLACE]
@@ -1727,9 +1766,70 @@ class _CommitPoint:
             self.applied_tree = new
             self._compare_with_published(new)
         self._applied_parts = _optimization_parts(self.applied_tree)
+        self._record_replacement_orphans()
         refusals.extend(self._pymoo_rule_refusals())
         refusals.extend(self._resolve_value_targets(self.applied_tree))
         _raise_refusals(refusals)
+
+    def _record_replacement_orphans(self) -> None:
+        """Remember parameters whose declaring component a replacement removed."""
+        from saealib.component.parameters import settable_parameters
+
+        if not self.places:
+            return
+        old_tree = self.tables.tree
+        for record in self.places:
+            prefix = record.position.parts
+
+            def under(position: Position) -> bool:
+                parts = position.parts
+                return len(parts) >= len(prefix) and parts[: len(prefix)] == prefix
+
+            positions = {pos for pos in old_tree if under(pos)} | {
+                pos for pos in self.applied_tree if under(pos)
+            }
+            for position in positions:
+                old_component = old_tree.get(position)
+                new_component = self.applied_tree.get(position)
+                if new_component is old_component:
+                    continue
+                old_names = (
+                    set(settable_parameters(type(old_component)))
+                    if old_component is not None
+                    else set()
+                )
+                new_names = (
+                    set(settable_parameters(type(new_component)))
+                    if new_component is not None
+                    else set()
+                )
+                for name in old_names - new_names:
+                    self.new_orphaned.add((position, name))
+                for name in new_names:
+                    self.restored_orphans.add((position, name))
+
+    def _replacement_covers(self, position: Position) -> bool:
+        """Return whether a place change of this commit point covers ``position``."""
+        return any(_in_subtree(position, record.position) for record in self.places)
+
+    def _emit_orphaned_write_warnings(self) -> None:
+        """Warn for every write that lost its declaring component."""
+        notices, self._orphaned_writes = self._orphaned_writes, []
+        for notice in notices:
+            warnings.warn(notice, RuntimeWarning, stacklevel=2)
+
+    def _skip_orphaned_write(
+        self, position: Position, name: str, component: Any
+    ) -> None:
+        """Queue a warning that one write lost its declaring component."""
+        target = (
+            "no component"
+            if component is None
+            else f"{type(component).__name__}, which does not declare it"
+        )
+        self._orphaned_writes.append(
+            f"{position}: skipped write of {name!r}: a replacement left {target}"
+        )
 
     def _resolve_value_targets(self, tree: Any) -> list[_RejectionError]:
         """Resolve value records against the components the new tree places.
@@ -1749,38 +1849,78 @@ class _CommitPoint:
                 continue
             position = records[0].position
             component = tree.get(position)
-            if component is None or (
+            accepted: list[Any] = []
+            if component is None:
+                for record in records:
+                    if record.orphaned or self._replacement_covers(position):
+                        self._skip_orphaned_write(
+                            position, _record_name(record), component
+                        )
+                    else:
+                        refusals.append(
+                            self._refusal_at(
+                                record.position,
+                                f"{record.position} no longer places "
+                                f"{type(old_component).__name__}, which the change "
+                                "targets",
+                            )
+                        )
+                continue
+            if (
                 component is old_component
                 and _stored_binding(self.tables.store, old_component) is None
             ):
-                refusals.extend(
-                    self._refusal_at(
-                        record.position,
-                        f"{record.position} no longer places "
-                        f"{type(old_component).__name__}, which the change targets",
-                    )
-                    for record in records
-                )
-                continue
-            if component is not old_component:
-                accepted: list[Any] = []
                 for record in records:
-                    try:
-                        _check_declared_parameter(
-                            component, position, _record_name(record)
-                        )
-                    except ConfigurationError as error:
-                        refusals.append(
-                            _RejectionError(position, error, source=record.source)
+                    if record.orphaned or self._replacement_covers(position):
+                        self._skip_orphaned_write(
+                            position, _record_name(record), component
                         )
                     else:
-                        accepted.append(record)
-                records = accepted
+                        refusals.append(
+                            self._refusal_at(
+                                record.position,
+                                f"{record.position} no longer places "
+                                f"{type(old_component).__name__}, which the change "
+                                "targets",
+                            )
+                        )
+                continue
+            for record in records:
+                name = _record_name(record)
+                if component is not old_component:
+                    try:
+                        _check_declared_parameter(component, position, name)
+                    except ConfigurationError as error:
+                        if record.orphaned or self._replacement_covers(position):
+                            self._skip_orphaned_write(position, name, component)
+                        else:
+                            refusals.append(
+                                _RejectionError(position, error, source=record.source)
+                            )
+                        continue
+                    if record.orphaned and _structural(
+                        self.runtime, position, name, record.value
+                    ):
+                        refusals.append(
+                            self._refusal_at(
+                                record.position,
+                                f"{type(component).__name__}.{name} holds a "
+                                "component, so the change alters the component tree",
+                            )
+                        )
+                        continue
+                    accepted.append(record)
+                elif record.orphaned:
+                    self._skip_orphaned_write(position, name, component)
+                else:
+                    accepted.append(record)
+            if not accepted:
+                continue
             target = resolved.get(id(component))
             if target is None:
                 target = [component, [], []]
                 resolved[id(component)] = target
-            for record in records:
+            for record in accepted:
                 target[1].append(record)
                 prior = _raw_value(component, _record_name(record))
                 priors[record.key()] = prior
@@ -2633,6 +2773,8 @@ class _CommitPoint:
             self._refresh_ancestor_observations()
         self._temporary_bindings = []
         self._keep_copies()
+        runtime._orphaned_write_targets.difference_update(self.restored_orphans)
+        runtime._orphaned_write_targets.update(self.new_orphaned)
         self._consume()
         for prepared in self.prepared.values():
             prepared.record_history()

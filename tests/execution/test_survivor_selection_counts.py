@@ -22,7 +22,9 @@ class _WrongCount(TruncationSelection):
         super().__init__()
         self.drop = drop
 
-    def select(self, pool, n_survivors, rng=None, *, comparator):
+    def select(  # ty: ignore[incompatible-method-override]
+        self, pool, n_survivors, rng=None, *, comparator
+    ):
         indices = super().select(pool, n_survivors, rng=rng, comparator=comparator)
         if self.drop > 0:
             return indices[: max(0, len(indices) - self.drop)]

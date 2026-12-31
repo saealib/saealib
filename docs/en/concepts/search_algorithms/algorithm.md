@@ -40,6 +40,7 @@ The decision about which candidates receive expensive true evaluations belongs o
 GA(crossover, mutation, parent_selection, survivor_selection, *,
    duplicate_elimination=None,
    variation_execution="batch",
+   population_size=None,
    integer_crossover=None, integer_mutation=None,
    categorical_crossover=None, categorical_mutation=None)
 ```
@@ -51,12 +52,27 @@ The behavior and parameters of each operator are covered on their own dedicated 
 - [ParentSelection](parent_selection.md): Chooses the parent individuals used for crossover
 - [SurvivorSelection](survivor_selection.md): Chooses the individuals kept for the next generation
 
+Each argument accepts only the component role of its slot; a component of another role is refused when `GA` is assembled:
+
+| Argument | Accepted component or value |
+|---|---|
+| `crossover` | a `Crossover` operator for continuous variables |
+| `mutation` | a `Mutation` operator for continuous variables |
+| `parent_selection` | a `ParentSelection` component |
+| `survivor_selection` | a `SurvivorSelection` component |
+| `integer_crossover`, `categorical_crossover` | a `Crossover` operator for those variables |
+| `integer_mutation`, `categorical_mutation` | a `Mutation` operator for those variables |
+| `duplicate_elimination` | a `DuplicateElimination` component or `None` |
+| `variation_execution` | `"batch"`, `"sequential"`, or a dict for crossover and mutation |
+| `population_size` | a positive integer runtime parameter or `None` (follow the current population) |
+
 `variation_execution` selects batch or sequential execution for crossover and mutation, and a dictionary can control them independently.
 Batch is the default; for the full operation/hook ordering and reproducibility semantics, see the `GA` API reference.
 
 `GA.tell()` combines the current Population and the evaluated offspring in one pool, then selects the next Population with `survivor_selection`.
 This corresponds to a $(\mu+\lambda)$-style update.
-What goes into the pool (whether parents are included) is `GA`'s own responsibility, and doesn't appear in `SurvivorSelection`'s interface itself.
+`GA` owns the pool composition: it places parent rows first and offspring rows after them, and passes `first_child` equal to the number of parent rows to `SurvivorSelection.select`, so a selection can tell child rows from parent rows without inferring the boundary from the pool size.
+What goes into the pool (whether parents are included) and how many survive are `GA`'s own responsibility; a selection that omits the optional `first_child` parameter still receives no value for it.
 
 ### GA: handling mixed-variable problems
 
@@ -78,12 +94,12 @@ Variable types are defined via [Problem](../problem_and_ranking/problem.md)'s `v
 
 Duplicate elimination is off by default: the **`duplicate_elimination`** argument defaults to `None`.
 Pass `DuplicateElimination()` to switch it on, for example `GA(..., duplicate_elimination=DuplicateElimination())`; `atol`/`rtol` set the tolerance for duplicate detection and `max_retries` the maximum regeneration attempts per offspring (defaults `atol=1e-16`, `rtol=0.0`, `max_retries=100`).
-It replaces offspring that duplicate the current population by regenerating them.
+It checks the repaired and projected offspring rows against the current population and replaces duplicates by regenerating them, repairing each replacement once.
 It does not help on very small search spaces: once every candidate duplicates the population, it keeps searching for new candidates up to `max_retries` per offspring and takes longer.
 
-Candidates are repaired through the optimizer's shared repair path: the parts configured with `Optimizer(repair=...)` run in order, then the result is always clipped to the bounds and integer and categorical variables are rounded.
-`GA` calls that path after crossover and after mutation, and `PSO`, `pymoo`, and DEAP use the same path; non-vector genomes refuse `repair=` at preparation.
-`saealib.repair_clipping(candidates, bounds)` remains a standalone utility that simply `np.clip`s a set of candidates into `(lb, ub)`; it is not wired into the optimizer internals.
+`population_size` is an optional positive integer runtime parameter of `GA`. When it is set, `ask()` produces that many candidates unless the strategy requests another count, and `tell()` keeps that many survivors; when it is omitted, both follow the current population size. The initializer's `n_init_population` only sets the number of rows kept after step 0, so the initialization count and the runtime population size are configured separately. Change `population_size` with `SetParameter` or `ParameterSchedule`; an invalid value is refused at the commit point and leaves the published configuration in place.
+
+Repair is three-stage: the operators own local boundary handling, the run applies the `Optimizer(repair=...)` parts once to each candidate when `ask()` returns, and the run then clips to the bounds and rounds integer and categorical variables. The ask-exit stage runs for every strategy, including a custom strategy that calls `algorithm.ask()` itself, so a planner and the objective only see repaired and projected candidates. `GA` does not call the optimizer repair between crossover and mutation; `PSO`, `pymoo`, DEAP, and custom algorithms use the same ask-exit stage, and non-vector genomes refuse `repair=` at preparation. `saealib.repair_clipping(candidates, bounds)` remains a standalone utility that simply `np.clip`s a set of candidates into `(lb, ub)`; it is not wired into the optimizer internals. The crossover, mutation, parent selection, and survivor selection positions of `GA` reject a component of another role when `GA` is assembled.
 
 ### PSO
 
@@ -177,7 +193,7 @@ print(result.fe, result.x.shape)
 
 `FeedbackResult` received by `tell()` preserves candidate IDs, true values, the evaluated mask, and the value source.
 It also carries the `cv` that the runtime derived with the optimizer's violation aggregator; an algorithm never computes `cv` itself.
-To apply the configured repair parts and final bounds clipping and rounding to generated candidates, call the inherited `self.repair_candidate(x)` (one solution or a batch).
+The run applies the configured repair parts and final bounds clipping and rounding once to candidates returned by `ask()`; a custom algorithm does not need to repair its own output at the exit.
 The feedback a strategy builds is selected by its `feedback_builder`; see [Feedback](../observation_and_state/feedback.md).
 
 ## Related components

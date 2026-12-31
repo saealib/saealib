@@ -25,6 +25,18 @@ if TYPE_CHECKING:
     from saealib.feedback import FeedbackResult
 
 
+def _population_size_of(algorithm: Any) -> int | None:
+    """Return an algorithm's positive integer population size, or ``None``."""
+    value = getattr(algorithm, "population_size", None)
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, np.integer):
+        value = int(value)
+    if isinstance(value, int) and value > 0:
+        return value
+    return None
+
+
 def _copy_population_rows(population: Any, *, preserve_ids: bool = True) -> Any:
     """Return an independent copy of ``population`` without asking it to extract."""
     copied = population.empty_like(capacity=len(population))
@@ -81,12 +93,22 @@ class Algorithm(Component):
         """
         raise NotImplementedError
 
+    def _after_ask_repair(
+        self, candidates: Any, population: Any, comparator: Any
+    ) -> Any:
+        """Adjust ask results after the optimizer repair; default unchanged."""
+        del population, comparator
+        return candidates
+
     def repair_candidate(self, x: Any) -> np.ndarray:
         """Repair one solution or a batch with the run's repair parts.
 
         The parts configured on the enclosing optimization run in order; the
         result is then clipped to the bounds and integer and categorical
-        variables are rounded.  Outside a run the projection alone is applied.
+        variables are rounded.  A run already applies this to the candidates
+        returned by ``ask()`` once at its exit, so an algorithm does not need
+        to call it; calling it inside ``ask()`` applies the parts twice.
+        Outside a run the projection alone is applied.
         """
         from saealib.execution._active import _current_optimization
         from saealib.repair import repair_candidates

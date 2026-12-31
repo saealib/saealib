@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _probability
-from saealib.algorithms.base import _require_role
+from saealib.algorithms.base import _population_size_of, _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import ContractPath, Diagnostic
 from saealib.evaluators import EvaluationResult
@@ -296,7 +296,10 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             self.problem.space, self.feature_encoder
         )
         candidates = self.algorithm.ask(
-            population, archive, n_offspring=target, comparator=comparator
+            population,
+            archive,
+            n_offspring=target,
+            comparator=comparator,
         )
         if not len(candidates):
             return Proposal(candidates=candidates, generations=0)
@@ -493,7 +496,7 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
         return planned is not None and planned < count
 
     def _candidate_count(self, population: Any) -> int:
-        return len(population)
+        return _population_size_of(self.algorithm) or len(population)
 
     def _plan(self, candidates: Any, acquisition_result: Any) -> Any:
         planner = self.evaluation_planner

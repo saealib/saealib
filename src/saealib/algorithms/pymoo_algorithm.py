@@ -182,8 +182,7 @@ class PymooAlgorithm(Algorithm):
             self._initialized = True
         infills = _ask_engine_infills(engine)
         self._infills = infills
-        x = self.repair_candidate(np.asarray(infills.get("X"), dtype=float))
-        infills.set("X", x)
+        x = np.asarray(infills.get("X"), dtype=float)
         candidates = population.empty_like(capacity=len(x))
         candidates.extend({"x": x, "pymoo_idx": np.arange(len(x), dtype=np.int64)})
         return candidates
@@ -367,8 +366,12 @@ def _tell_targets(
     comparator: Any,
     allow_partial_tell: bool,
 ) -> _PymooPopulationLike:
-    """Assign objectives for a full or partial tell and return its targets."""
+    """Assign variables and objectives for a full or partial tell."""
+    x = np.asarray(offspring.get_array("x"), dtype=float)
     if len(idx) == len(pymoo_pop):
+        target_x = np.array(pymoo_pop.get("X"), dtype=float, copy=True)
+        target_x[idx] = x
+        pymoo_pop.set("X", target_x)
         _assign_objectives(pymoo_pop, offspring, problem, comparator, scatter_order=idx)
         return pymoo_pop
     if not allow_partial_tell:
@@ -382,6 +385,7 @@ def _tell_targets(
             "DirectStrategy/IndividualBasedStrategy instead."
         )
     infills = pymoo_pop[idx]  # type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy's full __getitem__ overload set in the Protocol
+    infills.set("X", x)
     _assign_objectives(infills, offspring, problem, comparator)
     return infills
 

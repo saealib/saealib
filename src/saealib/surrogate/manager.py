@@ -139,6 +139,8 @@ _MANAGER_OWNER = "a driven surrogate manager"
 
 _DEFAULT_MANAGER_MARKER = "_default_surrogate_manager"
 _DEFAULT_OWNER_MARKER = "_default_owner_marker"
+_DEFAULT_TARGETS_MARKER = "_default_surrogate_targets"
+_LIBRARY_TARGETS = ["f", "g"]
 
 
 class _DefaultManagerToken:
@@ -181,6 +183,27 @@ def _is_default_manager(manager: Any) -> bool:
         ):
             return False
     return True
+
+
+def _mark_library_targets(manager: Any) -> None:
+    """Record that ``manager`` received its target list from the library."""
+    object.__setattr__(manager, _DEFAULT_TARGETS_MARKER, True)
+
+
+def _matches_library_targets(manager: Any) -> bool:
+    """Return whether ``manager`` still holds the library's target list."""
+    return (
+        isinstance(manager, SurrogateManager)
+        and getattr(manager, "_target_declarations", None) is not None
+        and getattr(manager, "targets", None) == _LIBRARY_TARGETS
+    )
+
+
+def _has_library_targets(manager: Any) -> bool:
+    """Return whether ``manager``'s targets were chosen by the library."""
+    return getattr(
+        manager, _DEFAULT_TARGETS_MARKER, None
+    ) is True and _matches_library_targets(manager)
 
 
 def _matches_default_manager_settings(manager: Any) -> bool:

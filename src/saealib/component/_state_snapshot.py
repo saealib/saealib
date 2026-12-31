@@ -300,7 +300,10 @@ class _Node:
             if len(current) != len(backup):
                 return True
             if self.plain:
-                if current != backup:
+                try:
+                    if current != backup:
+                        return True
+                except Exception:
                     return True
             elif any(
                 not _same_slot(a, b) for a, b in zip(current, backup, strict=True)
@@ -319,7 +322,10 @@ class _Node:
                 current_map = dict(current)
                 backup_map = dict(backup)
             except Exception:
-                if current != backup:
+                try:
+                    if current != backup:
+                        return True
+                except Exception:
                     return True
                 return _node_members_changed(self)
             if list(current_map.keys()) != list(backup_map.keys()):

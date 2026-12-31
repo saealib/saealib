@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.collection_helpers import population_with_ids
 from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import CallbackStrategy
 
@@ -41,7 +42,7 @@ def _column_population(default_id: int) -> Population:
 
 
 def _duplicate_population() -> Population:
-    return _column_population(5)
+    return population_with_ids((7, 7, 8), default_id=5)
 
 
 def test_successful_apply_results_restores_a_mutated_array_input() -> None:
@@ -226,9 +227,11 @@ def test_failed_apply_results_restores_population_with_duplicate_ids_and_columns
     population = _duplicate_population()
     strategy = CallbackStrategy(
         on_apply=lambda _s, _results, current, _archive: (
-            current.update_array("x", np.ones((2, 2))),
-            current.update_array("vel", np.full(2, 9.0)),
-            current.update_array("tag", np.array(["changed", "changed"], dtype=object)),
+            current.update_array("x", np.ones((3, 2))),
+            current.update_array("vel", np.full(3, 9.0)),
+            current.update_array(
+                "tag", np.array(["changed", "changed", "changed"], dtype=object)
+            ),
         ),
         error="duplicate population failure",
         raise_on="apply",
@@ -238,11 +241,11 @@ def test_failed_apply_results_restores_population_with_duplicate_ids_and_columns
         standalone(strategy, problem=sphere_problem_bounded_by_five()),
     ):
         strategy.apply_results(None, population, None)
-    assert len(population) == 2
-    assert population.get_array("id")[:2].tolist() == [5, 5]
-    np.testing.assert_array_equal(population.get_array("x")[:2], np.zeros((2, 2)))
-    np.testing.assert_array_equal(population.get_array("vel")[:2], [1.5, 2.5])
-    assert list(population.get_array("tag")[:2]) == ["a", "b"]
+    assert len(population) == 3
+    assert population.get_array("id")[:3].tolist() == [7, 7, 8]
+    np.testing.assert_array_equal(population.get_array("x")[:3], np.zeros((3, 2)))
+    np.testing.assert_array_equal(population.get_array("vel")[:3], [1.5, 2.5, 3.5])
+    assert list(population.get_array("tag")[:3]) == ["a", "b", "c"]
 
 
 def test_successful_apply_results_copies_population_with_extra_columns() -> None:

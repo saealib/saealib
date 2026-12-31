@@ -158,6 +158,10 @@ def _invalidate_default_owner(component: Any, name: str | None = None) -> None:
     held = _instance_dictionary(component)
     if held is None:
         return
+    if name == "targets":
+        from saealib.surrogate.manager import _DEFAULT_TARGETS_MARKER
+
+        held.pop(_DEFAULT_TARGETS_MARKER, None)
     token = held.get("_default_owner_marker")
     if token is None:
         return

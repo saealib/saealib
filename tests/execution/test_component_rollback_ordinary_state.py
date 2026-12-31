@@ -5,6 +5,7 @@ from __future__ import annotations
 import array
 import random
 from collections import Counter, OrderedDict, defaultdict, deque
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -12,7 +13,20 @@ import pytest
 from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import CallbackStrategy
 
-from saealib import standalone
+from saealib import (
+    GA,
+    CrossoverBLXAlpha,
+    DirectStrategy,
+    GenerationBasedStrategy,
+    LHSInitializer,
+    MutationUniform,
+    Optimizer,
+    Problem,
+    SequentialSelection,
+    TruncationSelection,
+    max_fe,
+    standalone,
+)
 from saealib.exceptions import ConfigurationError
 
 
@@ -189,6 +203,163 @@ class _RichDeque(deque):
 
 def _problem() -> Any:
     return sphere_problem_bounded_by_five()
+
+
+def _list_state_problem() -> Problem:
+    return Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0] * 3,
+        ub=[1.0] * 3,
+    )
+
+
+def _list_state_ga(
+    *,
+    failures: int = 0,
+    make_value: Callable[[Any], Any] | None = None,
+    initial: list[Any] | None = None,
+) -> GA:
+    if make_value is None:
+
+        def make_value(population: Any) -> Any:
+            return np.array(population.get_array("x")[0])
+
+    class ListStateGA(GA):
+        remaining_failures = failures
+
+        def __init__(self, **options: Any) -> None:
+            super().__init__(**options)
+            self.best = [None, None] if initial is None else list(initial)
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            self.best[0] = make_value(population)
+            if ListStateGA.remaining_failures:
+                ListStateGA.remaining_failures -= 1
+                raise RuntimeError("the real cause")
+            return super().tell(population, offspring, feedback, comparator=comparator)
+
+    return ListStateGA(
+        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        mutation=MutationUniform(prob_var=0.3),
+        parent_selection=SequentialSelection(),
+        survivor_selection=TruncationSelection(),
+    )
+
+
+def test_generation_based_algorithm_can_replace_none_with_array_in_plain_list(
+    checked_runtime: Any,
+) -> None:
+    optimizer = Optimizer(
+        _list_state_problem(),
+        strategy=GenerationBasedStrategy(3, algorithm=_list_state_ga()),
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(40),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        result = runtime.run()
+        algorithm = runtime.optimizer.strategy.algorithm
+    assert result.fe == 40
+    assert isinstance(algorithm.best[0], np.ndarray)
+
+
+@pytest.mark.parametrize("strategy_kind", ["direct", "generation"])
+def test_failed_algorithm_restores_plain_list_with_array_and_retries(
+    strategy_kind: str, checked_runtime: Any
+) -> None:
+    ga = _list_state_ga(failures=1)
+    strategy = (
+        DirectStrategy(algorithm=ga)
+        if strategy_kind == "direct"
+        else GenerationBasedStrategy(3, algorithm=ga)
+    )
+    optimizer = Optimizer(
+        _list_state_problem(),
+        strategy=strategy,
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(40),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        with pytest.raises(RuntimeError, match="the real cause"):
+            runtime.run()
+        algorithm = runtime.optimizer.strategy.algorithm
+        assert algorithm.best[0] is None
+        assert algorithm.best[1] is None
+        result = runtime.run()
+        assert result.fe == 40
+        assert isinstance(algorithm.best[0], np.ndarray)
+
+
+@pytest.mark.parametrize(
+    "initial",
+    [pytest.param(None, id="none"), pytest.param([0.0, 0.0], id="numeric")],
+)
+def test_failed_algorithm_restores_plain_list_with_tensor_and_retries(
+    initial: list[float] | None, checked_runtime: Any
+) -> None:
+    torch = pytest.importorskip("torch")
+    ga = _list_state_ga(
+        failures=1,
+        make_value=lambda population: torch.tensor(population.get_array("x")[0]),
+        initial=initial,
+    )
+    optimizer = Optimizer(
+        _list_state_problem(),
+        strategy=DirectStrategy(algorithm=ga),
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(40),
+    )
+    expected = [None, None] if initial is None else [0.0, 0.0]
+    with checked_runtime(optimizer, seed=1) as runtime:
+        with pytest.raises(RuntimeError, match="the real cause"):
+            runtime.run()
+        algorithm = runtime.optimizer.strategy.algorithm
+        assert algorithm.best == expected
+        result = runtime.run()
+        assert result.fe == 40
+        assert isinstance(algorithm.best[0], torch.Tensor)
+
+
+def test_failed_boundary_restores_dict_when_item_comparison_raises() -> None:
+    class FailingComparisonKey:
+        def __init__(self, name: str, *, broken: bool = False) -> None:
+            self.name = name
+            self.broken = broken
+
+        def __hash__(self) -> int:
+            if self.broken:
+                raise TypeError("hashing refused")
+            return id(self)
+
+        def __eq__(self, other: Any) -> Any:
+            if self.broken:
+                return np.array([True, False])
+            return self is other
+
+    original = FailingComparisonKey("original")
+    mapping = {original: 1}
+    replacement = FailingComparisonKey("replacement")
+
+    def change(_strategy: Any, _population: Any, _archive: Any) -> None:
+        del _strategy, _population, _archive
+        mapping.pop(original)
+        mapping[replacement] = 2
+        replacement.broken = True
+
+    strategy = CallbackStrategy(
+        state={"mapping": mapping},
+        on_propose=change,
+        error="mapping failure",
+    )
+    with (
+        pytest.raises(RuntimeError, match="mapping failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert list(strategy.mapping) == [original]
+    assert strategy.mapping[original] == 1
 
 
 def test_failed_boundary_restores_bytearray_and_legacy_random_state() -> None:

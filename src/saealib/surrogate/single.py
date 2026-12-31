@@ -44,7 +44,11 @@ from saealib.surrogate.prediction import (
     PredictionChannel,
     SurrogatePrediction,
 )
-from saealib.surrogate.training_set import _collection_features
+from saealib.surrogate.training_set import (
+    _collection_features,
+    _learned_constraint_indices,
+    _warn_excluded_training_rows,
+)
 
 
 class _TargetSpec(NamedTuple):
@@ -96,15 +100,6 @@ def _constraint_count(problem: Any) -> int:
 
 def _objective_indices(problem: Any) -> tuple[int, ...]:
     return tuple(range(int(problem.n_obj)))
-
-
-def _learned_constraint_indices(problem: Any) -> tuple[int, ...]:
-    constraints = tuple(problem.constraints or ())
-    return tuple(
-        index
-        for index, constraint in enumerate(constraints)
-        if not getattr(constraint, "computed", False)
-    )
 
 
 _TARGETS: Mapping[str, _TargetSpec] = {
@@ -246,19 +241,53 @@ def _target_channel_counts(manager: Any, problem: Any) -> dict[str, int]:
     return counts
 
 
-def _target_data(columns: Sequence[_Column], n_features: int | None) -> Data:
-    return Data(
-        n_features=n_features,
-        targets=tuple(_TargetInfo(column.name) for column in columns),
-    )
-
-
 def _accepted_fit_answer(answer: Any) -> bool:
     return answer is True or answer is None
 
 
 def _refused_fit_answer(answer: Any) -> bool:
     return isinstance(answer, str) and bool(answer)
+
+
+class _FitDecision(NamedTuple):
+    kind: str
+    answer: Any = None
+    reason: str | None = None
+    error: BaseException | None = None
+    fallback: bool = False
+
+
+def _allows_constraint_fallback(manager: Any) -> bool:
+    return bool(getattr(manager, "_default_learning_targets", False))
+
+
+def _check_fit_targets(
+    surrogate: Any,
+    items: Sequence[Any],
+    objective_items: Sequence[Any],
+    n_features: int | None,
+    *,
+    allow_fallback: bool,
+) -> _FitDecision:
+    try:
+        answer = surrogate.check_fit(Data(n_features=n_features, targets=tuple(items)))
+    except Exception as error:
+        return _FitDecision("error", error=error)
+    if _accepted_fit_answer(answer):
+        return _FitDecision("accepted", answer=answer)
+    if not _refused_fit_answer(answer):
+        return _FitDecision("invalid", answer=answer)
+    fallback = False
+    if allow_fallback and objective_items:
+        try:
+            objective_answer = surrogate.check_fit(
+                Data(n_features=n_features, targets=tuple(objective_items))
+            )
+        except Exception:
+            objective_answer = None
+        else:
+            fallback = _accepted_fit_answer(objective_answer)
+    return _FitDecision("refused", answer=answer, reason=str(answer), fallback=fallback)
 
 
 def _effective_targets(
@@ -278,18 +307,21 @@ def _effective_targets(
     ]
     if not constraint_columns or not objective_columns:
         return declarations, None
-    answer = manager.surrogate.check_fit(_target_data(columns, n_features))
-    if _accepted_fit_answer(answer) or not _refused_fit_answer(answer):
-        return declarations, None
-    objective_answer = manager.surrogate.check_fit(
-        _target_data(objective_columns, n_features)
+    decision = _check_fit_targets(
+        manager.surrogate,
+        tuple(_TargetInfo(column.name) for column in columns),
+        tuple(_TargetInfo(column.name) for column in objective_columns),
+        n_features,
+        allow_fallback=_allows_constraint_fallback(manager),
     )
-    if not _accepted_fit_answer(objective_answer):
+    if decision.kind == "error" and decision.error is not None:
+        raise decision.error
+    if not decision.fallback:
         return declarations, None
     fallback = tuple(
         spec for spec in declarations if spec.channel != _CONSTRAINT_TARGET
     )
-    return fallback, str(answer)
+    return fallback, decision.reason
 
 
 def _warn_constraint_fallback(manager: Any, reason: str) -> None:
@@ -342,6 +374,33 @@ def _table_of(manager: Any, archive, population, encoder) -> _Table:
         )
     else:
         y = np.empty((len(rows), 0), dtype=float)
+    if columns and len(y):
+        constraint_positions = [
+            index
+            for index, column in enumerate(columns)
+            if column.channel == _CONSTRAINT_TARGET
+        ]
+        objective_positions = [
+            index
+            for index, column in enumerate(columns)
+            if column.channel == _OBJECTIVE_TARGET
+        ]
+        if (
+            _allows_constraint_fallback(manager)
+            and constraint_positions
+            and objective_positions
+            and any(
+                not np.any(np.isfinite(y[:, position]))
+                for position in constraint_positions
+            )
+        ):
+            _warn_constraint_fallback(
+                manager, "the constraint targets contain no finite values"
+            )
+            keep = objective_positions
+            columns = [columns[index] for index in keep]
+            specs = tuple(spec for spec in specs if spec.channel != _CONSTRAINT_TARGET)
+            y = y[:, keep]
     f = _rows_objectives(rows, len(rows))
     names = [column.channel for column in columns]
     kinds = [column.kind for column in columns]
@@ -383,6 +442,22 @@ def _learn_with(
     x = np.asarray(table.x, dtype=float)
     f, y = table.f, table.y
     in_bounds, population_x = table.in_bounds, table.population_x
+    constraint_columns = [
+        index
+        for index, column in enumerate(table.columns)
+        if column.channel == _CONSTRAINT_TARGET
+    ]
+    if constraint_columns and len(y):
+        constraint_values = y[:, constraint_columns]
+        infinite = np.isinf(constraint_values).any(axis=1)
+        count = int(np.count_nonzero(infinite))
+        if (
+            count
+            and np.any(np.isfinite(constraint_values))
+            and not getattr(manager, "_constraint_rows_warned", False)
+        ):
+            manager._constraint_rows_warned = True
+            _warn_excluded_training_rows(count)
     if y.shape[1] == 0:
         if keep:
             if manager.accuracy_evaluator is not None:

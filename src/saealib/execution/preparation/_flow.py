@@ -140,7 +140,7 @@ def _reading(
             present=True,
             lacks_objective=None,
             kind="constraint",
-            uncertainty=False,
+            uncertainty=True,
         )
     return reading
 

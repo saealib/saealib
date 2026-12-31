@@ -350,11 +350,14 @@ def _evaluate_row(problem: Problem, row: int, x: np.ndarray) -> tuple[int, Any]:
 
     A process pool that uses plain pickle finds only module-level functions.
     """
+    from saealib.problem.problem import _raw_evaluation_payload
+
     try:
-        g = _checked_values(
-            problem.evaluate_constraints(x), problem.n_constraints, "constraint"
-        )
-        f = _checked_values(problem.evaluate(x), problem.n_obj, "objective")
+        with _raw_evaluation_payload():
+            g = _checked_values(
+                problem.evaluate_constraints(x), problem.n_constraints, "constraint"
+            )
+            f = _checked_values(problem.evaluate(x), problem.n_obj, "objective")
     except Exception as exc:
         return row, _RowFailure(exc)
     return row, (f, g)
@@ -1183,15 +1186,19 @@ class SerialEvaluator(_BundledEvaluator):
         detect_nan: bool,
         stop_first: bool,
     ) -> tuple[EvaluationResult | None, BaseException | None]:
+        from saealib.problem.problem import (
+            _function_x,
+            _raw_evaluation_payload,
+        )
+
         genomes = x
         payload: Any = genomes
+        convert_original = problem.evaluation_adapter is None
         if problem.evaluation_adapter is not None:
             payload = problem.evaluation_adapter.transform(genomes, request)
         elif isinstance(genomes, DenseVectorBatch):
             payload = genomes.array
-        if isinstance(payload, np.ndarray):
-            from saealib.problem.problem import _function_x
-
+        if convert_original and isinstance(payload, np.ndarray):
             payload = _function_x(problem, payload)
         n = len(genomes)
         n_constraints = problem.n_constraints
@@ -1199,7 +1206,8 @@ class SerialEvaluator(_BundledEvaluator):
         f = np.empty((n, problem.n_obj), dtype=float)
         g = np.empty((n, n_constraints), dtype=float)
 
-        raw = problem.evaluate_batch(payload)
+        with _raw_evaluation_payload():
+            raw = problem.evaluate_batch(payload)
         successes: list[int] = []
         first_failure: BaseException | None = None
         candidate_ids = np.asarray(request.candidate_ids, dtype=np.int64)
@@ -1208,8 +1216,9 @@ class SerialEvaluator(_BundledEvaluator):
             candidate_id = int(candidate_ids[i])
             try:
                 if raw is None:
-                    g_i = problem.evaluate_constraints(xi)
-                    f_i = problem.evaluate(xi)
+                    with _raw_evaluation_payload():
+                        g_i = problem.evaluate_constraints(xi)
+                        f_i = problem.evaluate(xi)
                 else:
                     f_raw, g_raw = raw
                     g_i = g_raw[i]
@@ -1354,7 +1363,9 @@ class JoblibEvaluator(_BundledEvaluator):
             Batched raw objective values and raw constraint values.
         """
         if problem.evaluation_adapter is None:
-            x = np.atleast_2d(np.asarray(x, dtype=float))
+            from saealib.problem.problem import _function_x
+
+            x = _function_x(problem, np.atleast_2d(np.asarray(x, dtype=float)))
             ids = np.arange(len(x), dtype=np.int64)
             result, failure = self._run_rows(x, problem, ids, detect_nan=False)
         else:
@@ -1394,7 +1405,11 @@ class JoblibEvaluator(_BundledEvaluator):
             return Evaluator.evaluate_request(self, request, problem)
         ids = np.asarray(request.candidate_ids, dtype=np.int64)
         if problem.evaluation_adapter is None:
-            x = np.atleast_2d(np.asarray(request.payload, dtype=float))
+            from saealib.problem.problem import _function_x
+
+            x = _function_x(
+                problem, np.atleast_2d(np.asarray(request.payload, dtype=float))
+            )
             result, failure = self._run_rows(x, problem, ids, detect_nan=True)
         else:
             query = _request_query(request)

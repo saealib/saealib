@@ -286,16 +286,22 @@ def _finite_training_data(data: TrainingData) -> TrainingData:
     )
 
 
+def _learned_constraint_indices(problem: Any) -> tuple[int, ...]:
+    """Return the constraint indices that the surrogate learns."""
+    constraints = tuple(getattr(problem, "constraints", None) or ())
+    return tuple(
+        index
+        for index, constraint in enumerate(constraints)
+        if not getattr(constraint, "computed", False)
+    )
+
+
 def _learned_constraint_columns(problem: Any, width: int, owner: str) -> np.ndarray:
     """Return the columns of constraints that the surrogate learns."""
     constraints = tuple(getattr(problem, "constraints", None) or ())
     if len(constraints) != width:
         return np.arange(width, dtype=np.intp)
-    columns = [
-        index
-        for index in range(width)
-        if not getattr(constraints[index], "computed", False)
-    ]
+    columns = _learned_constraint_indices(problem)
     if not columns:
         raise ValidationError(
             f"{owner} has no constraint columns to learn: every constraint is "

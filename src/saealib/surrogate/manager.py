@@ -543,16 +543,17 @@ def _evaluation_payload_rows(
     adapter = getattr(problem, "evaluation_adapter", None)
     if adapter is not None:
         payload = adapter.transform(genomes, query)
+        convert = False
     elif isinstance(genomes, DenseVectorBatch):
-        payload = genomes.array
+        payload = _function_x(problem, genomes.array)
+        convert = False
     else:
         payload = genomes
-    if isinstance(payload, np.ndarray):
-        payload = _function_x(problem, payload)
+        convert = True
     rows = []
     for index in range(len(genomes)):
         row = _payload_value(payload, index)
-        rows.append(_function_x(problem, row))
+        rows.append(_function_x(problem, row) if convert else row)
     return rows
 
 
@@ -615,19 +616,22 @@ def _with_computed_constraints(
     if all_computed and not channels:
         updated["constraint"] = PredictionChannel(
             value=values.copy(),
-            std=None,
+            std=np.zeros_like(values),
             kind=_CONSTRAINT_TARGET,
         )
     for name, channel in channels:
         if channel.value.shape[0] != len(rows):
             continue
-        if channel.value.shape[1] == len(constraints):
-            value = np.array(channel.value, dtype=float, copy=True)
+        if all_computed and channel.std is None:
+            std = np.zeros((len(rows), channel.value.shape[1]), dtype=float)
+        else:
             std = (
                 None
                 if channel.std is None
                 else np.array(channel.std, dtype=float, copy=True)
             )
+        if channel.value.shape[1] == len(constraints):
+            value = np.array(channel.value, dtype=float, copy=True)
             for column, (index, _constraint) in enumerate(computed):
                 value[:, index] = values[:, column]
                 if std is not None:

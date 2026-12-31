@@ -43,7 +43,7 @@ UB = [5.0] * DIM
 ```
 
 Only solutions satisfying `g1(x) <= 0` are feasible.
-On a constrained problem the default surrogate learns the objective and all constraints on the main archive rows; explicit managers are honored and warned about when they omit them. A constraint with its own function can be marked `computed=True` to evaluate it directly for candidates instead of learning it; see [Constraints and violation aggregation](../concepts/problem_and_ranking/constraints.md).
+On a constrained problem the default surrogate learns the objective and all constraints on the main archive rows; explicit managers are honored and warned about when they omit them, and explicit constraint targets whose model refuses them are rejected before the run. A constraint with its own function can be marked `computed=True` to evaluate it directly for candidates instead of learning it; see [Constraints and violation aggregation](../concepts/problem_and_ranking/constraints.md).
 
 ## Define constraints
 

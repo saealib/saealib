@@ -31,7 +31,7 @@ def func(x):
 ```
 
 `x[2]` represents one of three categories (`0`, `1`, `2`), and no penalty is applied only when `1` is chosen.
-When a problem contains continuous and integer variables without categorical ones, `x` is a floating-point array; cast integer entries with `int(x[i])` when an integer is needed. When every variable is an `IntegerVariable`, `x` passed to the objective and constraints is an integer array. `GradientRepair` works on continuous and mixed continuous-plus-integer problems because finite differences can perturb the floating-point array; it refuses an integer-only problem before a run and on direct repair calls.
+When a problem contains continuous and integer variables without categorical ones, `x` is a floating-point array; cast integer entries with `int(x[i])` when an integer is needed. When every variable is an `IntegerVariable`, `x` passed to the objective and constraints is an integer array; the original design values must be integral (fractional values are refused rather than rounded), while payload rows returned by an `EvaluationAdapter` are passed through unchanged. `GradientRepair` works on continuous and mixed continuous-plus-integer problems because finite differences can perturb the floating-point array; it refuses an integer-only problem before a run and on direct repair calls.
 
 ## Define variables
 

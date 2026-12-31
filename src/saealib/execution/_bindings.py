@@ -66,6 +66,7 @@ def _build_components_from_spec_static(
 
     manager_spec = deepcopy(spec)
     params = manager_spec.setdefault("params", {})
+    used_default_targets = False
     if (
         default
         and problem is not None
@@ -74,6 +75,7 @@ def _build_components_from_spec_static(
     ):
         params.pop("training_set", None)
         params["targets"] = ["f", "g"]
+        used_default_targets = True
     if surrogate is None:
         params.setdefault(
             "surrogate",
@@ -89,7 +91,10 @@ def _build_components_from_spec_static(
         acquisition_spec = _default_acquisition_spec(manager_spec.get("type"))
     manager_spec = _inject_params(manager_spec, dim=dim)
     acquisition_spec = _inject_params(acquisition_spec, dim=dim)
-    return build(manager_spec), build(acquisition_spec)
+    manager = build(manager_spec)
+    if used_default_targets:
+        object.__setattr__(manager, "_default_learning_targets", True)
+    return manager, build(acquisition_spec)
 
 
 def _default_comparator(problem: object) -> object:
@@ -482,6 +487,41 @@ def _strategy_slots(
     return slots
 
 
+def _is_untouched_default_manager(manager: Any) -> bool:
+    """Return whether ``manager`` still has the bundled default configuration."""
+    from saealib._defaults.builtin import _default_composition
+    from saealib.component._transforms import _own_setting
+    from saealib.surrogate.base import ComparisonSurrogate
+    from saealib.surrogate.manager import SurrogateManager
+
+    default = _default_composition().get("surrogate_manager")
+    if not isinstance(default, Mapping) or not isinstance(manager, SurrogateManager):
+        return False
+    if type(manager).__name__ != default.get("type"):
+        return False
+    params = default["params"]
+    if _own_setting(manager) is not None:
+        return False
+    if isinstance(getattr(manager, "surrogate", None), ComparisonSurrogate):
+        return False
+    if getattr(manager, "_target_declarations", None) is not None:
+        return False
+    if getattr(manager, "accuracy_evaluator", None) is not None:
+        return False
+    if getattr(manager, "surrogate", None) is None:
+        return False
+    training_set = getattr(manager, "training_set", None)
+    default_set = params["training_set"]
+    if type(training_set).__name__ != default_set["type"]:
+        return False
+    if (
+        getattr(training_set, "n_neighbors", None)
+        != default_set["params"]["n_neighbors"]
+    ):
+        return False
+    return _own_setting(training_set) is None
+
+
 def _fill_optimization_defaults(
     component: Any, problem: object, position: Any, *, outer: bool
 ) -> None:
@@ -501,7 +541,9 @@ def _fill_optimization_defaults(
     strategy = getattr(component, "strategy", None)
     if strategy is not None and problem is not None:
         manager = getattr(strategy, "surrogate_manager", None)
-        if getattr(manager, "_deferred_default_surrogate", False):
+        if getattr(problem, "constraints", None) and _is_untouched_default_manager(
+            manager
+        ):
             surrogate = getattr(manager, "surrogate", None)
             if surrogate is not None:
                 copied = copy(strategy)

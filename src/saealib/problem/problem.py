@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
@@ -60,18 +62,46 @@ def _integer_only_problem(problem: Any) -> bool:
     return categorical is None or not bool(np.any(categorical))
 
 
+_RAW_EVALUATION: ContextVar[bool] = ContextVar(
+    "saealib_raw_evaluation_payload", default=False
+)
+
+
+@contextmanager
+def _raw_evaluation_payload() -> Generator[None, None, None]:
+    """Pass evaluation payload rows to user functions without integer conversion."""
+    token = _RAW_EVALUATION.set(True)
+    try:
+        yield
+    finally:
+        _RAW_EVALUATION.reset(token)
+
+
 def _function_x(problem: Any, x: Any) -> Any:
     """Return ``x`` in the dtype user functions receive for ``problem``.
 
     Integer-only problems pass an integer array; continuous and mixed
-    problems keep their representation unchanged.
+    problems keep their representation unchanged. Fractional values on an
+    integer-only problem are refused rather than rounded.
     """
-    if not _integer_only_problem(problem):
+    if _RAW_EVALUATION.get() or not _integer_only_problem(problem):
         return x
     values = np.asarray(x)
     if np.issubdtype(values.dtype, np.integer):
         return values
-    return np.rint(np.asarray(values, dtype=float)).astype(np.int64)
+    try:
+        floats = np.asarray(values, dtype=float)
+    except (TypeError, ValueError) as error:
+        raise ValidationError(
+            "an integer-only problem evaluates integer design values, but the "
+            f"values have dtype {values.dtype}"
+        ) from error
+    if not np.all(np.isfinite(floats)) or not np.array_equal(floats, np.rint(floats)):
+        raise ValidationError(
+            "an integer-only problem evaluates integer design values; pass "
+            "integer values without fractional parts"
+        )
+    return np.rint(floats).astype(np.int64)
 
 
 def _normalize_bounds(

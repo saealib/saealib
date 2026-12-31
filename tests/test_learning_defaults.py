@@ -15,6 +15,7 @@ from _support.transform_probes import ProbeSurrogate
 from saealib import (
     GA,
     Algorithm,
+    Archive,
     ConfigurationError,
     ConstraintObjectiveSet,
     EqualityConstraint,
@@ -26,7 +27,9 @@ from saealib import (
     GradientRepair,
     IndividualBasedStrategy,
     InequalityConstraint,
+    JoblibEvaluator,
     KNNConstraintObjectiveSet,
+    KNNObjectiveSet,
     LHSInitializer,
     LocalSurrogateManager,
     LOOAccuracyEvaluator,
@@ -34,6 +37,7 @@ from saealib import (
     Optimizer,
     OrderCrossover,
     PointwiseAcquisition,
+    PopulationAttribute,
     PreSelectionStrategy,
     Problem,
     SequentialSelection,
@@ -45,9 +49,15 @@ from saealib import (
     max_fe,
     maximize,
     minimize,
+    product_combine,
     standalone,
 )
-from saealib.acquisition import MeanPrediction
+from saealib.acquisition import (
+    CompositeAcquisition,
+    ExpectedImprovement,
+    MeanPrediction,
+    ProductOfFeasibility,
+)
 from saealib.crossover import PymooCrossover
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics
@@ -66,8 +76,11 @@ from saealib.surrogate import (
     RowSelector,
     Shared,
     SingleSurrogateManager,
+    SklearnGPRSurrogate,
     SurrogateManager,
     SurrogatePrediction,
+    TrainingData,
+    TrainingSet,
 )
 from saealib.transforms import BoundsScaling, StandardScaling
 from saealib.variables import (
@@ -727,13 +740,13 @@ def test_model_that_cannot_fit_constraints_falls_back_and_warns(
         return True if len(data.targets) == 1 else "handles one target column"
 
     problem = _constrained_problem()
-    manager = SingleSurrogateManager(
-        RecordingModel(check=check),
-        targets=["f", "g"],
-        rows=NearestRows(4),
-        fit_scope="candidate",
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RecordingModel(check=check),
+        initializer=LHSInitializer(8, 8),
+        termination=max_fe(14),
     )
-    optimizer = _manager_optimizer(problem, manager)
     fallback = _warning_codes(optimizer, problem, "constraint_learning_fallback")
     assert len(fallback) == 1
     assert "objective values only" in fallback[0].message
@@ -746,6 +759,54 @@ def test_model_that_cannot_fit_constraints_falls_back_and_warns(
         runtime.run()
     assert FIT_COLUMNS
     assert set(FIT_COLUMNS) == {1}
+
+
+def test_explicit_constraint_targets_refuse_a_model_that_cannot_fit_them(
+    checked_runtime: Any,
+) -> None:
+    def check(data: Any) -> Any:
+        return True if len(data.targets) == 1 else "handles one target column"
+
+    problem = _constrained_problem()
+    manager = SingleSurrogateManager(
+        RecordingModel(check=check),
+        targets=["f", "g"],
+        rows=NearestRows(4),
+        fit_scope="candidate",
+    )
+    optimizer = _manager_optimizer(problem, manager)
+    assert len(_error_codes(optimizer, problem, "check_fit_refused")) == 1
+    assert _warning_codes(optimizer, problem, "constraint_learning_fallback") == []
+    with (
+        pytest.raises(ConfigurationError, match="handles one target column"),
+        checked_runtime(optimizer, seed=0),
+    ):
+        pass
+
+
+def test_default_manager_does_not_fall_back_when_objective_check_raises(
+    checked_runtime: Any,
+) -> None:
+    def check(data: Any) -> Any:
+        if len(data.targets) == 1:
+            raise RuntimeError("objective check failed")
+        return "handles one target column"
+
+    problem = _constrained_problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RecordingModel(check=check),
+        initializer=LHSInitializer(8, 8),
+        termination=max_fe(14),
+    )
+    assert _warning_codes(optimizer, problem, "constraint_learning_fallback") == []
+    assert len(_error_codes(optimizer, problem, "check_fit_refused")) == 1
+    with (
+        pytest.raises(ConfigurationError, match="handles one target column"),
+        checked_runtime(optimizer, seed=0),
+    ):
+        pass
 
 
 def test_model_that_refuses_all_targets_is_still_a_preparation_error(
@@ -1237,49 +1298,38 @@ def test_fallback_with_computed_constraint_exposes_no_partial_prediction(
             InequalityConstraint(computed, computed=True),
         ],
     )
-    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
-    archive = _archive(
-        x,
-        f=np.sum(x**2, axis=1, keepdims=True),
-        g=np.column_stack([x[:, 0], x[:, 1]]),
-    )
-    manager = SingleSurrogateManager(
-        RecordingModel(check=check),
-        targets=["f", "g"],
-        rows=AllRows(),
-        fit_scope=Shared(),
-    )
-    query = np.array([[-2.0, 1.0], [-0.5, -1.0]])
-    with (
-        pytest.warns(RuntimeWarning, match="learning objective values only"),
-        standalone(manager, problem=problem, rng=np.random.default_rng(14)) as bound,
-    ):
-        bound.fit(archive)
-        prediction = bound.predict(query, archive, refit=False)
-    assert set(prediction.channels) == {"objective"}
-    assert computed_calls == []
-
-    reader_manager = SingleSurrogateManager(
-        RecordingModel(check=check),
-        targets=["f", "g"],
-        rows=NearestRows(4),
-        fit_scope="candidate",
-    )
-    strategy = IndividualBasedStrategy(
-        0.5,
-        surrogate_manager=reader_manager,
-        acquisition=ConstraintReader(),
-    )
     optimizer = Optimizer(
         problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RecordingModel(check=check),
+        initializer=LHSInitializer(2, 2),
+        termination=max_fe(5),
+    )
+    assert len(_warning_codes(optimizer, problem, "constraint_learning_fallback")) == 1
+    with (
+        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        result = runtime.run()
+    assert len(computed_calls) == result.fe
+
+    strategy = IndividualBasedStrategy(
+        0.5,
+        acquisition=ConstraintReader(),
+    )
+    reader_optimizer = Optimizer(
+        problem,
         strategy=strategy,
+        surrogate=RecordingModel(check=check),
         initializer=LHSInitializer(8, 8),
         termination=max_fe(14),
     )
-    assert len(_error_codes(optimizer, problem, "missing_acquisition_channel")) == 1
+    assert (
+        len(_error_codes(reader_optimizer, problem, "missing_acquisition_channel")) == 1
+    )
     with (
         pytest.raises(ConfigurationError, match="constraint"),
-        checked_runtime(optimizer, seed=0),
+        checked_runtime(reader_optimizer, seed=0),
     ):
         pass
 
@@ -1302,24 +1352,18 @@ def test_fallback_does_not_rank_with_fabricated_constraint_values(
             InequalityConstraint(lambda x: float(x[1]), computed=True),
         ],
     )
-    manager = SingleSurrogateManager(
-        RecordingModel(check=check),
-        targets=["f", "g"],
-        rows=AllRows(),
-        fit_scope=Shared(),
-    )
     infeasible = np.array([-0.5, 1.0])
     feasible_computed = np.array([-2.0, -1.0])
     strategy = PreSelectionStrategy(
         2,
         1,
         algorithm=FixedCandidates(np.array([infeasible, feasible_computed])),
-        surrogate_manager=manager,
         acquisition=MeanPrediction(),
     )
     optimizer = Optimizer(
         problem,
         strategy=strategy,
+        surrogate=RecordingModel(check=check),
         initializer=LHSInitializer(2, 2),
         termination=max_fe(3),
     )
@@ -1340,22 +1384,18 @@ def test_fallback_without_computed_reports_missing_constraint_channel(
         return True if len(data.targets) == 1 else "handles one target column"
 
     problem = _constrained_problem()
-    manager = SingleSurrogateManager(
-        RecordingModel(check=check),
-        targets=["f", "g"],
-        rows=AllRows(),
-    )
     strategy = IndividualBasedStrategy(
         0.5,
-        surrogate_manager=manager,
         acquisition=ConstraintReader(),
     )
     optimizer = Optimizer(
         problem,
         strategy=strategy,
+        surrogate=RecordingModel(check=check),
         initializer=LHSInitializer(8, 8),
         termination=max_fe(14),
     )
+    assert len(_warning_codes(optimizer, problem, "constraint_learning_fallback")) == 1
     assert len(_error_codes(optimizer, problem, "missing_acquisition_channel")) == 1
     with (
         pytest.raises(ConfigurationError, match="constraint"),
@@ -1559,6 +1599,7 @@ def test_all_computed_constraints_supplied_by_objective_only_manager(
     np.testing.assert_array_equal(
         prediction.channels["constraint"].value[:, 0], [-2.0, -0.5]
     )
+    np.testing.assert_array_equal(prediction.channels["constraint"].std, 0.0)
     assert len(calls) == len(query)
 
     runtime_manager = SingleSurrogateManager(
@@ -2002,3 +2043,919 @@ def test_computed_equality_constraint_orders_candidates_by_exact_value(
     archive_x = np.asarray(result.archive.x)
     assert any(np.allclose(row, [0.0, 0.0]) for row in archive_x)
     assert not any(np.allclose(row, [1.0, 0.0]) for row in archive_x)
+
+
+def test_learned_constraint_channel_without_std_keeps_computed_fill() -> None:
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(-x[0])),
+            EqualityConstraint(lambda x: float(x[0] - x[1]), computed=True),
+        ],
+    )
+
+    class LearnedWithoutStd(SurrogateManager):
+        predicts = cast(Any, {"objective": "objective", "constraint": "constraint"})
+        provides_uncertainty = False
+
+        def fit(self, archive: Any, **options: Any) -> None:
+            del archive, options
+
+        def _predict(
+            self,
+            xs: Any,
+            archive: Any,
+            refit: Any,
+            population: Any,
+            comparator: Any,
+            encoder: Any,
+        ) -> SurrogatePrediction:
+            del archive, refit, population, comparator, encoder
+            rows = len(np.atleast_2d(xs))
+            return SurrogatePrediction(
+                channels={
+                    "constraint": PredictionChannel(
+                        value=np.full((rows, 1), 7.0),
+                        kind="constraint",
+                    )
+                }
+            )
+
+    query = np.array([[0.5, 0.25], [1.25, 1.0]])
+    manager = LearnedWithoutStd()
+    with standalone(manager, problem=problem, rng=np.random.default_rng(30)) as bound:
+        prediction = bound.predict(query, None, refit=False)
+    channel = prediction.channels["constraint"]
+    np.testing.assert_array_equal(channel.value[:, 0], [7.0, 7.0])
+    np.testing.assert_allclose(channel.value[:, 1], [0.25, 0.25])
+    assert channel.std is None
+
+
+def test_computed_constraint_skips_filling_without_candidates() -> None:
+    calls: list[float] = []
+
+    def computed(x: Any) -> float:
+        calls.append(float(x[0]))
+        return float(x[0] - x[1])
+
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[EqualityConstraint(computed, computed=True)],
+    )
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    archive = _archive(
+        x,
+        f=np.zeros((4, 1)),
+        g=np.zeros((4, 1)),
+    )
+    manager = SingleSurrogateManager(
+        ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(31)):
+        manager.fit(archive)
+        prediction = manager.predict(np.empty((0, 2)), archive, refit=False)
+    assert set(prediction.channels) == {"objective"}
+    assert prediction.value.shape == (0, 1)
+    assert calls == []
+
+
+def test_computed_constraint_leaves_mismatched_channel_rows_unchanged() -> None:
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(-x[0])),
+            EqualityConstraint(lambda x: float(x[0] - x[1]), computed=True),
+        ],
+    )
+
+    class MismatchedRows(SurrogateManager):
+        predicts = cast(Any, {"objective": "objective", "constraint": "constraint"})
+        provides_uncertainty = False
+
+        def fit(self, archive: Any, **options: Any) -> None:
+            del archive, options
+
+        def _predict(
+            self,
+            xs: Any,
+            archive: Any,
+            refit: Any,
+            population: Any,
+            comparator: Any,
+            encoder: Any,
+        ) -> SurrogatePrediction:
+            del xs, archive, refit, population, comparator, encoder
+            return SurrogatePrediction(
+                channels={
+                    "objective": PredictionChannel(
+                        value=np.zeros((1, 1)), kind="objective"
+                    ),
+                    "constraint": PredictionChannel(
+                        value=np.array([[3.0]]), kind="constraint"
+                    ),
+                }
+            )
+
+    query = np.array([[0.25, 0.5], [1.5, -1.0]])
+    manager = MismatchedRows()
+    with standalone(manager, problem=problem, rng=np.random.default_rng(32)) as bound:
+        prediction = bound.predict(query, None, refit=False)
+    np.testing.assert_array_equal(
+        prediction.channels["constraint"].value, np.array([[3.0]])
+    )
+
+
+def test_row_selector_source_without_objective_column_sees_empty_objectives() -> None:
+    problem = _constrained_problem()
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    f = np.array([[4.0], [1.0], [3.0], [2.0]])
+    g = np.array([[1.0], [0.0], [0.0], [-1.0]])
+
+    class Collection:
+        def __init__(self, mode: str) -> None:
+            self.mode = mode
+            self.schema = {"x": None, "g": None}
+            if mode == "raise":
+                self.schema["f"] = None
+
+        def __len__(self) -> int:
+            return len(x)
+
+        def get_array(self, name: str) -> np.ndarray:
+            if name == "x":
+                return x
+            if name == "g":
+                return g
+            if name == "f":
+                raise KeyError("f")
+            raise AssertionError(name)
+
+    class SourceSelector(RowSelector):
+        def __init__(self, source: Collection) -> None:
+            self._source = source
+            self.seen_f: list[np.ndarray] = []
+
+        def source(self, data: Data) -> Any:
+            del data
+            return self._source
+
+        def select(self, data: Data) -> np.ndarray:
+            self.seen_f.append(np.array(data.f, copy=True))
+            return np.arange(len(data.x), dtype=np.intp)
+
+    for mode in ("missing", "raise"):
+        selector = SourceSelector(Collection(mode))
+        model = RecordingModel()
+        manager = SingleSurrogateManager(
+            model, targets=["g"], rows=selector, fit_scope=Shared()
+        )
+        with standalone(manager, problem=problem, rng=np.random.default_rng(33)):
+            manager.fit(_archive(x, f=f, g=g))
+        assert selector.seen_f[-1].shape == (4, 0)
+        assert model.columns == 1
+
+
+def test_row_selector_source_reads_one_dimensional_objectives() -> None:
+    problem = _constrained_problem()
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    f = np.array([4.0, 1.0, 3.0, 2.0])
+    g = np.array([[1.0], [0.0], [0.0], [-1.0]])
+
+    class Collection:
+        schema: ClassVar[dict[str, Any]] = {"x": None, "f": None, "g": None}
+
+        def __len__(self) -> int:
+            return len(x)
+
+        def get_array(self, name: str) -> np.ndarray:
+            if name == "x":
+                return x
+            if name == "f":
+                return f
+            if name == "g":
+                return g
+            raise AssertionError(name)
+
+    class SourceSelector(RowSelector):
+        def __init__(self, source: Collection) -> None:
+            self._source = source
+            self.seen_f: list[np.ndarray] = []
+
+        def source(self, data: Data) -> Any:
+            del data
+            return self._source
+
+        def select(self, data: Data) -> np.ndarray:
+            self.seen_f.append(np.array(data.f, copy=True))
+            return np.arange(len(data.x), dtype=np.intp)
+
+    selector = SourceSelector(Collection())
+    manager = SingleSurrogateManager(
+        RecordingModel(), targets=["g"], rows=selector, fit_scope=Shared()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(34)):
+        manager.fit(_archive(x, f=f[:, None], g=g))
+    np.testing.assert_array_equal(selector.seen_f[-1], f[:, None])
+
+
+def test_row_selector_source_without_getter_learns_no_computed_columns() -> None:
+    problem = Problem(
+        lambda x: float(x[0] + x[1]),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[
+            ContinuousVariable(0.0, 1.0),
+            IntegerVariable(0, 2),
+            CategoricalVariable(["a", "b"]),
+        ],
+        constraints=[
+            EqualityConstraint(lambda x: float(x[0] - x[1]), computed=True),
+        ],
+    )
+    x = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0], [1.0, 1.0, 0.0]])
+    archive = _archive(
+        x,
+        f=(x[:, 0] + x[:, 1])[:, None],
+        g=(x[:, 0] - x[:, 1])[:, None],
+    )
+
+    class GenomeRows:
+        def __init__(self, genomes: Any) -> None:
+            self.genomes = genomes
+
+        def __len__(self) -> int:
+            return len(self.genomes)
+
+    class GenomeOnlySelector(RowSelector):
+        def __init__(self, genomes: Any) -> None:
+            self.genomes = genomes
+            self.source_calls = 0
+
+        def source(self, data: Data) -> Any:
+            del data
+            self.source_calls += 1
+            return GenomeRows(self.genomes)
+
+        def select(self, data: Data) -> np.ndarray:
+            return np.arange(len(data.x), dtype=np.intp)
+
+    selector = GenomeOnlySelector(archive.genomes)
+    model = RecordingModel()
+    manager = SingleSurrogateManager(
+        model, targets=["g"], rows=selector, fit_scope=Shared()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(35)):
+        manager.fit(archive, feature_encoder=MixedEncoder())
+    assert selector.source_calls == 1
+    assert model.columns == 0
+
+
+def test_shared_g_manager_with_only_computed_constraints_reports_empty_accuracy(
+    monkeypatch: Any,
+) -> None:
+    from saealib.surrogate.learning import G
+
+    monkeypatch.setattr(G, "accuracy_target", True)
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            EqualityConstraint(lambda x: float(x[0] - x[1]), computed=True),
+        ],
+    )
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    archive = _archive(
+        x,
+        f=np.zeros((4, 1)),
+        g=(x[:, 0] - x[:, 1])[:, None],
+    )
+    model = RecordingModel()
+    manager = SingleSurrogateManager(
+        model,
+        targets=["g"],
+        rows=AllRows(),
+        fit_scope=Shared(),
+        accuracy_evaluator=LOOAccuracyEvaluator(),
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(36)):
+        manager.fit(archive)
+    assert manager.last_accuracy is not None
+    assert manager.last_accuracy.metrics == {}
+    assert manager.last_accuracy.n_samples == 0
+    assert model.columns == 0
+
+
+def test_candidate_g_manager_with_only_computed_constraints_fills_exact_channel() -> (
+    None
+):
+    calls: list[float] = []
+
+    def computed(x: Any) -> float:
+        calls.append(float(x[0]))
+        return float(x[0] - x[1])
+
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[EqualityConstraint(computed, computed=True)],
+    )
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    archive = _archive(
+        x,
+        f=np.zeros((4, 1)),
+        g=(x[:, 0] - x[:, 1])[:, None],
+    )
+    manager = SingleSurrogateManager(
+        ZeroModel(), targets=["g"], rows=AllRows(), fit_scope="candidate"
+    )
+    query = np.array([[0.5, 0.25], [1.25, 1.0], [-0.5, 0.75]])
+    with standalone(manager, problem=problem, rng=np.random.default_rng(37)):
+        prediction = manager.predict(query, archive, refit=True)
+    np.testing.assert_allclose(
+        prediction.channels["constraint"].value[:, 0], query[:, 0] - query[:, 1]
+    )
+    np.testing.assert_array_equal(prediction.channels["constraint"].std, 0.0)
+    assert len(calls) == len(query)
+
+
+def test_knn_constraint_training_set_keeps_learned_columns_for_subclass_archive() -> (
+    None
+):
+    class SubclassArchive(Archive):
+        pass
+
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (2,)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    archive = SubclassArchive(attrs, init_capacity=8)
+    for index in range(4):
+        archive.add(
+            x=np.array([0.5 * index, 0.0]),
+            f=np.array([float(index)]),
+            g=np.array([float(index), 100.0 + index]),
+            cv=0.0,
+        )
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(x[0])),
+            EqualityConstraint(lambda x: float(x[1]), computed=True),
+        ],
+    )
+    training_set = KNNConstraintObjectiveSet(2).with_transform(x=None)
+    with standalone(
+        training_set, problem=problem, rng=np.random.default_rng(38)
+    ) as bound:
+        data = bound.build(archive, None, candidate_x=np.zeros(2))
+    assert data.train_y.shape == (2, 1)
+    assert set(data.train_y[:, 0].tolist()).issubset({0.0, 1.0, 2.0, 3.0})
+    assert not np.any(data.train_y >= 100.0)
+
+
+def test_training_sets_keep_all_columns_when_constraint_count_differs() -> None:
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0]))],
+    )
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    g = np.column_stack([np.arange(4.0), 10.0 + np.arange(4.0)])
+    archive = _archive(x, f=np.zeros((4, 1)), g=g)
+    training_set = KNNConstraintObjectiveSet(2)
+    with standalone(
+        training_set, problem=problem, rng=np.random.default_rng(39)
+    ) as bound:
+        data = bound.build(archive, None, candidate_x=np.zeros(2))
+    assert data.train_y.shape == (2, 2)
+    assert set(data.train_y[:, 0].tolist()).issubset(set(g[:, 0].tolist()))
+    assert set(data.train_y[:, 1].tolist()).issubset(set(g[:, 1].tolist()))
+
+
+def test_knn_training_set_returns_empty_data_for_empty_archive() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (0,)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    archive = Archive(attrs, init_capacity=4)
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    training_set = KNNObjectiveSet(2)
+    with standalone(
+        training_set, problem=problem, rng=np.random.default_rng(40)
+    ) as bound:
+        data = bound.build(archive, None, candidate_x=np.zeros(2))
+    assert data.train_x.shape == (0, 2)
+    assert data.train_y.shape == (0, 1)
+
+
+def test_knn_training_set_drops_all_infinite_objective_rows() -> None:
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    archive = archive_from_rows(x, f=np.full((4, 1), np.inf))
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    training_set = KNNObjectiveSet(2)
+    with standalone(
+        training_set, problem=problem, rng=np.random.default_rng(41)
+    ) as bound:
+        data = bound.build(archive, None, candidate_x=np.zeros(2))
+    assert data.train_x.shape == (0, 2)
+    assert data.train_y.shape == (0, 1)
+
+
+def test_row_selector_f_transform_ignores_missing_objective_values() -> None:
+    problem = _constrained_problem()
+
+    class RecordingSelector(RowSelector):
+        def __init__(self) -> None:
+            self.has_f: bool | None = None
+            self.distance_shape: tuple[int, ...] | None = None
+
+        def select(self, data: Data) -> np.ndarray:
+            self.has_f = hasattr(data, "f")
+            self.distance_shape = tuple(np.shape(data.distances(np.zeros((1, 2)))))
+            return np.arange(len(data.x), dtype=np.intp)
+
+    selector = RecordingSelector().with_transform(f=StandardScaling())
+    rows = np.array([[0.0, 0.0], [1.0, 1.0]])
+    with standalone(selector, problem=problem, rng=np.random.default_rng(42)) as bound:
+        chosen = bound.select(Data(x=rows, candidates=None))
+    np.testing.assert_array_equal(chosen, [0, 1])
+    assert selector.has_f is False
+    assert selector.distance_shape == (1, 2)
+
+
+def test_row_selector_f_transform_keeps_nonfinite_objectives() -> None:
+    problem = _constrained_problem()
+
+    class RecordingSelector(RowSelector):
+        def __init__(self) -> None:
+            self.seen_f: np.ndarray | None = None
+
+        def select(self, data: Data) -> np.ndarray:
+            self.seen_f = np.array(data.f, copy=True)
+            return np.arange(len(data.x), dtype=np.intp)
+
+    selector = RecordingSelector().with_transform(f=StandardScaling())
+    rows = np.array([[0.0, 0.0], [1.0, 1.0]])
+    values = np.full((2, 1), np.nan)
+    with standalone(selector, problem=problem, rng=np.random.default_rng(43)) as bound:
+        bound.select(Data(x=rows, f=values, candidates=None))
+    assert selector.seen_f is not None
+    assert np.isnan(selector.seen_f).all()
+
+
+def test_unknown_declarations_skip_constraint_warning() -> None:
+    problem = _constrained_problem()
+
+    def stated(predicts: Any) -> Any:
+        def fit(self: Any, archive: Any, **options: Any) -> None:
+            del self, archive, options
+
+        def predict(self: Any, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            del self, archive, options
+            return SurrogatePrediction.objective(value=np.zeros((len(candidates_x), 1)))
+
+        cls = type(
+            "StatedManager",
+            (SurrogateManager,),
+            {
+                "predicts": predicts,
+                "provides_uncertainty": False,
+                "fit": fit,
+                "predict": predict,
+            },
+        )
+        return cls()
+
+    def codes(manager: Any) -> list[Any]:
+        optimizer = _manager_optimizer(problem, manager)
+        return _warning_codes(optimizer, problem, "constraints_not_learned")
+
+    assert codes(stated("unknown")) == []
+    assert codes(stated({"objective": "training_set"})) == []
+
+    class UnreadableTrainingSet:
+        @property
+        def target_kind(self) -> str:
+            raise RuntimeError("training set kind failed")
+
+    class UnreadableSetManager(SurrogateManager):
+        predicts = "objective"
+        provides_uncertainty = False
+
+        def __init__(self) -> None:
+            self.training_set = UnreadableTrainingSet()
+
+        def fit(self, archive: Any, **options: Any) -> None:
+            del archive, options
+
+        def predict(self, candidates_x: Any, archive: Any, **options: Any) -> Any:
+            del archive, options
+            return SurrogatePrediction.objective(value=np.zeros((len(candidates_x), 1)))
+
+    assert codes(UnreadableSetManager()) == []
+
+
+def test_integer_only_adapter_outputs_reach_functions_unchanged() -> None:
+    rows = [
+        {"value": 0.25, "name": "first"},
+        {"value": 0.75, "name": "second"},
+    ]
+
+    class DictAdapter:
+        def __init__(self) -> None:
+            self.inputs: list[np.ndarray] = []
+
+        def transform(self, genomes: Any, request: Any) -> Any:
+            del request
+            self.inputs.append(np.array(genomes.array, copy=True))
+            return list(rows[: len(genomes)])
+
+    def dict_objective(row: Any) -> float:
+        return float(row["value"])
+
+    def dict_constraint(row: Any) -> float:
+        return -1.0 if row["name"] == "first" else 0.5
+
+    floats = np.array([[0.25], [0.75]])
+    seen_float_inputs: list[np.ndarray] = []
+
+    class FloatAdapter:
+        def transform(self, genomes: Any, request: Any) -> Any:
+            del genomes, request
+            return floats.copy()
+
+    def float_objective(row: Any) -> float:
+        seen_float_inputs.append(np.asarray(row, copy=True))
+        return float(row[0])
+
+    def float_constraint(row: Any) -> float:
+        return float(row[0] - 0.5)
+
+    for evaluator in (
+        SerialEvaluator(),
+        JoblibEvaluator(n_jobs=1, backend="threading"),
+    ):
+        dict_adapter = DictAdapter()
+        dict_problem = Problem(
+            dict_objective,
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            variables=[IntegerVariable(0, 4)],
+            constraints=[InequalityConstraint(dict_constraint)],
+            evaluation_adapter=dict_adapter,
+        )
+        result = evaluator.evaluate_batch(np.array([[0.0], [4.0]]), dict_problem)
+        np.testing.assert_allclose(result.f[:, 0], [0.25, 0.75])
+        np.testing.assert_allclose(result.g[:, 0], [-1.0, 0.5])
+        np.testing.assert_array_equal(dict_adapter.inputs[0][:, 0], [0.0, 4.0])
+
+        float_problem = Problem(
+            float_objective,
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            variables=[IntegerVariable(0, 4)],
+            constraints=[InequalityConstraint(float_constraint)],
+            evaluation_adapter=FloatAdapter(),
+        )
+        seen_float_inputs.clear()
+        float_result = evaluator.evaluate_batch(np.array([[0.0], [4.0]]), float_problem)
+        np.testing.assert_allclose(float_result.f[:, 0], [0.25, 0.75])
+        np.testing.assert_allclose(float_result.g[:, 0], [-0.25, 0.25])
+        assert seen_float_inputs
+        assert all(item.dtype == np.dtype(np.float64) for item in seen_float_inputs)
+        np.testing.assert_array_equal(seen_float_inputs[0], [0.25])
+
+
+def test_integer_only_computed_constraint_uses_adapter_output_unchanged() -> None:
+    seen: list[Any] = []
+
+    class LookupAdapter:
+        def transform(self, genomes: Any, request: Any) -> Any:
+            del request
+            return [
+                {"value": 0.25 + 0.2 * int(value)}
+                for value in np.asarray(genomes.array)[:, 0]
+            ]
+
+    def computed(row: Any) -> float:
+        seen.append(dict(row))
+        return float(row["value"] - 0.5)
+
+    problem = Problem(
+        lambda row: float(row["value"]),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(0, 4)],
+        constraints=[EqualityConstraint(computed, computed=True)],
+        evaluation_adapter=LookupAdapter(),
+    )
+    x = np.array([[0.0], [4.0]])
+    archive = _archive(
+        x,
+        f=np.array([[0.25], [1.05]]),
+        g=np.array([[-0.25], [0.55]]),
+    )
+    manager = SingleSurrogateManager(
+        ZeroModel(), targets=["f"], rows=AllRows(), fit_scope=Shared()
+    )
+    query = np.array([[1.0], [3.0]])
+    with standalone(manager, problem=problem, rng=np.random.default_rng(44)):
+        manager.fit(archive)
+        prediction = manager.predict(query, archive, refit=False)
+    assert [list(item) for item in seen] == [["value"], ["value"]]
+    np.testing.assert_allclose([item["value"] for item in seen], [0.45, 0.85])
+    np.testing.assert_allclose(
+        prediction.channels["constraint"].value[:, 0], [-0.05, 0.35]
+    )
+    np.testing.assert_array_equal(prediction.channels["constraint"].std, 0.0)
+
+
+def test_integer_only_fractional_original_values_are_refused() -> None:
+    calls: list[np.ndarray] = []
+    problem = Problem(
+        lambda x: calls.append(np.array(x, copy=True)) or float(np.sum(x**2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+        constraints=[InequalityConstraint(lambda x: float(x[0]))],
+    )
+    with pytest.raises(ValidationError, match="integer"):
+        problem.evaluate(np.array([1.4, 0.6]))
+    with pytest.raises(ValidationError, match="integer"):
+        problem.evaluate_constraints(np.array([1.4, 0.6]))
+    with pytest.raises(ValidationError, match="integer"):
+        SerialEvaluator().evaluate_batch(np.array([[1.4, 0.6]]), problem)
+    with pytest.raises(ValidationError, match="dtype"):
+        problem.evaluate(np.array(["a", "b"]))
+    assert calls == []
+    np.testing.assert_array_equal(problem.evaluate(np.array([1.0, -1.0])), [2.0])
+    np.testing.assert_array_equal(
+        problem.evaluate(np.array([1, -1], dtype=np.int64)), [2.0]
+    )
+    assert calls and np.issubdtype(calls[-1].dtype, np.integer)
+
+
+def test_integer_only_fractional_candidates_fail_in_a_runtime(
+    checked_runtime: Any,
+) -> None:
+    class FractionalCandidates(Algorithm):
+        def ask(
+            self,
+            population: Any,
+            archive: Any,
+            *,
+            n_offspring: Any,
+            comparator: Any,
+        ) -> Any:
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=1)
+            candidates.extend({"x": np.array([[1.4, 0.6]])})
+            return candidates
+
+        def tell(
+            self,
+            population: Any,
+            offspring: Any,
+            feedback: Any,
+            *,
+            comparator: Any,
+        ) -> None:
+            del population, offspring, feedback, comparator
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5, algorithm=FractionalCandidates()),
+        initializer=LHSInitializer(2, 2),
+        termination=max_fe(4),
+    )
+    with (
+        pytest.raises(ValidationError, match="integer"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+
+
+def test_all_infinite_constraint_targets_fall_back_for_the_default_manager(
+    checked_runtime: Any,
+) -> None:
+    def constraint(x: Any) -> float:
+        del x
+        return float("inf")
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(constraint)],
+    )
+    FIT_COLUMNS.clear()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RecordingModel(),
+        initializer=LHSInitializer(2, 2),
+        termination=max_fe(6),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="no finite values"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        result = runtime.run()
+    assert result.fe > 0
+    assert FIT_COLUMNS
+    assert set(FIT_COLUMNS) == {1}
+
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    archive = _archive(
+        x,
+        f=np.sum(x**2, axis=1, keepdims=True),
+        g=np.full((4, 1), np.inf),
+    )
+    explicit = SingleSurrogateManager(
+        RecordingModel(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
+    )
+    with (
+        standalone(explicit, problem=problem, rng=np.random.default_rng(45)) as bound,
+        pytest.raises(ValidationError, match="cannot be predicted"),
+    ):
+        bound.predict(np.array([[0.5, 0.5]]), archive, refit=True)
+
+
+def test_targeted_learning_warns_when_infinite_constraint_rows_are_left_out() -> None:
+    problem = _constrained_problem()
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    f = np.array([[4.0], [1.0], [3.0], [2.0]])
+    g = np.array([[1.0], [np.inf], [2.0], [-np.inf]])
+    archive = _archive(x, f=f, g=g)
+    FIT_COLUMNS.clear()
+    FIT_INPUTS.clear()
+    manager = SingleSurrogateManager(
+        RecordingModel(), targets=["f", "g"], rows=AllRows(), fit_scope=Shared()
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="rows were left out"),
+        standalone(manager, problem=problem, rng=np.random.default_rng(46)) as bound,
+    ):
+        bound.fit(archive)
+    assert FIT_INPUTS
+    assert len(FIT_INPUTS[-1]) == 2
+    assert set(FIT_COLUMNS) == {2}
+
+
+def test_computed_constraint_zero_std_supports_product_of_feasibility(
+    checked_runtime: Any,
+) -> None:
+    pytest.importorskip("sklearn")
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(x[0] + x[1] - 0.5), computed=True),
+        ],
+    )
+    manager = GlobalSurrogateManager(SklearnGPRSurrogate(), targets=["f", "g"])
+    acquisition = CompositeAcquisition(
+        {
+            "objective": ExpectedImprovement(),
+            "constraint": ProductOfFeasibility(),
+        },
+        combine_fn=product_combine,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(
+            0.5, surrogate_manager=manager, acquisition=acquisition
+        ),
+        initializer=LHSInitializer(4, 4),
+        termination=max_fe(8),
+    )
+    assert _error_codes(optimizer, problem, "missing_acquisition_channel") == []
+    with checked_runtime(optimizer, seed=0) as runtime:
+        result = runtime.run()
+    assert result.fe > 0
+
+
+def test_classification_constraint_training_sets_do_not_warn_about_constraints() -> (
+    None
+):
+    problem = _constrained_problem()
+    built_in = GlobalSurrogateManager(RecordingModel(), FeasibilityClassificationSet())
+    assert (
+        _warning_codes(
+            _manager_optimizer(problem, built_in), problem, "constraints_not_learned"
+        )
+        == []
+    )
+
+    class ConstraintScoreSet(TrainingSet):
+        target_kind = "score"
+
+        def __init__(self, index: int = 0) -> None:
+            self.index = index
+
+        def build(
+            self,
+            archive: Any,
+            population: Any,
+            candidate_x: Any = None,
+            *,
+            comparator: Any = None,
+            feature_encoder: Any = None,
+        ) -> TrainingData:
+            del population, candidate_x, comparator, feature_encoder
+            return TrainingData(
+                train_x=archive.get_array("x"),
+                train_y=np.zeros((len(archive), 1)),
+            )
+
+    score_manager = GlobalSurrogateManager(RecordingModel(), ConstraintScoreSet(0))
+    assert (
+        _warning_codes(
+            _manager_optimizer(problem, score_manager),
+            problem,
+            "constraints_not_learned",
+        )
+        == []
+    )
+
+    composite = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RecordingModel()),
+            "constraint": score_manager,
+        }
+    )
+    assert (
+        _warning_codes(
+            _manager_optimizer(problem, composite), problem, "constraints_not_learned"
+        )
+        == []
+    )

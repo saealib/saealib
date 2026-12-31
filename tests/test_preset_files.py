@@ -25,6 +25,7 @@ from saealib import (
     InequalityConstraint,
     Islands,
     LocalSurrogateManager,
+    LOOAccuracyEvaluator,
     MutationUniform,
     PreSelectionStrategy,
     Problem,
@@ -1507,6 +1508,83 @@ def test_deferred_surrogate_preset_keeps_constrained_defaults(
         assert manager_again.surrogate.alpha == pytest.approx(0.123)
     finally:
         runtime_again.close()
+
+
+def test_deferred_surrogate_preset_preserves_explicit_manager_settings(
+    tmp_path: Path,
+) -> None:
+    constrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    optimizer = driving.Optimizer(
+        None,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+    )
+    path = save_preset(optimizer, tmp_path / "deferred.yaml")
+    text = path.read_text("utf-8")
+    assert "_registry_stage_metadata" not in text
+    assert "_deferred_default_surrogate" not in text
+    saved = yaml.safe_load(text)
+    assert set(saved["strategy"]["params"]["surrogate_manager"]["params"]) == {
+        "surrogate"
+    }
+
+    for problem in (None, constrained):
+        modified = yaml.safe_load(text)
+        manager_params = modified["strategy"]["params"]["surrogate_manager"]["params"]
+        manager_params["n_neighbors"] = 7
+        modified_path = tmp_path / "deferred_neighbors.yaml"
+        modified_path.write_text(yaml.safe_dump(modified, sort_keys=False), "utf-8")
+        loaded = load_preset(modified_path)
+        assert loaded["strategy"].surrogate_manager.training_set.n_neighbors == 7
+        runtime = driving.Optimizer(
+            problem if problem is not None else _problem(), **loaded
+        ).create_runtime(seed=1)
+        try:
+            live = runtime.optimizer.strategy.surrogate_manager
+            assert live.training_set.n_neighbors == 7
+            assert getattr(live, "targets", None) is None
+            if problem is not None:
+                assert any(
+                    item.code == "constraints_not_learned"
+                    for item in runtime.optimizer.diagnose()
+                )
+        finally:
+            runtime.close()
+
+    transformed = yaml.safe_load(text)
+    transformed["strategy"]["params"]["surrogate_manager"]["transform"] = {"x": None}
+    transformed_path = tmp_path / "deferred_transform.yaml"
+    transformed_path.write_text(yaml.safe_dump(transformed, sort_keys=False), "utf-8")
+    loaded_transform = load_preset(transformed_path)
+    loaded_manager = loaded_transform["strategy"].surrogate_manager
+    expected_transform = to_spec(loaded_manager).get("transform")
+    assert expected_transform is not None
+    runtime = driving.Optimizer(constrained, **loaded_transform).create_runtime(seed=1)
+    try:
+        live_transform = runtime.optimizer.strategy.surrogate_manager
+        assert to_spec(live_transform).get("transform") == expected_transform
+        assert getattr(live_transform, "targets", None) is None
+    finally:
+        runtime.close()
+
+    loaded_accuracy = load_preset(path)
+    evaluator = LOOAccuracyEvaluator()
+    loaded_accuracy["strategy"].surrogate_manager.accuracy_evaluator = evaluator
+    runtime = driving.Optimizer(constrained, **loaded_accuracy).create_runtime(seed=1)
+    try:
+        live_accuracy = runtime.optimizer.strategy.surrogate_manager
+        assert isinstance(live_accuracy.accuracy_evaluator, LOOAccuracyEvaluator)
+        assert getattr(live_accuracy, "targets", None) is None
+    finally:
+        runtime.close()
 
 
 def test_saved_preset_keeps_pending_children_of_nested_optimizer(

@@ -141,7 +141,10 @@ def test_a_copied_inner_optimization_inherits_from_the_place_of_its_template(
     ).with_transform(x=None)
     if at != "nowhere":
         {"outer": outer, "template": template}[at].with_transform(x=BoundsScaling())
-    with checked_runtime(outer, seed=1) as run:
+    with (
+        pytest.warns(RuntimeWarning, match="transform_without_effect"),
+        checked_runtime(outer, seed=1) as run,
+    ):
         run.run()
     assert fitted
     assert all(_is_unit(rows) is (at != "nowhere") for rows in fitted)

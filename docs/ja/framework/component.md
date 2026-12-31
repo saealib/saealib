@@ -26,7 +26,7 @@ Componentは、設定可能なオブジェクトと、それを駆動する実�
 `saealib.component`の`role_method`、`roles_of`、`register_role`がロール表を公開しますが、利用者は通常、新しいロールを登録せず基底クラスを継承します。
 ロールメソッドは互換性のある上書きかを検査され、ロール境界を通る呼び出しはランタイムに観測されます。
 
-コンポーネントは、`Population`引数を通して更新する作業中のコレクションを保持しません。戦略はステップの作業用PopulationとArchiveを受け取り、`Proposal`を返すか、文書化された契約に従ってPopulationを直接更新します。
+コンポーネントは、`Population`引数を通して更新する作業中のコレクションを保持しません。戦略はステップの作業用PopulationとArchiveを受け取り、`propose()`では`Proposal`を返し、`apply_results()`では渡されたコレクションを変更せずに次の`Population`を返します。
 
 ```python
 import numpy as np
@@ -106,7 +106,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 初期値は`Optimizer`に属して変化しません。実行、島、`solve()`/`branch()`の写しはそれぞれ自分の写しから始まります。`solve(..., shared=)`と`branch(..., shared=)`はその写しの初期値だけを置き換えます。渡さない名前は雛形の値を残し、雛形に初期値のない名前は`unknown_shared_value`になり、失敗した呼び出しは雛形の値を変えません。書き込みはまずトライアル用に記録され、ステップの失敗や再試行では最後に公開した値に戻り、実行中のコンポーネントの置き換えでは保たれます。書き込めるのは、ステップ中に実行が呼び出す`mutate_batch`などのメソッドの中と、`standalone`ブロックの中だけです。終了条件やコミットポイントで書き込むと`shared_write_outside_step`になります。非同期評価では、結果の到着順がコンポーネントの書き込み順を決めます。
 
-実行前、置き換え時、および雛形では、初期値のない宣言名を`unknown_shared_value`で拒否し、使われない初期値は許されます。`reads`と`writes`はドット付きの名前のtupleかプロパティでなければならず、クラス定義時に`unknown_declared_value`で拒否され、サブクラスの値は継承した値を置き換えます。`shared`は`progress`と同じ予約名で、コントローラーからはアクセスできず、`minimize()`と`maximize()`は`shared=`を受け付けません。`Islands`は`shared=`を受け付けません。初期値は各島の`Optimizer`に渡します。`to_spec()`と`save_preset()`はオプティマイザーの共有値の初期値を書き、実行中の値は書きません。`longdouble`または`clongdouble`の配列は、`shared_values_not_serializable`コードの`ConfigurationError`で拒否されます。自前のコンストラクタを持ち共有値を持つ`Optimizer`派生クラスでは、書けなかった引数が引数になければ保存時に書く引数でそのコンストラクタをもう1回実行し、同じ共有値を戻さなければ`shared_values_not_serializable`で拒否します（`fill`にはマーカーの位置をキーとして元の値を渡します）。`shared`が空の場合や書けなかった引数が引数にある場合は検査しないため、構築後に変更された引数は読み込み後の共有値を変えることがあります。
+実行前、置き換え時、および雛形では、初期値のない宣言名を`unknown_shared_value`で拒否し、使われない初期値は許されます。`reads`と`writes`はドット付きの名前のtupleかプロパティでなければならず、クラス定義時に`unknown_declared_value`で拒否されます。組み込みの基底クラスは自分の宣言を常に保ち、サブクラスは自分の宣言を追加します。通常の利用者のクラスどうしでは、サブクラスの値が継承した値を置き換えます。`shared`は`progress`と同じ予約名で、コントローラーからはアクセスできず、`minimize()`と`maximize()`は`shared=`を受け付けません。`Islands`は`shared=`を受け付けません。初期値は各島の`Optimizer`に渡します。`to_spec()`と`save_preset()`はオプティマイザーの共有値の初期値を書き、実行中の値は書きません。`longdouble`または`clongdouble`の配列は、`shared_values_not_serializable`コードの`ConfigurationError`で拒否されます。自前のコンストラクタを持ち共有値を持つ`Optimizer`派生クラスでは、書けなかった引数が引数になければ保存時に書く引数でそのコンストラクタをもう1回実行し、同じ共有値を戻さなければ`shared_values_not_serializable`で拒否します（`fill`にはマーカーの位置をキーとして元の値を渡します）。`shared`が空の場合や書けなかった引数が引数にある場合は検査しないため、構築後に変更された引数は読み込み後の共有値を変えることがあります。
 
 ```python
 import numpy as np
@@ -279,15 +279,17 @@ class ScaledCrossover(CrossoverBLXAlpha):
 
 ## 外からの集団変更とロールバック
 
-`Algorithm.tell()`と`OptimizationStrategy.apply_results()`は次の`Population`を返し、渡された集団と配列を変更せず、`Population`を返します（`None`は拒否されます）。`standalone`ブロックでも同じ契約です。同じ解のIDを共有する複数の席（粒子など）は、Populationに重複行を作らず、手法の状態として持ちます。
+`Algorithm.tell()`と`OptimizationStrategy.apply_results()`は次の`Population`を返し、渡された集団と配列を変更せず、`Population`を返します（`None`は拒否され、候補IDが重複した集団も`duplicate_population_ids`で拒否されます）。`standalone`ブロックでも同じ契約です。同じ解のIDを共有する複数の席（粒子など）は、Populationに重複行を作らず、手法の状態として持ちます。
 
-ロール呼び出しが例外を送出すると、コンポーネントの属性、slots、組み込みコンテナ、通常のオブジェクト、所有するNumPy生成器が呼び出し境界の値に戻ります。入れ子のコンポーネントの変更も戻ります。複製できない属性は、変更を戻す必要があるときに属性名を示す`uncopyable_attribute`コードの`ConfigurationError`になります。内側のロール呼び出しが失敗した場合はその呼び出し自身の変更だけを戻すため、外側のメソッドは例外を捕捉して、それまでの成功した作業を残せます。
+ロール呼び出しが例外を送出すると、コンポーネントの属性、slots、組み込みコンテナ、通常のオブジェクト、所有するNumPy生成器、`saealib.population`の`Population`などのオブジェクトが呼び出し境界の値に戻ります。入れ子のコンポーネントの変更と、失敗した呼び出しの中で書かれた`shared`の値も戻ります。除外されたパッケージ（`sklearn`、`torch`、`scipy`、`deap`、`pymoo`、`joblib`）のオブジェクトが持つ状態は複製も復元もされず、その状態を変更した呼び出しが失敗すると、変更されたコンポーネントの属性名とモジュールを示す`RuntimeWarning`を1回出します（例えば`MyStrategy.model (sklearn.linear_model._base)`）。そのため、学習済みの推定器は呼び出しが失敗した時点の係数その他の状態を保ったまま学習済みのまま残ります。複製できない属性は、失敗した呼び出しがその変更を戻す必要があるときに属性名を示す`uncopyable_attribute`コードの`ConfigurationError`になります。成功した呼び出しは複製可否を調べないため、成功した呼び出しの中で代入したロックなどの複製できないオブジェクトは保たれ、後に失敗した呼び出しがそれを戻す必要があるときに初めて検出されます。内側のロール呼び出しが失敗した場合はその呼び出し自身の変更だけを戻すため、外側のメソッドは例外を捕捉して、それまでの成功した作業を残せます。
+
+ロールバック用の写しは外側のロール境界への入り口で取るため、変更可能な状態はそこで複製されます。大きな書き込み可能な配列、コンテナ、通常のオブジェクトを保持するコンポーネントでは、呼び出しがその状態を変更しなくても、外側の呼び出しごとに複製の費用がかかります。入れ子の境界は外側の写しが持つ未変更の複製を再利用します。不変の値と読み取り専用のNumPy配列はこれらの写しでは複製されないため、変更しない大きな定数配列は読み取り専用（`array.setflags(write=False)`）にして保持すると、境界ごとの複製を避けられます。実行用に用意される写しでもこの読み取り専用の指定は保たれます。
 
 移住や集団の編集のように、メソッドの外で集団の行が置き換わったとき、集団全体から作る状態を持つアルゴリズムは`on_population_change(population, removed, added)`を実装してそこで作り直します。外からの行を受け取れないアルゴリズムは`accepts_population_change = False`（または`_assumptions = {"population.accepts_injected_rows": False}`）を宣言します。島はその構成を実行前に拒否し、行の注入は受け入れ時に拒否されます。フックも拒否宣言も持たず、実行開始後に変化した実行中の状態を保持するコンポーネントは、外から行が変わったときにその属性名を示す`RuntimeWarning`を出します。フックは3引数で呼び出せる必要があり、`accepts_population_change`と`_assumptions`の値はboolでなければなりません。
 
 ## 不変条件と診断
 
-予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は`reserved_attribute`コードの`ConfigurationError`になります。`reads`と`writes`はドット付きの名前のtupleまたはプロパティでなければならず、それ以外の宣言はクラス定義時に`unknown_declared_value`コードの`ConfigurationError`になり、プロパティが返す無効な値は実行前に拒否されます。進捗カウンターを読むコンポーネントは`reads`にも宣言します（例えば`reads = ("progress.max_fe", "progress.step")`）。ロールメソッドで宣言していない値を読むと`undeclared_access`コードの`ConfigurationError`になります。列宣言の実行中に`rng`、`problem`、`progress`、`shared`を読むと`declaration_reads_bound_name`になります。`@runtime_parameters`にも`@updates`にも宣言されていない設定でも、`SetParameter`または`pending`では変更できます。実行は構築子の引数からコンポーネントを作り直すため、構築子が復元しない状態は失われます。宣言のない名前で`component.set_params(name=...)`を呼ぶと`parameter_not_settable`コードの`ConfigurationError`になり、結び付け済みコンポーネントの属性への直接代入は`component_write_needs_pending`で拒否されます。
+予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は`reserved_attribute`コードの`ConfigurationError`になります。`reads`と`writes`はドット付きの名前のtupleまたはプロパティでなければならず、それ以外の宣言はクラス定義時に`unknown_declared_value`コードの`ConfigurationError`になり、プロパティが返す無効な値は実行前に拒否されます。進捗カウンターを読むコンポーネントは、読むものをすべて（`step`、`fe`、`gen`、`decision_count`、`max_fe`、`ratio`）`reads`にも宣言します（例えば`reads = ("progress.max_fe", "progress.step")`）。ロールメソッドで宣言していない値を読むと`undeclared_access`コードの`ConfigurationError`になります。`create_runtime()`は最初の評価の前に、検出できる宣言の抜け、`check_problem()`の警告、その他の問題に依存する準備の警告を通知します。列宣言の実行中に`rng`、`problem`、`progress`、`shared`を読むと`declaration_reads_bound_name`になります。`@runtime_parameters`にも`@updates`にも宣言されていない設定でも、`SetParameter`または`pending`では変更できます。実行は構築子の引数からコンポーネントを作り直すため、構築子が復元しない状態は失われます。宣言のない名前で`component.set_params(name=...)`を呼ぶと`parameter_not_settable`コードの`ConfigurationError`になり、結び付け済みコンポーネントの属性への直接代入は`component_write_needs_pending`で拒否されます。
 
 コンポーネントがロールメソッドの中で設定を変えると通常の属性が変わります。ロールバック可能な変更を求める呼び出し側は、`pending`またはランタイムコマンドを使い、検証とコミットポイントでの記録を行います。
 

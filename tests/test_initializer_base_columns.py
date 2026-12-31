@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from saealib import (
     GA,
@@ -109,7 +110,8 @@ def test_genome_initializer_uses_genome_storage(
         SequentialSelection(),
         TruncationSelection(),
     )
-    state = _run(checked_runtime, GenomeInitializer(4, 4), algorithm, genome=True)
+    with pytest.warns(RuntimeWarning, match="feature_encoder_default_selected"):
+        state = _run(checked_runtime, GenomeInitializer(4, 4), algorithm, genome=True)
 
     assert "x" not in state.population.schema
     assert {"f", "g", "cv", "id", "objective_source"} <= set(state.population.schema)

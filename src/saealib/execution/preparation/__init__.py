@@ -152,6 +152,7 @@ def _preparation_diagnostics(
     *,
     evaluator: object | None = None,
     hooks: bool = True,
+    warnable: list[Diagnostic] | None = None,
 ) -> tuple[ComponentTree, tuple[Diagnostic, ...]]:
     """Return the tree and its diagnostics, without the hooks when asked."""
     tree = build_tree(root)
@@ -167,14 +168,17 @@ def _preparation_diagnostics(
             for check in _checks._CHECKS:
                 diagnostics.extend(check(part))
             if _problem_decided(part):
-                diagnostics.extend(
-                    _problem_checks(
-                        part,
-                        part_problem,
-                        problem_view=view,
-                        hooks=hooks,
-                    )
+                found = _problem_checks(
+                    part,
+                    part_problem,
+                    problem_view=view,
+                    hooks=hooks,
                 )
+                diagnostics.extend(found)
+                if warnable is not None:
+                    warnable.extend(
+                        item for item in found if item.severity is Severity.WARNING
+                    )
     return tree, _ordered_unique(diagnostics)
 
 

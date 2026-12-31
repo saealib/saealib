@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import threading
 import time
 from typing import Any, ClassVar
@@ -19,15 +20,34 @@ from saealib import (
 )
 from saealib.surrogate import RegressionSurrogate, SurrogatePrediction
 
+_GATE_TOKENS = itertools.count(1)
+_GATE_COUNTERS: dict[int, list[int]] = {}
+
 
 class FailureGate:
     """Shared failure script that state copies and rollback keep by identity."""
 
-    _saealib_snapshot_exempt = True
+    __slots__ = ("_token",)
 
     def __init__(self) -> None:
-        self.predict_failures = 0
-        self.fit_failures = 0
+        self._token = next(_GATE_TOKENS)
+        _GATE_COUNTERS[self._token] = [0, 0]
+
+    @property
+    def predict_failures(self) -> int:
+        return _GATE_COUNTERS[self._token][0]
+
+    @predict_failures.setter
+    def predict_failures(self, value: int) -> None:
+        _GATE_COUNTERS[self._token][0] = value
+
+    @property
+    def fit_failures(self) -> int:
+        return _GATE_COUNTERS[self._token][1]
+
+    @fit_failures.setter
+    def fit_failures(self, value: int) -> None:
+        _GATE_COUNTERS[self._token][1] = value
 
     def __deepcopy__(self, memo: dict[int, Any]) -> FailureGate:
         del memo

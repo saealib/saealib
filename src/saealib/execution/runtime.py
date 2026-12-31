@@ -396,6 +396,26 @@ def _original_optimizations(
     return found
 
 
+def _warn_preparation(diagnostics: Any) -> None:
+    """Emit the actionable preparation warnings before the first evaluation."""
+    seen: set[tuple[str, str, str]] = set()
+    for diagnostic in diagnostics:
+        if (
+            diagnostic.severity is not Severity.WARNING
+            or diagnostic.code == "uninferable_attribute"
+        ):
+            continue
+        key = (str(diagnostic.path), diagnostic.code, diagnostic.message)
+        if key in seen:
+            continue
+        seen.add(key)
+        warnings.warn(
+            f"{diagnostic.path}: {diagnostic.code}: {diagnostic.message}",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+
+
 def _create_runtime(
     optimizer: Component,
     *,
@@ -414,8 +434,9 @@ def _create_runtime(
     if evaluator is None:
         evaluator = SerialEvaluator()
     copied = _prepared_copy(optimizer, problem, evaluator=evaluator)
+    warnable: list[Any] = []
     tree, diagnostics = _preparation_diagnostics(
-        copied, problem, evaluator=evaluator, hooks=False
+        copied, problem, evaluator=evaluator, hooks=False, warnable=warnable
     )
     refusal = _configuration_error(diagnostics)
     if refusal is not None:
@@ -426,18 +447,19 @@ def _create_runtime(
     callbacks.register(GenerationStartEvent, logging_generation)
     from saealib.execution._driver import _Runtime
 
-    return Runtime(
-        _Runtime(
-            copied,
-            problem,
-            evaluator,
-            seed=seed,
-            on_rejection=on_rejection,
-            callbacks=callbacks,
-            history_channels=channels,
-            original_optimizations=originals,
-        )
+    runtime = _Runtime(
+        copied,
+        problem,
+        evaluator,
+        seed=seed,
+        on_rejection=on_rejection,
+        callbacks=callbacks,
+        history_channels=channels,
+        original_optimizations=originals,
+        preparation_warnings=warnable,
     )
+    _warn_preparation(warnable)
+    return Runtime(runtime)
 
 
 def _mapping_child(position: Position | None, key: Any) -> Position | None:
@@ -448,7 +470,9 @@ def _mapping_child(position: Position | None, key: Any) -> Position | None:
     return position
 
 
-def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
+def _iter_reachable(
+    root: Any, *, arrays: bool = False
+) -> Iterator[tuple[Any, Position | None]]:
     """Yield every reachable value with its position path, or ``None``.
 
     The walk covers instance attributes, slots, dictionary keys and values,
@@ -456,13 +480,28 @@ def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
     and the arguments kept in a component's construction record.  A container
     subclass also yields its own attributes and slots.  Construction-record
     arguments are yielded without a position path because they are shared
-    values, not tree places.
+    values, not tree places.  With ``arrays=True``, NumPy arrays are yielded
+    too and object arrays are descended into.
     """
     seen: set[int] = set()
     stack: list[tuple[Any, Position | None]] = [(root, Position.root())]
     while stack:
         value, position = stack.pop()
-        if value is None or isinstance(value, _LEAF):
+        if value is None:
+            continue
+        if isinstance(value, np.ndarray):
+            if not arrays:
+                continue
+            identity = id(value)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            yield value, position
+            if value.dtype.hasobject:
+                for item in reversed(list(value.flat)):
+                    stack.append((item, position))
+            continue
+        if isinstance(value, _LEAF):
             continue
         identity = id(value)
         if identity in seen:
@@ -521,6 +560,26 @@ def _pin_reachable_problems(memo: dict[int, Any], root: Any) -> None:
             _pin_problem(memo, value)
 
 
+def _deepcopy_preserving_readonly(value: Any, memo: dict[int, Any]) -> Any:
+    """Deep-copy ``value`` and keep read-only NumPy arrays read-only.
+
+    ``copy.deepcopy`` creates writable copies of NumPy arrays even when the
+    original is read-only.  Keeping the flag lets boundary snapshots skip these
+    constant arrays in the run's copy as well.
+    """
+    readonly = [
+        id(item)
+        for item, _ in _iter_reachable(value, arrays=True)
+        if isinstance(item, np.ndarray) and not item.flags.writeable
+    ]
+    copied = copy.deepcopy(value, memo)
+    for marker in readonly:
+        target = memo.get(marker)
+        if isinstance(target, np.ndarray) and target.flags.writeable:
+            target.setflags(write=False)
+    return copied
+
+
 def _prepared_copy(
     optimizer: Component,
     problem: Any,
@@ -538,7 +597,7 @@ def _prepared_copy(
     if evaluator is not None:
         memo.setdefault(id(evaluator), evaluator)
     try:
-        copied = copy.deepcopy(optimizer, memo)
+        copied = _deepcopy_preserving_readonly(optimizer, memo)
     except Exception as error:
         target = _failing_object(error)
         position = _position_of(optimizer, target)

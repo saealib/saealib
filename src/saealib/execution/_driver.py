@@ -1152,6 +1152,7 @@ class _Runtime:
         history_channels: Any = None,
         portable_checkpointing: bool = False,
         original_optimizations: dict[int, tuple[Any, Any, Position]] | None = None,
+        preparation_warnings: list[Any] | None = None,
     ) -> None:
         if not _carries_optimization_role(root):
             raise ConfigurationError(
@@ -1244,6 +1245,7 @@ class _Runtime:
                 part,
                 store.problem_view(problems_by_position[root_position]),
                 enclosing,
+                warnings_out=preparation_warnings,
             )
         _check_initial_budgets(tree, problems_by_position, decided_only=True)
         self._history_channels = _parse_history_channels(tree, history_channels)

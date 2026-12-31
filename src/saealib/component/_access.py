@@ -120,10 +120,12 @@ class _CacheEntry:
 
 
 _CACHE: dict[tuple[int, str], _CacheEntry] = {}
+_LIBRARY_CACHE: dict[tuple[type, str], tuple[str, ...]] = {}
 
 
 def clear_access_cache(component: Any) -> None:
     """Forget resolved declarations of ``component``."""
+    _LIBRARY_CACHE.clear()
     if isinstance(component, type):
         for key, entry in list(_CACHE.items()):
             owner = entry.owner()
@@ -132,6 +134,28 @@ def clear_access_cache(component: Any) -> None:
         return
     for key in [key for key in _CACHE if key[0] == id(component)]:
         del _CACHE[key]
+
+
+def _library_declarations(cls: type, attribute: str) -> tuple[str, ...]:
+    """Return the declarations built-in bases of ``cls`` always keep in effect."""
+    key = (cls, attribute)
+    cached = _LIBRARY_CACHE.get(key)
+    if cached is not None:
+        return cached
+    names: list[str] = []
+    for base in cls.__mro__:
+        module = getattr(base, "__module__", "") or ""
+        if not (module == "saealib" or module.startswith("saealib.")):
+            continue
+        raw = vars(base).get(attribute, _MISSING)
+        if raw is _MISSING or isinstance(raw, property):
+            continue
+        for name in validate_access_names(raw, f"{base.__name__}.{attribute}"):
+            if name not in names:
+                names.append(name)
+    result = tuple(names)
+    _LIBRARY_CACHE[key] = result
+    return result
 
 
 def _context_problem(component: Any) -> Any:
@@ -177,12 +201,14 @@ def resolved_names(component: Any, attribute: str) -> tuple[str, ...]:
     names = validate_access_names(
         declared, f"{_safe_name(type(component))}.{attribute}"
     )
+    inherited = _library_declarations(type(component), attribute)
+    combined = tuple(dict.fromkeys((*names, *inherited)))
     if isinstance(getattr(type(component), attribute, None), property) or any(
         isinstance(vars(base).get(attribute), property)
         for base in type(component).__mro__
     ):
-        _CACHE[key] = _CacheEntry(component, problem, names)
-    return names
+        _CACHE[key] = _CacheEntry(component, problem, combined)
+    return combined
 
 
 def effective_reads(component: Any) -> tuple[str, ...]:

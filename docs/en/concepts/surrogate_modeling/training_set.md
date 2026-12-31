@@ -57,8 +57,8 @@ Labels and constraint values guide which candidates are evaluated, but they are 
 Use them with `PreSelectionStrategy` or `IndividualBasedStrategy`: labels with an acquisition such as `MeanPrediction`, and constraint values with `ProbabilityOfFeasibility` or `ProductOfFeasibility`.
 `MeanPrediction`, `CORSDistance`, and `LowerConfidenceBound` are refused for constraint values, also when `MeanPrediction` is only the default: they follow the direction of the objectives, which on a maximization problem prefers the largest violation.
 Inside a `CompositeAcquisition` each acquisition is checked against the channel it reads, so `MeanPrediction` on an objective channel and `ProbabilityOfFeasibility` on a constraint channel work together.
-A custom acquisition states the kinds it reads with [`reads`](acquisition_functions.md) and is refused for the others; one for constraint values gives higher scores to smaller values.
-A subclass of an acquisition that compares with the archive is refused as long as it uses the built-in `score()` or the built-in reference from the archive, also through `super()` and whatever `reads` says; overriding both `score()` and `compute_reference()` without calling them makes it a custom one.
+A custom acquisition states the kinds it reads with [`accepts`](acquisition_functions.md) and the channels it reads with `channels`, and is refused for the others; one for constraint values gives higher scores to smaller values.
+A subclass of an acquisition that compares with the archive is refused as long as it uses the built-in `score()` or the built-in reference from the archive, also through `super()` and whatever `accepts` and `channels` say; overriding both `score()` and `compute_reference()` without calling them makes it a custom one.
 A custom surrogate manager with its own `predict()` declares what it returns with `predicts`, and is checked the same way; see [SurrogateManager](surrogate_manager.md). With `predicts = "unknown"` the check runs before the scoring and raises `ConfigurationError` during the run.
 
 ## Correspondence with literature patterns

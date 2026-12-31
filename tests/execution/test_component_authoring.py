@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import sys
 import tracemalloc
+import types
 import warnings
 from collections import OrderedDict, deque
 from typing import Any, ClassVar, cast
@@ -18,10 +21,14 @@ from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
 from saealib import (
     GA,
     CrossoverSBX,
+    Diagnostic,
     DirectStrategy,
+    GenerationBasedStrategy,
+    IndividualBasedStrategy,
     LHSInitializer,
     MutationPolynomial,
     Optimizer,
+    PreSelectionStrategy,
     Problem,
     RandomInitializer,
     ReplaceComponent,
@@ -29,6 +36,7 @@ from saealib import (
     RoleCallEvent,
     SequentialSelection,
     SetParameter,
+    Severity,
     TournamentSelection,
     TruncationSelection,
     max_fe,
@@ -37,11 +45,13 @@ from saealib import (
 )
 from saealib.acquisition import (
     CompositeAcquisition,
+    CORSDistance,
+    MeanPrediction,
     PointwiseAcquisition,
 )
 from saealib.algorithms import PSO
 from saealib.comparators import SingleObjectiveComparator
-from saealib.component import Component, register_role, roles_of
+from saealib.component import Component, Position, register_role, roles_of
 from saealib.component.roles import ParameterSpec, Role, RoleMethod
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import Proposal, StepStatus
@@ -49,10 +59,13 @@ from saealib.execution.preparation import preparation_diagnostics, validate_prep
 from saealib.population import Population, PopulationAttribute
 from saealib.strategies import OptimizationStrategy
 from saealib.surrogate import (
+    GlobalSurrogateManager,
     PredictionChannel,
+    RBFSurrogate,
     RegressionSurrogate,
     SurrogatePrediction,
 )
+from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
 def _problem() -> Problem:
@@ -244,6 +257,50 @@ def test_an_uncopyable_attribute_is_named_when_a_failed_call_changes_it() -> Non
     assert strategy.bad.value == 0
 
 
+def test_a_noncopyable_attribute_is_checked_only_when_a_failed_call_restores_it() -> (
+    None
+):
+    import threading
+
+    class Delayed(OptimizationStrategy):
+        reads = ()
+        phase = 0
+
+        def __init__(self) -> None:
+            self.value = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            phase = type(self).phase
+            type(self).phase += 1
+            if phase == 0:
+                self.lock = threading.Lock()
+                self.value = 1
+                return Proposal(candidates=cast(Population, object()))
+            if phase == 1:
+                self.value = 2
+                raise RuntimeError("first failure")
+            self.lock = threading.Lock()
+            raise RuntimeError("second failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = Delayed()
+    with standalone(strategy, problem=_problem()):
+        strategy.propose(None, None, limit=None)
+        lock = strategy.lock
+        with pytest.raises(RuntimeError, match="first failure"):
+            strategy.propose(None, None, limit=None)
+        assert strategy.value == 1
+        assert strategy.lock is lock
+        with pytest.raises(ConfigurationError) as raised:
+            strategy.propose(None, None, limit=None)
+        assert raised.value.code == "uncopyable_attribute"
+        assert "lock" in str(raised.value)
+        assert strategy.lock is lock
+
+
 def test_progress_reads_are_enforced_inside_component_methods() -> None:
     class Undeclared(OptimizationStrategy):
         reads = ()
@@ -299,7 +356,9 @@ def test_progress_reads_are_enforced_inside_component_methods() -> None:
         declared.propose(None, None, limit=None)
 
 
-def test_dynamic_declaration_property_reads_self_problem_at_a_commit_point() -> None:
+def test_dynamic_declaration_property_reads_self_problem_at_a_commit_point(
+    checked_runtime: Any,
+) -> None:
     class DynamicMutation(MutationPolynomial):
         requires_uncertainty = False
 
@@ -321,7 +380,7 @@ def test_dynamic_declaration_property_reads_self_problem_at_a_commit_point() -> 
         initializer=RandomInitializer(4, 4),
         termination=max_fe(10),
     )
-    with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
+    with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
         runtime.step()
         runtime.request(
             ReplaceComponent("strategy.algorithm.mutation", DynamicMutation(eta=20))
@@ -330,7 +389,9 @@ def test_dynamic_declaration_property_reads_self_problem_at_a_commit_point() -> 
         assert type(runtime.optimizer.strategy.algorithm.mutation) is DynamicMutation
 
 
-def test_rebuild_warning_names_reset_attributes_and_retained_state() -> None:
+def test_rebuild_warning_names_reset_attributes_and_retained_state(
+    checked_runtime: Any,
+) -> None:
     problem = _problem()
     optimizer = Optimizer(
         problem,
@@ -346,7 +407,7 @@ def test_rebuild_warning_names_reset_attributes_and_retained_state() -> None:
         termination=max_gen(2),
         shared={"kept": 5},
     )
-    with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
+    with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
         runtime.step()
         with pytest.warns(RuntimeWarning, match="rebuilt it and reset") as caught:
             runtime.request(SetParameter("strategy", "n_offspring", 2))
@@ -418,7 +479,9 @@ def test_unknown_role_arguments_are_refused() -> None:
     assert raised.value.code == "role_signature_mismatch"
 
 
-def test_optional_role_argument_is_visible_to_role_call_events() -> None:
+def test_optional_role_argument_is_visible_to_role_call_events(
+    checked_runtime: Any,
+) -> None:
     seen: list[RoleCallEvent] = []
 
     class NoComparator(OptimizationStrategy):
@@ -446,7 +509,7 @@ def test_optional_role_argument_is_visible_to_role_call_events() -> None:
         initializer=LHSInitializer(2, 2),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
+    with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
         runtime.callbacks.register(RoleCallEvent, seen.append)
         runtime.run()
     propose = [
@@ -575,7 +638,9 @@ def test_population_change_declarations_are_validated_at_preparation() -> None:
         assert validate_preparation(optimizer, problem)
 
 
-def test_tell_and_apply_results_must_return_the_next_population() -> None:
+def test_tell_and_apply_results_must_return_the_next_population(
+    checked_runtime: Any,
+) -> None:
     problem = _problem()
     attrs = [
         PopulationAttribute("id", np.int64, (), default=-1),
@@ -649,7 +714,7 @@ def test_tell_and_apply_results_must_return_the_next_population() -> None:
     )
     with (
         pytest.raises(ConfigurationError) as raised,
-        optimizer.create_runtime(seed=1, on_rejection="stop") as runtime,
+        checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime,
     ):
         runtime.step()
         runtime.step()
@@ -745,7 +810,9 @@ def test_population_change_hook_runs_and_missing_hook_warns_with_attr_name() -> 
     assert any("keeps running state 'seen'" in message for message in messages)
 
 
-def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds() -> None:
+def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds(
+    checked_runtime: Any,
+) -> None:
     problem = _problem()
 
     class Duplicate(OptimizationStrategy):
@@ -769,7 +836,7 @@ def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds() -> No
     )
     with (
         pytest.raises(ConfigurationError) as raised,
-        optimizer.create_runtime(seed=1, on_rejection="stop") as runtime,
+        checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime,
     ):
         runtime.step()
         runtime.step()
@@ -800,7 +867,7 @@ def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds() -> No
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
+    with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
         runtime.step()
         runtime.step()
         assert bool(runtime.result().population.get_array("in_bounds").all())
@@ -1081,7 +1148,7 @@ def test_standalone_refuses_missing_return_and_changed_input() -> None:
     assert len(next_population) == 0
 
 
-def test_a_lock_assigned_during_a_successful_call_is_refused() -> None:
+def test_a_lock_assigned_during_a_successful_call_is_kept() -> None:
     import threading
 
     class AddsLock(OptimizationStrategy):
@@ -1096,13 +1163,9 @@ def test_a_lock_assigned_during_a_successful_call_is_refused() -> None:
             return population
 
     strategy = AddsLock()
-    with (
-        pytest.raises(ConfigurationError) as raised,
-        standalone(strategy, problem=_problem()),
-    ):
+    with standalone(strategy, problem=_problem()):
         strategy.propose(None, None, limit=None)
-    assert raised.value.code == "uncopyable_attribute"
-    assert "lock" in str(raised.value)
+    assert isinstance(strategy.lock, type(threading.Lock()))
 
 
 def test_a_failed_standalone_call_restores_a_changed_input_population() -> None:
@@ -1160,7 +1223,9 @@ def test_a_dynamic_declaration_property_is_evaluated_once_per_component() -> Non
     assert Dynamic.calls == 1
 
 
-def test_island_migration_refuses_accepts_population_change_false_before_run() -> None:
+def test_island_migration_refuses_accepts_population_change_false_before_run(
+    checked_runtime: Any,
+) -> None:
     class Closed(PSO):
         accepts_population_change = False
 
@@ -1177,8 +1242,11 @@ def test_island_migration_refuses_accepts_population_change_false_before_run() -
     from saealib import Islands
 
     root = Islands(islands, migration_interval=1, problem=base)
-    with pytest.raises(ConfigurationError) as raised:
-        root.create_runtime(seed=1)
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        checked_runtime(root, seed=1),
+    ):
+        pass
     assert raised.value.code == "optimization_takes_no_rows"
 
 
@@ -1452,21 +1520,26 @@ def test_one_boundary_probes_a_shared_attribute_object_once() -> None:
 
         def propose(self, population, archive, *, limit, comparator=None):
             del population, archive, limit, comparator
+            self.box.value += 1
             self.changed += 1
-            return Proposal(candidates=cast(Population, object()))
+            raise RuntimeError("probe failure")
 
         def apply_results(self, results, population, archive, *, comparator=None):
             return population
 
     strategy = Aliased()
     _CountingBox.copies = 0
-    with standalone(strategy, problem=_problem()):
+    with (
+        pytest.raises(RuntimeError, match="probe failure"),
+        standalone(strategy, problem=_problem()),
+    ):
         strategy.propose(None, None, limit=None)
-    assert strategy.changed == 1
+    assert strategy.changed == 0
+    assert strategy.box.value == 1
     assert _CountingBox.copies == 1
 
 
-def test_pure_boundary_skips_generator_probes_and_readonly_array_copies() -> None:
+def test_boundaries_skip_generator_probes_and_readonly_array_copies() -> None:
     frozen_values = np.arange(200_000, dtype=np.float64)
     frozen_values.setflags(write=False)
     sizes: list[int] = []
@@ -1475,31 +1548,555 @@ def test_pure_boundary_skips_generator_probes_and_readonly_array_copies() -> Non
         tracemalloc.start()
     try:
 
-        class Pure(OptimizationStrategy):
+        class Reader(OptimizationStrategy):
             reads = ()
 
-            def __init__(self, frozen: np.ndarray) -> None:
+            def __init__(self, frozen: np.ndarray, *, fail: bool = False) -> None:
                 self.generator = np.random.default_rng(42)
                 self.frozen = frozen
                 self.box = _CountingBox(1)
+                self.fail = fail
 
             def propose(self, population, archive, *, limit, comparator=None):
                 del population, archive, limit, comparator
                 sizes.append(tracemalloc.get_traced_memory()[0])
                 assert self.box.value == 1
+                if self.fail:
+                    raise RuntimeError("readonly failure")
                 return Proposal(candidates=cast(Population, object()))
 
             def apply_results(self, results, population, archive, *, comparator=None):
                 return population
 
-        strategy = Pure(frozen_values)
-        _CountingBox.copies = 0
-        before = tracemalloc.get_traced_memory()[0]
-        with standalone(strategy, problem=_problem()):
-            strategy.propose(None, None, limit=None)
-        (during,) = sizes
-        assert during - before < frozen_values.nbytes // 2
-        assert _CountingBox.copies == 0
+        for fail in (False, True):
+            sizes.clear()
+            strategy = Reader(frozen_values, fail=fail)
+            _CountingBox.copies = 0
+            before = tracemalloc.get_traced_memory()[0]
+            with standalone(strategy, problem=_problem()):
+                if fail:
+                    with pytest.raises(RuntimeError, match="readonly failure"):
+                        strategy.propose(None, None, limit=None)
+                else:
+                    strategy.propose(None, None, limit=None)
+            (during,) = sizes
+            assert during - before < frozen_values.nbytes // 2
+            assert _CountingBox.copies == 0
     finally:
         if not was_tracing:
             tracemalloc.stop()
+
+
+def _simple_ga(cls: type = GA) -> GA:
+    return cls(
+        CrossoverSBX(prob=0.9, eta=15),
+        MutationPolynomial(eta=20),
+        TournamentSelection(2),
+        TruncationSelection(),
+    )
+
+
+def test_prepared_runtime_keeps_readonly_arrays_readonly(checked_runtime: Any) -> None:
+    frozen = np.arange(200_000, dtype=np.float64)
+    frozen.setflags(write=False)
+    algorithm = _simple_ga()
+    algorithm.frozen = frozen
+    algorithm.frozen_pair = (frozen, frozen)
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(algorithm=algorithm),
+        initializer=LHSInitializer(4, 4),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        copied = runtime.optimizer.strategy.algorithm.frozen
+        assert copied is not frozen
+        assert copied.flags.writeable is False
+        assert runtime.optimizer.strategy.algorithm.frozen_pair[0] is copied
+    assert frozen.flags.writeable is False
+
+
+@pytest.mark.parametrize(
+    "kind", ("gb", "ib", "ps", "optimizer", "acquisition", "write")
+)
+def test_builtin_access_declarations_remain_with_subclass_additions(
+    kind: str, checked_runtime: Any
+) -> None:
+    problem = _problem()
+    shared = {"k": 0} if kind == "write" else None
+    if kind == "gb":
+
+        class Derived(GenerationBasedStrategy):
+            reads = ("progress.fe",)
+
+        strategy = Derived(0, algorithm=_simple_ga())
+        optimizer = Optimizer(
+            problem,
+            strategy=strategy,
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(2),
+        )
+    elif kind == "ib":
+
+        class Derived(IndividualBasedStrategy):
+            reads = ("progress.fe",)
+
+        strategy = Derived(
+            0.5,
+            algorithm=_simple_ga(),
+            surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            acquisition=MeanPrediction(),
+        )
+        optimizer = Optimizer(
+            problem,
+            strategy=strategy,
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(2),
+        )
+    elif kind == "ps":
+
+        class Derived(PreSelectionStrategy):
+            reads = ("progress.fe",)
+
+        strategy = Derived(
+            2,
+            1,
+            algorithm=_simple_ga(),
+            surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            acquisition=MeanPrediction(),
+        )
+        optimizer = Optimizer(
+            problem,
+            strategy=strategy,
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(2),
+        )
+    elif kind == "optimizer":
+
+        class DerivedOptimizer(Optimizer):
+            reads = ("progress.fe",)
+
+        optimizer = DerivedOptimizer(
+            problem,
+            strategy=DirectStrategy(algorithm=_simple_ga()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(2),
+        )
+    elif kind == "acquisition":
+
+        class DerivedAcquisition(CORSDistance):
+            reads = ("progress.fe",)
+
+        optimizer = Optimizer(
+            problem,
+            strategy=IndividualBasedStrategy(
+                0.5,
+                algorithm=_simple_ga(),
+                surrogate_manager=GlobalSurrogateManager(
+                    RBFSurrogate(GaussianKernel())
+                ),
+                acquisition=DerivedAcquisition(),
+            ),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(2),
+        )
+    else:
+
+        class Writing(IndividualBasedStrategy):
+            writes = ("shared.k",)
+
+            def apply_results(self, results, population, archive, *, comparator=None):
+                self.shared["k"] = self.shared["k"] + 1
+                return super().apply_results(
+                    results, population, archive, comparator=comparator
+                )
+
+        optimizer = Optimizer(
+            problem,
+            strategy=Writing(
+                0.5,
+                algorithm=_simple_ga(),
+                surrogate_manager=GlobalSurrogateManager(
+                    RBFSurrogate(GaussianKernel())
+                ),
+                acquisition=MeanPrediction(),
+            ),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(2),
+            shared=shared,
+        )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        runtime.run()
+
+
+@pytest.mark.parametrize("gen_ctrl", (0, 2))
+def test_generation_based_apply_results_uses_the_given_population(
+    gen_ctrl: int, checked_runtime: Any
+) -> None:
+    seen: list[list[int]] = []
+
+    class RecordingGA(GA):
+        def tell(self, population, offspring, feedback, *, comparator):
+            seen.append(np.asarray(population.get_array("id")).tolist())
+            return super().tell(population, offspring, feedback, comparator=comparator)
+
+    class Reducing(GenerationBasedStrategy):
+        def apply_results(self, results, population, archive, *, comparator=None):
+            keep = population.extract(np.arange(3))
+            self.given = np.asarray(keep.get_array("id")).tolist()
+            return super().apply_results(results, keep, archive, comparator=comparator)
+
+    parts: dict[str, Any] = {}
+    if gen_ctrl > 0:
+        parts = {
+            "surrogate_manager": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "acquisition": MeanPrediction(),
+        }
+    optimizer = Optimizer(
+        _problem(),
+        strategy=Reducing(gen_ctrl, algorithm=_simple_ga(cls=RecordingGA), **parts),
+        initializer=LHSInitializer(6, 6),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        runtime.run()
+        given = runtime.optimizer.strategy.given
+    assert len(given) == 3
+    assert seen[-1] == given
+
+
+def test_failed_call_restores_a_held_population() -> None:
+    attrs = [
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (0,), default=0.0),
+        PopulationAttribute("cv", np.float64, (), default=0.0),
+    ]
+
+    def row(identifier: int, value: float) -> Population:
+        population = Population(attrs, init_capacity=1)
+        population._extend_internal(
+            {
+                "id": np.array([identifier], dtype=np.int64),
+                "x": np.array([[value, value]]),
+                "f": np.array([[value]]),
+                "g": np.empty((1, 0)),
+                "cv": np.zeros(1),
+            },
+            preserve_ids=True,
+        )
+        return population
+
+    memory = row(5, 1.0)
+    extra = row(9, 4.0)
+
+    class HoldsPopulation(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self, held: Population, other: Population) -> None:
+            self.held = held
+            self.other = other
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.held._extend_internal(self.other, preserve_ids=True)
+            self.held.update_array("f", self.held.get_array("f")[:2] + 1.0)
+            raise RuntimeError("population failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = HoldsPopulation(memory, extra)
+    with (
+        pytest.raises(RuntimeError, match="population failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert len(strategy.held) == 1
+    assert float(strategy.held.get_array("f")[0, 0]) == 1.0
+    assert len(strategy.other) == 1
+
+
+@pytest.mark.parametrize("module_name", ("iot_state", "typesafe", "torchlike_helper"))
+def test_failed_call_restores_objects_from_lookalike_module_names(
+    module_name: str,
+) -> None:
+    module = types.ModuleType(module_name)
+    exec("class Memo:\n    def __init__(self): self.value = 0", module.__dict__)
+    sys.modules[module_name] = module
+    try:
+
+        class HoldsMemo(OptimizationStrategy):
+            reads = ()
+
+            def __init__(self, memo: Any) -> None:
+                self.memo = memo
+
+            def propose(self, population, archive, *, limit, comparator=None):
+                del population, archive, limit, comparator
+                self.memo.value += 1
+                raise RuntimeError("memo failure")
+
+            def apply_results(self, results, population, archive, *, comparator=None):
+                return population
+
+        strategy = HoldsMemo(module.Memo())
+        with (
+            pytest.raises(RuntimeError, match="memo failure"),
+            standalone(strategy, problem=_problem()),
+        ):
+            strategy.propose(None, None, limit=None)
+        assert strategy.memo.value == 0
+    finally:
+        sys.modules.pop(module_name, None)
+
+
+def test_failed_call_warns_for_excluded_estimator_and_leaves_it_fitted() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    initial_x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    initial_y = np.array([0.0, 1.0, 2.0, 3.0])
+    failed_x = initial_x
+    failed_y = np.array([0.0, -1.0, -2.0, -3.0])
+    expected_coef = LinearRegression().fit(failed_x, failed_y).coef_
+
+    class HoldsEstimator(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.model = LinearRegression().fit(initial_x, initial_y)
+            self.untouched = LinearRegression().fit(initial_x, initial_y)
+            self.changed = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.changed = 1
+            self.model.fit(failed_x, failed_y)
+            raise RuntimeError("estimator failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = HoldsEstimator()
+    initial_coef = strategy.model.coef_.copy()
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"HoldsEstimator\.model \(sklearn\.linear_model",
+        ) as caught,
+        pytest.raises(RuntimeError, match="estimator failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert len(caught) == 1
+    assert "untouched" not in str(caught[0].message)
+    assert strategy.changed == 0
+    assert hasattr(strategy.model, "coef_")
+    np.testing.assert_allclose(strategy.model.coef_, expected_coef)
+    assert np.any(strategy.model.coef_ != initial_coef)
+
+
+def test_failed_call_does_not_warn_for_unchanged_excluded_state() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    initial_x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    initial_y = np.array([0.0, 1.0, 2.0, 3.0])
+
+    class HoldsEstimator(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.model = LinearRegression().fit(initial_x, initial_y)
+            self.changed = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.changed = 1
+            raise RuntimeError("ordinary failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = HoldsEstimator()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with (
+            pytest.raises(RuntimeError, match="ordinary failure"),
+            standalone(strategy, problem=_problem()),
+        ):
+            strategy.propose(None, None, limit=None)
+    assert strategy.changed == 0
+    assert not [item for item in caught if issubclass(item.category, RuntimeWarning)]
+
+
+def test_nested_failed_call_warns_once_for_changed_excluded_state() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    initial_x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    initial_y = np.array([0.0, 1.0, 2.0, 3.0])
+    failed_y = np.array([0.0, -1.0, -2.0, -3.0])
+
+    class Child(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.model = LinearRegression().fit(initial_x, initial_y)
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.model.fit(initial_x, failed_y)
+            raise RuntimeError("inner failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    class Parent(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.child = Child()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.child.propose(None, None, limit=None)
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    parent = Parent()
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"Child\.model \(sklearn\.linear_model",
+        ) as caught,
+        pytest.raises(RuntimeError, match="inner failure"),
+        standalone(parent, problem=_problem()),
+    ):
+        parent.propose(None, None, limit=None)
+    assert len(caught) == 1
+
+
+def test_warning_as_error_preserves_the_original_failure() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    initial_x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    initial_y = np.array([0.0, 1.0, 2.0, 3.0])
+    failed_y = np.array([0.0, -1.0, -2.0, -3.0])
+
+    class HoldsEstimator(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.model = LinearRegression().fit(initial_x, initial_y)
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.model.fit(initial_x, failed_y)
+            raise RuntimeError("estimator failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = HoldsEstimator()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        with (
+            pytest.raises(RuntimeError, match="estimator failure"),
+            standalone(strategy, problem=_problem()),
+        ):
+            strategy.propose(None, None, limit=None)
+    assert hasattr(strategy.model, "coef_")
+
+
+def test_caught_nested_failure_restores_shared_values() -> None:
+    class Child(OptimizationStrategy):
+        reads = ()
+        writes = ("shared.k",)
+
+        def __init__(self) -> None:
+            self.x = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.x += 1
+            self.shared["k"] = self.shared["k"] + 1
+            raise RuntimeError("inner failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    class Parent(OptimizationStrategy):
+        reads = ("shared.k",)
+
+        def __init__(self) -> None:
+            self.child = Child()
+            self.observed: int | None = None
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            with contextlib.suppress(RuntimeError):
+                self.child.propose(None, None, limit=None)
+            self.observed = self.shared["k"]
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = Parent()
+    with standalone(strategy, problem=_problem(), shared={"k": 0}):
+        strategy.propose(None, None, limit=None)
+    assert strategy.observed == 0
+    assert strategy.child.x == 0
+
+
+def test_create_runtime_warns_missing_access_declaration_before_fe(
+    checked_runtime: Any,
+) -> None:
+    class Undeclared(DirectStrategy):
+        reads = ()
+
+        def helper(self) -> int:
+            return self.progress.gen
+
+    undeclared = Optimizer(
+        _problem(),
+        strategy=Undeclared(algorithm=_simple_ga()),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="missing_access_declaration") as caught,
+        checked_runtime(undeclared, seed=1) as runtime,
+    ):
+        assert runtime.optimizer.observation.fe == 0
+    assert "progress.gen" in str(caught[0].message)
+
+
+def test_create_runtime_warns_check_problem_warning_before_fe(
+    checked_runtime: Any,
+) -> None:
+    class Advising(DirectStrategy):
+        def check_problem(self, problem, population_size):
+            return (
+                *super().check_problem(problem, population_size),
+                Diagnostic(
+                    severity=Severity.WARNING,
+                    code="configuration_advice",
+                    message="consider another setting",
+                    path=Position.root(),
+                ),
+            )
+
+    advised = Optimizer(
+        _problem(),
+        strategy=Advising(algorithm=_simple_ga()),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="configuration_advice") as caught,
+        checked_runtime(advised, seed=1) as runtime,
+    ):
+        runtime.step()
+    assert "consider another setting" in str(caught[0].message)

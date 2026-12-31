@@ -61,7 +61,7 @@ Acquisition functions with no notion of objective direction, such as feasibility
 
 ## Built-in AcquisitionFunctions
 
-| Class | Characteristics | `reads` | `requires_uncertainty` |
+| Class | Characteristics | `accepts` | `requires_uncertainty` |
 |---|---|---|---|
 | `MeanPrediction` | The simplest acquisition function, using only the predictive mean | objective, score | `False` |
 | `ExpectedImprovement` | Expected Improvement (EI) {cite}`jones1998ego` | objective | `True` |

@@ -61,7 +61,7 @@ print(scores)  # [-2. -1.]
 
 ## 組み込みAcquisitionFunction
 
-| クラス | 特徴 | `reads` | `requires_uncertainty` |
+| クラス | 特徴 | `accepts` | `requires_uncertainty` |
 |---|---|---|---|
 | `MeanPrediction` | 予測平均のみを使う、最も単純な獲得関数 | objective, score | `False` |
 | `ExpectedImprovement` | 期待改善量（EI）{cite}`jones1998ego` | objective | `True` |

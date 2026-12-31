@@ -48,7 +48,6 @@ no row reaches a collection before its evaluation completed.
 from __future__ import annotations
 
 import contextlib
-import copy
 import gc
 import types
 import warnings
@@ -1510,8 +1509,12 @@ class _CommitPoint:
 
     def _copied(self, value: Any, position: Position, memo: dict[int, Any]) -> Any:
         """Return a copy of ``value``, refusing one that cannot be copied."""
+        from saealib.execution.runtime import _deepcopy_preserving_readonly
+
         try:
-            return self._user_call(position, lambda: copy.deepcopy(value, memo))
+            return self._user_call(
+                position, lambda: _deepcopy_preserving_readonly(value, memo)
+            )
         except _RejectionError as error:
             if isinstance(error.cause, ConfigurationError):
                 raise
@@ -4042,6 +4045,7 @@ def _check_optimization(
     population_size: int | None = None,
     call: Any = None,
     warn: bool = False,
+    warnings_out: list[Diagnostic] | None = None,
 ) -> None:
     """Check one optimization and its selected components against its problem."""
     if enclosing:
@@ -4060,12 +4064,15 @@ def _check_optimization(
         for diagnostic in found:
             if diagnostic.severity is Severity.ERROR:
                 errors.append(diagnostic)
-            elif warn and diagnostic.severity is Severity.WARNING:
-                warnings.warn(
-                    f"{position}: {diagnostic.code}: {diagnostic.message}",
-                    RuntimeWarning,
-                    stacklevel=2,
-                )
+            elif diagnostic.severity is Severity.WARNING:
+                if warn:
+                    warnings.warn(
+                        f"{position}: {diagnostic.code}: {diagnostic.message}",
+                        RuntimeWarning,
+                        stacklevel=2,
+                    )
+                elif warnings_out is not None:
+                    warnings_out.append(diagnostic)
     if errors:
         raise ConfigurationError(
             errors[0].message, code=errors[0].code, diagnostics=tuple(errors)

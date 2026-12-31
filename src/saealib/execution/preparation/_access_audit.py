@@ -113,26 +113,31 @@ def _covered(name: str, declared: set[str]) -> bool:
     )
 
 
-def audit_component_access(
-    component: Any, reads: tuple[str, ...], writes: tuple[str, ...]
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Return missing read names and missing write names separately."""
-    cls = type(component)
+def _cached_used_names(cls: type) -> tuple[tuple[str, ...], tuple[str, ...]]:
     used = _CACHE.get(cls)
     if used is None:
         used = _used_names(cls)
         with contextlib.suppress(TypeError):
             _CACHE[cls] = used
+    return used
+
+
+def audit_component_access(
+    component: Any, reads: tuple[str, ...], writes: tuple[str, ...]
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return missing read names and missing write names separately."""
+    cls = type(component)
     declared_reads = set(reads) | set(writes)
     declared_writes = set(writes)
     found_reads: list[str] = []
     found_writes: list[str] = []
     for base in (cls, *cls.__mro__[1:]):
         if base is object or (
-            base is not cls and base.__module__.startswith("saealib.")
+            base is not cls
+            and (base.__module__ == "saealib" or base.__module__.startswith("saealib."))
         ):
             continue
-        used = _used_names(base)
+        used = _cached_used_names(base)
         for name in used[0]:
             if not _covered(name, declared_reads) and name not in found_reads:
                 found_reads.append(name)

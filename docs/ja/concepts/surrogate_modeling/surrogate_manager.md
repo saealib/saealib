@@ -284,11 +284,7 @@ class MeanSurrogate(RegressionSurrogate):
         return "expects two target columns" if len(data.targets) != 2 else True
 ```
 
-独自の`PointwiseAcquisition`は`channels = ("objective", "constraint")
-    accepts = {
-        "objective": ("objective",),
-        "constraint": ("constraint",),
-    }`と`requires_uncertainty`を宣言できます。準備時にチャンネルの有無が確認されます。
+独自の`PointwiseAcquisition`は`channels = ("objective", "constraint")`、`accepts = {"objective": ("objective",), "constraint": ("constraint",)}`、`requires_uncertainty`を宣言できます。準備時にチャンネルの有無が確認されます。
 
 ```python
 import numpy as np

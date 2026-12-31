@@ -315,7 +315,9 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     inner_feedback,
                     comparator=comparator,
                 )
-        self._working_population = working
+        if self.gen_ctrl > 0:
+            self._proposed_population = population
+            self._working_population = working
 
         _finished_inner_generations(self, self.gen_ctrl)
         candidates = self.algorithm.ask(
@@ -380,17 +382,27 @@ class GenerationBasedStrategy(OptimizationStrategy):
         comparator: Any = None,
     ) -> Any:
         """Feed the final true-generation delivery back and close the generation."""
-        working = getattr(self, "_working_population", population)
-        applied, next_population = _apply_completed_results(
-            owner=_OWNER,
-            algorithm=self.algorithm,
-            feedback_builder=self.feedback_builder,
-            results=results,
-            population=working,
-            comparator=comparator,
+        working = getattr(self, "_working_population", None)
+        proposed_from = getattr(self, "_proposed_population", None)
+        base = (
+            working
+            if working is not None and population is proposed_from
+            else population
         )
-        if hasattr(self, "_working_population"):
-            del self._working_population
+        try:
+            applied, next_population = _apply_completed_results(
+                owner=_OWNER,
+                algorithm=self.algorithm,
+                feedback_builder=self.feedback_builder,
+                results=results,
+                population=base,
+                comparator=comparator,
+            )
+        finally:
+            if hasattr(self, "_working_population"):
+                del self._working_population
+            if hasattr(self, "_proposed_population"):
+                del self._proposed_population
         if applied and self.surrogate_manager is not None:
             self.surrogate_manager.on_generation_end(self.progress.gen + 1, archive)
         return next_population

@@ -318,6 +318,29 @@ class _TrialJournal:
             return
         self._extras.append(restore)
 
+    def mark_extras(self) -> int:
+        """Return a position in the recorded restores for a nested failure."""
+        return len(self._extras)
+
+    def restore_extras_since(self, mark: int) -> None:
+        """Run and forget the restores recorded after ``mark``, last first."""
+        if mark >= len(self._extras):
+            return
+        pending = self._extras[mark:]
+        del self._extras[mark:]
+        failures: list[BaseException] = []
+        token = _RESTORING.set(True)
+        try:
+            for restore in reversed(pending):
+                try:
+                    restore()
+                except BaseException as error:
+                    failures.append(error)
+        finally:
+            _RESTORING.reset(token)
+        if failures:
+            raise failures[0]
+
     def restore(self) -> None:
         """Put every recorded value back, restoring and journaling suspended.
 

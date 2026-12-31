@@ -7,6 +7,7 @@ import contextlib
 import contextvars
 import copy
 import types
+import warnings
 from collections import deque
 from collections.abc import Generator
 from typing import Any
@@ -31,8 +32,25 @@ _IMMUTABLE = (
     type,
     types.ModuleType,
 )
-_SKIP_MODULE_PREFIXES = (
-    "saealib.",
+_IMMUTABLE_TYPES = frozenset(_IMMUTABLE)
+
+
+def _atomic(value: Any) -> bool:
+    return value is None or type(value) in _IMMUTABLE_TYPES
+
+
+def _immutable_tuple(value: tuple[Any, ...]) -> bool:
+    for item in value:
+        if item is None or type(item) in _IMMUTABLE_TYPES:
+            continue
+        if type(item) is tuple and _immutable_tuple(item):
+            continue
+        return False
+    return True
+
+
+_SKIP_MODULE_ROOTS = (
+    "saealib",
     "threading",
     "_thread",
     "numpy",
@@ -50,6 +68,35 @@ _SKIP_MODULE_PREFIXES = (
     "scipy",
     "joblib",
 )
+_RESTORED_MODULE_ROOTS = ("saealib.population",)
+_EXCLUDED_ESTIMATOR_ROOTS = ("deap", "pymoo", "sklearn", "torch", "scipy", "joblib")
+_COPY_SAFE_MODULE_ROOTS = (
+    "saealib",
+    "numpy",
+    "builtins",
+    "types",
+    "collections",
+    "enum",
+    "pathlib",
+    "re",
+    "functools",
+    "weakref",
+    "abc",
+    "datetime",
+    "decimal",
+    "fractions",
+    "uuid",
+    "math",
+    "statistics",
+    "json",
+    "io",
+    "_io",
+    *_EXCLUDED_ESTIMATOR_ROOTS,
+)
+
+
+def _module_in(module: str, roots: tuple[str, ...]) -> bool:
+    return any(module == root or module.startswith(root + ".") for root in roots)
 
 
 def _is_immutable(value: Any) -> bool:
@@ -60,8 +107,10 @@ def _module_of(value: Any) -> str:
     return getattr(type(value), "__module__", "") or ""
 
 
-def _is_sticky(value: Any) -> bool:
-    return bool(getattr(type(value), "_saealib_snapshot_exempt", False))
+def _is_skipped_module(module: str) -> bool:
+    if _module_in(module, _RESTORED_MODULE_ROOTS):
+        return False
+    return _module_in(module, _SKIP_MODULE_ROOTS)
 
 
 class _Member:
@@ -109,6 +158,7 @@ class _Node:
         "members",
         "obj",
         "owners",
+        "plain",
         "properties",
         "root_name",
     )
@@ -120,6 +170,7 @@ class _Node:
         self.backup: Any = None
         self.members: list[_Member] = []
         self.owners: set[int] = set()
+        self.plain = False
         self.properties: dict[str, Any] = {}
         self.root_name: str | None = None
 
@@ -136,12 +187,14 @@ class _Node:
                     not _same_slot(a, b)
                     for a, b in zip(current.flat, backup.flat, strict=True)
                 )
-            return not bool(np.array_equal(current, backup, equal_nan=True))
+            return not bool(np.array_equal(current, backup))
         if kind == "list":
             current = _list_copy(obj)
             backup = self.backup
             if len(current) != len(backup):
                 return True
+            if self.plain:
+                return current != backup
             return any(
                 not _same_slot(a, b) for a, b in zip(current, backup, strict=True)
             )
@@ -229,8 +282,6 @@ class _Node:
                 obj[...] = self.backup
             return
         if kind == "list":
-            if getattr(obj, "_saealib_snapshot_exempt", False):
-                return
             try:
                 obj[:] = self.backup
             except Exception:
@@ -241,8 +292,6 @@ class _Node:
                     pass
             return
         if kind == "dict":
-            if getattr(obj, "_saealib_snapshot_exempt", False):
-                return
             try:
                 obj.clear()
                 obj.update(self.backup)
@@ -250,8 +299,6 @@ class _Node:
                 pass
             return
         if kind == "set":
-            if getattr(obj, "_saealib_snapshot_exempt", False):
-                return
             try:
                 obj.clear()
                 obj.update(self.backup)
@@ -435,6 +482,103 @@ def _array_copy(value: np.ndarray) -> np.ndarray:
     return np.asarray(copied)
 
 
+def _excluded_item_token(item: Any, depth: int = 0) -> Any:
+    item_type = type(item)
+    if item is None:
+        return (None, None)
+    if item_type in (float, complex):
+        return (item_type, repr(item))
+    if item_type in _IMMUTABLE_TYPES:
+        if item_type in (
+            type,
+            types.ModuleType,
+            types.FunctionType,
+            types.BuiltinFunctionType,
+            types.MethodType,
+        ):
+            return (item_type, id(item))
+        return (item_type, item)
+    if isinstance(item, np.ndarray):
+        try:
+            shape = item.shape
+            dtype = item.dtype.str
+        except Exception:
+            return ("array", id(item))
+        return ("array", id(item), shape, dtype)
+    if isinstance(item, (list, tuple, dict, set, frozenset, deque)):
+        try:
+            length = len(item)
+        except Exception:
+            length = -1
+        if depth < 1 and 0 <= length <= 16:
+            if isinstance(item, dict):
+                content: Any = tuple(
+                    sorted(
+                        (
+                            (
+                                _excluded_item_token(key, depth + 1),
+                                _excluded_item_token(value, depth + 1),
+                            )
+                            for key, value in item.items()
+                        ),
+                        key=repr,
+                    )
+                )
+            elif isinstance(item, (set, frozenset)):
+                content = tuple(
+                    sorted(
+                        (_excluded_item_token(value, depth + 1) for value in item),
+                        key=repr,
+                    )
+                )
+            else:
+                content = tuple(
+                    _excluded_item_token(value, depth + 1) for value in item
+                )
+            return ("container", item_type, id(item), length, content)
+        return ("container", item_type, id(item), length)
+    return ("object", id(item))
+
+
+def _excluded_state(value: Any) -> Any:
+    tokens: list[tuple[Any, Any]] = []
+    try:
+        dictionary = vars(value)
+    except Exception:
+        dictionary = None
+    if isinstance(dictionary, dict):
+        for key in sorted(dictionary, key=str):
+            try:
+                tokens.append((key, _excluded_item_token(dictionary[key])))
+            except Exception:
+                continue
+    try:
+        slots = _slot_names(type(value))
+    except Exception:
+        slots = ()
+    for name in slots:
+        if isinstance(dictionary, dict) and name in dictionary:
+            continue
+        try:
+            tokens.append((name, _excluded_item_token(getattr(value, name))))
+        except Exception:
+            continue
+    if not tokens:
+        tokens.append(("", _excluded_item_token(value)))
+    return tuple(tokens)
+
+
+class _SkippedState:
+    __slots__ = ("module", "name", "owner", "state", "value")
+
+    def __init__(self, owner: Any, name: str, module: str, value: Any) -> None:
+        self.owner = owner
+        self.name = name
+        self.module = module
+        self.value = value
+        self.state = _excluded_state(value)
+
+
 class _Snapshot:
     __slots__ = (
         "components",
@@ -445,6 +589,7 @@ class _Snapshot:
         "owners",
         "reuse",
         "roots",
+        "skipped",
         "visited",
     )
 
@@ -457,6 +602,7 @@ class _Snapshot:
         self.node_by_id: dict[int, _Node] = {}
         self.reuse = reuse
         self.roots: set[int] = set()
+        self.skipped: list[_SkippedState] = []
         self.visited: set[int] = set()
 
     def _add_node(self, obj: Any, kind: str, owner: int) -> _Node:
@@ -484,7 +630,11 @@ class _Snapshot:
         return node
 
     def _visit_value(
-        self, value: Any, owner: int, seen: set[int] | None = None
+        self,
+        value: Any,
+        owner: int,
+        seen: set[int] | None = None,
+        label: tuple[Any, str] | None = None,
     ) -> None:
         from saealib.component.base import Component
 
@@ -496,14 +646,12 @@ class _Snapshot:
             if node is not None:
                 node.owners.add(owner)
             return
-        if _is_sticky(value):
-            return
         if isinstance(value, np.ndarray):
             if not value.flags.writeable:
                 if value.dtype.hasobject and id(value) not in self.visited:
                     self.visited.add(id(value))
                     for item in list(value.flat):
-                        self._visit_value(item, owner, seen)
+                        self._visit_value(item, owner, seen, label)
                 return
             node = self._add_node(value, "array", owner)
             marker = id(value)
@@ -514,7 +662,7 @@ class _Snapshot:
                     node.backup = _array_copy(value)
                 if value.dtype.hasobject:
                     for item in list(value.flat):
-                        self._visit_value(item, owner, seen)
+                        self._visit_value(item, owner, seen, label)
             return
         if isinstance(value, list):
             node = self._add_node(value, "list", owner)
@@ -525,8 +673,24 @@ class _Snapshot:
                 if not node.initialized:
                     node.initialized = True
                     node.backup = items
+                    node.plain = True
+                immutable = _IMMUTABLE_TYPES
                 for item in items:
-                    self._visit_value(item, owner, seen)
+                    if item is None or type(item) in immutable:
+                        continue
+                    if type(item) is tuple:
+                        leaf = True
+                        for part in item:
+                            if part is None or type(part) in immutable:
+                                continue
+                            if type(part) is tuple and _immutable_tuple(part):
+                                continue
+                            leaf = False
+                            break
+                        if leaf:
+                            continue
+                    node.plain = False
+                    self._visit_value(item, owner, seen, label)
             return
         if isinstance(value, dict):
             node = self._add_node(value, "dict", owner)
@@ -538,8 +702,14 @@ class _Snapshot:
                     node.initialized = True
                     node.backup = items
                 for key, item in items:
-                    self._visit_value(key, owner, seen)
-                    self._visit_value(item, owner, seen)
+                    if not _atomic(key) and not (
+                        type(key) is tuple and _immutable_tuple(key)
+                    ):
+                        self._visit_value(key, owner, seen, label)
+                    if not _atomic(item) and not (
+                        type(item) is tuple and _immutable_tuple(item)
+                    ):
+                        self._visit_value(item, owner, seen, label)
             return
         if isinstance(value, set):
             node = self._add_node(value, "set", owner)
@@ -551,11 +721,21 @@ class _Snapshot:
                     node.initialized = True
                     node.backup = items
                 for item in items:
-                    self._visit_value(item, owner, seen)
+                    if _atomic(item):
+                        continue
+                    if type(item) is tuple and _immutable_tuple(item):
+                        continue
+                    self._visit_value(item, owner, seen, label)
             return
         if isinstance(value, (tuple, frozenset)):
+            if type(value) is tuple and _immutable_tuple(value):
+                return
             for item in value:
-                self._visit_value(item, owner, seen)
+                if _atomic(item):
+                    continue
+                if type(item) is tuple and _immutable_tuple(item):
+                    continue
+                self._visit_value(item, owner, seen, label)
             return
         if isinstance(value, bytearray):
             node = self._add_node(value, "bytearray", owner)
@@ -579,7 +759,11 @@ class _Snapshot:
                     node.initialized = True
                     node.backup = items
                 for item in items:
-                    self._visit_value(item, owner, seen)
+                    if _atomic(item):
+                        continue
+                    if type(item) is tuple and _immutable_tuple(item):
+                        continue
+                    self._visit_value(item, owner, seen, label)
             return
         if isinstance(value, np.random.Generator):
             node = self._add_node(value, "generator", owner)
@@ -598,9 +782,9 @@ class _Snapshot:
                 node.backup = copy.deepcopy(value.get_state())
             return
         module = _module_of(value)
-        if module.startswith(_SKIP_MODULE_PREFIXES) and not isinstance(
-            value, types.SimpleNamespace
-        ):
+        if _is_skipped_module(module) and not isinstance(value, types.SimpleNamespace):
+            if label is not None and _module_in(module, _EXCLUDED_ESTIMATOR_ROOTS):
+                self.skipped.append(_SkippedState(label[0], label[1], module, value))
             # Properties and descriptor objects with get/set may still hold
             # mutable captured values (for example a cached descriptor).
             if hasattr(type(value), "__get__") and hasattr(type(value), "__set__"):
@@ -612,7 +796,7 @@ class _Snapshot:
                         except Exception:
                             continue
                         node.properties.setdefault(key, old)
-                        self._visit_value(old, owner, seen)
+                        self._visit_value(old, owner, seen, label)
             return
         dictionary = getattr(value, "__dict__", None)
         slots = _slot_names(type(value))
@@ -662,8 +846,14 @@ class _Snapshot:
                                 )
                             )
                 for member in node.members:
-                    if member.present:
-                        self._visit_value(member.orig, owner, seen)
+                    if not member.present:
+                        continue
+                    item = member.orig
+                    if _atomic(item):
+                        continue
+                    if type(item) is tuple and _immutable_tuple(item):
+                        continue
+                    self._visit_value(item, owner, seen, label)
             return
         return
 
@@ -691,7 +881,7 @@ class _Snapshot:
                 )
                 members.append(member)
                 if present:
-                    self._visit_value(current, marker)
+                    self._visit_value(current, marker, label=(component, name))
         for name in sorted(names - slot_names):
             current = dictionary.get(name, _MISSING)
             member = _Member(
@@ -704,7 +894,7 @@ class _Snapshot:
             )
             members.append(member)
             if current is not _MISSING:
-                self._visit_value(current, marker)
+                self._visit_value(current, marker, label=(component, name))
         self.members[marker] = members
         self.keys[marker] = set(dictionary)
         node = self._add_node(component, "component", marker)
@@ -759,6 +949,21 @@ class _Snapshot:
                 if self._value_changed(member.orig, seen):
                     names.append(member.name)
         return names
+
+    def skipped_notices(self) -> tuple[str, ...]:
+        seen: set[tuple[int, str]] = set()
+        notices: list[str] = []
+        for skipped in self.skipped:
+            key = (id(skipped.owner), skipped.name)
+            if key in seen:
+                continue
+            if _excluded_state(skipped.value) == skipped.state:
+                continue
+            seen.add(key)
+            notices.append(
+                f"{type(skipped.owner).__name__}.{skipped.name} ({skipped.module})"
+            )
+        return tuple(notices)
 
     def changed_names(self) -> tuple[str, ...]:
         names: list[str] = []
@@ -890,30 +1095,7 @@ def _probe_copy(
             _probe_copy(item, owner, name, seen)
         return
     module = getattr(type(value), "__module__", "") or ""
-    if module.startswith(
-        (
-            "saealib.",
-            "numpy",
-            "builtins",
-            "types",
-            "collections",
-            "enum",
-            "pathlib",
-            "re",
-            "functools",
-            "weakref",
-            "abc",
-            "datetime",
-            "decimal",
-            "fractions",
-            "uuid",
-            "math",
-            "statistics",
-            "json",
-            "io",
-            "_io",
-        )
-    ):
+    if _module_in(module, _COPY_SAFE_MODULE_ROOTS):
         return
     try:
         copied = copy.deepcopy(value)
@@ -997,6 +1179,60 @@ def _validate_copyable(
 _SCOPES: contextvars.ContextVar[tuple[_Snapshot, ...]] = contextvars.ContextVar(
     "saealib_state_snapshots", default=()
 )
+_FAILED_WARNINGS: contextvars.ContextVar[dict[int, BaseException] | None] = (
+    contextvars.ContextVar("saealib_failed_state_warnings", default=None)
+)
+
+
+def _journal_of(component: Any) -> Any:
+    try:
+        from saealib.component._bindings import _binding_of
+
+        binding = _binding_of(component)
+        hooks = None if binding is None else binding.hooks
+        return None if hooks is None else hooks.journal
+    except Exception:
+        return None
+
+
+def _warn_excluded_state(notices: tuple[str, ...], error: BaseException) -> None:
+    warned = _FAILED_WARNINGS.get()
+    if warned is not None:
+        if warned.get(id(error)) is error:
+            return
+        warned[id(error)] = error
+    with contextlib.suppress(Warning):
+        warnings.warn(
+            "state held by excluded modules was not restored after a failed call: "
+            + ", ".join(notices)
+            + "; copy it into ordinary attributes to roll it back",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+
+
+def _restore_failed_call(
+    snapshot: _Snapshot, journal: Any, mark: int | None, error: BaseException
+) -> None:
+    changed = snapshot.changed_components()
+    failure: BaseException | None = None
+    try:
+        if changed:
+            _validate_copyable(snapshot, changed, only_names=True)
+    except BaseException as raised:
+        failure = raised
+    snapshot.restore()
+    if journal is not None and mark is not None:
+        try:
+            journal.restore_extras_since(mark)
+        except BaseException as raised:
+            if failure is None:
+                failure = raised
+    notices = snapshot.skipped_notices()
+    if notices:
+        _warn_excluded_state(notices, error)
+    if failure is not None:
+        raise failure
 
 
 @contextlib.contextmanager
@@ -1006,59 +1242,38 @@ def state_snapshot(component: Any, method: str) -> Generator[None]:
         yield
         return
     scopes = _SCOPES.get()
-    covering = next(
-        (item for item in reversed(scopes) if id(component) in item.components),
-        None,
-    )
-    if covering is not None:
-        local = _build_snapshot([component], reuse=covering)
-        token = _SCOPES.set((*scopes, local))
+    warning_token = _FAILED_WARNINGS.set({}) if not scopes else None
+    try:
+        covering = next(
+            (item for item in reversed(scopes) if id(component) in item.components),
+            None,
+        )
+        if covering is not None:
+            local = _build_snapshot([component], reuse=covering)
+            journal = _journal_of(component)
+            mark = None if journal is None else journal.mark_extras()
+            token = _SCOPES.set((*scopes, local))
+            try:
+                yield
+            except BaseException as error:
+                _restore_failed_call(local, journal, mark, error)
+                raise
+            finally:
+                _SCOPES.reset(token)
+            return
+        snapshot = _build_snapshot([component])
+        journal = _journal_of(component)
+        if journal is not None:
+            journal.record_restore(snapshot.restore)
+        mark = None if journal is None else journal.mark_extras()
+        token = _SCOPES.set((*scopes, snapshot))
         try:
             yield
-        except BaseException:
-            changed = local.changed_components()
-            try:
-                if changed:
-                    _validate_copyable(local, changed, only_names=True)
-            except BaseException:
-                local.restore()
-                raise
-            local.restore()
+        except BaseException as error:
+            _restore_failed_call(snapshot, journal, mark, error)
             raise
         finally:
             _SCOPES.reset(token)
-        return
-    snapshot = _build_snapshot([component])
-    journal = None
-    try:
-        from saealib.component._bindings import _binding_of
-
-        binding = _binding_of(component)
-        hooks = None if binding is None else binding.hooks
-        journal = None if hooks is None else hooks.journal
-    except Exception:
-        journal = None
-    if journal is not None:
-        journal.record_restore(snapshot.restore)
-    token = _SCOPES.set((*scopes, snapshot))
-    try:
-        yield
-    except BaseException:
-        changed = snapshot.changed_components()
-        try:
-            if changed:
-                _validate_copyable(snapshot, changed, only_names=True)
-        except BaseException:
-            snapshot.restore()
-            raise
-        snapshot.restore()
-        raise
-    else:
-        if snapshot.changed():
-            try:
-                _validate_copyable(snapshot)
-            except BaseException:
-                snapshot.restore()
-                raise
     finally:
-        _SCOPES.reset(token)
+        if warning_token is not None:
+            _FAILED_WARNINGS.reset(warning_token)

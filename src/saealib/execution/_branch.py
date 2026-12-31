@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 from typing import Any, Final, cast
 
 import numpy as np
@@ -43,7 +42,11 @@ from saealib.execution.preparation import (
     _configuration_error,
     _problem_checks,
 )
-from saealib.execution.runtime import _pin_problem, _pin_reachable_problems
+from saealib.execution.runtime import (
+    _deepcopy_preserving_readonly,
+    _pin_problem,
+    _pin_reachable_problems,
+)
 from saealib.population import Population
 from saealib.problem import Problem
 from saealib.problem.view import _unwrap_problem
@@ -181,7 +184,7 @@ def _copy_template(
     for value in outer_problems.values():
         _pin_problem(memo, value)
     try:
-        copied = copy.deepcopy(template, memo)
+        copied = _deepcopy_preserving_readonly(template, memo)
     except Exception as error:
         raise ConfigurationError(
             f"{template_position}: the branch template cannot be copied: {error}",

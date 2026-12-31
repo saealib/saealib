@@ -41,6 +41,7 @@ from _support.problems import constant_problem, sphere_problem_bounded_by_five
 from _support.runtime_control import fail_step, run_steps, settle_runtime
 from _support.scripted_evaluators import RefusingEvaluator, ScriptedEvaluator
 from _support.scripted_evaluators import RefusingEvaluator as RefusingCancelEvaluator
+from _support.space_fixtures import space_without_fingerprint
 from _support.sticky import StickyList
 from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
@@ -2708,8 +2709,13 @@ def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
     np.testing.assert_array_equal(state.archive.get_array("f"), np.full((3, 1), 1e-13))
 
 
+@pytest.mark.parametrize(
+    "without_fingerprint",
+    [False, True],
+    ids=["with-fingerprint", "without-fingerprint"],
+)
 def test_a_reevaluated_near_point_with_rounding_values_does_not_warn(
-    checked_runtime,
+    checked_runtime, without_fingerprint: bool
 ) -> None:
     from saealib import Algorithm
     from saealib.problem import InequalityConstraint
@@ -2735,15 +2741,25 @@ def test_a_reevaluated_near_point_with_rounding_values_does_not_warn(
     def constraint(x):
         return float(x[0]) - 0.40001
 
-    problem = Problem(
-        func=objective,
-        dim=3,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[0.0, 0.0, 0.0],
-        ub=[1.0, 1.0, 1.0],
-        constraints=[InequalityConstraint(constraint)],
-    )
+    if without_fingerprint:
+        problem = Problem(
+            func=objective,
+            dim=3,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            constraints=[InequalityConstraint(constraint)],
+            space=space_without_fingerprint(3, [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]),
+        )
+    else:
+        problem = Problem(
+            func=objective,
+            dim=3,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            constraints=[InequalityConstraint(constraint)],
+            lb=[0.0, 0.0, 0.0],
+            ub=[1.0, 1.0, 1.0],
+        )
     optimizer = Optimizer(
         problem,
         strategy=DirectStrategy(1, algorithm=Shifted()),
@@ -2811,6 +2827,254 @@ def test_a_reevaluated_identical_point_with_noisy_values_warns(
         state = runtime.run()
     assert len(recorded) == 1
     assert len(state.archive) == 1
+
+
+def test_a_reevaluated_identical_permutation_point_with_noisy_value_warns(
+    checked_runtime,
+) -> None:
+    from saealib import Algorithm
+    from saealib.initializers import GenomeInitializer
+    from saealib.space import PermutationSpace
+    from saealib.strategies import DirectStrategy
+
+    class Again(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(population))
+            if len(population):
+                row = np.zeros(len(population), dtype=np.intp)
+                candidates.extend({"genomes": population.genomes.take(row)})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    calls = [0]
+
+    def objective(genome):
+        calls[0] += 1
+        value = float(np.sum(np.asarray(genome, dtype=float)))
+        return np.array([value + (100.0 if calls[0] > 1 else 0.0)])
+
+    space = PermutationSpace(4)
+    problem = Problem(
+        func=objective,
+        dim=4,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=space,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(1, algorithm=Again()),
+        initializer=GenomeInitializer(1, 1, seed=0),
+        termination=max_fe(2),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"archive and result\(\) keep the first value, and a later "
+            r"value may remain in the population$",
+        ) as recorded,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        state = runtime.run()
+    assert len(recorded) == 1
+    assert state.fe == 2
+    assert len(state.archive) == 1
+    assert float(state.archive.get_array("f")[0][0]) == pytest.approx(6.0)
+
+
+def test_a_reevaluated_point_with_unusable_fingerprints_does_not_warn(
+    checked_runtime,
+) -> None:
+    import warnings
+
+    from saealib import Algorithm
+    from saealib.space import VectorSpace
+    from saealib.strategies import DirectStrategy
+
+    class UnusableFingerprints:
+        def fingerprint(self, genomes):
+            del genomes
+            return ()
+
+        def create_index(self):
+            return {}
+
+        def add_to_index(self, index, genomes):
+            del index, genomes
+
+        def find_matches(self, index, genomes):
+            del index
+            return np.full(len(genomes), -1, dtype=np.intp)
+
+    class Again(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(population))
+            if len(population):
+                candidates.extend({"x": population.x})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    calls = [0]
+
+    def objective(x):
+        calls[0] += 1
+        value = float(np.asarray(x, dtype=float)[0])
+        return np.array([value + (10.0 if calls[0] > 1 else 0.0)])
+
+    space = VectorSpace(1, [0.0], [1.0], atol=1e-3, rtol=0.0)
+    space.services.register("FingerprintService", UnusableFingerprints())
+    problem = Problem(
+        func=objective,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=space,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(1, algorithm=Again()),
+        initializer=FixedInitializer([[0.5]]),
+        termination=max_fe(2),
+    )
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        with checked_runtime(optimizer, seed=0) as runtime:
+            state = runtime.run()
+    assert not [item for item in recorded if "archive and result" in str(item.message)]
+    assert state.fe == 2
+    assert len(state.archive) == 1
+    assert float(state.archive.get_array("f")[0][0]) == pytest.approx(0.5)
+
+
+def test_a_reevaluated_identical_point_without_fingerprint_service_warns(
+    checked_runtime,
+) -> None:
+    from saealib import Algorithm
+    from saealib.strategies import DirectStrategy
+
+    class Again(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(population))
+            if len(population):
+                candidates.extend({"x": population.x})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    calls = [0]
+
+    def objective(x):
+        calls[0] += 1
+        value = float(np.asarray(x, dtype=float)[0])
+        return np.array([value + (10.0 if calls[0] > 1 else 0.0)])
+
+    space = space_without_fingerprint(1, [0.0], [1.0], atol=1e-3)
+    problem = Problem(
+        func=objective,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=space,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(1, algorithm=Again()),
+        initializer=FixedInitializer([[0.5]]),
+        termination=max_fe(2),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"archive and result\(\) keep the first value, and a later "
+            r"value may remain in the population$",
+        ) as recorded,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        state = runtime.run()
+    assert len(recorded) == 1
+    assert state.fe == 2
+    assert len(state.archive) == 1
+    assert float(state.archive.get_array("f")[0][0]) == pytest.approx(0.5)
+
+
+def test_a_strategy_coordinate_update_refreshes_archive_in_bounds(
+    checked_runtime,
+) -> None:
+    from _support.strategy_builders import baseline_ga
+
+    from saealib.strategies import DirectStrategy
+
+    problem = sphere_problem_bounded_by_five()
+
+    class Mover(DirectStrategy):
+        def apply_results(self, results, population, archive, *, comparator=None):
+            super().apply_results(results, population, archive, comparator=comparator)
+            if len(archive):
+                archive.update_array(
+                    "x", np.full((len(archive), 2), 7.0, dtype=np.float64)
+                )
+
+    optimizer = Optimizer(
+        problem,
+        strategy=Mover(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.2, 0.2], [0.5, 0.5]]),
+        termination=max_gen(1),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="entered the archive during the run"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        state = runtime.run()
+    archive = state.archive
+    rows = len(archive)
+    np.testing.assert_array_equal(
+        archive.get_array("x")[:rows], np.full((rows, 2), 7.0)
+    )
+    assert archive.get_array("in_bounds")[:rows].tolist() == [False] * rows
+
+
+def test_a_strategy_narrowing_archive_space_restores_problem_bounds(
+    checked_runtime,
+) -> None:
+    from _support.strategy_builders import baseline_ga
+
+    from saealib.space import VectorSpace
+    from saealib.strategies import DirectStrategy
+
+    problem = sphere_problem_bounded_by_five()
+    narrower = VectorSpace(2, [-1.0, -1.0], [1.0, 1.0])
+
+    class Narrowing(DirectStrategy):
+        def apply_results(self, results, population, archive, *, comparator=None):
+            super().apply_results(results, population, archive, comparator=comparator)
+            if len(archive):
+                archive.space = narrower
+                archive.update_array(
+                    "x", np.full((len(archive), 2), 2.0, dtype=np.float64)
+                )
+
+    optimizer = Optimizer(
+        problem,
+        strategy=Narrowing(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.2, 0.2], [0.5, 0.5]]),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    archive = state.archive
+    rows = len(archive)
+    np.testing.assert_array_equal(
+        archive.get_array("x")[:rows], np.full((rows, 2), 2.0)
+    )
+    assert archive.get_array("in_bounds")[:rows].tolist() == [True] * rows
 
 
 def test_a_retry_adopts_the_earliest_matching_record() -> None:

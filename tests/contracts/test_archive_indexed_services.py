@@ -199,6 +199,26 @@ def test_equivalence_bulk_query_keeps_nonfinite_matches_in_nonfinite_collection(
         )
 
 
+def test_equivalence_bulk_query_returns_no_match_for_all_nonfinite_collection() -> None:
+    space = VectorSpace(1, [-10.0], [10.0])
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    stored = DenseVectorBatch(
+        np.array([[np.inf], [-np.inf], [np.nan]], dtype=np.float64)
+    )
+    for count in (32, 64):
+        queries = DenseVectorBatch(np.zeros((count, 1), dtype=np.float64))
+        assert service.find_matches(stored, queries).tolist() == [-1] * count
+
+
+def test_equivalence_bulk_query_rejects_multiple_first_coordinate_candidates() -> None:
+    space = VectorSpace(2, [-10.0, -10.0], [10.0, 10.0], atol=0.05)
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    stored = DenseVectorBatch(np.array([[0.0, 0.9], [0.0, 1.1]], dtype=np.float64))
+    query = np.array([[0.0, 1.0]], dtype=np.float64)
+    queries = DenseVectorBatch(np.repeat(query, 32, axis=0))
+    assert service.find_matches(stored, queries).tolist() == [-1] * 32
+
+
 @pytest.mark.parametrize(
     ("stored_value", "query"),
     [
@@ -216,6 +236,170 @@ def test_equivalence_bulk_query_covers_rounded_subtraction_cancellation(
     for count in (31, 32, 64):
         queries = DenseVectorBatch(np.full((count, 1), query, dtype=np.float64))
         assert service.find_matches(stored, queries).tolist() == [0] * count
+
+
+def _full_equivalence_matches(
+    stored: np.ndarray,
+    queries: np.ndarray,
+    *,
+    atol: float,
+    rtol: float,
+) -> list[int]:
+    expected: list[int] = []
+    for row in queries:
+        matches = np.all(np.isclose(stored, row, atol=atol, rtol=rtol), axis=1)
+        first = int(matches.argmax())
+        expected.append(first if matches[first] else -1)
+    return expected
+
+
+def test_equivalence_bulk_query_uses_another_coordinate_when_first_is_shared(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vector_module = importlib.import_module("saealib.space.vector")
+    original_isclose = vector_module.np.isclose
+    compared_sizes: list[int] = []
+
+    def record_isclose(left: Any, right: Any, **kwargs: Any) -> np.ndarray:
+        compared_sizes.append(int(np.shape(left)[0]))
+        return original_isclose(left, right, **kwargs)
+
+    space = VectorSpace(2, [-10.0, -10.0], [10.0, 10.0], atol=1e-3)
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    stored = np.column_stack(
+        [
+            np.zeros(100, dtype=np.float64),
+            np.arange(100, dtype=np.float64) * 0.1,
+        ]
+    )
+    collection = DenseVectorBatch(stored)
+    queries = DenseVectorBatch(
+        np.tile(np.array([[0.0, 5.0]], dtype=np.float64), (32, 1))
+    )
+    monkeypatch.setattr(vector_module.np, "isclose", record_isclose)
+    assert service.find_matches(collection, queries).tolist() == [50] * 32
+    assert compared_sizes
+    assert max(compared_sizes) < len(collection)
+
+
+def test_equivalence_bulk_query_narrows_shared_coordinate_and_keeps_lowest_index() -> (
+    None
+):
+    space = VectorSpace(2, [-10.0, -10.0], [10.0, 10.0], atol=1e-3)
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    near_only = DenseVectorBatch(
+        np.array([[0.0, 0.0015], [0.0, 0.0009], [0.0, 0.0]], dtype=np.float64)
+    )
+    query = DenseVectorBatch(np.zeros((32, 2), dtype=np.float64))
+    assert service.find_matches(near_only, query).tolist() == [1] * 32
+
+    unsorted = DenseVectorBatch(
+        np.array([[0.0, 10.0], [0.0, 9.9], [0.0, 20.0]], dtype=np.float64)
+    )
+    query = DenseVectorBatch(
+        np.tile(np.array([[0.0, 10.0]], dtype=np.float64), (32, 1))
+    )
+    assert service.find_matches(unsorted, query).tolist() == [0] * 32
+
+    space = VectorSpace(2, [-10.0, -10.0], [10.0, 10.0], atol=0.4)
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    corners = DenseVectorBatch(
+        np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])
+    )
+    query = DenseVectorBatch(np.tile(np.array([[0.5, 0.5]], dtype=np.float64), (32, 1)))
+    assert service.find_matches(corners, query).tolist() == [-1] * 32
+
+
+@pytest.mark.parametrize(
+    ("atol", "rtol"),
+    [
+        (0.0, 0.0),
+        (1e-16, 0.0),
+        (1e-3, 0.0),
+        (1e-3, 1e-2),
+        (1e6, 1e-9),
+        (1e308, 0.0),
+    ],
+    ids=[
+        "exact",
+        "default-tolerance",
+        "absolute",
+        "mixed",
+        "wide",
+        "near-overflow",
+    ],
+)
+def test_equivalence_bulk_query_matches_full_comparison_on_random_and_adversarial_rows(
+    atol: float, rtol: float
+) -> None:
+    special = np.array(
+        [
+            0.0,
+            -0.0,
+            1.0,
+            -1.0,
+            1e-16,
+            -1e-16,
+            1e-3,
+            -1e-3,
+            1e-33,
+            -1e-33,
+            1e308,
+            -1e308,
+            np.finfo(np.float64).max,
+            -np.finfo(np.float64).max,
+            np.finfo(np.float64).tiny,
+            -np.finfo(np.float64).tiny,
+            np.nextafter(0.0, np.inf),
+            np.nextafter(0.0, -np.inf),
+            np.inf,
+            -np.inf,
+            np.nan,
+        ],
+        dtype=np.float64,
+    )
+    rng = np.random.default_rng(20270101)
+    for dimension in (1, 2, 3, 4):
+        space = VectorSpace(
+            dimension,
+            [-10.0] * dimension,
+            [10.0] * dimension,
+            atol=atol,
+            rtol=rtol,
+        )
+        service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+        stored = rng.choice(special, size=(40, dimension))
+        stored[:10, 0] = 0.0
+        stored[10:18, 0] = 1.0
+        stored[18:22, 0] = -0.0
+        stored[22:24] = stored[0]
+        queries = rng.choice(special, size=(36, dimension))
+        extra: list[np.ndarray] = []
+        for index in range(8):
+            query = queries[index].copy()
+            if not np.all(np.isfinite(query)):
+                query = np.zeros(dimension, dtype=np.float64)
+                queries[index] = query
+            bound = atol + rtol * np.abs(query)
+            if not np.all(np.isfinite(bound)):
+                continue
+            for direction in (-1.0, 1.0):
+                candidate = query.copy()
+                with np.errstate(over="ignore", invalid="ignore"):
+                    endpoint = query[0] + direction * bound[0]
+                    candidate[0] = np.nextafter(
+                        endpoint,
+                        -np.inf if direction < 0.0 else np.inf,
+                    )
+                extra.append(candidate)
+        if extra:
+            stored = np.vstack([stored, np.asarray(extra, dtype=np.float64)])
+        collection = DenseVectorBatch(stored)
+        with np.errstate(over="ignore", invalid="ignore"):
+            expected = _full_equivalence_matches(stored, queries, atol=atol, rtol=rtol)
+        for length in (31, 36):
+            batch = DenseVectorBatch(queries[:length])
+            assert service.find_matches(collection, batch).tolist() == expected[:length]
 
 
 def test_equivalence_single_query_preserves_first_match_and_nan_behavior() -> None:

@@ -66,6 +66,7 @@ from saealib.feedback import (
 )
 from saealib.planning import FidelityPromotion, RepeatedEvaluation
 from saealib.population import DenseVectorBatch, Population
+from saealib.population.genome import genome_value
 from saealib.population.population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
@@ -1302,6 +1303,15 @@ def _single_archive_genome(archive: Any, index: int) -> Any:
     return archive.genomes.take([index])
 
 
+def _same_genome_values(left: Any, right: Any) -> bool:
+    """Return whether two one-row genomes carry the same exact values."""
+    left_value = np.asarray(genome_value(left, 0))
+    right_value = np.asarray(genome_value(right, 0))
+    if left_value.dtype.kind in "fc" or right_value.dtype.kind in "fc":
+        return bool(np.array_equal(left_value, right_value, equal_nan=True))
+    return bool(np.array_equal(left_value, right_value))
+
+
 def _same_exact_point(archive: Any, index: int, entry: Mapping[str, Any]) -> bool:
     """Return whether the archive row and entry name the same exact point."""
     genome = entry.get("genome")
@@ -1323,6 +1333,9 @@ def _same_exact_point(archive: Any, index: int, entry: Mapping[str, Any]) -> boo
             return False
         stored_value = archive.get_array(key)[index]
         return bool(np.array_equal(np.asarray(stored_value), np.asarray(incoming)))
+    if genome is not None:
+        stored = _single_archive_genome(archive, index)
+        return _same_genome_values(stored, genome)
     return False
 
 
@@ -1428,9 +1441,10 @@ def _intake(
         standard fields only, ``None`` every column the target declares.
     run : run or None, optional
         Run whose archive state is being recorded.  When given, a true
-        evaluation the archive drops because it already holds that point with
-        different objective or constraint values emits one ``RuntimeWarning``
-        per run.
+        evaluation of the exact same point that the archive drops because it
+        already holds that point with different objective or constraint values
+        emits one ``RuntimeWarning`` per run.  A distinct point that matches an
+        archived row only within the archive tolerance does not warn.
     problem : Problem or None, optional
         Problem whose objective directions apply.  When given, a true objective
         value infinite on its best side emits one ``RuntimeWarning`` per run

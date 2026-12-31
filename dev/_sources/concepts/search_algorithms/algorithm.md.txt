@@ -15,7 +15,7 @@ Pass an `Algorithm` to `Optimizer(problem, algorithm=algorithm)` or replace one 
 **`ask(population, archive, *, n_offspring, comparator) -> Population`**: Generates new candidates from the working population and archive.
 `n_offspring` is the count the run asks for, or `None` when the algorithm chooses its own count. The returned rows carry the schema of the parent population and no candidate IDs; the role boundary assigns IDs. The algorithm does not evaluate candidates or mutate the working population here.
 
-**`tell(population, offspring, feedback, *, comparator) -> None`**: Writes the next population into the working population in place using `feedback`, which carries the candidate IDs and the delivered objective, constraint, and violation values. `tell()` returns no state patch; the working population is the update target.
+**`tell(population, offspring, feedback, *, comparator) -> Population`**: Returns the next population using `feedback`, which carries the candidate IDs and the delivered objective, constraint, and violation values. It leaves the given `population`, `offspring`, and arrays unchanged and refuses returning `None`. Repeated seats belong in the method's state, not as duplicate population rows.
 
 The decision about which candidates receive expensive true evaluations belongs outside `Algorithm`: the `EvaluationPlanner` builds an `EvaluationPlan`, the evaluator evaluates it, and the feedback builder materializes `FeedbackResult` for `tell()`.
 `ask()` and `tell()` receive the active comparator as a required keyword-only argument.
@@ -120,7 +120,7 @@ To implement a custom search algorithm, subclass `Algorithm` and implement `ask(
 The base carries the `algorithm` role, so the Optimizer constructor and `ReplaceComponent` accept the instance; the slot checks the role and the callable method signatures rather than any algorithm-specific metadata.
 A built-in algorithm that needs extra population columns overrides `get_required_attrs(problem)` and returns `PopulationAttribute` definitions; the standard `x`/`f`/`g`/`cv`/`id` schema is built by execution preparation and the initializer.
 
-In a new implementation, `ask()` returns a `Population` of candidate rows without candidate IDs, and `tell()` updates the working `Population` in place from `offspring` and `feedback`.
+In a new implementation, `ask()` returns a `Population` of candidate rows without candidate IDs, and `tell()` returns the next `Population` without changing the given populations or arrays.
 `tell()` receives only the rows that have a value. `PSO` also receives the rows without one, and a subclass of `PSO` keeps this unless it overrides `tell()`. Such a subclass gets only generations in which the feedback builder returns a row for every particle; the run drops the others and warns once. An `ask()` of your own ranks the rows with `comparator`, because `np.argmin` of `f` would return a row without a value.
 Persistent auxiliary information such as PSO's pbest is handled as a `Population` attribute declared with `get_required_attrs()`; PSO also records the objective source of each pbest in `pbest_source` so an aggregator change re-derives only personal bests from true evaluations.
 
@@ -149,10 +149,10 @@ class Requeue(Algorithm):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
+        del feedback
         keep = min(len(population), len(offspring))
-        survivors = offspring.extract(comparator.sort_population(offspring)[:keep])
-        population.clear()
-        population.extend(survivors)
+        order = comparator.sort_population(offspring)[:keep]
+        return offspring.extract(order)
 
 
 problem = Problem(

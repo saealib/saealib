@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Algorithm &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>saealib.Algorithm &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -880,7 +880,8 @@
 <dd><p>ベースクラス: <code class="xref py py-class docutils literal notranslate"><span class="pre">Component</span></code></p>
 <p>The candidate generation and survivor selection of a driven run.</p>
 <p><code class="docutils literal notranslate"><span class="pre">ask</span></code> borrows the parent population and the archive for reading and
-returns new candidates; <code class="docutils literal notranslate"><span class="pre">tell</span></code> rewrites the working population in place.
+returns new candidates; <code class="docutils literal notranslate"><span class="pre">tell</span></code> returns the next population and leaves the
+population it receives unchanged.
 <code class="docutils literal notranslate"><span class="pre">_allows_concurrent_asks</span></code> says whether a second <code class="docutils literal notranslate"><span class="pre">ask</span></code> may run while an
 earlier proposal is still in flight.</p>
 </dd></dl>
@@ -913,7 +914,7 @@ earlier proposal is still in flight.</p>
 <td><p>Take the evaluated rows of an inner optimization into this one.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Algorithm.tell" title="saealib.Algorithm.tell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell</span></code></a></p></td>
-<td><p>Write the next population into the working population.</p></td>
+<td><p>Return the next population without changing the given one.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.Algorithm.with_transform" title="saealib.Algorithm.with_transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_transform</span></code></a></p></td>
 <td><p>Set how values are transformed right before a component reads them.</p></td>
@@ -1185,12 +1186,13 @@ optimization; its bounds may differ.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.Algorithm.tell">
 <span class="sig-prename descclassname"><span class="pre">Algorithm.</span></span><span class="sig-name descname"><span class="pre">tell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offspring</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">feedback</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/algorithms/base.html#Algorithm.tell"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.Algorithm.tell" title="Link to this definition">#</a></dt>
-<dd><p>Write the next population into the working population.</p>
+<dd><p>Return the next population without changing the given one.</p>
 <p><code class="docutils literal notranslate"><span class="pre">offspring</span></code> holds the evaluated rows in the order the feedback
 builder returned them, and <code class="docutils literal notranslate"><span class="pre">feedback</span></code> the values fed back with the
 same candidate IDs.  Most algorithms receive only rows that have a
 value.  <cite>PSO</cite> receives every candidate; one without a value holds NaN in
-<code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> and an infinite <code class="docutils literal notranslate"><span class="pre">cv</span></code>, and is not marked as evaluated.</p>
+<code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code> and an infinite <code class="docutils literal notranslate"><span class="pre">cv</span></code>, and is not marked as evaluated.
+Returning <code class="docutils literal notranslate"><span class="pre">None</span></code> is refused.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1201,7 +1203,7 @@ value.  <cite>PSO</cite> receives every candidate; one without a value holds NaN
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+<dd class="field-even"><p><a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population">Population</a></p>
 </dd>
 </dl>
 </dd></dl>

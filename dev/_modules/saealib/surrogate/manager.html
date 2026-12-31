@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
+    <title>saealib.surrogate.manager &#8212; saealib 0.1.1.dev274+g3e6cf888b documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=561a4424"></script>
+    <script src="../../../_static/documentation_options.js?v=3a83baa9"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1416,6 +1416,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``&quot;unknown&quot;``, or a mapping from channel names. Stated like ``predicts``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">&quot;progress.step&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;progress.fe&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;progress.gen&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;progress.decision_count&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="n">reports_surrogate_accuracy</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">last_accuracy</span><span class="p">:</span> <span class="n">SurrogateAccuracy</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">surrogate</span><span class="p">:</span> <span class="n">Any</span>
@@ -1892,6 +1898,13 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">&quot;rows&quot;</span><span class="p">:</span> <span class="s2">&quot;row_selector&quot;</span><span class="p">,</span>
         <span class="s2">&quot;fit_scope&quot;</span><span class="p">:</span> <span class="s2">&quot;fit_scope&quot;</span><span class="p">,</span>
     <span class="p">}</span>
+
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">&quot;progress.step&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;progress.fe&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;progress.gen&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;progress.decision_count&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>

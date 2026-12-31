@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>AcquisitionFunction &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -610,18 +610,19 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 <p><code class="docutils literal notranslate"><span class="pre">compute_reference()</span></code>はカウンターを引数で受け取りません。コンポーネントは<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。<code class="docutils literal notranslate"><span class="pre">LowerConfidenceBound</span></code>は省略可能な<code class="docutils literal notranslate"><span class="pre">beta_schedule</span></code>を<code class="docutils literal notranslate"><span class="pre">self.progress.decision_count</span></code>から決めるため、<code class="docutils literal notranslate"><span class="pre">prepare(archive,</span> <span class="pre">rng=None)</span></code>を直接オーバーライドします。その戻り値は<code class="docutils literal notranslate"><span class="pre">reference</span></code>として<code class="docutils literal notranslate"><span class="pre">score()</span></code>にそのまま渡されます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>か<code class="docutils literal notranslate"><span class="pre">score()</span></code>を定義するクラスは、クラス属性を2つ宣言します。宣言がなければ、クラスを定義した時点で<code class="docutils literal notranslate"><span class="pre">ConfigurationError</span></code>になり、選べる行がメッセージに表示されます。どちらのメソッドも上書きしないサブクラスは、値を継承します。</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">reads</span></code>：採点で読める予測の種類のタプルです。<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>は目的値、<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>は大きいほど良いラベルや順位、<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>は制約値です。予測を読まない場合は<code class="docutils literal notranslate"><span class="pre">()</span></code>にします。予測の種類は<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>の<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>で決まります。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">accepts</span></code>：採点で読める予測の種類のタプルです。<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>は目的値、<code class="docutils literal notranslate"><span class="pre">&quot;score&quot;</span></code>は大きいほど良いラベルや順位、<code class="docutils literal notranslate"><span class="pre">&quot;constraint&quot;</span></code>は制約値です。予測を読まない場合は<code class="docutils literal notranslate"><span class="pre">()</span></code>にします。複数チャンネルを読む場合はチャンネル名ごとに種類を対応付けたマッピングにします。予測の種類は<a class="reference internal" href="training_set.html"><span class="std std-doc">TrainingSet</span></a>の<code class="docutils literal notranslate"><span class="pre">target_kind</span></code>で決まります。</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code>：採点に<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction.std</span></code>が必要かどうかです。</p></li>
 </ul>
 <p>読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、<code class="docutils literal notranslate"><span class="pre">create_runtime()</span></code>と実行中の変更で拒否されます。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>は、2つの値を中の獲得関数から求めます。<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>を上書きしたサブクラスでは宣言が必要で、そのチャンネルと各部品の両方で検査されます。</p>
-<p>省略できる<code class="docutils literal notranslate"><span class="pre">channel</span></code>は、獲得関数が読む予測チャンネルの名前で、既定は<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>です。サロゲートマネージャーがそのチャンネルを返さないと分かっている獲得関数は拒否されます。チャンネルの名前と中身は変わりません。ほかのチャンネルは名前で読めるままです。組み込みの<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>はどこから呼ばれても宣言チャンネルを読みます。利用者独自の<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>は、渡された予測が指すチャンネルを読みます。<code class="docutils literal notranslate"><span class="pre">score()</span></code>の直接呼び出しもそのチャンネルを読みます。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>の中の各部品は、担当するチャンネルを<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>という名前で受け取ります。別のチャンネルを宣言した部品は拒否されます。</p>
+<p>省略できる<code class="docutils literal notranslate"><span class="pre">channels</span></code>は、獲得関数が読む予測チャンネルの名前のtupleで、既定は<code class="docutils literal notranslate"><span class="pre">(&quot;objective&quot;,)</span></code>です。サロゲートマネージャーがそのチャンネルを返さないと分かっている獲得関数は拒否されます。チャンネルの名前と中身は変わりません。ほかのチャンネルは名前で読めるままです。組み込みの<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>はどこから呼ばれても宣言チャンネルを読みます。利用者独自の<code class="docutils literal notranslate"><span class="pre">evaluate()</span></code>は、渡された予測が指すチャンネルを読みます。<code class="docutils literal notranslate"><span class="pre">score()</span></code>の直接呼び出しもそのチャンネルを読みます。<code class="docutils literal notranslate"><span class="pre">CompositeAcquisition</span></code>の中の各部品は、担当するチャンネルを<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>という名前で受け取ります。別のチャンネルを宣言した部品は拒否されます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">score()</span></code>の中で<code class="docutils literal notranslate"><span class="pre">SurrogatePrediction(...)</span></code>、<code class="docutils literal notranslate"><span class="pre">dataclasses.replace(...)</span></code>、<code class="docutils literal notranslate"><span class="pre">select_channel()</span></code>から作った予測は新しい予測です。その<code class="docutils literal notranslate"><span class="pre">value</span></code>は新しい予測の<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>を読みます。作ったチャンネルの中身が採点中の予測と種類が違う場合は、そのチャンネルに<code class="docutils literal notranslate"><span class="pre">kind=</span></code>を指定します。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeanPrediction</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate</span><span class="w"> </span><span class="kn">import</span> <span class="n">PredictionChannel</span><span class="p">,</span> <span class="n">SurrogatePrediction</span>
 
 <span class="k">class</span><span class="w"> </span><span class="nc">ValueMean</span><span class="p">(</span><span class="n">MeanPrediction</span><span class="p">):</span>
-    <span class="n">channel</span> <span class="o">=</span> <span class="s2">&quot;value&quot;</span>
+    <span class="n">channels</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">,)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">)</span>
 
 <span class="n">prediction</span> <span class="o">=</span> <span class="n">SurrogatePrediction</span><span class="p">({</span>
     <span class="s2">&quot;objective&quot;</span><span class="p">:</span> <span class="n">PredictionChannel</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">10.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">20.0</span><span class="p">]])),</span>
@@ -642,7 +643,7 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 <thead>
 <tr class="row-odd"><th class="head"><p>クラス</p></th>
 <th class="head"><p>特徴</p></th>
-<th class="head"><p><code class="docutils literal notranslate"><span class="pre">reads</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">accepts</span></code></p></th>
 <th class="head"><p><code class="docutils literal notranslate"><span class="pre">requires_uncertainty</span></code></p></th>
 </tr>
 </thead>
@@ -808,7 +809,7 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">ThreadedMean</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;候補をいくつかに分け、複数のスレッドで採点する。&quot;&quot;&quot;</span>
 
-    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,</span> <span class="s2">&quot;score&quot;</span><span class="p">)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_reference</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -833,7 +834,7 @@ saealib全体の規約どおり、スコアは高いほど良いです。</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">ThresholdAcquisition</span><span class="p">(</span><span class="n">PointwiseAcquisition</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Gives a higher score to candidates whose predictive mean falls further below a threshold (assumes minimization).&quot;&quot;&quot;</span>
 
-    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,)</span>
+    <span class="n">accepts</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;objective&quot;</span><span class="p">,)</span>
     <span class="n">requires_uncertainty</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">):</span>

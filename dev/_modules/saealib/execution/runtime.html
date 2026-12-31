@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.runtime &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
+    <title>saealib.execution.runtime &#8212; saealib 0.1.1.dev274+g3e6cf888b documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=561a4424"></script>
+    <script src="../../../_static/documentation_options.js?v=3a83baa9"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1381,6 +1381,26 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">found</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_preparation</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Emit the actionable preparation warnings before the first evaluation.&quot;&quot;&quot;</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">diagnostics</span><span class="p">:</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">diagnostic</span><span class="o">.</span><span class="n">severity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span>
+            <span class="ow">or</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span> <span class="o">==</span> <span class="s2">&quot;uninferable_attribute&quot;</span>
+        <span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">path</span><span class="p">),</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span><span class="p">,</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="ne">RuntimeWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+        <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_create_runtime</span><span class="p">(</span>
     <span class="n">optimizer</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
@@ -1399,8 +1419,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">evaluator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">evaluator</span> <span class="o">=</span> <span class="n">SerialEvaluator</span><span class="p">()</span>
     <span class="n">copied</span> <span class="o">=</span> <span class="n">_prepared_copy</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">evaluator</span><span class="p">)</span>
+    <span class="n">warnable</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">tree</span><span class="p">,</span> <span class="n">diagnostics</span> <span class="o">=</span> <span class="n">_preparation_diagnostics</span><span class="p">(</span>
-        <span class="n">copied</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">evaluator</span><span class="p">,</span> <span class="n">hooks</span><span class="o">=</span><span class="kc">False</span>
+        <span class="n">copied</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">evaluator</span><span class="o">=</span><span class="n">evaluator</span><span class="p">,</span> <span class="n">hooks</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">warnable</span><span class="o">=</span><span class="n">warnable</span>
     <span class="p">)</span>
     <span class="n">refusal</span> <span class="o">=</span> <span class="n">_configuration_error</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">refusal</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1411,18 +1432,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">callbacks</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">GenerationStartEvent</span><span class="p">,</span> <span class="n">logging_generation</span><span class="p">)</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_Runtime</span>
 
-    <span class="k">return</span> <span class="n">Runtime</span><span class="p">(</span>
-        <span class="n">_Runtime</span><span class="p">(</span>
-            <span class="n">copied</span><span class="p">,</span>
-            <span class="n">problem</span><span class="p">,</span>
-            <span class="n">evaluator</span><span class="p">,</span>
-            <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
-            <span class="n">on_rejection</span><span class="o">=</span><span class="n">on_rejection</span><span class="p">,</span>
-            <span class="n">callbacks</span><span class="o">=</span><span class="n">callbacks</span><span class="p">,</span>
-            <span class="n">history_channels</span><span class="o">=</span><span class="n">channels</span><span class="p">,</span>
-            <span class="n">original_optimizations</span><span class="o">=</span><span class="n">originals</span><span class="p">,</span>
-        <span class="p">)</span>
+    <span class="n">runtime</span> <span class="o">=</span> <span class="n">_Runtime</span><span class="p">(</span>
+        <span class="n">copied</span><span class="p">,</span>
+        <span class="n">problem</span><span class="p">,</span>
+        <span class="n">evaluator</span><span class="p">,</span>
+        <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
+        <span class="n">on_rejection</span><span class="o">=</span><span class="n">on_rejection</span><span class="p">,</span>
+        <span class="n">callbacks</span><span class="o">=</span><span class="n">callbacks</span><span class="p">,</span>
+        <span class="n">history_channels</span><span class="o">=</span><span class="n">channels</span><span class="p">,</span>
+        <span class="n">original_optimizations</span><span class="o">=</span><span class="n">originals</span><span class="p">,</span>
+        <span class="n">preparation_warnings</span><span class="o">=</span><span class="n">warnable</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">_warn_preparation</span><span class="p">(</span><span class="n">warnable</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Runtime</span><span class="p">(</span><span class="n">runtime</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_mapping_child</span><span class="p">(</span><span class="n">position</span><span class="p">:</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1433,7 +1455,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">position</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_iter_reachable</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_iter_reachable</span><span class="p">(</span>
+    <span class="n">root</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">arrays</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Yield every reachable value with its position path, or ``None``.</span>
 
 <span class="sd">    The walk covers instance attributes, slots, dictionary keys and values,</span>
@@ -1441,13 +1465,28 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    and the arguments kept in a component&#39;s construction record.  A container</span>
 <span class="sd">    subclass also yields its own attributes and slots.  Construction-record</span>
 <span class="sd">    arguments are yielded without a position path because they are shared</span>
-<span class="sd">    values, not tree places.</span>
+<span class="sd">    values, not tree places.  With ``arrays=True``, NumPy arrays are yielded</span>
+<span class="sd">    too and object arrays are descended into.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="n">stack</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Position</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[(</span><span class="n">root</span><span class="p">,</span> <span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">())]</span>
     <span class="k">while</span> <span class="n">stack</span><span class="p">:</span>
         <span class="n">value</span><span class="p">,</span> <span class="n">position</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">_LEAF</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">arrays</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">identity</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">identity</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">identity</span><span class="p">)</span>
+            <span class="k">yield</span> <span class="n">value</span><span class="p">,</span> <span class="n">position</span>
+            <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">hasobject</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">flat</span><span class="p">)):</span>
+                    <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">item</span><span class="p">,</span> <span class="n">position</span><span class="p">))</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">_LEAF</span><span class="p">):</span>
             <span class="k">continue</span>
         <span class="n">identity</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">identity</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
@@ -1506,6 +1545,26 @@ window.runMermaid = runMermaid;</script>
             <span class="n">_pin_problem</span><span class="p">(</span><span class="n">memo</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_deepcopy_preserving_readonly</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Deep-copy ``value`` and keep read-only NumPy arrays read-only.</span>
+
+<span class="sd">    ``copy.deepcopy`` creates writable copies of NumPy arrays even when the</span>
+<span class="sd">    original is read-only.  Keeping the flag lets boundary snapshots skip these</span>
+<span class="sd">    constant arrays in the run&#39;s copy as well.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">readonly</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="nb">id</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">item</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_iter_reachable</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">arrays</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">writeable</span>
+    <span class="p">]</span>
+    <span class="n">copied</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">memo</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">marker</span> <span class="ow">in</span> <span class="n">readonly</span><span class="p">:</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="n">memo</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">marker</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">and</span> <span class="n">target</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">writeable</span><span class="p">:</span>
+            <span class="n">target</span><span class="o">.</span><span class="n">setflags</span><span class="p">(</span><span class="n">write</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">copied</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_prepared_copy</span><span class="p">(</span>
     <span class="n">optimizer</span><span class="p">:</span> <span class="n">Component</span><span class="p">,</span>
     <span class="n">problem</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
@@ -1523,7 +1582,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">evaluator</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">memo</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">evaluator</span><span class="p">),</span> <span class="n">evaluator</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">copied</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">memo</span><span class="p">)</span>
+        <span class="n">copied</span> <span class="o">=</span> <span class="n">_deepcopy_preserving_readonly</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">memo</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="n">target</span> <span class="o">=</span> <span class="n">_failing_object</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
         <span class="n">position</span> <span class="o">=</span> <span class="n">_position_of</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>

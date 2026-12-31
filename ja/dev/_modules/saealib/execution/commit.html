@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1007,7 +1007,6 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">gc</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">types</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
@@ -2478,8 +2477,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_copied</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a copy of ``value``, refusing one that cannot be copied.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.runtime</span><span class="w"> </span><span class="kn">import</span> <span class="n">_deepcopy_preserving_readonly</span>
+
         <span class="k">try</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_user_call</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">memo</span><span class="p">))</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_user_call</span><span class="p">(</span>
+                <span class="n">position</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_deepcopy_preserving_readonly</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">memo</span><span class="p">)</span>
+            <span class="p">)</span>
         <span class="k">except</span> <span class="n">_RejectionError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="o">.</span><span class="n">cause</span><span class="p">,</span> <span class="n">ConfigurationError</span><span class="p">):</span>
                 <span class="k">raise</span>
@@ -2938,14 +2941,18 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">by_part</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
                 <span class="n">node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="o">.</span><span class="n">parent_of</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._access</span><span class="w"> </span><span class="kn">import</span> <span class="n">declaration_problem</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.preparation._components</span><span class="w"> </span><span class="kn">import</span> <span class="n">_component_checks</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_changed_parts</span> <span class="o">=</span> <span class="n">by_part</span>
         <span class="n">misfit</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">Position</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">root_position</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">by_part</span><span class="p">):</span>
-            <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_error_refusals</span><span class="p">(</span>
-                <span class="n">_component_checks</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="n">root_position</span><span class="p">]),</span> <span class="n">root_position</span>
-            <span class="p">)</span>
+            <span class="n">problem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">position_problems</span><span class="p">[</span><span class="n">root_position</span><span class="p">]</span>
+            <span class="n">view</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">problem_view</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
+            <span class="k">with</span> <span class="n">declaration_problem</span><span class="p">(</span><span class="n">view</span><span class="p">):</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_error_refusals</span><span class="p">(</span>
+                    <span class="n">_component_checks</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="n">root_position</span><span class="p">]),</span> <span class="n">root_position</span>
+                <span class="p">)</span>
             <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
                 <span class="n">misfit</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">root_position</span><span class="p">)</span>
                 <span class="n">refusals</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
@@ -2969,6 +2976,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        the parameters of a component, so a commit point that writes values calls</span>
 <span class="sd">        this after they are in effect.  The parts in ``misfit`` are left out.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._access</span><span class="w"> </span><span class="kn">import</span> <span class="n">declaration_problem</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.preparation._components</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
             <span class="n">_max_fe_diagnostics</span><span class="p">,</span>
             <span class="n">_problem_component_checks</span><span class="p">,</span>
@@ -2983,13 +2991,15 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">continue</span>
             <span class="n">part</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_applied_parts</span><span class="p">[</span><span class="n">root_position</span><span class="p">]</span>
             <span class="n">problem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">position_problems</span><span class="p">[</span><span class="n">root_position</span><span class="p">]</span>
-            <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_error_refusals</span><span class="p">(</span>
-                <span class="p">(</span>
-                    <span class="o">*</span><span class="n">_problem_component_checks</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">problem</span><span class="p">),</span>
-                    <span class="o">*</span><span class="n">_check_representation</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">problem</span><span class="p">),</span>
-                <span class="p">),</span>
-                <span class="n">root_position</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">view</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">problem_view</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
+            <span class="k">with</span> <span class="n">declaration_problem</span><span class="p">(</span><span class="n">view</span><span class="p">):</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_error_refusals</span><span class="p">(</span>
+                    <span class="p">(</span>
+                        <span class="o">*</span><span class="n">_problem_component_checks</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">problem</span><span class="p">),</span>
+                        <span class="o">*</span><span class="n">_check_representation</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">problem</span><span class="p">),</span>
+                    <span class="p">),</span>
+                    <span class="n">root_position</span><span class="p">,</span>
+                <span class="p">)</span>
             <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
                 <span class="n">refusals</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
                 <span class="k">continue</span>
@@ -3001,9 +3011,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">existing</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">_problem_decided</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="ow">or</span> <span class="n">existing</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">):</span>
                 <span class="k">continue</span>
-            <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_error_refusals</span><span class="p">(</span>
-                <span class="n">_max_fe_diagnostics</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">problem</span><span class="p">),</span> <span class="n">root_position</span>
-            <span class="p">)</span>
+            <span class="k">with</span> <span class="n">declaration_problem</span><span class="p">(</span><span class="n">view</span><span class="p">):</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_error_refusals</span><span class="p">(</span>
+                    <span class="n">_max_fe_diagnostics</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">problem</span><span class="p">),</span> <span class="n">root_position</span>
+                <span class="p">)</span>
             <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
                 <span class="n">refusals</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
                 <span class="k">continue</span>
@@ -4160,6 +4171,103 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_rebuilt_reset</span><span class="p">(</span>
+    <span class="n">runtime</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">old</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">rebuilt</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Warn that rebuilding reset running attributes and retained shared state.&quot;&quot;&quot;</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">vars</span><span class="p">(</span><span class="n">old</span><span class="p">))</span>
+    <span class="n">after</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">vars</span><span class="p">(</span><span class="n">rebuilt</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">same</span><span class="p">(</span><span class="n">left</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">right</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">left</span> <span class="ow">is</span> <span class="n">right</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">left</span> <span class="o">==</span> <span class="n">right</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+                <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="n">reset</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">before</span><span class="p">)</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">after</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">&quot;__saealib_construction__&quot;</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">before</span> <span class="ow">or</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">after</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">same</span><span class="p">(</span><span class="n">before</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">after</span><span class="p">[</span><span class="n">key</span><span class="p">]):</span>
+            <span class="n">reset</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._access</span><span class="w"> </span><span class="kn">import</span> <span class="n">declaration_problem</span><span class="p">,</span> <span class="n">resolved_names</span>
+
+    <span class="n">retained</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">retained</span><span class="p">:</span>
+            <span class="n">retained</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+
+    <span class="n">optimization</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">tables</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">_tables</span>
+        <span class="n">owner</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">tables</span><span class="p">,</span> <span class="s2">&quot;position_owners&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
+        <span class="n">optimizations</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">tables</span><span class="p">,</span> <span class="s2">&quot;optimizations&quot;</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="n">optimization</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">optimizations</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="n">optimization</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">optimization</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">shared</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="s2">&quot;_shared&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">shared</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">shared_name</span> <span class="ow">in</span> <span class="n">shared</span><span class="p">:</span>
+                <span class="n">add</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;shared.</span><span class="si">{</span><span class="n">shared_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">published</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">optimization</span><span class="p">,</span> <span class="s2">&quot;published&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">published</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">add</span><span class="p">(</span><span class="s2">&quot;archives.main&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">published</span><span class="p">,</span> <span class="s2">&quot;pareto_archive&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">add</span><span class="p">(</span><span class="s2">&quot;archives.pareto&quot;</span><span class="p">)</span>
+    <span class="n">view</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">problems</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">runtime</span><span class="o">.</span><span class="n">_tables</span><span class="p">,</span> <span class="s2">&quot;position_problems&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">problems</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">problem</span> <span class="o">=</span> <span class="n">problems</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">problem</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">view</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">_tables</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">problem_view</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="n">view</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">context</span> <span class="o">=</span> <span class="n">declaration_problem</span><span class="p">(</span><span class="n">view</span><span class="p">)</span> <span class="k">if</span> <span class="n">view</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">context</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">context</span><span class="o">.</span><span class="fm">__enter__</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">attribute</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;writes&quot;</span><span class="p">,</span> <span class="s2">&quot;reads&quot;</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">names</span> <span class="o">=</span> <span class="n">resolved_names</span><span class="p">(</span><span class="n">old</span><span class="p">,</span> <span class="n">attribute</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+                <span class="n">names</span> <span class="o">=</span> <span class="p">()</span>
+            <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">&quot;shared.&quot;</span><span class="p">,</span> <span class="s2">&quot;archives.&quot;</span><span class="p">)):</span>
+                    <span class="n">add</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">context</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">context</span><span class="o">.</span><span class="fm">__exit__</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">reset_text</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reset</span><span class="p">)</span> <span class="k">if</span> <span class="n">reset</span> <span class="k">else</span> <span class="s2">&quot;no attributes&quot;</span>
+    <span class="n">retained_text</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">retained</span><span class="p">)</span> <span class="k">if</span> <span class="n">retained</span> <span class="k">else</span> <span class="s2">&quot;none&quot;</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
+
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">currentframe</span><span class="p">()</span>
+    <span class="n">stacklevel</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="k">while</span> <span class="n">frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">module</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_globals</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;__name__&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">module</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;saealib.&quot;</span><span class="p">):</span>
+            <span class="k">break</span>
+        <span class="n">stacklevel</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">frame</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">f_back</span>
+    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: changing undeclared configuration </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> of &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">old</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> rebuilt it and reset attributes </span><span class="si">{</span><span class="n">reset_text</span><span class="si">}</span><span class="s2"> to &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;their initial values; retained shared data and archives: </span><span class="si">{</span><span class="n">retained_text</span><span class="si">}</span><span class="s2">. &quot;</span>
+        <span class="s2">&quot;Declare runtime parameters with @runtime_parameters or @updates to keep &quot;</span>
+        <span class="s2">&quot;their state, and expect undeclared changes to reset state.&quot;</span><span class="p">,</span>
+        <span class="ne">RuntimeWarning</span><span class="p">,</span>
+        <span class="n">stacklevel</span><span class="o">=</span><span class="n">stacklevel</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_rebuild_parameter_record</span><span class="p">(</span>
     <span class="n">runtime</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span>
@@ -4179,6 +4287,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">record</span> <span class="o">=</span> <span class="n">_accept_command</span><span class="p">(</span>
         <span class="n">runtime</span><span class="p">,</span> <span class="n">ReplaceComponent</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">rebuilt</span><span class="p">),</span> <span class="n">source</span><span class="p">,</span> <span class="n">earlier</span>
     <span class="p">)</span>
+    <span class="n">_warn_rebuilt_reset</span><span class="p">(</span><span class="n">runtime</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">component</span><span class="p">,</span> <span class="n">rebuilt</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">arguments</span><span class="o">=</span><span class="p">(</span><span class="n">name</span><span class="p">,))</span>
 
 
@@ -4904,6 +5013,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">population_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">call</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">warn</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">warnings_out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Diagnostic</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Check one optimization and its selected components against its problem.&quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">enclosing</span><span class="p">:</span>
@@ -4922,12 +5032,15 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">diagnostic</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">severity</span> <span class="ow">is</span> <span class="n">Severity</span><span class="o">.</span><span class="n">ERROR</span><span class="p">:</span>
                 <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">warn</span> <span class="ow">and</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">severity</span> <span class="ow">is</span> <span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">:</span>
-                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-                    <span class="ne">RuntimeWarning</span><span class="p">,</span>
-                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-                <span class="p">)</span>
+            <span class="k">elif</span> <span class="n">diagnostic</span><span class="o">.</span><span class="n">severity</span> <span class="ow">is</span> <span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">warn</span><span class="p">:</span>
+                    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">code</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">diagnostic</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                        <span class="ne">RuntimeWarning</span><span class="p">,</span>
+                        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="k">elif</span> <span class="n">warnings_out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">warnings_out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">diagnostic</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">errors</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
             <span class="n">errors</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">message</span><span class="p">,</span> <span class="n">code</span><span class="o">=</span><span class="n">errors</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">code</span><span class="p">,</span> <span class="n">diagnostics</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">errors</span><span class="p">)</span>
@@ -5076,7 +5189,26 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_declares_assumption_false</span><span class="p">(</span><span class="n">component</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether one component explicitly declares an assumption false.&quot;&quot;&quot;</span>
     <span class="n">assumptions</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_assumptions&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">assumptions</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="n">assumptions</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">assumptions</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">assumptions</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">._assumptions[</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">] must be a &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;boolean, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;invalid_assumption_value&quot;</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;population.accepts_injected_rows&quot;</span><span class="p">:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;accepts_population_change&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.accepts_population_change must be a &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;boolean, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;invalid_population_change_declaration&quot;</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="kc">False</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_portable_checkpointing_refusal</span><span class="p">(</span>
@@ -5128,9 +5260,14 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">&quot;the holder&#39;s own method (for example receive())&quot;</span>
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
+        <span class="n">opt_out</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">&quot;population.accepts_injected_rows=False or accepts_population_change=False&quot;</span>
+            <span class="k">if</span> <span class="n">assumption</span> <span class="o">==</span> <span class="s2">&quot;population.accepts_injected_rows&quot;</span>
+            <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">assumption</span><span class="si">}</span><span class="s2">=False&quot;</span>
+        <span class="p">)</span>
         <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
             <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">component_name</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="n">position_label</span><span class="si">}</span><span class="s2"> declares &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">assumption</span><span class="si">}</span><span class="s2">=False, so the optimization at </span><span class="si">{</span><span class="n">root_label</span><span class="si">}</span><span class="s2"> cannot &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">opt_out</span><span class="si">}</span><span class="s2">, so the optimization at </span><span class="si">{</span><span class="n">root_label</span><span class="si">}</span><span class="s2"> cannot &quot;</span>
             <span class="s2">&quot;take rows from outside&quot;</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">position</span><span class="p">,</span> <span class="n">_config_error</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="s2">&quot;optimization_takes_no_rows&quot;</span><span class="p">)</span>

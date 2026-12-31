@@ -69,7 +69,7 @@ Components read the counters of their optimization through `self.progress`.
 Custom overrides declare the same names and keyword-only kinds; check the base-class signature before overriding, and a `progress` parameter on a role-method override, defaulted or not, is refused when the class is defined.
 A class that defines `TrainingSet.build` also declares `target_kind`; see [TrainingSet](surrogate_modeling/training_set.md).
 A class that defines `SurrogateManager.predict` also declares `predicts` and `provides_uncertainty`; see [SurrogateManager](surrogate_modeling/surrogate_manager.md).
-A class that defines `AcquisitionFunction.evaluate` or `PointwiseAcquisition.score` also declares `reads` and `requires_uncertainty`; see [AcquisitionFunction](surrogate_modeling/acquisition_functions.md).
+A class that defines `AcquisitionFunction.evaluate` or `PointwiseAcquisition.score` also declares `accepts` and `requires_uncertainty`, and declares `channels` when it reads a channel other than `"objective"`; see [AcquisitionFunction](surrogate_modeling/acquisition_functions.md).
 
 Hooks that stay pure computation — `Surrogate.fit`/`predict`, crossover/mutation bodies, `Comparator`, `Decomposition`, `Variable` — take no context argument.
 

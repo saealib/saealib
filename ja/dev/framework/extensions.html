@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>フレームワークを拡張する &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>フレームワークを拡張する &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../_static/documentation_options.js?v=a3990107"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -612,7 +612,7 @@
 <p>コンポーネントは<code class="docutils literal notranslate"><span class="pre">Component</span></code>を継承し、設定を通常の属性に保持します。
 <code class="docutils literal notranslate"><span class="pre">rng</span></code>と<code class="docutils literal notranslate"><span class="pre">problem</span></code>は結び付けられた実行が供給し、代入や宣言はできません。
 実行中に変更できる設定は<code class="docutils literal notranslate"><span class="pre">&#64;runtime_parameters(...)</span></code>で宣言します。複数の値をまとめて更新するメソッドは<code class="docutils literal notranslate"><span class="pre">&#64;updates(...)</span></code>で宣言します。
-<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code>は新しい<code class="docutils literal notranslate"><span class="pre">Proposal</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.apply_results()</span></code>または<code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>は作業中の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を更新します。
+<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.propose()</span></code>は新しい<code class="docutils literal notranslate"><span class="pre">Proposal</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">OptimizationStrategy.apply_results()</span></code>または<code class="docutils literal notranslate"><span class="pre">Algorithm.tell()</span></code>は渡された集団と配列を変更せずに次の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返します。
 公開済みコレクションへの参照をステップをまたいで保持せず、ロールメソッドに渡された作業用コレクションを使います。</p>
 </section>
 <section id="id4">

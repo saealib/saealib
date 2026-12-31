@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.pso &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
+    <title>saealib.algorithms.pso &#8212; saealib 0.1.1.dev274+g3e6cf888b documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=561a4424"></script>
+    <script src="../../../_static/documentation_options.js?v=3a83baa9"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1306,8 +1306,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackResult</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write the next particle state in particle order into the population.</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the next particle state, leaving the given population unchanged.</span>
 
 <span class="sd">        A particle without a value takes its new position and velocity and keeps</span>
 <span class="sd">        its personal best.</span>
@@ -1347,8 +1347,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="s2">&quot;pbest_source&quot;</span> <span class="ow">in</span> <span class="n">particles</span><span class="o">.</span><span class="n">schema</span><span class="p">:</span>
             <span class="n">updated</span><span class="p">[</span><span class="s2">&quot;pbest_source&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pbest_source</span>
         <span class="n">particles</span><span class="o">.</span><span class="n">update_rows</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">particles</span><span class="p">)),</span> <span class="n">updated</span><span class="p">)</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">particles</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+        <span class="n">next_population</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">particles</span><span class="p">))</span>
+        <span class="n">next_population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">particles</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">next_population</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_leader</span><span class="p">(</span>

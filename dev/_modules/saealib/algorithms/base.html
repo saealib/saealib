@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.base &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
+    <title>saealib.algorithms.base &#8212; saealib 0.1.1.dev274+g3e6cf888b documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=561a4424"></script>
+    <script src="../../../_static/documentation_options.js?v=3a83baa9"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -983,13 +983,21 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.feedback</span><span class="w"> </span><span class="kn">import</span> <span class="n">FeedbackResult</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_copy_population_rows</span><span class="p">(</span><span class="n">population</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return an independent copy of ``population`` without asking it to extract.&quot;&quot;&quot;</span>
+    <span class="n">copied</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">))</span>
+    <span class="n">copied</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="n">preserve_ids</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">copied</span>
+
+
 <div class="viewcode-block" id="Algorithm">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.Algorithm.html#saealib.Algorithm">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Algorithm</span><span class="p">(</span><span class="n">Component</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;The candidate generation and survivor selection of a driven run.</span>
 
 <span class="sd">    ``ask`` borrows the parent population and the archive for reading and</span>
-<span class="sd">    returns new candidates; ``tell`` rewrites the working population in place.</span>
+<span class="sd">    returns new candidates; ``tell`` returns the next population and leaves the</span>
+<span class="sd">    population it receives unchanged.</span>
 <span class="sd">    ``_allows_concurrent_asks`` says whether a second ``ask`` may run while an</span>
 <span class="sd">    earlier proposal is still in flight.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
@@ -1026,14 +1034,15 @@ window.runMermaid = runMermaid;</script>
         <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackResult</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write the next population into the working population.</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the next population without changing the given one.</span>
 
 <span class="sd">        ``offspring`` holds the evaluated rows in the order the feedback</span>
 <span class="sd">        builder returned them, and ``feedback`` the values fed back with the</span>
 <span class="sd">        same candidate IDs.  Most algorithms receive only rows that have a</span>
 <span class="sd">        value.  `PSO` receives every candidate; one without a value holds NaN in</span>
 <span class="sd">        ``f`` and ``g`` and an infinite ``cv``, and is not marked as evaluated.</span>
+<span class="sd">        Returning ``None`` is refused.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 
@@ -1082,7 +1091,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;feedback&quot;</span><span class="p">),</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="p">),</span>
-                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;nothing; the working population holds the survivors&quot;</span><span class="p">,</span>
+                <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the next population, leaving the given one unchanged&quot;</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">),</span>
     <span class="p">),</span>

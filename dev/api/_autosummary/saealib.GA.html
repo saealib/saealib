@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.GA &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
+    <title>saealib.GA &#8212; saealib 0.1.1.dev274+g3e6cf888b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=561a4424"></script>
+    <script src="../../_static/documentation_options.js?v=3a83baa9"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1046,7 +1046,7 @@ performance setting.</p>
 <td><p>Take the evaluated rows of an inner optimization into this one.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#saealib.GA.tell" title="saealib.GA.tell"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tell</span></code></a></p></td>
-<td><p>Select the (mu+lambda) survivors of the working population.</p></td>
+<td><p>Return the (mu+lambda) survivors, leaving the given population unchanged.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.GA.with_transform" title="saealib.GA.with_transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_transform</span></code></a></p></td>
 <td><p>Set how values are transformed right before a component reads them.</p></td>
@@ -1345,7 +1345,7 @@ optimization; its bounds may differ.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.GA.tell">
 <span class="sig-prename descclassname"><span class="pre">GA.</span></span><span class="sig-name descname"><span class="pre">tell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">population</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">offspring</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">feedback</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/algorithms/ga.html#GA.tell"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.GA.tell" title="Link to this definition">#</a></dt>
-<dd><p>Select the (mu+lambda) survivors of the working population.</p>
+<dd><p>Return the (mu+lambda) survivors, leaving the given population unchanged.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1356,7 +1356,7 @@ optimization; its bounds may differ.</p>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+<dd class="field-even"><p><a class="reference internal" href="saealib.Population.html#saealib.Population" title="saealib.Population">Population</a></p>
 </dd>
 </dl>
 </dd></dl>

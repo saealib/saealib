@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -601,7 +601,7 @@
 <p><code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>は作業コレクションと比較器を2つのロールメソッドで受け取ります。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">ask(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">n_offspring,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></strong>：作業用PopulationとArchiveから新しい候補を生成します。
 <code class="docutils literal notranslate"><span class="pre">n_offspring</span></code>は実行が要求する件数、またはアルゴリズム自身が件数を決める場合は<code class="docutils literal notranslate"><span class="pre">None</span></code>です。返す行は親Populationのスキーマを持ち、候補IDは持ちません。ロール境界がIDを割り当てます。アルゴリズムはここで候補を評価したり作業用Populationを変更したりしません。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">tell(population,</span> <span class="pre">offspring,</span> <span class="pre">feedback,</span> <span class="pre">*,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>：候補IDと届いた目的値、制約値、違反値を持つ<code class="docutils literal notranslate"><span class="pre">feedback</span></code>を使って、次のPopulationを作業用Populationへ直接書き込みます。<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は状態パッチを返さず、作業用Populationが更新対象です。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">tell(population,</span> <span class="pre">offspring,</span> <span class="pre">feedback,</span> <span class="pre">*,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></strong>：候補IDと届いた目的値、制約値、違反値を持つ<code class="docutils literal notranslate"><span class="pre">feedback</span></code>を使って、次のPopulationを返します。渡された<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">offspring</span></code>、配列は変更せず、<code class="docutils literal notranslate"><span class="pre">None</span></code>を返すと拒否されます。同じ解の複数の席はPopulationの重複行ではなく、手法の状態として持ちます。</p>
 <p>どの候補を高コストな真の評価へ送るかは<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>の外側の責務です。<code class="docutils literal notranslate"><span class="pre">EvaluationPlanner</span></code>が<code class="docutils literal notranslate"><span class="pre">EvaluationPlan</span></code>を作り、Evaluatorが評価し、フィードバックビルダーが<code class="docutils literal notranslate"><span class="pre">tell()</span></code>用の<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>を実体化します。
 <code class="docutils literal notranslate"><span class="pre">ask()</span></code>と<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は有効な比較器をキーワード専用の必須引数として受け取ります。</p>
 </section>
@@ -701,7 +701,7 @@
 <p>独自の探索アルゴリズムを実装するときは、<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>を継承して<code class="docutils literal notranslate"><span class="pre">ask()</span></code>と<code class="docutils literal notranslate"><span class="pre">tell()</span></code>を実装します。
 基底クラスが<code class="docutils literal notranslate"><span class="pre">algorithm</span></code>ロールを持つため、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>コンストラクタと<code class="docutils literal notranslate"><span class="pre">ReplaceComponent</span></code>がインスタンスを受け付けます。スロットはアルゴリズム固有のメタデータではなく、ロールと呼び出し可能なメソッドのシグネチャを検査します。
 追加のPopulation列が必要な組み込みアルゴリズムは<code class="docutils literal notranslate"><span class="pre">get_required_attrs(problem)</span></code>をオーバーライドして<code class="docutils literal notranslate"><span class="pre">PopulationAttribute</span></code>定義を返します。標準の<code class="docutils literal notranslate"><span class="pre">x</span></code>/<code class="docutils literal notranslate"><span class="pre">f</span></code>/<code class="docutils literal notranslate"><span class="pre">g</span></code>/<code class="docutils literal notranslate"><span class="pre">cv</span></code>/<code class="docutils literal notranslate"><span class="pre">id</span></code>スキーマは実行準備とInitializerが構築します。</p>
-<p>新しい実装では、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>は候補IDを持たない候補行の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は<code class="docutils literal notranslate"><span class="pre">offspring</span></code>と<code class="docutils literal notranslate"><span class="pre">feedback</span></code>から作業用<code class="docutils literal notranslate"><span class="pre">Population</span></code>を直接更新します。
+<p>新しい実装では、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>は候補IDを持たない候補行の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返し、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>は渡された集団や配列を変更せず、次の<code class="docutils literal notranslate"><span class="pre">Population</span></code>を返します。
 <code class="docutils literal notranslate"><span class="pre">tell()</span></code>が受け取るのは、値のある行だけです。<code class="docutils literal notranslate"><span class="pre">PSO</span></code>は値のない行も受け取り、<code class="docutils literal notranslate"><span class="pre">PSO</span></code>のサブクラスも<code class="docutils literal notranslate"><span class="pre">tell()</span></code>をオーバーライドしなければ同じです。<code class="docutils literal notranslate"><span class="pre">tell()</span></code>をオーバーライドしたサブクラスには、フィードバックビルダーがすべての粒子の行を返した世代だけが渡ります。それ以外の世代は捨てられ、実行ごとに1回警告が出ます。独自の<code class="docutils literal notranslate"><span class="pre">ask()</span></code>では<code class="docutils literal notranslate"><span class="pre">comparator</span></code>で行を順位付けします。<code class="docutils literal notranslate"><span class="pre">f</span></code>の<code class="docutils literal notranslate"><span class="pre">np.argmin</span></code>は値のない行を返すためです。
 PSOのpbestのような永続的な補助情報は、<code class="docutils literal notranslate"><span class="pre">get_required_attrs()</span></code>で宣言した<code class="docutils literal notranslate"><span class="pre">Population</span></code>属性として扱います。PSOは各pbestの目的値の由来も<code class="docutils literal notranslate"><span class="pre">pbest_source</span></code>に記録するため、集約変更時は真の評価由来のパーソナルベストだけを再導出します。</p>
 <p>次の例は、現在のPopulationの行を再評価のため再提出し、フィードバック後も作業用Populationを保つ最小アルゴリズムです。</p>
@@ -727,10 +727,10 @@ PSOのpbestのような永続的な補助情報は、<code class="docutils liter
         <span class="k">return</span> <span class="n">candidates</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">tell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">feedback</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">comparator</span><span class="p">):</span>
+        <span class="k">del</span> <span class="n">feedback</span>
         <span class="n">keep</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">offspring</span><span class="p">))</span>
-        <span class="n">survivors</span> <span class="o">=</span> <span class="n">offspring</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">offspring</span><span class="p">)[:</span><span class="n">keep</span><span class="p">])</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">survivors</span><span class="p">)</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="n">comparator</span><span class="o">.</span><span class="n">sort_population</span><span class="p">(</span><span class="n">offspring</span><span class="p">)[:</span><span class="n">keep</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">offspring</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">order</span><span class="p">)</span>
 
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>

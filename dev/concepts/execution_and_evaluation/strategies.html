@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev273+ge7f77c777 documentation</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev274+g3e6cf888b documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=561a4424"></script>
+    <script src="../../_static/documentation_options.js?v=3a83baa9"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -597,7 +597,7 @@
 <p>A strategy describes each step’s proposal and how evaluation results update the working collections.
 It implements two role methods:</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">propose(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit,</span> <span class="pre">comparator=None)</span> <span class="pre">-&gt;</span> <span class="pre">Proposal</span></code></strong>: Builds the candidates, evaluation plan, predictions, and number of generations advanced by one step. The strategy receives the working population and archive for reading and does not modify them here.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">apply_results(results,</span> <span class="pre">population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">comparator=None)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>: Consumes the delivered <code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>, including the candidates with true values written, the evaluated/arrived masks, and the final flag, and updates the working population in place.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">apply_results(results,</span> <span class="pre">population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">comparator=None)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></strong>: Consumes the delivered <code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>, including the candidates with true values written, the evaluated/arrived masks, and the final flag, and returns the next population. It leaves the given populations and arrays unchanged and refuses returning <code class="docutils literal notranslate"><span class="pre">None</span></code>; repeated seats belong in the strategy’s state.</p>
 <p>A strategy reads the counters of the step through <code class="docutils literal notranslate"><span class="pre">self.progress</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">completion</span></code> declares whether the strategy wants one delivery per plan (<code class="docutils literal notranslate"><span class="pre">&quot;complete_batch&quot;</span></code>) or allows partial delivery of a single-request plan (<code class="docutils literal notranslate"><span class="pre">&quot;partial_allowed&quot;</span></code>).
 <code class="docutils literal notranslate"><span class="pre">supports_async_refill</span></code> declares whether the strategy can let a plan outlive the step that proposed it; <code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code> enables this for asynchronous evaluation.
@@ -724,7 +724,7 @@ Use <code class="docutils literal notranslate"><span class="pre">Optimizer.descr
 
     <span class="k">def</span><span class="w"> </span><span class="nf">apply_results</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">results</span><span class="p">:</span> <span class="n">ProposalResults</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">results</span><span class="o">.</span><span class="n">final</span><span class="p">:</span>
-            <span class="k">return</span>
+            <span class="k">return</span> <span class="n">population</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">candidates</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">evaluated</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">))</span>
@@ -740,9 +740,10 @@ Use <code class="docutils literal notranslate"><span class="pre">Optimizer.descr
             <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">feedback</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span>
                 <span class="n">population</span><span class="p">,</span> <span class="n">candidates</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">feedback</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
             <span class="p">)</span>
+        <span class="k">return</span> <span class="n">population</span>
 
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>

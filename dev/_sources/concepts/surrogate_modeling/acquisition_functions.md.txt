@@ -28,12 +28,12 @@ As with saealib's overall convention, a higher score is better.
 
 A class that defines `evaluate()` or `score()` declares two class attributes. Without them it raises `ConfigurationError` when it is defined, and the message contains the lines to choose from. A subclass that leaves both methods alone inherits the values.
 
-- `reads`: a tuple of the kinds of predictions the scoring can read: `"objective"` for objective values, `"score"` for labels or ranks where larger is better, and `"constraint"` for constraint values. Use `()` when the prediction is not read. The kind comes from `target_kind` of the [TrainingSet](training_set.md).
+- `accepts`: a tuple of the kinds of predictions the scoring can read: `"objective"` for objective values, `"score"` for labels or ranks where larger is better, and `"constraint"` for constraint values. Use `()` when the prediction is not read. With several channels, map each channel name to its kinds. The kind comes from `target_kind` of the [TrainingSet](training_set.md).
 - `requires_uncertainty`: whether the scoring needs `SurrogatePrediction.std`.
 
 `create_runtime()` and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. `CompositeAcquisition` takes both values from its parts; a subclass with its own `evaluate()` declares them and is checked on its own channel as well as on its parts.
 
-The optional `channel` names the prediction channel an acquisition function reads and defaults to `"objective"`. An acquisition function whose channel the surrogate manager is known not to provide is refused. Channel names and their contents never change. Every other channel stays readable by name. The bundled `evaluate()` methods read the declared channel wherever they are called. A user's own `evaluate()` reads the channel the prediction it is given points at. A direct call of `score()` also reads that channel. In a `CompositeAcquisition`, each part receives its channel under the name `"objective"`. A part that declares another channel is refused.
+The optional `channels` tuple names the prediction channels an acquisition function reads and defaults to `("objective",)`. An acquisition function whose channel the surrogate manager is known not to provide is refused. Channel names and their contents never change. Every other channel stays readable by name. The bundled `evaluate()` methods read the declared channel wherever they are called. A user's own `evaluate()` reads the channel the prediction it is given points at. A direct call of `score()` also reads that channel. In a `CompositeAcquisition`, each part receives its channel under the name `"objective"`. A part that declares another channel is refused.
 
 A prediction built inside `score()` with `SurrogatePrediction(...)`, `dataclasses.replace(...)`, or `select_channel()` is a new prediction. Its `value` reads `"objective"` of that new prediction. Set `kind=` on a built channel when its values differ in kind from what is being scored.
 
@@ -43,7 +43,8 @@ from saealib import MeanPrediction
 from saealib.surrogate import PredictionChannel, SurrogatePrediction
 
 class ValueMean(MeanPrediction):
-    channel = "value"
+    channels = ("value",)
+    accepts = ("objective", "score")
 
 prediction = SurrogatePrediction({
     "objective": PredictionChannel(np.array([[10.0], [20.0]])),
@@ -60,7 +61,7 @@ Acquisition functions with no notion of objective direction, such as feasibility
 
 ## Built-in AcquisitionFunctions
 
-| Class | Characteristics | `reads` | `requires_uncertainty` |
+| Class | Characteristics | `accepts` | `requires_uncertainty` |
 |---|---|---|---|
 | `MeanPrediction` | The simplest acquisition function, using only the predictive mean | objective, score | `False` |
 | `ExpectedImprovement` | Expected Improvement (EI) {cite}`jones1998ego` | objective | `True` |
@@ -178,7 +179,7 @@ from saealib import PointwiseAcquisition
 class ThreadedMean(PointwiseAcquisition):
     """Scores blocks of candidates in several threads."""
 
-    reads = ("objective", "score")
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def compute_reference(self, archive, rng=None):
@@ -204,7 +205,7 @@ from saealib import PointwiseAcquisition
 class ThresholdAcquisition(PointwiseAcquisition):
     """Gives a higher score to candidates whose predictive mean falls further below a threshold (assumes minimization)."""
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
     def __init__(self, threshold: float = 0.0):

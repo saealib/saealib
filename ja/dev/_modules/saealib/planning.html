@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.planning &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>saealib.planning &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -971,6 +971,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">updates</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ParameterKind</span><span class="p">,</span>
     <span class="n">ParameterSpec</span><span class="p">,</span>
     <span class="n">Role</span><span class="p">,</span>
     <span class="n">RoleMethod</span><span class="p">,</span>
@@ -1028,6 +1029,16 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">parameters</span><span class="o">=</span><span class="p">(</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;candidates&quot;</span><span class="p">),</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;acquisition&quot;</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span>
+                        <span class="s2">&quot;ratio&quot;</span><span class="p">,</span>
+                        <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">,</span>
+                        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                    <span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span>
+                        <span class="s2">&quot;k&quot;</span><span class="p">,</span>
+                        <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">,</span>
+                        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                    <span class="p">),</span>
                 <span class="p">),</span>
                 <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the evaluation plan of one step&quot;</span><span class="p">,</span>
             <span class="p">),</span>

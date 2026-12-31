@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>OptimizationStrategy &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -598,7 +598,7 @@
 <p>戦略は各ステップの提案と、評価結果による作業コレクションの更新を記述します。
 2つのロールメソッドを実装します。</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">propose(population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">limit,</span> <span class="pre">comparator=None)</span> <span class="pre">-&gt;</span> <span class="pre">Proposal</span></code></strong>：1ステップが進める候補、評価計画、予測、世代数を組み立てます。作業用PopulationとArchiveは読み取りのために受け取り、ここでは変更しません。</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">apply_results(results,</span> <span class="pre">population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">comparator=None)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code></strong>：真の値が書き込まれた候補、評価済み・到着済みマスク、最終フラグを含む<code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>を受け取り、作業用Populationを直接更新します。</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">apply_results(results,</span> <span class="pre">population,</span> <span class="pre">archive,</span> <span class="pre">*,</span> <span class="pre">comparator=None)</span> <span class="pre">-&gt;</span> <span class="pre">Population</span></code></strong>：真の値が書き込まれた候補、評価済み・到着済みマスク、最終フラグを含む<code class="docutils literal notranslate"><span class="pre">ProposalResults</span></code>を受け取り、次のPopulationを返します。渡された集団と配列は変更せず、<code class="docutils literal notranslate"><span class="pre">None</span></code>を返すと拒否されます。同じ解の複数の席は戦略の状態として持ちます。</p>
 <p>戦略はステップのカウンターを<code class="docutils literal notranslate"><span class="pre">self.progress</span></code>から読みます。</p>
 <p><code class="docutils literal notranslate"><span class="pre">completion</span></code>は計画ごとに1回の配送を求めるか（<code class="docutils literal notranslate"><span class="pre">&quot;complete_batch&quot;</span></code>）、単一リクエスト計画の部分配送を許すか（<code class="docutils literal notranslate"><span class="pre">&quot;partial_allowed&quot;</span></code>）を宣言します。
 <code class="docutils literal notranslate"><span class="pre">supports_async_refill</span></code>は、計画が提案したステップより長く存続することを許すかを宣言し、<code class="docutils literal notranslate"><span class="pre">SteadyStateStrategy</span></code>が非同期評価のために有効にします。
@@ -725,7 +725,7 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
 
     <span class="k">def</span><span class="w"> </span><span class="nf">apply_results</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">results</span><span class="p">:</span> <span class="n">ProposalResults</span><span class="p">,</span> <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">results</span><span class="o">.</span><span class="n">final</span><span class="p">:</span>
-            <span class="k">return</span>
+            <span class="k">return</span> <span class="n">population</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">candidates</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">evaluated</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">))</span>
@@ -741,9 +741,10 @@ Plannerがスコアを必要とする場合（<code class="docutils literal notr
             <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">feedback</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span>
                 <span class="n">population</span><span class="p">,</span> <span class="n">candidates</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">feedback</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
             <span class="p">)</span>
+        <span class="k">return</span> <span class="n">population</span>
 
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">Problem</span><span class="p">(</span>

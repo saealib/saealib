@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -662,7 +662,7 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
 <code class="docutils literal notranslate"><span class="pre">ComparatorWorstFallback</span></code>は実際に埋めた行をフィードバックのartifactsの非公開の真偽値マスクに記録します。戦略はそのマスクを1回だけ読み、その行の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を個体群の有限な<code class="docutils literal notranslate"><span class="pre">cv</span></code>の最大値以上にします。予測した<code class="docutils literal notranslate"><span class="pre">g</span></code>がある場合はその集約値も使い、サロゲートが制約を予測しない場合も同じです。マスクは後へ渡しません。この下限を受けるのはマスクに記録された行だけで、artifactsを落とすラッパーのビルダーは下限を受けず、派生クラスは記録を継承し、独自に<code class="docutils literal notranslate"><span class="pre">g</span></code>か<code class="docutils literal notranslate"><span class="pre">cv</span></code>を返すビルダーは何も記録しません。<code class="docutils literal notranslate"><span class="pre">ViolationAggregator</span></code>を差し替えたり引数を変更したりしたときは、真の評価を持つ行と有限な予測制約値を持つ予測行の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を<code class="docutils literal notranslate"><span class="pre">g</span></code>から作り直し、未記録の行（補完行を含む）は現在の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を保ちます。そのため、置き換えられるまで補完行は前の集約の<code class="docutils literal notranslate"><span class="pre">cv</span></code>を持ちます。予測した制約値がNaNまたは無限大の行は値なしになり、目的値がNaN、<code class="docutils literal notranslate"><span class="pre">cv</span></code>が正の無限大になって、値のある行より後ろに並び、集約の変更後も値なしのままです。</p>
 <section id="id5">
 <h3>予測制約による候補の並べ替え<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
-<p>問題に制約があり、予測に利用できる制約予測があり、獲得関数（合成なら各部分）が制約予測を持つチャンネルを読んでいないとき、戦略は予測した制約値でも候補を並べ替えます。判定には獲得関数や合成の各部分が実際に読むチャンネルを使い、<code class="docutils literal notranslate"><span class="pre">reads</span></code>の宣言では判定しません。制約チャンネルを読めるが目的値チャンネルを読む獲得関数も並べ替えの対象になり、制約回帰チャンネルを読む部分を持つ<code class="docutils literal notranslate"><span class="pre">EI</span> <span class="pre">×</span> <span class="pre">PoF</span></code>では制約を二重に数えないよう並べ替えを行いません。
+<p>問題に制約があり、予測に利用できる制約予測があり、獲得関数（合成なら各部分）が制約予測を持つチャンネルを読んでいないとき、戦略は予測した制約値でも候補を並べ替えます。判定には獲得関数や合成の各部分が実際に読むチャンネルを使い、<code class="docutils literal notranslate"><span class="pre">channels</span></code>の宣言では判定しません。制約チャンネルを読めるが目的値チャンネルを読む獲得関数も並べ替えの対象になり、制約回帰チャンネルを読む部分を持つ<code class="docutils literal notranslate"><span class="pre">EI</span> <span class="pre">×</span> <span class="pre">PoF</span></code>では制約を二重に数えないよう並べ替えを行いません。
 目的値チャンネルも、獲得関数または合成の各部分が実際に読むチャンネルのうち目的値を持つものから選びます。目的値を持つそのようなチャンネルが1つだけなら、その値を比較に使い、比較値はそのチャンネル自身の名前で置き換えます。読む目的値チャンネルがない場合（ラベルや順位だけを読む場合）は、<code class="docutils literal notranslate"><span class="pre">&quot;objective&quot;</span></code>という名前のチャンネルが目的値を持つならそれを使い、そうでなければ予測の中で目的値を持つ唯一のチャンネルを使います。目的値チャンネルを複数読む、目的値チャンネルが複数あって一意に選べない、または選んだチャンネルの列数が目的値の数と一致しない場合は推測せず並べ替えを行わず、制約予測の警告とは別の実行ごとに1回のフラグで、予測した制約値を候補の並べ替えに使わないことと理由を<code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>で1回だけ通知します。目的値の予測チャンネルが1つもない場合は警告を出さずに並べ替えを行いません。
 戦略は選んだ予測目的値、制約値、集約した<code class="docutils literal notranslate"><span class="pre">cv</span></code>を持つ予測個体群を作り、比較器の制約規則から段と比較値を受け取ります（<code class="docutils literal notranslate"><span class="pre">Comparator._rule_result</span></code>）。その比較値を予測した目的値の代わりに獲得関数へ渡し、段が小さい順、同じ段の中は獲得点数の順に並べます。<code class="docutils literal notranslate"><span class="pre">FeasibilityFirst</span></code>は実行可能な行（<code class="docutils literal notranslate"><span class="pre">cv</span> <span class="pre">&lt;=</span> <span class="pre">eps_cv</span></code>）を点数の順に、実行不可能な行を予測違反の順に並べます。<code class="docutils literal notranslate"><span class="pre">Penalty</span></code>と自作のペナルティ規則は補正した値で点数を付け、実行可能な行では目的値と等しいため基準値と単位が合います。<code class="docutils literal notranslate"><span class="pre">StochasticRanking</span></code>は規則が決めた順に従います。個体ベースと事前選択の戦略、および評価計画が獲得点数を使うときの世代ベース戦略に適用されます。
 予測行がすべて同じ段なら獲得点数は変わりません。規則が複数の段を作るときは<code class="docutils literal notranslate"><span class="pre">Proposal.scores</span></code>が順位（大きいほど良い）になり、元の点数の大きさは残らず、段も点数も同じ候補は同じ順位になります。規則が返した追加の値列は獲得関数へ渡しません。拡張ラグランジュのように実行可能な行の値も変える規則では、獲得関数の基準値と単位がずれます（制限）。

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.gb &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>saealib.strategies.gb &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1056,6 +1056,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="c1">#: The acquisition scores come from a prediction of the surrogate manager.</span>
     <span class="n">_scores_from_surrogate</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;progress.gen&quot;</span><span class="p">,)</span>
     <span class="n">_required_children</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
         <span class="s2">&quot;algorithm&quot;</span><span class="p">,</span>
         <span class="s2">&quot;evaluation_planner&quot;</span><span class="p">,</span>
@@ -1224,23 +1225,24 @@ window.runMermaid = runMermaid;</script>
             <span class="n">known</span> <span class="o">=</span> <span class="n">_archive_like_candidates</span><span class="p">(</span>
                 <span class="n">archive</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">feature_encoder</span>
             <span class="p">)</span>
+        <span class="n">working</span> <span class="o">=</span> <span class="n">population</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">inner_builder</span> <span class="o">=</span> <span class="n">PredictedFeedback</span><span class="p">()</span>
             <span class="k">for</span> <span class="n">offset</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
                 <span class="n">_finished_inner_generations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">offset</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
                 <span class="n">inner_candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span>
-                    <span class="n">population</span><span class="p">,</span>
+                    <span class="n">working</span><span class="p">,</span>
                     <span class="n">archive</span><span class="p">,</span>
-                    <span class="n">n_offspring</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">),</span>
+                    <span class="n">n_offspring</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">),</span>
                     <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">):</span>
                     <span class="k">continue</span>
-                <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">):</span>
                     <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                         <span class="s2">&quot;an algorithm that updates every row of the working &quot;</span>
                         <span class="s2">&quot;population needs one candidate per row, and its proposal &quot;</span>
-                        <span class="sa">f</span><span class="s2">&quot;carries </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;carries </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
                     <span class="p">)</span>
                 <span class="n">inner_x</span> <span class="o">=</span> <span class="n">_encode_features</span><span class="p">(</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="o">.</span><span class="n">space</span><span class="p">,</span> <span class="n">inner_candidates</span><span class="o">.</span><span class="n">genomes</span><span class="p">,</span> <span class="n">feature_encoder</span>
@@ -1252,7 +1254,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">inner_x</span><span class="p">,</span>
                     <span class="n">archive</span><span class="p">,</span>
                     <span class="n">refit</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                    <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                    <span class="n">population</span><span class="o">=</span><span class="n">working</span><span class="p">,</span>
                     <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
                     <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
                 <span class="p">)</span>
@@ -1264,7 +1266,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">_objective_values_only</span><span class="p">(</span><span class="n">inner_pred</span><span class="p">),</span>
                     <span class="kc">None</span><span class="p">,</span>
                     <span class="n">_EMPTY_IDS</span><span class="p">,</span>
-                    <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                    <span class="n">population</span><span class="o">=</span><span class="n">working</span><span class="p">,</span>
                     <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">inner_feedback</span> <span class="o">=</span> <span class="n">_with_predicted_constraints</span><span class="p">(</span>
@@ -1272,28 +1274,31 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">inner_candidates</span><span class="p">,</span>
                     <span class="n">inner_pred</span><span class="p">,</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
-                    <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                    <span class="n">population</span><span class="o">=</span><span class="n">working</span><span class="p">,</span>
                 <span class="p">)</span>
-                <span class="n">_tell_algorithm</span><span class="p">(</span>
+                <span class="n">working</span> <span class="o">=</span> <span class="n">_tell_algorithm</span><span class="p">(</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">,</span>
-                    <span class="n">population</span><span class="p">,</span>
+                    <span class="n">working</span><span class="p">,</span>
                     <span class="n">inner_candidates</span><span class="p">,</span>
                     <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">inner_candidates</span><span class="p">)),</span>
                     <span class="n">inner_feedback</span><span class="p">,</span>
                     <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
                 <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_proposed_population</span> <span class="o">=</span> <span class="n">population</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_working_population</span> <span class="o">=</span> <span class="n">working</span>
 
         <span class="n">_finished_inner_generations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gen_ctrl</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span>
-            <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">n_offspring</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
+            <span class="n">working</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">n_offspring</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">full</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
                 <span class="s2">&quot;an algorithm that updates every row of the working population &quot;</span>
                 <span class="s2">&quot;needs one candidate per row, and its proposal carries &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">working</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows&quot;</span>
             <span class="p">)</span>
         <span class="n">prediction</span> <span class="o">=</span> <span class="n">scored</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">predicts</span><span class="p">:</span>
@@ -1307,7 +1312,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">final_x</span><span class="p">,</span>
                 <span class="n">archive</span><span class="p">,</span>
                 <span class="n">refit</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                <span class="n">population</span><span class="o">=</span><span class="n">working</span><span class="p">,</span>
                 <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
                 <span class="n">feature_encoder</span><span class="o">=</span><span class="n">feature_encoder</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1347,20 +1352,32 @@ window.runMermaid = runMermaid;</script>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Feed the final true-generation delivery back and close the generation.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="n">_apply_completed_results</span><span class="p">(</span>
+        <span class="n">working</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_working_population&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">proposed_from</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_proposed_population&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">working</span>
+            <span class="k">if</span> <span class="n">working</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">population</span> <span class="ow">is</span> <span class="n">proposed_from</span>
+            <span class="k">else</span> <span class="n">population</span>
+        <span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">applied</span><span class="p">,</span> <span class="n">next_population</span> <span class="o">=</span> <span class="n">_apply_completed_results</span><span class="p">(</span>
                 <span class="n">owner</span><span class="o">=</span><span class="n">_OWNER</span><span class="p">,</span>
                 <span class="n">algorithm</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">,</span>
                 <span class="n">feedback_builder</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">feedback_builder</span><span class="p">,</span>
                 <span class="n">results</span><span class="o">=</span><span class="n">results</span><span class="p">,</span>
-                <span class="n">population</span><span class="o">=</span><span class="n">population</span><span class="p">,</span>
+                <span class="n">population</span><span class="o">=</span><span class="n">base</span><span class="p">,</span>
                 <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">on_generation_end</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span></div>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_working_population&quot;</span><span class="p">):</span>
+                <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_population</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_proposed_population&quot;</span><span class="p">):</span>
+                <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_proposed_population</span>
+        <span class="k">if</span> <span class="n">applied</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">surrogate_manager</span><span class="o">.</span><span class="n">on_generation_end</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">gen</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">next_population</span></div>
 </div>
 
 </pre></div>

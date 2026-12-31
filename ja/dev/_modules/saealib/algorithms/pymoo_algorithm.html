@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -974,6 +974,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.algorithms.base</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Algorithm</span><span class="p">,</span>
+    <span class="n">_copy_population_rows</span><span class="p">,</span>
     <span class="n">_driver_bounds</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._bindings</span><span class="w"> </span><span class="kn">import</span> <span class="n">_binding_of</span>
@@ -1169,7 +1170,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">feedback</span><span class="p">:</span> <span class="n">FeedbackResult</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Update the engine with the evaluated candidates and mirror its survivors.&quot;&quot;&quot;</span>
         <span class="k">del</span> <span class="n">feedback</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_working_engine</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_infills</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span>
@@ -1195,7 +1196,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">_set_candidate_ids</span><span class="p">(</span><span class="n">infills</span><span class="p">,</span> <span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">))</span>
         <span class="n">engine</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">infills</span><span class="o">=</span><span class="n">infills</span><span class="p">)</span>
-        <span class="n">_mirror_engine_population</span><span class="p">(</span><span class="n">population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">engine</span><span class="o">.</span><span class="n">pop</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span></div>
+        <span class="n">next_population</span> <span class="o">=</span> <span class="n">_copy_population_rows</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="n">_mirror_engine_population</span><span class="p">(</span><span class="n">next_population</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">engine</span><span class="o">.</span><span class="n">pop</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">next_population</span></div>
 </div>
 
 

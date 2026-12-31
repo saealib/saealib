@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev273+ge7f77c777 ドキュメント</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=cf00ff8a"></script>
+    <script src="../../../_static/documentation_options.js?v=a3990107"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1151,27 +1151,65 @@ window.runMermaid = runMermaid;</script>
     <span class="n">decision_count</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">gen</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">_max_fe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_access_component</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__getstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">)</span>
+        <span class="n">state</span><span class="p">[</span><span class="s2">&quot;_access_component&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">state</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__setstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="s2">&quot;step&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;fe&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;gen&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;decision_count&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;max_fe&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;ratio&quot;</span><span class="p">,</span>
+        <span class="p">):</span>
+            <span class="n">component</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_access_component&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">component</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_ACTIVE_ROLE</span>
+
+                <span class="n">frame</span> <span class="o">=</span> <span class="n">_ACTIVE_ROLE</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">frame</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">owns</span><span class="p">(</span><span class="n">component</span><span class="p">):</span>
+                    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._access</span><span class="w"> </span><span class="kn">import</span> <span class="n">require_read</span>
+
+                    <span class="n">require_read</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;progress.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">max_fe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the known evaluation bound, or refuse an unknown one.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_fe</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_max_fe&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
                 <span class="s2">&quot;max_fe is unknown: add max_fe(...) to the termination, set &quot;</span>
                 <span class="s2">&quot;hard_max_fe on the problem, or pass max_fe= to standalone(...); &quot;</span>
-                <span class="s2">&quot;set reads_max_fe = True on the component to have this checked &quot;</span>
-                <span class="s2">&quot;before the run&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;declare reads = (&#39;progress.max_fe&#39;,) on the component to have &quot;</span>
+                <span class="s2">&quot;this checked before the run&quot;</span><span class="p">,</span>
                 <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_max_fe&quot;</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_fe</span>
+        <span class="k">return</span> <span class="n">value</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ratio</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the share of the evaluation bound already charged.&quot;&quot;&quot;</span>
-        <span class="n">total</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_fe</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_max_fe&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">total</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+                <span class="s2">&quot;max_fe is unknown: add max_fe(...) to the termination, set &quot;</span>
+                <span class="s2">&quot;hard_max_fe on the problem, or pass max_fe= to standalone(...); &quot;</span>
+                <span class="s2">&quot;declare reads = (&#39;progress.max_fe&#39;,) on the component to have &quot;</span>
+                <span class="s2">&quot;this checked before the run&quot;</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">&quot;unknown_max_fe&quot;</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">total</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span> <span class="mf">1.0</span>
-        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fe</span> <span class="o">/</span> <span class="n">total</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="nb">object</span><span class="o">.</span><span class="fm">__getattribute__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;fe&quot;</span><span class="p">)</span> <span class="o">/</span> <span class="n">total</span><span class="p">)</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -1365,6 +1403,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">_required_children</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;strategy&quot;</span><span class="p">,)</span>
+    <span class="n">reads</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;progress.step&quot;</span><span class="p">,)</span>
     <span class="c1">#: The slots that take one component and no container of components.</span>
     <span class="n">_single_children</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
         <span class="s2">&quot;strategy&quot;</span><span class="p">,</span>
@@ -1970,8 +2009,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">population</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
         <span class="n">pareto_archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Consume the delivery of one step of the run.</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Population</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Consume the delivery of one step and return the next population.</span>
 
 <span class="sd">        A delivery of step 0 belongs to this node: its final delivery ranks the</span>
 <span class="sd">        working archive and adopts the head of that order, while a partial one</span>
@@ -1980,28 +2019,31 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        population would otherwise lack.  Without an initializer the rows the</span>
 <span class="sd">        population already holds stay.  Every later step hands the results to the</span>
 <span class="sd">        strategy; the Pareto archive belongs to this node and is not passed on.</span>
+<span class="sd">        The population given is not changed.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">progress</span><span class="o">.</span><span class="n">step</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ConfigurationError</span><span class="p">(</span>
                     <span class="s2">&quot;the optimizer has no strategy to apply results with&quot;</span>
                 <span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">apply_results</span><span class="p">(</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.strategies.direct</span><span class="w"> </span><span class="kn">import</span> <span class="n">_require_next_population</span>
+
+            <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="o">.</span><span class="n">apply_results</span><span class="p">(</span>
                 <span class="n">results</span><span class="p">,</span>
                 <span class="n">population</span><span class="p">,</span>
                 <span class="n">archive</span><span class="p">,</span>
                 <span class="n">comparator</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">comparator</span><span class="p">,</span>
             <span class="p">)</span>
-            <span class="k">return</span>
+            <span class="k">return</span> <span class="n">_require_next_population</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="p">,</span> <span class="n">result</span><span class="p">,</span> <span class="n">population</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">results</span><span class="o">.</span><span class="n">final</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">):</span>
-            <span class="k">return</span>
+            <span class="k">return</span> <span class="n">population</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">initializer</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
-            <span class="k">return</span>
+            <span class="k">return</span> <span class="n">population</span>
         <span class="n">_refuse_unrankable</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
         <span class="n">_copy_declared_columns</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">candidates</span><span class="p">,</span> <span class="n">archive</span><span class="p">)</span>
         <span class="n">inside</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">))</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">):</span>
-            <span class="k">return</span>
+            <span class="k">return</span> <span class="n">population</span>
         <span class="n">known</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
             <span class="p">[</span><span class="n">results</span><span class="o">.</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">pareto_archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)]</span>
         <span class="p">)</span>
@@ -2015,9 +2057,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">order</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
             <span class="n">_refuse_incomplete_order</span><span class="p">(</span><span class="n">order</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">))</span>
             <span class="n">archive</span><span class="o">.</span><span class="n">reorder</span><span class="p">(</span><span class="n">order</span><span class="p">)</span>
-            <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
-            <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">archive</span><span class="p">[:</span><span class="n">count</span><span class="p">],</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="k">return</span>
+            <span class="n">next_population</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
+            <span class="n">next_population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">archive</span><span class="p">[:</span><span class="n">count</span><span class="p">],</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">next_population</span>
         <span class="n">pool</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">))</span>
         <span class="n">pool</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">inside</span><span class="p">),</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">short</span><span class="p">:</span>
@@ -2028,10 +2070,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">outside</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)),</span> <span class="n">inside</span><span class="p">)</span>
         <span class="n">archive</span><span class="o">.</span><span class="n">reorder</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">inside</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="n">archived</span><span class="p">]],</span> <span class="n">outside</span><span class="p">]))</span>
         <span class="n">filling</span> <span class="o">=</span> <span class="o">~</span><span class="n">archived</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="o">~</span><span class="n">archived</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">count</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">))</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
-        <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span>
+        <span class="n">next_population</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="n">count</span><span class="p">)</span>
+        <span class="n">next_population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span>
             <span class="n">pool</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">order</span><span class="p">[</span><span class="n">archived</span> <span class="o">|</span> <span class="n">filling</span><span class="p">][:</span><span class="n">count</span><span class="p">]),</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span>
-        <span class="p">)</span></div>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">next_population</span></div>
 
 
 <div class="viewcode-block" id="Optimizer.should_stop">
@@ -2102,7 +2145,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">),</span>
                 <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;pareto_archive&quot;</span><span class="p">),</span>
             <span class="p">),</span>
-            <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;nothing&quot;</span><span class="p">,</span>
+            <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the next population, leaving the given one unchanged&quot;</span><span class="p">,</span>
         <span class="p">),</span>
         <span class="n">RoleMethod</span><span class="p">(</span>
             <span class="n">name</span><span class="o">=</span><span class="s2">&quot;should_stop&quot;</span><span class="p">,</span>

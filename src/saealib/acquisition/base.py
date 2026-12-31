@@ -568,21 +568,7 @@ _ACCEPTS = _Accepts(
     several=True,
     by_channel=True,
 )
-_READS = _ACCEPTS
 _REQUIRES_UNCERTAINTY = _RequiresUncertainty()
-
-
-class _AcquisitionChannels:
-    """Default prediction channel names an acquisition function reads."""
-
-    def __get__(self, component: Any, owner: type | None = None) -> Any:
-        if component is None:
-            return ("objective",)
-        value = getattr(component, "_declared_channels", None)
-        return ("objective",) if value is None else value
-
-    def __set_name__(self, owner: type, name: str) -> None:
-        self.name = name
 
 
 class AcquisitionFunction(_Directed, Component):

@@ -145,11 +145,3 @@ def audit_component_access(
             if name not in declared_writes and name not in found_writes:
                 found_writes.append(name)
     return tuple(found_reads), tuple(found_writes)
-
-
-def audit_component(
-    component: Any, reads: tuple[str, ...], writes: tuple[str, ...]
-) -> tuple[str, ...]:
-    """Return names the class source uses but ``reads`` and ``writes`` omit."""
-    missing_reads, missing_writes = audit_component_access(component, reads, writes)
-    return tuple(dict.fromkeys((*missing_reads, *missing_writes)))

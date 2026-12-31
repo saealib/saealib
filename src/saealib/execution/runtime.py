@@ -412,7 +412,7 @@ def _warn_preparation(diagnostics: Any) -> None:
         warnings.warn(
             f"{diagnostic.path}: {diagnostic.code}: {diagnostic.message}",
             RuntimeWarning,
-            stacklevel=3,
+            stacklevel=4,
         )
 
 

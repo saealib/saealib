@@ -255,23 +255,3 @@ def require_write(component: Any, path: str) -> None:
     """Refuse writing ``path`` unless the component declared it."""
     if path not in effective_writes(component):
         raise _refusal(component, path, "writes the value", "writes", path)
-
-
-def added_line(component: Any, attribute: str, path: str) -> str:
-    """Return the declaration line that allows ``path``."""
-    declared = resolved_names(component, attribute)
-    return f"{attribute} = {(*declared, path)!r}"
-
-
-def declaration_paths(component_or_cls: Any) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Return the declared reads and writes of one component."""
-    if isinstance(component_or_cls, type):
-        reads: Any = getattr(component_or_cls, "reads", ())
-        writes: Any = getattr(component_or_cls, "writes", ())
-        if isinstance(reads, property) or isinstance(writes, property):
-            return (), ()
-        return (
-            validate_access_names(reads, f"{component_or_cls.__name__}.reads"),
-            validate_access_names(writes, f"{component_or_cls.__name__}.writes"),
-        )
-    return effective_reads(component_or_cls), effective_writes(component_or_cls)

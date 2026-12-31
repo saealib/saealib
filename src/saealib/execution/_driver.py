@@ -845,8 +845,8 @@ class _OptimizationTables:
                 self.optimizations.pop(position, None)
 
     def _capture_baselines(self) -> None:
-        """Remember the state each component of the tree starts from."""
-        from saealib.component._state_snapshot import snapshot_component
+        """Remember a lightweight state fingerprint of each tree component."""
+        from saealib.component._state_snapshot import snapshot_component_fingerprint
 
         run = self.run
         for position in self.tree:
@@ -855,7 +855,7 @@ class _OptimizationTables:
             if key not in run._population_baselines:
                 run._population_baselines[key] = (
                     component,
-                    snapshot_component(component),
+                    snapshot_component_fingerprint(component),
                 )
 
     def _owning_optimization(self, position: Position) -> Any:
@@ -1959,7 +1959,7 @@ class _Runtime:
             self.ledger._ensure_not_fatal()
         except EvaluationFatalError as exc:
             error = exc
-        restore_failure = self._undo_attempt()
+        restore_failure = self._undo_attempt(error)
         if restore_failure is not None:
             self._raise_rollback_fatal(error or restore_failure, restore_failure)
         assert error is not None
@@ -2047,8 +2047,10 @@ class _Runtime:
         assert self.attempt is not None
         return self.attempt
 
-    def _undo_attempt(self) -> BaseException | None:
+    def _undo_attempt(self, error: BaseException | None = None) -> BaseException | None:
         """Undo the open attempt and return the first restore failure."""
+        from saealib.component._state_snapshot import _rollback_warning_scope
+
         self._role_events.clear()
         self._role_event_drops += 1
         attempt = self.attempt
@@ -2057,18 +2059,19 @@ class _Runtime:
         failures: list[BaseException] = []
         self.ledger.mark_left_behind(attempt.ticket_mark)
         self.hooks.journal = None
-        try:
-            attempt.journal.restore()
-        except BaseException as exc:
-            failures.append(exc)
-        try:
-            self.streams.restore(attempt.streams)
-        except BaseException as exc:
-            failures.append(exc)
-        try:
-            self.allocator._reset(attempt.allocator)
-        except BaseException as exc:
-            failures.append(exc)
+        with _rollback_warning_scope(error):
+            try:
+                attempt.journal.restore()
+            except BaseException as exc:
+                failures.append(exc)
+            try:
+                self.streams.restore(attempt.streams)
+            except BaseException as exc:
+                failures.append(exc)
+            try:
+                self.allocator._reset(attempt.allocator)
+            except BaseException as exc:
+                failures.append(exc)
         self.attempt = None
         return failures[0] if failures else None
 
@@ -2320,37 +2323,40 @@ class _Optimization:
 
     def step_once(self) -> StepStatus:
         """Advance this child optimization one step inside a parent method."""
+        from saealib.component._state_snapshot import _warning_chain
+
         attempt = self._require_child_call("step_once()")
         if self._finished:
             self._discard_rows()
             return StepStatus.FINISHED
-        self._advancing = True
-        attempt.journal.record_restore(
-            lambda old=self._stop_cause: setattr(self, "_stop_cause", old)
-        )
-        token = _PARENT_OPTIMIZATIONS.set(None)
-        try:
-            self._ensure_problem_checked()
-            if self._trial is None:
-                self._resume_published_retries()
-                opened = self._open_trial()
-                if opened is not None:
-                    return opened
-            while True:
-                status = self._advance()
-                if status is not StepStatus.WAITING:
-                    return status
-        except _PollFailureError as failure:
-            if attempt.failure is None:
-                attempt.failure = failure.error
-            raise failure.error from None
-        except BaseException as exc:
-            if attempt.failure is None:
-                attempt.failure = exc
-            raise
-        finally:
-            self._advancing = False
-            _PARENT_OPTIMIZATIONS.reset(token)
+        with _warning_chain():
+            self._advancing = True
+            attempt.journal.record_restore(
+                lambda old=self._stop_cause: setattr(self, "_stop_cause", old)
+            )
+            token = _PARENT_OPTIMIZATIONS.set(None)
+            try:
+                self._ensure_problem_checked()
+                if self._trial is None:
+                    self._resume_published_retries()
+                    opened = self._open_trial()
+                    if opened is not None:
+                        return opened
+                while True:
+                    status = self._advance()
+                    if status is not StepStatus.WAITING:
+                        return status
+            except _PollFailureError as failure:
+                if attempt.failure is None:
+                    attempt.failure = failure.error
+                raise failure.error from None
+            except BaseException as exc:
+                if attempt.failure is None:
+                    attempt.failure = exc
+                raise
+            finally:
+                self._advancing = False
+                _PARENT_OPTIMIZATIONS.reset(token)
 
     def _ensure_problem_checked(self) -> None:
         """Check this optimization and its components against its problem once."""
@@ -2400,28 +2406,33 @@ class _Optimization:
 
     def step(self) -> StepStatus:
         """Advance one trial of this optimization and publish what it finished."""
+        from saealib.component._state_snapshot import _warning_chain
+
         if self._finished:
             return StepStatus.FINISHED
-        try:
-            if self._trial is None:
-                self._resume_published_retries()
-                opened = self._open_trial()
-                if opened is not None:
-                    return opened
-            return self._advance()
-        except _PollFailureError as failure:
-            raise failure.error
-        except BaseException as exc:
-            restore_failure = self._run._undo_attempt()
-            if restore_failure is not None:
-                if self._run._close_requested or isinstance(exc, _CloseRequestedError):
-                    error = _rollback_failure()
-                    self._run._fatal = error
-                    raise error from restore_failure
-                self._run._raise_rollback_fatal(exc, restore_failure)
-            if self._run._fatal is None and self.tables.ledger.fatal:
-                self._run._enter_fatal(exc)
-            raise
+        with _warning_chain():
+            try:
+                if self._trial is None:
+                    self._resume_published_retries()
+                    opened = self._open_trial()
+                    if opened is not None:
+                        return opened
+                return self._advance()
+            except _PollFailureError as failure:
+                raise failure.error
+            except BaseException as exc:
+                restore_failure = self._run._undo_attempt(exc)
+                if restore_failure is not None:
+                    if self._run._close_requested or isinstance(
+                        exc, _CloseRequestedError
+                    ):
+                        error = _rollback_failure()
+                        self._run._fatal = error
+                        raise error from restore_failure
+                    self._run._raise_rollback_fatal(exc, restore_failure)
+                if self._run._fatal is None and self.tables.ledger.fatal:
+                    self._run._enter_fatal(exc)
+                raise
 
     @property
     def finished(self) -> bool:
@@ -4263,7 +4274,10 @@ class _Optimization:
         self, old_population: Any, new_population: Any
     ) -> None:
         """Tell each algorithm its population rows changed from outside."""
-        from saealib.component._state_snapshot import snapshot_component, state_snapshot
+        from saealib.component._state_snapshot import (
+            snapshot_component_fingerprint,
+            state_snapshot,
+        )
         from saealib.component.base import _role_context
         from saealib.component.roles import roles_of
 
@@ -4320,10 +4334,10 @@ class _Optimization:
             if held is None or held[0] is not component:
                 run._population_baselines[key] = (
                     component,
-                    snapshot_component(component),
+                    snapshot_component_fingerprint(component),
                 )
                 continue
-            names = held[1].changed_names()
+            names = held[1].changed_names(component)
             if names and key not in run._external_change_warned:
                 run._external_change_warned.add(key)
                 import warnings

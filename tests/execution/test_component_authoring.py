@@ -1,4 +1,4 @@
-"""Acceptance checks for component authoring after evaluation identity."""
+"""Acceptance checks for component authoring and rollback."""
 
 from __future__ import annotations
 
@@ -7,13 +7,12 @@ import sys
 import tracemalloc
 import types
 import warnings
-from collections import OrderedDict, deque
+from collections import Counter, OrderedDict, defaultdict, deque
 from typing import Any, ClassVar, cast
 
 import numpy as np
 import pytest
 from _support.composite_optimizers import RelayOptimizer
-from _support.driven_runtimes import open_relay_runtime
 from _support.problems import branch_sphere_problem, sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
@@ -721,7 +720,9 @@ def test_tell_and_apply_results_must_return_the_next_population(
     assert raised.value.code == "population_not_returned"
 
 
-def test_population_change_hook_runs_and_missing_hook_warns_with_attr_name() -> None:
+def test_population_change_hook_runs_and_missing_hook_warns_with_attr_name(
+    checked_runtime: Any,
+) -> None:
     problem = branch_sphere_problem()
     base = baseline_ga(problem)
     fields = {name: getattr(base, name) for name in GA_OPERATOR_FIELDS}
@@ -785,17 +786,17 @@ def test_population_change_hook_runs_and_missing_hook_warns_with_attr_name() -> 
             target_id = int(population.get_array("id")[1])
             target.request(ReplaceInPopulation(ids=[target_id], rows=row))
 
-        root = RelayOptimizer(child, action=action)
+        root = RelayOptimizer(child, action=action, problem=problem)
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            with open_relay_runtime(
-                root, problem, ScriptedEvaluator(), seed=1
+            with checked_runtime(
+                root, seed=1, evaluator=ScriptedEvaluator()
             ) as runtime:
                 for _ in range(4):
                     runtime.step()
                 algorithms = [
                     opt.root.strategy.algorithm
-                    for opt in runtime._tables.optimizations.values()
+                    for opt in runtime._runtime._tables.optimizations.values()
                     if getattr(getattr(opt.root, "strategy", None), "algorithm", None)
                     is not None
                 ]
@@ -2100,3 +2101,460 @@ def test_create_runtime_warns_check_problem_warning_before_fe(
     ):
         runtime.step()
     assert "consider another setting" in str(caught[0].message)
+
+
+def test_failed_call_restores_dict_subclasses_contents_and_order() -> None:
+    class UpdatedDict(dict):
+        def update(self, *args: Any, **kwargs: Any) -> None:
+            del args, kwargs
+            dict.clear(self)
+            dict.update(self, {"wrong": 1})
+
+    class HoldsMappings(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.counter = Counter({"crossover": 2, "mutation": 1})
+            self.ordered = OrderedDict([("b", 1), ("a", 2)])
+            self.defaults = defaultdict(int, [("x", 3), ("y", 4)])
+            self.custom = UpdatedDict([("k", 1), ("j", 2)])
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.counter["crossover"] += 1
+            self.counter["new"] = 1
+            self.ordered.move_to_end("b")
+            self.defaults["z"] += 2
+            self.custom["extra"] = 3
+            self.custom.update({"ignored": 1})
+            raise RuntimeError("mapping failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsMappings()
+    with (
+        pytest.raises(RuntimeError, match="mapping failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert list(strategy.counter.items()) == [("crossover", 2), ("mutation", 1)]
+    assert list(strategy.ordered.items()) == [("b", 1), ("a", 2)]
+    assert list(strategy.defaults.items()) == [("x", 3), ("y", 4)]
+    assert strategy.defaults.default_factory is int
+    assert list(strategy.custom.items()) == [("k", 1), ("j", 2)]
+
+
+def test_failed_step_evaluation_restores_counter_and_retries(
+    checked_runtime: Any,
+) -> None:
+    class CountingGA(GA):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            self.uses: Counter[str] = Counter({"ask": 1})
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            self.uses["ask"] += 1
+            return super().ask(
+                population, archive, n_offspring=n_offspring, comparator=comparator
+            )
+
+    evaluator = ScriptedEvaluator()
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(2, algorithm=_simple_ga(cls=CountingGA)),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
+        runtime.step()
+        uses = runtime.optimizer.strategy.algorithm.uses
+        assert uses == Counter({"ask": 1})
+        evaluator.fail_submit = RuntimeError("evaluation failed")
+        with pytest.raises(RuntimeError, match="evaluation failed"):
+            runtime.step()
+        assert uses == Counter({"ask": 1})
+        assert runtime.step() is StepStatus.ADVANCED
+        assert uses["ask"] >= 2
+
+
+def test_failed_call_warns_for_opaque_torch_model_that_may_have_changed() -> None:
+    import torch
+
+    class HoldsTorch(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.model = torch.nn.Linear(2, 1)
+            self.changed = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.changed = 1
+            optimizer = torch.optim.Adam(self.model.parameters(), lr=0.1)
+            loss = (self.model(torch.zeros((2, 2))) ** 2).sum()
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            raise RuntimeError("torch failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsTorch()
+    before = [parameter.detach().clone() for parameter in strategy.model.parameters()]
+    with (
+        pytest.warns(RuntimeWarning, match="may have changed") as caught,
+        pytest.raises(RuntimeError, match="torch failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    matches = [
+        item
+        for item in caught
+        if "HoldsTorch.model (torch.nn.modules.linear" in str(item.message)
+    ]
+    assert len(matches) == 1
+    assert "may have changed" in str(matches[0].message)
+    assert strategy.changed == 0
+    assert any(
+        not torch.equal(old, parameter)
+        for old, parameter in zip(before, strategy.model.parameters(), strict=True)
+    )
+
+
+def test_failed_call_warns_for_unchanged_opaque_model_once() -> None:
+    import torch
+
+    class HoldsTorch(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.first = torch.nn.Linear(2, 1)
+            self.second = torch.nn.Linear(2, 1)
+            self.changed = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.changed = 1
+            raise RuntimeError("ordinary failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsTorch()
+    with (
+        pytest.warns(RuntimeWarning, match="may have changed") as caught,
+        pytest.raises(RuntimeError, match="ordinary failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    messages = [str(item.message) for item in caught]
+    relevant = [message for message in messages if "HoldsTorch." in message]
+    assert len(relevant) == 1
+    assert "HoldsTorch.first (torch.nn.modules.linear" in relevant[0]
+    assert "HoldsTorch.second (torch.nn.modules.linear" in relevant[0]
+    assert strategy.changed == 0
+
+
+def test_failed_step_warns_for_excluded_model_changed_by_successful_call(
+    checked_runtime: Any,
+) -> None:
+    from sklearn.linear_model import SGDRegressor
+
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    y = np.array([0.0, 1.0, 2.0, 3.0])
+
+    class FittingStrategy(DirectStrategy):
+        def __init__(self) -> None:
+            super().__init__(2, algorithm=_simple_ga())
+            self.model = SGDRegressor(random_state=0).fit(x, y)
+            self.fits = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            self.model.partial_fit(x, y)
+            self.fits += 1
+            return super().propose(
+                population, archive, limit=limit, comparator=comparator
+            )
+
+    evaluator = ScriptedEvaluator()
+    optimizer = Optimizer(
+        _problem(),
+        strategy=FittingStrategy(),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
+        runtime.step()
+        strategy = runtime.optimizer.strategy
+        before_t = strategy.model.t_
+        evaluator.fail_submit = RuntimeError("backend failure")
+        with (
+            pytest.warns(
+                RuntimeWarning,
+                match=r"FittingStrategy\.model \(sklearn\.linear_model",
+            ) as caught,
+            pytest.raises(RuntimeError, match="backend failure"),
+        ):
+            runtime.step()
+        matches = [
+            item
+            for item in caught
+            if "FittingStrategy.model (sklearn.linear_model" in str(item.message)
+        ]
+        assert len(matches) == 1
+        assert strategy.fits == 0
+        assert strategy.model.t_ != before_t
+
+
+def test_deep_user_object_chain_rolls_back_without_recursion_error() -> None:
+    class Link:
+        def __init__(self, value: int, parent: Any = None) -> None:
+            self.value = value
+            self.parent = parent
+
+    root = Link(0)
+    for index in range(1, 1200):
+        root = Link(index, parent=root)
+
+    class HoldsChain(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self, head: Link) -> None:
+            self.head = head
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            node = self.head
+            while node.parent is not None:
+                node = node.parent
+            node.value += 1
+            raise RuntimeError("chain failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsChain(root)
+    with (
+        pytest.raises(RuntimeError, match="chain failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    node = strategy.head
+    while node.parent is not None:
+        node = node.parent
+    assert node.value == 0
+
+
+def test_failed_step_retries_after_ndarray_resize(checked_runtime: Any) -> None:
+    failing = [True]
+
+    class ResizingGA(GA):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            self.array = np.arange(6.0).reshape(2, 3)
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            if failing[0]:
+                failing[0] = False
+                self.array.resize((3, 2), refcheck=False)
+                self.array[0, 0] = 99.0
+                raise RuntimeError("resize refusal")
+            return super().ask(
+                population, archive, n_offspring=n_offspring, comparator=comparator
+            )
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(2, algorithm=_simple_ga(cls=ResizingGA)),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        runtime.step()
+        array = runtime.optimizer.strategy.algorithm.array
+        with pytest.raises(RuntimeError, match="resize refusal"):
+            runtime.step()
+        assert array.shape == (2, 3)
+        np.testing.assert_array_equal(array, np.arange(6.0).reshape(2, 3))
+        assert runtime.step() is StepStatus.ADVANCED
+
+
+def test_failed_call_removes_attribute_set_on_empty_slot() -> None:
+    class Slotted:
+        __slots__ = ("value",)
+
+    class HoldsSlotted(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.node = Slotted()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.node.value = 5
+            raise RuntimeError("slot failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsSlotted()
+    with (
+        pytest.raises(RuntimeError, match="slot failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert not hasattr(strategy.node, "value")
+
+
+def test_failed_call_restores_python_random_and_container_subclass_attributes() -> None:
+    import random
+
+    class TaggedList(list):
+        tag: str
+        extra: bool
+
+    class TaggedDict(dict):
+        tag: str
+        extra: bool
+
+    class HoldsStandard(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.generator = random.Random(7)
+            self.items = TaggedList([1, 2])
+            self.items.tag = "list"
+            self.mapping = TaggedDict(a=1)
+            self.mapping.tag = "dict"
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.generator.random()
+            self.items.append(3)
+            self.items.tag = "changed"
+            self.items.extra = True
+            self.mapping["b"] = 2
+            self.mapping.tag = "changed"
+            self.mapping.extra = True
+            raise RuntimeError("standard failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsStandard()
+    with (
+        pytest.raises(RuntimeError, match="standard failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    expected = random.Random(7)
+    assert strategy.generator.random() == expected.random()
+    assert list(strategy.items) == [1, 2]
+    assert strategy.items.tag == "list"
+    assert not hasattr(strategy.items, "extra")
+    assert dict(strategy.mapping) == {"a": 1}
+    assert strategy.mapping.tag == "dict"
+    assert not hasattr(strategy.mapping, "extra")
+
+
+def test_create_runtime_warning_points_at_the_caller() -> None:
+    import inspect
+
+    class Undeclared(DirectStrategy):
+        reads = ()
+
+        def helper(self) -> int:
+            return self.progress.gen
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=Undeclared(algorithm=_simple_ga()),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        frame = inspect.currentframe()
+        assert frame is not None
+        expected_line = frame.f_lineno + 1
+        runtime = optimizer.create_runtime(seed=1)
+        runtime.close()
+    matching = [
+        item for item in caught if "missing_access_declaration" in str(item.message)
+    ]
+    assert matching
+    assert matching[0].filename == __file__
+    assert matching[0].lineno == expected_line
+
+
+def test_run_baselines_do_not_retain_copies_of_component_state(
+    checked_runtime: Any,
+) -> None:
+    class HoldsState(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.values = np.ones(524_288, dtype=np.float64)
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del archive, limit, comparator
+            return Proposal(candidates=population.empty_like(capacity=0))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=HoldsState(),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+    )
+    was_tracing = tracemalloc.is_tracing()
+    if not was_tracing:
+        tracemalloc.start()
+    try:
+        before = tracemalloc.get_traced_memory()[0]
+        with checked_runtime(optimizer, seed=1) as runtime:
+            values = runtime.optimizer.strategy.values
+            retained = tracemalloc.get_traced_memory()[0]
+            assert retained - before < 2 * values.nbytes
+            runtime.step()
+    finally:
+        if not was_tracing:
+            tracemalloc.stop()
+
+
+def test_opaque_warning_as_error_preserves_the_original_failure() -> None:
+    import torch
+
+    class HoldsTorch(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.model = torch.nn.Linear(2, 1)
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            raise RuntimeError("opaque failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsTorch()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        with (
+            pytest.raises(RuntimeError, match="opaque failure"),
+            standalone(strategy, problem=_problem()),
+        ):
+            strategy.propose(None, None, limit=None)

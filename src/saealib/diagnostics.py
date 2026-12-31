@@ -1079,17 +1079,38 @@ DIAGNOSTIC_CODES.register(
     ),
 )
 
-DIAGNOSTIC_CODES.register(
-    "input_population_changed",
-    DiagnosticCodeDescriptor(
-        name="input_population_changed",
-        description=(
-            "A tell or apply_results call changed a population or array it was "
-            "given instead of returning the next population."
-        ),
-        severity=Severity.ERROR,
-        resolution=(
-            "Leave the given population unchanged and return the next population."
-        ),
+for _access_name, _access_description, _access_resolution in (
+    (
+        "missing_access_declaration",
+        "A component source uses a tracked read or write its declarations omit.",
+        "Add the reported names to reads or writes on the component class.",
     ),
-)
+    (
+        "undeclared_access",
+        "A component read or wrote a tracked value without declaring it.",
+        "Add the dotted name to reads or writes on the component class.",
+    ),
+    (
+        "population_not_returned",
+        "A tell or apply_results call did not return the next Population.",
+        "Return the next Population and keep repeated seats in method state.",
+    ),
+    (
+        "uncopyable_attribute",
+        "A component attribute cannot be copied to restore its state.",
+        "Keep the state in a copyable value or exclude it from the component.",
+    ),
+):
+    DIAGNOSTIC_CODES.register(
+        _access_name,
+        DiagnosticCodeDescriptor(
+            name=_access_name,
+            description=_access_description,
+            severity=(
+                Severity.WARNING
+                if _access_name == "missing_access_declaration"
+                else Severity.ERROR
+            ),
+            resolution=_access_resolution,
+        ),
+    )

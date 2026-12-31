@@ -558,6 +558,23 @@ def _constraint_channel(values):
     return (np.asarray(values, dtype=float).reshape(-1, 1), "constraint")
 
 
+def _runtime_warning_messages(caught: Any) -> list[str]:
+    return [str(item.message) for item in caught if item.category is RuntimeWarning]
+
+
+def _assert_unverified_channel_warning(
+    messages: list[str], channel: str, manager: str
+) -> None:
+    matching = [
+        message
+        for message in messages
+        if "cannot_verify_acquisition_channel" in message
+    ]
+    assert len(matching) == 1
+    assert f"Prediction channel {channel!r}" in matching[0]
+    assert f"{manager} does not declare its channel names" in matching[0]
+
+
 def test_feasibility_first_orders_predicted_candidates_by_tier_then_score(
     checked_runtime: Any,
 ) -> None:
@@ -985,7 +1002,9 @@ def test_label_only_acquisition_prefers_named_objective_with_several_objectives(
         proposal, bound = _proposal_with_fixed_channels(
             checked_runtime, problem, _five_rows(), channels, acquisition
         )
-    assert [item for item in caught if item.category is RuntimeWarning] == []
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 1
+    _assert_unverified_channel_warning(messages, "feasibility", "FixedChannelManager")
     np.testing.assert_array_equal(proposal.scores, [0.0, 2.0, 3.0, 1.0, 4.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
     ids = proposal.candidates.get_array("id")
@@ -1017,7 +1036,10 @@ def test_label_only_acquisition_with_ambiguous_objectives_warns_once(
         proposal, bound = _proposal_with_fixed_channels(
             checked_runtime, problem, _five_rows(), channels, acquisition
         )
-    assert len(caught) == 1
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 2
+    assert len([message for message in messages if "not used to order" in message]) == 1
+    _assert_unverified_channel_warning(messages, "feasibility", "FixedChannelManager")
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
     ids = proposal.candidates.get_array("id")
@@ -1051,7 +1073,10 @@ def test_two_objective_channels_warn_and_keep_raw_scores(
             channels,
             acquisition,
         )
-    assert len(caught) == 1
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 2
+    assert len([message for message in messages if "not used to order" in message]) == 1
+    _assert_unverified_channel_warning(messages, "cost", "FixedChannelManager")
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     ids = proposal.candidates.get_array("id")
     assert (
@@ -1127,7 +1152,9 @@ def test_label_only_acquisition_without_objective_channel_keeps_scores(
         proposal, bound = _proposal_with_fixed_channels(
             checked_runtime, problem, _five_rows(), channels, acquisition
         )
-    assert [item for item in caught if item.category is RuntimeWarning] == []
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 1
+    _assert_unverified_channel_warning(messages, "feasibility", "FixedChannelManager")
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
 
@@ -1195,12 +1222,13 @@ def test_ordering_warning_is_separate_from_constraint_prediction_warning(
             for _ in range(5):
                 if runtime.step() is StepStatus.FINISHED:
                     break
-    messages = [str(item.message) for item in caught if item.category is RuntimeWarning]
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 3
     assert len([message for message in messages if "not used to order" in message]) == 1
     assert (
         len([message for message in messages if "constraint channel" in message]) == 1
     )
-    assert len(messages) == 2
+    _assert_unverified_channel_warning(messages, "cost", "_ChangingChannels")
 
 
 def test_predicted_rows_use_predicted_constraints_and_runtime_aggregation() -> None:

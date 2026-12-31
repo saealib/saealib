@@ -3324,7 +3324,7 @@ class _Optimization:
     def _arrival_owner(self, arrival: _Arrival) -> _Optimization | None:
         """Return the optimization one arrival belongs to."""
         ticket = _arrival_ticket(arrival)
-        if ticket is None:
+        if ticket is None or id(ticket) not in self._ticket_plans:
             return None
         owner = self.tables.position_owners.get(ticket.owner)
         return None if owner is None else self.tables.optimizations.get(owner)

@@ -260,7 +260,7 @@ def test_direct_cma_run_completes_with_counts_and_population_replacement() -> No
         _assert_told_matches(first.population, working, problem)
         np.testing.assert_array_equal(
             first.archive.get_array("deap_idx"),
-            np.full(len(first.archive), -1, dtype=np.int64),
+            np.asarray([-1] * 8 + [0, 1, 2, 3], dtype=np.int64),
         )
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.FINISHED

@@ -968,11 +968,7 @@ class _PreparedOptimization:
         owner = self.owner
         published = owner.published
         published_before = published
-        if self.collections:
-            published = replace(published, **self.collections)
-        if self.other_collections:
-            published = replace(published, **self.other_collections)
-        other_changed = False
+        changed_others: dict[str, Any] = {}
         for key, value in self.other_collections.items():
             previous = getattr(published_before, key, None)
             if key == "method_archives":
@@ -980,12 +976,16 @@ class _PreparedOptimization:
                 if set(value) != set(previous_archives) or any(
                     value[name] is not previous_archives[name] for name in value
                 ):
-                    other_changed = True
+                    changed_others[key] = value
             elif key == "method_archive_names":
                 if tuple(value) != tuple(previous or ()):
-                    other_changed = True
+                    changed_others[key] = value
             elif value is not previous:
-                other_changed = True
+                changed_others[key] = value
+        other_changed = bool(changed_others)
+        if self.collections or other_changed:
+            updates = {**self.collections, **changed_others}
+            published = replace(published, **updates)
         owner._published = published
         owner._declared_names = self.declared
         owner.completion = self.completion

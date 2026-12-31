@@ -21,7 +21,9 @@ from saealib.surrogate import RegressionSurrogate, SurrogatePrediction
 
 
 class FailureGate:
-    """Shared failure script that state copies keep by identity."""
+    """Shared failure script that state copies and rollback keep by identity."""
+
+    _saealib_snapshot_exempt = True
 
     def __init__(self) -> None:
         self.predict_failures = 0

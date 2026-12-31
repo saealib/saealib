@@ -19,6 +19,7 @@ from saealib.execution.preparation._common import (
     _declaration,
     _read_declaration,
 )
+from saealib.execution.preparation._fidelity import _fidelity_checks
 from saealib.execution.preparation._report import (
     _check_constraint_columns,
     _check_weights,
@@ -500,6 +501,7 @@ def _component_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
         *_slot_form_diagnostics(part),
         *_child_role_diagnostics(part),
         *_shared_value_diagnostics(part),
+        *_fidelity_checks(part),
     )
 
 

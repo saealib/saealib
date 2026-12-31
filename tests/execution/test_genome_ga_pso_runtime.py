@@ -664,10 +664,9 @@ def test_a_remaining_budget_of_one_evaluates_one_child() -> None:
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step() is StepStatus.ADVANCED
-        assert [len(request.candidate_ids) for request in evaluator.submitted] == [8, 1]
-        assert runtime.ledger.charged == 9
         assert runtime.step() is StepStatus.FINISHED
+        assert [len(request.candidate_ids) for request in evaluator.submitted] == [8]
+        assert runtime.ledger.charged == 8
         assert runtime.optimization.finish_reason == "hard_max_fe"
     finally:
         runtime.close()
@@ -797,10 +796,9 @@ def test_a_remaining_budget_below_the_swarm_size_ends_with_an_empty_proposal() -
         allocated = runtime.allocator.next_value
         assert len(evaluator.submitted) == 1
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert _swarm_state(runtime) == before
-        assert swarm.asks == []
-        assert evaluated == []
+        assert evaluated == [[8, 9, 10, 11, 12]]
         assert runtime.allocator.next_value == allocated == 8
         assert len(evaluator.submitted) == 1
         assert runtime.ledger.charged == 8
@@ -1444,7 +1442,7 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
             5,
         ]
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert len(evaluator.submitted) == 4
     finally:
         runtime.close()

@@ -26,7 +26,6 @@ from saealib.feedback import (
 from saealib.planning import (
     RatioEvaluation,
     TopKEvaluation,
-    _bounded_bundled_planner,
     _StrategyRatioPlanner,
     select_ratio,
 )
@@ -274,7 +273,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
     def _candidate_count(self, population: Any) -> int:
         raise NotImplementedError
 
-    def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
+    def _plan(self, candidates: Any, acquisition_result: Any) -> Any:
         raise NotImplementedError
 
     def propose(
@@ -330,8 +329,8 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             comparator=comparator,
             problem=self.problem,
         )
-        plan = self._plan(candidates, acquisition_result, limit)
-        _require_plan(plan, limit, owner=f"a driven {type(self).__name__}")
+        plan = self._plan(candidates, acquisition_result)
+        _require_plan(plan, owner=f"a driven {type(self).__name__}")
         return Proposal(
             candidates=candidates,
             plan=plan,
@@ -462,13 +461,6 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
         }
         if planned.issuperset(ids):
             return proposal
-        if (
-            limit is not None
-            and isinstance(self.evaluation_planner, _StrategyRatioPlanner)
-            and self._planned_count(len(ids)) == len(ids)
-        ):
-            # Only the budget keeps the plan from covering every candidate.
-            return Proposal(candidates=population.empty_like(capacity=0), generations=0)
         raise ConfigurationError(
             _unevaluated_rows_message(self.algorithm), code="prediction_kind_mismatch"
         )
@@ -498,15 +490,12 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
     def _candidate_count(self, population: Any) -> int:
         return len(population)
 
-    def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
+    def _plan(self, candidates: Any, acquisition_result: Any) -> Any:
         planner = self.evaluation_planner
         if isinstance(planner, _StrategyRatioPlanner):
             return planner.plan(
                 candidates,
                 acquisition_result,
                 ratio=self.evaluation_ratio,
-                limit=limit,
             )
-        if _bounded_bundled_planner(planner):
-            return planner.plan(candidates, acquisition_result, limit=limit)
         return planner.plan(candidates, acquisition_result)

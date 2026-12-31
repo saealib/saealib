@@ -17,6 +17,8 @@ A component does not receive the whole state as a mutable store; a strategy rece
 
 The runtime creates a new observation at each publication boundary. Use `runtime.result()` to turn the current observation into a `Result` with `x`, `f`, `fe`, `gen`, `history`, and `ctx`.
 
+When the main archive holds no true answer inside the bounds, `Result.x` and `Result.f` are `None`, `Result.feasible` is `False`, `Result.best()` returns `None`, `Result.front()` returns `(None, None)`, and `Result.pareto_archive` is empty. Building such a result emits one `RuntimeWarning` naming the first skipped failure when there is one; the finish reason and evaluation history remain available on the observation and `Result.history`.
+
 ## What OptimizationState holds
 
 | Value | Contents |
@@ -61,7 +63,7 @@ By default each component position derives its stream from the run entropy, posi
 
 `runtime.histories` exposes the recorded `History` of the run separately from an observation.
 
-`history_channels` accepts these names: `"summary"` (one row per advancing publication with counters and summary statistics), `"front"` (Pareto archive objective values), `"population"` (published population objective values, and dense `x` when available), `"surrogate_accuracy"` (predicted and true objective values from confirmed evaluation requests of strategy steps that carried predictions), `"decision_candidates"` (each evaluated plan's candidates, selected mask, acquisition scores, predictions, and dense candidate rows when available), and `"evaluation"` (each confirmed evaluation request with candidate IDs, raw `f` and `g`, `cv`, `cost`, `noise`, status, and counters). `None` records `("summary",)` and `()` records nothing. An unknown name raises `ValidationError` listing these accepted names.
+`history_channels` accepts these names: `"summary"` (one row per advancing publication with counters and summary statistics), `"front"` (Pareto archive objective values), `"population"` (published population objective values, and dense `x` when available), `"surrogate_accuracy"` (predicted and true objective values from confirmed evaluation requests of strategy steps that carried predictions), `"decision_candidates"` (each evaluated plan's candidates, selected mask, acquisition scores, predictions, and dense candidate rows when available), and `"evaluation"` (each confirmed evaluation request with candidate IDs, raw `f` and `g`, `cv`, `cost`, `noise`, status, and counters). `None` records `("summary",)` and `()` records nothing. An unknown name raises `ValidationError` listing these accepted names. The `"evaluation"` channel records every attempt, including failed attempts and failed rows; failures appear only there, not in the main archive.
 
 Arrays returned by `History.channel()`, `History.blocks()`, `History.get()`, and `History.records()` are read-only. For dtypes with a Python buffer format they share recorded memory and `setflags(write=True)` raises; datetime and timedelta blocks are independent read-only copies.
 

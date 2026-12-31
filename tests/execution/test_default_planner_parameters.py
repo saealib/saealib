@@ -194,8 +194,6 @@ def test_explicit_planner_keeps_the_remaining_budget_limit(checked_runtime) -> N
     )
     with checked_runtime(_optimizer(strategy, hard_max_fe=7), seed=41) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.optimizer.observation.fe == 7
-        while runtime.step() is not StepStatus.FINISHED:
-            pass
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimizer.observation.fe == 6
         assert runtime.optimizer.observation.finish_reason == "hard_max_fe"

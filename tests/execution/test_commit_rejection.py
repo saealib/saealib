@@ -852,14 +852,19 @@ class Refilling(RefillNode):
 
 @runtime_parameters("supports_async_refill")
 class Planner(ScaledStrategy):
-    """Declare the refill capability and carry a promotion planner."""
+    """Declare the refill capability so a pending change can alter it."""
 
     def __init__(self) -> None:
-        from saealib.planning import FidelityPromotion
-
         super().__init__()
         self.supports_async_refill = False
-        self.promotion_planner = FidelityPromotion(next_fidelity=1)
+
+
+class PromotionOptimizer(ScriptedOptimizer):
+    """Report a promotion planner so a refill conflict can be reached."""
+
+    @property
+    def promotion_planner(self) -> bool:
+        return True
 
 
 def test_a_fact_change_while_a_plan_is_outstanding_stops() -> None:
@@ -888,7 +893,7 @@ def test_a_fact_change_while_a_plan_is_outstanding_stops() -> None:
 def test_a_value_change_that_newly_refills_with_a_planner_is_refused() -> None:
     node = Planner()
     runtime = _runtime_configured(
-        ScriptedOptimizer(strategy=node),
+        PromotionOptimizer(strategy=node),
         sphere_problem_bounded_by_five(),
         SerialEvaluator(),
         seed=11,

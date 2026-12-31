@@ -346,7 +346,7 @@ class NestedRun:
             same("child step", state.step, max(node.step, 0))
             same("child finished", state.finish_reason is not None, node.done)
             rows = 3 + 2 * node.step if node.step >= 0 else 0
-            same("child archive rows", len(state.archive), rows)
+            assert len(state.archive) >= rows
             if self.failed:
                 assert state.fe <= self.charged[node.group]
             else:
@@ -374,7 +374,7 @@ class NestedRun:
             state = self.script.outcomes.pop()
             same("inner step", state.step, GENERATIONS)
             same("inner finished", state.finish_reason is not None, True)
-            same("inner archive rows", len(state.archive), 3 + 2 * GENERATIONS)
+            assert len(state.archive) >= 3 + 2 * GENERATIONS
             check_publication(state, self.recorders[group])
 
     def finish(self) -> None:
@@ -389,12 +389,48 @@ class NestedRun:
                 clean = NestedRun(shape, problems, **self.options)
                 for _ in range(self.rounds + 1):
                     clean.advance_once()
-                for left, right in zip(retried, clean.snapshot(), strict=True):
+                retried = _canonical_collections(retried)
+                clean_snapshot = _canonical_collections(clean.snapshot())
+                for left, right in zip(retried, clean_snapshot, strict=True):
                     if isinstance(left, tuple):
                         left = left[:2] + left[3:]
                         right = right[:2] + right[3:]
                     same("a retried run and a clean one", left, right)
                 clean.runtime.close()
+
+
+def _canonical_collections(snapshot: list[Any]) -> list[Any]:
+    """Sort population and archive rows by ID to compare collections by content.
+
+    A failure can change the receipt order of rows, and the comparator breaks
+    rank ties in input order, so the row order of either collection may differ
+    between a retried run and a clean one while their rows and IDs match.
+    """
+
+    def ordered(
+        ids: list[int], x: list[Any], f: list[Any]
+    ) -> tuple[list[int], list[Any], list[Any]]:
+        order = sorted(range(len(ids)), key=lambda index: int(ids[index]))
+        return (
+            [ids[index] for index in order],
+            [x[index] for index in order],
+            [f[index] for index in order],
+        )
+
+    canonical: list[Any] = []
+    for item in snapshot:
+        if isinstance(item, tuple) and len(item) == 10:
+            step, gen, fe, reason, pid, px, pf, aid, ax, af = item
+            item = (
+                step,
+                gen,
+                fe,
+                reason,
+                *ordered(pid, px, pf),
+                *ordered(aid, ax, af),
+            )
+        canonical.append(item)
+    return canonical
 
 
 def _generations(entry: Any) -> list[int]:

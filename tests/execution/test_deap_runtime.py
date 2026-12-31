@@ -47,7 +47,6 @@ from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
-    ValidationError,
 )
 from saealib.execution._random_streams import _derive_stream
 from saealib.execution.commit import (
@@ -350,7 +349,7 @@ def test_pre_selection_requires_opt_in_for_partial_deap_tell() -> None:
         _assert_told_matches(observation.population, working, problem)
 
 
-def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> None:
+def test_hard_budget_stops_before_issuing_and_partial_tell_is_refused() -> None:
     problem = optional_constraint_sphere_problem()
     direct_evaluator = ScriptedEvaluator()
     direct = DeapGenerateUpdateAlgorithm(cma.Strategy([0.3, 0.3], 1.0, lambda_=4))
@@ -365,12 +364,9 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert (run.ledger.charged, len(direct_evaluator.submitted)) == (4, 1)
-        with pytest.raises(
-            ValidationError,
-            match="the plan evaluates 4 rows and the trial may evaluate 1",
-        ):
-            run.step()
+        assert run.step() is StepStatus.FINISHED
         assert (run.ledger.charged, len(direct_evaluator.submitted)) == (4, 1)
+        assert run.optimization.finish_reason == "hard_max_fe"
         assert (run.optimization.observation.gen, run.optimization.decision_count) == (
             0,
             0,
@@ -397,13 +393,13 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
             run.ledger.charged,
         ) == (
             "hard_max_fe",
-            1,
-            6,
+            0,
+            4,
         )
-        assert len(observation.population) == 2
+        assert len(observation.population) == 4
         assert [
             len(request.candidate_ids) for request in capped_evaluator.submitted
-        ] == [4, 2]
+        ] == [4]
 
     refused_evaluator = ScriptedEvaluator()
     refused = DeapGenerateUpdateAlgorithm(cma.Strategy([0.3, 0.3], 1.0, lambda_=4))
@@ -414,17 +410,17 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=11,
-        hard_max_fe=6,
+        hard_max_fe=7,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         with pytest.raises(
-            ConfigurationError, match="received 2 of 4 generated candidates"
+            ConfigurationError, match="received 3 of 4 generated candidates"
         ):
             run.step()
-        assert (run.ledger.charged, run.optimization.observation.gen) == (6, 0)
+        assert (run.ledger.charged, run.optimization.observation.gen) == (7, 0)
         assert [
             len(request.candidate_ids) for request in refused_evaluator.submitted
-        ] == [4, 2]
+        ] == [4, 3]
 
 
 def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> None:

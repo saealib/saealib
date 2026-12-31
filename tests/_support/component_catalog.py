@@ -33,7 +33,6 @@ from saealib import (
     EqualityConstraint,
     EvaluateAll,
     ExpectedImprovement,
-    FidelityPromotion,
     GenerationBasedStrategy,
     GenomeInitializer,
     GlobalSurrogateManager,
@@ -124,7 +123,6 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
     "duplicate_elimination": ("DuplicateElimination",),
     "evaluation_planner": (
         "EvaluateAll",
-        "FidelityPromotion",
         "RatioEvaluation",
         "TopKEvaluation",
     ),
@@ -191,6 +189,7 @@ EXCLUDED_COMPONENTS: dict[str, str] = {
     "EpsilonDominanceComparator": "not among the six factor comparators",
     "EvaluationPlanner": "abstract role base",
     "FidelityEvaluation": "fidelity evaluation is not a factor planner",
+    "FidelityPromotion": "fidelity planners are refused in this beta",
     "GenomeGA": "genome algorithm is outside dense factor problems",
     "HypervolumeComparator": "not among the six factor comparators",
     "Initializer": "abstract role base",
@@ -440,7 +439,7 @@ STRATEGY_NAMES = ("direct", "steady", "ib", "gb", "ps")
 SURROGATE_NAMES = ("none", "global_rbf", "local_rbf", "gpr", "rfr", "pairwise")
 ACQUISITION_NAMES = ("mean", "ei", "lcb", "maxunc", "ehvi", "smsego", "parego")
 TRAINING_SET_NAMES = ("default", "archive", "knn", "constraint")
-PLANNER_NAMES = ("all", "ratio", "topk", "promotion")
+PLANNER_NAMES = ("all", "ratio", "topk")
 FEEDBACK_NAMES = ("true", "predicted", "mixed", "fallback")
 COMPARATOR_NAMES = ("single", "weighted", "pareto", "nsga2", "nsga3", "decomposition")
 INITIALIZER_NAMES = ("random", "lhs", "sobol", "genome")
@@ -465,7 +464,6 @@ class CaseConfig:
     context: str
     change: str
     seed: int = 3
-    fidelity_evaluator: bool = False
     failing_rows: str | None = None
     classification_labels: bool = False
 
@@ -691,7 +689,6 @@ def build_planner(name: str) -> Any:
         "all": EvaluateAll,
         "ratio": lambda: RatioEvaluation(0.5),
         "topk": lambda: TopKEvaluation(1),
-        "promotion": lambda: FidelityPromotion(0, 1, promotion_count=1),
     }[name]()
 
 

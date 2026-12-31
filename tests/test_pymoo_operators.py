@@ -382,7 +382,7 @@ class TestPymooOperatorsEndToEnd:
             verbose=False,
         )
         assert result.fe > 0
-        assert np.isfinite(result.f).all()
+        assert result.f is not None and np.isfinite(result.f).all()
 
 
 # ---------------------------------------------------------------------------

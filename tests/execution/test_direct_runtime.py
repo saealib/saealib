@@ -433,7 +433,7 @@ def test_the_offspring_count_defaults_to_the_population_and_takes_explicit_value
         runtime.close()
 
 
-def test_a_hard_budget_leaving_one_row_generates_one_candidate_and_stops() -> None:
+def test_a_hard_budget_over_an_offspring_plan_stops_without_evaluating_it() -> None:
     problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     root = Optimizer(
@@ -446,14 +446,11 @@ def test_a_hard_budget_leaving_one_row_generates_one_candidate_and_stops() -> No
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step() is StepStatus.ADVANCED
-        assert len(evaluator.submitted[-1].candidate_ids) == 1
-        assert runtime.ledger.charged == 9
-        evaluated = int(evaluator.submitted[-1].candidate_ids[0])
-        assert evaluated in collection_ids(runtime.optimization.published.archive)
         assert runtime.step() is StepStatus.FINISHED
+        assert len(evaluator.submitted) == 1
+        assert runtime.ledger.charged == 8
+        assert len(runtime.optimization.published.archive) == 8
         assert runtime.optimization.finish_reason == "hard_max_fe"
-        assert len(evaluator.submitted) == 2
     finally:
         runtime.close()
 
@@ -1178,7 +1175,7 @@ def test_a_plan_the_direct_step_cannot_finish_is_refused_before_issuing(
         runtime.close()
 
 
-def test_a_plan_over_the_remaining_limit_is_refused_before_issuing() -> None:
+def test_a_plan_over_the_remaining_limit_stops_before_issuing() -> None:
     problem = sphere_problem_bounded_by_five()
     evaluator = ScriptedEvaluator()
     strategy = driven_direct_strategy(
@@ -1189,13 +1186,13 @@ def test_a_plan_over_the_remaining_limit_is_refused_before_issuing() -> None:
     runtime = algorithm_runtime(problem, evaluator, strategy, hard_max_fe=9)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(ValidationError, match="evaluates 2 rows"):
-            runtime.step()
+        assert runtime.step() is StepStatus.FINISHED
         assert len(evaluator.submitted) == 1
         assert runtime.ledger.charged == 8
         assert runtime.optimization.observation.step == 0
         assert runtime.optimization.decision_count == 0
         assert runtime.optimization._next_plan_key == 1
+        assert runtime.optimization.finish_reason == "hard_max_fe"
     finally:
         runtime.close()
 

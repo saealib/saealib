@@ -265,8 +265,10 @@ class ReplaceInPopulation:
         Each ID must be unique and present in the target population.
     rows : Population
         Evaluated rows from a source optimization, in the same order as
-        ``ids``.  The target rows keep their candidate IDs, and a column the
-        given rows do not have returns to its declared default.
+        ``ids``.  The replaced rows carry the source rows' candidate IDs; when
+        the target already holds the same point, its row is kept and the source
+        ID is recorded as an alias of it.  A column the given rows do not have
+        returns to its declared default.
     """
 
     ids: Any

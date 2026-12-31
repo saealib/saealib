@@ -46,7 +46,9 @@ class Islands(Optimizer):
     Each island advances with its own ``step_once()`` in island order, one
     generation per island in a round. Migration selects the best rows of a
     source by that island's comparator and overwrites the worst rows of a
-    target by its own comparator, keeping the target rows' candidate IDs.
+    target by its own comparator with rows carrying the source candidate IDs.
+    When the target already holds the same point, its row is kept and the
+    source ID is recorded as an alias of it.
     Values move only between islands whose problems produce the same raw
     evaluated row values: the same objective function, evaluation adapter,
     constraints, direction, kind of space, number of variables, and number of
@@ -89,9 +91,11 @@ class Islands(Optimizer):
     an island's generation show its population as that generation left it, also
     when rows move into it later in the same round; its ``observation`` shows
     the rows that arrived.  A column of the target that the source does
-    not have returns to its declared default, and the target's archives do not
-    change.  A round proposes no
-    candidates, so ``apply_results`` is not called.
+    not have returns to its declared default.  A true evaluation row that
+    moves enters the target's main archive, and its Pareto archive only when
+    the row lies inside the target's bounds; a predicted row stays in the
+    population.  A round proposes no candidates, so ``apply_results`` is not
+    called.
     """
 
     _required_children: ClassVar[tuple[str, ...]] = ()

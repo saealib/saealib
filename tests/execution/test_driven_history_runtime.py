@@ -12,6 +12,7 @@ from _support.collection_helpers import unevaluated_rows_request as _append_requ
 from _support.driven_runtimes import algorithm_runtime, scripted_runtime
 from _support.driven_runtimes import strategy_runtime as _steady_runtime
 from _support.driven_runtimes import strategy_runtime_context as _ib_runtime
+from _support.evaluation_plans import SplitPlanner
 from _support.problems import (
     optional_constraint_sphere_problem,
     sphere_problem_bounded_by_five,
@@ -45,10 +46,7 @@ from saealib.execution.transition import (
     Transition,
     TransitionContext,
 )
-from saealib.planning import (
-    FidelityPromotion,
-    RepeatedEvaluation,
-)
+from saealib.planning import RepeatedEvaluation
 from saealib.result import _result_from_observation
 from saealib.strategies.direct import SteadyStateStrategy
 from saealib.termination import max_gen
@@ -171,7 +169,7 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
             runtime.optimization.observation.fe,
             runtime.optimization.observation.gen,
         )
-        assert result.f.shape == (1,)
+        assert result.f is not None and result.f.shape == (1,)
         assert result.x is not None and result.x.shape == (2,)
     finally:
         runtime.close()
@@ -377,13 +375,13 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
         assert predicted[1].shape == (5, 1)
 
 
-def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
+def test_multi_request_arrivals_are_both_recorded() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     strategy = individual_strategy(
         problem,
         algorithm=baseline_ga(problem, deterministic=True),
-        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
+        evaluation_planner=SplitPlanner(),
     )
     with _ib_runtime(
         problem,
@@ -398,31 +396,19 @@ def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
         assert history is not None
         evaluation = history.channel("evaluation")
         assert len(evaluation["request_id"]) == len(evaluator.submitted) == 3
-        assert evaluation["charged"].tolist() == [8, 5, 1]
-        assert evaluation["confirmed"].tolist() == [8, 5, 1]
-        assert evaluation["size"].tolist() == [8, 5, 1]
+        assert evaluation["charged"].tolist() == [8, 3, 2]
+        assert evaluation["confirmed"].tolist() == [8, 3, 2]
+        assert evaluation["size"].tolist() == [8, 3, 2]
         assert evaluation["origin_kind"].tolist() == [0, 0, 0]
         assert evaluation["decision_count"].tolist() == [0, 1, 1]
         assert evaluation["origin_decision_count"].tolist() == [0, 1, 1]
-        high = [
-            request
-            for request in evaluator.submitted
-            if "promotion_of" in request.metadata
-        ]
-        low = [
-            request
-            for request in evaluator.submitted
-            if request.metadata.get("fidelity") == 0
-            and "promotion_of" not in request.metadata
-        ]
-        assert len(high) == 1 and len(low) == 1
-        high_row = np.flatnonzero(evaluation["request_id"] == int(high[0].request_id))
-        low_row = np.flatnonzero(evaluation["request_id"] == int(low[0].request_id))
-        assert high_row.tolist() == [2]
-        assert low_row.tolist() == [1]
-        assert int(evaluation["charged"][high_row[0]]) == 1
-        assert int(evaluation["confirmed"][high_row[0]]) == 1
-        assert int(evaluation["charged"].sum()) == run.ledger.charged == 14
+        first = evaluator.submitted[1]
+        second = evaluator.submitted[2]
+        first_row = np.flatnonzero(evaluation["request_id"] == int(first.request_id))
+        second_row = np.flatnonzero(evaluation["request_id"] == int(second.request_id))
+        assert first_row.tolist() == [1]
+        assert second_row.tolist() == [2]
+        assert int(evaluation["charged"].sum()) == run.ledger.charged == 13
         decisions = history.channel("decision_candidates")
         assert decisions["decision_count"].tolist() == [1]
         assert decisions["size"].tolist() == [5]

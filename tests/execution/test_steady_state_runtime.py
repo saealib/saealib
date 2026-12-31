@@ -9,7 +9,7 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from _support.collection_helpers import collection_ids
 from _support.driven_runtimes import strategy_runtime
-from _support.evaluation_plans import ContractPlanner, PromotionHolder
+from _support.evaluation_plans import ContractPlanner
 from _support.feedback_fixtures import UnknownCandidateFeedback
 from _support.invariants import assert_published
 from _support.narrowing import root_strategy
@@ -65,10 +65,7 @@ from saealib.initializers import (
     RandomInitializer,
 )
 from saealib.mutation import SwapMutation
-from saealib.planning import (
-    EvaluateAll,
-    FidelityPromotion,
-)
+from saealib.planning import EvaluateAll
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.space import PermutationSpace
@@ -684,16 +681,6 @@ def _partial_delivery_steady() -> Any:
     return component
 
 
-def _promotion_steady(next_fidelity: int | None = 1) -> Any:
-    """Return the steady-state component that holds a promotion planner."""
-    return SteadyStateStrategy(
-        algorithm=recording_ga(sphere_problem_bounded_by_five()),
-        evaluation_planner=PromotionHolder(
-            FidelityPromotion(next_fidelity=next_fidelity)
-        ),
-    )
-
-
 @pytest.mark.parametrize(
     ("build", "options", "match", "accepted", "accepted_options", "finishes"),
     [
@@ -713,16 +700,8 @@ def _promotion_steady(next_fidelity: int | None = 1) -> Any:
             {"max_pending": None, "failed_trial_results": "budget"},
             True,
         ),
-        (
-            _promotion_steady,
-            {"max_pending": 2},
-            "fidelity_promotion",
-            lambda: _promotion_steady(next_fidelity=None),
-            {"max_pending": 2},
-            False,
-        ),
     ],
-    ids=["partial-delivery", "budget-result", "promotion-planner"],
+    ids=["partial-delivery", "budget-result"],
 )
 def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
     build: Any,
@@ -1167,19 +1146,12 @@ def test_switching_to_steady_state_turns_refill_on() -> None:
         runtime.close()
 
 
-def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
+def test_switching_to_steady_state_refuses_budget() -> None:
     cases = (
         (
             {"failed_trial_results": "budget"},
             lambda: SteadyStateStrategy(
                 algorithm=recording_ga(sphere_problem_bounded_by_five())
-            ),
-        ),
-        (
-            {},
-            lambda: SteadyStateStrategy(
-                algorithm=recording_ga(sphere_problem_bounded_by_five()),
-                evaluation_planner=PromotionHolder(FidelityPromotion(next_fidelity=1)),
             ),
         ),
     )

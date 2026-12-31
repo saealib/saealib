@@ -99,6 +99,22 @@ def assert_same_collections(left: Any, right: Any, names: tuple[str, ...]) -> No
             np.testing.assert_array_equal(a, b)
 
 
+def assert_same_collection_rows(left: Any, right: Any, names: tuple[str, ...]) -> None:
+    """Compare collections by candidate ID, ignoring row receipt order."""
+    left_ids = np.asarray(collection_ids(left), dtype=np.int64)
+    right_ids = np.asarray(collection_ids(right), dtype=np.int64)
+    assert sorted(left_ids.tolist()) == sorted(right_ids.tolist())
+    left_order = np.argsort(left_ids, kind="stable")
+    right_order = np.argsort(right_ids, kind="stable")
+    for name in names:
+        a = np.asarray(left.get_array(name))[left_order]
+        b = np.asarray(right.get_array(name))[right_order]
+        if a.dtype.kind == "f":
+            np.testing.assert_allclose(a, b, rtol=1e-9, atol=1e-9)
+        else:
+            np.testing.assert_array_equal(a, b)
+
+
 FOUR_POINT_GENOMES = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
 FOUR_POINT_VALUES = np.array([[0.0], [3.0], [1.0], [2.0]])
 

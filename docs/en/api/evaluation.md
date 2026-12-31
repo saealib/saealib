@@ -48,8 +48,8 @@ A failure covers its own row: rows a request already computed are kept with thei
    saealib.TopKEvaluation
    saealib.RatioEvaluation
    saealib.RepeatedEvaluation
-   saealib.FidelityEvaluation
-   saealib.FidelityPromotion
    saealib.ReplicateSummary
    saealib.aggregate_replicates
 ```
+
+`FidelityEvaluation` and `FidelityPromotion` remain exported so the refusal is reachable, but any configuration that contains them is refused before a run in this beta: a lower fidelity level could be returned as the answer, and a new way to name evaluation functions will replace them.

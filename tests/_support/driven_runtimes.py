@@ -9,6 +9,7 @@ from _evaluator_limits import _runtime_configured
 
 from _support.collection_helpers import SAMPLE_GENOMES
 from _support.component_fixtures import FixedRows
+from _support.evaluation_plans import FidelityPlanPlanner
 from _support.polling_evaluators import PollEvaluator
 from _support.problems import (
     multi_objective_sphere_problem,
@@ -28,7 +29,6 @@ from saealib import RandomInitializer, max_gen
 from saealib.component import Component
 from saealib.evaluators import Evaluator, SerialEvaluator
 from saealib.execution.driving import Optimizer
-from saealib.planning import FidelityPromotion
 from saealib.problem import Problem
 from saealib.strategies.direct import DirectStrategy
 
@@ -313,6 +313,30 @@ def open_relay_runtime(
         runtime.close()
 
 
+def direct_promotion_optimizer(
+    problem,
+    *,
+    n_offspring: int = 2,
+    generations: int = 1,
+    planner=None,
+    hard_max_fe: int | None = None,
+):
+    planner = (
+        FidelityPlanPlanner(0, 1, promotion_count=1) if planner is None else planner
+    )
+    chosen = problem if hard_max_fe is None else problem.derive(hard_max_fe=hard_max_fe)
+    return Optimizer(
+        chosen,
+        strategy=DirectStrategy(
+            n_offspring,
+            algorithm=baseline_ga(problem),
+            evaluation_planner=planner,
+        ),
+        initializer=FixedRows(SAMPLE_GENOMES.tolist()),
+        termination=max_gen(generations),
+    )
+
+
 def direct_promotion_runtime(
     problem,
     evaluator,
@@ -323,7 +347,9 @@ def direct_promotion_runtime(
     hard_max_fe: int | None = None,
     on_failure: str | None = None,
 ):
-    planner = FidelityPromotion(0, 1, promotion_count=1) if planner is None else planner
+    planner = (
+        FidelityPlanPlanner(0, 1, promotion_count=1) if planner is None else planner
+    )
     strategy = DirectStrategy(
         n_offspring,
         algorithm=baseline_ga(problem),

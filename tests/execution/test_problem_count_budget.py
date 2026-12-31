@@ -824,12 +824,12 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
         while runtime.step() is not StepStatus.FINISHED:
             pass
         observation = runtime.optimization.observation
-        assert observation.fe == 6
-        assert observation.remaining_fe == 0
+        assert observation.fe == 4
+        assert observation.remaining_fe == 2
         assert observation.finish_reason == "hard_max_fe"
-        assert runtime.ledger.charged_for(problem) == 6
-        assert runtime.ledger.charged_for(source) == 6
-        assert runtime.ledger.charged_for(base) == 6
+        assert runtime.ledger.charged_for(problem) == 4
+        assert runtime.ledger.charged_for(source) == 4
+        assert runtime.ledger.charged_for(base) == 4
 
     unbounded = constrained_sphere_problem()
     budgeted = unbounded.derive(hard_max_fe=10)
@@ -844,8 +844,8 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
         while runtime.step() is not StepStatus.FINISHED:
             pass
         observation = runtime.optimization.observation
-        assert observation.fe == 10
-        assert observation.remaining_fe == 0
+        assert observation.fe == 8
+        assert observation.remaining_fe == 2
         assert observation.finish_reason == "hard_max_fe"
 
     capped_problem = constrained_sphere_problem()

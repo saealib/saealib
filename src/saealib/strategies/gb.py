@@ -17,10 +17,7 @@ from saealib.feedback import (
     PredictedFeedback,
     TrueOnlyFeedback,
 )
-from saealib.planning import (
-    EvaluateAll,
-    _bounded_bundled_planner,
-)
+from saealib.planning import EvaluateAll
 from saealib.registry import register
 from saealib.space.space import _encode_features
 from saealib.strategies._predicted_constraints import (
@@ -231,9 +228,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
             )
         _finished_inner_generations(self, 0)
         full = _requires_full_population(self.algorithm)
-        target = len(population) if limit is None else min(len(population), limit)
-        if full and limit is not None and limit < len(population):
-            target = 0
+        target = len(population)
         if target == 0:
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
 
@@ -353,13 +348,9 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     comparator=comparator,
                     problem=self.problem,
                 )
-        if _bounded_bundled_planner(self.evaluation_planner):
-            plan = self.evaluation_planner.plan(candidates, scored, limit=limit)
-        else:
-            plan = self.evaluation_planner.plan(candidates, scored)
+        plan = self.evaluation_planner.plan(candidates, scored)
         _require_plan(
             plan,
-            limit,
             ids=np.asarray(candidates.get_array("id"), dtype=np.int64)
             if _needs_every_value(self.algorithm)
             else None,

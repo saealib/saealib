@@ -572,6 +572,11 @@ class EvaluationPlan:
         EvaluationPlan
             The single-request plan.
         """
+        if "fidelity" in request:
+            raise ValidationError(
+                "fidelity= is not accepted; EvaluationPlan.of does not carry a "
+                "fidelity level"
+            )
         return cls(
             requests=(PlannedEvaluation(candidate_ids=candidate_ids, **request),),
             completion_rule=completion_rule,

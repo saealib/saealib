@@ -7,7 +7,6 @@ from typing import Any
 
 import numpy as np
 import pytest
-from _support.driven_runtimes import direct_promotion_runtime
 from _support.evaluation_plans import grouped_plan
 from _support.ledger_evaluators import MultiUpdateEvaluator, SilentEvaluator
 from _support.ledger_helpers import (
@@ -17,8 +16,6 @@ from _support.ledger_helpers import (
     ledger_owner,
 )
 from _support.problems import constrained_sphere_problem
-from _support.problems import optional_constraint_sphere_problem as driven_problem
-from _support.runtime_control import drive_limited
 from _support.scripted_evaluators import FidelityOffsetEvaluator
 
 from saealib.evaluators import (
@@ -34,7 +31,6 @@ from saealib.execution._ledger import (
     PlannedEvaluation,
     _EvaluationLedger,
 )
-from saealib.execution.driving import StepStatus
 from saealib.problem import Problem
 
 
@@ -401,8 +397,8 @@ def test_each_replicate_arrival_carries_the_measurement_of_its_own_request() -> 
     ]
 
 
-def test_a_promoted_request_reports_cost_and_noise_for_both_fidelities() -> None:
-    class _MeasuredPromotionEvaluator(FidelityOffsetEvaluator):
+def test_requests_at_both_fidelities_report_cost_and_noise() -> None:
+    class _MeasuredFidelityEvaluator(FidelityOffsetEvaluator):
         def __init__(self) -> None:
             super().__init__()
             self.fidelity_by_request: dict[int, float] = {}
@@ -421,20 +417,25 @@ def test_a_promoted_request_reports_cost_and_noise_for_both_fidelities() -> None
                 noise=np.asarray(ids, dtype=np.float64).reshape(-1, problem.n_obj),
             )
 
-    problem = driven_problem()
-    evaluator = _MeasuredPromotionEvaluator()
-    with direct_promotion_runtime(problem, evaluator, generations=2) as run:
-        arrivals: list[Any] = []
-        publish = run.ledger.publish
-
-        def record_publish(serial: int, *, step: int) -> None:
-            arrivals.extend(run.ledger.rewind())
-            publish(serial, step=step)
-
-        run.ledger.publish = record_publish  # type: ignore[method-assign]
-        assert drive_limited(run)[-1] is StepStatus.FINISHED
-        arrivals.extend(run.ledger.rewind())
-
+    evaluator = _MeasuredFidelityEvaluator()
+    ledger = checked_ledger(evaluator)
+    problem = ledger.problem
+    ledger.issue(
+        EvaluationPlan(
+            requests=(
+                PlannedEvaluation(
+                    candidate_ids=np.asarray([1], dtype=np.int64), fidelity=0
+                ),
+                PlannedEvaluation(
+                    candidate_ids=np.asarray([2], dtype=np.int64), fidelity=1
+                ),
+            )
+        ),
+        CandidateRows([1, 2]),
+        owner=ledger_owner(),
+        step=0,
+    )
+    arrivals = ledger.poll()
     fidelities = {
         evaluator.fidelity_by_request[int(arrival.request_id)] for arrival in arrivals
     }

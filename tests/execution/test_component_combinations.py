@@ -8,8 +8,8 @@ Short factor ids in case ids:
   pymoo_engine=PymooAlgorithm, deap_strategy=DeapGenerateUpdateAlgorithm.
 - surrogate: global_rbf/local_rbf are Global/LocalSurrogateManager with RBF,
   rfr is SklearnRFRSurrogate, pairwise is PairwiseSurrogateManager.
-- planner: all=EvaluateAll, ratio=RatioEvaluation, topk=TopKEvaluation,
-  promotion=FidelityPromotion; feedback: true/predicted/mixed/fallback.
+- planner: all=EvaluateAll, ratio=RatioEvaluation, topk=TopKEvaluation;
+  feedback: true/predicted/mixed/fallback.
 - comparator: single/weighted/pareto/nsga2/nsga3/decomposition.
 """
 
@@ -128,15 +128,6 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
         (
             "algorithm.md: one pending ask/row-updating algorithms cannot refill; "
             "ConfigurationError from SteadyStateStrategy"
-        ),
-    ),
-    (
-        lambda c: c.get("strategy") == "steady"
-        and c.get("planner") == "promotion"
-        and c.get("evaluation_path") == "async",
-        (
-            "evaluation.md: ConfigurationError only for an asynchronous refilling "
-            "root with fidelity_promotion plans"
         ),
     ),
     (

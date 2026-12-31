@@ -66,6 +66,42 @@ def rows_for(owner: Any, candidate_ids: Any) -> np.ndarray:
     return np.asarray(rows, dtype=np.intp)
 
 
+def _validate_true_provenance(owner: Any, rows: Any) -> None:
+    """Refuse rows whose stored objectives are not true evaluations."""
+    selected = np.asarray(tuple(rows), dtype=np.intp)
+    if not len(selected):
+        return
+    schema = getattr(owner, "schema", {})
+    if OBJECTIVE_SOURCE_COLUMN in schema:
+        source = np.asarray(owner.get_array(OBJECTIVE_SOURCE_COLUMN))[: len(owner)]
+        true_code = OBJECTIVE_SOURCE_CODES[TRUE]
+        unknown_code = OBJECTIVE_SOURCE_CODES["unknown"]
+        bad = [
+            int(row)
+            for row in selected
+            if int(source[int(row)]) not in {true_code, unknown_code}
+        ]
+        if bad:
+            raise ValidationError(
+                "stored objective values must come from true evaluations; row "
+                f"{bad[0]} carries objective_source {int(source[bad[0]])}"
+            )
+    if CONSTRAINT_SOURCE_COLUMN in schema:
+        source = np.asarray(owner.get_array(CONSTRAINT_SOURCE_COLUMN))[: len(owner)]
+        true_code = _CONSTRAINT_SOURCE_CODES["true"]
+        unrecorded = _CONSTRAINT_SOURCE_CODES["unrecorded"]
+        bad = [
+            int(row)
+            for row in selected
+            if int(source[int(row)]) not in {true_code, unrecorded}
+        ]
+        if bad:
+            raise ValidationError(
+                "stored constraint values must come from true evaluations; row "
+                f"{bad[0]} carries constraint source {int(source[bad[0]])}"
+            )
+
+
 def apply_true_rows(
     owner: Any,
     candidate_ids: Any,
@@ -163,6 +199,8 @@ def append_archive_rows(
     main_constraint_source = CONSTRAINT_SOURCE_COLUMN in archive.schema
     pareto_constraint_source = CONSTRAINT_SOURCE_COLUMN in pareto_archive.schema
     labelled = IN_BOUNDS_COLUMN in archive.schema
+    rows = tuple(rows)
+    _validate_true_provenance(owner, rows)
     for row in rows:
         individual = owner[int(row)]
         entry = _row_entry(

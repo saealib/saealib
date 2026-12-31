@@ -22,7 +22,7 @@ from saealib.evaluators import (
     EvaluationStatus,
     EvaluationUpdate,
 )
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._ledger import EvaluationPlan
 from saealib.registry import register
 
@@ -76,7 +76,13 @@ def _all_plan(candidates: Population, **request: Any) -> EvaluationPlan:
     ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
     if not len(ids):
         return EvaluationPlan()
-    return EvaluationPlan.of(ids, **request)
+    from saealib.execution._ledger import PlannedEvaluation
+
+    completion_rule = request.pop("completion_rule", "all_requests_completed")
+    return EvaluationPlan(
+        requests=(PlannedEvaluation(candidate_ids=ids, **request),),
+        completion_rule=completion_rule,
+    )
 
 
 @register()
@@ -89,25 +95,13 @@ class EvaluateAll(EvaluationPlanner):
         self,
         candidates: Population,
         acquisition: AcquisitionResult | None,
-        *,
-        limit: int | None = None,
     ) -> EvaluationPlan:
-        """Return one request holding the selected rows in candidate order."""
+        """Return one request holding every candidate ID in candidate order."""
+        del acquisition
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         if not len(ids):
             return EvaluationPlan()
-        if limit is None:
-            return EvaluationPlan.of(ids)
-        bounded = _non_negative_int("limit", limit)
-        if bounded >= len(ids):
-            return EvaluationPlan.of(ids)
-        if not bounded:
-            return EvaluationPlan()
-        if acquisition is not None and acquisition.scores is not None:
-            scores = _scores(acquisition, len(ids), sanitize_nonfinite=True)
-            selected = np.sort(select_top_k(scores, bounded))
-            return EvaluationPlan.of(ids[selected])
-        return EvaluationPlan.of(ids[:bounded])
+        return EvaluationPlan.of(ids)
 
 
 def _scores(
@@ -197,7 +191,13 @@ class RepeatedEvaluation(EvaluationPlanner):
 
 @register()
 class FidelityEvaluation(EvaluationPlanner):
-    """Attach an explicit fidelity level to every candidate on a driven run."""
+    """Attach an explicit fidelity level to every candidate on a driven run.
+
+    This planner is exported so the refusal is reachable, but any configuration
+    that contains it is refused before a run in this beta: a lower fidelity
+    level could be returned as the answer.  A new way to name evaluation
+    functions will replace it.  The level is the first argument (default 0).
+    """
 
     _requires_acquisition_scores: bool = False
 
@@ -216,7 +216,14 @@ class FidelityEvaluation(EvaluationPlanner):
 
 @register()
 class FidelityPromotion(FidelityEvaluation):
-    """Request every candidate at one fidelity and mark a promotion continuation."""
+    """Request every candidate at one fidelity and mark a promotion continuation.
+
+    This planner is exported so the refusal is reachable, but any configuration
+    that contains it is refused before a run in this beta: a lower fidelity
+    level could be returned as the answer.  A new way to name evaluation
+    functions will replace it.  The low-fidelity level and next level are the
+    first two arguments.
+    """
 
     def __init__(
         self,
@@ -260,6 +267,45 @@ class FidelityPromotion(FidelityEvaluation):
         )
 
 
+def _fidelity_planner_name(value: object) -> str | None:
+    """Return the refused fidelity planner name of ``value``, if any."""
+    if isinstance(value, FidelityPromotion):
+        return "FidelityPromotion"
+    if isinstance(value, FidelityEvaluation):
+        return "FidelityEvaluation"
+    return None
+
+
+def _fidelity_planner_message(name: str) -> str:
+    """Return the refusal message for one unavailable fidelity planner."""
+    return (
+        f"{name} cannot be used in this beta: a lower fidelity level could be "
+        "returned as the answer. A new way to name evaluation functions will "
+        "replace it; use a custom EvaluationPlanner instead."
+    )
+
+
+def _find_fidelity_planner(root: object) -> object | None:
+    """Return a reachable fidelity planner in ``root``, or ``None``."""
+    from saealib.component.position import Position
+    from saealib.execution.preparation._fidelity import _iter_configured
+
+    for value, _ in _iter_configured(root, Position.root(), set()):
+        return value
+    return None
+
+
+def _fidelity_planner_error(value: object) -> ConfigurationError | None:
+    """Return the refusal for a reachable fidelity planner, or ``None``."""
+    found = _find_fidelity_planner(value)
+    if found is None:
+        return None
+    name = _fidelity_planner_name(found) or type(found).__name__
+    return ConfigurationError(
+        _fidelity_planner_message(name), code="fidelity_planner_unavailable"
+    )
+
+
 @register()
 class RatioEvaluation(EvaluationPlanner):
     """Evaluate the stable prefix selected by a ratio on a driven run."""
@@ -276,7 +322,6 @@ class RatioEvaluation(EvaluationPlanner):
         acquisition: AcquisitionResult | None,
         *,
         ratio: float | None = None,
-        limit: int | None = None,
     ) -> EvaluationPlan:
         """Return the ratio-selected prefix of the proposal's candidates."""
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
@@ -289,8 +334,6 @@ class RatioEvaluation(EvaluationPlanner):
         )
         effective = self.ratio if ratio is None else _validate_ratio(ratio)
         indices = select_ratio(scores, effective)
-        if limit is not None:
-            indices = indices[: _non_negative_int("limit", limit)]
         return EvaluationPlan.of(ids[indices])
 
 
@@ -321,7 +364,6 @@ class TopKEvaluation(EvaluationPlanner):
         acquisition: AcquisitionResult | None,
         *,
         k: int | None = None,
-        limit: int | None = None,
     ) -> EvaluationPlan:
         """Return the top-k candidate IDs in stable descending score order."""
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
@@ -333,8 +375,6 @@ class TopKEvaluation(EvaluationPlanner):
             sanitize_nonfinite=self.sanitize_nonfinite,
         )
         effective = self.k if k is None else _non_negative_int("k", k)
-        if limit is not None:
-            effective = min(effective, _non_negative_int("limit", limit))
         indices = select_top_k(scores, effective)
         if not len(indices):
             return EvaluationPlan()
@@ -350,17 +390,6 @@ class _StrategyTopKPlanner(TopKEvaluation):
             "strategy's n_select instead"
         )
     }
-
-
-_BUNDLED_PLANNER_TYPES = (EvaluateAll, RatioEvaluation, TopKEvaluation)
-
-
-def _bounded_bundled_planner(planner: EvaluationPlanner) -> bool:
-    """Return whether a strategy may pass its budget limit to ``planner``."""
-    for kind in _BUNDLED_PLANNER_TYPES:
-        if isinstance(planner, kind):
-            return type(planner).plan is kind.plan
-    return False
 
 
 @dataclass(frozen=True)

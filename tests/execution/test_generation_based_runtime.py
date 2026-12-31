@@ -12,6 +12,7 @@ from _support.collection_helpers import (
     SURROGATE_SOURCE_CODE,
     TRUE_SOURCE_CODE,
     UNKNOWN_SOURCE_CODE,
+    assert_same_collection_rows,
     assert_same_collections,
     collection_ids,
     constraint_source_codes,
@@ -248,9 +249,10 @@ def _recording_manager(
     )
 
 
-def _assert_same_run(left: Any, right: Any) -> None:
+def _assert_same_run(left: Any, right: Any, *, unordered: bool = False) -> None:
+    compare = assert_same_collection_rows if unordered else assert_same_collections
     for name in ("population", "archive", "pareto_archive"):
-        assert_same_collections(
+        compare(
             getattr(left, name),
             getattr(right, name),
             ("x", "f", "g", "cv", "objective_source"),
@@ -1033,7 +1035,7 @@ def test_split_reversed_and_partial_deliveries_match_sync(kind: str) -> None:
             observations.append(run.optimization.observation)
             acquisitions.append(acquisition.calls)
     for other in observations[1:]:
-        _assert_same_run(observations[0], other)
+        _assert_same_run(observations[0], other, unordered=True)
     assert acquisitions[0] == acquisitions[1] == acquisitions[2]
     assert [call[3] for call in acquisitions[0]] == [0, 1, 3, 4]
 
@@ -1257,12 +1259,11 @@ def test_hard_budget_ga_and_pso() -> None:
         hard_max_fe=10,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        assert run.step() is StepStatus.ADVANCED
-        assert (run.optimization.gen, run.ledger.charged) == (3, 10)
-        assert algorithm.asks == [5, 5, 2]
-        assert acquisition.calls == [(1, 8, 0, 0, 5), (1, 8, 0, 1, 5)]
-        assert len(root_strategy(run, GenerationBasedStrategy).algorithm.tells) == 3
         assert run.step() is StepStatus.FINISHED
+        assert (run.optimization.gen, run.ledger.charged) == (0, 8)
+        assert algorithm.asks == [5, 5, 5]
+        assert acquisition.calls == [(1, 8, 0, 0, 5), (1, 8, 0, 1, 5)]
+        assert len(root_strategy(run, GenerationBasedStrategy).algorithm.tells) == 2
         assert run.optimization.finish_reason == "hard_max_fe"
     acquisition = _RecordingAcquisition()
     manager = _recording_manager()
@@ -1283,11 +1284,11 @@ def test_hard_budget_ga_and_pso() -> None:
         assert run.step() is StepStatus.ADVANCED
         population_x = run.optimization.published.population.get_array("x").copy()
         assert run.step() is StepStatus.FINISHED
-        assert run.optimization.finish_reason == "empty_proposal"
+        assert run.optimization.finish_reason == "hard_max_fe"
         assert run.ledger.charged == 8
-        assert acquisition.calls == []
-        assert manager.fits == []
-        assert manager.predict_calls == []
+        assert acquisition.calls == [(1, 8, 0, 0, 5), (1, 8, 0, 1, 5)]
+        assert manager.fits
+        assert manager.predict_calls
         np.testing.assert_array_equal(
             run.optimization.published.population.get_array("x"), population_x
         )
@@ -1342,11 +1343,10 @@ def test_hard_budget_ga_and_pso() -> None:
             limit=0,
             comparator=run.optimization.root.comparator,
         )
-        assert proposal.generations == 0 and len(proposal.candidates) == 0
-        assert algorithm.asks == []
-        assert manager.fits == []
-        assert manager.predict_calls == []
-        assert acquisition.calls == []
+        assert proposal.generations == 3 and len(proposal.candidates) > 0
+        assert algorithm.asks == [5, 5, 5]
+        assert manager.fits and manager.predict_calls
+        assert acquisition.calls
 
 
 class _SwarmThatNeedsEveryValue(PSO):
@@ -1371,13 +1371,11 @@ def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
         hard_max_fe=9,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        assert run.step() is StepStatus.ADVANCED
-        assert len(evaluator.submitted[-1].candidate_ids) == 1
-        assert run.ledger.charged == 9
-        assert drive_limited(run)[-1] is StepStatus.FINISHED
+        assert run.step() is StepStatus.FINISHED
+        assert len(evaluator.submitted) == 1
+        assert run.ledger.charged == 8
         assert run.optimization.finish_reason == "hard_max_fe"
     for build, message in (
-        (lambda ids: LedgerEvaluationPlan.of(ids[:5]), "may evaluate 1"),
         (
             lambda ids: LedgerEvaluationPlan(
                 requests=(PlannedEvaluation(candidate_ids=ids[:1]),),

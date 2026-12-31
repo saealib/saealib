@@ -118,7 +118,9 @@ def write_aggregate(
             raise ValidationError(
                 f"Inconsistent orientation in aggregate group {key!r}."
             )
-        groups.setdefault(key, (orientation, []))[1].append(float(row[metric]))
+        values = groups.setdefault(key, (orientation, []))[1]
+        if row[metric]:
+            values.append(float(row[metric]))
     aggregate = {
         "metric": metric,
         "groups": [
@@ -133,6 +135,7 @@ def write_aggregate(
                 "worst": float(max(values) if orientation == "min" else min(values)),
             }
             for (problem, algorithm), (orientation, values) in groups.items()
+            if values
         ],
     }
     destination = path.with_name(AGGREGATE_FILE)
@@ -155,11 +158,13 @@ def _summary_row(
     }
     if len(result.direction) == 1:
         row["metric_name"] = "best_f"
-        row["metric"] = str(float(np.asarray(result.best_f).reshape(-1)[0]))
+        if result.best_f is not None:
+            row["metric"] = str(float(np.asarray(result.best_f).reshape(-1)[0]))
     elif indicator is not None:
         name = str(indicator["type"])
         row["metric_name"] = name
-        row["metric"] = str(_multi_objective_value(result, indicator))
+        if result.best_f is not None:
+            row["metric"] = str(_multi_objective_value(result, indicator))
     return row
 
 

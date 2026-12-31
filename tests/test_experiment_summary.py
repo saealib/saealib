@@ -15,7 +15,7 @@ def _result(seed, value, direction=(-1.0,), labels=None):
         seed=seed,
         fe=10,
         gen=2,
-        best_f=np.asarray(value, dtype=float),
+        best_f=None if value is None else np.asarray(value, dtype=float),
         best_x=None,
         wall_time=0.25,
         output_dir=None,
@@ -170,3 +170,43 @@ def test_aggregate_rejects_orientation_mismatch_inside_group(tmp_path):
 
     with pytest.raises(ValidationError, match="orientation"):
         write_aggregate(summary, results)
+
+
+def test_summary_and_aggregate_keep_trials_without_an_answer(tmp_path):
+    results = [_result(0, [1.0]), _result(1, None), _result(2, [3.0])]
+
+    summary = write_summary(results, tmp_path)
+    aggregate = write_aggregate(summary, results)
+
+    assert _rows(summary)[1:] == [
+        ["sphere", "default", "0", "10", "2", "0.25", "1.0"],
+        ["sphere", "default", "1", "10", "2", "0.25", ""],
+        ["sphere", "default", "2", "10", "2", "0.25", "3.0"],
+    ]
+    assert aggregate is not None
+    data = json.loads(aggregate.read_text(encoding="utf-8"))
+    group = data["groups"][0]
+    assert group["n_trials"] == 2
+    assert (group["median"], group["best"], group["worst"]) == (2.0, 1.0, 3.0)
+
+
+def test_summary_and_aggregate_accept_only_trials_without_an_answer(tmp_path):
+    results = [_result(0, None)]
+    indicator = {
+        "type": "hypervolume",
+        "params": {"reference_point": [0.0, 0.0]},
+    }
+
+    summary = write_summary(results, tmp_path)
+    aggregate = write_aggregate(summary, results)
+
+    assert _rows(summary)[1][-1] == ""
+    assert aggregate is not None
+    assert json.loads(aggregate.read_text(encoding="utf-8"))["groups"] == []
+
+    multi = _result(0, None, direction=(-1.0, -1.0))
+    multi_summary = write_summary([multi], tmp_path / "multi", indicator)
+    multi_aggregate = write_aggregate(multi_summary, [multi], indicator)
+    assert _rows(multi_summary)[1][-1] == ""
+    assert multi_aggregate is not None
+    assert json.loads(multi_aggregate.read_text(encoding="utf-8"))["groups"] == []

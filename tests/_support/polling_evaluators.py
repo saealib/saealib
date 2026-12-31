@@ -33,6 +33,7 @@ class PollEvaluator(Evaluator):
         self.fail_fidelity: set[int] = set()
         self.fail_submit: BaseException | None = None
         self.fail_promotion: BaseException | None = None
+        self.promotion_attempts: list[EvaluationRequest] = []
         self.cancelled: list[int] = []
         self.applied: dict[int, set[int]] = {}
         self.hold: dict[int, int] = {}
@@ -42,6 +43,8 @@ class PollEvaluator(Evaluator):
         return SerialEvaluator().evaluate_batch(x, problem)
 
     def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
+        if "promotion_of" in request.metadata:
+            self.promotion_attempts.append(request)
         if self.fail_promotion is not None and "promotion_of" in request.metadata:
             error, self.fail_promotion = self.fail_promotion, None
             raise error
@@ -54,6 +57,9 @@ class PollEvaluator(Evaluator):
             EvaluationStatus.PENDING,
             backend_token=(request, problem),
         )
+
+    def acknowledge(self, handle: EvaluationHandle, sequence: int) -> None:
+        super().acknowledge(handle, sequence)
 
     def cancel(self, handle: EvaluationHandle) -> bool:
         self.cancelled.append(int(handle.request_id))

@@ -31,6 +31,7 @@ from saealib.population import (
     bind_property,
     bind_property_array,
 )
+from saealib.space import SequenceSpace
 
 
 # ---------------------------------------------------------------------------
@@ -1628,3 +1629,139 @@ class _CountingDominator(Dominator):
     def dominates_many(self, fa, f_matrix, direction=None):
         self.calls += 1
         return self._inner.dominates_many(fa, f_matrix, direction)
+
+
+def test_population_alias_resolution_and_validation() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+    ]
+    population = Population(attrs, 3)
+    population._extend_internal(
+        {
+            "x": [[0.0, 0.0], [1.0, 1.0]],
+            "f": [[1.0], [4.0]],
+            "id": [5, 6],
+        },
+        preserve_ids=True,
+    )
+
+    assert population.resolve(5).tolist() == [5]
+    with pytest.raises(ValidationError, match="one-dimensional"):
+        population.resolve([[5]])
+    with pytest.raises(ValidationError, match="not in the collection"):
+        population.resolve([99])
+
+    population._record_alias(99, 5)
+    assert population.resolve(99).tolist() == [5]
+    population._record_alias(5, 99)
+    population._record_alias(5, 100)
+    assert 5 not in population._aliases
+    population._record_alias(100, 5)
+    assert population.resolve(100).tolist() == [5]
+    population._record_alias(101, 103)
+    population._record_alias(103, 5)
+    assert population._aliases[101] == 5
+    population._record_alias(101, 6)
+    assert population.resolve(101).tolist() == [6]
+    population._record_alias(102, 104)
+    population._record_alias(104, 5)
+    population._record_alias(104, 6)
+    assert population.resolve([102, 104]).tolist() == [5, 6]
+    population._record_alias(105, 106)
+    population._record_alias(106, 105)
+    with pytest.raises(ValidationError, match="not in the collection"):
+        population.resolve([105])
+
+    no_ids = Population(
+        [
+            PopulationAttribute("x", np.float64, (2,)),
+            PopulationAttribute("f", np.float64, (1,)),
+        ],
+        1,
+    )
+    with pytest.raises(ValidationError, match="'id' column"):
+        no_ids.resolve([1])
+
+
+def test_recording_and_resolving_aliases_does_not_scan_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+    ]
+    population = Population(attrs, 3)
+    population._extend_internal(
+        {
+            "x": [[0.0, 0.0], [1.0, 1.0]],
+            "f": [[1.0], [4.0]],
+            "id": [5, 6],
+        },
+        preserve_ids=True,
+    )
+
+    def fail_scan(*args, **kwargs):
+        raise AssertionError("alias recording or lookup scanned the rows")
+
+    monkeypatch.setattr(population, "get_array", fail_scan)
+    for source in range(100, 1100):
+        population._record_alias(source, 5)
+    assert population.resolve([100, 1099, 6]).tolist() == [5, 5, 6]
+
+
+def test_population_without_a_bounds_service_keeps_rows_in_bounds() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("in_bounds", np.bool_, (), default=False),
+    ]
+    population = Population(attrs, 2, space=SequenceSpace(("a", "b"), 1, 1))
+    population._extend_internal({"x": [[10.0, 10.0]], "id": [1]}, preserve_ids=True)
+    assert population.get_array("in_bounds")[:1].tolist() == [True]
+
+
+def test_replace_from_population_without_in_bounds_refreshes_nothing() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+    ]
+    source = Population(attrs, 2)
+    source._extend_internal({"x": [[1.0, 2.0]], "f": [[3.0]]}, preserve_ids=True)
+    target = Population(attrs, 2)
+    target._extend_internal(
+        {"x": [[4.0, 5.0], [6.0, 7.0]], "f": [[8.0], [9.0]]}, preserve_ids=True
+    )
+
+    assert target._replace_from_population(source, [0], preserve_ids=False)
+    assert len(target) == 1
+    np.testing.assert_array_equal(target.get_array("x")[:1], [[1.0, 2.0]])
+    np.testing.assert_array_equal(target.get_array("f")[:1], [[3.0]])
+
+
+def test_archive_rejects_a_duplicate_point_with_an_id_used_elsewhere() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+    ]
+    archive = Archive(attrs, 4)
+    archive.add(x=np.array([0.0, 0.0]), f=np.array([1.0]), id=0)
+    archive.add(x=np.array([1.0, 1.0]), f=np.array([2.0]), id=1)
+
+    with pytest.raises(ValidationError, match="Duplicate candidate id 1"):
+        archive.add(x=np.array([0.0, 0.0]), f=np.array([3.0]), id=1)
+
+
+def test_archive_without_ids_keeps_the_first_duplicate_point() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+    ]
+    archive = Archive(attrs, 4)
+    assert archive.add(x=np.array([0.0, 0.0]), f=np.array([1.0])) == 0
+    assert archive.add(x=np.array([0.0, 0.0]), f=np.array([2.0])) == 0
+    assert len(archive) == 1
+    np.testing.assert_array_equal(archive.get_array("f")[:1], [[1.0]])

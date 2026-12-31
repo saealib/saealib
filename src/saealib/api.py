@@ -417,6 +417,7 @@ def minimize(
     repair: Any = None,
     violation_aggregator: Any = None,
     transform: Mapping[str, Any] | None = None,
+    fidelity: Any = _UNSET,
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted minimization.
@@ -513,6 +514,11 @@ def minimize(
     ...                   max_fe=500, seed=0, verbose=False)
     >>> result.x, result.f
     """
+    if fidelity is not _UNSET:
+        raise ValidationError(
+            "fidelity= is not accepted; pass one objective function and use "
+            "EvaluationPlan for evaluation requests"
+        )
     problem = _ensure_problem(
         func, dim, lb, ub, n_obj, direction, default_direction=-1.0
     )
@@ -560,6 +566,7 @@ def maximize(
     repair: Any = None,
     violation_aggregator: Any = None,
     transform: Mapping[str, Any] | None = None,
+    fidelity: Any = _UNSET,
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted maximization.
@@ -660,6 +667,11 @@ def maximize(
     ...                   max_fe=500, seed=0, verbose=False)
     >>> result.x, result.f
     """
+    if fidelity is not _UNSET:
+        raise ValidationError(
+            "fidelity= is not accepted; pass one objective function and use "
+            "EvaluationPlan for evaluation requests"
+        )
     problem = _ensure_problem(
         func, dim, lb, ub, n_obj, direction, default_direction=+1.0
     )

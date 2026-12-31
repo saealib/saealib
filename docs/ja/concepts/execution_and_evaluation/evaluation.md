@@ -74,17 +74,21 @@ print(result.fe)
 
 `on_failure="raise"`の失敗は`step()`または`run()`から送出されます。もう一度`step()`または`run()`を呼ぶと、最後に公開された観測から続行します。リクエストがすでに計算済みの行は候補IDと値を保ち、失敗した行と未評価の行だけが再試行されて再課金されます。後の呼び出しが成功するまで、`runtime.result()`は最後の公開状態を表します。
 
+### 失敗したステップ、再評価、評価の履歴
+
+適用に失敗したステップで成功した評価は失われません。次の試行が異なる計画を使うとき、値が届いた行は、mainアーカイブに新しい候補IDで回収され、`tell`には渡されず、課金もされません。同じ点を再評価した場合、mainアーカイブには先に届いた値を残し、`tell`にはその回に届いた値を渡します。再補充する実行では、失敗したステップの次の試行が異なる計画を提案すると、計算中の評価を取り消します。取り消した評価は課金されたままアーカイブに入らず、再補充しない実行は計算中の評価を待ちます。同じ引数での再評価が異なる値を返した場合は、実行ごとに1回`RuntimeWarning`を出します。評価のたびに値が変わる目的関数では、`tell`にはその回に届いた値が渡り、mainアーカイブと`result()`には先に届いた値が残るため、アーカイブの最良は今の最良と違うことがあります。失敗した評価はmainアーカイブに入らず、`evaluation`履歴チャネルにだけ残ります。失敗した回を含むすべての試行が評価履歴に残り、依頼IDは戻されず再利用されません。同じ依頼の結果が2回届いても1回だけ数えます。
+
 ### 評価計画
 
 `EvaluationPlan`は順序付きの`PlannedEvaluation`リクエストのタプルと`completion_rule`を持ちます。
-`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)`は`candidate_ids`に対する1つのリクエストを持つ計画を返します。候補IDは一意でなければならず、`request`は`PlannedEvaluation`の項目である`replicates`（正の整数、既定1）、`fidelity`（int、float、文字列、または`None`）、`metadata`（キー`"fidelity"`を含まないpickle可能なマップ）を受け取ります。
+`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)`は`candidate_ids`に対する1つのリクエストを持つ計画を返します。候補IDは一意でなければならず、`request`は`PlannedEvaluation`の項目である`replicates`（正の整数、既定1）、`metadata`（pickle可能なマップ）を受け取ります。`EvaluationPlan.of`は`fidelity=`キーワードを拒否します。`FidelityEvaluation`または`FidelityPromotion`を含む設定は、このベータでは段の渡し方によらず実行前に拒否されます。低い忠実度の段の値が答えとして返る可能性があり、評価関数を指定する新しい方法がこれらを置き換える予定です。それらのプランナを含むプリセットを読み込む場合も同じエラーになります。段の値を持つ評価の依頼も、続きの依頼を含めて評価の前に拒否されます。
 同じ候補IDを1つの計画の2つのリクエストに含めることはできません。
 
 ```python
 from saealib import EvaluationPlan
 
 plan = EvaluationPlan.of(
-    [3, 5], replicates=2, fidelity=1, metadata={"source": "docs"}
+    [3, 5], replicates=2, metadata={"source": "docs"}
 )
 print(plan.requests[0].candidate_ids.tolist(), plan.requests[0].replicates)
 ```

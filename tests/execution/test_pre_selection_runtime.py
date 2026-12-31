@@ -11,6 +11,7 @@ from _support.collection_helpers import (
     SURROGATE_SOURCE_CODE,
     TRUE_SOURCE_CODE,
     UNKNOWN_SOURCE_CODE,
+    assert_same_collection_rows,
     assert_same_collections,
     collection_ids,
     objective_source_codes,
@@ -185,9 +186,6 @@ def test_topk_component_validates_selects_stable_ties_and_empty_plans() -> None:
     ]
     with pytest.raises(ValidationError, match="non-negative"):
         planner.plan(candidates, scores, k=-1)
-    assert planner.plan(candidates, scores, limit=1).requests[
-        0
-    ].candidate_ids.tolist() == [collection_ids(candidates)[2]]
     tied = AcquisitionResult(
         scores=np.array([1.0, 5.0, 5.0, 5.0, 2.0], dtype=np.float64)
     )
@@ -666,7 +664,7 @@ def test_split_reversed_and_streaming_partial_match_sync(kind: str) -> None:
             observations.append(obs)
     for other in observations[1:]:
         for name in ("population", "archive", "pareto_archive"):
-            assert_same_collections(
+            assert_same_collection_rows(
                 getattr(observations[0], name),
                 getattr(other, name),
                 ("x", "f", "g", "cv", "objective_source", "id"),
@@ -697,8 +695,8 @@ def test_hard_budget_keeps_candidate_pool_for_default_planner(kind: str) -> None
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert obs.finish_reason == "hard_max_fe"
-        assert obs.fe == 9 and len(obs.archive) == 9
-        assert len(evaluator.submitted[1].candidate_ids) == 1
+        assert obs.fe == 8 and len(obs.archive) == 8
+        assert len(evaluator.submitted) == 1
         assert log[-1].shape[0] == (10 if kind == "ga" else 5)
         if kind == "ga":
             assert algorithm.asks == [10]
@@ -707,7 +705,6 @@ def test_hard_budget_keeps_candidate_pool_for_default_planner(kind: str) -> None
 def test_explicit_planner_refusals_before_issuing() -> None:
     problem = optional_constraint_sphere_problem()
     refusals = [
-        (lambda ids: LedgerEvaluationPlan.of(ids[:5]), "may evaluate 1"),
         (
             lambda ids: LedgerEvaluationPlan(
                 requests=(PlannedEvaluation(candidate_ids=ids[:1]),),
@@ -765,6 +762,30 @@ def test_explicit_planner_refusals_before_issuing() -> None:
             )
             assert len(evaluator.submitted) == submitted
     evaluator = ScriptedEvaluator()
+    with strategy_runtime_context(
+        problem,
+        preselection_strategy(
+            problem,
+            evaluation_planner=ContractPlanner(
+                lambda ids: LedgerEvaluationPlan.of(ids[:5])
+            ),
+        ),
+        evaluator,
+        termination=max_gen(3),
+        seed=41,
+        hard_max_fe=9,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        submitted = len(evaluator.submitted)
+        assert run.step() is StepStatus.FINISHED
+        assert (
+            run.ledger.charged,
+            run.optimization.observation.step,
+            run.optimization.decision_count,
+        ) == (8, 0, 0)
+        assert len(evaluator.submitted) == submitted
+        assert run.optimization.finish_reason == "hard_max_fe"
+    evaluator = ScriptedEvaluator()
     explicit = preselection_strategy(
         problem,
         evaluation_planner=TopKEvaluation(3),
@@ -778,10 +799,9 @@ def test_explicit_planner_refusals_before_issuing() -> None:
         hard_max_fe=9,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        assert run.step() is StepStatus.ADVANCED
-        assert len(evaluator.submitted[-1].candidate_ids) == 1
-        assert run.ledger.charged == 9
-        assert drive_limited(run)[-1] is StepStatus.FINISHED
+        assert run.step() is StepStatus.FINISHED
+        assert len(evaluator.submitted) == 1
+        assert run.ledger.charged == 8
         assert run.optimization.finish_reason == "hard_max_fe"
 
 

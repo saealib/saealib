@@ -18,7 +18,7 @@ True evaluation values remain in the archive.
 To classify rows yourself, apply `violation_from_value` to each row's `g` column: a row is feasible when every result is zero.
 
 `Problem` keeps only raw values: `evaluate_constraints(x)` returns raw `g(x)` and `evaluate(x)` returns the raw objective.
-An evaluator returns raw `f` and `g`, and the runtime computes `cv` in one place for every evaluation path (initial evaluation, driver, asynchronous, islands, transitions, retries, fidelity promotion, and warm starts).
+An evaluator returns raw `f` and `g`, and the runtime computes `cv` in one place for every evaluation path (initial evaluation, driver, asynchronous, islands, transitions, retries, and warm starts).
 
 ## Constraint predictions on surrogate rows
 

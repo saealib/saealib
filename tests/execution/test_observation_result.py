@@ -27,7 +27,6 @@ from saealib.comparators import (
     WeightedSumComparator,
 )
 from saealib.component.position import Position
-from saealib.exceptions import ValidationError
 from saealib.execution.history import History
 from saealib.execution.observation import OptimizationState, _ReadOnlyCollection
 from saealib.population import Archive, PopulationAttribute
@@ -219,8 +218,11 @@ def test_result_from_observation_matches_expected_values(case) -> None:
         WeightedSumComparator(),
     ]
     for criterion in criteria:
-        best_x, best_f = result.best(criterion)
-        reference_x, reference_f = reference.best(criterion)
+        best = result.best(criterion)
+        reference_best = reference.best(criterion)
+        assert best is not None and reference_best is not None
+        best_x, best_f = best
+        reference_x, reference_f = reference_best
         np.testing.assert_array_equal(best_f, reference_f)
         np.testing.assert_array_equal(best_x, reference_x)
         front_x, front_f = result.front(criterion)
@@ -260,7 +262,7 @@ def test_optimization_state_defaults_random_stream_record() -> None:
         raw_seeds["initializer"] = 1
 
 
-def test_result_from_observation_rejects_an_empty_archive() -> None:
+def test_result_from_observation_has_no_answer_for_an_empty_archive() -> None:
     problem = _problem(1)
     attrs = [
         PopulationAttribute("x", np.float64, (_DIM,), np.nan),
@@ -269,15 +271,42 @@ def test_result_from_observation_rejects_an_empty_archive() -> None:
     ]
     observation = observation_state(problem, Archive(attrs, 1))
 
-    expected_message = (
-        "Cannot build a result from a state whose archive is empty. "
-        "Evaluate at least one candidate before requesting a result; "
-        "for an optimization whose candidates belong to a child, use "
-        "runtime.result(child)."
+    with pytest.warns(RuntimeWarning, match="no true answer") as recorded:
+        result = _result_from_observation(observation)
+    assert len(recorded) == 1
+    assert result.x is None
+    assert result.f is None
+    assert result.feasible is False
+    assert result.best() is None
+    assert result.front() == (None, None)
+    assert len(result.pareto_archive) == 0
+
+
+def test_result_with_no_answer_reports_an_empty_pareto_archive() -> None:
+    problem = _problem(1)
+    attrs = [
+        PopulationAttribute("x", np.float64, (_DIM,), np.nan),
+        PopulationAttribute("f", np.float64, (1,), np.nan),
+        PopulationAttribute("cv", np.float64, (), 0.0),
+    ]
+    main = Archive(attrs, 1)
+    pareto = Archive(attrs, 1)
+    pareto.extend(
+        {
+            "x": np.array([[2.0, 2.0]]),
+            "f": np.array([[8.0]]),
+            "cv": np.zeros(1),
+        }
     )
-    with pytest.raises(ValidationError) as observed:
-        _result_from_observation(observation)
-    assert str(observed.value) == expected_message
+    observation = observation_state(problem, main, archive=main, pareto_archive=pareto)
+    assert len(observation.pareto_archive) == 1
+    with pytest.warns(RuntimeWarning, match="no true answer"):
+        result = _result_from_observation(observation)
+    assert result.x is None
+    assert result.f is None
+    assert result.feasible is False
+    assert len(result.pareto_archive) == 0
+    assert len(result.ctx.pareto_archive) == 0
 
 
 @allows_skipped_evaluation
@@ -304,14 +333,22 @@ def test_runtime_result_chains_the_skipped_failure_when_every_evaluation_failed(
         optimizer, seed=0, evaluator=SerialEvaluator(on_failure="skip")
     ) as runtime:
         runtime.run()
-        with pytest.raises(ValidationError) as observed:
-            runtime.result()
+        with pytest.warns(RuntimeWarning, match="no true answer") as recorded:
+            result = runtime.result()
 
-    assert str(observed.value) == (
-        "Nothing could be evaluated. The first skipped evaluation failed with "
-        "ValueError: bad row."
+    assert len(recorded) == 1
+    assert str(recorded[0].message) == (
+        "the optimization has no true answer: result.x and result.f are None, "
+        "feasible is False, and the Pareto archive is empty; the first skipped "
+        "evaluation failed with ValueError: bad row"
     )
-    assert observed.value.__cause__ is failure
+    assert result.x is None
+    assert result.f is None
+    assert result.feasible is False
+    assert result.best() is None
+    assert result.front() == (None, None)
+    assert len(result.pareto_archive) == 0
+    assert result.ctx.finish_reason == "empty_proposal"
 
 
 @allows_skipped_evaluation

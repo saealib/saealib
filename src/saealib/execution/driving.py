@@ -50,6 +50,7 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._active import _current_optimization
 from saealib.execution._archive_rows import (
     _STANDARD_COLUMNS,
+    _validate_true_provenance,
     add_owner_rows,
     append_archive_rows,
 )
@@ -852,7 +853,6 @@ class Optimizer(Component):
             )
         self._complete_written_rows(archive)
         if not len(candidates):
-            self._require_row_in_bounds(archive)
             return Proposal(candidates=candidates)
         ids = np.asarray(candidates.get_array("id")[: len(candidates)], dtype=np.int64)
         values = np.asarray(candidates.get_array("f")[: len(candidates)])
@@ -878,29 +878,14 @@ class Optimizer(Component):
             columns=(),
             problem=self.problem,
         )
-        if not unstored.any():
-            self._require_row_in_bounds(archive)
         return Proposal(candidates=candidates, plan=plan)
-
-    def _require_row_in_bounds(self, archive: Any) -> None:
-        """Refuse stored rows that cannot supply an initial population."""
-        if (
-            len(archive)
-            and not _in_bounds_rows(archive).any()
-            and getattr(self.initializer, "n_init_population", None) != 0
-        ):
-            raise ValidationError(
-                f"all {len(archive)} stored rows are outside the bounds of the "
-                "problem and no initial candidate is left to evaluate, so the run "
-                "has no initial population. Add candidates without 'f', or widen "
-                "the bounds"
-            )
 
     def _complete_written_rows(self, archive: Any) -> None:
         """Check and complete the rows an initializer wrote into the archive."""
         values = np.asarray(archive.get_array("f"))
         rows = np.flatnonzero(~np.isnan(values).any(axis=1))
         _check_stored_rows(self.problem, archive, rows)
+        _validate_true_provenance(archive, rows)
         self._derive_stored_cv(archive, rows)
         _warn_infinite_best_side(
             getattr(_current_optimization(), "_run", None),
@@ -1403,6 +1388,9 @@ def _intake(
     _warn_infinite_best_side(warning_run, owner, chosen, problem)
     if population is not None:
         population._extend_internal(owner.extract(chosen), preserve_ids=True)
+    for collection in (archive, pareto_archive, population):
+        if collection is not None and hasattr(collection, "_refresh_in_bounds"):
+            collection._refresh_in_bounds()
 
 
 def _promotion_planner(root: Any) -> bool:

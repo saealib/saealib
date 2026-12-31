@@ -116,14 +116,15 @@ def test_empty_merged_children_chain_the_first_skipped_failure(
         root, seed=1, evaluator=SerialEvaluator(on_failure="skip")
     ) as runtime:
         runtime.run()
-        with pytest.raises(ValidationError) as observed:
-            runtime.result()
+        with pytest.warns(RuntimeWarning, match="no true answer") as recorded:
+            result = runtime.result()
 
-    assert str(observed.value) == (
-        "Nothing could be evaluated. The first skipped evaluation failed with "
-        "ValueError: bad row."
+    assert "the first skipped evaluation failed with ValueError: bad row" in str(
+        recorded[0].message
     )
-    assert observed.value.__cause__ is failure
+    assert result.x is None and result.f is None
+    assert result.best() is None and result.feasible is False
+    assert len(result.pareto_archive) == 0
 
 
 def test_merged_result_uses_evaluating_child_problem_and_direction() -> None:

@@ -412,6 +412,7 @@ class ArchiveMixin:
         """Derive the ``in_bounds`` column of every row from its genome."""
         if IN_BOUNDS_COLUMN not in self._schema or not len(self):
             return
+        self._dense_genomes_view_cache = None
         inside = self._genomes_in_bounds(self.genomes)
         if not np.array_equal(self.get_array(IN_BOUNDS_COLUMN), inside):
             self.update_array(IN_BOUNDS_COLUMN, inside)
@@ -501,15 +502,31 @@ class ArchiveMixin:
         idx = self._find_idx(key_attr_val, incoming_genome)
 
         if idx is not None and self.duplicate_policy != "append":
+            existing_id = (
+                int(self.get_array("id")[idx]) if "id" in self.schema else incoming_id
+            )
+            if (
+                "id" in self.schema
+                and incoming_id is not None
+                and incoming_id != -1
+                and incoming_id != existing_id
+                and np.any(
+                    self.get_array("id")[np.arange(len(self)) != idx] == incoming_id
+                )
+            ):
+                raise ValidationError(f"Duplicate candidate id {incoming_id}")
             if self.duplicate_policy == "keep_first":
+                if (
+                    "id" in self.schema
+                    and incoming_id is not None
+                    and existing_id is not None
+                ):
+                    self._record_alias(incoming_id, existing_id)
                 return idx
 
             # A retry of the same candidate is a value-only update.  A spatial
             # duplicate from another candidate must replace the whole row so
             # that the ID remains provenance-correct.
-            existing_id = (
-                int(self.get_array("id")[idx]) if "id" in self.schema else incoming_id
-            )
             if incoming_id == existing_id and "id" in self.schema:
                 values = {
                     key: np.asarray(value, dtype=self._schema[key].dtype).reshape(
@@ -625,6 +642,96 @@ class ArchiveMixin:
         if indices.size > 0:
             return int(indices[0])
         return None
+
+    def _first_point_matches(
+        self, collection: GenomeBatch, query: GenomeBatch
+    ) -> np.ndarray:
+        """Return the first collection row matching each query genome.
+
+        Matching uses the same identity rule as archive duplicate detection:
+        the fingerprint service, the equivalence service, or the configured
+        archive tolerance.  A query with no match gets ``-1``.
+        """
+        result = np.full(len(query), -1, dtype=np.intp)
+        if not len(query) or not len(collection):
+            return result
+        if self._identity_mode == "equivalence":
+            service = self._equivalence_service
+            if service is None:
+                raise ValidationError(
+                    "Archive duplicate detection requires EquivalenceService"
+                )
+            find_matches = getattr(service, "find_matches", None)
+            if callable(find_matches):
+                matches = np.asarray(find_matches(collection, query), dtype=np.intp)
+                if matches.shape != (len(query),):
+                    raise ValidationError(
+                        "EquivalenceService returned an invalid match array"
+                    )
+                return matches
+            for position in range(len(query)):
+                target = query.take([position])
+                for index in range(len(collection)):
+                    pair = type(collection).concat((collection.take([index]), target))
+                    mask = np.asarray(service.find_duplicates(pair), dtype=bool)
+                    if mask.shape != (2,):
+                        raise ValidationError(
+                            "EquivalenceService returned an invalid duplicate mask"
+                        )
+                    if mask[1]:
+                        result[position] = index
+                        break
+            return result
+        if self._identity_mode == "fingerprint" or (
+            self._fingerprint_service is not None
+            and isinstance(collection, DenseVectorBatch)
+            and isinstance(query, DenseVectorBatch)
+        ):
+            service = self._fingerprint_service
+            if service is None:
+                raise ValidationError(
+                    "Archive duplicate detection requires FingerprintService"
+                )
+            stored = service.fingerprint(collection)
+            queried = service.fingerprint(query)
+            if len(stored) != len(collection) or len(queried) != len(query):
+                raise ValidationError(
+                    "FingerprintService returned an invalid number of fingerprints"
+                )
+
+            def key(fingerprint: Hashable) -> Hashable:
+                try:
+                    hash(fingerprint)
+                except TypeError:
+                    return ("repr", repr(fingerprint))
+                return fingerprint
+
+            positions: dict[Hashable, int] = {}
+            for index, fingerprint in enumerate(stored):
+                positions.setdefault(key(fingerprint), index)
+            for position, fingerprint in enumerate(queried):
+                match = positions.get(key(fingerprint))
+                if match is not None:
+                    result[position] = match
+            return result
+        if isinstance(collection, DenseVectorBatch) and isinstance(
+            query, DenseVectorBatch
+        ):
+            stored = np.asarray(collection.array, dtype=np.float64)
+            for position, row in enumerate(query.array):
+                matches = np.all(
+                    np.isclose(stored, row, atol=self.atol, rtol=self.rtol), axis=1
+                )
+                if matches.any():
+                    result[position] = int(np.flatnonzero(matches)[0])
+            return result
+        raise ValidationError(
+            "Archive point matching requires identity services for opaque genomes"
+        )
+
+    def _same_point(self, left: GenomeBatch, right: GenomeBatch) -> bool:
+        """Return whether two single-row genomes name the same point."""
+        return bool(self._first_point_matches(left, right)[0] == 0)
 
     def _ensure_fingerprint_index(self: Any) -> None:
         if self._fingerprint_index is not None:
@@ -906,6 +1013,7 @@ class ArchiveMixin:
             kwargs["rtol"] = self._rtol_override
         result = self.__class__(self.attrs, capacity, **kwargs)
         result._run_token = self._run_token
+        result._copy_alias_state_from(self)
         return result
 
 

@@ -105,6 +105,7 @@ def test_parallel_execution_matches_sequential(tmp_path):
         result.labels for result in sequential
     ]
     for expected, actual in zip(sequential, parallel, strict=True):
+        assert expected.best_f is not None and actual.best_f is not None
         assert expected.best_f.tolist() == actual.best_f.tolist()
         assert expected.fe == actual.fe
 

@@ -26,15 +26,7 @@ class Defect:
         )
 
 
-DEFECTS: tuple[Defect, ...] = (
-    Defect(
-        "low_fidelity_rows_marked_true",
-        "low-fidelity rows are stored in the archive with objective_source true",
-        AssertionError,
-        ("fidelity 0 value was stored as true",),
-        condition=lambda c: bool(c.get("fidelity_evaluator")),
-    ),
-)
+DEFECTS: tuple[Defect, ...] = ()
 
 
 def matching_defects(config: Mapping[str, Any]) -> tuple[Defect, ...]:

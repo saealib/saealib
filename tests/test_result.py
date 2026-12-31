@@ -106,16 +106,20 @@ def test_minimize_and_maximize_results_match_driven_observation():
         assert isinstance(result.ctx, DrivenObservation)
         assert result.fe == result.ctx.fe
         assert result.gen == result.ctx.gen
-        best_x, best_f = result.best()
+        best = result.best()
+        assert best is not None
+        best_x, best_f = best
         np.testing.assert_array_equal(result.x, best_x)
         np.testing.assert_array_equal(result.f, best_f)
 
 
 def test_single_objective_min_and_max():
     state = _state([[4], [1], [2]], [0, 0, 0], [-1])
-    assert _result_from_observation(state).f[0] == 1
+    single = _result_from_observation(state)
+    assert single.f is not None and single.f[0] == 1
     state = _state([[4], [1], [2]], [0, 0, 0], [1])
-    assert _result_from_observation(state).f[0] == 4
+    single = _result_from_observation(state)
+    assert single.f is not None and single.f[0] == 4
 
 
 def test_multi_objective_front_is_recomputed_from_main_archive():
@@ -127,7 +131,8 @@ def test_multi_objective_front_is_recomputed_from_main_archive():
     )
     result = _result_from_observation(state)
     np.testing.assert_array_equal(result.f, [[1, 9], [9, 1]])
-    front_x, front_f = result.front()
+    front = result.front()
+    front_x, front_f = front
     np.testing.assert_array_equal(front_f, [[1, 9], [9, 1]])
     np.testing.assert_array_equal(front_x, [[0, 1], [2, 3]])
 
@@ -135,7 +140,9 @@ def test_multi_objective_front_is_recomputed_from_main_archive():
 def test_multi_objective_best_uses_the_first_row_of_the_default_front():
     state = _state([[1, 9], [9, 1]], [0, 0], [-1, -1])
     result = _result_from_observation(state)
-    x, f = result.best()
+    best = result.best()
+    assert best is not None
+    x, f = best
     np.testing.assert_array_equal(f, [1, 9])
     np.testing.assert_array_equal(x, [0, 1])
 
@@ -151,7 +158,9 @@ def test_front_uses_the_criterion_sorter_like_best():
     result = _result_from_observation(state)
     criterion = ParetoComparator(sorter=inverted_sorter)
 
-    _, best_f = result.best(criterion)
+    best = result.best(criterion)
+    assert best is not None
+    _, best_f = best
     _, front_f = result.front(criterion)
 
     np.testing.assert_array_equal(best_f, [2, 2])
@@ -204,7 +213,9 @@ def test_front_accepts_a_custom_criterion():
     )
     np.testing.assert_array_equal(relaxed, [[1, 9], [9, 1], [2, 2]])
 
-    _, scalar = result.best(WeightedSumComparator())
+    best = result.best(WeightedSumComparator())
+    assert best is not None
+    _, scalar = best
     np.testing.assert_array_equal(scalar, [1, 9])
 
 
@@ -223,14 +234,22 @@ def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
     state = _state([[1.0], [2.0]], [10.0, 0.0], [-1.0])
     result = _result_from_observation(state)
     # Default criterion still prefers the feasible row by constraints.
-    np.testing.assert_array_equal(result.best()[1], [2.0])
+    default_best = result.best()
+    assert default_best is not None
+    np.testing.assert_array_equal(default_best[1], [2.0])
     relaxed = SingleObjectiveComparator(constraint_rule=IgnoreViolation())
-    np.testing.assert_array_equal(result.best(relaxed)[1], [1.0])
+    relaxed_best = result.best(relaxed)
+    assert relaxed_best is not None
+    np.testing.assert_array_equal(relaxed_best[1], [1.0])
     # FeasibilityFirst with a wide tolerance puts both rows in tier zero.
     tolerant = SingleObjectiveComparator(constraint_rule=FeasibilityFirst(eps_cv=20.0))
-    np.testing.assert_array_equal(result.best(tolerant)[1], [1.0])
+    tolerant_best = result.best(tolerant)
+    assert tolerant_best is not None
+    np.testing.assert_array_equal(tolerant_best[1], [1.0])
     strict = SingleObjectiveComparator(constraint_rule=FeasibilityFirst(eps_cv=0.0))
-    np.testing.assert_array_equal(result.best(strict)[1], [2.0])
+    strict_best = result.best(strict)
+    assert strict_best is not None
+    np.testing.assert_array_equal(strict_best[1], [2.0])
 
     multi = _result_from_observation(
         _state([[0.0, 0.0], [5.0, 5.0]], [1.0, 0.0], [-1.0, -1.0])
@@ -260,7 +279,9 @@ def test_single_objective_without_feasible_rows_keeps_the_first_minimum_cv_row()
     result = _result_from_observation(state)
 
     np.testing.assert_array_equal(result.f, [100])
-    np.testing.assert_array_equal(result.best()[1], [100])
+    best = result.best()
+    assert best is not None
+    np.testing.assert_array_equal(best[1], [100])
 
 
 def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
@@ -268,7 +289,9 @@ def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
 
     state = _state([[100], [1]], [0.2, 0.2], [-1])
     result = _result_from_observation(state)
-    np.testing.assert_array_equal(result.best()[1], [100])
+    first_best = result.best()
+    assert first_best is not None
+    np.testing.assert_array_equal(first_best[1], [100])
 
     for criterion in (
         SingleObjectiveComparator(),
@@ -276,15 +299,19 @@ def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
     ):
         order = criterion.sort_population(state.archive)
         assert order.tolist() == [1, 0]
-        np.testing.assert_array_equal(result.best(criterion)[1], [1])
+        best = result.best(criterion)
+        assert best is not None
+        np.testing.assert_array_equal(best[1], [1])
         np.testing.assert_array_equal(result.front(criterion)[1], [[1]])
 
 
 def test_feasibility_is_prioritized_and_impossible_uses_min_cv():
     state = _state([[100], [1], [2]], [0.1, 0, 0], [-1])
-    assert _result_from_observation(state).f[0] == 1
+    single = _result_from_observation(state)
+    assert single.f is not None and single.f[0] == 1
     state = _state([[100], [1], [2]], [0.5, 0.2, 0.3], [-1])
-    assert _result_from_observation(state).f[0] == 1
+    single = _result_from_observation(state)
+    assert single.f is not None and single.f[0] == 1
 
 
 def test_equality_tolerance_decides_feasibility_for_the_default_criterion():
@@ -298,7 +325,8 @@ def test_equality_tolerance_decides_feasibility_for_the_default_criterion():
         g=[[5e-5], [1e-3]],
         constraints=[constraint],
     )
-    assert _result_from_observation(state).f[0] == 1
+    single = _result_from_observation(state)
+    assert single.f is not None and single.f[0] == 1
 
 
 @pytest.mark.parametrize("direction", [[-1], [-1, -1]])
@@ -338,9 +366,28 @@ def test_feasible_stays_fixed_while_the_run_finds_a_feasible_solution():
     assert result.feasible is False
 
 
-def test_empty_archive_raises_validation_error():
-    with pytest.raises(ValidationError):
-        _result_from_observation(_state([], [], [-1]))
+def test_empty_archive_result_has_no_answer():
+    with pytest.warns(RuntimeWarning, match="no true answer"):
+        result = _result_from_observation(_state([], [], [-1]))
+    assert result.x is None
+    assert result.f is None
+    assert result.feasible is False
+    assert result.best() is None
+    assert result.front() == (None, None)
+    assert len(result.pareto_archive) == 0
+
+
+def test_multi_objective_empty_archive_result_has_no_answer():
+    state = _state(np.empty((0, 2)), np.empty((0,)), [-1, -1])
+    with pytest.warns(RuntimeWarning, match="no true answer") as recorded:
+        result = _result_from_observation(state)
+    assert len(recorded) == 1
+    assert result.x is None
+    assert result.f is None
+    assert result.feasible is False
+    assert result.best() is None
+    assert result.front() == (None, None)
+    assert result.pareto_archive.get_array("f").shape == (0, 2)
 
 
 def test_result_copies_arrays_and_normalizes_counters():
@@ -350,7 +397,7 @@ def test_result_copies_arrays_and_normalizes_counters():
     state.archive._arrays["x"][0, 0] = 99
     state.archive._arrays["f"][0, 0] = 99
     assert result.x[0] != 99
-    assert result.f[0] != 99
+    assert result.f is not None and result.f[0] != 99
     assert isinstance(result.fe, int)
     assert isinstance(result.gen, int)
 
@@ -400,6 +447,7 @@ def test_public_runtime_result_has_no_x_for_non_dense_spaces(checked_runtime, n_
         result = runtime.result()
 
     assert result.x is None
+    assert result.f is not None
     assert result.f.ndim == (1 if n_obj == 1 else 2)
     genomes = result.archive.extract(np.arange(len(result.archive))).genomes
     assert isinstance(genomes, PermutationBatch)

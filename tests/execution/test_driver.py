@@ -32,7 +32,6 @@ from _support.driven_runtimes import (
     scripted_runtime,
 )
 from _support.evaluation_plans import (
-    promotion_request_plan,
     replicated_request_plan,
     two_request_plan,
 )
@@ -1043,7 +1042,10 @@ def test_budget_mode_keeps_orphan_rows_in_the_archives_only() -> None:
             node.applied[-1]["ids"]
         )
         assert set(mapping.values()).issubset(set(archived["id"]))
-        assert not set(mapping.values()).intersection(archived["id"][: len(population)])
+        population_ids = set(
+            collection_rows(runtime.optimization.published.population)["id"]
+        )
+        assert not set(mapping.values()).intersection(population_ids)
         assert collection_rows(
             runtime.optimization.published.pareto_archive
         ) == _pareto_from_rows(runtime, archived)
@@ -2010,14 +2012,14 @@ def test_a_submit_failure_inside_poll_rolls_back_the_trial() -> None:
 # ------------------------------------------------- released records and tails
 
 
-def test_a_closed_record_without_a_value_is_adopted_and_replayed() -> None:
+def test_a_plan_over_the_budget_finishes_before_evaluating() -> None:
     node = ScriptedStrategy(n=2)
     runtime = scripted_runtime(node, max_pending=1, hard_max_fe=1)
     try:
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "hard_max_fe"
-        assert runtime.ledger.charged == 1
-        assert node.applied[-1]["evaluated"] == [True, False]
+        assert runtime.ledger.charged == 0
+        assert node.applied == []
         assert runtime.step() is StepStatus.FINISHED
     finally:
         runtime.close()
@@ -2073,31 +2075,28 @@ def test_a_native_replicate_orphan_is_folded_once() -> None:
             for value in archive.get_array("f")[: len(archive)]
         ]
         assert len(mapping) == 1
-        assert list(mapping.values()) == [2]
-        assert ids == [0, 2]
+        assert set(mapping.values()) == {2}
+        assert set(ids) == {0, 2}
         replicates = [
             float(np.asarray(update.result.f).reshape(-1)[0])
             for update in evaluator.updates
             if update.result is not None and int(update.request_id) in (1, 2)
         ]
-        assert values[1] == pytest.approx(sum(replicates) / len(replicates))
+        assert values[ids.index(2)] == pytest.approx(sum(replicates) / len(replicates))
     finally:
         runtime.close()
 
 
-def test_a_budget_exhausted_record_is_replayed_as_unevaluated() -> None:
+def test_a_plan_over_the_budget_does_not_charge_or_apply() -> None:
     evaluator = ScriptedEvaluator()
     node = ScriptedStrategy(n=2)
-    node.fail_apply_on[1] = RuntimeError("the node refused")
     runtime = scripted_runtime(node, evaluator, max_pending=1, hard_max_fe=1)
     try:
-        with pytest.raises(RuntimeError, match="refused"):
-            runtime.step()
-        assert runtime.ledger.charged == 1
         assert runtime.step() is StepStatus.FINISHED
+        assert runtime.ledger.charged == 0
         assert runtime.optimization.finish_reason == "hard_max_fe"
-        assert node.applied[-1]["evaluated"] == [True, False]
-        assert len(evaluator.submitted) == 1
+        assert node.applied == []
+        assert evaluator.submitted == []
     finally:
         runtime.close()
 
@@ -2211,7 +2210,7 @@ def test_a_failed_publication_leaves_the_released_mapping_unchanged() -> None:
         runtime.close()
 
 
-def test_a_released_plan_is_cancelled_and_its_late_result_ignored() -> None:
+def test_a_released_plan_recovers_received_rows_and_ignores_later_ones() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[1] = [("partial", 1)] + [("silent", 0)] * 20
     node = ScriptedStrategy(n=2, completion="partial_allowed", vary=True)
@@ -2222,14 +2221,15 @@ def test_a_released_plan_is_cancelled_and_its_late_result_ignored() -> None:
             runtime.step()
         published = settle_runtime(runtime)
         assert published is StepStatus.ADVANCED
-        assert evaluator.cancelled
-        assert runtime.optimization.orphan_ids(0) == {}
+        mapping = runtime.optimization.orphan_ids(0)
+        assert len(mapping) == 2
         released = node.applied[0]["x"]
+        archived_ids = collection_rows(runtime.optimization.published.archive)["id"]
+        assert set(mapping.values()).issubset(set(archived_ids))
         evaluator.script[1] = [("complete", 0)]
         settle_runtime(runtime)
         archived = collection_rows(runtime.optimization.published.archive)["x"]
-        for row in released:
-            assert not _holds(archived, row)
+        assert any(_holds(archived, row) for row in released)
     finally:
         runtime.close()
 
@@ -2252,9 +2252,15 @@ def test_a_kept_row_keeps_its_declared_columns() -> None:
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
         assert settle_runtime(runtime) is StepStatus.ADVANCED
-        scores = runtime.optimization.published.archive.get_array("score").tolist()
-        assert scores[-2:] == [10.0, 20.0]
-        assert len(runtime.optimization.orphan_ids(0)) == 2
+        archive = runtime.optimization.published.archive
+        scores = archive.get_array("score").tolist()
+        ids = archive.get_array("id").tolist()
+        mapping = runtime.optimization.orphan_ids(0)
+        assert len(mapping) == 2
+        assert [scores[ids.index(row_id)] for row_id in sorted(mapping.values())] == [
+            10.0,
+            20.0,
+        ]
     finally:
         runtime.close()
 
@@ -2282,8 +2288,8 @@ def test_a_partly_submitted_plan_is_cancelled_at_publish() -> None:
         old = getattr(raised.value, "ticket", None)
         assert isinstance(old, _PlanTicket)
         assert settle_runtime(runtime) is StepStatus.ADVANCED
-        assert old.state is _TicketState.CANCELLED
-        assert runtime.optimization.orphan_ids(0) == {}
+        assert old.state is _TicketState.RELEASED
+        assert len(runtime.optimization.orphan_ids(0)) == 2
     finally:
         runtime.close()
 
@@ -3769,7 +3775,8 @@ def test_a_refused_cancellation_is_consumed_and_discarded() -> None:
             runtime.step()
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         released = node.applied[0]["x"]
-        assert runtime.optimization.orphan_ids(0) == {}
+        mapping = runtime.optimization.orphan_ids(0)
+        assert len(mapping) == 2
         status = runtime.step()
         for _ in range(6):
             if status is not StepStatus.WAITING:
@@ -3779,7 +3786,10 @@ def test_a_refused_cancellation_is_consumed_and_discarded() -> None:
         assert 1 not in attempts
         archived = collection_rows(runtime.optimization.published.archive)["x"]
         for row in released:
-            assert not _holds(archived, row)
+            assert _holds(archived, row)
+        assert set(mapping.values()).issubset(
+            set(collection_rows(runtime.optimization.published.archive)["id"])
+        )
         assert runtime.ledger.pending_arrivals() == 0
     finally:
         runtime.close()
@@ -4049,7 +4059,7 @@ def test_a_released_record_that_fails_ends_without_a_retry() -> None:
         runtime.close()
 
 
-def test_a_released_record_in_reproducible_mode_leaves_nothing_outstanding() -> None:
+def test_a_released_record_recovers_without_outstanding_work() -> None:
     evaluator = RefusingCancelEvaluator()
     evaluator.script[1] = [("partial", 1)] + [("silent", 0)] * 3 + [("fail", 0)]
     node = ScriptedStrategy(n=2, completion="partial_allowed", vary=True)
@@ -4060,7 +4070,7 @@ def test_a_released_record_in_reproducible_mode_leaves_nothing_outstanding() -> 
             runtime.step()
         run_steps(runtime, 2)
         assert runtime.ledger.outstanding() == 0
-        assert runtime.optimization.orphan_ids(0) == {}
+        assert len(runtime.optimization.orphan_ids(0)) == 1
         attempts = [int(record.metadata["attempt"]) for record in evaluator.submitted]
         assert 1 not in attempts
     finally:
@@ -4435,30 +4445,6 @@ def test_an_empty_close_keeps_a_released_replicate_record_s_rows() -> None:
         runtime.close()
 
 
-def test_an_empty_close_keeps_a_released_promotion_record_s_rows() -> None:
-    evaluator = ScriptedEvaluator()
-    node = EmptyRetry(n=2, plan_factory=promotion_request_plan)
-    runtime = scripted_runtime(node, evaluator, seed=337, failed_trial_results="budget")
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        step0_ids = {int(record.request_id) for record in evaluator.submitted}
-        error = RuntimeError("the node refused")
-        node.fail_apply_on[len(node.applied) + 1] = error
-        fail_step(runtime, error)
-        entry = runtime.optimization.plans[-1]
-        assert entry.ticket is not None
-        assert settle_runtime(runtime) is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
-        assert runtime.optimization.step_index == 2
-        assert entry.ticket.state is _TicketState.CANCELLED
-        request_ids = {
-            int(record.request_id) for record in evaluator.submitted
-        } - step0_ids
-        _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids), step=1)
-    finally:
-        runtime.close()
-
-
 def test_a_replicate_fold_with_a_failed_status_keeps_no_rows() -> None:
     evaluator = ScriptedEvaluator()
     node = ScriptedStrategy(n=2, plan_factory=replicated_request_plan)
@@ -4656,15 +4642,13 @@ def test_a_second_submission_failure_never_publishes_with_an_arrival_unread() ->
         runtime.close()
 
 
-def test_a_released_record_that_ends_over_budget_keeps_no_rows() -> None:
+def test_a_plan_over_budget_before_a_failed_attempt_stops_without_rows() -> None:
     def plan(strategy: ScriptedStrategy, offspring: Population) -> EvaluationPlan:
         if len(strategy.attempts) == 1:
             return two_request_plan(strategy, offspring)
         return EvaluationPlan.of(offspring.get_array("id"))
 
     evaluator = ScriptedEvaluator()
-    evaluator.script[1] = [("partial", 1)] + [("silent", 0)] * 3
-    evaluator.script[2] = [("silent", 0)] * 6
     node = ScriptedStrategy(
         n=4, completion="partial_allowed", plan_factory=plan, vary=True
     )
@@ -4678,14 +4662,11 @@ def test_a_released_record_that_ends_over_budget_keeps_no_rows() -> None:
         failed_trial_results="budget",
     )
     try:
-        fail_step(runtime, node.fail_apply_on[1])
-        status = runtime.step()
-        for _ in range(10):
-            if status is not StepStatus.WAITING:
-                break
-            status = runtime.step()
-        assert runtime.ledger.charged <= 3
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
+        assert runtime.ledger.charged == 0
         assert runtime.ledger.outstanding() == 0
+        assert runtime.optimization.published.archive.get_array("id").tolist() == []
     finally:
         runtime.close()
 
@@ -6526,6 +6507,7 @@ def test_a_failing_observation_build_leaves_the_attempt_adoptable(
         assert raised.value is first_failure
         first_ticket = runtime.optimization.plans[0].ticket
         assert first_ticket is not None and not first_ticket.complete
+        evaluator.script[1] = [("complete", 0)]
         monkeypatch.setattr(driver_module, "OptimizationState", failing_build)
         with pytest.raises(RuntimeError) as raised:
             runtime.step()

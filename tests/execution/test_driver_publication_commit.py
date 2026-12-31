@@ -14,7 +14,6 @@ from _support.collection_helpers import collection_rows
 from _support.driven_runtimes import scripted_runtime
 from _support.evaluation_plans import (
     grouped_plan,
-    promotion_request_plan,
     replicated_request_plan,
     two_request_plan,
 )
@@ -27,7 +26,7 @@ from _support.ledger_helpers import (
     failed_update,
     ledger_owner,
 )
-from _support.narrowing import plan_ticket, require, root_strategy
+from _support.narrowing import event_context, plan_ticket, require, root_strategy
 from _support.runtime_control import fail_step, run_steps, settle_runtime
 from _support.scripted_evaluators import RefusingEvaluator, ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
@@ -251,13 +250,15 @@ def test_a_first_stage_failure_makes_no_irreversible_call(
 def test_a_budget_publication_failure_before_keeping_rows_calls_nothing() -> None:
     runtime = scripted_runtime(ScriptedStrategy(n=2), failed_trial_results="budget")
     counts = _count_calls(runtime)
-    _prepare_failure(runtime, "_prepare_publish", "keep")
+    original = runtime.optimization._keep_released_rows
+    runtime.optimization._keep_released_rows = _raise_stage
     try:
         with pytest.raises(RuntimeError, match="first stage failed"):
             runtime.step()
         assert counts == {"cancel": 0, "release_ticket": 0, "publish": 0}
         assert runtime.optimization.step_index == 0
     finally:
+        runtime.optimization._keep_released_rows = original
         runtime.close()
 
 
@@ -538,33 +539,6 @@ def test_a_suspended_replicate_record_projects_a_status_without_rows() -> None:
         runtime.close()
 
 
-def test_a_suspended_continuation_ticket_is_marked_and_closed() -> None:
-    evaluator = ScriptedEvaluator()
-    node = ScriptedStrategy(n=2, plan_factory=promotion_request_plan)
-    node.fail_apply_on[1] = RuntimeError("the node refused")
-    runtime = scripted_runtime(node, evaluator, failed_trial_results="budget")
-    try:
-        with pytest.raises(RuntimeError, match="node refused"):
-            runtime.step()
-        entry = runtime.optimization.plans[0]
-        assert entry.continuation_ticket is not None
-        assert entry.ticket is not None
-        entry.ticket.requests.clear()
-        trial = runtime.optimization._begin(
-            trial_step := runtime.optimization.step_index,
-            runtime.optimization._memory.get(trial_step),
-            None,
-        )
-        runtime.optimization._fix_step_records(trial)
-        assert entry.ticket.state is _TicketState.SUSPENDED
-        assert entry.continuation_ticket.state is _TicketState.SUSPENDED
-        assert trial.orphans == {entry.key}
-        runtime.optimization._publish(trial, finish_reason="empty_proposal")
-        assert entry.continuation_ticket.closed is True
-    finally:
-        runtime.close()
-
-
 def test_a_suspended_record_at_the_head_does_not_block_later_records() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[2] = [("silent", 0)] * 20
@@ -662,19 +636,13 @@ def _signal_inside(runtime: _Runtime, attribute: str, *, times: int = 1) -> None
 
 
 @pytest.mark.parametrize(
-    "position", ["cancel", "release", "publish", "deliver", "swap", "finish"]
+    "position", ["release", "publish", "deliver", "swap", "finish"]
 )
 def test_a_sigint_at_each_commit_stage_finishes_the_publication(
     position: str,
 ) -> None:
     evaluator = ScriptedEvaluator()
-    if position == "cancel":
-        node = DistinctPlans(n=2)
-        runtime = scripted_runtime(node, evaluator)
-        _failed_attempts(node, runtime, 1)
-        _closing_node(node)
-        node.fail_apply_on.clear()
-    elif position in {"release", "deliver"}:
+    if position in {"release", "deliver"}:
         node = DistinctPlans(n=2, completion="partial_allowed")
         node.fail_apply_on[1] = RuntimeError("the node refused")
         node.fail_apply_on[2] = RuntimeError("the node refused")
@@ -1086,7 +1054,7 @@ def test_a_second_sigint_while_stopping_handles_makes_the_run_fatal() -> None:
     _failed_attempts(node, runtime, 2)
     _closing_node(node)
     node.fail_apply_on.clear()
-    _signal_inside(runtime, "cancel", times=2)
+    _signal_inside(runtime, "release_ticket", times=2)
     try:
         with pytest.raises(KeyboardInterrupt):
             runtime.step()
@@ -1116,8 +1084,8 @@ def test_a_custom_handler_interrupt_makes_the_run_fatal() -> None:
         signal.raise_signal(signal.SIGINT)
 
     signal.signal(signal.SIGINT, handler)
-    original = runtime.ledger.cancel
-    runtime.ledger.cancel = counting_cancel
+    original = runtime.ledger.release_ticket
+    runtime.ledger.release_ticket = counting_cancel
     try:
         with pytest.raises(KeyboardInterrupt):
             runtime.step()
@@ -1125,7 +1093,7 @@ def test_a_custom_handler_interrupt_makes_the_run_fatal() -> None:
         assert runtime.fatal is True
         assert signal.getsignal(signal.SIGINT) is handler
     finally:
-        runtime.ledger.cancel = original
+        runtime.ledger.release_ticket = original
         signal.signal(signal.SIGINT, saved)
         runtime.close()
 
@@ -1152,14 +1120,14 @@ def test_a_base_exception_from_a_closing_call_makes_the_run_fatal() -> None:
     node.fail_apply_on.clear()
     events: list[Any] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
-    original = runtime.ledger.cancel
+    original = runtime.ledger.release_ticket
     before = runtime.optimization.step_index
 
     def stop(ticket: _PlanTicket, *, walk: Any = None) -> None:
         del ticket, walk
         raise SystemExit("stop")
 
-    runtime.ledger.cancel = stop
+    runtime.ledger.release_ticket = stop
     try:
         with pytest.raises(SystemExit):
             runtime.step()
@@ -1169,7 +1137,7 @@ def test_a_base_exception_from_a_closing_call_makes_the_run_fatal() -> None:
         assert runtime.ledger._published_mark < before + 1
         assert events == []
     finally:
-        runtime.ledger.cancel = original
+        runtime.ledger.release_ticket = original
         runtime.close()
 
 
@@ -1380,19 +1348,19 @@ def test_a_second_interrupt_mid_bookkeeping_is_fatal_and_close_returns_handles()
     _failed_attempts(node, runtime, 1)
     _closing_node(node)
     node.fail_apply_on.clear()
-    cancel = runtime.ledger.cancel
+    cancel = runtime.ledger.release_ticket
 
     def interrupted(ticket: _PlanTicket, *, walk: Any = None) -> None:
         del ticket, walk
         raise KeyboardInterrupt
 
-    runtime.ledger.cancel = interrupted
+    runtime.ledger.release_ticket = interrupted
     try:
         with pytest.raises(KeyboardInterrupt):
             runtime.step()
         assert runtime.fatal is True
     finally:
-        runtime.ledger.cancel = cancel
+        runtime.ledger.release_ticket = cancel
         runtime.close()
     assert runtime.closed
 
@@ -1501,7 +1469,9 @@ def test_closing_request_events_come_after_the_real_arrivals() -> None:
         runtime.close()
 
 
-def test_a_handler_registered_during_cancel_receives_the_next_step() -> None:
+def test_a_handler_registered_during_cancel_receives_the_next_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     class RegisterOnCancel(ScriptedEvaluator):
         runtime: _Runtime
 
@@ -1509,6 +1479,13 @@ def test_a_handler_registered_during_cancel_receives_the_next_step() -> None:
             super().__init__()
             self.plan_events: list[PostEvaluationEvent] = []
             self.request_events: list[PostEvaluationRequestEvent] = []
+            self.delay_requests = False
+
+        def submit(self, request: Any, problem: Any) -> Any:
+            handle = super().submit(request, problem)
+            if self.delay_requests:
+                self.delays[int(request.request_id)] = 2
+            return handle
 
         def cancel(self, handle: Any) -> bool:
             self.runtime.callbacks.register(
@@ -1520,22 +1497,42 @@ def test_a_handler_registered_during_cancel_receives_the_next_step() -> None:
             return super().cancel(handle)
 
     evaluator = RegisterOnCancel()
-    node = ScriptedStrategy(n=2, completion="partial_allowed", vary=True)
-    runtime = scripted_runtime(node, evaluator)
+    node = ScriptedStrategy(n=1, vary=True)
+    node.supports_async_refill = True
+    runtime = scripted_runtime(node, evaluator, max_pending=1)
     evaluator.runtime = runtime
+    real_state = driver_module.OptimizationState
+    failures = [1]
+
+    def fail_once(**kwargs: Any) -> Any:
+        if failures[0]:
+            failures[0] -= 1
+            raise RuntimeError("observation build")
+        return real_state(**kwargs)
+
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
-        evaluator.script[2] = [("partial", 1)] + [("silent", 0)] * 30
-        node.fail_apply_on[2] = RuntimeError("reject first attempt")
-        with pytest.raises(RuntimeError):
-            settle_runtime(runtime)
+        evaluator.delay_requests = True
+        monkeypatch.setattr(driver_module, "OptimizationState", fail_once)
+        with pytest.raises(RuntimeError, match="observation build"):
+            runtime.step()
+        canceled_request = int(evaluator.submitted[-1].request_id)
         assert settle_runtime(runtime) is StepStatus.ADVANCED
-        assert evaluator.request_events == []
-        assert evaluator.plan_events == []
+        assert evaluator.cancelled == [canceled_request]
         assert settle_runtime(runtime) is StepStatus.ADVANCED
-        assert [
+        request_ids = [
             int(require(event.request_id)) for event in evaluator.request_events
-        ] == [4]
+        ]
+        plan_ids = [int(require(event.request_id)) for event in evaluator.plan_events]
+        assert len(request_ids) == 1 and request_ids[0] != canceled_request
+        assert plan_ids == request_ids
+        assert request_ids[0] in {
+            int(request.request_id) for request in evaluator.submitted
+        }
+        assert all(
+            event_context(event).step == 2
+            for event in (*evaluator.request_events, *evaluator.plan_events)
+        )
     finally:
         runtime.close()
 
@@ -1556,7 +1553,7 @@ def test_a_late_handler_receives_this_step_with_another_subscriber() -> None:
 
     evaluator = RegisterOnCancel()
     node = ScriptedStrategy(n=2, completion="partial_allowed", vary=True)
-    runtime = scripted_runtime(node, evaluator)
+    runtime = scripted_runtime(node, evaluator, hard_max_fe=4)
     evaluator.runtime = runtime
     runtime.callbacks.register(PostEvaluationRequestEvent, lambda event: None)
     try:
@@ -1565,8 +1562,14 @@ def test_a_late_handler_receives_this_step_with_another_subscriber() -> None:
         node.fail_apply_on[2] = RuntimeError("reject first attempt")
         with pytest.raises(RuntimeError):
             settle_runtime(runtime)
-        assert settle_runtime(runtime) is StepStatus.ADVANCED
-        assert evaluator.request_events
+        evaluator.script[2] = [("complete", 0)]
+        assert runtime.step() is StepStatus.FINISHED
+        assert evaluator.cancelled
+        assert [
+            (int(require(event.request_id)), require(event.status))
+            for event in evaluator.request_events
+        ] == [(2, EvaluationStatus.CANCELLED)]
+        assert all(event_context(event).step == 1 for event in evaluator.request_events)
     finally:
         runtime.close()
 
@@ -2414,12 +2417,9 @@ def test_an_interrupted_first_issue_keeps_its_records_in_the_published_plan() ->
             6,
         ]
         assert runtime.ledger.charged == 5
-        assert collection_rows(runtime.optimization.published.archive)["id"] == [
-            0,
-            1,
-            2,
-            3,
-        ]
+        archived_ids = collection_rows(runtime.optimization.published.archive)["id"]
+        assert set(archived_ids) == {0, 1, 2, 3}
+        assert archived_ids[0] == 3
     finally:
         runtime.close()
 

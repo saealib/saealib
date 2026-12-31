@@ -1084,11 +1084,10 @@ class _Runtime:
         omitted.  It is an identifier only and takes no part in a plan's logical
         identity.
     failed_trial_results : str, optional
-        ``"reproducible"`` cancels the records a retry of their step does not
-        adopt when the step publishes and ignores their later arrivals.
-        ``"budget"`` waits for those records inside the step, keeps their
-        delivered rows in the step's archives under fresh candidate IDs, and
-        never delivers them to the population or to ``apply_results``.
+        Accepted result-mode name, either ``"reproducible"`` or ``"budget"``.
+        In both modes delivered rows of a failed trial are recovered under
+        fresh candidate IDs when a retry uses a different plan; ``"budget"`` is
+        refused for a refilling run.
     trace : bool, optional
         Whether the role boundary keeps a trace of every call.  The trace is
         append-only: a rolled-back trial leaves the records it wrote in place.
@@ -1158,6 +1157,11 @@ class _Runtime:
         self.failed_trial_results = failed_trial_results
         self.data: dict[str, Any] = {}
         self.portable_checkpointing = bool(portable_checkpointing)
+        from saealib.planning import _fidelity_planner_error
+
+        fidelity_refusal = _fidelity_planner_error(root)
+        if fidelity_refusal is not None:
+            raise fidelity_refusal
         if _carries_optimization_role(root):
             if _binding_of(root) is not None:
                 raise _already_bound(root, Position.root())
@@ -2185,6 +2189,22 @@ class _Optimization:
             x,
         )
 
+    def _refresh_collection_bounds(self, *collections: Any) -> None:
+        """Recompute ``in_bounds`` when the problem space of the node changed."""
+        space = getattr(self.problem, "space", None)
+        if space is None:
+            return
+        for collection in collections:
+            if collection is None:
+                continue
+            if getattr(collection, "space", None) is not space:
+                try:
+                    collection.space = space
+                except AttributeError:
+                    continue
+            if hasattr(collection, "_refresh_in_bounds"):
+                collection._refresh_in_bounds()
+
     @property
     def _owns_run(self) -> bool:
         """Return whether this optimization owns the run's lifecycle."""
@@ -2420,10 +2440,7 @@ class _Optimization:
         entry = self._plan_of(trial)
         if entry is not None and not self._own_complete(trial, entry):
             return "evaluations"
-        if (
-            self._run.failed_trial_results == "budget"
-            and not self._step_records_complete(trial)
-        ):
+        if not self._step_records_complete(trial):
             return "orphans"
         return None
 
@@ -2499,9 +2516,9 @@ class _Optimization:
 
     def _finish_events(self, reason: str) -> Iterator[Any]:
         """Yield the notifications of one finishing run in order."""
-        yield from self._run_start_events()
         self._mark_finished(reason)
         self._drop_attempts()
+        yield from self._run_start_events()
         yield RunEndEvent(ctx=self._observation)
         yield from self._run._take_role_events()
 
@@ -2522,6 +2539,8 @@ class _Optimization:
         ):
             return
         if len(trial.archive) != 0 and len(trial.population) != 0:
+            return
+        if len(trial.archive) != 0 and not _in_bounds_rows(trial.archive).any():
             return
         strategy = getattr(self.root, "strategy", None)
         name = (
@@ -2569,7 +2588,7 @@ class _Optimization:
         trial.row_requests = row_requests
         self._propose(trial)
         if trial.shortfall:
-            return self._finish_initial_shortfall(trial)
+            return self._finish_shortfall(trial)
         self._run._check_close()
         entry = self._plan_of(trial)
         if entry is None:
@@ -2590,6 +2609,43 @@ class _Optimization:
         events, trial.deferred_events = trial.deferred_events, []
         for event in events:
             self._run._dispatch(event)
+
+    def _finish_shortfall(self, trial: _Trial) -> StepStatus:
+        """Finish a step whose plan is over budget without evaluating the plan.
+
+        Already evaluated rows (queued row requests or evaluations recovered
+        from a failed attempt) belong to the published state, so they are
+        published with the stop reason; a step that established nothing is
+        rolled back without a publication.
+        """
+        if not trial.recovered:
+            keys = tuple(
+                key
+                for key in self._step_plans.get(trial.step, ())
+                if key != trial.plan_key
+            )
+            if keys:
+                self._fix_step_records(trial)
+                self._keep_released_rows(trial, keys)
+                trial.recovered = True
+        published = self.published
+
+        def grew(left: Any, right: Any) -> bool:
+            if len(left) != len(right):
+                return True
+            if "id" in left.schema and "id" in right.schema:
+                return not np.array_equal(
+                    left.get_array("id")[: len(left)],
+                    right.get_array("id")[: len(right)],
+                )
+            return False
+
+        carried = bool(trial.row_requests) or grew(trial.archive, published.archive)
+        if carried:
+            self._stop_cause = "hard_max_fe"
+            self._publish(trial, finish_reason="hard_max_fe")
+            return self._finish("hard_max_fe")
+        return self._finish_initial_shortfall(trial)
 
     def _finish_initial_shortfall(self, trial: _Trial) -> StepStatus:
         """Finish on an initial shortfall without publishing a step or its events."""
@@ -2766,6 +2822,9 @@ class _Optimization:
         self._trial = trial
         self._translator.set_trial(trial)
         self._on_failure(lambda trial=trial: self._undo_trial(trial))
+        self._refresh_collection_bounds(
+            trial.population, trial.archive, trial.pareto_archive
+        )
         memory.rows = rows
         if rows:
             _append_evaluated_rows(self, trial, self._rows[:rows])
@@ -2832,17 +2891,12 @@ class _Optimization:
                 )
             plan = self._plan_for(trial, proposal.plan)
             _require_plan_rows(plan, candidates, role)
-            if (
-                trial.step == 0
-                and getattr(self.root, "initializer", None) is not None
-                and trial.limit is not None
-                and plan.requests
-            ):
-                required = sum(
-                    len(request.candidate_ids) * request.replicates
-                    for request in plan.requests
+            if trial.limit is not None and plan.requests:
+                unmatched = self._unmatched_plan_rows(
+                    plan, candidates, self.tables.ledger_step
                 )
-                if required > int(trial.limit):
+                remaining = self.tables.ledger.remaining_fe(self.problem)
+                if remaining is not None and unmatched > int(remaining):
                     trial.shortfall = True
         except BaseException:
             self._dispatch_deferred_events(trial)
@@ -2867,6 +2921,7 @@ class _Optimization:
         capacity.  A replicated request is split over its rows, and every part
         keeps all replicates.
         """
+        _refuse_plan_fidelity(plan)
         for request in plan.requests:
             self.tables.ledger._estimated_cost(request)
         memory = trial.memory
@@ -3000,6 +3055,47 @@ class _Optimization:
             raise
         self._attach(entry, ticket)
 
+    def _left_behind_record(self, identity: str | None) -> _Request | None:
+        """Return the earliest adoptable left-behind record for one identity."""
+        for record in self.tables.ledger.lookup(identity):
+            if not record.ticket.left_behind:
+                continue
+            if (
+                self.tables.ledger.on_failure == "raise"
+                and record.state is _RequestState.CLOSED
+                and record.final_produced
+                and self._record_failed(record)
+            ):
+                continue
+            return record
+        return None
+
+    def _unmatched_plan_rows(
+        self,
+        plan: EvaluationPlan,
+        candidates: Population,
+        step: int,
+    ) -> int:
+        """Return the row count of requests that are not already adoptable."""
+        ledger = self.tables.ledger
+        identities = ledger.identities(
+            plan,
+            candidates,
+            owner=self.position,
+            step=step,
+            problem=self.problem,
+        )
+        total = 0
+        identity_index = 0
+        for request in plan.requests:
+            rows = len(request.candidate_ids)
+            for _ in range(request.replicates):
+                identity = identities[identity_index]
+                identity_index += 1
+                if rows and self._left_behind_record(identity) is None:
+                    total += rows
+        return total
+
     def _adoptable(
         self,
         plan: EvaluationPlan,
@@ -3015,18 +3111,9 @@ class _Optimization:
             step=step,
             problem=self.problem,
         ):
-            for record in self.tables.ledger.lookup(identity):
-                if not record.ticket.left_behind:
-                    continue
-                if (
-                    self.tables.ledger.on_failure == "raise"
-                    and record.state is _RequestState.CLOSED
-                    and record.final_produced
-                    and self._record_failed(record)
-                ):
-                    continue
+            record = self._left_behind_record(identity)
+            if record is not None:
                 records.append(record)
-                break
         return records
 
     def _record_failed(self, record: _Request) -> bool:
@@ -3367,7 +3454,11 @@ class _Optimization:
         if failure is not None:
             raise failure
         if self._trial is not None:
-            self._trial.archive._refresh_in_bounds()
+            self._refresh_collection_bounds(
+                self._trial.population,
+                self._trial.archive,
+                self._trial.pareto_archive,
+            )
         return result
 
     def _apply(self, trial: _Trial, results: ProposalResults) -> None:
@@ -3499,6 +3590,9 @@ class _Optimization:
             return self._close_or_wait(trial)
         self._propose(trial)
         self._run._check_close()
+        if trial.shortfall:
+            self._stop_cause = "hard_max_fe"
+            return self._close_or_wait(trial)
         entry = self._plan_of(trial)
         if entry is None:
             if self._attempt_worked(trial):
@@ -3782,16 +3876,37 @@ class _Optimization:
         """Write the values the delivered arrivals establish; return their rows."""
         working = self._working(trial, entry)
         written: set[int] = set()
+        orphans = (
+            ()
+            if trial.recovered
+            else tuple(
+                key
+                for key in self._step_plans.get(trial.step, ())
+                if key != entry.key and key in trial.orphans
+            )
+        )
         if entry.promotion or entry.replicate:
+            if orphans:
+                self._keep_released_rows(trial, orphans)
+                trial.recovered = True
             for rows in _plan_rows(entry, self._plan_prefix(entry), self):
                 written |= self._write_row_set(trial, working, rows)
             return written
-        ordered: list[_Arrival] = []
-        for records in entry.request_groups().values():
-            record = records[0]
-            ordered.extend(arrival for arrival in new if arrival.record is record)
-        for rows in _plan_rows(entry, ordered, self):
-            written |= self._write_row_set(trial, working, rows)
+        events: list[tuple[int, int, int, str, Any, Any]] = []
+        for index, arrival in enumerate(new):
+            for rows in _plan_rows(entry, [arrival], self):
+                events.append((int(arrival.serial), 0, index, "adopted", entry, rows))
+        if orphans:
+            for serial, owner, rows in self._released_row_events(orphans):
+                events.append((int(serial), 1, 0, "orphan", owner, rows))
+        events.sort(key=lambda item: (item[0], item[1], item[2]))
+        for _, _, _, kind, owner, rows in events:
+            if kind == "adopted":
+                written |= self._write_row_set(trial, working, rows)
+            else:
+                self._keep_rows(trial, owner, rows)
+        if orphans:
+            trial.recovered = True
         return written
 
     def _write_row_set(
@@ -3813,6 +3928,10 @@ class _Optimization:
             run=self._run,
             problem=self.problem,
         )
+        working._refresh_in_bounds()
+        trial.population._refresh_in_bounds()
+        trial.archive._refresh_in_bounds()
+        trial.pareto_archive._refresh_in_bounds()
         return {int(value) for value in ids}
 
     def _offspring_values(self, entry: _Plan) -> Any:
@@ -3889,6 +4008,7 @@ class _Optimization:
         if continuation is None:
             return
         plan = EvaluationPlan(requests=(continuation.request,))
+        _refuse_plan_fidelity(plan)
         ledger_step = self.tables.ledger_step
         adopt = self._adoptable(plan, entry.candidates, ledger_step)
         high = self.tables.ledger.issue(
@@ -3921,8 +4041,6 @@ class _Optimization:
         if trial.records_fixed:
             return
         trial.records_fixed = True
-        if self._run.failed_trial_results != "budget":
-            return
         for key in self._step_plans.get(trial.step, ()):
             if trial.plan_key is not None and key == trial.plan_key:
                 continue
@@ -3951,8 +4069,6 @@ class _Optimization:
 
     def _step_records_complete(self, trial: _Trial) -> bool:
         """Return whether every record the step waits for was delivered."""
-        if self._run.failed_trial_results != "budget":
-            return True
         for key in self._step_orphans(trial, released_only=True):
             entry = self._plans[key]
             finals = {
@@ -3961,7 +4077,7 @@ class _Optimization:
                 if arrival.final and arrival.record is not None
             }
             for record in entry.records:
-                if int(record.request_id) in finals:
+                if record.final_produced or int(record.request_id) in finals:
                     continue
                 if _suspended_record(record):
                     continue
@@ -3980,23 +4096,13 @@ class _Optimization:
             keys.append(key)
         return keys
 
-    def _keep_released_rows(self, trial: _Trial, keys: tuple[int, ...]) -> None:
-        """Add the released records' delivered valid rows to the archives.
-
-        The rows are taken from the delivery log, so they enter in
-        delivery-record order and each one enters once.  A promotion or
-        replicate record is folded from every arrival of its records the log
-        holds, including arrivals the trial has not replayed yet.  A replicate
-        record a suspension holds back is folded with the status its closing
-        arrival will carry, and a request with a replicate still being computed
-        keeps no rows.  The target records are enumerated without
-        changing them, so a failed publication leaves them adoptable.
-        """
-        if self._run.failed_trial_results != "budget":
-            return
+    def _released_row_events(
+        self, keys: tuple[int, ...]
+    ) -> list[tuple[int, _Plan, _ReleasedRows]]:
+        """Return released rows paired with their delivery serial, in log order."""
         orphans = frozenset(keys)
         if not orphans:
-            return
+            return []
         replayed = self.tables.ledger.rewind()
         arrival_records: dict[int, list[_Arrival]] = {}
         for arrival in replayed:
@@ -4007,6 +4113,7 @@ class _Optimization:
             if owner is None or record.ticket not in owner.tickets:
                 continue
             arrival_records.setdefault(owner.key, []).append(arrival)
+        events: list[tuple[int, _Plan, _ReleasedRows]] = []
         folded: set[int] = set()
         for arrival in replayed:
             entry = self._arrival_plan(arrival)
@@ -4025,11 +4132,28 @@ class _Optimization:
                 )
                 if entry.replicate:
                     prefix = _finished_replicate_arrivals(entry, prefix)
+                serial = int(arrival.serial)
                 for rows in _plan_rows(entry, prefix, self, final_status=final_status):
-                    self._keep_rows(trial, entry, rows)
+                    events.append((serial, entry, rows))
                 continue
             for rows in _plan_rows(entry, [arrival], self):
-                self._keep_rows(trial, entry, rows)
+                events.append((int(arrival.serial), entry, rows))
+        return events
+
+    def _keep_released_rows(self, trial: _Trial, keys: tuple[int, ...]) -> None:
+        """Add the released records' delivered valid rows to the archives.
+
+        The rows are taken from the delivery log, so they enter in
+        delivery-record order and each one enters once.  A promotion or
+        replicate record is folded from every arrival of its records the log
+        holds, including arrivals the trial has not replayed yet.  A replicate
+        record a suspension holds back is folded with the status its closing
+        arrival will carry, and a request with a replicate still being computed
+        keeps no rows.  The target records are enumerated without
+        changing them, so a failed publication leaves them adoptable.
+        """
+        for _, entry, rows in self._released_row_events(keys):
+            self._keep_rows(trial, entry, rows)
 
     def _projected_final_status(self, entry: _Plan) -> EvaluationStatus | None:
         """Return the status a suspended replicate record will close with."""
@@ -4100,10 +4224,22 @@ class _Optimization:
             raise refusal[1]
 
     def _apply_replace_in_population(self, command: ReplaceInPopulation) -> None:
-        """Overwrite rows of this optimization's published population by ID."""
+        """Replace rows of this optimization's published population by migration.
+
+        Incoming rows keep their candidate IDs when they come from this run and
+        receive fresh ones otherwise.  Rows from another run are refused.  A row
+        whose ID is already present is not replaced, and an ID that names
+        another point is refused.  A point the receiver already holds keeps the
+        receiver row; the incoming ID is recorded as an alias of it, and later
+        rows cannot overwrite that receiver row.  Only true evaluations enter
+        the answer archives, and every collection recomputes ``in_bounds`` under
+        the receiver's bounds.
+        """
         old_published = self._published
         old_observation = self._observation
         population = _copy_collection(old_published.population)
+        archive = _copy_collection(old_published.archive)
+        pareto_archive = _copy_collection(old_published.pareto_archive)
         ids = np.asarray(command.ids, dtype=np.int64)
         if len(ids) == 0:
             return
@@ -4114,31 +4250,246 @@ class _Optimization:
             raise ValidationError(
                 f"ReplaceInPopulation target id(s) not found in population: {missing}"
             )
-        indices = np.array([id_to_index[int(cid)] for cid in ids], dtype=np.intp)
         source = command.rows
-        values = _replace_row_values(source, population, len(indices))
-        genome = source.genomes.take(np.arange(len(indices), dtype=np.intp))
-        if "g" in values and "cv" in population.schema:
-            from saealib.execution._derivation import collection_x
-
-            x = collection_x(source, np.arange(len(indices), dtype=np.intp))
-            values["cv"] = np.asarray(
-                self.aggregate_cv(values["g"], x),
-                dtype=population.schema["cv"].dtype,
+        source_count = len(source)
+        source_token = getattr(source, "_run_token", None)
+        same_run = source_token is not None and source_token is self._run._run_token
+        if source_token is not None and not same_run:
+            raise ValidationError(
+                "ReplaceInPopulation rows belong to another run and cannot be migrated"
             )
-        population.update_rows(indices, values, genome=genome)
+        if same_run and "id" in source.schema:
+            source_ids = np.asarray(source.get_array("id"), dtype=np.int64).copy()
+            if np.any(source_ids == -1):
+                missing_ids = int(np.count_nonzero(source_ids == -1))
+                fresh = self._run.allocator.allocate(missing_ids)
+                source_ids[source_ids == -1] = fresh
+        else:
+            source_ids = self._run.allocator.allocate(source_count)
+
+        def resolved_id(collection: Any, value: int) -> int | None:
+            if "id" not in getattr(collection, "schema", {}):
+                return None
+            try:
+                return int(collection.resolve([int(value)])[0])
+            except ValidationError:
+                return None
+
+        def record_archive_alias(source_id: int, target_id: int) -> None:
+            archive_target = resolved_id(archive, target_id)
+            if archive_target is None:
+                return
+            if source_id != archive_target:
+                archive._record_alias(source_id, archive_target)
+            pareto_target = resolved_id(pareto_archive, archive_target)
+            if pareto_target is None and target_id != archive_target:
+                pareto_target = resolved_id(pareto_archive, target_id)
+            if pareto_target is not None and source_id != pareto_target:
+                pareto_archive._record_alias(source_id, pareto_target)
+
+        source_genomes = source.genomes
+        if len(population) and source_count:
+            initial_matches = archive._first_point_matches(
+                population.genomes, source_genomes
+            )
+        else:
+            initial_matches = np.full(source_count, -1, dtype=np.intp)
+        for position in range(source_count):
+            sid = int(source_ids[position])
+            if sid in id_to_index:
+                existing_row = id_to_index[sid]
+                if not archive._same_point(
+                    population.genomes.take([existing_row]),
+                    source_genomes.take([position]),
+                ):
+                    raise ValidationError(
+                        f"candidate id {sid} already names another point in the "
+                        "target population"
+                    )
+        protected_ids: set[int] = set()
+        for position in range(source_count):
+            sid = int(source_ids[position])
+            if sid in id_to_index:
+                protected_ids.add(sid)
+                continue
+            match = int(initial_matches[position])
+            if match >= 0:
+                protected_ids.add(int(target_ids[match]))
+        replacements: dict[int, dict[str, Any]] = {}
+        incoming_true: list[dict[str, Any]] = []
+        inserted_points: list[tuple[Any, int]] = []
+        used_evictions: set[int] = set()
+        for position in range(source_count):
+            sid = int(source_ids[position])
+            row_genome = source_genomes.take([position])
+            existing_id = sid if sid in id_to_index else None
+            if existing_id is None:
+                match = int(initial_matches[position])
+                if match >= 0:
+                    existing_id = int(target_ids[match])
+                else:
+                    for inserted_genome, inserted_id in inserted_points:
+                        if archive._same_point(inserted_genome, row_genome):
+                            existing_id = inserted_id
+                            break
+            if existing_id is not None:
+                population._record_alias(sid, int(existing_id))
+                record_archive_alias(sid, int(existing_id))
+                if self._is_true_evaluation(source, position):
+                    incoming_true.append(
+                        {
+                            "position": position,
+                            "source_id": sid,
+                            "archive_id": int(existing_id),
+                            "genome": row_genome,
+                        }
+                    )
+                continue
+            eviction_id = int(ids[position])
+            if eviction_id in protected_ids or eviction_id in used_evictions:
+                available = [
+                    int(cid)
+                    for cid in ids
+                    if int(cid) not in protected_ids and int(cid) not in used_evictions
+                ]
+                if not available:
+                    raise ValidationError(
+                        "ReplaceInPopulation cannot keep every matched receiver "
+                        "row because no target row is left to replace"
+                    )
+                eviction_id = available[0]
+            used_evictions.add(eviction_id)
+            source_row = source.extract(np.asarray([position], dtype=np.intp))
+            values = _replace_row_values(source_row, population, 1)
+            if "cv" in values and "g" in values:
+                from saealib.execution._derivation import collection_x
+
+                row_x = collection_x(source_row, np.asarray([0], dtype=np.intp))
+                values["cv"] = np.asarray(
+                    self.aggregate_cv(values["g"], row_x),
+                    dtype=population.schema["cv"].dtype,
+                )
+            values["id"] = np.asarray([sid], dtype=np.int64)
+            replacements[eviction_id] = {
+                "values": values,
+                "genome": row_genome,
+                "source_position": position,
+                "source_id": sid,
+            }
+            inserted_points.append((row_genome, sid))
+            if self._is_true_evaluation(source, position):
+                incoming_true.append(
+                    {
+                        "position": position,
+                        "source_id": sid,
+                        "archive_id": sid,
+                        "genome": row_genome,
+                    }
+                )
+
+        if replacements:
+            new_population = population.empty_like(
+                capacity=max(len(population), len(replacements) + 1)
+            )
+            for row_index in range(len(population)):
+                current_id = int(target_ids[row_index])
+                replacement = replacements.get(current_id)
+                if replacement is None:
+                    new_population._extend_internal(
+                        population.extract(np.asarray([row_index], dtype=np.intp)),
+                        preserve_ids=True,
+                    )
+                    continue
+                values = replacement["values"]
+                new_population._extend_internal(
+                    {
+                        **{name: np.asarray(value) for name, value in values.items()},
+                        "genome": replacement["genome"],
+                    },
+                    preserve_ids=True,
+                )
+            population = new_population
+
+        for item in incoming_true:
+            row = source.extract(np.asarray([item["position"]], dtype=np.intp))
+            if "cv" in row.schema and "g" in row.schema:
+                from saealib.execution._derivation import collection_x
+
+                row_x = collection_x(row, np.asarray([0], dtype=np.intp))
+                row.update_array(
+                    "cv",
+                    np.asarray(
+                        self.aggregate_cv(row.get_array("g"), row_x),
+                        dtype=row.schema["cv"].dtype,
+                    ),
+                )
+            archive_id = int(item["archive_id"])
+            source_id = int(item["source_id"])
+            if "id" in row.schema:
+                row._data["id"][0] = archive_id
+                row._load_present_ids()
+            archive_target = resolved_id(archive, archive_id)
+            if archive_target is not None:
+                if archive_target == archive_id:
+                    existing_row = int(
+                        np.flatnonzero(
+                            archive.get_array("id")[: len(archive)] == archive_target
+                        )[0]
+                    )
+                    if not archive._same_point(
+                        archive.genomes.take([existing_row]),
+                        row.genomes.take([0]),
+                    ):
+                        raise ValidationError(
+                            f"candidate id {archive_id} already names another point "
+                            "in the target archive"
+                        )
+                record_archive_alias(source_id, archive_target)
+                continue
+            from saealib.execution.driving import _intake
+
+            _intake(
+                row,
+                np.asarray([0], dtype=np.intp),
+                archive,
+                pareto_archive,
+                columns=None,
+                run=self._run,
+                problem=self.problem,
+            )
+            record_archive_alias(source_id, archive_id)
+        self._refresh_collection_bounds(population, archive, pareto_archive)
         self._published = _PublishedCollections(
             population=population,
-            archive=old_published.archive,
-            pareto_archive=old_published.pareto_archive,
+            archive=archive,
+            pareto_archive=pareto_archive,
         )
-        self._observation = old_observation._with_population(population)
+        self._observation = old_observation._with_collections(
+            population=population,
+            archive=archive,
+            pareto_archive=pareto_archive,
+        )
 
         def restore() -> None:
             self._published = old_published
             self._observation = old_observation
 
         self._on_failure(restore)
+
+    @staticmethod
+    def _is_true_evaluation(source: Any, position: int) -> bool:
+        if OBJECTIVE_SOURCE_COLUMN not in getattr(source, "schema", {}):
+            return False
+        codes = np.asarray(source.get_array(OBJECTIVE_SOURCE_COLUMN), dtype=np.uint8)
+        if int(codes[position]) != int(OBJECTIVE_SOURCE_CODES[TRUE]):
+            return False
+        for name in ("f", "g", "cv"):
+            if name not in source.schema:
+                continue
+            values = np.asarray(source.get_array(name)[position], dtype=float)
+            if np.isnan(values).any():
+                return False
+        return True
 
     def _publish(
         self,
@@ -4229,32 +4580,33 @@ class _Optimization:
             self._take_last_rows(trial)
         self._take_pending(trial)
         entry = self._plan_of(trial)
-        if finish_reason is not None or self._run.failed_trial_results != "budget":
+        if finish_reason is not None:
             cancel = tuple(self._unadopted_keys(trial))
             release, orphans = (), cancel
+        elif entry is None:
+            orphans = tuple(self._unadopted_keys(trial))
+            release = orphans
+            cancel = ()
         else:
-            if entry is None:
-                orphans = tuple(self._unadopted_keys(trial))
-                release = orphans
-            else:
-                orphans = tuple(
-                    key
-                    for key in self._step_plans.get(trial.step, ())
-                    if key in trial.orphans
+            orphans = tuple(
+                key
+                for key in self._step_plans.get(trial.step, ())
+                if key in trial.orphans
+            )
+            release = tuple(
+                key
+                for key in orphans
+                if any(
+                    ticket.state is _TicketState.SUSPENDED
+                    for ticket in self._plans[key].tickets
                 )
-                release = tuple(
-                    key
-                    for key in orphans
-                    if any(
-                        ticket.state is _TicketState.SUSPENDED
-                        for ticket in self._plans[key].tickets
-                    )
-                )
+            )
             cancel = ()
         if finish_reason is not None:
             cancel += self._drop_keys(cancel)
-        if self._run.failed_trial_results == "budget":
+        if not trial.recovered:
             self._keep_released_rows(trial, orphans)
+            trial.recovered = True
         gen = self.gen
         if trial.step >= 1:
             gen += trial.generations if entry is None else entry.generations
@@ -4315,6 +4667,9 @@ class _Optimization:
             cancel, orphans = (), ()
         if finish_reason is not None:
             cancel += self._drop_keys(cancel)
+        if not trial.recovered:
+            self._keep_released_rows(trial, orphans)
+            trial.recovered = True
         gen = self.gen
         decisions = self.decision_count
         if advance and trial.step >= 1 and entry is not None:
@@ -5019,6 +5374,7 @@ class _Trial:
     deferred_events: list[Any] = field(default_factory=list)
     worked: bool = False
     shortfall: bool = False
+    recovered: bool = False
     inner_generations: int = 0
 
 
@@ -5384,6 +5740,17 @@ def _split_plan(plan: EvaluationPlan, chunks: int) -> EvaluationPlan:
     return EvaluationPlan(requests=tuple(parts), completion_rule=plan.completion_rule)
 
 
+def _refuse_plan_fidelity(plan: EvaluationPlan) -> None:
+    """Refuse a planned request that carries a fidelity level."""
+    for request in plan.requests:
+        if request.fidelity is not None:
+            raise ValidationError(
+                "a planned request cannot carry a fidelity level in this beta: "
+                "a lower fidelity level could be returned as the answer; evaluate "
+                "through the objective function instead"
+            )
+
+
 def _require_plan_rows(plan: EvaluationPlan, candidates: Population, role: str) -> None:
     """Refuse a plan that names a candidate the proposal does not carry."""
     known = set(np.asarray(candidates.get_array("id")[: len(candidates)]).tolist())
@@ -5467,6 +5834,7 @@ def _copy_collection(source: Any) -> Any:
     else:
         copied = source.empty_like(capacity=capacity)
     copied._extend_internal(source, preserve_ids=True)
+    copied._copy_alias_state_from(source)
     return copied
 
 
@@ -5715,7 +6083,7 @@ def _empty_collections(
         space=problem.space,
     )
     archive = Archive(
-        [*attributes, PopulationAttribute(IN_BOUNDS_COLUMN, np.bool_, default=True)],
+        attributes,
         _INITIAL_CAPACITY,
         genomes=genomes.take([]),
         dense_numeric_view=dense,
@@ -5731,6 +6099,9 @@ def _empty_collections(
     population._run_token = run_token
     archive._run_token = run_token
     pareto_archive._run_token = run_token
+    population._refresh_in_bounds()
+    archive._refresh_in_bounds()
+    pareto_archive._refresh_in_bounds()
     return population, archive, pareto_archive
 
 
@@ -5848,6 +6219,7 @@ def _columns(
         PopulationAttribute("g", float, (problem.n_constraints,), default=0.0),
         PopulationAttribute("cv", float, (), default=0.0),
         PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute(IN_BOUNDS_COLUMN, np.bool_, (), default=True),
         PopulationAttribute(
             OBJECTIVE_SOURCE_COLUMN, np.uint8, (), default=UNKNOWN_SOURCE_CODE
         ),

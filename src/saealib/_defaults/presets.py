@@ -795,6 +795,15 @@ def _serialize_flat_components(
     return flat
 
 
+def _refuse_unavailable_fidelity(value: Any) -> None:
+    """Refuse a loaded configuration that contains a fidelity planner."""
+    from saealib.planning import _fidelity_planner_error
+
+    error = _fidelity_planner_error(value)
+    if error is not None:
+        raise error
+
+
 def _load_preset_kwargs(
     nested: Mapping[str, Any],
     *,
@@ -804,7 +813,9 @@ def _load_preset_kwargs(
     tree: dict[str, Any] = dict(nested)
     if components:
         tree = _nested_from_flat_keys(_serialize_flat_components(components), tree)
-    return {key: build(value) for key, value in _checked_specs(tree, fill).items()}
+    loaded = {key: build(value) for key, value in _checked_specs(tree, fill).items()}
+    _refuse_unavailable_fidelity(loaded)
+    return loaded
 
 
 def _checked_specs(
@@ -897,7 +908,9 @@ def _bind_preset_optimizer(
         )
     bound_spec = dict(spec)
     bound_spec["params"] = {**params, "problem": problem}
-    return build(bound_spec)
+    built = build(bound_spec)
+    _refuse_unavailable_fidelity(built)
+    return built
 
 
 def load_preset(
@@ -934,5 +947,7 @@ def load_preset(
     ValidationError
         If the preset is not valid, a fill position matches nothing, or an
         unwritable ``{"unknown": ...}`` value remains unfilled.
+    ConfigurationError
+        If the preset contains ``FidelityEvaluation`` or ``FidelityPromotion``.
     """
     return _load_preset_kwargs(_read_nested(source), fill=fill)

@@ -35,10 +35,8 @@ from saealib.component import (
     register_role,
 )
 from saealib.evaluators import (
-    EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
-    EvaluationStatus,
     EvaluationUpdate,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -55,10 +53,7 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
-from saealib.planning import (
-    FidelityPromotion,
-    _combine_plan_updates,
-)
+from saealib.planning import FidelityPromotion
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
@@ -113,11 +108,12 @@ def _promotion_plan(
     ids: np.ndarray,
     progress: Progress,
     *,
-    fidelity: int = 0,
+    fidelity: int | None = None,
     next_fidelity: int = 1,
     promotion_count: int = 1,
 ) -> EvaluationPlan:
-    """Return a fidelity plan that promotes the best rows to another level."""
+    """Return a promotion plan whose low request carries no fidelity."""
+    del progress
     return EvaluationPlan(
         requests=(
             PlannedEvaluation(
@@ -598,18 +594,6 @@ def test_a_non_refilling_run_leaves_nothing_outstanding_at_every_publication() -
 # ------------------------------------------------------- plan continuation
 
 
-def _promotion_records(requests: list[EvaluationRequest]) -> Any:
-    """Return the issued request fields used to combine promotion results."""
-    return tuple(
-        SimpleNamespace(
-            request_id=request.request_id,
-            candidate_ids=np.asarray(request.candidate_ids, dtype=np.int64),
-            fidelity=request.metadata.get("fidelity"),
-        )
-        for request in requests
-    )
-
-
 class Promoting(RefillingStrategy):
     """A node that asks for a fidelity promotion from step 1 on."""
 
@@ -624,52 +608,6 @@ class Promoting(RefillingStrategy):
                 else EvaluationPlan.of(ids)
             ),
         )
-
-
-def test_a_promotion_plan_is_continued_and_delivered_once() -> None:
-    node = Promoting()
-    evaluator = PollEvaluator(delay=1)
-    runtime = polling_runtime(node, evaluator, seed=17)
-    try:
-        advance_to_step(runtime, 2)
-        lows, highs = _promotions(evaluator)
-        assert len(lows) == 1
-        assert len(highs) == 1
-        low, high = lows[0], highs[0]
-        assert high.metadata["promotion_of"] == int(low.request_id)
-        assert int(high.metadata["fidelity"]) == 1
-        assert len(high.candidate_ids) == 1
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        assert delivers[0]["final"] is True
-        assert len(delivers[0]["evaluated"]) == 2
-        low_update = _last_update(evaluator, int(low.request_id))
-        high_update = _last_update(evaluator, int(high.request_id))
-        combined = _combine_plan_updates(
-            _promotion_records([low, high]),
-            {
-                int(low.request_id): [low_update],
-                int(high.request_id): [high_update],
-            },
-            high_update,
-        )
-        positions = {
-            int(candidate): row for row, candidate in enumerate(delivers[0]["ids"])
-        }
-        written = np.asarray(delivers[0]["f"], dtype=np.float64)
-        for row, candidate in enumerate(combined.candidate_ids):
-            assert combined.result is not None
-            np.testing.assert_allclose(
-                written[positions[int(candidate)]], combined.result.f[row]
-            )
-        promoted = int(high.candidate_ids[0])
-        low_row = int(np.flatnonzero(low.candidate_ids == promoted)[0])
-        np.testing.assert_allclose(
-            written[positions[promoted]],
-            require(low_update.result).f[low_row] + 100.0,
-        )
-    finally:
-        runtime.close()
 
 
 @allows_skipped_evaluation
@@ -687,78 +625,6 @@ def test_a_promotion_plan_without_a_low_result_is_not_continued() -> None:
         assert len(delivers) == 1
         assert delivers[0]["final"] is True
         assert delivers[0]["evaluated"] == []
-    finally:
-        runtime.close()
-
-
-def test_a_promotion_count_larger_than_the_rows_promotes_every_row() -> None:
-    node = Promoting(promotion_count=10)
-    evaluator = PollEvaluator(delay=0)
-    runtime = polling_runtime(node, evaluator, seed=23)
-    try:
-        advance_to_step(runtime, 2)
-        _, highs = _promotions(evaluator)
-        assert len(highs) == 1
-        high = highs[0]
-        assert len(high.candidate_ids) == 2
-        assert int(high.metadata["fidelity"]) == 1
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        high_update = _last_update(evaluator, int(high.request_id))
-        positions = {
-            int(candidate): row for row, candidate in enumerate(delivers[0]["ids"])
-        }
-        written = np.asarray(delivers[0]["f"], dtype=np.float64)
-        for row, candidate in enumerate(high_update.candidate_ids):
-            np.testing.assert_allclose(
-                written[positions[int(candidate)]], require(high_update.result).f[row]
-            )
-    finally:
-        runtime.close()
-
-
-def test_a_promotion_with_lower_next_fidelity_keeps_the_planned_fidelity_order() -> (
-    None
-):
-    node = RefillingStrategy(
-        n=2,
-        plan_factory=lambda ids, progress: (
-            _promotion_plan(ids, progress, fidelity=1, next_fidelity=0)
-            if progress.step
-            else EvaluationPlan.of(ids)
-        ),
-    )
-    node.supports_async_refill = False
-    evaluator = PollEvaluator(delay=0)
-    runtime = polling_runtime(node, evaluator, seed=17)
-    try:
-        advance_to_step(runtime, 2)
-        lows, highs = _promotions(evaluator)
-        assert len(lows) == 1
-        assert len(highs) == 1
-        low = lows[0]
-        high = highs[0]
-        low_update = _last_update(evaluator, int(low.request_id))
-        high_update = _last_update(evaluator, int(high.request_id))
-        low_result = low_update.result
-        high_result = high_update.result
-        assert low_result is not None
-        assert high_result is not None
-        promoted = int(high.candidate_ids[0])
-        low_row = int(np.flatnonzero(low.candidate_ids == promoted)[0])
-        high_row = int(np.flatnonzero(high.candidate_ids == promoted)[0])
-        assert (low_result.f[low_row] != high_result.f[high_row]).any()
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        assert delivers[0]["final"] is True
-        positions = {
-            int(candidate): row for row, candidate in enumerate(delivers[0]["ids"])
-        }
-        written = np.asarray(delivers[0]["f"], dtype=np.float64)
-        for row, candidate in enumerate(low_update.candidate_ids):
-            np.testing.assert_allclose(
-                written[positions[int(candidate)]], low_result.f[row]
-            )
     finally:
         runtime.close()
 
@@ -785,71 +651,6 @@ def test_a_refilling_root_refuses_a_promotion_plan() -> None:
         runtime.close()
 
 
-def test_a_continuation_submission_failure_delivers_the_low_fidelity_rows() -> None:
-    node = Promoting()
-    evaluator = PollEvaluator(delay=0)
-    evaluator.fail_promotion = RuntimeError("the promotion was refused")
-    runtime = polling_runtime(node, evaluator, seed=31)
-    try:
-        advance_to_step(runtime, 2)
-        assert runtime.optimization.step_index == 2
-        lows, highs = _promotions(evaluator)
-        assert len(lows) == 1
-        assert highs == []
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        assert delivers[0]["final"] is True
-        assert len(delivers[0]["evaluated"]) == 2
-        assert np.asarray(delivers[0]["f"], dtype=np.float64).max() < 100.0
-        assert runtime.ledger.rewind() == []
-    finally:
-        runtime.close()
-
-
-def test_a_refused_continuation_by_the_budget_keeps_the_low_fidelity_rows() -> None:
-    node = Promoting()
-    evaluator = PollEvaluator(delay=0)
-    runtime = polling_runtime(node, evaluator, seed=37, hard_max_fe=4)
-    try:
-        advance_to_step(runtime, 2)
-        lows, highs = _promotions(evaluator)
-        assert len(lows) == 1
-        assert highs == []
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        assert len(delivers[0]["evaluated"]) == 2
-        assert np.asarray(delivers[0]["f"], dtype=np.float64).max() < 100.0
-        assert runtime.ledger.charged == 4
-    finally:
-        runtime.close()
-
-
-def test_a_retry_adopts_the_continuation_request_without_resubmitting() -> None:
-    node = Promoting()
-    evaluator = PollEvaluator(delay=0)
-    runtime = polling_runtime(node, evaluator, seed=41)
-    try:
-        error = RuntimeError("the delivery refused")
-        node.pending.fail_on_apply = {2: error}
-        with pytest.raises(RuntimeError) as raised:
-            for _ in range(10):
-                runtime.step()
-        assert raised.value is error
-        assert len(evaluator.submitted) == 3
-        node.pending.fail_on_apply = {}
-        advance_to_step(runtime, 2)
-        assert len(evaluator.submitted) == 3
-        _, highs = _promotions(evaluator)
-        assert len(highs) == 1
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        assert len(delivers[0]["evaluated"]) == 2
-        assert np.asarray(delivers[0]["f"], dtype=np.float64).max() >= 100.0
-        assert runtime.ledger.rewind() == []
-    finally:
-        runtime.close()
-
-
 def test_a_promotion_plan_is_never_split() -> None:
     node = Promoting(n=3, promotion_count=2)
     node.supports_async_refill = False
@@ -861,13 +662,13 @@ def test_a_promotion_plan_is_never_split() -> None:
     evaluator = PollEvaluator(delay=0)
     runtime = polling_runtime(node, evaluator, max_pending=1, seed=43)
     try:
-        advance_to_step(runtime, 3)
+        advance_to_step(runtime, 1)
+        with pytest.raises(ValidationError, match="fidelity"):
+            advance_to_step(runtime, 2)
         lows, highs = _promotions(evaluator)
         assert len(lows) == 1
         assert len(lows[0].candidate_ids) == 3
-        assert len(highs) == 1
-        assert len(highs[0].candidate_ids) == 2
-        assert highs[0].metadata["promotion_of"] == int(lows[0].request_id)
+        assert highs == []
     finally:
         runtime.close()
 
@@ -971,13 +772,15 @@ def test_a_refilling_run_refuses_partial_delivery() -> None:
         polling_runtime(node, PollEvaluator(delay=0), max_pending=1)
 
 
-def test_a_refilling_run_refuses_a_promotion_planner_held_in_an_attribute() -> None:
+def test_a_fidelity_promotion_planner_held_in_an_attribute_is_refused() -> None:
     class Holder(RefillingStrategy):
         def __init__(self) -> None:
             super().__init__(n=1)
             self.planner = FidelityPromotion(next_fidelity=1)
 
-    with pytest.raises(ConfigurationError, match="fidelity_promotion"):
+    with pytest.raises(
+        ConfigurationError, match="lower fidelity level could be returned"
+    ):
         polling_runtime(Holder(), PollEvaluator(delay=0), max_pending=1)
 
 
@@ -1049,18 +852,20 @@ def test_a_refilling_step_with_no_budget_left_finishes_at_that_step() -> None:
         runtime.close()
 
 
-def test_a_class_level_promotion_planner_is_refused_under_a_refill_root() -> None:
+def test_a_class_level_fidelity_promotion_planner_is_refused() -> None:
     class Holder(RefillingStrategy):
         planner = FidelityPromotion(next_fidelity=1)
 
         def __init__(self) -> None:
             super().__init__(n=1)
 
-    with pytest.raises(ConfigurationError, match="fidelity_promotion"):
+    with pytest.raises(
+        ConfigurationError, match="lower fidelity level could be returned"
+    ):
         polling_runtime(Holder(), PollEvaluator(delay=0), max_pending=1)
 
 
-def test_a_promotion_planner_on_a_base_class_is_refused() -> None:
+def test_a_fidelity_promotion_planner_on_a_base_class_is_refused() -> None:
     class Base(RefillingStrategy):
         planner = FidelityPromotion(next_fidelity=1)
 
@@ -1068,7 +873,9 @@ def test_a_promotion_planner_on_a_base_class_is_refused() -> None:
         def __init__(self) -> None:
             super().__init__(n=1)
 
-    with pytest.raises(ConfigurationError, match="fidelity_promotion"):
+    with pytest.raises(
+        ConfigurationError, match="lower fidelity level could be returned"
+    ):
         polling_runtime(Holder(), PollEvaluator(delay=0), max_pending=1)
 
 
@@ -1142,148 +949,6 @@ def test_finishing_leaves_no_plan_or_step_behind() -> None:
         runtime.close()
 
 
-def test_a_promotion_retry_submits_the_high_request_once() -> None:
-    release = False
-
-    class Eval(PollEvaluator):
-        def collect(self, handle, *, wait=True):
-            if int(handle.request_id) == 2 and 2 in self.applied and not release:
-                return []
-            return super().collect(handle, wait=wait)
-
-    node = RefillingStrategy(
-        n=2,
-        plan_factory=lambda ids, progress: (
-            _promotion_plan(ids, progress)
-            if progress.step
-            else EvaluationPlan.of(ids[:1])
-        ),
-    )
-    node.supports_async_refill = False
-    evaluator = Eval(delay=0)
-    evaluator.script[2] = ["partial", "complete"]
-    runtime = polling_runtime(node, evaluator, max_pending=1)
-    try:
-        advance_to_step(runtime, 1)
-        assert runtime.step() is StepStatus.WAITING
-        release = True
-        initial = runtime.optimization.step_index
-        node.fail_on_apply[2] = ValueError("promotion delivery interrupted")
-        with pytest.raises(ValueError):
-            runtime.step()
-        node.fail_on_apply.clear()
-        advance_to_step(runtime, initial + 1)
-        assert [r.candidate_ids.tolist() for r in _promotions(evaluator)[1]] == [[3]]
-        assert runtime.ledger.charged == 4
-    finally:
-        runtime.close()
-
-
-def _varying_promoting() -> Any:
-    class Varying(Promoting):
-        def _draw(self, population):
-            offspring = super()._draw(population)
-            if len(self.proposed) == 3:
-                offspring = super()._draw(population)
-            return offspring
-
-    return Varying(n=2)
-
-
-def test_a_promotion_orphan_keeps_the_combined_row() -> None:
-    node = _varying_promoting()
-    evaluator = PollEvaluator(delay=0)
-    evaluator.advantage = -100.0
-    runtime = polling_runtime(node, evaluator, seed=47, failed_trial_results="budget")
-    try:
-        advance_to_step(runtime, 1)
-        node.fail_on_apply[2] = RuntimeError("the promotion delivery failed")
-        with pytest.raises(RuntimeError, match="promotion delivery failed"):
-            runtime.step()
-        node.fail_on_apply.clear()
-        advance_to_step(runtime, 2)
-        mapping = runtime.optimization.orphan_ids(1)
-        archive_ids = [
-            int(value)
-            for value in runtime.optimization.published.archive.get_array("id")[
-                : len(runtime.optimization.published.archive)
-            ]
-        ]
-        archive_values = [
-            float(np.asarray(value).reshape(-1)[0])
-            for value in runtime.optimization.published.archive.get_array("f")[
-                : len(runtime.optimization.published.archive)
-            ]
-        ]
-        assert mapping
-        assert set(mapping.values()) <= set(archive_ids)
-        fidelity = {
-            int(request.request_id): int(request.metadata.get("fidelity", 0))
-            for request in evaluator.submitted
-        }
-        high = {
-            int(update.request_id): float(np.asarray(update.result.f).reshape(-1)[0])
-            for update in evaluator.updates
-            if update.result is not None
-            and fidelity.get(int(update.request_id), 0) == 1
-        }
-        kept = [
-            value
-            for identifier, value in zip(archive_ids, archive_values)
-            if identifier in set(mapping.values())
-        ]
-        assert any(
-            abs(value - expected) < 1e-9 for value in kept for expected in high.values()
-        )
-    finally:
-        runtime.close()
-
-
-def test_a_continued_promotion_plan_publishes_the_high_values() -> None:
-    node = Promoting(n=2)
-    evaluator = PollEvaluator(delay=0)
-    evaluator.advantage = -100.0
-    runtime = polling_runtime(node, evaluator, seed=47)
-    try:
-        advance_to_step(runtime, 2)
-        fidelity = {
-            int(request.request_id): int(request.metadata.get("fidelity", 0))
-            for request in evaluator.submitted
-        }
-        physical: dict[tuple[int, int], float] = {}
-        for update in evaluator.updates:
-            if update.result is None:
-                continue
-            level = fidelity.get(int(update.request_id), 0)
-            for position, identifier in enumerate(update.candidate_ids):
-                physical[(level, int(identifier))] = float(
-                    np.asarray(update.result.f)[position][0]
-                )
-        published_ids = [
-            int(value)
-            for value in runtime.optimization.published.population.get_array("id")[
-                : len(runtime.optimization.published.population)
-            ]
-        ]
-        published_values = [
-            float(np.asarray(value).reshape(-1)[0])
-            for value in runtime.optimization.published.population.get_array("f")[
-                : len(runtime.optimization.published.population)
-            ]
-        ]
-        published = dict(zip(published_ids, published_values))
-        high_ids = {identifier for (level, identifier) in physical if level == 1}
-        assert high_ids
-        for identifier in high_ids:
-            assert identifier in published
-            assert abs(published[identifier] - physical[(1, identifier)]) < 1e-9
-            if (0, identifier) in physical:
-                mean = (physical[(0, identifier)] + physical[(1, identifier)]) / 2
-                assert abs(published[identifier] - mean) > 1e-9
-    finally:
-        runtime.close()
-
-
 def test_a_deferred_submit_reaches_the_commit_point() -> None:
     last: Any = None
 
@@ -1300,15 +965,15 @@ def test_a_deferred_submit_reaches_the_commit_point() -> None:
                 raise ValueError("one missed low acknowledgement")
             return super().acknowledge(handle, sequence)
 
-        def submit(self, request, problem):
-            if "promotion_of" in request.metadata:
-                raise RuntimeError("queued high failed")
-            return super().submit(request, problem)
-
     node = RefillingStrategy(
         n=2,
         plan_factory=lambda ids, progress: (
-            _promotion_plan(ids, progress)
+            EvaluationPlan(
+                requests=(
+                    PlannedEvaluation(candidate_ids=ids[:1]),
+                    PlannedEvaluation(candidate_ids=ids[1:2]),
+                )
+            )
             if progress.step
             else EvaluationPlan.of(ids[:1])
         ),
@@ -1320,30 +985,9 @@ def test_a_deferred_submit_reaches_the_commit_point() -> None:
         for _ in range(4):
             try:
                 runtime.step()
-            except (RuntimeError, ValueError):
+            except ValueError:
                 continue
         assert [entry["plan"] for entry in node.applied] == [0, 1, 2, 3]
-    finally:
-        runtime.close()
-
-
-def test_a_budget_exception_from_a_promotion_leaves_no_pending_arrival() -> None:
-    from saealib.exceptions import BudgetExhaustedError
-
-    class Eval(PollEvaluator):
-        def submit(self, request, problem):
-            if "promotion_of" in request.metadata:
-                raise BudgetExhaustedError("backend budget")
-            return super().submit(request, problem)
-
-    node = Promoting()
-    runtime = polling_runtime(node, Eval(delay=0))
-    try:
-        advance_to_step(runtime, 2)
-        assert runtime.optimization.step_index == 2
-        assert runtime.ledger.pending_arrivals() == 0
-        assert runtime.ledger.rewind() == []
-        assert [entry["plan"] for entry in node.applied] == [0, 1]
     finally:
         runtime.close()
 
@@ -1455,7 +1099,7 @@ def test_a_mixed_adoption_cancels_the_record_a_retry_did_not_adopt() -> None:
         runtime.close()
 
 
-def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
+def test_a_mixed_adoption_keeps_the_first_delivered_value() -> None:
     node: RefillingStrategy | None = None
 
     class Eval(PollEvaluator):
@@ -1509,7 +1153,10 @@ def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
             runtime.step()
         release = True
         assert runtime.step() is StepStatus.ADVANCED
-        advance_to_step(runtime, 3)
+        with pytest.warns(
+            RuntimeWarning, match=r"archive and result\(\) keep the first value"
+        ):
+            advance_to_step(runtime, 3)
         values = [
             float(np.asarray(value).reshape(-1)[0])
             for value in runtime.optimization.published.archive.get_array("f")[
@@ -1521,8 +1168,8 @@ def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
             for update in evaluator.updates
             if update.result is not None
         }
-        assert physical[4] in values
-        assert physical[2] not in values
+        assert physical[2] in values
+        assert physical[4] not in values
         assert physical[1] in values
     finally:
         runtime.close()
@@ -2037,8 +1684,8 @@ def test_a_publication_reads_the_arrival_a_refused_request_queued() -> None:
             if status is StepStatus.FINISHED:
                 break
         assert runtime.optimization.finish_reason == "hard_max_fe"
-        assert [entry["plan"] for entry in node.applied] == [0, 1]
-        assert runtime.ledger.charged == 2
+        assert [entry["plan"] for entry in node.applied] == [0]
+        assert runtime.ledger.charged == 1
     finally:
         runtime.close()
 
@@ -2111,202 +1758,6 @@ def test_a_rollback_restores_the_fold_of_a_repeated_plan() -> None:
 # ------------------------------------------------------- promotion values
 
 
-def test_a_promotion_plan_writes_its_combined_values_once() -> None:
-    node = Promoting(n=2)
-    evaluator = PollEvaluator(delay=0)
-    evaluator.advantage = -100.0
-    runtime = polling_runtime(node, evaluator, seed=47)
-    try:
-        advance_to_step(runtime, 2)
-        low, high = (items[0] for items in _promotions(evaluator))
-        low_update = _last_update(evaluator, int(low.request_id))
-        high_update = _last_update(evaluator, int(high.request_id))
-        combined = _combine_plan_updates(
-            _promotion_records([low, high]),
-            {
-                int(low.request_id): [low_update],
-                int(high.request_id): [high_update],
-            },
-            high_update,
-        )
-        positions = {
-            int(candidate): row for row, candidate in enumerate(combined.candidate_ids)
-        }
-        assert combined.result is not None
-        for name in ("population", "archive"):
-            collection = getattr(runtime.optimization.published, name)
-            identifiers = np.asarray(collection.get_array("id")[: len(collection)])
-            values = np.asarray(collection.get_array("f")[: len(collection)])
-            cvs = np.asarray(collection.get_array("cv")[: len(collection)])
-            from saealib.execution._derivation import aggregate_violations
-
-            source_population = runtime.optimization.published.population
-            source_ids = list(source_population.get_array("id"))
-            source_x = np.asarray(source_population.get_array("x"), dtype=float)
-            combined_x = np.asarray(
-                [
-                    source_x[source_ids.index(int(cid))]
-                    for cid in combined.candidate_ids
-                ],
-                dtype=float,
-            )
-            expected_cv = aggregate_violations(
-                None,
-                runtime.optimization.problem.constraints,
-                combined.result.g,
-                combined_x,
-            )
-            for candidate, row in positions.items():
-                found = np.flatnonzero(identifiers == candidate)
-                assert len(found) == 1
-                np.testing.assert_allclose(values[found[0]], combined.result.f[row])
-                np.testing.assert_allclose(cvs[found[0]], expected_cv[row])
-        pareto = runtime.optimization.published.pareto_archive
-        identifiers = np.asarray(pareto.get_array("id")[: len(pareto)])
-        values = np.asarray(pareto.get_array("f")[: len(pareto)])
-        assert len(identifiers) == 1
-        promoted = int(high.candidate_ids[0])
-        row = positions[promoted]
-        np.testing.assert_allclose(values[0], combined.result.f[row])
-        assert int(identifiers[0]) == promoted
-        assert float(combined.result.f[row][0]) < 0.0
-    finally:
-        runtime.close()
-
-
-def test_a_promotion_plan_is_not_delivered_before_it_is_complete() -> None:
-    node = Promoting()
-    node.completion = "partial_allowed"
-    evaluator = PollEvaluator(delay=0)
-    runtime = polling_runtime(node, evaluator, seed=53)
-    try:
-        for _ in range(40):
-            runtime.step()
-            delivers = [entry for entry in node.applied if entry["plan"] == 1]
-            if delivers:
-                break
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        assert delivers[0]["final"] is True
-        assert len(delivers[0]["evaluated"]) == 2
-        assert len(_promotions(evaluator)[1]) == 1
-    finally:
-        runtime.close()
-
-
-def test_the_promoted_rows_follow_the_selection_order() -> None:
-    node = Promoting(n=3, promotion_count=2)
-    evaluator = PollEvaluator(delay=0)
-    runtime = polling_runtime(node, evaluator, seed=59)
-    try:
-        advance_to_step(runtime, 2)
-        low, high = (items[0] for items in _promotions(evaluator))
-        low_update = _last_update(evaluator, int(low.request_id))
-        order = np.argsort(require(low_update.result).f[:, 0], kind="stable")[:2]
-        expected = np.asarray(low_update.candidate_ids, dtype=np.int64)[order]
-        np.testing.assert_array_equal(high.candidate_ids, expected)
-        assert len(np.unique(high.candidate_ids)) == 2
-    finally:
-        runtime.close()
-
-
-@allows_skipped_evaluation
-def test_a_promotion_uses_the_last_usable_low_update() -> None:
-    node = Promoting(n=2)
-    evaluator = PollEvaluator(delay=0)
-    evaluator.script[2] = ["partial", "fail", "complete"]
-    runtime = polling_runtime(node, evaluator, seed=61, on_failure="skip")
-    try:
-        advance_to_step(runtime, 2)
-        lows, highs = _promotions(evaluator)
-        assert len(lows) == 1
-        assert len(highs) == 1
-        assert highs[0].metadata["promotion_of"] == int(lows[0].request_id)
-        usable = _last_update(evaluator, int(lows[0].request_id))
-        assert usable.status is EvaluationStatus.PARTIAL
-        np.testing.assert_array_equal(highs[0].candidate_ids, usable.candidate_ids)
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        assert len(delivers[0]["evaluated"]) == 1
-    finally:
-        runtime.close()
-
-
-@pytest.mark.parametrize(
-    "terminal", [EvaluationStatus.FAILED, EvaluationStatus.CANCELLED]
-)
-def test_a_terminal_high_request_delivers_the_low_values_once(
-    terminal: EvaluationStatus,
-) -> None:
-    class Terminal(PollEvaluator):
-        def collect(
-            self, handle: EvaluationHandle, *, wait: bool = True
-        ) -> list[EvaluationUpdate]:
-            request, _ = handle.backend_token
-            if "promotion_of" in request.metadata:
-                sequence = handle._acknowledged_sequence + 1
-                handle._delivered_sequence = sequence
-                return [
-                    EvaluationUpdate(
-                        request.request_id,
-                        terminal,
-                        np.asarray(request.candidate_ids, dtype=np.int64),
-                        None,
-                        EvaluationErrorInfo("Unavailable", "the high request ended"),
-                        sequence,
-                    )
-                ]
-            return super().collect(handle, wait=wait)
-
-    node = Promoting()
-    evaluator = Terminal(delay=0)
-    runtime = polling_runtime(node, evaluator, seed=67)
-    try:
-        advance_to_step(runtime, 2)
-        low, _high = (items[0] for items in _promotions(evaluator))
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        assert delivers[0]["final"] is True
-        assert len(delivers[0]["evaluated"]) == 2
-        expected = require(
-            _last_update(evaluator, int(low.request_id)).result
-        ).f.tolist()
-        assert delivers[0]["f"] == expected
-    finally:
-        runtime.close()
-
-
-def test_a_failed_continuation_is_not_issued_again() -> None:
-    attempted: list[int] = []
-
-    class Refusing(PollEvaluator):
-        def submit(
-            self, request: EvaluationRequest, problem: Problem
-        ) -> EvaluationHandle:
-            if "promotion_of" in request.metadata:
-                attempted.append(int(request.request_id))
-                raise ValueError("the high request was refused")
-            return super().submit(request, problem)
-
-    node = Promoting()
-    runtime = polling_runtime(node, Refusing(delay=0), seed=71)
-    try:
-        advance_to_step(runtime, 1)
-        node.fail_on_apply[2] = ValueError("the fallback delivery failed")
-        with pytest.raises(ValueError):
-            runtime.step()
-        node.fail_on_apply.clear()
-        tickets = runtime.ledger._next_ticket_id
-        advance_to_step(runtime, 2)
-        assert attempted == [3]
-        assert runtime.ledger._next_ticket_id == tickets + 1
-        delivers = [entry for entry in node.applied if entry["plan"] == 1]
-        assert len(delivers) == 1
-        assert len(delivers[0]["evaluated"]) == 2
-    finally:
-        runtime.close()
-
-
 def test_a_failed_step_delivers_nothing_before_its_retry_evaluates_the_request() -> (
     None
 ):
@@ -2360,28 +1811,6 @@ def test_an_empty_refill_proposal_finishes_in_the_same_call() -> None:
 
 
 # ------------------------------------------------------------------- close
-
-
-def test_a_close_requested_by_the_continuation_submission_stops_the_run() -> None:
-    holder: dict[str, _Runtime] = {}
-
-    class Closing(PollEvaluator):
-        def submit(
-            self, request: EvaluationRequest, problem: Problem
-        ) -> EvaluationHandle:
-            if "promotion_of" in request.metadata:
-                holder["runtime"].close()
-            return super().submit(request, problem)
-
-    node = Promoting()
-    runtime = polling_runtime(node, Closing(delay=0))
-    holder["runtime"] = runtime
-    try:
-        with pytest.raises(ConfigurationError):
-            advance_to_step(runtime, 2)
-        assert runtime.closed
-    finally:
-        runtime.close()
 
 
 @pytest.mark.parametrize("closing", [True, False])
@@ -2759,6 +2188,47 @@ def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
         runtime.close()
 
 
+def test_a_changed_refill_plan_recovers_successful_unadopted_arrivals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = driver_module.OptimizationState
+    failures = [0]
+
+    def building(**kwargs: Any) -> Any:
+        if failures[0]:
+            failures[0] -= 1
+            raise RuntimeError("observation build")
+        return real(**kwargs)
+
+    drawn: list[int] = []
+
+    class Varying(RefillingStrategy):
+        def _proposal(self, population: Population, limit: int | None) -> Proposal:
+            size = drawn.pop(0) if drawn else 1
+            self.n = size
+            return super()._proposal(population, limit)
+
+    monkeypatch.setattr(driver_module, "OptimizationState", building)
+    node = Varying(n=1)
+    runtime = polling_runtime(node, PollEvaluator(delay=0), max_pending=4)
+    try:
+        advance_to_step(runtime, 1)
+        drawn.extend([2, 1])
+        failures[0] = 1
+        with pytest.raises(RuntimeError, match="observation build"):
+            runtime.step()
+        assert runtime.step() is StepStatus.ADVANCED
+        archive = runtime.optimization.published.archive
+        ids = archive.get_array("id")[: len(archive)].tolist()
+        assert len(ids) == 3
+        assert len(set(ids)) == 3
+        assert np.isfinite(archive.get_array("f")[: len(archive)]).all()
+        assert node.applied == [node.applied[0]]
+        assert node.applied[0]["plan"] == 0
+    finally:
+        runtime.close()
+
+
 def test_a_draining_run_does_not_consult_the_stop_condition_again() -> None:
     node = RefillingStrategy(n=1)
     calls: list[tuple[int, int]] = []
@@ -2840,66 +2310,6 @@ def test_a_retry_before_the_stop_adopts_its_plan_without_charging_again(
             : len(runtime.optimization.published.archive)
         ].tolist()
         assert set(step_two["ids"]) <= set(archived)
-    finally:
-        runtime.close()
-
-
-def test_close_cancels_the_continuation_ticket_of_a_later_plan() -> None:
-    marker = KeyboardInterrupt("interrupted orphan cancellation")
-    cancelled: list[int] = []
-
-    class InterruptFirstCancel(PollEvaluator):
-        def submit(
-            self, request: EvaluationRequest, problem: Problem
-        ) -> EvaluationHandle:
-            if int(request.request_id) == 3:
-                raise ValueError("the second request of the first plan was rejected")
-            return super().submit(request, problem)
-
-        def collect(
-            self, handle: EvaluationHandle, *, wait: bool = True
-        ) -> list[EvaluationUpdate]:
-            if int(handle.request_id) in {2, 5}:
-                return []
-            return super().collect(handle, wait=wait)
-
-        def cancel(self, handle: EvaluationHandle) -> bool:
-            ident = int(handle.request_id)
-            cancelled.append(ident)
-            if ident == 2 and cancelled.count(2) == 1:
-                raise marker
-            return super().cancel(handle)
-
-    def plan(ids: np.ndarray, progress: Progress) -> EvaluationPlan:
-        if progress.step == 0:
-            return EvaluationPlan.of(ids[:1])
-        if len(node.proposed) == 2:
-            return EvaluationPlan.of(ids)
-        return _promotion_plan(ids, progress)
-
-    node = RefillingStrategy(n=2, plan_factory=plan)
-    node.supports_async_refill = False
-    runtime = polling_runtime(node, InterruptFirstCancel(delay=0), max_pending=4)
-    try:
-        advance_to_step(runtime, 1)
-        with pytest.raises(ValueError):
-            runtime.step()
-        assert runtime.step() is StepStatus.WAITING
-        high = list(runtime.optimization._plans.values())[-1].continuation_ticket
-        assert high is not None
-        record = high.requests[0]
-        assert record.state.value == "live"
-        caught: BaseException | None = None
-        try:
-            runtime.close()
-        except BaseException as raised:
-            caught = raised
-        assert caught is marker
-        assert cancelled == [2, 5]
-        assert high.state.value == "cancelled"
-        assert record.state.value == "unknown"
-        assert record.handle is None
-        assert record.final_produced is True
     finally:
         runtime.close()
 

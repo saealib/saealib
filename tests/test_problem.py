@@ -220,3 +220,9 @@ def test_constraint_copies_array_thresholds_and_tolerances() -> None:
     assert np.array_equal(np.asarray(inequality.threshold), [0.5])
     assert np.array_equal(np.asarray(equality.tolerance), [0.1])
     assert threshold.flags.writeable and tolerance.flags.writeable
+
+
+def test_derive_rejects_an_unexpected_keyword_argument():
+    problem = _sphere_problem()
+    with pytest.raises(ValidationError, match="unexpected keyword argument 'other'"):
+        problem.derive(other=1)

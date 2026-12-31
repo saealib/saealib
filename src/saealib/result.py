@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import warnings
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
@@ -146,15 +147,18 @@ class Result:
         ``result.archive.extract(np.arange(len(result.archive))).genomes``.
         Use ``result.problem.space.services`` when dense numeric values are
         needed.
-    f : np.ndarray
+    f : np.ndarray or None
         Best objective values under the default criterion. Shape ``(n_obj,)``
-        for single-objective, ``(n_pareto, n_obj)`` for multi-objective. Use
+        for single-objective, ``(n_pareto, n_obj)`` for multi-objective.
+        ``None`` when the archive has no true answer inside the bounds; building
+        such a result emits a ``RuntimeWarning`` and ``x`` is also ``None``. Use
         :meth:`best` or :meth:`front` to select a different criterion.
     feasible : bool
         Whether the solutions in ``x``/``f`` satisfy every constraint within
         its own tolerance. ``True`` for a problem without constraints. When
         ``False``, no evaluated solution inside the bounds is feasible and
-        ``x``/``f`` hold the solutions with the minimum ``cv``.
+        ``x``/``f`` hold the solutions with the minimum ``cv``; when there is no
+        true answer inside the bounds, ``x`` and ``f`` are ``None``.
     fe : int
         Rows charged to the optimization's problem at the publication the
         result was built from, including the rows of step 0; equal to
@@ -177,32 +181,51 @@ class Result:
     """
 
     x: np.ndarray | None
-    f: np.ndarray
+    f: np.ndarray | None
     fe: int
     gen: int
     ctx: OptimizationState
     history: History | None = None
     feasible: bool = field(init=False, default=False)
 
-    def _with_default_view(self) -> Result:
-        """Set ``x``/``f`` to the default-criterion view and return the result."""
+    def _has_answer(self) -> bool:
+        """Return whether the archive holds an in-bounds row to report."""
         if len(self.ctx.archive) == 0:
-            raise ValidationError(
-                "Cannot build a result from a state whose archive is empty. "
-                "Evaluate at least one candidate before requesting a result; "
-                "for an optimization whose candidates belong to a child, use "
-                "runtime.result(child)."
+            return False
+        return bool(_population._in_bounds_rows(self.ctx.archive).any())
+
+    def _with_default_view(self, cause: BaseException | None = None) -> Result:
+        """Set ``x``/``f`` to the default-criterion view and return the result."""
+        if not self._has_answer():
+            self.x = None
+            self.f = None
+            self.feasible = False
+            pareto = self.ctx.pareto_archive
+            if len(pareto):
+                empty_pareto = pareto.extract(np.empty(0, dtype=np.intp))
+                empty_pareto._clear_aliases()
+                self.ctx = self.ctx._with_pareto_archive(empty_pareto)
+            message = (
+                "the optimization has no true answer: result.x and result.f are "
+                "None, feasible is False, and the Pareto archive is empty"
             )
+            if cause is not None:
+                message += (
+                    f"; the first skipped evaluation failed with "
+                    f"{type(cause).__name__}: {cause}"
+                )
+            warnings.warn(message, RuntimeWarning, stacklevel=2)
+            return self
         if self.problem.n_obj == 1:
-            self.x, self.f = self.best()
+            self.x, self.f = self._best_answer()
         else:
-            self.x, self.f = self.front()
+            self.x, self.f = self._front_answer()
         self.feasible = bool(self._feasible_archive_rows().any())
         return self
 
     def best(
         self, criterion: Comparator | None = None
-    ) -> tuple[np.ndarray | None, np.ndarray]:
+    ) -> tuple[np.ndarray | None, np.ndarray | None] | None:
         """Return the best solution under *criterion*.
 
         Parameters
@@ -229,9 +252,21 @@ class Result:
         Raises
         ------
         ValidationError
-            If *criterion* is not a :class:`~saealib.Comparator` or the
-            main archive is empty.
+            If *criterion* is not a :class:`~saealib.Comparator`.
+
+        Notes
+        -----
+        Returns ``None`` when the main archive has no true answer inside the
+        bounds; :meth:`Result.pareto_archive` is then empty.
         """
+        if not self._has_answer():
+            return None
+        return self._best_answer(criterion)
+
+    def _best_answer(
+        self, criterion: Comparator | None = None
+    ) -> tuple[np.ndarray | None, np.ndarray]:
+        """Return the best solution for an archive with a true answer."""
         is_default = criterion is None
         criterion = self._resolve_criterion(criterion)
         with self._ranking_in_problem_direction(criterion):
@@ -274,7 +309,7 @@ class Result:
 
     def front(
         self, criterion: Comparator | None = None
-    ) -> tuple[np.ndarray | None, np.ndarray]:
+    ) -> tuple[np.ndarray | None, np.ndarray | None]:
         """Return the non-dominated solutions under *criterion*.
 
         Parameters
@@ -301,9 +336,21 @@ class Result:
         Raises
         ------
         ValidationError
-            If *criterion* is not a :class:`~saealib.Comparator` or the
-            main archive is empty.
+            If *criterion* is not a :class:`~saealib.Comparator`.
+
+        Notes
+        -----
+        Returns ``(None, None)`` when the main archive has no true answer
+        inside the bounds.
         """
+        if not self._has_answer():
+            return None, None
+        return self._front_answer(criterion)
+
+    def _front_answer(
+        self, criterion: Comparator | None = None
+    ) -> tuple[np.ndarray | None, np.ndarray]:
+        """Return the non-dominated solutions for an archive with a true answer."""
         is_default = criterion is None
         criterion = self._resolve_criterion(criterion)
         with self._ranking_in_problem_direction(criterion):
@@ -578,7 +625,10 @@ class Result:
 
 
 def _result_from_observation(
-    observation: Any, history: History | None = None
+    observation: Any,
+    history: History | None = None,
+    *,
+    cause: BaseException | None = None,
 ) -> Result:
     """Build a result from an observation and an optional history.
 
@@ -613,4 +663,4 @@ def _result_from_observation(
         history=history,
         ctx=observation,
     )
-    return result._with_default_view()
+    return result._with_default_view(cause)

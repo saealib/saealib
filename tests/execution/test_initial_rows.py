@@ -901,7 +901,7 @@ def test_surrogates_learn_from_an_archive_half_outside_the_bounds(
 # ------------------------------------------------- too few rows inside the bounds
 
 
-def test_only_stored_rows_outside_the_bounds_are_refused_before_evaluation() -> None:
+def test_only_stored_rows_outside_the_bounds_finish_without_evaluating() -> None:
     calls: list[Any] = []
     optimizer = Optimizer(
         _problem(lambda x: calls.append(x) or _distance(x)),
@@ -911,11 +911,17 @@ def test_only_stored_rows_outside_the_bounds_are_refused_before_evaluation() -> 
     )
     with (
         optimizer.create_runtime(seed=0) as runtime,
-        pytest.raises(
-            ValidationError, match=r"all 3 stored rows.*without 'f', or widen"
-        ),
+        pytest.warns(RuntimeWarning, match=f"^3 {OUTSIDE}"),
     ):
-        runtime.step()
+        runtime.run()
+        with pytest.warns(RuntimeWarning, match="no true answer"):
+            result = runtime.result()
+        assert result.x is None
+        assert result.f is None
+        assert result.feasible is False
+        assert result.best() is None
+        assert result.front() == (None, None)
+        assert len(result.pareto_archive) == 0
     assert calls == []
 
 
@@ -943,8 +949,15 @@ def test_a_run_without_an_initial_population_accepts_only_outside_rows() -> None
         observation = runtime.optimizer.observation
         assert (len(observation.archive), len(observation.population)) == (3, 0)
         assert len(observation.pareto_archive) == 0
-        with pytest.raises(ValidationError, match="no row inside the bounds"):
-            runtime.result()
+        with pytest.warns(RuntimeWarning, match="no true answer"):
+            result = runtime.result()
+        assert result.x is None
+        assert result.f is None
+        assert result.feasible is False
+        assert result.best() is None
+        assert result.front() == (None, None)
+        assert len(result.pareto_archive) == 0
+        assert result.ctx.finish_reason == "termination"
 
 
 def test_a_candidate_left_to_evaluate_supplies_the_initial_population(
@@ -1113,7 +1126,7 @@ def test_a_written_row_gets_its_violation_and_enters_the_pareto_archive() -> Non
 
 
 @pytest.mark.parametrize("returned", [OUTSIDE_X, np.empty((0, 2))])
-def test_a_run_with_only_outside_rows_is_refused_however_they_are_stored(
+def test_a_run_with_only_outside_rows_finishes_with_an_empty_result(
     returned,
 ) -> None:
     initializer = _Writing(_hide_outside, returned)
@@ -1125,11 +1138,15 @@ def test_a_run_with_only_outside_rows_is_refused_however_they_are_stored(
         initializer=initializer,
         termination=max_gen(1),
     )
-    with (
-        optimizer.create_runtime(seed=0) as runtime,
-        pytest.raises(ValidationError, match="stored rows are outside the bounds"),
-    ):
-        runtime.run()
+    with optimizer.create_runtime(seed=0) as runtime:
+        with pytest.warns(RuntimeWarning, match=OUTSIDE):
+            runtime.run()
+        with pytest.warns(RuntimeWarning, match="no true answer"):
+            result = runtime.result()
+        assert result.x is None
+        assert result.f is None
+        assert result.feasible is False
+        assert len(result.pareto_archive) == 0
 
 
 def test_a_written_row_counts_as_truly_evaluated() -> None:

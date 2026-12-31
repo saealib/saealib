@@ -144,17 +144,11 @@ class DirectStrategy(OptimizationStrategy):
         if not len(population):
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
         if full:
-            if limit is not None and limit < len(population):
-                return Proposal(
-                    candidates=population.empty_like(capacity=0), generations=0
-                )
             target = len(population)
         else:
             target = (
                 self.n_offspring if self.n_offspring is not None else len(population)
             )
-            if limit is not None:
-                target = min(target, limit)
         candidates = self.algorithm.ask(
             population, archive, n_offspring=target, comparator=comparator
         )
@@ -169,7 +163,6 @@ class DirectStrategy(OptimizationStrategy):
         plan = self.evaluation_planner.plan(candidates, None)
         _require_plan(
             plan,
-            limit,
             ids=(
                 np.asarray(candidates.get_array("id"), dtype=np.int64)
                 if _needs_every_value(self.algorithm)
@@ -252,7 +245,6 @@ class SteadyStateStrategy(DirectStrategy):
 
 def _require_plan(
     plan: Any,
-    limit: int | None,
     ids: np.ndarray | None = None,
     *,
     owner: str = "a driven strategy",
@@ -266,8 +258,8 @@ def _require_plan(
     ------
     ValidationError
         If the plan names an unknown completion rule, carries a malformed
-        promotion plan, carries an empty request, evaluates more rows than the
-        trial's remaining budget, or misses or replaces a candidate of ``ids``.
+        promotion plan, carries an empty request, or misses or replaces a
+        candidate of ``ids``.
     """
     if plan.completion_rule not in {"all_requests_completed", "fidelity_promotion"}:
         raise ValidationError(
@@ -290,7 +282,6 @@ def _require_plan(
                 "a fidelity_promotion plan must name the next_fidelity of its "
                 "continuation"
             )
-    rows = 0
     for request in plan.requests:
         if not len(request.candidate_ids):
             raise ValidationError(
@@ -298,11 +289,6 @@ def _require_plan(
                 "nothing to evaluate, so a request cannot carry an empty "
                 "candidate ID list"
             )
-        rows += len(request.candidate_ids) * request.replicates
-    if limit is not None and rows > limit:
-        raise ValidationError(
-            f"the plan evaluates {rows} rows and the trial may evaluate {limit}"
-        )
     if ids is None:
         return
     covered = [

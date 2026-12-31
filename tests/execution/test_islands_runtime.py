@@ -253,7 +253,7 @@ def test_generation_events_of_islands_precede_the_event_of_their_parent() -> Non
             [
                 [[0.0, 0.0], [1.0, 0.0], [8.0, 0.0], [9.0, 0.0]],
                 [[8.0, 0.0], [9.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
-                [[0.0, 0.0], [1.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
+                [[8.0, 0.0], [9.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
             ],
         ),
     ],
@@ -376,6 +376,46 @@ def test_islands_same_seed_repeats_rows_and_migration_events(
             first[0], changed[0], strict=True
         )
     )
+
+
+@pytest.mark.parametrize(
+    ("migration_size", "topology"),
+    [(1, "ring"), (2, "fully_connected")],
+    ids=["ring-one", "fully-connected-two"],
+)
+def test_pso_islands_keep_the_corner_optimum_across_seeds(
+    checked_runtime, migration_size: int, topology: str
+) -> None:
+    problem = Problem(
+        func=lambda x: float(np.sum(x)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1.0],
+    )
+    for seed in range(6):
+        islands = [
+            Optimizer(
+                problem.derive(),
+                algorithm=PSO(),
+                strategy=DirectStrategy(),
+                initializer=RandomInitializer(8, 8),
+                termination=max_gen(12),
+            )
+            for _ in range(3)
+        ]
+        root = Islands(
+            islands,
+            problem=problem,
+            migration_size=migration_size,
+            topology=topology,
+        )
+        with checked_runtime(root, seed=seed) as runtime:
+            runtime.run()
+            result = runtime.result()
+        assert result.f is not None
+        np.testing.assert_allclose(result.f, [0.0])
 
 
 def test_pso_migration_transfers_shared_algorithm_columns(monkeypatch) -> None:
@@ -533,7 +573,9 @@ def test_migration_uses_each_islands_own_comparator() -> None:
         runtime.close()
 
 
-def test_target_observation_shows_migrated_population_and_ids_stay() -> None:
+def test_target_observation_shows_migrated_population_with_source_id(
+    checked_runtime: Any,
+) -> None:
     base = islands_sphere_problem()
     islands = [
         island_optimizer(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=1),
@@ -541,18 +583,21 @@ def test_target_observation_shows_migrated_population_and_ids_stay() -> None:
     ]
     root = Islands(
         islands,
+        problem=base,
         topology=[[0, 1], [0, 0]],
         migration_interval=1,
         migration_size=1,
     )
-    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=3)
-    try:
+    with checked_runtime(root, seed=3, evaluator=ScriptedEvaluator()) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        target_ids = root.islands[1].observation.population.get_array("id").copy()
+        target = runtime.optimizer.islands[1]
+        source = runtime.optimizer.islands[0]
+        target_ids = target.observation.population.get_array("id").copy()
+        source_id = int(source.observation.population.get_array("id")[0])
         runtime.run()
-        observation = root.islands[1].observation
+        observation = target.observation
         np.testing.assert_array_equal(
-            observation.population.get_array("id"), target_ids
+            observation.population.get_array("id"), [int(target_ids[0]), source_id]
         )
         np.testing.assert_array_equal(
             observation.population.get_array("x")[1], [0.0, 0.0]
@@ -560,8 +605,55 @@ def test_target_observation_shows_migrated_population_and_ids_stay() -> None:
         np.testing.assert_array_equal(
             observation.population.get_array("f")[:, 0], [9.0, 0.0]
         )
-    finally:
-        runtime.close()
+
+
+def test_integer_islands_crossing_zero_finish_without_identity_error(
+    checked_runtime: Any,
+) -> None:
+    from saealib import (
+        GA,
+        CrossoverSBX,
+        MutationPolynomial,
+        Optimizer,
+        Problem,
+        RandomInitializer,
+        TournamentSelection,
+        max_gen,
+    )
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, float) ** 2)),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-3, 3) for _ in range(3)],
+    )
+
+    def island() -> Optimizer:
+        return Optimizer(
+            problem.derive(),
+            strategy=DirectStrategy(),
+            initializer=RandomInitializer(12, 12),
+            algorithm=GA(
+                CrossoverSBX(prob=0.9, eta=15),
+                MutationPolynomial(eta=20),
+                TournamentSelection(2),
+                TruncationSelection(),
+            ),
+            termination=max_gen(4),
+        )
+
+    root = Islands(
+        [island() for _ in range(3)],
+        problem=problem,
+        migration_size=2,
+        topology="fully_connected",
+    )
+    with checked_runtime(root, seed=0) as runtime:
+        runtime.run()
+        result = runtime.result()
+        assert result.f is not None
+        assert result.f[0] <= 3.0
 
 
 def test_migration_values_columns_follow_source_and_target_schemas() -> None:

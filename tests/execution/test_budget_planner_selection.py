@@ -62,9 +62,9 @@ def test_remaining_budget_limits_every_bundled_planner(
         _optimizer(problem, strategy), seed=7, evaluator=evaluator
     ) as runtime:
         state = runtime.run()
-    assert state.fe == 9
+    assert state.fe == 8
     assert state.finish_reason == "hard_max_fe"
-    assert [len(request.candidate_ids) for request in evaluator.submitted] == [8, 1]
+    assert [len(request.candidate_ids) for request in evaluator.submitted] == [8]
 
 
 @pytest.mark.parametrize(
@@ -87,9 +87,9 @@ def test_generation_strategy_caps_k_when_budget_reduces_candidates(
         _optimizer(problem, strategy), seed=7, evaluator=evaluator
     ) as runtime:
         state = runtime.run()
-    assert state.fe == 9
+    assert state.fe == 8
     assert state.finish_reason == "hard_max_fe"
-    assert [len(request.candidate_ids) for request in evaluator.submitted] == [8, 1]
+    assert [len(request.candidate_ids) for request in evaluator.submitted] == [8]
 
 
 def test_k_larger_than_candidates_with_an_unused_budget_is_still_refused(
@@ -126,8 +126,7 @@ def _optimizer(problem: Any, strategy: Any) -> Any:
 
 
 class _OverridingTopK(TopKEvaluation):
-    def plan(self, candidates, acquisition, *, k=None, limit=None):
-        del limit
+    def plan(self, candidates, acquisition, *, k=None):
         return super().plan(candidates, acquisition, k=k)
 
 
@@ -148,8 +147,8 @@ def test_a_subclass_that_overrides_plan_is_still_refused_over_budget(
         _optimizer(problem, strategy), seed=7, evaluator=evaluator
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(Exception, match="may evaluate 1"):
-            runtime.step()
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimizer.observation.finish_reason == "hard_max_fe"
     assert len(evaluator.submitted) == 1
 
 
@@ -188,7 +187,7 @@ class _RecordingSerial(SerialEvaluator):
         return super().evaluate_batch(x, problem)
 
 
-def test_evaluate_all_keeps_candidate_order_when_rows_fit_or_are_selected() -> None:
+def test_evaluate_all_keeps_candidate_order_and_ignores_scores() -> None:
     candidates = Population(
         [
             PopulationAttribute("x", np.float64, (1,)),
@@ -201,14 +200,36 @@ def test_evaluate_all_keeps_candidate_order_when_rows_fit_or_are_selected() -> N
         preserve_ids=True,
     )
     scores = AcquisitionResult(scores=np.array([0.5, 2.0, 3.0, 1.0]))
-    for limit in (None, 4, 5):
-        plan = EvaluateAll().plan(candidates, scores, limit=limit)
-        assert plan.requests[0].candidate_ids.tolist() == [0, 1, 2, 3]
-    cut = EvaluateAll().plan(candidates, scores, limit=2)
-    assert cut.requests[0].candidate_ids.tolist() == [1, 2]
+    plan = EvaluateAll().plan(candidates, scores)
+    assert plan.requests[0].candidate_ids.tolist() == [0, 1, 2, 3]
+    empty = AcquisitionResult(
+        scores=np.array([0.5, np.nan, 1.0, 2.0], dtype=np.float64)
+    )
+    assert EvaluateAll().plan(candidates, empty).requests[0].candidate_ids.tolist() == [
+        0,
+        1,
+        2,
+        3,
+    ]
+    assert EvaluateAll().plan(candidates, None).requests[0].candidate_ids.tolist() == [
+        0,
+        1,
+        2,
+        3,
+    ]
 
 
-def test_evaluate_all_uses_scores_when_given_and_candidate_order_otherwise() -> None:
+@pytest.mark.parametrize(
+    ("planner", "expected"),
+    [
+        pytest.param(TopKEvaluation(2), [11, 13], id="top-k"),
+        pytest.param(RatioEvaluation(0.5), [11, 13], id="ratio"),
+        pytest.param(EvaluateAll(), [10, 11, 12, 13], id="all"),
+    ],
+)
+def test_planners_select_the_best_scoring_rows(
+    planner: Any, expected: list[int]
+) -> None:
     candidates = Population(
         [
             PopulationAttribute("x", np.float64, (1,)),
@@ -217,20 +238,12 @@ def test_evaluate_all_uses_scores_when_given_and_candidate_order_otherwise() -> 
         init_capacity=4,
     )
     candidates._extend_internal(
-        {"x": np.zeros((4, 1)), "id": np.arange(4, dtype=np.int64)},
+        {"x": np.zeros((4, 1)), "id": np.array([10, 11, 12, 13], dtype=np.int64)},
         preserve_ids=True,
     )
     scores = AcquisitionResult(scores=np.array([0.5, 3.0, 1.0, 2.0]))
-    scored = EvaluateAll().plan(candidates, scores, limit=2).requests[0]
-    assert scored.candidate_ids.tolist() == [1, 3]
-    plain = EvaluateAll().plan(candidates, None, limit=2).requests[0]
-    assert plain.candidate_ids.tolist() == [0, 1]
-    empty = AcquisitionResult(
-        scores=np.array([0.5, np.nan, 1.0, 2.0], dtype=np.float64)
-    )
-    assert EvaluateAll().plan(candidates, empty, limit=2).requests[
-        0
-    ].candidate_ids.tolist() == [2, 3]
+    plan = planner.plan(candidates, scores)
+    assert plan.requests[0].candidate_ids.tolist() == expected
 
 
 @pytest.mark.parametrize(
@@ -244,7 +257,7 @@ def test_evaluate_all_uses_scores_when_given_and_candidate_order_otherwise() -> 
         pytest.param(EvaluateAll, id="all"),
     ],
 )
-def test_planners_evaluate_the_best_rows_that_fit_the_budget(
+def test_planners_stop_when_their_plan_exceeds_the_budget(
     kind: str, planner: Any, checked_runtime: Any
 ) -> None:
     problem = sphere_problem_bounded_by_five()
@@ -265,12 +278,6 @@ def test_planners_evaluate_the_best_rows_that_fit_the_budget(
         _optimizer(problem, strategy), seed=7, evaluator=evaluator
     ) as runtime:
         state = runtime.run()
-    assert state.fe == 9
+    assert state.fe == 8
     assert state.finish_reason == "hard_max_fe"
-    proposed = _ProposalRecordingGA.proposed_x[-1]
-    evaluated = evaluator.inputs[-1]
-    if kind == "gb" and planner is EvaluateAll:
-        assert evaluated == pytest.approx(proposed)
-    else:
-        assert len(evaluated) == 1
-        assert evaluated[0] == pytest.approx(max(proposed))
+    assert [len(values) for values in evaluator.inputs] == [8]

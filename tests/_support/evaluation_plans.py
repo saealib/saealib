@@ -107,8 +107,16 @@ class FidelityPlanPlanner(EvaluationPlanner):
         self.promotion_count = promotion_count
         self.promotion_fraction = promotion_fraction
 
-    def plan(self, candidates: Population, acquisition: Any) -> EvaluationPlan:
-        del acquisition
+    def plan(
+        self,
+        candidates: Population,
+        acquisition: Any,
+        *,
+        limit: int | None = None,
+        ratio: float | None = None,
+        k: int | None = None,
+    ) -> EvaluationPlan:
+        del acquisition, limit, ratio, k
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         if not len(ids):
             return EvaluationPlan()

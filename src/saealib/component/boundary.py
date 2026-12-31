@@ -221,7 +221,9 @@ class _RoleHooks:
         A copy reads ``self.progress`` as the original does.  When a component
         of the copy first uses ``self.shared``, the copy takes a shallow copy of
         the original's current shared values; arrays stay read-only rather than
-        being copied, and its writes stay in the copy.
+        being copied, and its writes stay in the copy.  When it first uses
+        ``self.archives``, the copy takes a private copy of the original's
+        current named archives, and its writes stay in the copy.
 
         Parameters
         ----------
@@ -234,6 +236,8 @@ class _RoleHooks:
             progress_at=self.progress_at,
             standalone=self.standalone,
         )
+        if self.shared_at is not None or self.archives_at is not None:
+            copied.journal = _TrialJournal()
         if self.shared_at is not None:
             from saealib.component._archives import AccessVersions
             from saealib.component._shared import _SharedView
@@ -249,8 +253,26 @@ class _RoleHooks:
                     values = dict(current._values)
                 return _SharedView(values, part, lambda: copied.journal, versions)
 
-            copied.journal = _TrialJournal()
             copied.shared_at = shared_at
+        if self.archives_at is not None:
+            from saealib.component._archives import (
+                ArchivesView,
+                _TemporaryArchiveStore,
+            )
+
+            original_archives_at = self.archives_at
+            archive_store: Any = None
+
+            def archives_at(_position: Any, part: Any) -> Any:
+                nonlocal archive_store
+                if archive_store is None:
+                    original = original_archives_at(position, component)
+                    archive_store = _TemporaryArchiveStore(
+                        original._access._optimization, lambda: copied.journal
+                    )
+                return ArchivesView(part, archive_store.access(part))
+
+            copied.archives_at = archives_at
         return copied
 
     def subscribe(

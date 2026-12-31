@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterator
 from types import MappingProxyType
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -58,7 +59,7 @@ class AccessVersions:
         if old is _MISSING:
             journal.record_restore(lambda key=key: self.last_read.pop(key, None))
         else:
-            previous = self.last_read[key]
+            previous = cast(int, old)
             journal.record_restore(
                 lambda key=key, previous=previous: self.last_read.__setitem__(
                     key, previous
@@ -220,6 +221,17 @@ class ArchiveSnapshotView:
 def _named_frozen(value: Any) -> Any:
     """Return a frozen copy of one archive array without sharing memory."""
     if isinstance(value, np.ndarray):
+        if value.dtype.hasobject:
+            try:
+                copied = copy.deepcopy(value)
+            except Exception as error:
+                raise ValidationError(
+                    "object values in a named archive must be copyable "
+                    f"({type(error).__name__}: {error})"
+                ) from error
+            frozen = np.array(copied, copy=True, subok=False)
+            frozen.setflags(write=False)
+            return frozen
         return _frozen_array(value)
     return value
 
@@ -299,6 +311,110 @@ class OptimizationArchiveAccess:
     def write(self, name: str, path: str, rows: Any) -> None:
         """Replace one method archive as ``component`` writes it."""
         self._optimization._write_named_archive(self._component, name, path, rows)
+
+
+class _TemporaryArchiveAccess:
+    """Archive access of one component in a temporary copy."""
+
+    __slots__ = ("_component", "_store")
+
+    def __init__(self, store: Any, component: Any) -> None:
+        self._store = store
+        self._component = component
+
+    def read(self, name: str, path: str) -> Any:
+        """Return a snapshot of one archive of the temporary copy."""
+        return self._store.read(self._component, name, path)
+
+    def write(self, name: str, path: str, rows: Any) -> None:
+        """Replace one method archive inside the temporary copy."""
+        self._store.write(self._component, name, path, rows)
+
+
+class _TemporaryArchiveStore:
+    """Named archives of a component copy, taken from its source on first use."""
+
+    __slots__ = ("_journal", "_optimization", "_values", "_versions")
+
+    def __init__(self, optimization: Any, journal: Any) -> None:
+        self._optimization = optimization
+        self._journal = journal
+        self._versions = AccessVersions()
+        self._values: dict[str, Any] | None = None
+
+    def access(self, component: Any) -> _TemporaryArchiveAccess:
+        """Return the archive access of one copied component."""
+        return _TemporaryArchiveAccess(self, component)
+
+    def _collections(self) -> dict[str, Any]:
+        if self._values is None:
+            from saealib.execution._driver import _copy_collection
+
+            optimization = self._optimization
+            source = (
+                optimization._trial
+                if optimization._trial is not None
+                else optimization._published
+            )
+            values = {
+                "main": _copy_collection(source.archive),
+                "pareto": _copy_collection(source.pareto_archive),
+            }
+            if source.evaluations is not None:
+                values["evaluations"] = _copy_collection(source.evaluations)
+            for name, value in source.method_archives.items():
+                values[name] = _copy_collection(value)
+            self._values = values
+        return self._values
+
+    def read(self, component: Any, name: str, path: str) -> Any:
+        """Return a frozen snapshot of one archive for a copied component."""
+        from saealib.component.base import _write_is_internal
+        from saealib.execution._driver import _copy_collection
+
+        values = self._collections()
+        if name not in values:
+            raise ConfigurationError(
+                f"{type(component).__name__} reads the named archive {name!r}, "
+                "which this optimization does not hold",
+                code="unknown_archive_name",
+            )
+        if _write_is_internal(component):
+            self._versions.note_read(component, path, self._journal())
+        return ArchiveSnapshotView(_copy_collection(values[name]))
+
+    def write(self, component: Any, name: str, path: str, rows: Any) -> None:
+        """Replace one method archive inside a temporary copy."""
+        from saealib.component.base import _write_is_internal
+        from saealib.execution._driver import (
+            _archive_from_rows,
+            _empty_archive_like,
+        )
+
+        journal = self._journal()
+        if journal is None or not _write_is_internal(component):
+            raise ConfigurationError(
+                f"{type(component).__name__} can write the archive {name!r} only "
+                "inside the methods the run calls while a step runs",
+                code="archive_write_outside_step",
+            )
+        self._versions.check_write(component, path)
+        values = self._collections()
+        base = values.get(name)
+        if base is None:
+            base = _empty_archive_like(values["main"])
+        replacement = _archive_from_rows(base, rows, optimization=self._optimization)
+        self._versions.record_write(component, path, journal)
+        old = values.get(name, _MISSING)
+        if old is _MISSING:
+            journal.record_restore(
+                lambda values=values, name=name: values.pop(name, None)
+            )
+        else:
+            journal.record_restore(
+                lambda values=values, name=name, old=old: values.__setitem__(name, old)
+            )
+        values[name] = replacement
 
 
 def declared_archive_names(component: Any) -> tuple[str, ...]:

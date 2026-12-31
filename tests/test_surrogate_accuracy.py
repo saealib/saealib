@@ -430,9 +430,13 @@ def test_accuracy_copies_bind_every_reserved_component_name() -> None:
     reserved = [
         name
         for name, value in vars(saealib.component.Component).items()
-        if isinstance(value, property)
+        if isinstance(value, property) and name != "archives"
     ]
-    assert {"rng", "problem", "progress", "shared"} <= set(reserved)
+    assert {"rng", "problem", "progress", "shared", "archives"} <= {
+        name
+        for name, value in vars(saealib.component.Component).items()
+        if isinstance(value, property)
+    }
     failures: dict[str, BaseException] = {}
     calls: list[str] = []
 
@@ -465,6 +469,9 @@ def test_accuracy_copies_bind_every_reserved_component_name() -> None:
         rng=np.random.default_rng(0),
         shared={"v": 1},
     ):
+        with pytest.raises(ConfigurationError) as unavailable:
+            _ = surrogate.archives
+        assert unavailable.value.code == "component_unbound"
         KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(surrogate, x, y)
     assert calls
     assert failures == {}
@@ -860,3 +867,42 @@ def test_accuracy_copy_takes_current_shared_values_at_first_use_per_copy() -> No
         KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(bound, x, y)
 
     assert LateSurrogate.seen == [(6, 6), (6, 6), (6, 6)]
+
+
+def test_accuracy_copies_read_and_write_named_archives_without_changing_source(
+    checked_runtime,
+) -> None:
+    class ArchiveSurrogate(Surrogate):
+        reads = ("archives.main", "archives.elite")
+        writes = ("archives.elite",)
+        replace_in_fit: ClassVar[bool] = False
+        seen: ClassVar[list[tuple[int, int]]] = []
+
+        def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+            del train_x, train_y
+            main = self.archives["main"]
+            if type(self).replace_in_fit:
+                self.archives["elite"] = main
+            elite = self.archives["elite"]
+            type(self).seen.append((len(main), len(elite)))
+
+        def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+            return SurrogatePrediction.objective(
+                value=np.zeros((len(test_x), 1), dtype=float)
+            )
+
+    surrogate = ArchiveSurrogate()
+    root = _unstarted_island_root(surrogate)
+    x = np.arange(6.0).reshape(-1, 1)
+    y = x**2
+    with checked_runtime(root, seed=0) as runtime:
+        runtime.run()
+        placed = runtime.optimizer.islands[0].strategy.surrogate_manager.surrogate
+        assert len(runtime.optimizer.islands[0].observation.archives["main"]) > 0
+        ArchiveSurrogate.seen.clear()
+        ArchiveSurrogate.replace_in_fit = True
+        KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(placed, x, y)
+        source_archive = runtime.optimizer.islands[0].observation.archives["elite"]
+        assert len(source_archive) == 0
+    assert len(ArchiveSurrogate.seen) == 3
+    assert all(main > 0 and elite == main for main, elite in ArchiveSurrogate.seen)

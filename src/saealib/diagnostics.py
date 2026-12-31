@@ -1038,6 +1038,34 @@ for _shared_name, _shared_description, _shared_resolution in (
         ),
     )
 
+DIAGNOSTIC_CODES.register(
+    "shared_access",
+    DiagnosticCodeDescriptor(
+        name="shared_access",
+        description="A component declares reads or writes of shared values.",
+        severity=Severity.INFO,
+        resolution=(
+            "Use diagnose() to review which component accesses each shared value."
+        ),
+    ),
+)
+
+DIAGNOSTIC_CODES.register(
+    "reserved_column_name",
+    DiagnosticCodeDescriptor(
+        name="reserved_column_name",
+        description=(
+            "A component declares a column name the library reserves for its "
+            "evaluations archive."
+        ),
+        severity=Severity.ERROR,
+        resolution=(
+            "Rename the declared column to a name the library does not use for "
+            "its evaluations archive."
+        ),
+    ),
+)
+
 for _archive_name, _archive_severity, _archive_description, _archive_resolution in (
     (
         "reserved_archive_name",

@@ -571,6 +571,28 @@ def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]
                     ),
                 )
             )
+        shared_reads = [name[7:] for name in reads if name.startswith("shared.")]
+        shared_writes = [name[7:] for name in writes if name.startswith("shared.")]
+        if not shared_reads and not shared_writes:
+            continue
+        parts: list[str] = []
+        if shared_reads:
+            parts.append(
+                "reads " + ", ".join(f"'shared.{name}'" for name in shared_reads)
+            )
+        if shared_writes:
+            parts.append(
+                "writes " + ", ".join(f"'shared.{name}'" for name in shared_writes)
+            )
+        found.append(
+            Diagnostic(
+                severity=Severity.INFO,
+                code="shared_access",
+                message=f"{type(component).__name__} {'; '.join(parts)}",
+                path=position,
+                resolutions=(),
+            )
+        )
     return tuple(found)
 
 
@@ -662,6 +684,44 @@ def _archive_diagnostics(
                 resolutions=(),
             )
         )
+    return tuple(found)
+
+
+def _evaluation_column_diagnostics(
+    part: _OptimizationPart, problem: object
+) -> tuple[Diagnostic, ...]:
+    """Refuse declared columns whose names belong to the evaluations archive."""
+    from saealib.execution._driver import _EVALUATION_COLUMNS
+
+    found: list[Diagnostic] = []
+    for position in part.positions:
+        component: Any = part.tree[position]
+        if not callable(getattr(component, "get_required_attrs", None)):
+            continue
+        try:
+            declared = component.get_required_attrs(problem)
+            names = [attribute.name for attribute in declared]
+        except Exception:
+            continue
+        for name in dict.fromkeys(names):
+            if name not in _EVALUATION_COLUMNS:
+                continue
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="reserved_column_name",
+                    message=(
+                        f"{type(component).__name__} declares the column {name!r}, "
+                        "which the library evaluations archive uses; choose "
+                        "another name"
+                    ),
+                    path=position,
+                    resolutions=(
+                        "Rename the declared column to a name the evaluations "
+                        "archive does not use.",
+                    ),
+                )
+            )
     return tuple(found)
 
 

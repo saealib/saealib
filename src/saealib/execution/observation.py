@@ -8,16 +8,18 @@ stream record of that publication, so it never changes when the run publishes
 again and a caller cannot change the published values through it.
 
 Protection covers the values the runtime owns and a caller cannot reach
-otherwise: the published population, archive, and Pareto archive, and the arrays
-of those collections.  Not protected, and therefore not a defect of this
-module: the space and the objects it holds, components, comparators, the
-elements of object genomes and object columns, in-place changes inside
-containers those objects hold, and private names such as the name-mangled
-backing slot of a view.  The problem is exposed through :class:`ProblemView`.
+otherwise: the published population, archive, and Pareto archive, the arrays
+of those collections, and object-column cells returned from a collection read.
+Not protected, and therefore not a defect of this module: the space and the
+objects it holds, components, comparators, the elements of object genomes,
+in-place changes inside containers those objects hold, and private names such
+as the name-mangled backing slot of a view.  The problem is exposed through
+:class:`ProblemView`.
 """
 
 from __future__ import annotations
 
+import copy
 import numbers
 from collections.abc import Mapping
 from types import MappingProxyType
@@ -574,11 +576,11 @@ class _ReadOnlyCollection:
 
     def get_array(self, key: str) -> Any:
         """Return a frozen read of one column of the published collection."""
-        return _read_only_collection_value(_backing(self).get_array(key))
+        return _read_only_archive_value(_backing(self).get_array(key))
 
     def get(self, key: str, default: Any = None) -> Any:
         """Return a frozen read of one column, or ``default`` when it is absent."""
-        return _read_only_collection_value(_backing(self).get(key, default))
+        return _read_only_archive_value(_backing(self).get(key, default))
 
     def extract(self, indices: Any) -> Any:
         """Return an independent copy of the selected rows."""
@@ -596,7 +598,7 @@ class _ReadOnlyCollection:
     @property
     def columns(self) -> Any:
         """Return a read-only mapping of frozen column arrays."""
-        return _read_only_collection_value(_backing(self).columns)
+        return _read_only_archive_value(_backing(self).columns)
 
     @property
     def schema(self) -> Any:
@@ -658,6 +660,26 @@ def _collection_view(value: Any) -> Any:
 def _read_only_collection_value(value: Any) -> Any:
     """Return a read-only view of a value a published collection returns."""
     return _read_only_array_value(value, collection=_collection_view)
+
+
+def _read_only_archive_value(value: Any) -> Any:
+    """Return a frozen read with object-column cells isolated from the backing."""
+    if isinstance(value, np.ndarray) and value.dtype.hasobject:
+        try:
+            copied = copy.deepcopy(value)
+        except Exception as error:
+            raise ValidationError(
+                "object column values in a published collection must be copyable "
+                f"({type(error).__name__}: {error})"
+            ) from error
+        frozen = np.array(copied, copy=True, subok=False)
+        frozen.setflags(write=False)
+        return frozen
+    if isinstance(value, Mapping):
+        return MappingProxyType(
+            {key: _read_only_archive_value(item) for key, item in value.items()}
+        )
+    return _read_only_collection_value(value)
 
 
 def problem_facts(problem: Any) -> tuple[np.ndarray, int]:

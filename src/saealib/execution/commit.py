@@ -739,19 +739,19 @@ class _PreparedOptimization:
         from saealib.execution._driver import _EVALUATION_COLUMNS, _empty_archive_like
 
         published = self.owner.published
-        if published.evaluations is not None:
+        evaluations = self.values.get("evaluations", published.evaluations)
+        if evaluations is not None:
             self.other_collections["evaluations"] = self._align_named_archive(
-                published.evaluations,
+                evaluations,
                 attributes,
                 first,
                 leaving,
                 frozenset(_EVALUATION_COLUMNS),
             )
-        archives = dict(published.method_archives)
-        for name, archive in list(archives.items()):
-            archives[name] = self._align_named_archive(
-                archive, attributes, first, leaving
-            )
+        archives = {
+            name: self._align_named_archive(archive, attributes, first, leaving)
+            for name, archive in published.method_archives.items()
+        }
         template = self.collections.get("archive")
         if template is None:
             template = self.values.get("archive", published.archive)
@@ -762,6 +762,7 @@ class _PreparedOptimization:
             empty._aliases.clear()
             archives[name] = empty
         self.other_collections["method_archives"] = archives
+        self.other_collections["method_archive_names"] = self.archive_names
 
     def _apply_staged_operations(
         self, operations: Any, copy: Any, declared_now: frozenset[str]
@@ -966,16 +967,37 @@ class _PreparedOptimization:
     def publish_normal(self) -> None:
         owner = self.owner
         published = owner.published
+        published_before = published
         if self.collections:
             published = replace(published, **self.collections)
         if self.other_collections:
             published = replace(published, **self.other_collections)
+        other_changed = False
+        for key, value in self.other_collections.items():
+            previous = getattr(published_before, key, None)
+            if key == "method_archives":
+                previous_archives = previous if isinstance(previous, dict) else {}
+                if set(value) != set(previous_archives) or any(
+                    value[name] is not previous_archives[name] for name in value
+                ):
+                    other_changed = True
+            elif key == "method_archive_names":
+                if tuple(value) != tuple(previous or ()):
+                    other_changed = True
+            elif value is not previous:
+                other_changed = True
         owner._published = published
         owner._declared_names = self.declared
         owner.completion = self.completion
         owner.refill = self.refilling
         charged = self.tables.ledger.charged_for(self.problem) > self.charged_before
-        if self.tree_changed or self.collections or self.facts_changed or charged:
+        if (
+            self.tree_changed
+            or self.collections
+            or other_changed
+            or self.facts_changed
+            or charged
+        ):
             fe = None
             if self.owner._owns_run:
                 fe = (
@@ -998,12 +1020,17 @@ class _PreparedOptimization:
     def publish_values(self) -> None:
         owner = self.owner
         if self.values:
-            owner._published = replace(
-                owner.published,
-                population=self.values["population"],
-                archive=self.values["archive"],
-                pareto_archive=self.values["pareto_archive"],
-            )
+            updates = {
+                slot: self.values[slot]
+                for slot in (
+                    "population",
+                    "archive",
+                    "pareto_archive",
+                    "evaluations",
+                )
+                if slot in self.values
+            }
+            owner._published = replace(owner.published, **updates)
         published = owner.published
         owner._observation = owner._observation_for(
             step=self.observation.step,
@@ -2327,6 +2354,10 @@ class _CommitPoint:
                 self.after = False
                 raise
         if ordered:
+            from saealib.component._access import clear_access_cache
+
+            for component in self.applied_tree.values():
+                clear_access_cache(component)
             self._record_value_undo(snapshots)
             self.values_applied = True
 
@@ -2711,6 +2742,7 @@ class _CommitPoint:
             _raise(rejection, secondary or rejected.cause)
         secondary = self._close_generators()
         self._undo(error)
+        self._clear_access_caches()
         for generator, state in reversed(self._random_states):
             generator.bit_generator.state = state
         secondary = secondary or self._release_hold()
@@ -2893,6 +2925,25 @@ class _CommitPoint:
             return
         if _mapping_changed(self.applied_tree, current):
             self.after = True
+
+    def _clear_access_caches(self) -> None:
+        """Forget declaration reads that may reflect an undone change."""
+        from saealib.component._access import clear_access_cache
+
+        seen: set[int] = set()
+        trees = [self.tables.tree]
+        if self.applied_tree is not None:
+            trees.append(self.applied_tree)
+        for tree in trees:
+            for component in tree.values():
+                if id(component) in seen:
+                    continue
+                seen.add(id(component))
+                clear_access_cache(component)
+        for component in self.leaving:
+            if id(component) not in seen:
+                seen.add(id(component))
+                clear_access_cache(component)
 
     def _undo(self, error: BaseException) -> None:
         """Write the recorded raw values back in reverse order."""
@@ -3344,6 +3395,10 @@ def _warn_rebuilt_reset(
             add("archives.main")
             if getattr(published, "pareto_archive", None) is not None:
                 add("archives.pareto")
+            if getattr(published, "evaluations", None) is not None:
+                add("archives.evaluations")
+            for archive_name in getattr(published, "method_archives", {}):
+                add(f"archives.{archive_name}")
     view = None
     try:
         problems = getattr(runtime._tables, "position_problems", None)

@@ -551,15 +551,22 @@ def _copy_values(
         if base is None:
             base = getattr(optimization.published, slot)
         values[slot] = _copy_collection(base)
+    evaluations = None if overrides is None else overrides.get("evaluations")
+    if evaluations is None:
+        evaluations = getattr(optimization.published, "evaluations", None)
+    if evaluations is not None:
+        values["evaluations"] = _copy_collection(evaluations)
 
 
 def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> None:
     """Write the confirmed rows of one arrival into the values copies.
 
-    The next copies are built before any of the three references is rebound, so
-    an interrupt leaves the copies built so far in place.
+    The next copies are built before any of the references is rebound, so an
+    interrupt leaves the copies built so far in place.  Evaluation records keep
+    failed attempts that establish no row.
     """
     from saealib.execution._driver import (
+        _append_evaluation_arrivals,
         _apply_true_rows,
         _arrival_true_rows,
         _copy_collection,
@@ -567,24 +574,37 @@ def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> N
     from saealib.execution.driving import _intake
 
     rows = _arrival_true_rows(arrival)
-    if not len(rows[0]):
-        return
-    population = _copy_collection(values["population"])
-    archive = _copy_collection(values["archive"])
-    pareto_archive = _copy_collection(values["pareto_archive"])
-    _apply_true_rows(population, rows)
-    _intake(
-        population,
-        rows_for(population, rows[0]),
-        archive,
-        pareto_archive,
-        columns=None,
-        run=optimization._run,
-        problem=optimization.problem,
-    )
-    values["population"] = population
-    values["archive"] = archive
-    values["pareto_archive"] = pareto_archive
+    population = values["population"]
+    archive = values["archive"]
+    pareto_archive = values["pareto_archive"]
+    if len(rows[0]):
+        population = _copy_collection(population)
+        archive = _copy_collection(archive)
+        pareto_archive = _copy_collection(pareto_archive)
+        _apply_true_rows(population, rows)
+        _intake(
+            population,
+            rows_for(population, rows[0]),
+            archive,
+            pareto_archive,
+            columns=None,
+            run=optimization._run,
+            problem=optimization.problem,
+        )
+    evaluations = values.get("evaluations")
+    if evaluations is not None:
+        evaluations = _append_evaluation_arrivals(
+            evaluations,
+            [arrival],
+            optimization,
+            population,
+        )
+    if len(rows[0]):
+        values["population"] = population
+        values["archive"] = archive
+        values["pareto_archive"] = pareto_archive
+    if evaluations is not None:
+        values["evaluations"] = evaluations
 
 
 def _empty_outcome(problem: Any, *, refused: bool) -> EvaluationOutcome:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable
 from typing import Any
 
@@ -308,7 +309,13 @@ def _row_entry(
     entry: dict[str, Any] = {}
     for name, values in extras:
         if np.dtype(values.dtype) == np.dtype(object):
-            entry[name] = values[row]
+            try:
+                entry[name] = copy.deepcopy(values[row])
+            except Exception as error:
+                raise ValidationError(
+                    f"object column {name!r} holds a value that cannot be copied "
+                    f"({type(error).__name__}: {error})"
+                ) from error
         else:
             entry[name] = np.asarray(values[row])
     entry["genome"] = individual.genome

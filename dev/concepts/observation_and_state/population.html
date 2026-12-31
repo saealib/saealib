@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Population &#8212; saealib 0.1.1.dev274+g3e6cf888b documentation</title>
+    <title>Population &#8212; saealib 0.1.1.dev275+g926064518 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=3a83baa9"></script>
+    <script src="../../_static/documentation_options.js?v=bf0f5fce"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -706,7 +706,7 @@ Using a stale <code class="docutils literal notranslate"><span class="pre">Indiv
 <section id="archive">
 <h2>Archive<a class="headerlink" href="#archive" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Archive</span></code> is a concrete class mixing <code class="docutils literal notranslate"><span class="pre">ArchiveMixin</span></code> into <code class="docutils literal notranslate"><span class="pre">Population</span></code>, used to accumulate evaluated solutions without duplicates.</p>
-<p><code class="docutils literal notranslate"><span class="pre">add(element,</span> <span class="pre">**kwargs)</span></code> takes almost the same arguments as <code class="docutils literal notranslate"><span class="pre">append</span></code>, but differs in that it ignores duplicate solutions. When a run adds a true evaluation of a point the archive already holds and its <code class="docutils literal notranslate"><span class="pre">f</span></code> or <code class="docutils literal notranslate"><span class="pre">g</span></code> differs from the stored values, the run emits one <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>; the archive and <code class="docutils literal notranslate"><span class="pre">result()</span></code> keep the first value.
+<p><code class="docutils literal notranslate"><span class="pre">add(element,</span> <span class="pre">**kwargs)</span></code> takes almost the same arguments as <code class="docutils literal notranslate"><span class="pre">append</span></code>, but differs in that it ignores duplicate solutions. When a run adds a true evaluation of the exact same point the archive already holds and its <code class="docutils literal notranslate"><span class="pre">f</span></code> or <code class="docutils literal notranslate"><span class="pre">g</span></code> differs from the stored values, the run emits one <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code>; a distinct point that only matches an archived row within the archive tolerance does not warn. The archive and <code class="docutils literal notranslate"><span class="pre">result()</span></code> keep the first value.
 The attribute used for duplicate detection is specified via the <code class="docutils literal notranslate"><span class="pre">key_attr</span></code> argument (default <code class="docutils literal notranslate"><span class="pre">&quot;x&quot;</span></code>), with <code class="docutils literal notranslate"><span class="pre">atol</span></code>/<code class="docutils literal notranslate"><span class="pre">rtol</span></code> adjusting the tolerance.
 <code class="docutils literal notranslate"><span class="pre">get_knn(x,</span> <span class="pre">k)</span></code> provides nearest-neighbor search via a kd-tree (lazily built on first call) in the units of the problem. <a class="reference internal" href="../surrogate_modeling/surrogate_manager.html"><span class="std std-doc">LocalSurrogateManager</span></a>’s default <code class="docutils literal notranslate"><span class="pre">training_set</span></code> uses it when the variables are <a class="reference internal" href="../surrogate_modeling/transforms.html"><span class="std std-doc">not transformed</span></a>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">saealib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Archive</span>

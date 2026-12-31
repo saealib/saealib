@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.space.vector &#8212; saealib 0.1.1.dev274+g3e6cf888b ドキュメント</title>
+    <title>saealib.space.vector &#8212; saealib 0.1.1.dev275+g926064518 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=a3990107"></script>
+    <script src="../../../_static/documentation_options.js?v=2615e460"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1180,16 +1180,162 @@ window.runMermaid = runMermaid;</script>
         <span class="n">stored</span> <span class="o">=</span> <span class="n">_dense_array</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
         <span class="n">query</span> <span class="o">=</span> <span class="n">_dense_array</span><span class="p">(</span><span class="n">genomes</span><span class="p">)</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">query</span><span class="p">),</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">query</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">result</span>
-        <span class="k">for</span> <span class="n">position</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">query</span><span class="p">):</span>
-            <span class="n">matches</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
-                <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">stored</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_atol</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span>
-            <span class="p">)</span>
-            <span class="n">first</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">matches</span><span class="o">.</span><span class="n">argmax</span><span class="p">())</span>
-            <span class="k">if</span> <span class="n">matches</span><span class="p">[</span><span class="n">first</span><span class="p">]:</span>
-                <span class="n">result</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">=</span> <span class="n">first</span>
-        <span class="k">return</span> <span class="n">result</span>
+        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">over</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">):</span>
+            <span class="n">atol</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_atol</span><span class="p">)</span>
+            <span class="n">rtol</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">query</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">32</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">atol</span><span class="p">)</span> <span class="ow">and</span> <span class="n">atol</span> <span class="o">&gt;=</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">rtol</span><span class="p">)</span> <span class="ow">and</span> <span class="n">rtol</span> <span class="o">&gt;=</span> <span class="mf">0.0</span>
+            <span class="p">):</span>
+                <span class="k">for</span> <span class="n">position</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">query</span><span class="p">):</span>
+                    <span class="n">matches</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
+                        <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">stored</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_atol</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span><span class="p">),</span>
+                        <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="n">first</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">matches</span><span class="o">.</span><span class="n">argmax</span><span class="p">())</span>
+                    <span class="k">if</span> <span class="n">matches</span><span class="p">[</span><span class="n">first</span><span class="p">]:</span>
+                        <span class="n">result</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">=</span> <span class="n">first</span>
+                <span class="k">return</span> <span class="n">result</span>
+            <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">over</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">):</span>
+                <span class="n">bounds</span> <span class="o">=</span> <span class="n">atol</span> <span class="o">+</span> <span class="n">rtol</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
+                <span class="n">usable</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">query</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">bounds</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span>
+                <span class="p">)</span>
+            <span class="c1"># Non-finite queries (including infinite matches in all-nonfinite</span>
+            <span class="c1"># collections) always use the exact full comparison.</span>
+            <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="n">usable</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">():</span>
+                <span class="n">row</span> <span class="o">=</span> <span class="n">query</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
+                <span class="n">matches</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">stored</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_atol</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span>
+                <span class="p">)</span>
+                <span class="n">first</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">matches</span><span class="o">.</span><span class="n">argmax</span><span class="p">())</span>
+                <span class="k">if</span> <span class="n">matches</span><span class="p">[</span><span class="n">first</span><span class="p">]:</span>
+                    <span class="n">result</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">=</span> <span class="n">first</span>
+            <span class="n">positions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">usable</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">positions</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">result</span>
+            <span class="n">finite_stored</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">stored</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">finite_stored</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">result</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">finite_stored</span><span class="p">)</span>
+            <span class="n">dimension</span> <span class="o">=</span> <span class="n">stored</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">order_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">dimension</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">)),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+            <span class="n">key_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">dimension</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">)),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">coordinate</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">dimension</span><span class="p">):</span>
+                <span class="n">order</span> <span class="o">=</span> <span class="n">indices</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">stored</span><span class="p">[</span><span class="n">indices</span><span class="p">,</span> <span class="n">coordinate</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)]</span>
+                <span class="n">order_matrix</span><span class="p">[</span><span class="n">coordinate</span><span class="p">]</span> <span class="o">=</span> <span class="n">order</span>
+                <span class="n">key_matrix</span><span class="p">[</span><span class="n">coordinate</span><span class="p">]</span> <span class="o">=</span> <span class="n">stored</span><span class="p">[</span><span class="n">order</span><span class="p">,</span> <span class="n">coordinate</span><span class="p">]</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">query</span><span class="p">[</span><span class="n">positions</span><span class="p">]</span>
+            <span class="n">position_bounds</span> <span class="o">=</span> <span class="n">bounds</span><span class="p">[</span><span class="n">positions</span><span class="p">]</span>
+            <span class="n">counts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">positions</span><span class="p">),</span> <span class="n">dimension</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+            <span class="n">lefts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span>
+            <span class="n">rights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span>
+            <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">over</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">):</span>
+                <span class="c1"># np.isclose compares |round(stored - query)| &lt;= bound. Doubling</span>
+                <span class="c1"># the bound covers rounding of that subtraction (including</span>
+                <span class="c1"># cancellation near zero), and outward rounding of both endpoints</span>
+                <span class="c1"># covers rounding of q +/- reach. Every candidate found through</span>
+                <span class="c1"># any dimension remains a superset of the exact matches, and each</span>
+                <span class="c1"># is still checked with the exact np.isclose call below.</span>
+                <span class="k">for</span> <span class="n">coordinate</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">dimension</span><span class="p">):</span>
+                    <span class="n">reach</span> <span class="o">=</span> <span class="n">position_bounds</span><span class="p">[:,</span> <span class="n">coordinate</span><span class="p">]</span> <span class="o">*</span> <span class="mf">2.0</span>
+                    <span class="n">left_endpoint</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nextafter</span><span class="p">(</span><span class="n">values</span><span class="p">[:,</span> <span class="n">coordinate</span><span class="p">]</span> <span class="o">-</span> <span class="n">reach</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+                    <span class="n">right_endpoint</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nextafter</span><span class="p">(</span><span class="n">values</span><span class="p">[:,</span> <span class="n">coordinate</span><span class="p">]</span> <span class="o">+</span> <span class="n">reach</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+                    <span class="n">left</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span>
+                        <span class="n">key_matrix</span><span class="p">[</span><span class="n">coordinate</span><span class="p">],</span> <span class="n">left_endpoint</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">&quot;left&quot;</span>
+                    <span class="p">)</span>
+                    <span class="n">right</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span>
+                        <span class="n">key_matrix</span><span class="p">[</span><span class="n">coordinate</span><span class="p">],</span> <span class="n">right_endpoint</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">&quot;right&quot;</span>
+                    <span class="p">)</span>
+                    <span class="n">lefts</span><span class="p">[:,</span> <span class="n">coordinate</span><span class="p">]</span> <span class="o">=</span> <span class="n">left</span>
+                    <span class="n">rights</span><span class="p">[:,</span> <span class="n">coordinate</span><span class="p">]</span> <span class="o">=</span> <span class="n">right</span>
+                    <span class="n">counts</span><span class="p">[:,</span> <span class="n">coordinate</span><span class="p">]</span> <span class="o">=</span> <span class="n">right</span> <span class="o">-</span> <span class="n">left</span>
+            <span class="n">selected</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">counts</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">positions</span><span class="p">))</span>
+            <span class="n">selected_counts</span> <span class="o">=</span> <span class="n">counts</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">selected</span><span class="p">]</span>
+            <span class="n">singles</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">selected_counts</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">singles</span><span class="p">):</span>
+                <span class="n">candidates</span> <span class="o">=</span> <span class="n">order_matrix</span><span class="p">[</span>
+                    <span class="n">selected</span><span class="p">[</span><span class="n">singles</span><span class="p">],</span> <span class="n">lefts</span><span class="p">[</span><span class="n">singles</span><span class="p">,</span> <span class="n">selected</span><span class="p">[</span><span class="n">singles</span><span class="p">]]</span>
+                <span class="p">]</span>
+                <span class="n">matches</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span>
+                        <span class="n">stored</span><span class="p">[</span><span class="n">candidates</span><span class="p">],</span>
+                        <span class="n">values</span><span class="p">[</span><span class="n">singles</span><span class="p">],</span>
+                        <span class="n">atol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_atol</span><span class="p">,</span>
+                        <span class="n">rtol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span><span class="p">,</span>
+                    <span class="p">),</span>
+                    <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">result</span><span class="p">[</span><span class="n">positions</span><span class="p">[</span><span class="n">singles</span><span class="p">[</span><span class="n">matches</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">candidates</span><span class="p">[</span><span class="n">matches</span><span class="p">]</span>
+            <span class="n">multi</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">selected_counts</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">multi</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">result</span>
+            <span class="n">reaches</span> <span class="o">=</span> <span class="n">position_bounds</span><span class="p">[</span><span class="n">multi</span><span class="p">]</span> <span class="o">*</span> <span class="mf">2.0</span>
+            <span class="n">max_reaches</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">reaches</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">chosen_reaches</span> <span class="o">=</span> <span class="n">reaches</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">multi</span><span class="p">)),</span> <span class="n">selected</span><span class="p">[</span><span class="n">multi</span><span class="p">]]</span>
+            <span class="c1"># A box query in every coordinate is safe when the largest coordinate</span>
+            <span class="c1"># radius is not much wider than the narrowest dimension&#39;s range.  Use</span>
+            <span class="c1"># the per-dimension ranges when one dimension would make the box much</span>
+            <span class="c1"># larger, or when an overflowing radius is infinite.</span>
+            <span class="n">use_tree</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">max_reaches</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">max_reaches</span> <span class="o">&lt;=</span> <span class="n">chosen_reaches</span> <span class="o">*</span> <span class="mf">4.0</span><span class="p">)</span>
+            <span class="n">tree_locals</span> <span class="o">=</span> <span class="n">multi</span><span class="p">[</span><span class="n">use_tree</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tree_locals</span><span class="p">):</span>
+                <span class="n">tree</span> <span class="o">=</span> <span class="n">cKDTree</span><span class="p">(</span><span class="n">stored</span><span class="p">[</span><span class="n">indices</span><span class="p">])</span>
+                <span class="n">radii</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nextafter</span><span class="p">(</span><span class="n">max_reaches</span><span class="p">[</span><span class="n">use_tree</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">boxes</span> <span class="o">=</span> <span class="n">tree</span><span class="o">.</span><span class="n">query_ball_point</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="n">tree_locals</span><span class="p">],</span> <span class="n">radii</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                    <span class="n">use_tree</span><span class="p">[:]</span> <span class="o">=</span> <span class="kc">False</span>
+                    <span class="n">boxes</span> <span class="o">=</span> <span class="p">[]</span>
+                    <span class="n">tree_locals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">local</span><span class="p">,</span> <span class="n">found</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">tree_locals</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">boxes</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+                    <span class="n">candidates</span> <span class="o">=</span> <span class="n">indices</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)]</span>
+                    <span class="n">matches</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
+                        <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span>
+                            <span class="n">stored</span><span class="p">[</span><span class="n">candidates</span><span class="p">],</span>
+                            <span class="n">values</span><span class="p">[</span><span class="n">local</span><span class="p">],</span>
+                            <span class="n">atol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_atol</span><span class="p">,</span>
+                            <span class="n">rtol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span><span class="p">,</span>
+                        <span class="p">),</span>
+                        <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">matches</span><span class="p">):</span>
+                        <span class="n">result</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">positions</span><span class="p">[</span><span class="n">local</span><span class="p">])]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">candidates</span><span class="p">[</span><span class="n">matches</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
+            <span class="n">remaining</span> <span class="o">=</span> <span class="n">multi</span><span class="p">[</span><span class="o">~</span><span class="n">use_tree</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">remaining</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">result</span>
+            <span class="n">coordinate_order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">counts</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">local</span> <span class="ow">in</span> <span class="n">remaining</span><span class="o">.</span><span class="n">tolist</span><span class="p">():</span>
+                <span class="n">coordinate</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">selected</span><span class="p">[</span><span class="n">local</span><span class="p">])</span>
+                <span class="n">candidates</span> <span class="o">=</span> <span class="n">order_matrix</span><span class="p">[</span>
+                    <span class="n">coordinate</span><span class="p">,</span> <span class="n">lefts</span><span class="p">[</span><span class="n">local</span><span class="p">,</span> <span class="n">coordinate</span><span class="p">]</span> <span class="p">:</span> <span class="n">rights</span><span class="p">[</span><span class="n">local</span><span class="p">,</span> <span class="n">coordinate</span><span class="p">]</span>
+                <span class="p">]</span>
+                <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">coordinate_order</span><span class="p">[</span><span class="n">local</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">():</span>
+                    <span class="k">if</span> <span class="n">other</span> <span class="o">==</span> <span class="n">coordinate</span><span class="p">:</span>
+                        <span class="k">continue</span>
+                    <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span>
+                        <span class="n">stored</span><span class="p">[</span><span class="n">candidates</span><span class="p">,</span> <span class="n">other</span><span class="p">],</span>
+                        <span class="n">values</span><span class="p">[</span><span class="n">local</span><span class="p">,</span> <span class="n">other</span><span class="p">],</span>
+                        <span class="n">atol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_atol</span><span class="p">,</span>
+                        <span class="n">rtol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="n">candidates</span> <span class="o">=</span> <span class="n">candidates</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
+                    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+                        <span class="k">break</span>
+                <span class="n">matches</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span>
+                        <span class="n">stored</span><span class="p">[</span><span class="n">candidates</span><span class="p">],</span>
+                        <span class="n">values</span><span class="p">[</span><span class="n">local</span><span class="p">],</span>
+                        <span class="n">atol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_atol</span><span class="p">,</span>
+                        <span class="n">rtol</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_rtol</span><span class="p">,</span>
+                    <span class="p">),</span>
+                    <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">matches</span><span class="p">):</span>
+                    <span class="n">result</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">positions</span><span class="p">[</span><span class="n">local</span><span class="p">])]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">candidates</span><span class="p">[</span><span class="n">matches</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
+            <span class="k">return</span> <span class="n">result</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_dense_array</span><span class="p">(</span><span class="n">genomes</span><span class="p">:</span> <span class="n">GenomeBatch</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>

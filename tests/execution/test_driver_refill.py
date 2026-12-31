@@ -971,13 +971,15 @@ def test_a_refilling_run_refuses_partial_delivery() -> None:
         polling_runtime(node, PollEvaluator(delay=0), max_pending=1)
 
 
-def test_a_refilling_run_refuses_a_promotion_planner_held_in_an_attribute() -> None:
+def test_a_fidelity_promotion_planner_held_in_an_attribute_is_refused() -> None:
     class Holder(RefillingStrategy):
         def __init__(self) -> None:
             super().__init__(n=1)
             self.planner = FidelityPromotion(next_fidelity=1)
 
-    with pytest.raises(ConfigurationError, match="fidelity_promotion"):
+    with pytest.raises(
+        ConfigurationError, match="lower fidelity level could be returned"
+    ):
         polling_runtime(Holder(), PollEvaluator(delay=0), max_pending=1)
 
 
@@ -1049,18 +1051,20 @@ def test_a_refilling_step_with_no_budget_left_finishes_at_that_step() -> None:
         runtime.close()
 
 
-def test_a_class_level_promotion_planner_is_refused_under_a_refill_root() -> None:
+def test_a_class_level_fidelity_promotion_planner_is_refused() -> None:
     class Holder(RefillingStrategy):
         planner = FidelityPromotion(next_fidelity=1)
 
         def __init__(self) -> None:
             super().__init__(n=1)
 
-    with pytest.raises(ConfigurationError, match="fidelity_promotion"):
+    with pytest.raises(
+        ConfigurationError, match="lower fidelity level could be returned"
+    ):
         polling_runtime(Holder(), PollEvaluator(delay=0), max_pending=1)
 
 
-def test_a_promotion_planner_on_a_base_class_is_refused() -> None:
+def test_a_fidelity_promotion_planner_on_a_base_class_is_refused() -> None:
     class Base(RefillingStrategy):
         planner = FidelityPromotion(next_fidelity=1)
 
@@ -1068,7 +1072,9 @@ def test_a_promotion_planner_on_a_base_class_is_refused() -> None:
         def __init__(self) -> None:
             super().__init__(n=1)
 
-    with pytest.raises(ConfigurationError, match="fidelity_promotion"):
+    with pytest.raises(
+        ConfigurationError, match="lower fidelity level could be returned"
+    ):
         polling_runtime(Holder(), PollEvaluator(delay=0), max_pending=1)
 
 

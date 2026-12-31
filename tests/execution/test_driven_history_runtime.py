@@ -12,6 +12,7 @@ from _support.collection_helpers import unevaluated_rows_request as _append_requ
 from _support.driven_runtimes import algorithm_runtime, scripted_runtime
 from _support.driven_runtimes import strategy_runtime as _steady_runtime
 from _support.driven_runtimes import strategy_runtime_context as _ib_runtime
+from _support.evaluation_plans import FidelityPlanPlanner
 from _support.problems import (
     optional_constraint_sphere_problem,
     sphere_problem_bounded_by_five,
@@ -45,10 +46,7 @@ from saealib.execution.transition import (
     Transition,
     TransitionContext,
 )
-from saealib.planning import (
-    FidelityPromotion,
-    RepeatedEvaluation,
-)
+from saealib.planning import RepeatedEvaluation
 from saealib.result import _result_from_observation
 from saealib.strategies.direct import SteadyStateStrategy
 from saealib.termination import max_gen
@@ -383,7 +381,7 @@ def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
     strategy = individual_strategy(
         problem,
         algorithm=baseline_ga(problem, deterministic=True),
-        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
+        evaluation_planner=FidelityPlanPlanner(0, 1, promotion_count=1),
     )
     with _ib_runtime(
         problem,

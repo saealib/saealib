@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 import pytest
 from _support.component_fakes import IndependentEvaluator
 from _support.component_fixtures import _RequiringStrategy
+from _support.evaluation_plans import FidelityPlanPlanner
 from _support.problems import optional_constraint_sphere_problem
 from _support.strategy_builders import (
     baseline_ga,
@@ -38,7 +39,6 @@ from saealib.feedback import (
 from saealib.mutation import PostMutation
 from saealib.planning import (
     EvaluationPlanner,
-    FidelityEvaluation,
     RatioEvaluation,
     RepeatedEvaluation,
     TopKEvaluation,
@@ -197,12 +197,6 @@ def test_builtin_roots_have_no_requirement_or_vocabulary_diagnostics() -> None:
                 evaluation_planner=RepeatedEvaluation(2),
             )
         ),
-        diagnostics_root(
-            _direct(
-                problem,
-                evaluation_planner=FidelityEvaluation(0),
-            )
-        ),
         diagnostics_root(individual_strategy(problem)),
         diagnostics_root(preselection_strategy(problem)),
         diagnostics_root(
@@ -268,15 +262,6 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
                 _direct(
                     problem,
                     evaluation_planner=RepeatedEvaluation(2),
-                )
-            ),
-            explicit_planner_expected,
-        ),
-        (
-            diagnostics_root(
-                _direct(
-                    problem,
-                    evaluation_planner=FidelityEvaluation(0),
                 )
             ),
             explicit_planner_expected,
@@ -582,7 +567,7 @@ def test_unresolved_input_for_planner_without_acquisition_producer(
     "planner",
     (
         RepeatedEvaluation(2),
-        FidelityEvaluation(0),
+        FidelityPlanPlanner(0),
     ),
     ids=("repeated", "fidelity"),
 )

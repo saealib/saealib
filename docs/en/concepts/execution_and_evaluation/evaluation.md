@@ -83,7 +83,7 @@ A successful evaluation from a step whose application later fails is not discard
 ### Evaluation plans
 
 `EvaluationPlan` holds an ordered tuple of `PlannedEvaluation` requests and a `completion_rule`.
-`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)` returns a plan with one request for `candidate_ids`: the candidate IDs must be unique, and `request` takes the fields of `PlannedEvaluation`, namely `replicates` (a positive integer, default 1) and `metadata` (a picklable mapping). `EvaluationPlan.of` refuses a `fidelity=` keyword. `FidelityEvaluation(level)` and `FidelityPromotion(level, next_level)` take their levels positionally and also refuse the `fidelity=` keyword.
+`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)` returns a plan with one request for `candidate_ids`: the candidate IDs must be unique, and `request` takes the fields of `PlannedEvaluation`, namely `replicates` (a positive integer, default 1) and `metadata` (a picklable mapping). `EvaluationPlan.of` refuses a `fidelity=` keyword. Any configuration that contains `FidelityEvaluation` or `FidelityPromotion` is refused before a run in this beta, whichever way its level is passed: a lower fidelity level could be returned as the answer, and a new way to name evaluation functions will replace them. Loading a preset that contains either planner raises the same error.
 The same candidate ID cannot appear in two requests of one plan.
 
 ```python

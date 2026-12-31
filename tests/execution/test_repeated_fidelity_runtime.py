@@ -16,7 +16,11 @@ from _support.collection_helpers import (
 )
 from _support.component_fixtures import FixedRows
 from _support.driven_runtimes import direct_promotion_runtime, strategy_runtime_context
-from _support.evaluation_plans import ContractPlanner, PromotionHolder
+from _support.evaluation_plans import (
+    ContractPlanner,
+    FidelityPlanPlanner,
+    PromotionHolder,
+)
 from _support.feedback_fixtures import RecordingFeedback
 from _support.narrowing import root_strategy
 from _support.problems import (
@@ -141,15 +145,14 @@ def test_fidelity_component_validates_and_plans_fidelity() -> None:
             ValidationError, match="fidelity must be a non-negative integer"
         ):
             FidelityEvaluation(bad)
-    for arguments in ((0, 1), ()):
-        with pytest.raises(
-            ValidationError, match="unexpected fidelity planner arguments"
-        ):
-            FidelityEvaluation(*arguments, extra=1)
-    with pytest.raises(ValidationError, match="unexpected fidelity planner arguments"):
+    with pytest.raises(TypeError):
+        FidelityEvaluation(extra=1)
+    with pytest.raises(TypeError):
         FidelityEvaluation(0, 1)
     normalized = FidelityEvaluation(np.int64(2))
     assert normalized.fidelity == 2 and type(normalized.fidelity) is int
+    keyword = FidelityEvaluation(fidelity=np.int64(2))
+    assert keyword.fidelity == 2 and type(keyword.fidelity) is int
     candidates = _candidate_batch(optional_constraint_sphere_problem())
     plan = normalized.plan(candidates, None)
     assert plan.completion_rule == "all_requests_completed"
@@ -226,11 +229,11 @@ def test_promotion_component_validates_strictly() -> None:
             ValidationError, match=r"promotion_fraction must be in \(0, 1\]"
         ):
             FidelityPromotion(0, 1, promotion_fraction=bad)
-    with pytest.raises(ValidationError, match="unexpected fidelity planner arguments"):
+    with pytest.raises(TypeError):
         FidelityPromotion(0, 1, extra=1)
-    with pytest.raises(ValidationError, match="unexpected fidelity planner arguments"):
+    with pytest.raises(TypeError):
         FidelityPromotion(0, 1, 2)
-    with pytest.raises(ValidationError, match="next_fidelity was given twice"):
+    with pytest.raises(TypeError):
         FidelityPromotion(0, 1, next_fidelity=2)
     normalized = FidelityPromotion(
         np.int64(0),
@@ -289,8 +292,8 @@ def test_direct_runs_each_planner_to_termination() -> None:
     problem = optional_constraint_sphere_problem()
     cases = (
         (RepeatedEvaluation(2), 24),
-        (FidelityEvaluation(2), 12),
-        (FidelityPromotion(0, 1, promotion_count=1), 14),
+        (FidelityPlanPlanner(2), 12),
+        (FidelityPlanPlanner(0, 1, promotion_count=1), 14),
     )
     for planner, expected_fe in cases:
         evaluator = FidelityOffsetEvaluator()
@@ -321,7 +324,9 @@ def test_direct_runs_each_planner_to_termination() -> None:
             )
             initial = 2 if isinstance(planner, RepeatedEvaluation) else 1
             step_requests = evaluator.submitted[initial:]
-            if isinstance(planner, FidelityPromotion):
+            if isinstance(planner, FidelityPlanPlanner) and (
+                planner.next_fidelity is not None
+            ):
                 assert len(step_requests) == 4
                 assert sum(len(request.candidate_ids) for request in step_requests) == 6
             elif isinstance(planner, RepeatedEvaluation):
@@ -392,7 +397,7 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
 def test_generation_based_promotion_completes_inside_step() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = FidelityOffsetEvaluator()
-    planner = FidelityPromotion(0, 1, promotion_count=1)
+    planner = FidelityPlanPlanner(0, 1, promotion_count=1)
     strategy = generation_strategy(problem, gen_ctrl=2, evaluation_planner=planner)
     with strategy_runtime_context(
         problem,
@@ -422,7 +427,7 @@ def test_generation_based_promotion_completes_inside_step() -> None:
     ("planner", "expected_fe", "requests_per_step"),
     [
         (RepeatedEvaluation(2), 22, 2),
-        (FidelityEvaluation(2), 11, 1),
+        (FidelityPlanPlanner(2), 11, 1),
     ],
     ids=["repeated", "fidelity"],
 )
@@ -458,7 +463,7 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
             source == TRUE_SOURCE_CODE
             for source in objective_source_codes(obs.population)
         )
-        if isinstance(planner, FidelityEvaluation):
+        if isinstance(planner, FidelityPlanPlanner):
             assert all(
                 request.metadata.get("fidelity") == 2
                 for request in evaluator.submitted[2:]
@@ -470,8 +475,8 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
     ("planner", "expected_fe"),
     [
         (RepeatedEvaluation(2), 36),
-        (FidelityEvaluation(2), 18),
-        (FidelityPromotion(0, 1, promotion_count=1), 20),
+        (FidelityPlanPlanner(2), 18),
+        (FidelityPlanPlanner(0, 1, promotion_count=1), 20),
     ],
     ids=["repeated", "fidelity", "promotion"],
 )
@@ -527,7 +532,9 @@ def test_ib_and_ps_explicit_planners_complete_with_hooks(
                 and "plan_id" not in request.metadata
                 for request in step_requests
             )
-        elif isinstance(planner, FidelityPromotion):
+        elif isinstance(planner, FidelityPlanPlanner) and (
+            planner.next_fidelity is not None
+        ):
             assert len(step_requests) == 4
             low = [r for r in step_requests if r.metadata.get("fidelity") == 0]
             high = [r for r in step_requests if r.metadata.get("fidelity") == 1]
@@ -624,7 +631,7 @@ def test_promotion_continuation_completes_in_step_and_combines_values() -> None:
     strategy = individual_strategy(
         problem,
         algorithm=baseline_ga(problem),
-        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
+        evaluation_planner=FidelityPlanPlanner(0, 1, promotion_count=1),
         feedback_builder=feedback,
     )
     with strategy_runtime_context(
@@ -686,7 +693,7 @@ def test_promotion_fraction_selects_ceil_rows_for_min_and_max(maximize: bool) ->
     )
     direction = float(problem.direction[0])
     evaluator = FidelityOffsetEvaluator()
-    planner = FidelityPromotion(0, 1, promotion_fraction=0.5)
+    planner = FidelityPlanPlanner(0, 1, promotion_fraction=0.5)
     with direct_promotion_runtime(
         problem, evaluator, n_offspring=4, planner=planner
     ) as run:
@@ -867,14 +874,16 @@ def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing()
         assert run.optimization.decision_count == 0
 
 
-def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
+def test_refill_refuses_fidelity_promotion_even_as_a_public_holder() -> None:
     problem = optional_constraint_sphere_problem()
     public_holder = SteadyStateStrategy(
         algorithm=recording_ga(problem),
         evaluation_planner=PromotionHolder(FidelityPromotion(0, 1, promotion_count=1)),
     )
     with (
-        pytest.raises(ConfigurationError, match="fidelity_promotion"),
+        pytest.raises(
+            ConfigurationError, match="lower fidelity level could be returned"
+        ),
         strategy_runtime_context(
             problem, public_holder, ScriptedEvaluator(), max_pending=2
         ),
@@ -886,7 +895,9 @@ def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
     )
     evaluator = ScriptedEvaluator()
     with (
-        pytest.raises(ConfigurationError, match="fidelity_promotion"),
+        pytest.raises(
+            ConfigurationError, match="lower fidelity level could be returned"
+        ),
         strategy_runtime_context(
             problem,
             driven,
@@ -1441,7 +1452,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
         assert (run.optimization.observation.gen, run.ledger.charged) == (1, 26)
-        replacement_planner = FidelityEvaluation(2)
+        replacement_planner = FidelityPlanPlanner(2)
         run.request(
             ReplaceComponent(
                 run.tree.position_of(strategy.evaluation_planner),
@@ -1456,7 +1467,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         replacement_ps = preselection_strategy(
             problem,
             algorithm=baseline_ga(problem),
-            evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
+            evaluation_planner=FidelityPlanPlanner(0, 1, promotion_count=1),
             n_candidates=5,
             n_select=5,
         )

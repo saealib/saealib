@@ -15,15 +15,9 @@ from _support.component_catalog import (
     build_strategy,
     make_problem,
 )
-from _support.known_defects import (
-    failure_defect,
-    matching_defects,
-)
 from _support.values import recorded_problem
-from _support.values_recording import TRUE_CODE
 
 from saealib import (
-    EvaluationResult,
     Initializer,
     Optimizer,
     Problem,
@@ -66,41 +60,6 @@ class _StoredRows(Initializer):
         return candidates
 
 
-class _BiasedFidelity(SerialEvaluator):
-    """Offset the objective of fidelity 0 and keep the offset rows."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.low: list[tuple[list[float], list[float]]] = []
-        self.high: list[Any] = []
-
-    def evaluate_request(self, request: Any, problem: Any) -> Any:
-        result = super().evaluate_request(request, problem)
-        fidelity = request.metadata.get("fidelity")
-        if fidelity == 0:
-            x = np.array(request.payload, dtype=float, ndmin=2)
-            f = result.f + 5.0 + x[:, 1:2] ** 2
-            self.low += zip(x.tolist(), f.tolist(), strict=True)
-            return EvaluationResult(f, result.g, candidate_ids=result.candidate_ids)
-        self.high += [] if fidelity is None else [fidelity]
-        return result
-
-
-def _expect(config: dict[str, Any], action: Any) -> None:
-    entries = matching_defects(config)
-    try:
-        action()
-    except Exception as error:
-        matched = failure_defect(config, error)
-        if matched is not None:
-            pytest.xfail(f"{matched.name}: {matched.sentence}")
-        raise
-    if entries:
-        pytest.fail(
-            f"known defect no longer manifests: {[item.name for item in entries]}"
-        )
-
-
 def _optimizer(
     case: CaseConfig, problem: Problem, initializer: Any, *, steps: int = 2
 ) -> Optimizer:
@@ -134,28 +93,6 @@ def _root(
     }
     with checked_runtime(_optimizer(case, wrapped, initializer), **options) as runtime:
         runtime.run()
-
-
-def test_low_fidelity_rows_are_not_marked_true(checked_runtime: Any) -> None:
-    case = _base(planner="promotion", fidelity_evaluator=True)
-    problem = make_problem(case.problem, "row")[0]
-    evaluator = _BiasedFidelity()
-    rows: list[tuple[list[float], list[float]]] = []
-    optimizer = _optimizer(case, problem, build_initializer(case.initializer))
-    with checked_runtime(optimizer, seed=case.seed, evaluator=evaluator) as runtime:
-        runtime.run()
-        archive = runtime.optimizer.observation.archive
-        true = archive.get_array("objective_source") == TRUE_CODE
-        columns = (archive.get_array(name)[true].tolist() for name in ("x", "f"))
-        rows += zip(*columns, strict=True)
-    assert evaluator.low and evaluator.high
-
-    def action() -> None:
-        stored = [row for row in rows if row in evaluator.low]
-        assert not stored, f"fidelity 0 value was stored as true: {stored}"
-
-    _expect(case.as_dict(), action)
-    assert all(problem.func(np.array(x)) == f[0] for x, f in rows)
 
 
 def test_pso_generation_with_missing_row_updates_swarm(checked_runtime: Any) -> None:

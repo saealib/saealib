@@ -22,7 +22,7 @@ from saealib.evaluators import (
     EvaluationStatus,
     EvaluationUpdate,
 )
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._ledger import EvaluationPlan
 from saealib.registry import register
 
@@ -205,21 +205,15 @@ class RepeatedEvaluation(EvaluationPlanner):
 class FidelityEvaluation(EvaluationPlanner):
     """Attach an explicit fidelity level to every candidate on a driven run.
 
-    The level is the first positional argument (default 0).  A ``fidelity=``
-    keyword is refused; use the positional form instead.
+    This planner is exported so the refusal is reachable, but any configuration
+    that contains it is refused before a run in this beta: a lower fidelity
+    level could be returned as the answer.  A new way to name evaluation
+    functions will replace it.  The level is the first argument (default 0).
     """
 
     _requires_acquisition_scores: bool = False
 
-    def __init__(self, /, *args: Any, **kwargs: Any) -> None:
-        if "fidelity" in kwargs:
-            raise ValidationError(
-                "fidelity= keyword is not accepted; pass the fidelity level "
-                "positionally to FidelityEvaluation"
-            )
-        if len(args) > 1 or len(kwargs) > 0:
-            raise ValidationError("unexpected fidelity planner arguments")
-        fidelity = args[0] if args else 0
+    def __init__(self, fidelity: int = 0) -> None:
         self.fidelity = _non_negative_int("fidelity", fidelity)
 
     def plan(
@@ -232,41 +226,26 @@ class FidelityEvaluation(EvaluationPlanner):
         return _all_plan(candidates, fidelity=self.fidelity)
 
 
-_UNSET_FIDELITY = object()
-
-
 @register()
 class FidelityPromotion(FidelityEvaluation):
     """Request every candidate at one fidelity and mark a promotion continuation.
 
-    The low-fidelity level and next level are the first two positional
-    arguments.  A ``fidelity=`` keyword is refused; use the positional form.
+    This planner is exported so the refusal is reachable, but any configuration
+    that contains it is refused before a run in this beta: a lower fidelity
+    level could be returned as the answer.  A new way to name evaluation
+    functions will replace it.  The low-fidelity level and next level are the
+    first two arguments.
     """
 
     def __init__(
         self,
-        *args: Any,
-        fidelity: Any = _UNSET_FIDELITY,
+        fidelity: int = 0,
         next_fidelity: int | None = None,
+        *,
         promotion_count: int | None = None,
         promotion_fraction: float = 0.5,
-        **kwargs: Any,
     ) -> None:
-        if kwargs:
-            raise ValidationError("unexpected fidelity planner arguments")
-        if fidelity is not _UNSET_FIDELITY:
-            raise ValidationError(
-                "fidelity= keyword is not accepted; pass the fidelity levels "
-                "positionally to FidelityPromotion"
-            )
-        if len(args) > 2:
-            raise ValidationError("unexpected fidelity planner arguments")
-        base = args[0] if args else 0
-        if len(args) == 2:
-            if next_fidelity is not None:
-                raise ValidationError("next_fidelity was given twice")
-            next_fidelity = args[1]
-        super().__init__(base)
+        super().__init__(fidelity)
         self.next_fidelity = (
             None
             if next_fidelity is None
@@ -298,6 +277,92 @@ class FidelityPromotion(FidelityEvaluation):
                 "promotion_fraction": self.promotion_fraction,
             },
         )
+
+
+def _fidelity_planner_name(value: object) -> str | None:
+    """Return the refused fidelity planner name of ``value``, if any."""
+    if isinstance(value, FidelityPromotion):
+        return "FidelityPromotion"
+    if isinstance(value, FidelityEvaluation):
+        return "FidelityEvaluation"
+    return None
+
+
+def _fidelity_planner_message(name: str) -> str:
+    """Return the refusal message for one unavailable fidelity planner."""
+    return (
+        f"{name} cannot be used in this beta: a lower fidelity level could be "
+        "returned as the answer. A new way to name evaluation functions will "
+        "replace it; use a custom EvaluationPlanner instead."
+    )
+
+
+def _find_fidelity_planner(root: object) -> object | None:
+    """Return a reachable fidelity planner in ``root``, or ``None``."""
+    import types
+    from collections.abc import Mapping as _Mapping
+
+    from saealib.component.tree import _instance_dictionary, _slot_values
+
+    leaves = (
+        str,
+        bytes,
+        bytearray,
+        int,
+        float,
+        complex,
+        bool,
+        range,
+        slice,
+        type,
+        types.ModuleType,
+        types.FunctionType,
+        types.BuiltinFunctionType,
+        np.ndarray,
+        np.generic,
+    )
+    stack: list[object] = [root]
+    seen: set[int] = set()
+    while stack:
+        value = stack.pop()
+        if value is None or isinstance(value, leaves):
+            continue
+        if _fidelity_planner_name(value) is not None:
+            return value
+        identity = id(value)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        if type(value).__module__.startswith("saealib.problem"):
+            continue
+        if isinstance(value, _Mapping):
+            stack.extend(list(value.values()))
+            continue
+        if isinstance(value, (list, tuple, set, frozenset)):
+            stack.extend(value)
+            continue
+        for klass in type(value).__mro__:
+            if klass is object:
+                continue
+            for attribute in vars(klass).values():
+                if _fidelity_planner_name(attribute) is not None:
+                    return attribute
+        attributes, _ = _instance_dictionary(value)
+        if attributes:
+            stack.extend(attributes.values())
+        stack.extend(_slot_values(value).values())
+    return None
+
+
+def _fidelity_planner_error(value: object) -> ConfigurationError | None:
+    """Return the refusal for a reachable fidelity planner, or ``None``."""
+    found = _find_fidelity_planner(value)
+    if found is None:
+        return None
+    name = _fidelity_planner_name(found) or type(found).__name__
+    return ConfigurationError(
+        _fidelity_planner_message(name), code="fidelity_planner_unavailable"
+    )
 
 
 @register()

@@ -521,8 +521,6 @@ def test_migration_recomputes_in_bounds_under_receiver_problem(
         ),
         lambda problem: problem.derive(fidelity=1),
         lambda problem: EvaluationPlan.of([1], fidelity=1),
-        lambda problem: FidelityEvaluation(fidelity=1),
-        lambda problem: FidelityPromotion(fidelity=0, next_fidelity=1),
     ],
     ids=[
         "minimize",
@@ -530,8 +528,6 @@ def test_migration_recomputes_in_bounds_under_receiver_problem(
         "problem",
         "derive",
         "plan",
-        "fidelity-evaluation",
-        "fidelity-promotion",
     ],
 )
 def test_fidelity_keyword_is_rejected_explicitly(action: Any) -> None:
@@ -790,7 +786,7 @@ def test_two_migrated_rows_with_one_point_keep_the_archived_row_and_both_aliases
     assert seen["population_resolved"] == [50, 50]
 
 
-def test_fidelity_planners_take_positional_levels() -> None:
+def test_fidelity_planners_take_positional_and_keyword_levels() -> None:
     candidates = Population(
         [
             PopulationAttribute("x", np.float64, (1,), np.nan),
@@ -809,10 +805,18 @@ def test_fidelity_planners_take_positional_levels() -> None:
     )
     plan = FidelityEvaluation(1).plan(candidates, None)
     assert plan.requests[0].fidelity == 1
+    keyword_plan = FidelityEvaluation(fidelity=1).plan(candidates, None)
+    assert keyword_plan.requests[0].fidelity == 1
     promotion = FidelityPromotion(0, 1, promotion_count=1).plan(candidates, None)
     assert promotion.completion_rule == "fidelity_promotion"
     assert promotion.requests[0].fidelity == 0
     assert promotion.requests[0].metadata["next_fidelity"] == 1
+    keyword_promotion = FidelityPromotion(
+        fidelity=0, next_fidelity=1, promotion_count=1
+    ).plan(candidates, None)
+    assert keyword_promotion.completion_rule == "fidelity_promotion"
+    assert keyword_promotion.requests[0].fidelity == 0
+    assert keyword_promotion.requests[0].metadata["next_fidelity"] == 1
 
 
 @contextmanager

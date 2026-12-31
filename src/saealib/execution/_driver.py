@@ -1157,6 +1157,11 @@ class _Runtime:
         self.failed_trial_results = failed_trial_results
         self.data: dict[str, Any] = {}
         self.portable_checkpointing = bool(portable_checkpointing)
+        from saealib.planning import _fidelity_planner_error
+
+        fidelity_refusal = _fidelity_planner_error(root)
+        if fidelity_refusal is not None:
+            raise fidelity_refusal
         if _carries_optimization_role(root):
             if _binding_of(root) is not None:
                 raise _already_bound(root, Position.root())

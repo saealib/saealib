@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from _support.component_fixtures import PartialFeedbackRequiringAlgorithm
+from _support.evaluation_plans import FidelityPlanPlanner
 from _support.problems import optional_constraint_sphere_problem
 from _support.strategy_builders import (
     baseline_ga,
@@ -22,7 +23,6 @@ from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.planning import (
     EvaluationPlanner,
-    FidelityPromotion,
     RepeatedEvaluation,
 )
 from saealib.strategies import OptimizationStrategy
@@ -356,10 +356,10 @@ def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
 @pytest.mark.parametrize(
     "planner",
     (
-        FidelityPromotion(0, next_fidelity=1),
+        FidelityPlanPlanner(0, next_fidelity=1),
         RepeatedEvaluation(2),
     ),
-    ids=("promotion", "repeated"),
+    ids=("fidelity", "repeated"),
 )
 def test_promotion_or_repeated_planner_suppresses_partial_delivery(
     planner: Any,
@@ -380,10 +380,10 @@ def test_promotion_or_repeated_planner_suppresses_partial_delivery(
 @pytest.mark.parametrize(
     "planner",
     (
-        FidelityPromotion(0, next_fidelity=1),
+        FidelityPlanPlanner(0, next_fidelity=1),
         RepeatedEvaluation(2),
     ),
-    ids=("promotion", "repeated"),
+    ids=("fidelity", "repeated"),
 )
 def test_pymoo_promotion_or_repeated_planner_allows_partial_delivery(
     planner: Any,

@@ -89,6 +89,50 @@ class SplitPlanner(EvaluationPlanner):
         )
 
 
+class FidelityPlanPlanner(EvaluationPlanner):
+    """Return fidelity or promotion plans without the unavailable planners."""
+
+    _requires_acquisition_scores = False
+
+    def __init__(
+        self,
+        fidelity: int = 0,
+        next_fidelity: int | None = None,
+        *,
+        promotion_count: int | None = None,
+        promotion_fraction: float = 0.5,
+    ) -> None:
+        self.fidelity = fidelity
+        self.next_fidelity = next_fidelity
+        self.promotion_count = promotion_count
+        self.promotion_fraction = promotion_fraction
+
+    def plan(self, candidates: Population, acquisition: Any) -> EvaluationPlan:
+        del acquisition
+        ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+        if not len(ids):
+            return EvaluationPlan()
+        if self.next_fidelity is None:
+            return EvaluationPlan(
+                requests=(PlannedEvaluation(candidate_ids=ids, fidelity=self.fidelity),)
+            )
+        metadata: Any = {
+            "next_fidelity": self.next_fidelity,
+            "promotion_count": self.promotion_count,
+            "promotion_fraction": self.promotion_fraction,
+        }
+        return EvaluationPlan(
+            requests=(
+                PlannedEvaluation(
+                    candidate_ids=ids,
+                    fidelity=self.fidelity,
+                    metadata=metadata,
+                ),
+            ),
+            completion_rule="fidelity_promotion",
+        )
+
+
 class PromotionHolder(EvaluationPlanner):
     """Hold the promotion planner a test hands it and plan nothing."""
 

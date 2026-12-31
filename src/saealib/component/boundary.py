@@ -653,6 +653,54 @@ def _guard_inputs(
             state.result = replacement
 
 
+def _outer_algorithm_ask_active() -> bool:
+    """Return whether an enclosing algorithm ``ask`` call is still running."""
+    frame = _ACTIVE_ROLE.get()
+    while frame is not None and frame._open:
+        if frame.role == "algorithm" and frame.method == "ask":
+            return True
+        frame = frame.parent
+    return False
+
+
+def _rows_without_objective(candidates: Any) -> np.ndarray:
+    """Return the row indices of ``candidates`` that do not carry ``f``."""
+    from saealib.population import Population
+
+    if "f" not in candidates.schema:
+        return np.arange(len(candidates), dtype=np.intp)
+    values = np.asarray(candidates.get_array("f"), dtype=float)
+    if values.ndim == 1:
+        stored = ~np.isnan(values)
+    else:
+        stored = ~np.isnan(values).any(axis=tuple(range(1, values.ndim)))
+    assert isinstance(candidates, Population)
+    return np.flatnonzero(~stored).astype(np.intp)
+
+
+def _project_candidate_rows(candidates: Any, rows: Any, problem: Any) -> Any:
+    """Project selected candidate rows when no optimizer owns the call."""
+    from saealib.population import Population
+    from saealib.population.genome import DenseVectorBatch
+    from saealib.repair import repair_candidates
+
+    if not len(rows) or not isinstance(candidates, Population):
+        return candidates
+    genomes = candidates.genomes
+    if not isinstance(genomes, DenseVectorBatch):
+        return candidates
+    x = np.array(genomes.array[rows], dtype=float)
+    projected = repair_candidates(x, problem=problem, repair=None)
+    if np.array_equal(x, projected, equal_nan=True):
+        return candidates
+    updated = candidates.extract(np.arange(len(candidates), dtype=np.intp))
+    if "x" in updated.schema:
+        updated.update_rows(rows, {"x": projected})
+    else:
+        updated.update_rows(rows, {}, genome=DenseVectorBatch(projected))
+    return updated
+
+
 def _finish_ask_call(
     contract: _Contract,
     component: Any,
@@ -660,32 +708,29 @@ def _finish_ask_call(
     args: tuple[Any, ...],
     kwargs: dict[str, Any],
 ) -> Any:
-    """Repair an algorithm's ask result once, then run its post-repair hook."""
+    """Repair an algorithm's ask result once at the outermost ask exit."""
+    del args, kwargs
     if contract.role != "algorithm" or contract.method != "ask":
         return result
     from saealib.population import Population
 
-    if not isinstance(result, Population):
+    if not isinstance(result, Population) or not len(result):
         return result
-    if len(result):
-        from saealib.execution._active import _current_optimization
+    if _outer_algorithm_ask_active():
+        return result
+    rows = _rows_without_objective(result)
+    if not len(rows):
+        return result
+    from saealib.execution._active import _current_optimization
 
-        optimization = _current_optimization()
-        root = None if optimization is None else getattr(optimization, "root", None)
-        if root is not None and hasattr(root, "_repaired_candidates"):
-            result = root._repaired_candidates(
-                result, np.arange(len(result), dtype=np.intp)
-            )
-    hook = getattr(component, "_after_ask_repair", None)
-    if callable(hook) and len(result):
-        try:
-            arguments = _bound_arguments(contract, component, args, kwargs)
-        except TypeError:
-            arguments = {}
-        updated = hook(result, arguments.get("population"), arguments.get("comparator"))
-        if isinstance(updated, Population):
-            result = updated
-    return result
+    optimization = _current_optimization()
+    root = None if optimization is None else getattr(optimization, "root", None)
+    if root is not None and hasattr(root, "_repaired_candidates"):
+        return root._repaired_candidates(result, rows)
+    binding = _binding_of(component)
+    if binding is None or binding.problem is None:
+        return result
+    return _project_candidate_rows(result, rows, binding.problem)
 
 
 def _checked_result(contract: _Contract, component: Any, result: Any) -> Any:

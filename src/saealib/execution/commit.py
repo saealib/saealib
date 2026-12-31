@@ -1188,10 +1188,10 @@ class _CommitPoint:
                                 gc.enable()
                                 collecting = False
                             runtime._commit = None
-                        self._emit_orphaned_write_warnings()
                         runtime._deliver_after_publication(
                             self._published_events(version)
                         )
+                        self._emit_orphaned_write_warnings()
                 except BaseException as error:
                     if publishing:
                         raise

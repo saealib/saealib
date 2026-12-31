@@ -119,9 +119,10 @@ class PymooMutation(Mutation):
 
         Notes
         -----
-        Finite bounds clip selected inputs before the wrapped operator and
-        clip its output, so out-of-bounds values and fractional indices stay
-        finite.
+        Finite bounds clip selected inputs before the wrapped operator, so
+        out-of-bounds inputs and fractional indices stay finite. Returned
+        children are left as produced for the optimizer repair and final
+        projection at the ask exit.
 
         Returns
         -------
@@ -147,7 +148,7 @@ class PymooMutation(Mutation):
         problem = self._pymoo_problem(candidates_batch.shape[-1], mutate_range)
         selected = _clip_finite(candidates_batch[gate], mutate_range)
         mutated = self.operator._do(problem, selected, random_state=rng)
-        result[gate] = _clip_finite(np.asarray(mutated, dtype=float), mutate_range)
+        result[gate] = np.asarray(mutated, dtype=float)
         return result
 
 

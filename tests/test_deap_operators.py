@@ -167,3 +167,80 @@ def test_ga_uses_deap_adapters():
     assert result.f is not None and np.isfinite(result.f).all()
     assert calls["mate"] > 0
     assert calls["mutate"] > 0
+
+
+def test_deap_crossover_clips_parents_and_returns_operator_children() -> None:
+    seen: list[tuple[list[float], list[float]]] = []
+
+    def shift(ind1, ind2):
+        seen.append((list(ind1), list(ind2)))
+        return (
+            [value + 10.0 for value in ind1],
+            [value + 10.0 for value in ind2],
+        )
+
+    parents = np.array([[[2.0, -2.0], [-3.0, 4.0]]])
+    bounds = (np.array([-1.0, -1.0]), np.array([1.0, 1.0]))
+    children = DeapCrossover(shift).crossover_batch(
+        parents, bounds, rng=np.random.default_rng(0)
+    )
+    assert seen == [([1.0, -1.0], [-1.0, 1.0])]
+    np.testing.assert_array_equal(children, [[[11.0, 9.0], [9.0, 11.0]]])
+
+
+def test_deap_mutation_clips_gated_inputs_and_returns_operator_children() -> None:
+    seen: list[list[float]] = []
+
+    def shift(individual):
+        seen.append(list(individual))
+        return ([value + 5.0 for value in individual],)
+
+    values = np.array([[5.0, -5.0], [8.0, -8.0]])
+    bounds = (np.array([-1.0, -1.0]), np.array([1.0, 1.0]))
+    gate = np.random.default_rng(11).random(2) < 0.3
+    assert gate.any() and not gate.all()
+    result = DeapMutation(shift, prob=0.3).mutate_batch(
+        values, bounds, rng=np.random.default_rng(11)
+    )
+    np.testing.assert_array_equal(result[~gate], values[~gate])
+    assert len(seen) == int(gate.sum())
+    assert all(-1.0 <= value <= 1.0 for individual in seen for value in individual)
+    expected = np.clip(values[gate], -1.0, 1.0) + 5.0
+    np.testing.assert_array_equal(result[gate], expected)
+
+
+def test_deap_adapters_handle_out_of_bounds_and_fractional_eta() -> None:
+    lower = [-5.0] * 4
+    upper = [5.0] * 4
+    toolbox = base.Toolbox()
+    toolbox.register(
+        "mate", tools.cxSimulatedBinaryBounded, eta=2.5, low=lower, up=upper
+    )
+    toolbox.register(
+        "mutate",
+        tools.mutPolynomialBounded,
+        eta=15.5,
+        low=lower,
+        up=upper,
+        indpb=1.0,
+    )
+    crossover = DeapCrossover(getattr(toolbox, "mate"))
+    mutation = DeapMutation(getattr(toolbox, "mutate"))
+    bounds = (np.full(4, -5.0), np.full(4, 5.0))
+    parents = np.random.default_rng(0).uniform(-8.0, 8.0, size=(32, 2, 4))
+    try:
+        with np.errstate(all="ignore"):
+            children = crossover.crossover_batch(
+                parents, bounds, rng=np.random.default_rng(2)
+            )
+            mutants = mutation.mutate_batch(
+                parents[:, 0], bounds, rng=np.random.default_rng(3)
+            )
+    except (TypeError, ValueError, ArithmeticError) as error:
+        raise AssertionError(
+            f"adapter failed for out-of-bounds fractional eta: {error}"
+        ) from error
+    assert np.isfinite(children).all()
+    assert np.all(children >= -5.0) and np.all(children <= 5.0)
+    assert np.isfinite(mutants).all()
+    assert np.all(mutants >= -5.0) and np.all(mutants <= 5.0)

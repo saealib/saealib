@@ -801,56 +801,6 @@ class GA(Algorithm):
             gate_rng=self.rng,
         )
 
-    def _after_ask_repair(
-        self, candidates: Any, population: Any, comparator: Any
-    ) -> Any:
-        """Replace duplicates of parent rows after repair and projection."""
-        elimination = self.duplicate_elimination
-        if (
-            elimination is None
-            or population is None
-            or comparator is None
-            or not len(candidates)
-        ):
-            return candidates
-        x = np.asarray(candidates.get_array("x"), dtype=float).copy()
-        original = x.copy()
-        parent_x = np.asarray(population.get_array("x"), dtype=float)
-        for _ in range(elimination.max_retries):
-            duplicate = np.asarray(elimination.find_duplicates(x, parent_x), dtype=bool)
-            if duplicate.shape != (len(x),):
-                raise ValidationError(
-                    f"{type(elimination).__name__}.find_duplicates() returned shape "
-                    f"{duplicate.shape}; expected ({len(x)},)"
-                )
-            indices = np.flatnonzero(duplicate)
-            if not len(indices):
-                break
-            raw = self._raw_offspring(population, comparator, target=len(indices))
-            repaired = np.asarray(
-                self.repair_candidate(raw[: len(indices)]), dtype=float
-            )
-            if repaired.shape != (len(indices), x.shape[1]):
-                raise ValidationError(
-                    "repair_candidate() returned a wrong shape while replacing "
-                    "duplicate offspring"
-                )
-            x[indices] = repaired
-        if np.array_equal(x, original, equal_nan=True):
-            return candidates
-        updated = candidates.extract(np.arange(len(candidates), dtype=np.intp))
-        if "x" in updated.schema:
-            updated.update_rows(np.arange(len(updated), dtype=np.intp), {"x": x})
-        else:
-            from saealib.population.genome import DenseVectorBatch
-
-            updated.update_rows(
-                np.arange(len(updated), dtype=np.intp),
-                {},
-                genome=DenseVectorBatch(x),
-            )
-        return updated
-
     def ask(
         self,
         population: Population,
@@ -867,9 +817,29 @@ class GA(Algorithm):
             target = self.population_size
         else:
             target = len(population)
-        cand = self._raw_offspring(population, comparator, target=target)
+        cand = self._raw_offspring(population, comparator, target=target)[:target]
+        elimination = self.duplicate_elimination
+        if elimination is not None and target > 0 and len(population):
+            parent_x = np.asarray(population.get_array("x"), dtype=float)
+            for _ in range(elimination.max_retries):
+                projected = np.asarray(self.problem.repair(cand), dtype=float)
+                duplicate = np.asarray(
+                    elimination.find_duplicates(projected, parent_x), dtype=bool
+                )
+                if duplicate.shape != (target,):
+                    raise ValidationError(
+                        f"{type(elimination).__name__}.find_duplicates() returned "
+                        f"shape {duplicate.shape}; expected ({target},)"
+                    )
+                indices = np.flatnonzero(duplicate)
+                if not len(indices):
+                    break
+                replacement = self._raw_offspring(
+                    population, comparator, target=len(indices)
+                )
+                cand[indices] = replacement[: len(indices)]
         candidates = population.empty_like(capacity=target)
-        candidates.extend({"x": cand[:target]})
+        candidates.extend({"x": cand})
         return candidates
 
     def tell(

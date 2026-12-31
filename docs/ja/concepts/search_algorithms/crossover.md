@@ -29,7 +29,7 @@ page_type: concept
 
 `prob`は`[0, 1]`のスカラー確率で、`Fraction`を含む任意の実数スカラーを受け付けます。`prob_var`と`swap_rate`はスカラー、0次元配列、または各要素が`[0, 1]`の変数ごとの1次元配列を受け付け、無効な値は`ValidationError`になります。基底の`Crossover`を直接継承したサブクラスは独自の`prob`の扱いを保てますが、同梱の交叉演算子を継承したサブクラスは構築時と`SetParameter`の検査を引き継ぎます。
 
-組み込みの交叉は範囲外の親の値に自分で備えます。`CrossoverSBX`と`CrossoverIntegerSBX`は入力を有限の境界へ切り詰め、子をその境界内に収め、分数の`eta`でも有限の値を返します。ほかの組み込みは親の値をコピーまたは混合し、NaNを作りません。`CrossoverBLXAlpha`は境界外の子を作ることがありますが、その場合はask出口の最適化の修復と最終的な切り詰めが処理します。
+組み込みの交叉は範囲外の親の値に自分で備えます。`CrossoverSBX`と`CrossoverIntegerSBX`は入力を有限の境界へ切り詰め、子をその境界内に収め、分数の`eta`でも有限の値を返します。ほかの組み込みは親の値をコピーまたは混合し、NaNを作りません。`CrossoverBLXAlpha`は境界外の子を作ることがありますが、その場合はask出口の最適化の修復と最終的な切り詰めが処理します。pymooとDEAPの交叉アダプタは、ラップした演算子を呼ぶ前に範囲外の親の入力を切り詰め、演算子が返した子は切り詰めずに返します。境界外の子はask出口の最適化の修復と最終的な切り詰めが処理します。
 連続変数だけの問題であれば、この中から1つを選んで`GA(crossover=..., ...)`に渡せばよいです。 `CrossoverBLXAlpha`/`CrossoverUniform`は無制約な問題で素直に使え、境界を活かした交叉が必要なら`CrossoverSBX`を選ぶ、という判断が基本になります。
 
 設計変数に整数変数やカテゴリ変数が混在する問題では、`GA`は変数の型ごとに異なる`Crossover`インスタンスを使い分けます。`GA`コンストラクタの`integer_crossover`/`categorical_crossover`引数を省略すると、`CrossoverIntegerSBX`/`CrossoverCategorical`が自動的に補われます（`prob`は`GA`の構築時に連続変数用の`crossover`からコピーされます）。構築後に連続変数用の`crossover`の確率を直接または`SetParameter`で変更しても、コピー済みの`prob`の値は変わりません。

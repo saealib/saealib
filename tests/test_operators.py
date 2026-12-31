@@ -2653,3 +2653,95 @@ def test_bundled_crossover_subclass_checks_prob_in_constructor_and_set_params() 
     operator = Derived(0.5, 15.0)
     operator.set_params(prob=0.75)
     assert operator.prob == pytest.approx(0.75)
+
+
+# ---------------------------------------------------------------------------
+# Bound protection and runtime population size validation
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "operator",
+    [
+        CrossoverSBX(prob=1.0, eta=2.5),
+        CrossoverSBX(prob=1.0, eta=0.5),
+        CrossoverIntegerSBX(prob=1.0, eta=2.5),
+        CrossoverIntegerSBX(prob=1.0, eta=0.5),
+    ],
+    ids=lambda op: f"{type(op).__name__}-eta{op.eta}",
+)
+def test_builtin_crossovers_are_finite_and_bounded_for_out_of_bounds_input(
+    operator,
+):
+    rng = np.random.default_rng(4)
+    parents = rng.uniform(-8.0, 8.0, size=(64, 2, 4))
+    lower = np.full(4, -5.0)
+    upper = np.full(4, 5.0)
+    with np.errstate(all="ignore"):
+        children = operator.crossover_batch(
+            parents, (lower, upper), rng=np.random.default_rng(9)
+        )
+    assert np.isfinite(children).all()
+    assert np.all(children >= lower) and np.all(children <= upper)
+
+
+@pytest.mark.parametrize("eta", [0.5, 15.5])
+def test_polynomial_mutation_is_finite_for_fractional_eta_and_out_of_bounds(
+    eta,
+):
+    rng = np.random.default_rng(11)
+    values = rng.uniform(-8.0, 8.0, size=(64, 5))
+    lower = np.full(5, -5.0)
+    upper = np.full(5, 5.0)
+    with np.errstate(all="ignore"):
+        changed = MutationPolynomial(prob=1.0, eta=eta, prob_var=1.0).mutate_batch(
+            values, (lower, upper), rng=np.random.default_rng(2)
+        )
+        unchanged = MutationPolynomial(prob=0.0, eta=eta, prob_var=1.0).mutate_batch(
+            values, (lower, upper), rng=np.random.default_rng(2)
+        )
+    assert np.isfinite(changed).all()
+    assert np.all(changed >= lower) and np.all(changed <= upper)
+    assert np.isfinite(unchanged).all()
+    np.testing.assert_array_equal(unchanged, values)
+
+
+def test_sbx_mixed_finite_and_unbounded_bounds_stay_inside_finite_axes() -> None:
+    parents = np.array([[[10.0, 0.0], [-10.0, 1.0]]])
+    bounds = (np.array([-5.0, -np.inf]), np.array([5.0, np.inf]))
+    for operator in (
+        CrossoverSBX(prob=1.0, eta=2.5, prob_var=1.0),
+        CrossoverIntegerSBX(prob=1.0, eta=2.5, prob_var=1.0),
+    ):
+        with np.errstate(all="ignore"):
+            children = operator.crossover_batch(
+                parents, bounds, rng=np.random.default_rng(0)
+            )
+        assert np.isfinite(children).all()
+        assert np.all(children[..., 0] >= -5.0)
+        assert np.all(children[..., 0] <= 5.0)
+
+
+def test_polynomial_mutation_leaves_unbounded_axes_finite_and_unchanged() -> None:
+    values = np.array([[2.0, 0.0], [-3.0, 4.0]])
+    bounds = (np.array([-5.0, -np.inf]), np.array([5.0, np.inf]))
+    operator = MutationPolynomial(prob=1.0, eta=2.5, prob_var=1.0)
+    with np.errstate(all="ignore"):
+        result = operator.mutate_batch(values, bounds, rng=np.random.default_rng(1))
+    assert np.isfinite(result).all()
+    assert np.all(result[:, 0] >= -5.0) and np.all(result[:, 0] <= 5.0)
+    np.testing.assert_array_equal(result[:, 1], values[:, 1])
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1.5, True, "4"])
+def test_ga_constructor_rejects_invalid_population_size(bad) -> None:
+    from saealib.exceptions import ValidationError
+
+    with pytest.raises(ValidationError, match="population_size"):
+        GA(
+            CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+            MutationPolynomial(eta=20),
+            TournamentSelection(2),
+            TruncationSelection(),
+            population_size=bad,
+        )

@@ -2528,3 +2528,71 @@ def test_predicted_feedback_inner_generation_marks_rows_unevaluated(
     assert masks
     assert any(not mask.any() for mask in masks)
     assert any(mask.any() for mask in masks)
+
+
+def test_generation_strategy_repairs_candidates_before_inner_prediction(
+    checked_runtime,
+) -> None:
+    from saealib import (
+        Algorithm,
+        GenerationBasedStrategy,
+        GlobalSurrogateManager,
+        MeanPrediction,
+        Optimizer,
+        Problem,
+        RandomInitializer,
+        Repair,
+        max_gen,
+    )
+    from saealib.surrogate import ArchiveObjectiveSet, RBFSurrogate
+    from saealib.surrogate.rbf_kernels import GaussianKernel
+
+    seen: list[np.ndarray] = []
+
+    class HalfRepair(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            return 0.5 * np.asarray(x, dtype=float)
+
+    class ShiftAlgorithm(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            current = np.asarray(population.get_array("x"), dtype=float)
+            seen.append(current.copy())
+            candidates = population.empty_like(capacity=len(current))
+            candidates.extend({"x": current + 10.0})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, feedback, comparator
+            return offspring
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=GenerationBasedStrategy(
+            gen_ctrl=1,
+            algorithm=ShiftAlgorithm(),
+            surrogate_manager=GlobalSurrogateManager(
+                RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
+            ),
+            acquisition=MeanPrediction(),
+        ),
+        initializer=RandomInitializer(3, 3),
+        termination=max_gen(2),
+        repair=HalfRepair(),
+    )
+    with checked_runtime(optimizer, seed=49) as runtime:
+        runtime.step()
+        seen.clear()
+        runtime.step()
+        assert len(seen) >= 2
+        assert np.all(seen[-1] <= 5.01)
+        assert np.max(np.abs(seen[-1])) > 3.0

@@ -154,8 +154,10 @@ class PymooCrossover(_CheckedProbabilityCrossover):
 
         Notes
         -----
-        With finite bounds, parents and children are clipped to those bounds
-        before and after the wrapped operator runs.
+        With finite bounds, parents are clipped to those bounds before the
+        wrapped operator runs. Children are returned as the operator produces
+        them and left for the optimizer repair and final projection at the ask
+        exit.
 
         Returns
         -------
@@ -179,8 +181,7 @@ class PymooCrossover(_CheckedProbabilityCrossover):
         # (a view, no copy) rather than reshaping.
         x_pymoo_layout = np.swapaxes(parents, 0, 1)
         q_pymoo_layout = self.operator._do(problem, x_pymoo_layout, random_state=rng)
-        children = np.asarray(np.swapaxes(q_pymoo_layout, 0, 1), dtype=float)
-        return _clip_finite(children, bounds)
+        return np.asarray(np.swapaxes(q_pymoo_layout, 0, 1), dtype=float)
 
 
 def _clip_finite(

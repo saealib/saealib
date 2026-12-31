@@ -45,10 +45,12 @@ class DeapMutation(Mutation):
     The adapter supports fixed-length numeric mutable sequences only. GP
     trees, variable-length and permutation genomes, and custom DEAP creator
     classes are outside its scope. The callable owns its hyperparameters and
-    bounds. ``mutate_range`` supplies finite bounds for clipping gated rows
-    before and after the callable; ungated rows keep their original values.
-    DEAP mutates its arguments in place, so the adapter passes fresh list
-    copies and uses one Python ``random`` bridge for all gated rows.
+    bounds. ``mutate_range`` supplies finite bounds for clipping gated inputs
+    before the callable; returned children are left as produced for the
+    optimizer repair and final projection at the ask exit. Ungated rows keep
+    their original values. DEAP mutates its arguments in place, so the adapter
+    passes fresh list copies and uses one Python ``random`` bridge for all
+    gated rows.
     """
 
     def __init__(self, operator: _DeapMutationLike, *, prob: float = 1.0) -> None:
@@ -84,8 +86,9 @@ class DeapMutation(Mutation):
         candidates_batch : numpy.ndarray
             Candidate individuals with shape ``(n, dim)``.
         mutate_range : tuple
-            Tuple of (lower_bound, upper_bound) used to clip gated inputs and
-            outputs to finite bounds. Ungated rows are left unchanged.
+            Tuple of (lower_bound, upper_bound) used to clip gated inputs to
+            finite bounds. Returned children are not clipped and ungated rows
+            are left unchanged.
         rng : numpy.random.Generator or None, optional
             Source of gate draws and the bridged DEAP seed. ``None`` uses the
             generator the run bound to the operator.
@@ -113,7 +116,6 @@ class DeapMutation(Mutation):
                 result[i] = self._validate_result(
                     self.operator(selected[row].tolist()), dim
                 )
-        result[gated] = _clip_finite(result[gated], mutate_range)
         return result
 
     @staticmethod

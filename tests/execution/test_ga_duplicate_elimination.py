@@ -1,0 +1,259 @@
+"""Duplicate elimination inside GA candidate generation."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+from _support.problems import sphere_problem_bounded_by_five
+
+from saealib import (
+    GA,
+    CrossoverBLXAlpha,
+    DirectStrategy,
+    DuplicateElimination,
+    EvaluateAll,
+    Initializer,
+    Mutation,
+    Optimizer,
+    Problem,
+    Repair,
+    TournamentSelection,
+    TruncationSelection,
+    max_gen,
+)
+from saealib.population import PopulationAttribute
+
+
+def _problem(objective: Any = None) -> Problem:
+    return Problem(
+        objective
+        if objective is not None
+        else lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    )
+
+
+def _batch_mutation(
+    calls: list[int], first: float, later: float, *, first_calls: int = 1
+) -> Mutation:
+    class BatchMutation(Mutation):
+        def __init__(self) -> None:
+            self.prob = 1.0
+            self.prob_var = 1.0
+
+        def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+            del mutate_range, rng
+            calls.append(1)
+            value = first if len(calls) <= first_calls else later
+            return np.full((len(candidates_batch), 2), value)
+
+    return BatchMutation()
+
+
+class FixedInitial(Initializer):
+    n_init_population = 4
+
+    def __init__(self, rows: Any = None) -> None:
+        self.rows = (
+            np.array(
+                [[0.5, 0.5], [0.5, 0.0], [0.0, 0.5], [0.0, 0.0]],
+                dtype=float,
+            )
+            if rows is None
+            else np.asarray(rows, dtype=float)
+        )
+
+    def initial_candidates(self, population, archive, *, limit):
+        del archive, limit
+        candidates = population.empty_like(capacity=len(self.rows))
+        candidates.extend({"x": self.rows})
+        return candidates
+
+
+def test_duplicate_elimination_checks_projected_rows_and_repairs_each_once(
+    checked_runtime,
+) -> None:
+    repair_calls: list[np.ndarray] = []
+
+    class InteriorRepair(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            values = np.asarray(x, dtype=float).copy()
+            repair_calls.append(values.copy())
+            interior = (values != 0.0).all(axis=-1) & (np.abs(values) < 1.0).all(
+                axis=-1
+            )
+            values[interior] = 1.0
+            return values
+
+    mutation_calls: list[int] = []
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(
+            n_offspring=4,
+            algorithm=GA(
+                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                _batch_mutation(mutation_calls, 3.0, 0.0),
+                TournamentSelection(2),
+                TruncationSelection(),
+                duplicate_elimination=DuplicateElimination(max_retries=2),
+                population_size=4,
+            ),
+        ),
+        initializer=FixedInitial(np.tile([0.5, 0.5], (4, 1))),
+        termination=max_gen(2),
+        repair=InteriorRepair(),
+    )
+    with checked_runtime(optimizer, seed=59) as runtime:
+        runtime.step()
+        np.testing.assert_array_equal(
+            runtime.optimizer.observation.population.get_array("x"),
+            np.ones((4, 2)),
+        )
+        repair_calls.clear()
+        mutation_calls.clear()
+        runtime.step()
+        evaluated = runtime.optimizer.observation.population.get_array("x")
+    assert len(mutation_calls) == 2
+    np.testing.assert_array_equal(evaluated, np.zeros((4, 2)))
+    assert len(repair_calls) == 4
+
+
+def test_duplicate_elimination_retries_more_than_once(checked_runtime) -> None:
+    mutation_calls: list[int] = []
+    evaluated: list[np.ndarray] = []
+
+    def objective(x: Any) -> float:
+        evaluated.append(np.asarray(x, dtype=float).copy())
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    optimizer = Optimizer(
+        _problem(objective),
+        strategy=DirectStrategy(
+            n_offspring=4,
+            algorithm=GA(
+                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                _batch_mutation(mutation_calls, 0.5, 0.2, first_calls=2),
+                TournamentSelection(2),
+                TruncationSelection(),
+                duplicate_elimination=DuplicateElimination(max_retries=3),
+                population_size=4,
+            ),
+        ),
+        initializer=FixedInitial(),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=61) as runtime:
+        runtime.step()
+        evaluated.clear()
+        mutation_calls.clear()
+        runtime.step()
+    assert len(mutation_calls) == 3
+    np.testing.assert_array_equal(evaluated, [[0.2, 0.2]] * 4)
+
+
+def test_duplicate_elimination_replacements_are_rounded_by_ga_subclass(
+    checked_runtime,
+) -> None:
+    mutation_calls: list[int] = []
+    evaluated: list[np.ndarray] = []
+
+    class GridGA(GA):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            candidates = super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+            x = np.asarray(candidates.get_array("x"), dtype=float)
+            candidates.update_array("x", np.round(x / 0.5) * 0.5)
+            return candidates
+
+    def objective(x: Any) -> float:
+        evaluated.append(np.asarray(x, dtype=float).copy())
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    optimizer = Optimizer(
+        _problem(objective),
+        strategy=DirectStrategy(
+            algorithm=GridGA(
+                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                _batch_mutation(mutation_calls, 0.5, 0.1),
+                TournamentSelection(2),
+                TruncationSelection(),
+                duplicate_elimination=DuplicateElimination(max_retries=2),
+                population_size=4,
+            )
+        ),
+        initializer=FixedInitial(),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=63) as runtime:
+        runtime.step()
+        evaluated.clear()
+        mutation_calls.clear()
+        runtime.step()
+    np.testing.assert_array_equal(evaluated, np.zeros((4, 2)))
+
+
+def test_duplicate_elimination_replacements_are_processed_by_column_ga_subclass(
+    checked_runtime,
+) -> None:
+    mutation_calls: list[int] = []
+    records: list[tuple[np.ndarray, np.ndarray]] = []
+
+    class ColumnGA(GA):
+        def get_required_attrs(self, problem):
+            return [PopulationAttribute("sum_x", np.float64, (), default=0.0)]
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            candidates = super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+            x = np.asarray(candidates.get_array("x"), dtype=float)
+            candidates.update_array("sum_x", x.sum(axis=1))
+            return candidates
+
+    class RecordingPlanner(EvaluateAll):
+        def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+            records.append(
+                (
+                    np.asarray(candidates.get_array("x"), dtype=float).copy(),
+                    np.asarray(candidates.get_array("sum_x"), dtype=float).copy(),
+                )
+            )
+            return super().plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+
+    optimizer = Optimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=DirectStrategy(
+            algorithm=ColumnGA(
+                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                _batch_mutation(mutation_calls, 0.5, 0.2),
+                TournamentSelection(2),
+                TruncationSelection(),
+                duplicate_elimination=DuplicateElimination(max_retries=2),
+                population_size=4,
+            ),
+            evaluation_planner=RecordingPlanner(),
+        ),
+        initializer=FixedInitial(),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=65) as runtime:
+        runtime.step()
+        records.clear()
+        mutation_calls.clear()
+        runtime.step()
+    x, sums = records[-1]
+    np.testing.assert_array_equal(x, np.tile([0.2, 0.2], (4, 1)))
+    np.testing.assert_allclose(sums, x.sum(axis=1))

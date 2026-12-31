@@ -365,3 +365,56 @@ def test_post_crossover_prob_is_read_only_for_valid_and_invalid_values() -> None
         with pytest.raises(AttributeError, match="prob"):
             wrapper.set_params(prob=value)
     assert wrapper.prob == 0.5
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "crossover",
+        "mutation",
+        "parent_selection",
+        "survivor_selection",
+        "integer_crossover",
+        "integer_mutation",
+        "categorical_crossover",
+        "categorical_mutation",
+        "duplicate_elimination",
+    ],
+)
+def test_ga_rejects_wrong_operator_roles_at_assembly(field: str) -> None:
+    from saealib import GA, PSO
+    from saealib.crossover import CrossoverIntegerSBX
+
+    settings: dict[str, Any] = {
+        "crossover": CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        "mutation": MutationUniform(prob_var=0.3),
+        "parent_selection": SequentialSelection(),
+        "survivor_selection": TruncationSelection(),
+        "integer_crossover": CrossoverIntegerSBX(prob=0.9, eta=20.0),
+        "integer_mutation": MutationUniform(prob_var=0.3),
+        "categorical_crossover": CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        "categorical_mutation": MutationUniform(prob_var=0.3),
+        "duplicate_elimination": None,
+    }
+    settings[field] = PSO()
+    expected = field if field == "duplicate_elimination" else "does not carry"
+    try:
+        GA(**settings)
+    except ConfigurationError as error:
+        assert expected in str(error)
+    except Exception as error:
+        raise AssertionError(
+            f"expected ConfigurationError for {field}, got "
+            f"{type(error).__name__}: {error}"
+        ) from error
+    else:
+        raise AssertionError(f"GA accepted a wrong role in {field}")
+
+
+def test_post_wrappers_reject_wrong_inner_roles_at_assembly() -> None:
+    from saealib.mutation import PostMutation
+
+    with pytest.raises(ConfigurationError, match="crossover"):
+        PostCrossover(TruncationSelection())
+    with pytest.raises(ConfigurationError, match="mutation"):
+        PostMutation(TruncationSelection())

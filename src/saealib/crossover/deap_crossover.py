@@ -49,9 +49,11 @@ class DeapCrossover(_CheckedProbabilityCrossover):
     The adapter supports fixed-length numeric mutable sequences only. GP
     trees, variable-length and permutation genomes, and custom DEAP creator
     classes are outside its scope. The callable owns its hyperparameters and
-    bounds; finite ``bounds`` clip parents before the callable and children
-    after it. DEAP mutates its arguments in place, so the adapter passes fresh
-    list copies and uses one Python ``random`` bridge for the whole batch.
+    bounds; finite ``bounds`` clip parent inputs before the callable, while
+    children are returned as the callable produces them and are left for the
+    optimizer repair and final projection at the ask exit. DEAP mutates its
+    arguments in place, so the adapter passes fresh list copies and uses one
+    Python ``random`` bridge for the whole batch.
     """
 
     def __init__(self, operator: _DeapCrossoverLike, *, prob: float = 1.0) -> None:
@@ -86,8 +88,8 @@ class DeapCrossover(_CheckedProbabilityCrossover):
         parents_batch : numpy.ndarray
             Parent pairs with shape ``(n_pair, 2, dim)``.
         bounds : tuple of numpy.ndarray or None, optional
-            Finite bounds used to clip parent values before the callable and
-            child values after it.
+            Finite bounds used to clip parent values before the callable.
+            Children are not clipped here.
         rng : numpy.random.Generator or None, optional
             Source of the bridged DEAP seed. ``None`` uses the generator the
             run bound to the operator.
@@ -115,7 +117,7 @@ class DeapCrossover(_CheckedProbabilityCrossover):
                 child1, child2 = self._validate_result(result, dim)
                 offspring[i, 0] = child1
                 offspring[i, 1] = child2
-        return _clip_finite(offspring, bounds)
+        return offspring
 
     @staticmethod
     def _validate_result(result: object, dim: int) -> tuple[np.ndarray, np.ndarray]:

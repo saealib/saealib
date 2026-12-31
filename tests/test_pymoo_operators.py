@@ -776,3 +776,64 @@ def test_used_mutation_round_trips_with_cached_bounds():
         restored.mutate_batch(values, bounds, rng=np.random.default_rng(2)),
         mutation.mutate_batch(values, bounds, rng=np.random.default_rng(2)),
     )
+
+
+def test_pymoo_polynomial_mutation_is_finite_for_fractional_eta_out_of_bounds() -> None:
+    values = np.random.default_rng(12).uniform(-8.0, 8.0, size=(32, 4))
+    lower = np.full(4, -5.0)
+    upper = np.full(4, 5.0)
+    operator = PymooMutation(PM(eta=15.5, prob_var=1.0), prob=1.0)
+    with np.errstate(all="ignore"):
+        result = operator.mutate_batch(
+            values, (lower, upper), rng=np.random.default_rng(3)
+        )
+    assert np.isfinite(result).all()
+    assert np.all(result >= lower) and np.all(result <= upper)
+
+
+def test_pymoo_crossover_clips_parents_and_returns_operator_children() -> None:
+    from types import SimpleNamespace
+
+    class Operator:
+        n_parents = 2
+        n_offsprings = 2
+        prob = SimpleNamespace(value=1.0)
+
+        def __init__(self) -> None:
+            self.seen: list[np.ndarray] = []
+
+        def _do(self, problem, x, *args, random_state=None, **kwargs):
+            del problem, args, random_state, kwargs
+            self.seen.append(np.asarray(x, dtype=float).copy())
+            return np.asarray(x, dtype=float) + 10.0
+
+    operator = Operator()
+    parents = np.array([[[2.0, -2.0], [-3.0, 4.0]]])
+    lower = np.full(2, -1.0)
+    upper = np.full(2, 1.0)
+    children = PymooCrossover(operator).crossover_batch(
+        parents, (lower, upper), rng=np.random.default_rng(0)
+    )
+    assert np.all(operator.seen[0] >= -1.0) and np.all(operator.seen[0] <= 1.0)
+    np.testing.assert_array_equal(children, [[[11.0, 9.0], [9.0, 11.0]]])
+
+
+def test_pymoo_mutation_clips_selected_inputs_and_returns_operator_children() -> None:
+    class Operator:
+        def __init__(self) -> None:
+            self.seen: list[np.ndarray] = []
+
+        def _do(self, problem, x, *args, random_state=None, **kwargs):
+            del problem, args, random_state, kwargs
+            self.seen.append(np.asarray(x, dtype=float).copy())
+            return np.asarray(x, dtype=float) + 10.0
+
+    operator = Operator()
+    values = np.array([[2.0, -2.0]])
+    lower = np.full(2, -1.0)
+    upper = np.full(2, 1.0)
+    result = PymooMutation(operator, prob=1.0).mutate_batch(
+        values, (lower, upper), rng=np.random.default_rng(0)
+    )
+    np.testing.assert_array_equal(operator.seen[0], [[1.0, -1.0]])
+    np.testing.assert_array_equal(result, [[11.0, 9.0]])

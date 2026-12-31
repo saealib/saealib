@@ -26,7 +26,15 @@ if TYPE_CHECKING:
 
 
 def _population_size_of(algorithm: Any) -> int | None:
-    """Return an algorithm's positive integer population size, or ``None``."""
+    """Return a declared positive integer runtime population size, or ``None``."""
+    from saealib.component.parameters import settable_parameters
+
+    try:
+        declared = settable_parameters(type(algorithm))
+    except Exception:
+        return None
+    if "population_size" not in declared:
+        return None
     value = getattr(algorithm, "population_size", None)
     if value is None or isinstance(value, bool):
         return None
@@ -93,22 +101,16 @@ class Algorithm(Component):
         """
         raise NotImplementedError
 
-    def _after_ask_repair(
-        self, candidates: Any, population: Any, comparator: Any
-    ) -> Any:
-        """Adjust ask results after the optimizer repair; default unchanged."""
-        del population, comparator
-        return candidates
-
     def repair_candidate(self, x: Any) -> np.ndarray:
         """Repair one solution or a batch with the run's repair parts.
 
         The parts configured on the enclosing optimization run in order; the
         result is then clipped to the bounds and integer and categorical
-        variables are rounded.  A run already applies this to the candidates
-        returned by ``ask()`` once at its exit, so an algorithm does not need
-        to call it; calling it inside ``ask()`` applies the parts twice.
-        Outside a run the projection alone is applied.
+        variables are rounded.  A run already applies this once at the exit of
+        the outermost ``ask()`` call, including candidates from standalone
+        requests; an algorithm does not need to call it, and calling it inside
+        ``ask()`` applies the parts twice.  Rows that already carry objective
+        values are skipped.  Outside a run the projection alone is applied.
         """
         from saealib.execution._active import _current_optimization
         from saealib.repair import repair_candidates

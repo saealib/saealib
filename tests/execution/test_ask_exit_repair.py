@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_fixtures import FixedRows
 from _support.problems import sphere_problem_bounded_by_five
 
 from saealib import (
@@ -32,7 +33,7 @@ from saealib import (
     max_gen,
     standalone,
 )
-from saealib.execution.driving import Proposal
+from saealib.execution.driving import Proposal, StepStatus
 from saealib.population import Population, PopulationAttribute
 
 
@@ -344,6 +345,96 @@ def test_nested_algorithm_ask_repairs_once_at_outermost_exit(
         runtime.step()
     np.testing.assert_array_equal(records[-1], [[2.0, 2.0], [1.0, 1.0]])
     assert len(repair_inputs) == 2
+
+
+def test_nested_solve_repairs_once_at_each_independent_ask(checked_runtime) -> None:
+    repair_inputs: list[np.ndarray] = []
+    planner_inputs: list[np.ndarray] = []
+
+    class HalfRepair(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            values = np.asarray(x, dtype=float)
+            repair_inputs.append(values.copy())
+            return 0.5 * values
+
+    class RecordingPlanner(EvaluateAll):
+        def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+            planner_inputs.append(
+                np.asarray(candidates.get_array("x"), dtype=float).copy()
+            )
+            return super().plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+
+    class RawProposal(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=1)
+            candidates.extend({"x": np.tile([4.0, 4.0], (1, 1))})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    class SolvingAlgorithm(Algorithm):
+        def __init__(self, template: Optimizer) -> None:
+            super().__init__()
+            self.template = template
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            self.solve(self.template, key="inner")
+            candidates = population.empty_like(capacity=1)
+            candidates.extend({"x": np.tile([4.0, 4.0], (1, 1))})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-10.0, -10.0],
+        ub=[10.0, 10.0],
+    )
+    template = Optimizer(
+        strategy=DirectStrategy(
+            n_offspring=1,
+            algorithm=RawProposal(),
+            evaluation_planner=RecordingPlanner(),
+        ),
+        initializer=FixedRows([[0.0, 0.0]]),
+        termination=max_gen(1),
+        repair=HalfRepair(),
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            n_offspring=1,
+            algorithm=SolvingAlgorithm(template),
+            evaluation_planner=RecordingPlanner(),
+        ),
+        initializer=FixedRows([[0.0, 0.0]]),
+        termination=max_gen(1),
+        repair=HalfRepair(),
+    )
+    with checked_runtime(optimizer, seed=11) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        repair_inputs.clear()
+        planner_inputs.clear()
+        assert runtime.step() is StepStatus.ADVANCED
+    assert [record.tolist() for record in planner_inputs] == [
+        [[2.0, 2.0]],
+        [[2.0, 2.0]],
+    ]
+    assert [row.tolist() for row in repair_inputs] == [
+        [0.0, 0.0],
+        [4.0, 4.0],
+        [4.0, 4.0],
+    ]
 
 
 def test_ask_exit_repair_skips_rows_carrying_objectives(checked_runtime) -> None:

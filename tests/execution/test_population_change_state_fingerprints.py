@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 import warnings
 from collections import OrderedDict, deque
 from typing import Any
 
 import numpy as np
-from _support.composite_optimizers import RelayOptimizer
+from _support.composite_optimizers import RelayOptimizer, replace_observed_row
 from _support.problems import branch_sphere_problem
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
@@ -17,7 +18,6 @@ from saealib import (
     DirectStrategy,
     Optimizer,
     RandomInitializer,
-    ReplaceInPopulation,
     max_gen,
 )
 
@@ -188,13 +188,6 @@ def test_population_change_warning_fingerprints_nested_running_values(
     def action(target: Optimizer, step: int) -> None:
         if step != 3:
             return
-        population = target.observation.population
-        row = population.extract([0])
-        row.update_array("x", np.array([[0.55, 0.66]]))
-        row.update_array("f", np.array([[4.0]]))
-        row._data["id"][0] = 999
-        row._run_token = None
-        target_id = int(population.get_array("id")[1])
         strategy = target.strategy
         assert strategy is not None
         algorithm = strategy.algorithm
@@ -206,7 +199,7 @@ def test_population_change_warning_fingerprints_nested_running_values(
         )
         _FlakyScalar.armed = True
         object.__setattr__(algorithm, "bad_scalar", _FlakyScalar(4))
-        target.request(ReplaceInPopulation(ids=[target_id], rows=row))
+        replace_observed_row(target, x=[0.55, 0.66], f=[4.0])
 
     root = RelayOptimizer(child, action=action, problem=problem)
     with warnings.catch_warnings(record=True) as caught:
@@ -219,7 +212,14 @@ def test_population_change_warning_fingerprints_nested_running_values(
         message for message in messages if "StatefulGA keeps running state" in message
     ]
     assert len(matching) == 1
-    assert "'changed_box'" in matching[0]
-    assert "'mutated'" in matching[0]
-    assert "'bad_array'" in matching[0]
-    assert "'bad_scalar'" in matching[0]
+    listed = (
+        matching[0]
+        .split("keeps running state ", 1)[1]
+        .split(" that was not rebuilt", 1)[0]
+    )
+    assert set(re.findall(r"'([^']+)'", listed)) == {
+        "changed_box",
+        "mutated",
+        "bad_array",
+        "bad_scalar",
+    }

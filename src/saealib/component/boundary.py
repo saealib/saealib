@@ -508,8 +508,30 @@ class _ArrayBackup:
         return not _same_array(self.array, self.copy)
 
     def restore(self) -> None:
-        if self.array.flags.writeable and self.array.shape == self.copy.shape:
-            self.array[...] = self.copy
+        if not self.array.flags.writeable:
+            return
+        if self.array.dtype != self.copy.dtype:
+            dtype_descriptor: Any = np.ndarray.dtype
+            dtype_descriptor.__set__(self.array, self.copy.dtype)
+        if self.array.shape != self.copy.shape:
+            try:
+                self.array.resize(self.copy.shape, refcheck=False)
+            except Exception:
+                np.ndarray.shape.__set__(self.array, self.copy.shape)
+        self.array[...] = self.copy
+
+
+def _restore_input_backups(backups: list[Any]) -> BaseException | None:
+    failure: BaseException | None = None
+    for backup in backups:
+        if not backup.changed():
+            continue
+        try:
+            backup.restore()
+        except BaseException as error:
+            if failure is None:
+                failure = error
+    return failure
 
 
 def _input_backups(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[Any]:
@@ -570,10 +592,15 @@ def _guard_inputs(
     backups = _input_backups(args, kwargs)
     try:
         yield state
-    except BaseException:
-        for backup in backups:
-            if backup.changed():
-                backup.restore()
+    except BaseException as error:
+        failure = _restore_input_backups(backups)
+        if failure is not None:
+            add_note = getattr(error, "add_note", None)
+            if add_note is not None:
+                add_note(
+                    "restoring an input after the failure also failed: "
+                    f"{type(failure).__name__}: {failure}"
+                )
         raise
     else:
         changed = [backup for backup in backups if backup.changed()]
@@ -591,8 +618,9 @@ def _guard_inputs(
                 ):
                     replacement = backup.copy_current()
                     break
-        for backup in changed:
-            backup.restore()
+        failure = _restore_input_backups(changed)
+        if failure is not None:
+            raise failure
         if replacement is not None:
             state.result = replacement
 

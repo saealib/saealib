@@ -170,7 +170,17 @@ def _mark_default_manager(manager: Any) -> None:
 def _is_default_manager(manager: Any) -> bool:
     """Return whether ``manager`` is still an untouched framework default."""
     token = getattr(manager, _DEFAULT_MANAGER_MARKER, None)
-    return isinstance(token, _DefaultManagerToken) and token.active
+    if not (isinstance(token, _DefaultManagerToken) and token.active):
+        return False
+    for name in ("training_set", "rows", "fit_scope"):
+        child = getattr(manager, name, None)
+        if (
+            child is not None
+            and hasattr(child, "__dict__")
+            and getattr(child, _DEFAULT_OWNER_MARKER, None) is not token
+        ):
+            return False
+    return True
 
 
 def _matches_default_manager_settings(manager: Any) -> bool:

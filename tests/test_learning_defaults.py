@@ -37,6 +37,7 @@ from saealib import (
     ReplaceComponent,
     SequentialSelection,
     SerialEvaluator,
+    SetParameter,
     SwapMutation,
     TruncationSelection,
     ValidationError,
@@ -54,6 +55,7 @@ from saealib.acquisition import (
 )
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.registry import to_spec
 from saealib.space import PermutationSpace
 from saealib.surrogate import (
     AllRows,
@@ -359,6 +361,142 @@ def test_default_manager_configuration_uses_constraint_targets_on_main_rows(
         assert isinstance(manager.rows, NearestRows)
         assert isinstance(manager.fit_scope, PerCandidate)
         assert not isinstance(manager.rows, type(None))
+
+
+def test_set_parameter_rebuild_clears_default_manager_mark(
+    checked_runtime: Any,
+) -> None:
+    problem = _constrained_problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(24),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        runtime.step()
+        runtime.step()
+        manager = runtime.optimizer.strategy.surrogate_manager
+        assert (
+            to_spec(manager)
+            .get("_registry_stage_metadata", {})
+            .get("_default_surrogate_manager")
+            is True
+        )
+        with pytest.warns(RuntimeWarning, match="rebuilt it and reset"):
+            runtime.request(SetParameter("strategy.surrogate_manager.rows", "k", 7))
+        runtime.step()
+        manager = runtime.optimizer.strategy.surrogate_manager
+        assert manager.rows.k == 7
+        assert "_default_surrogate_manager" not in to_spec(manager).get(
+            "_registry_stage_metadata", {}
+        )
+
+
+def test_set_parameter_training_set_clears_default_manager_mark(
+    checked_runtime: Any,
+) -> None:
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(24),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        runtime.step()
+        runtime.step()
+        manager = runtime.optimizer.strategy.surrogate_manager
+        assert (
+            to_spec(manager)
+            .get("_registry_stage_metadata", {})
+            .get("_default_surrogate_manager")
+            is True
+        )
+        with pytest.warns(RuntimeWarning, match="rebuilt it and reset"):
+            runtime.request(
+                SetParameter(
+                    "strategy.surrogate_manager.training_set", "n_neighbors", 7
+                )
+            )
+        runtime.step()
+        manager = runtime.optimizer.strategy.surrogate_manager
+        assert manager.training_set.n_neighbors == 7
+        assert "_default_surrogate_manager" not in to_spec(manager).get(
+            "_registry_stage_metadata", {}
+        )
+
+
+def test_replacing_default_manager_fit_scope_clears_mark(
+    checked_runtime: Any,
+) -> None:
+    problem = _constrained_problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(24),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        runtime.step()
+        runtime.step()
+        manager = runtime.optimizer.strategy.surrogate_manager
+        assert (
+            to_spec(manager)
+            .get("_registry_stage_metadata", {})
+            .get("_default_surrogate_manager")
+            is True
+        )
+        runtime.request(
+            ReplaceComponent("strategy.surrogate_manager.fit_scope", PerCandidate())
+        )
+        runtime.step()
+        manager = runtime.optimizer.strategy.surrogate_manager
+        assert isinstance(manager.fit_scope, PerCandidate)
+        assert "_default_surrogate_manager" not in to_spec(manager).get(
+            "_registry_stage_metadata", {}
+        )
+
+
+def test_changing_only_default_manager_surrogate_keeps_mark(
+    checked_runtime: Any,
+) -> None:
+    problem = _constrained_problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(24),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        runtime.step()
+        runtime.step()
+        manager = runtime.optimizer.strategy.surrogate_manager
+        assert (
+            to_spec(manager)
+            .get("_registry_stage_metadata", {})
+            .get("_default_surrogate_manager")
+            is True
+        )
+        runtime.request(
+            SetParameter("strategy.surrogate_manager.surrogate", "alpha", 0.25)
+        )
+        runtime.step()
+        manager = runtime.optimizer.strategy.surrogate_manager
+        assert manager.surrogate.alpha == 0.25
+        assert (
+            to_spec(manager)
+            .get("_registry_stage_metadata", {})
+            .get("_default_surrogate_manager")
+            is True
+        )
 
 
 def test_default_manager_learns_only_main_archive_rows(checked_runtime: Any) -> None:

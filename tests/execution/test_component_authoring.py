@@ -12,10 +12,11 @@ from typing import Any, ClassVar, cast
 
 import numpy as np
 import pytest
-from _support.composite_optimizers import RelayOptimizer
+from _support.composite_optimizers import RelayOptimizer, replace_observed_row
 from _support.problems import branch_sphere_problem, sphere_problem_bounded_by_five
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
+from _support.strategy_nodes import CallbackStrategy
 
 from saealib import (
     GA,
@@ -31,7 +32,6 @@ from saealib import (
     Problem,
     RandomInitializer,
     ReplaceComponent,
-    ReplaceInPopulation,
     RoleCallEvent,
     SequentialSelection,
     SetParameter,
@@ -657,7 +657,6 @@ def test_tell_and_apply_results_must_return_the_next_population(
             "cv": np.zeros(4),
         }
     )
-    population._data["id"][:4] = np.arange(4, dtype=np.int64)
     offspring = population.empty_like(capacity=4)
     offspring.extend(
         {
@@ -667,7 +666,10 @@ def test_tell_and_apply_results_must_return_the_next_population(
             "cv": np.zeros(4),
         }
     )
-    offspring._data["id"][:4] = np.arange(4, 8, dtype=np.int64)
+    assigner = CallbackStrategy()
+    with standalone(assigner, problem=problem):
+        assigner.propose(population, None, limit=None)
+        assigner.propose(offspring, None, limit=None)
     algorithm = GA(
         CrossoverSBX(prob=0.9, eta=15),
         MutationPolynomial(eta=20),
@@ -777,14 +779,7 @@ def test_population_change_hook_runs_and_missing_hook_warns_with_attr_name(
         def action(target: Optimizer, step: int) -> None:
             if step != 3:
                 return
-            population = target.observation.population
-            row = population.extract([0])
-            row.update_array("x", np.array([[0.55, 0.66]]))
-            row.update_array("f", np.array([[4.0]]))
-            row._data["id"][0] = 999
-            row._run_token = None
-            target_id = int(population.get_array("id")[1])
-            target.request(ReplaceInPopulation(ids=[target_id], rows=row))
+            replace_observed_row(target, x=[0.55, 0.66], f=[4.0])
 
         root = RelayOptimizer(child, action=action, problem=problem)
         with warnings.catch_warnings(record=True) as caught:
@@ -794,12 +789,7 @@ def test_population_change_hook_runs_and_missing_hook_warns_with_attr_name(
             ) as runtime:
                 for _ in range(4):
                     runtime.step()
-                algorithms = [
-                    opt.root.strategy.algorithm
-                    for opt in runtime._runtime._tables.optimizations.values()
-                    if getattr(getattr(opt.root, "strategy", None), "algorithm", None)
-                    is not None
-                ]
+                algorithms = [runtime.optimizer.child.strategy.algorithm]
         return algorithms[0], caught
 
     hook = HookGA()
@@ -870,14 +860,7 @@ def test_population_change_compares_readonly_arrays_by_content_and_identity(
     def action(target_optimizer: Optimizer, step: int) -> None:
         if step != 3:
             return
-        population = target_optimizer.observation.population
-        row = population.extract([0])
-        row.update_array("x", np.array([[0.55, 0.66]]))
-        row.update_array("f", np.array([[4.0]]))
-        row._data["id"][0] = 999
-        row._run_token = None
-        target_id = int(population.get_array("id")[1])
-        target_optimizer.request(ReplaceInPopulation(ids=[target_id], rows=row))
+        replace_observed_row(target_optimizer, x=[0.55, 0.66], f=[4.0])
 
     root = RelayOptimizer(child, action=action, problem=problem)
     with warnings.catch_warnings(record=True) as caught:
@@ -928,14 +911,7 @@ def _array_swap_change_warning(
     def action(target_optimizer: Optimizer, step: int) -> None:
         if step != 3:
             return
-        population = target_optimizer.observation.population
-        row = population.extract([0])
-        row.update_array("x", np.array([[0.55, 0.66]]))
-        row.update_array("f", np.array([[4.0]]))
-        row._data["id"][0] = 999
-        row._run_token = None
-        target_id = int(population.get_array("id")[1])
-        target_optimizer.request(ReplaceInPopulation(ids=[target_id], rows=row))
+        replace_observed_row(target_optimizer, x=[0.55, 0.66], f=[4.0])
 
     root = RelayOptimizer(child, action=action, problem=problem)
     with warnings.catch_warnings(record=True) as caught:
@@ -1718,6 +1694,29 @@ def test_one_boundary_probes_a_shared_attribute_object_once() -> None:
     assert _CountingBox.copies == 1
 
 
+def test_shared_containers_are_walked_once_per_snapshot_not_per_holder() -> None:
+    class Counted:
+        inspections = 0
+
+        def __init__(self, value: int) -> None:
+            self.value = value
+
+        def __getattribute__(self, name: str) -> Any:
+            if name == "__dict__":
+                type(self).inspections += 1
+            return object.__getattribute__(self, name)
+
+    table = [Counted(index) for index in range(20)]
+    state: dict[str, Any] = {"table": table}
+    for holder in range(5):
+        state[f"holder{holder}"] = table
+    strategy = CallbackStrategy(state=state)
+    Counted.inspections = 0
+    with standalone(strategy, problem=_problem()):
+        strategy.propose(None, None, limit=None)
+    assert Counted.inspections <= 2 * len(table)
+
+
 def test_boundaries_skip_generator_probes_and_readonly_array_copies() -> None:
     frozen_values = np.arange(200_000, dtype=np.float64)
     frozen_values.setflags(write=False)
@@ -1953,22 +1952,20 @@ def test_failed_call_restores_a_held_population() -> None:
         PopulationAttribute("cv", np.float64, (), default=0.0),
     ]
 
-    def row(identifier: int, value: float) -> Population:
+    def row(value: float) -> Population:
         population = Population(attrs, init_capacity=1)
-        population._extend_internal(
+        population.extend(
             {
-                "id": np.array([identifier], dtype=np.int64),
                 "x": np.array([[value, value]]),
                 "f": np.array([[value]]),
                 "g": np.empty((1, 0)),
                 "cv": np.zeros(1),
-            },
-            preserve_ids=True,
+            }
         )
         return population
 
-    memory = row(5, 1.0)
-    extra = row(9, 4.0)
+    memory = row(1.0)
+    extra = row(4.0)
 
     class HoldsPopulation(OptimizationStrategy):
         reads = ()
@@ -1979,7 +1976,7 @@ def test_failed_call_restores_a_held_population() -> None:
 
         def propose(self, population, archive, *, limit, comparator=None):
             del population, archive, limit, comparator
-            self.held._extend_internal(self.other, preserve_ids=True)
+            self.held.extend(self.other)
             self.held.update_array("f", self.held.get_array("f")[:2] + 1.0)
             raise RuntimeError("population failure")
 
@@ -2559,6 +2556,173 @@ def test_failed_call_warns_for_each_attribute_sharing_excluded_object() -> None:
     assert len(messages) == 1
     for name in ("box", "other_box", "items", "other_items"):
         assert f"HoldsShared.{name} (sklearn.linear_model" in messages[0]
+
+
+def test_failed_call_warns_for_each_pre_call_model_holder_after_removal() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    model = LinearRegression().fit([[0.0], [1.0]], [0.0, 1.0])
+    backing = np.empty(1, dtype=object)
+    backing[0] = model
+    view = backing.view()
+    view.setflags(write=False)
+
+    class Box:
+        def __init__(self) -> None:
+            self.value: Any = model
+
+    class HoldsRemoved(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.model = model
+            self.box = Box()
+            self.items = [model]
+            self.view = view
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            del self.model
+            self.box.value = None
+            self.items.clear()
+            backing[0] = None
+            raise RuntimeError("removed failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsRemoved()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="was not restored and may have changed"
+        ) as caught,
+        pytest.raises(RuntimeError, match="removed failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    messages = [
+        str(item.message)
+        for item in caught
+        if "state held by excluded modules" in str(item.message)
+    ]
+    assert len(messages) == 1
+    for name in ("model", "box", "items", "view"):
+        assert f"HoldsRemoved.{name} (sklearn.linear_model" in messages[0]
+    assert strategy.model is model
+    assert strategy.box.value is model
+    assert strategy.items == [model]
+    assert strategy.view is view
+
+
+def test_failed_call_warns_for_shared_model_across_components() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    model = LinearRegression().fit([[0.0], [1.0]], [0.0, 1.0])
+
+    class FirstHolder(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.model = model
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    class SecondHolder(FirstHolder):
+        pass
+
+    class Parent(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.first = FirstHolder()
+            self.second = SecondHolder()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.first.model.fit([[0.0], [1.0]], [1.0, 0.0])
+            raise RuntimeError("component sharing failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = Parent()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="was not restored and may have changed"
+        ) as caught,
+        pytest.raises(RuntimeError, match="component sharing failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    messages = [
+        str(item.message)
+        for item in caught
+        if "state held by excluded modules" in str(item.message)
+    ]
+    assert len(messages) == 1
+    assert "FirstHolder.model (sklearn.linear_model" in messages[0]
+    assert "SecondHolder.model (sklearn.linear_model" in messages[0]
+
+
+def test_failed_call_warns_for_removed_slot_and_reassigned_model_holders() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    model = LinearRegression().fit([[0.0], [1.0]], [0.0, 1.0])
+
+    class SlottedHolder:
+        __slots__ = ("model",)
+
+        def __init__(self, value: Any) -> None:
+            self.model = value
+
+    class HoldsRemoved(OptimizationStrategy):
+        __slots__ = ("slot_model",)
+        reads = ()
+
+        def __init__(self) -> None:
+            self.slot_model = model
+            self.slotted = SlottedHolder(model)
+            self.reassigned = [model]
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            del self.slot_model
+            del self.slotted.model
+            self.reassigned = []
+            raise RuntimeError("slot removal failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsRemoved()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="was not restored and may have changed"
+        ) as caught,
+        pytest.raises(RuntimeError, match="slot removal failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    messages = [
+        str(item.message)
+        for item in caught
+        if "state held by excluded modules" in str(item.message)
+    ]
+    assert len(messages) == 1
+    for name in ("slot_model", "slotted", "reassigned"):
+        assert f"HoldsRemoved.{name} (sklearn.linear_model" in messages[0]
+    assert strategy.slot_model is model
+    assert strategy.slotted.model is model
+    assert strategy.reassigned == [model]
 
 
 def test_failed_call_warns_for_unchanged_opaque_model_once() -> None:

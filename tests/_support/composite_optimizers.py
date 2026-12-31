@@ -5,9 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+
 from _support.component_fixtures import FixedDrawer, FixedInitializer
 from _support.strategy_nodes import FixedStrategy, ScriptedStrategy
-from saealib import RandomInitializer, max_fe, max_gen
+from saealib import RandomInitializer, ReplaceInPopulation, max_fe, max_gen
 from saealib.execution.driving import Optimizer, Proposal
 from saealib.problem import Problem
 
@@ -89,6 +91,34 @@ class RelayOptimizer(Optimizer):
         return self.child.observation.finish_reason is not None
 
     reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
+
+def replace_observed_row(
+    target: Optimizer,
+    *,
+    target_index: int = 1,
+    source_index: int = 0,
+    x: Any,
+    f: Any,
+) -> None:
+    """Replace one row of a child optimization with a row from outside."""
+    population = target.observation.population
+    row = population.extract([source_index])
+    row.update_array("x", np.asarray(x, dtype=float).reshape(1, -1))
+    row.update_array("f", np.asarray(f, dtype=float).reshape(1, -1))
+    source = type(row)(row.attrs, init_capacity=1)
+    source.extend(
+        {
+            name: np.array(row.get_array(name)[:1], copy=True)
+            for name in row.schema
+            if name != "id"
+        }
+    )
+    target.request(
+        ReplaceInPopulation(
+            ids=[int(population.get_array("id")[target_index])], rows=source
+        )
+    )
 
 
 def child_optimizer_and_strategy(

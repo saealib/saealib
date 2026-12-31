@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -331,6 +332,56 @@ class CapturingStrategy(OptimizationStrategy):
         self, results: Any, population: Any, archive: Any, *, comparator=None
     ):
         self.applied += 1
+        return population
+
+
+_UNSET = object()
+
+
+class CallbackStrategy(OptimizationStrategy):
+    """A strategy whose propose and apply_results run small test callbacks."""
+
+    reads = ()
+
+    def __init__(
+        self,
+        *,
+        state: dict[str, Any] | None = None,
+        on_propose: Callable[[CallbackStrategy, Any, Any], Any] | None = None,
+        on_apply: Callable[[CallbackStrategy, Any, Any, Any], Any] | None = None,
+        error: BaseException | str | None = None,
+        raise_on: str = "propose",
+        return_value: Any = _UNSET,
+    ) -> None:
+        for name, value in (state or {}).items():
+            setattr(self, name, value)
+        self._on_propose = on_propose
+        self._on_apply = on_apply
+        self._error = error
+        self._raise_on = raise_on
+        self._return_value = return_value
+
+    def _finish(self, method: str) -> None:
+        if self._error is None or self._raise_on != method:
+            return
+        error = self._error
+        if isinstance(error, BaseException):
+            raise error
+        raise RuntimeError(error)
+
+    def propose(self, population, archive, *, limit, comparator=None):
+        del limit, comparator
+        if self._on_propose is not None:
+            self._on_propose(self, population, archive)
+        self._finish("propose")
+        return population
+
+    def apply_results(self, results, population, archive, *, comparator=None):
+        if self._on_apply is not None:
+            self._on_apply(self, results, population, archive)
+        self._finish("apply")
+        if self._return_value is not _UNSET:
+            return self._return_value
         return population
 
 

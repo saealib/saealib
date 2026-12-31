@@ -1,4 +1,4 @@
-"""Warnings for rebuilt components retain shared and archive declarations."""
+"""Warnings for rebuilt components retain shared state and declared archives."""
 
 from __future__ import annotations
 
@@ -39,12 +39,12 @@ def _optimizer(mutation: MutationPolynomial) -> Optimizer:
     )
 
 
-def test_rebuild_warning_retains_declared_shared_and_archive_names(
+def test_rebuild_warning_retains_configured_shared_state_and_declared_archives(
     checked_runtime: Any,
 ) -> None:
     class DeclaredMutation(MutationPolynomial):
-        reads = ("shared.kept", "archives.main")
-        writes = ("shared.kept", "archives.pareto")
+        reads = ("shared.kept", "archives.declared_read")
+        writes = ("shared.kept", "archives.declared_write")
 
         def __init__(self, eta: float = 20, *, scale: float = 1.0) -> None:
             super().__init__(eta=eta)
@@ -61,6 +61,9 @@ def test_rebuild_warning_retains_declared_shared_and_archive_names(
     assert "shared.kept" in message
     assert "archives.main" in message
     assert "archives.pareto" in message
+    assert "archives.declared_read" in message
+    assert "archives.declared_write" in message
+    assert "archives.undeclared" not in message
     assert "scale" in message
     assert "weights" not in message
 
@@ -69,7 +72,7 @@ def test_rebuild_warning_survives_a_read_declaration_property_error(
     checked_runtime: Any,
 ) -> None:
     class ChangingMutation(MutationPolynomial):
-        writes = ("shared.kept",)
+        writes = ("shared.kept", "archives.declared_write")
         broken = False
 
         def __init__(self, eta: float = 20, *, scale: float = 1.0) -> None:
@@ -109,4 +112,5 @@ def test_rebuild_warning_survives_a_read_declaration_property_error(
         runtime.step()
     message = str(caught[0].message)
     assert "shared.kept" in message
+    assert "archives.declared_write" in message
     assert "scale" in message

@@ -2867,6 +2867,118 @@ def test_archive_snapshots_keep_values_after_bounds_change(
         assert extracted.get_array("in_bounds").tolist() == before_views["evaluations"]
 
 
+def test_failed_steps_and_snapshot_extraction_keep_captured_bounds(
+    checked_runtime: Any,
+) -> None:
+    def problem_with_bounds(ub: float) -> Problem:
+        return Problem(
+            lambda x: np.array([float(x[0]), float(x[1])]),
+            dim=2,
+            n_obj=2,
+            direction=np.array([-1.0, -1.0]),
+            lb=[0.0, 0.0],
+            ub=[ub, ub],
+        )
+
+    state: dict[str, Any] = {"fail": False, "old_view": None}
+    names = ("main", "pareto", "evaluations", "elite")
+
+    class BoundsStepper(Algorithm):
+        reads = (
+            "archives.main",
+            "archives.pareto",
+            "archives.evaluations",
+            "archives.elite",
+            "progress.step",
+        )
+        writes = ("archives.elite",)
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del n_offspring, comparator
+            if self.progress.step == 1:
+                self.archives["elite"] = self.archives["main"]
+                return _candidate(population, [[0.3, 0.3]])
+            if self.progress.step == 2:
+                self.archives["elite"] = state["old_view"]
+                return _candidate(population, [[0.2, 0.2]])
+            if state["fail"]:
+                archive.update_array("x", np.asarray(archive.get_array("x")) + 7.0)
+                self.archives["elite"] = self.archives["main"]
+                raise RuntimeError("failed bounds step")
+            return _candidate(population, [[0.2, 0.2]])
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    wide = problem_with_bounds(1.0)
+    old_space = wide.space
+    optimizer = Optimizer(
+        wide,
+        strategy=_direct(BoundsStepper()),
+        initializer=_RowsInitializer([[0.8, 0.2], [0.2, 0.8]]),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        old_observation = runtime.optimizer.observation
+        state["old_view"] = old_observation.archives["main"]
+        old_bounds = {
+            name: old_observation.archives[name].get_array("in_bounds").tolist()
+            for name in names
+        }
+        assert all(all(values) for values in old_bounds.values())
+        wide._space = problem_with_bounds(0.5).space
+        with pytest.warns(RuntimeWarning, match="outside the bounds"):
+            assert runtime.step() is StepStatus.ADVANCED
+        current = runtime.optimizer.observation
+        for name in names:
+            x = current.archives[name].get_array("x")
+            expected = np.all((x >= 0.0) & (x <= 0.5), axis=1)
+            assert current.archives[name].get_array("in_bounds").tolist() == (
+                expected.tolist()
+            )
+            assert (
+                old_observation.archives[name].get_array("in_bounds").tolist()
+                == old_bounds[name]
+            )
+        old_evaluations = old_observation.archives["evaluations"]
+        extracted = old_evaluations.extract(np.arange(len(old_evaluations)))
+        assert extracted.space is old_space
+        extracted.update_array("x", extracted.get_array("x").copy())
+        extracted.append(x=np.array([0.2, 0.2]))
+        assert extracted.get_array("in_bounds").tolist() == [True] * len(extracted)
+        before_fail = {
+            name: {
+                "x": current.archives[name].get_array("x").copy(),
+                "in_bounds": current.archives[name].get_array("in_bounds").copy(),
+            }
+            for name in names
+        }
+        state["fail"] = True
+        with pytest.raises(RuntimeError, match="failed bounds step"):
+            runtime.step()
+        state["fail"] = False
+        after_fail = runtime.optimizer.observation
+        for name in names:
+            np.testing.assert_array_equal(
+                after_fail.archives[name].get_array("x"), before_fail[name]["x"]
+            )
+            np.testing.assert_array_equal(
+                after_fail.archives[name].get_array("in_bounds"),
+                before_fail[name]["in_bounds"],
+            )
+        assert runtime.step() is StepStatus.ADVANCED
+        final = runtime.optimizer.observation
+        for name in names:
+            x = final.archives[name].get_array("x")
+            expected = np.all((x >= 0.0) & (x <= 0.5), axis=1)
+            assert final.archives[name].get_array("in_bounds").tolist() == (
+                expected.tolist()
+            )
+
+
 def test_archive_snapshots_keep_genomes_after_live_genome_update(
     checked_runtime: Any,
 ) -> None:

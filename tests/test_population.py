@@ -1941,6 +1941,31 @@ def test_extract_refreshes_copied_in_bounds_on_the_next_append() -> None:
     assert copied.get_array("in_bounds")[:3].tolist() == [False, True, True]
 
 
+def test_snapshot_extract_refreshes_in_bounds_after_a_coordinate_update() -> None:
+    space = bounded_space(1, lower=0.0, upper=10.0)
+    population = typed_population(space, attrs=bounds_attrs(1))
+    population.append(x=np.array([5.0]))
+    population.update_array("x", np.array([[20.0]]))
+    snapshot = population._snapshot()
+    copied = snapshot.extract([0])
+    copied.append(x=np.array([0.2]))
+    assert copied.get_array("in_bounds")[:2].tolist() == [False, True]
+
+
+def test_snapshot_extract_keeps_captured_space_for_in_bounds() -> None:
+    wide = bounded_space(1, lower=0.0, upper=10.0)
+    narrow = bounded_space(1, lower=0.0, upper=1.0)
+    population = typed_population(wide, attrs=bounds_attrs(1))
+    population.append(x=np.array([5.0]))
+    snapshot = population._snapshot()
+    population.space = narrow
+    copied = snapshot.extract([0])
+    assert copied.space is wide
+    copied.update_array("x", np.array([[5.0]]))
+    copied.append(x=np.array([0.2]))
+    assert copied.get_array("in_bounds").tolist() == [True, True]
+
+
 def test_added_in_bounds_column_is_refreshed_on_the_next_append() -> None:
     space = bounded_space()
     population = dense_collection(

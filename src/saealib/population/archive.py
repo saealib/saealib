@@ -434,7 +434,7 @@ class ArchiveMixin:
         inside = self._genomes_in_bounds(self.genomes)
         column = self._data[IN_BOUNDS_COLUMN]
         if not np.array_equal(column[: len(self)], inside):
-            column[: len(self)] = inside
+            self._mutable_column(IN_BOUNDS_COLUMN)[: len(self)] = inside
             self.mod_value()
         self._in_bounds_dirty = False
 

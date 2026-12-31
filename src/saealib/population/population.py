@@ -2057,6 +2057,7 @@ class _PopulationSnapshot:
         self._genomes = source.genomes
         self._run_token = source._run_token
         self._space = getattr(source, "space", None)
+        self._in_bounds_dirty = bool(getattr(source, "_in_bounds_dirty", False))
         self._dense_numeric_view = getattr(source, "_dense_numeric_view", None)
         self._value_version = source._value_version
         self._structure_version = source._structure_version
@@ -2177,6 +2178,9 @@ class _PopulationSnapshot:
                 result._data[name] = result._allocate_column(attribute, capacity)
         result._run_token = self._run_token
         result._copy_alias_state_from(self)
+        if getattr(result, "space", None) is not self._space:
+            result.space = self._space
+        result._in_bounds_dirty = False
         return result
 
     def empty_like(self, capacity: int | None = None) -> Population:
@@ -2240,6 +2244,8 @@ class _PopulationSnapshot:
             result._genome_batch = selected
         result._size = count
         result._load_present_ids()
+        if IN_BOUNDS_COLUMN in result._schema:
+            result._in_bounds_dirty = bool(count) or self._in_bounds_dirty
         result.mod_structure()
         return result
 

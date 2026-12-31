@@ -121,6 +121,18 @@ def _module_of(value: Any) -> str:
     return getattr(type(value), "__module__", "") or ""
 
 
+def _excluded_module_of(value: Any) -> str | None:
+    cls = type(value)
+    module = getattr(cls, "__module__", "") or ""
+    if _module_in(module, _EXCLUDED_ESTIMATOR_ROOTS):
+        return module
+    for base in cls.__mro__[1:]:
+        base_module = getattr(base, "__module__", "") or ""
+        if _module_in(base_module, _EXCLUDED_ESTIMATOR_ROOTS):
+            return base_module
+    return None
+
+
 def _is_skipped_module(module: str) -> bool:
     if _module_in(module, _RESTORED_MODULE_ROOTS):
         return False
@@ -396,10 +408,22 @@ class _Node:
             try:
                 obj.clear()
             except Exception:
-                for key in list(obj):
-                    del obj[key]
+                cleared = False
+                try:
+                    for key in list(obj):
+                        del obj[key]
+                    cleared = True
+                except Exception:
+                    pass
+                if not cleared:
+                    with contextlib.suppress(Exception):
+                        dict.clear(obj)
             for key, value in self.backup:
-                obj[key] = value
+                try:
+                    obj[key] = value
+                except Exception:
+                    with contextlib.suppress(Exception):
+                        dict.__setitem__(obj, key, value)
             _restore_node_members(self)
             return
         if kind == "set":
@@ -592,6 +616,7 @@ class _Snapshot:
     __slots__ = (
         "components",
         "keys",
+        "label_visits",
         "members",
         "node_by_id",
         "nodes",
@@ -606,6 +631,7 @@ class _Snapshot:
         self.components: set[int] = set()
         self.owners: dict[int, Any] = {}
         self.keys: dict[int, set[str]] = {}
+        self.label_visits: dict[int, set[tuple[int, str] | None]] = {}
         self.members: dict[int, list[_Member]] = {}
         self.nodes: list[_Node] = []
         self.node_by_id: dict[int, _Node] = {}
@@ -638,6 +664,14 @@ class _Snapshot:
         node.owners.add(owner)
         return node
 
+    def _expand_label(self, marker: int, label: tuple[Any, str] | None) -> bool:
+        key = None if label is None else (id(label[0]), label[1])
+        seen = self.label_visits.setdefault(marker, set())
+        if key in seen:
+            return False
+        seen.add(key)
+        return True
+
     def _drain(self, stack: list[tuple[Any, int, tuple[Any, str] | None]]) -> None:
         from saealib.component.base import Component
 
@@ -659,6 +693,7 @@ class _Snapshot:
                         marker = id(value)
                         if marker not in self.visited:
                             self.visited.add(marker)
+                        if self._expand_label(marker, label):
                             tasks = [(item, owner, label) for item in list(value.flat)]
                             stack.extend(reversed(tasks))
                     continue
@@ -669,22 +704,23 @@ class _Snapshot:
                     if not node.initialized:
                         node.initialized = True
                         node.backup = _array_copy(value)
-                    if value.dtype.hasobject:
-                        tasks = [(item, owner, label) for item in list(value.flat)]
-                        stack.extend(reversed(tasks))
+                if value.dtype.hasobject and self._expand_label(marker, label):
+                    tasks = [(item, owner, label) for item in list(value.flat)]
+                    stack.extend(reversed(tasks))
                 continue
             if isinstance(value, list):
                 node = self._add_node(value, "list", owner)
                 marker = id(value)
+                items = _list_copy(value)
                 if marker not in self.visited:
                     self.visited.add(marker)
-                    items = _list_copy(value)
                     if not node.initialized:
                         node.initialized = True
                         node.backup = items
                         node.plain = True
                         if type(value) is not list:
                             node.members = _capture_members(value)
+                if self._expand_label(marker, label):
                     tasks: list[tuple[Any, int, tuple[Any, str] | None]] = []
                     for item in items:
                         if item is None or type(item) in immutable:
@@ -716,14 +752,15 @@ class _Snapshot:
             if isinstance(value, dict):
                 node = self._add_node(value, "dict", owner)
                 marker = id(value)
+                items = _dict_items(value)
                 if marker not in self.visited:
                     self.visited.add(marker)
-                    items = _dict_items(value)
                     if not node.initialized:
                         node.initialized = True
                         node.backup = items
                         if type(value) is not dict:
                             node.members = _capture_members(value)
+                if self._expand_label(marker, label):
                     tasks = []
                     for key, item in items:
                         if not _atomic(key) and not (
@@ -750,14 +787,15 @@ class _Snapshot:
             if isinstance(value, set):
                 node = self._add_node(value, "set", owner)
                 marker = id(value)
+                items = _set_copy(value)
                 if marker not in self.visited:
                     self.visited.add(marker)
-                    items = _set_copy(value)
                     if not node.initialized:
                         node.initialized = True
                         node.backup = items
                         if type(value) is not set:
                             node.members = _capture_members(value)
+                if self._expand_label(marker, label):
                     tasks = []
                     for item in items:
                         if _atomic(item):
@@ -805,14 +843,15 @@ class _Snapshot:
             if isinstance(value, deque):
                 node = self._add_node(value, "deque", owner)
                 marker = id(value)
+                items = _deque_items(value)
                 if marker not in self.visited:
                     self.visited.add(marker)
-                    items = _deque_items(value)
                     if not node.initialized:
                         node.initialized = True
                         node.backup = items
                         if type(value) is not deque:
                             node.members = _capture_members(value)
+                if self._expand_label(marker, label):
                     tasks = []
                     for item in items:
                         if _atomic(item):
@@ -856,11 +895,14 @@ class _Snapshot:
                     node.backup = copy.deepcopy(value.getstate())
                 continue
             module = _module_of(value)
-            if _is_skipped_module(module) and not isinstance(
-                value, types.SimpleNamespace
-            ):
-                if label is not None and _module_in(module, _EXCLUDED_ESTIMATOR_ROOTS):
-                    self.skipped.append(_SkippedState(label[0], label[1], module))
+            excluded_module = _excluded_module_of(value)
+            if (
+                excluded_module is not None or _is_skipped_module(module)
+            ) and not isinstance(value, types.SimpleNamespace):
+                if label is not None and excluded_module is not None:
+                    self.skipped.append(
+                        _SkippedState(label[0], label[1], excluded_module)
+                    )
                 if hasattr(type(value), "__get__") and hasattr(type(value), "__set__"):
                     node = self._add_node(value, "property", owner)
                     tasks = []
@@ -884,6 +926,7 @@ class _Snapshot:
                     if not node.initialized:
                         node.initialized = True
                         node.members = _capture_members(value)
+                if self._expand_label(marker, label):
                     tasks = []
                     for member in node.members:
                         if not member.present:
@@ -1199,6 +1242,8 @@ def _probe_copy(
             stack.extend(reversed(list(vars(item).values())))
             continue
         module = getattr(type(item), "__module__", "") or ""
+        if _excluded_module_of(item) is not None:
+            continue
         if _module_in(module, _COPY_SAFE_MODULE_ROOTS):
             continue
         if _has_custom_copy_hook(type(item)):
@@ -1471,6 +1516,16 @@ def _hash_type(digest: Any, cls: type) -> None:
     )
 
 
+def _array_content_digest(value: np.ndarray) -> bytes:
+    contiguous = np.ascontiguousarray(value)
+    digest = hashlib.blake2b(digest_size=16)
+    try:
+        digest.update(memoryview(cast(Any, contiguous)).cast("B"))
+    except (TypeError, ValueError):
+        digest.update(contiguous.tobytes())
+    return digest.digest()
+
+
 def _readonly_array_digest(
     value: np.ndarray,
     cache: dict[int, tuple[weakref.ref[Any], bytes]] | None,
@@ -1479,10 +1534,7 @@ def _readonly_array_digest(
         entry = cache.get(id(value))
         if entry is not None and entry[0]() is value:
             return entry[1]
-    contiguous = np.ascontiguousarray(value)
-    content = hashlib.blake2b(
-        memoryview(cast(Any, contiguous)).cast("B"), digest_size=16
-    ).digest()
+    content = _array_content_digest(value)
     if cache is not None:
         cache[id(value)] = (weakref.ref(value), content)
     return content
@@ -1523,12 +1575,7 @@ def _value_fingerprint(
                         tasks.append(("value", element))
                     stack.extend(reversed(tasks))
                 elif getattr(value_item.flags, "writeable", False):
-                    contiguous = np.ascontiguousarray(value_item)
-                    content = hashlib.blake2b(
-                        memoryview(cast(Any, contiguous)).cast("B"),
-                        digest_size=16,
-                    ).digest()
-                    _hash_chunk(digest, content)
+                    _hash_chunk(digest, _array_content_digest(value_item))
                 else:
                     _hash_chunk(digest, b"readonly")
                     _hash_chunk(
@@ -1566,7 +1613,7 @@ def _value_fingerprint(
                     _hash_chunk(digest, str(id(value_item)).encode())
             continue
         module = getattr(value_type, "__module__", "") or ""
-        if _is_skipped_module(module):
+        if _excluded_module_of(value_item) is not None or _is_skipped_module(module):
             _hash_chunk(digest, b"excluded")
             _hash_type(digest, value_type)
             _hash_chunk(digest, str(id(value_item)).encode())

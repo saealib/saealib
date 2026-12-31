@@ -892,6 +892,90 @@ def test_population_change_compares_readonly_arrays_by_content_and_identity(
     assert warned is warns
 
 
+def _array_swap_change_warning(
+    checked_runtime: Any, initial: np.ndarray, target: np.ndarray
+) -> list[str]:
+    problem = branch_sphere_problem()
+    base = baseline_ga(problem)
+    fields = {name: getattr(base, name) for name in GA_OPERATOR_FIELDS}
+    swapped = [False]
+
+    class SwappingGA(GA):
+        def __init__(self) -> None:
+            super().__init__(**fields)
+            self.running = initial
+
+        def ask(
+            self, population: Any, archive: Any, *, n_offspring: Any, comparator: Any
+        ) -> Any:
+            if not swapped[0]:
+                swapped[0] = True
+                self.running = target
+            return super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=SwappingGA()),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(4),
+    )
+
+    def action(target_optimizer: Optimizer, step: int) -> None:
+        if step != 3:
+            return
+        population = target_optimizer.observation.population
+        row = population.extract([0])
+        row.update_array("x", np.array([[0.55, 0.66]]))
+        row.update_array("f", np.array([[4.0]]))
+        row._data["id"][0] = 999
+        row._run_token = None
+        target_id = int(population.get_array("id")[1])
+        target_optimizer.request(ReplaceInPopulation(ids=[target_id], rows=row))
+
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
+            for _ in range(4):
+                runtime.step()
+    return [str(item.message) for item in caught]
+
+
+@pytest.mark.parametrize(
+    ("mode", "warns"),
+    (("different_content", True), ("same_content", False)),
+)
+def test_population_change_compares_writable_arrays_by_content(
+    checked_runtime: Any, mode: str, warns: bool
+) -> None:
+    initial = np.array([0.0, 1.0])
+    target = np.array([2.0, 3.0] if mode == "different_content" else [0.0, 1.0])
+    messages = _array_swap_change_warning(checked_runtime, initial, target)
+    warned = any("keeps running state 'running'" in message for message in messages)
+    assert warned is warns
+
+
+@pytest.mark.parametrize("writable", (True, False))
+def test_population_change_warns_for_datetime64_array_state(
+    checked_runtime: Any, writable: bool
+) -> None:
+    initial = np.array(["2024-01-01", "2024-01-02"], dtype="datetime64[ns]")
+    target = np.array(["2025-01-01", "2025-01-02"], dtype="datetime64[ns]")
+    if not writable:
+        initial.setflags(write=False)
+        target.setflags(write=False)
+    messages = _array_swap_change_warning(checked_runtime, initial, target)
+    matching = [
+        message for message in messages if "keeps running state 'running'" in message
+    ]
+    assert len(matching) == 1
+
+
 def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds(
     checked_runtime: Any,
 ) -> None:
@@ -2298,6 +2382,48 @@ def test_failed_call_restores_dict_subclass_that_refuses_clear() -> None:
     assert list(strategy.mapping.items()) == [("b", 2), ("a", 1)]
 
 
+def test_failed_call_preserves_original_error_for_dict_refusing_setitem() -> None:
+    class ClearOnlyDict(dict):
+        def __setitem__(self, key: Any, value: Any) -> None:
+            raise TypeError("setitem refused")
+
+    class UnchangingDict(dict):
+        def clear(self) -> None:
+            raise TypeError("clear refused")
+
+        def __setitem__(self, key: Any, value: Any) -> None:
+            raise TypeError("setitem refused")
+
+        def __delitem__(self, key: Any) -> None:
+            raise TypeError("delete refused")
+
+    class HoldsMappings(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.clear_only = ClearOnlyDict({"x": 1})
+            self.unchanging = UnchangingDict({"x": 1})
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.clear_only.clear()
+            dict.__setitem__(self.unchanging, "y", 2)
+            raise RuntimeError("original mapping failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsMappings()
+    with (
+        pytest.raises(RuntimeError, match="original mapping failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert list(strategy.clear_only.items()) == [("x", 1)]
+    assert list(strategy.unchanging.items()) == [("x", 1)]
+
+
 def test_failed_step_evaluation_restores_counter_and_retries(
     checked_runtime: Any,
 ) -> None:
@@ -2375,6 +2501,51 @@ def test_failed_call_warns_for_opaque_torch_model_that_may_have_changed() -> Non
         not torch.equal(old, parameter)
         for old, parameter in zip(before, strategy.model.parameters(), strict=True)
     )
+
+
+def test_failed_call_warns_for_each_attribute_sharing_excluded_object() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    model = LinearRegression().fit([[0.0], [1.0]], [0.0, 1.0])
+
+    class Box:
+        def __init__(self, value: Any) -> None:
+            self.value = value
+
+    class HoldsShared(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.box = Box(model)
+            self.other_box = self.box
+            self.items = [model]
+            self.other_items = self.items
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            raise RuntimeError("shared failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsShared()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="was not restored and may have changed"
+        ) as caught,
+        pytest.raises(RuntimeError, match="shared failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    messages = [
+        str(item.message)
+        for item in caught
+        if "state held by excluded modules" in str(item.message)
+    ]
+    assert len(messages) == 1
+    for name in ("box", "other_box", "items", "other_items"):
+        assert f"HoldsShared.{name} (sklearn.linear_model" in messages[0]
 
 
 def test_failed_call_warns_for_unchanged_opaque_model_once() -> None:
@@ -2548,6 +2719,63 @@ def test_failed_call_warns_for_boosters_that_keep_added_trees(
     assert f"HoldsBooster.booster ({module_root}" in messages[0]
     assert count() == before + 1
     assert strategy.changed == 0
+
+
+def test_failed_call_warns_for_user_class_derived_from_booster() -> None:
+    pytest.importorskip("xgboost")
+    import xgboost as xgb
+
+    rng = np.random.default_rng(0)
+    x = rng.random((100, 3))
+    y = x[:, 0] * 2.0 - x[:, 1]
+    data = xgb.DMatrix(x, label=y)
+    trained = xgb.train(
+        {"verbosity": 0, "objective": "reg:squarederror"},
+        data,
+        num_boost_round=1,
+    )
+
+    class UserBooster(xgb.Booster):
+        pass
+
+    booster = UserBooster(model_file=trained)
+    before = int(booster.num_boosted_rounds())
+
+    class HoldsUserBooster(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.booster = booster
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.booster.update(data, 1)
+            raise RuntimeError("user booster failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsUserBooster()
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=(
+                r"HoldsUserBooster\.booster \(xgboost\.core\) "
+                "was not restored and may have changed"
+            ),
+        ) as caught,
+        pytest.raises(RuntimeError, match="user booster failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    matching = [
+        str(item.message)
+        for item in caught
+        if "HoldsUserBooster.booster" in str(item.message)
+    ]
+    assert len(matching) == 1
+    assert int(booster.num_boosted_rounds()) == before + 1
 
 
 def test_deep_user_object_chain_rolls_back_without_recursion_error() -> None:

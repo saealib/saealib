@@ -266,6 +266,17 @@ class RBFSurrogate(RegressionSurrogate):
         """Return whether the target columns are all real-valued."""
         return _fit_answer(self, _regression_targets_check(data))
 
+    def _check_training_rows(
+        self, train_x: np.ndarray, n_columns: int
+    ) -> bool | str | None:
+        """Return whether the kernel can resolve its parameters on these rows."""
+        del n_columns
+        try:
+            self._kernel.resolve(train_x)
+        except ValidationError as error:
+            return _fit_answer(self, str(error))
+        return _fit_answer(self, True)
+
     def _invalidate_fit(self) -> None:
         self._models = None
         self.n_obj = None

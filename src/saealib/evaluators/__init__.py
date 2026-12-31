@@ -350,14 +350,11 @@ def _evaluate_row(problem: Problem, row: int, x: np.ndarray) -> tuple[int, Any]:
 
     A process pool that uses plain pickle finds only module-level functions.
     """
-    from saealib.problem.problem import _raw_evaluation_payload
-
     try:
-        with _raw_evaluation_payload():
-            g = _checked_values(
-                problem.evaluate_constraints(x), problem.n_constraints, "constraint"
-            )
-            f = _checked_values(problem.evaluate(x), problem.n_obj, "objective")
+        g = _checked_values(
+            problem.evaluate_constraints(x), problem.n_constraints, "constraint"
+        )
+        f = _checked_values(problem.evaluate(x), problem.n_obj, "objective")
     except Exception as exc:
         return row, _RowFailure(exc)
     return row, (f, g)
@@ -1186,10 +1183,7 @@ class SerialEvaluator(_BundledEvaluator):
         detect_nan: bool,
         stop_first: bool,
     ) -> tuple[EvaluationResult | None, BaseException | None]:
-        from saealib.problem.problem import (
-            _function_x,
-            _raw_evaluation_payload,
-        )
+        from saealib.problem.problem import _function_x
 
         genomes = x
         payload: Any = genomes
@@ -1206,8 +1200,7 @@ class SerialEvaluator(_BundledEvaluator):
         f = np.empty((n, problem.n_obj), dtype=float)
         g = np.empty((n, n_constraints), dtype=float)
 
-        with _raw_evaluation_payload():
-            raw = problem.evaluate_batch(payload)
+        raw = problem.evaluate_batch(payload)
         successes: list[int] = []
         first_failure: BaseException | None = None
         candidate_ids = np.asarray(request.candidate_ids, dtype=np.int64)
@@ -1216,9 +1209,8 @@ class SerialEvaluator(_BundledEvaluator):
             candidate_id = int(candidate_ids[i])
             try:
                 if raw is None:
-                    with _raw_evaluation_payload():
-                        g_i = problem.evaluate_constraints(xi)
-                        f_i = problem.evaluate(xi)
+                    g_i = problem.evaluate_constraints(xi)
+                    f_i = problem.evaluate(xi)
                 else:
                     f_raw, g_raw = raw
                     g_i = g_raw[i]

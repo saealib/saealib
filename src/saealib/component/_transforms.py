@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import types
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import cached_property
@@ -16,6 +17,10 @@ from saealib.transforms import BoundsScaling, Scaling, _Step
 
 _KEY: Final = "_transform_setting"
 _ABOVE: Final = None
+_CLASS_NAMESPACE: Final = type.__dict__["__dict__"]
+_CLASS_MRO: Final = type.__dict__["__mro__"]
+_GETSET_DESCRIPTOR: Final = types.GetSetDescriptorType
+_NOT_FOUND: Final = object()
 _DEFAULT: Final[dict[str, tuple[Any, ...]]] = {
     "x": (BoundsScaling(),),
     "f": (),
@@ -98,8 +103,47 @@ def _given_steps(setting: _Setting) -> dict[str, tuple[Any, ...]]:
     }
 
 
+def _instance_dictionary(component: Any) -> dict[str, Any] | None:
+    """Return the instance dictionary without running a component hook."""
+    cls = type(component)
+    for declared_in in _CLASS_MRO.__get__(cls):
+        namespace = _CLASS_NAMESPACE.__get__(declared_in)
+        entry = _NOT_FOUND
+        for key, value in namespace.items():
+            if type(key) is str and key == "__dict__":
+                entry = value
+                break
+        if entry is _NOT_FOUND:
+            continue
+        if type(entry) is not _GETSET_DESCRIPTOR:
+            return None
+        try:
+            held = entry.__get__(component, declared_in)
+        except AttributeError:
+            return None
+        return held if type(held) is dict else None
+    return None
+
+
+def _invalidate_default_owner(component: Any, name: str | None = None) -> None:
+    """Invalidate a default-origin token after a component setting changes."""
+    if name is not None and (name.startswith("_") or name == "last_accuracy"):
+        return
+    held = _instance_dictionary(component)
+    if held is None:
+        return
+    token = held.get("_default_owner_marker")
+    if token is None:
+        return
+    from saealib.surrogate.manager import _DefaultManagerToken
+
+    if isinstance(token, _DefaultManagerToken):
+        token.active = False
+
+
 def _store_setting(component: Any, setting: _Setting | None) -> None:
     held = component.__dict__
+    _invalidate_default_owner(component)
     if setting is None:
         held.pop(_KEY, None)
     else:

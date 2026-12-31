@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import copy
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
@@ -62,29 +60,17 @@ def _integer_only_problem(problem: Any) -> bool:
     return categorical is None or not bool(np.any(categorical))
 
 
-_RAW_EVALUATION: ContextVar[bool] = ContextVar(
-    "saealib_raw_evaluation_payload", default=False
-)
-
-
-@contextmanager
-def _raw_evaluation_payload() -> Generator[None, None, None]:
-    """Pass evaluation payload rows to user functions without integer conversion."""
-    token = _RAW_EVALUATION.set(True)
-    try:
-        yield
-    finally:
-        _RAW_EVALUATION.reset(token)
-
-
 def _function_x(problem: Any, x: Any) -> Any:
     """Return ``x`` in the dtype user functions receive for ``problem``.
 
-    Integer-only problems pass an integer array; continuous and mixed
-    problems keep their representation unchanged. Fractional values on an
-    integer-only problem are refused rather than rounded.
+    Integer-only problems without an evaluation adapter pass an integer array;
+    their original design values must be integral and are never rounded.
+    Problems with an evaluation adapter receive the adapter's output unchanged,
+    and continuous or mixed problems keep their representation unchanged.
     """
-    if _RAW_EVALUATION.get() or not _integer_only_problem(problem):
+    if getattr(problem, "evaluation_adapter", None) is not None:
+        return x
+    if not _integer_only_problem(problem):
         return x
     values = np.asarray(x)
     if np.issubdtype(values.dtype, np.integer):

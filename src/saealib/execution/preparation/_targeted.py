@@ -153,7 +153,7 @@ def _diagnostic_from_fit_decision(
     position: Any,
 ) -> Diagnostic | None:
     text = ", ".join(item.name for item in items)
-    if decision.kind == "accepted":
+    if decision.kind in ("accepted", "fallback"):
         return None
     if decision.kind == "error":
         error = decision.error
@@ -215,6 +215,7 @@ def _manager_learns_constraints(component: Any, problem: Any) -> bool | None:
         _PREDICTS,
         CompositeSurrogateManager,
     )
+    from saealib.surrogate.prediction import _SCORE_TARGET
     from saealib.surrogate.training_set import _target_kind_of
 
     if isinstance(component, CompositeSurrogateManager):
@@ -233,7 +234,11 @@ def _manager_learns_constraints(component: Any, problem: Any) -> bool | None:
             kind = _target_kind_of(training_set)
         except Exception:
             return None
-        return kind in ("constraint", "score")
+        if kind == "constraint":
+            return True
+        if kind == _SCORE_TARGET:
+            return bool(getattr(training_set, "learns_constraints", False))
+        return False
     try:
         stated = _PREDICTS.read(component)
     except Exception:
@@ -297,14 +302,15 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
                     ),
                 )
             )
-        if _declarations_of(component) is None:
+        declarations = _declarations_of(component)
+        if declarations is None:
             continue
         from saealib.surrogate.single import (
+            _columns_for_specs,
             _target_channel_counts,
-            _target_columns,
         )
 
-        columns = _target_columns(component, problem)
+        columns = _columns_for_specs(declarations, problem)
         counts = _target_channel_counts(component, problem)
         if not columns and not any(count > 0 for count in counts.values()):
             found.append(
@@ -332,58 +338,59 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
             continue
         from saealib.surrogate.single import (
             _allows_constraint_fallback,
-            _check_fit_targets,
+            _target_decision,
         )
 
-        items = tuple(_TargetInfo(name) for name, _, _, _ in columns)
         surrogate = getattr(component, "surrogate", None)
         if surrogate is None:
             continue
         n_features = _feature_width(part, problem)
+        items = tuple(_TargetInfo(column.name) for column in columns)
         objective_items = tuple(
-            _TargetInfo(name)
-            for name, channel, _, _ in columns
-            if channel == "objective"
+            _TargetInfo(column.name)
+            for column in columns
+            if column.channel == "objective"
         )
         constraint_items = tuple(
-            _TargetInfo(name)
-            for name, channel, _, _ in columns
-            if channel == "constraint"
+            _TargetInfo(column.name)
+            for column in columns
+            if column.channel == "constraint"
         )
-        decision = _check_fit_targets(
+        decision = _target_decision(
             surrogate,
-            items,
-            objective_items if constraint_items else (),
+            columns,
             n_features,
             allow_fallback=_allows_constraint_fallback(component),
         )
         diagnostic = _diagnostic_from_fit_decision(decision, surrogate, items, position)
+        if decision.fallback and objective_items and constraint_items:
+            found.append(
+                _diagnostic(
+                    "constraint_learning_fallback",
+                    f"{type(component).__name__} cannot learn the problem's "
+                    f"constraints with {type(surrogate).__name__}: "
+                    f"{decision.reason}. Learning objective values only.",
+                    position,
+                    severity=Severity.WARNING,
+                    resolutions=(
+                        "Use a surrogate that can fit the objective and "
+                        "constraint columns to learn constraints.",
+                    ),
+                )
+            )
+            found.extend(
+                _missing_channel_diagnostics(
+                    part, position, component, {"constraint"}, problem
+                )
+            )
+            continue
         if diagnostic is not None:
-            if decision.fallback and objective_items and constraint_items:
-                found.append(
-                    _diagnostic(
-                        "constraint_learning_fallback",
-                        f"{type(component).__name__} cannot learn the problem's "
-                        f"constraints with {type(surrogate).__name__}: "
-                        f"{diagnostic.message}. Learning objective values only.",
-                        position,
-                        severity=Severity.WARNING,
-                        resolutions=(
-                            "Use a surrogate that can fit the objective and "
-                            "constraint columns to learn constraints.",
-                        ),
-                    )
-                )
-                found.extend(
-                    _missing_channel_diagnostics(
-                        part, position, component, {"constraint"}, problem
-                    )
-                )
-                continue
             found.append(diagnostic)
             continue
         objective_items = tuple(
-            _TargetInfo(name) for name, _, _, accuracy in columns if accuracy
+            _TargetInfo(column.name)
+            for column in columns
+            if column.quantity.accuracy_target
         )
         if (
             objective_items

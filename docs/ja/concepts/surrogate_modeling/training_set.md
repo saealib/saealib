@@ -49,6 +49,7 @@ build(
 抽象クラス（`@abstractmethod`の付いたメソッドが残るクラス）は、宣言を最初の具象サブクラスに任せられます。
 これ以外の値は、クラスを定義した時点で拒否されます。その時点で分からないものは、`create_runtime()`と、実行中の変更の適用時に確認されます。プロパティで計算する値、インスタンスに設定した値、dataclassの`field()`で与えた値、後からクラスに代入した`build()`が該当します。`AttributeError`を送出するプロパティのように、`target_kind`を読めない場合も、ここで拒否されます。
 `ArchiveObjectiveSet`と`KNNObjectiveSet`を`ComparisonSurrogate`と組み合わせた場合は、ラベルとして扱います。0か1の値をとる目的のように、このサロゲートで目的そのものを予測する場合は、サブクラスかインスタンスに`target_kind = "objective"`と設定します。
+`"score"`の学習データ集合は、ラベルまたは順位が問題の制約を使うとき`learns_constraints = True`も宣言します。組み込みのスコアの集合は`True`にしています。目的値だけを読む独自のスコアの集合は`False`のままにし、その集合を使う明示した管理部品では準備時に`constraints_not_learned`が報告されます。
 
 ラベルと制約値は、どの候補を評価するかを決めるために使い、目的値としては保存しません。
 目的値を必要とする部品と組み合わせると、`create_runtime()`は`ConfigurationError`を送出し、実行中の変更は拒否されます。該当するのは、`gen_ctrl > 0`の`GenerationBasedStrategy`、`PredictedFeedback`、予測値をアーカイブの目的値と比べる獲得関数（`ExpectedImprovement`、`BatchExpectedImprovement`、`EHVIAcquisition`、`SMSEGOAcquisition`、`ParEGOAcquisition`）です。

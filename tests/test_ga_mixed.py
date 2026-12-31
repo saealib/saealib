@@ -6,6 +6,7 @@ import copy
 import pickle
 import threading
 import warnings
+from typing import Any
 
 import numpy as np
 import pytest
@@ -26,8 +27,11 @@ from saealib import (
     DirectStrategy,
     EvaluateAll,
     IntegerVariable,
+    LHSInitializer,
+    Optimizer,
     Problem,
     TrueOnlyFeedback,
+    max_fe,
 )
 from saealib.algorithms.ga import (
     _crossover_pairs,
@@ -40,6 +44,7 @@ from saealib.crossover import (
     CrossoverCategorical,
     CrossoverIntegerSBX,
     CrossoverSBX,
+    PymooCrossover,
 )
 from saealib.crossover.crossover import Crossover
 from saealib.mutation import (
@@ -1220,3 +1225,71 @@ def test_explicit_typed_mutations_do_not_warn_for_user_prob_var():
         categorical_mutation=MutationCategorical(prob_var=0.2),
     )
     assert _runtime_warnings(ga, _mixed_problem(IntegerVariable(0, 9))) == []
+
+
+def test_continuous_ga_ignores_unused_typed_crossover_arities(
+    checked_runtime: Any,
+) -> None:
+    pytest.importorskip("pymoo")
+    from pymoo.operators.crossover.pcx import PCX
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0, -1.0],
+        ub=[1.0, 1.0, 1.0],
+    )
+    algorithm = GA(
+        PymooCrossover(PCX()),
+        MutationPolynomial(eta=20.0),
+        TournamentSelection(2),
+        TruncationSelection(),
+    )
+    assert algorithm.crossover.n_children == 1
+    assert algorithm.crossover.n_parents == 3
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(n_offspring=4, algorithm=algorithm),
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(12),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        assert runtime.result().fe > 0
+
+
+def test_mixed_ga_still_checks_active_typed_crossover_arities(
+    checked_runtime: Any,
+) -> None:
+    pytest.importorskip("pymoo")
+    from pymoo.operators.crossover.pcx import PCX
+
+    problem = Problem(
+        lambda x: float(np.asarray(x[0]) ** 2),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[
+            ContinuousVariable(-1.0, 1.0),
+            IntegerVariable(0, 4),
+        ],
+    )
+    algorithm = GA(
+        PymooCrossover(PCX()),
+        MutationPolynomial(eta=20.0),
+        TournamentSelection(2),
+        TruncationSelection(),
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(n_offspring=4, algorithm=algorithm),
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(12),
+    )
+    with (
+        pytest.raises(ConfigurationError, match=r"integer_crossover\.n_children"),
+        checked_runtime(optimizer, seed=0),
+    ):
+        pass

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
@@ -23,9 +23,24 @@ from _support.problems import (
     multi_objective_sphere_problem,
     optional_constraint_sphere_problem,
 )
+from _support.surrogate_integration import MixedEncoder
 
-from saealib import ConfigurationError, ValidationError, standalone
+from saealib import (
+    ConfigurationError,
+    EqualityConstraint,
+    IndividualBasedStrategy,
+    InequalityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    RegressionSurrogate,
+    SurrogatePrediction,
+    ValidationError,
+    max_fe,
+    standalone,
+)
 from saealib.component import roles_of
+from saealib.execution.preparation import preparation_diagnostics
 from saealib.surrogate import (
     AllRows,
     Data,
@@ -38,6 +53,8 @@ from saealib.surrogate import (
     Shared,
     SingleSurrogateManager,
 )
+from saealib.transforms import BoundsScaling, StandardScaling
+from saealib.variables import CategoricalVariable, ContinuousVariable, IntegerVariable
 
 X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 2.0], [2.0, 2.0]])
 
@@ -378,3 +395,510 @@ def test_learning_helpers_are_private_and_state_names_are_not_reimported() -> No
         "_with_state",
     ):
         assert not hasattr(learning, name), name
+
+
+class _LowestObjectiveRows(RowSelector):
+    def __init__(self, k: int) -> None:
+        self.k = k
+        self.seen_f: list[np.ndarray] = []
+        self.distances: Any = None
+
+    def select(self, data: Data) -> np.ndarray:
+        self.seen_f.append(np.array(data.f, copy=True))
+        self.distances = data.distances
+        order = np.argsort(data.f[:, 0], kind="stable")
+        return order[: min(self.k, len(order))].astype(np.intp)
+
+
+def test_row_selector_receives_objective_values() -> None:
+    problem = _constrained_problem()
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    f = np.array([[4.0], [1.0], [3.0], [2.0]])
+    g = np.array([[1.0], [0.0], [0.0], [-1.0]])
+    archive = _archive(x, f=f, g=g)
+    rows = _LowestObjectiveRows(2)
+    model = RecordingModel()
+    manager = SingleSurrogateManager(
+        model, targets=["f"], rows=rows, fit_scope=Shared()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(3)):
+        manager.fit(archive)
+    assert rows.seen_f
+    np.testing.assert_array_equal(rows.seen_f[-1], f)
+    assert manager.rows is rows
+    assert rows.distances is not None
+    assert rows.distances(np.array([[0.0, 0.0]])).shape == (1, 4)
+
+
+def test_row_selector_f_aligns_with_selected_rows() -> None:
+    problem = _constrained_problem()
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    f = np.array([[4.0], [1.0], [3.0], [2.0]])
+    g = np.array([[1.0], [0.0], [0.0], [-1.0]])
+    archive = _archive(x, f=f, g=g)
+    seen_x: list[np.ndarray] = []
+    seen_y: list[np.ndarray] = []
+
+    class RecordingX(RegressionSurrogate):
+        default_transform: ClassVar = {"x": None, "f": None}
+
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            seen_x.append(np.array(train_x, copy=True))
+            seen_y.append(np.array(train_y, copy=True))
+
+        def predict(self, test_x: Any) -> SurrogatePrediction:
+            rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+            return SurrogatePrediction.objective(np.zeros((rows, 1)))
+
+    manager = SingleSurrogateManager(
+        RecordingX(),
+        targets=["f"],
+        rows=_LowestObjectiveRows(2),
+        fit_scope=Shared(),
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(4)):
+        manager.fit(archive)
+    np.testing.assert_array_equal(seen_x[-1], x[[1, 3]])
+    np.testing.assert_array_equal(seen_y[-1], f[[1, 3]])
+
+
+class _DistanceRecorder(RowSelector):
+    def __init__(self) -> None:
+        self.seen: list[float] = []
+        self.seen_f: list[np.ndarray] = []
+
+    def select(self, data: Data) -> np.ndarray:
+        points = np.asarray(data.candidates, dtype=float)
+        self.seen.append(float(np.max(data.distances(points))))
+        self.seen_f.append(np.array(data.f, copy=True))
+        return np.arange(len(data.x), dtype=np.intp)
+
+
+class _InnerRows(_DistanceRecorder):
+    pass
+
+
+class _OuterRows(_DistanceRecorder):
+    def __init__(self, inner: _InnerRows) -> None:
+        super().__init__()
+        self.inner = inner
+
+    def select(self, data: Data) -> np.ndarray:
+        super().select(data)
+        return self.inner.select(data)
+
+
+def _expected_distance(
+    rows: np.ndarray,
+    points: np.ndarray,
+    step: Any,
+    bounds: tuple[np.ndarray, np.ndarray],
+) -> float:
+    shift, width = step.fit(rows, bounds if isinstance(step, BoundsScaling) else None)
+    shifted_rows = (rows - shift) / width
+    shifted_points = (points - shift) / width
+    distances = np.linalg.norm(
+        shifted_points[:, None, :] - shifted_rows[None, :, :], axis=2
+    )
+    return float(np.max(distances))
+
+
+def test_nested_row_selectors_keep_their_own_x_and_f_transforms() -> None:
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1000.0],
+    )
+    x = np.array([[0.0, 0.0], [0.3, 200.0], [0.7, 800.0], [1.0, 1000.0]])
+    f = np.sum(x**2, axis=1, keepdims=True)
+    archive = archive_from_rows(x, f=f)
+    query = np.array([[0.2, 250.0], [0.8, 700.0]])
+    inner = _InnerRows().with_transform(x=BoundsScaling(), f=None)
+    outer = _OuterRows(inner).with_transform(x=StandardScaling(), f=StandardScaling())
+    manager = SingleSurrogateManager(
+        RecordingModel(),
+        targets=["f"],
+        rows=outer,
+        fit_scope="candidate",
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(5)):
+        manager.predict(query, archive, refit=True)
+    raw = _expected_distance(
+        x,
+        query,
+        type(
+            "Raw", (), {"fit": lambda self, values, bounds: (np.zeros(2), np.ones(2))}
+        )(),
+        (problem.lb, problem.ub),
+    )
+    expected_outer = _expected_distance(
+        x, query, StandardScaling(), (problem.lb, problem.ub)
+    )
+    expected_inner = _expected_distance(
+        x, query, BoundsScaling(), (problem.lb, problem.ub)
+    )
+    assert outer.seen and inner.seen
+    assert outer.seen[0] == pytest.approx(expected_outer)
+    assert inner.seen[0] == pytest.approx(expected_inner)
+    assert outer.seen[0] > expected_inner
+    assert outer.seen[0] < raw
+    expected_f = (f - f.mean(axis=0)) / f.std(axis=0)
+    np.testing.assert_allclose(outer.seen_f[-1], expected_f)
+    np.testing.assert_array_equal(inner.seen_f[-1], f)
+
+    optimizer = _manager_optimizer(problem, manager)
+    _, diagnostics = preparation_diagnostics(optimizer, problem)
+    selected = [
+        item.message for item in diagnostics if item.code == "transform_selected"
+    ]
+    assert selected
+    assert "rows.inner" in selected[0]
+    assert "rows: x = StandardScaling()" in selected[0]
+    assert "rows: f = StandardScaling()" in selected[0]
+
+
+def test_row_selector_receives_multiobjective_and_filtered_objectives() -> None:
+    problem = Problem(
+        lambda x: np.asarray(
+            [
+                float(np.sum(np.asarray(x, dtype=float) ** 2)),
+                float(np.sum((np.asarray(x, dtype=float) - 1.0) ** 2)),
+            ]
+        ),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    f = np.column_stack([np.sum(x**2, axis=1), np.sum((x - 1.0) ** 2, axis=1)])
+    archive = archive_with_columns(x, f)
+
+    class SecondObjectiveRows(RowSelector):
+        def __init__(self) -> None:
+            self.seen_f: list[np.ndarray] = []
+            self.seen_x: list[np.ndarray] = []
+
+        def select(self, data: Data) -> np.ndarray:
+            self.seen_f.append(np.array(data.f, copy=True))
+            self.seen_x.append(np.array(data.x, copy=True))
+            return np.argsort(data.f[:, 1], kind="stable")[:2].astype(np.intp)
+
+    seen_x: list[np.ndarray] = []
+    seen_y: list[np.ndarray] = []
+
+    class RecordingX(RegressionSurrogate):
+        default_transform: ClassVar = {"x": None, "f": None}
+
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            seen_x.append(np.array(train_x, copy=True))
+            seen_y.append(np.array(train_y, copy=True))
+
+        def predict(self, test_x: Any) -> SurrogatePrediction:
+            rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+            return SurrogatePrediction.objective(np.zeros((rows, self.columns)))
+
+        @property
+        def columns(self) -> int:
+            return len(seen_y[-1]) if seen_y else 1
+
+    rows = SecondObjectiveRows()
+    manager = SingleSurrogateManager(
+        RecordingX(), targets=["f"], rows=rows, fit_scope=Shared()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(18)):
+        manager.fit(archive)
+    expected_order = np.argsort(f[:, 1], kind="stable")[:2]
+    np.testing.assert_array_equal(rows.seen_f[-1], f)
+    np.testing.assert_array_equal(rows.seen_x[-1], x)
+    np.testing.assert_array_equal(seen_x[-1], x[expected_order])
+    np.testing.assert_array_equal(seen_y[-1], f[expected_order])
+
+    filtered_problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    filtered_f = np.array([[1.0], [np.nan], [3.0], [4.0]])
+    filtered_archive = archive_from_rows(x, f=filtered_f)
+
+    class FixedRowsWithRecords(RowSelector):
+        def __init__(self) -> None:
+            self.seen_x: list[np.ndarray] = []
+            self.seen_f: list[np.ndarray] = []
+
+        def select(self, data: Data) -> np.ndarray:
+            self.seen_x.append(np.array(data.x, copy=True))
+            self.seen_f.append(np.array(data.f, copy=True))
+            return np.array([2, 0], dtype=np.intp)
+
+    filtered_rows = FixedRowsWithRecords()
+    filtered_x: list[np.ndarray] = []
+    filtered_y: list[np.ndarray] = []
+
+    class FilteredRecording(RegressionSurrogate):
+        default_transform: ClassVar = {"x": None, "f": None}
+
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            filtered_x.append(np.array(train_x, copy=True))
+            filtered_y.append(np.array(train_y, copy=True))
+
+        def predict(self, test_x: Any) -> SurrogatePrediction:
+            rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+            return SurrogatePrediction.objective(np.zeros((rows, 1)))
+
+    filtered_manager = SingleSurrogateManager(
+        FilteredRecording(),
+        targets=["f"],
+        rows=filtered_rows,
+        fit_scope=Shared(),
+    )
+    with standalone(
+        filtered_manager, problem=filtered_problem, rng=np.random.default_rng(19)
+    ):
+        filtered_manager.fit(filtered_archive)
+    np.testing.assert_array_equal(filtered_rows.seen_x[-1], x[[0, 2, 3]])
+    np.testing.assert_array_equal(
+        filtered_rows.seen_f[-1], np.array([[1.0], [3.0], [4.0]])
+    )
+    np.testing.assert_array_equal(filtered_x[-1], x[[3, 0]])
+    np.testing.assert_array_equal(filtered_y[-1], np.array([[4.0], [1.0]]))
+
+
+def test_row_selector_source_without_objective_column_sees_empty_objectives() -> None:
+    problem = _constrained_problem()
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    f = np.array([[4.0], [1.0], [3.0], [2.0]])
+    g = np.array([[1.0], [0.0], [0.0], [-1.0]])
+
+    class Collection:
+        def __init__(self, mode: str) -> None:
+            self.mode = mode
+            self.schema = {"x": None, "g": None}
+            if mode == "raise":
+                self.schema["f"] = None
+
+        def __len__(self) -> int:
+            return len(x)
+
+        def get_array(self, name: str) -> np.ndarray:
+            if name == "x":
+                return x
+            if name == "g":
+                return g
+            if name == "f":
+                raise KeyError("f")
+            raise AssertionError(name)
+
+    class SourceSelector(RowSelector):
+        def __init__(self, source: Collection) -> None:
+            self._source = source
+            self.seen_f: list[np.ndarray] = []
+
+        def source(self, data: Data) -> Any:
+            del data
+            return self._source
+
+        def select(self, data: Data) -> np.ndarray:
+            self.seen_f.append(np.array(data.f, copy=True))
+            return np.arange(len(data.x), dtype=np.intp)
+
+    for mode in ("missing", "raise"):
+        selector = SourceSelector(Collection(mode))
+        model = RecordingModel()
+        manager = SingleSurrogateManager(
+            model, targets=["g"], rows=selector, fit_scope=Shared()
+        )
+        with standalone(manager, problem=problem, rng=np.random.default_rng(33)):
+            manager.fit(_archive(x, f=f, g=g))
+        assert selector.seen_f[-1].shape == (4, 0)
+        assert model.columns == 1
+
+
+def test_row_selector_source_reads_one_dimensional_objectives() -> None:
+    problem = _constrained_problem()
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    f = np.array([4.0, 1.0, 3.0, 2.0])
+    g = np.array([[1.0], [0.0], [0.0], [-1.0]])
+
+    class Collection:
+        schema: ClassVar[dict[str, Any]] = {"x": None, "f": None, "g": None}
+
+        def __len__(self) -> int:
+            return len(x)
+
+        def get_array(self, name: str) -> np.ndarray:
+            if name == "x":
+                return x
+            if name == "f":
+                return f
+            if name == "g":
+                return g
+            raise AssertionError(name)
+
+    class SourceSelector(RowSelector):
+        def __init__(self, source: Collection) -> None:
+            self._source = source
+            self.seen_f: list[np.ndarray] = []
+
+        def source(self, data: Data) -> Any:
+            del data
+            return self._source
+
+        def select(self, data: Data) -> np.ndarray:
+            self.seen_f.append(np.array(data.f, copy=True))
+            return np.arange(len(data.x), dtype=np.intp)
+
+    selector = SourceSelector(Collection())
+    manager = SingleSurrogateManager(
+        RecordingModel(), targets=["g"], rows=selector, fit_scope=Shared()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(34)):
+        manager.fit(_archive(x, f=f[:, None], g=g))
+    np.testing.assert_array_equal(selector.seen_f[-1], f[:, None])
+
+
+def test_row_selector_source_without_getter_learns_no_computed_columns() -> None:
+    problem = Problem(
+        lambda x: float(x[0] + x[1]),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[
+            ContinuousVariable(0.0, 1.0),
+            IntegerVariable(0, 2),
+            CategoricalVariable(["a", "b"]),
+        ],
+        constraints=[
+            EqualityConstraint(lambda x: float(x[0] - x[1]), computed=True),
+        ],
+    )
+    x = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0], [1.0, 1.0, 0.0]])
+    archive = _archive(
+        x,
+        f=(x[:, 0] + x[:, 1])[:, None],
+        g=(x[:, 0] - x[:, 1])[:, None],
+    )
+
+    class GenomeRows:
+        def __init__(self, genomes: Any) -> None:
+            self.genomes = genomes
+
+        def __len__(self) -> int:
+            return len(self.genomes)
+
+    class GenomeOnlySelector(RowSelector):
+        def __init__(self, genomes: Any) -> None:
+            self.genomes = genomes
+            self.source_calls = 0
+
+        def source(self, data: Data) -> Any:
+            del data
+            self.source_calls += 1
+            return GenomeRows(self.genomes)
+
+        def select(self, data: Data) -> np.ndarray:
+            return np.arange(len(data.x), dtype=np.intp)
+
+    selector = GenomeOnlySelector(archive.genomes)
+    model = RecordingModel()
+    manager = SingleSurrogateManager(
+        model, targets=["g"], rows=selector, fit_scope=Shared()
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(35)):
+        manager.fit(archive, feature_encoder=MixedEncoder())
+    assert selector.source_calls == 1
+    assert model.columns == 0
+
+
+def test_row_selector_f_transform_ignores_missing_objective_values() -> None:
+    problem = _constrained_problem()
+
+    class RecordingSelector(RowSelector):
+        def __init__(self) -> None:
+            self.has_f: bool | None = None
+            self.distance_shape: tuple[int, ...] | None = None
+
+        def select(self, data: Data) -> np.ndarray:
+            self.has_f = hasattr(data, "f")
+            self.distance_shape = tuple(np.shape(data.distances(np.zeros((1, 2)))))
+            return np.arange(len(data.x), dtype=np.intp)
+
+    selector = RecordingSelector().with_transform(f=StandardScaling())
+    rows = np.array([[0.0, 0.0], [1.0, 1.0]])
+    with standalone(selector, problem=problem, rng=np.random.default_rng(42)) as bound:
+        chosen = bound.select(Data(x=rows, candidates=None))
+    np.testing.assert_array_equal(chosen, [0, 1])
+    assert selector.has_f is False
+    assert selector.distance_shape == (1, 2)
+
+
+def test_row_selector_f_transform_keeps_nonfinite_objectives() -> None:
+    problem = _constrained_problem()
+
+    class RecordingSelector(RowSelector):
+        def __init__(self) -> None:
+            self.seen_f: np.ndarray | None = None
+
+        def select(self, data: Data) -> np.ndarray:
+            self.seen_f = np.array(data.f, copy=True)
+            return np.arange(len(data.x), dtype=np.intp)
+
+    selector = RecordingSelector().with_transform(f=StandardScaling())
+    rows = np.array([[0.0, 0.0], [1.0, 1.0]])
+    values = np.full((2, 1), np.nan)
+    with standalone(selector, problem=problem, rng=np.random.default_rng(43)) as bound:
+        bound.select(Data(x=rows, f=values, candidates=None))
+    assert selector.seen_f is not None
+    assert np.isnan(selector.seen_f).all()
+
+
+def _constrained_problem() -> Problem:
+    return Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+
+
+def _archive(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> Any:
+    return archive_from_rows(x, f=f, g=g)
+
+
+def _manager_optimizer(problem: Problem, manager: Any) -> Optimizer:
+    return Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5, surrogate_manager=manager),
+        initializer=LHSInitializer(8, 8),
+        termination=max_fe(14),
+    )
+
+
+class RecordingModel(RegressionSurrogate):
+    default_transform: ClassVar = {"x": None, "f": None}
+
+    def __init__(self) -> None:
+        self.columns = 0
+        self.mean = np.zeros((1, 1))
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        values = np.asarray(train_y, dtype=float)
+        if values.ndim == 1:
+            values = values.reshape(-1, 1)
+        self.columns = values.shape[1]
+        self.mean = values.mean(axis=0, keepdims=True)
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        return SurrogatePrediction.objective(value=np.tile(self.mean, (rows, 1)))

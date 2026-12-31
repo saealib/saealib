@@ -137,6 +137,41 @@ def rank_weighted_combine(
 
 _MANAGER_OWNER = "a driven surrogate manager"
 
+_DEFAULT_MANAGER_MARKER = "_default_surrogate_manager"
+_DEFAULT_OWNER_MARKER = "_default_owner_marker"
+
+
+class _DefaultManagerToken:
+    """Shared validity token of an untouched default surrogate manager."""
+
+    __slots__ = ("active",)
+
+    def __init__(self) -> None:
+        self.active = True
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _DefaultManagerToken:
+        copied = type(self)()
+        memo[id(self)] = copied
+        copied.active = self.active
+        return copied
+
+
+def _mark_default_manager(manager: Any) -> None:
+    """Record that ``manager`` was created by a framework default."""
+    token = _DefaultManagerToken()
+    object.__setattr__(manager, _DEFAULT_OWNER_MARKER, token)
+    object.__setattr__(manager, _DEFAULT_MANAGER_MARKER, token)
+    for name in ("training_set", "rows", "fit_scope"):
+        child = getattr(manager, name, None)
+        if child is not None and hasattr(child, "__dict__"):
+            object.__setattr__(child, _DEFAULT_OWNER_MARKER, token)
+
+
+def _is_default_manager(manager: Any) -> bool:
+    """Return whether ``manager`` is still an untouched framework default."""
+    token = getattr(manager, _DEFAULT_MANAGER_MARKER, None)
+    return isinstance(token, _DefaultManagerToken) and token.active
+
 
 def _has_post_fit(surrogate: Surrogate) -> bool:
     """Return whether ``surrogate`` overrides or carries a post-fit hook."""

@@ -239,6 +239,26 @@ def _usable_target_mask(values: Any) -> np.ndarray | None:
     return mask
 
 
+def _warn_excluded_target_rows(count: int) -> None:
+    """Warn once per run that constraint target rows were left out per column."""
+    from saealib.execution._active import _current_optimization
+
+    optimization = _current_optimization()
+    run = getattr(optimization, "_run", None)
+    if run is not None:
+        if getattr(run, "_infinite_training_rows_warned", False):
+            return
+        run._infinite_training_rows_warned = True
+    warnings.warn(
+        f"{count} rows were left out of fitting the affected target columns "
+        "because a constraint target is infinite; other target columns can "
+        "still use them. If an evaluation failed, raise an exception, or "
+        'return NaN and use on_failure="skip" to skip the row',
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
 def _warn_excluded_training_rows(count: int) -> None:
     """Warn once per run that infinite targets were left out of learning."""
     from saealib.execution._active import _current_optimization
@@ -629,11 +649,17 @@ class TrainingSet(Component):
         ``ProbabilityOfFeasibility`` or ``ProductOfFeasibility``. There is no
         default: a class that defines ``build()`` states it, and a subclass that
         leaves ``build()`` alone inherits it.
+    learns_constraints : bool
+        Whether the labels or ranks of a ``"score"`` training set use the
+        problem's constraints. Bundled score sets set this to ``True``; a custom
+        score set sets it to ``True`` when it reads constraint values or applies
+        a constraint-aware comparator.
     """
 
     source: Any
     _label: str
     target_kind: str = cast(Any, _TARGET_KIND)
+    learns_constraints: bool = False
 
     def build(
         self,
@@ -766,6 +792,7 @@ class FeasibilityClassificationSet(TrainingSet):
 
     _label = "FeasibilityClassificationSet"
     target_kind = _SCORE_TARGET
+    learns_constraints = True
 
     def __init__(self, source: str = "archive") -> None:
         self.source = source
@@ -780,6 +807,7 @@ class TopKBipartitionSet(TrainingSet):
 
     _label = "TopKBipartitionSet"
     target_kind = _SCORE_TARGET
+    learns_constraints = True
 
     def __init__(self, source: str = "archive", top_ratio: float = 0.5) -> None:
         self.source = source
@@ -796,6 +824,7 @@ class LevelBasedSet(TrainingSet):
 
     _label = "LevelBasedSet"
     target_kind = _SCORE_TARGET
+    learns_constraints = True
 
     def __init__(self, source: str = "population", n_levels: int = 5) -> None:
         self.source = source
@@ -812,6 +841,7 @@ class PairwiseComparisonSet(TrainingSet):
 
     _label = "PairwiseComparisonSet"
     target_kind = _SCORE_TARGET
+    learns_constraints = True
 
     def __init__(self, source: str = "archive", n_pairs: int | None = None) -> None:
         self.source = source
@@ -827,6 +857,7 @@ class ReferencePointComparisonSet(TrainingSet):
     """Label archive rows against the best point of the reference collection."""
 
     target_kind = _SCORE_TARGET
+    learns_constraints = True
 
     def __init__(self, ref_source: str = "population_best") -> None:
         self.ref_source = ref_source

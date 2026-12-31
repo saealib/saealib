@@ -21,6 +21,7 @@ import pytest
 
 from saealib import EvaluationResult, Evaluator, SerialEvaluator
 from saealib.evaluators import (
+    EvaluationQuery,
     EvaluationRequest,
     EvaluationStatus,
     EvaluationUpdate,
@@ -28,7 +29,9 @@ from saealib.evaluators import (
     PendingEvaluation,
 )
 from saealib.exceptions import EvaluationProtocolError, ValidationError
+from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
+from saealib.variables import IntegerVariable
 
 
 def _sphere_problem(constraints=None):
@@ -574,3 +577,174 @@ def test_request_defaults_to_raw_outputs_and_result_options_are_keyword_only():
     construct: Any = EvaluationResult
     with pytest.raises(TypeError):
         construct(*positional)
+
+
+def test_integer_only_adapter_outputs_reach_functions_unchanged() -> None:
+    rows = [
+        {"value": 0.25, "name": "first"},
+        {"value": 0.75, "name": "second"},
+    ]
+
+    class DictAdapter:
+        def __init__(self) -> None:
+            self.inputs: list[np.ndarray] = []
+
+        def transform(self, genomes: Any, request: Any) -> Any:
+            del request
+            self.inputs.append(np.array(genomes.array, copy=True))
+            return list(rows[: len(genomes)])
+
+    def dict_objective(row: Any) -> float:
+        return float(row["value"])
+
+    def dict_constraint(row: Any) -> float:
+        return -1.0 if row["name"] == "first" else 0.5
+
+    floats = np.array([[0.25], [0.75]])
+    seen_float_inputs: list[np.ndarray] = []
+
+    class FloatAdapter:
+        def transform(self, genomes: Any, request: Any) -> Any:
+            del genomes, request
+            return floats.copy()
+
+    def float_objective(row: Any) -> float:
+        seen_float_inputs.append(np.asarray(row, copy=True))
+        return float(row[0])
+
+    def float_constraint(row: Any) -> float:
+        return float(row[0] - 0.5)
+
+    for evaluator in (
+        SerialEvaluator(),
+        JoblibEvaluator(n_jobs=1, backend="threading"),
+    ):
+        dict_adapter = DictAdapter()
+        dict_problem = Problem(
+            dict_objective,
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            variables=[IntegerVariable(0, 4)],
+            constraints=[InequalityConstraint(dict_constraint)],
+            evaluation_adapter=dict_adapter,
+        )
+        result = evaluator.evaluate_batch(np.array([[0.0], [4.0]]), dict_problem)
+        np.testing.assert_allclose(result.f[:, 0], [0.25, 0.75])
+        np.testing.assert_allclose(result.g[:, 0], [-1.0, 0.5])
+        np.testing.assert_array_equal(dict_adapter.inputs[0][:, 0], [0.0, 4.0])
+
+        float_problem = Problem(
+            float_objective,
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            variables=[IntegerVariable(0, 4)],
+            constraints=[InequalityConstraint(float_constraint)],
+            evaluation_adapter=FloatAdapter(),
+        )
+        seen_float_inputs.clear()
+        float_result = evaluator.evaluate_batch(np.array([[0.0], [4.0]]), float_problem)
+        np.testing.assert_allclose(float_result.f[:, 0], [0.25, 0.75])
+        np.testing.assert_allclose(float_result.g[:, 0], [-0.25, 0.25])
+        assert seen_float_inputs
+        assert all(item.dtype == np.dtype(np.float64) for item in seen_float_inputs)
+        np.testing.assert_array_equal(seen_float_inputs[0], [0.25])
+
+
+def test_custom_evaluator_applying_adapter_passes_output_unchanged() -> None:
+    rows = [
+        {"value": 0.25, "name": "first"},
+        {"value": 0.75, "name": "second"},
+    ]
+
+    class DictAdapter:
+        def transform(self, genomes: Any, request: Any) -> Any:
+            del request
+            return list(rows[: len(genomes)])
+
+    seen: list[dict[str, Any]] = []
+
+    def objective(row: Any) -> float:
+        seen.append(dict(row))
+        return float(row["value"])
+
+    def constraint(row: Any) -> float:
+        return -1.0 if row["name"] == "first" else 0.5
+
+    class AdapterEvaluator(Evaluator):
+        def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
+            genomes = (
+                x
+                if isinstance(x, DenseVectorBatch)
+                else DenseVectorBatch(np.atleast_2d(np.asarray(x, dtype=float)))
+            )
+            query = EvaluationQuery(
+                request_id=np.int64(0),
+                candidate_ids=np.arange(len(genomes), dtype=np.int64),
+            )
+            adapter = problem.evaluation_adapter
+            assert adapter is not None
+            payload = adapter.transform(genomes, query)
+            f_rows = []
+            g_rows = []
+            for index in range(len(genomes)):
+                row = payload[index]
+                g_rows.append(problem.evaluate_constraints(row))
+                f_rows.append(problem.evaluate(row))
+            return EvaluationResult(
+                f=np.asarray(f_rows, dtype=float).reshape(len(f_rows), 1),
+                g=np.asarray(g_rows, dtype=float).reshape(len(g_rows), 1),
+            )
+
+    problem = Problem(
+        objective,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(0, 4)],
+        constraints=[InequalityConstraint(constraint)],
+        evaluation_adapter=DictAdapter(),
+    )
+    result = AdapterEvaluator().evaluate_batch(np.array([[0.0], [4.0]]), problem)
+    np.testing.assert_allclose(result.f[:, 0], [0.25, 0.75])
+    np.testing.assert_allclose(result.g[:, 0], [-1.0, 0.5])
+    assert [item["name"] for item in seen] == ["first", "second"]
+
+
+@pytest.mark.parametrize("call", ["batch", "request"])
+def test_joblib_evaluator_passes_integers_to_integer_only_problem(call: str) -> None:
+    seen: list[np.dtype[Any]] = []
+
+    class RecordingProblem(Problem):
+        def evaluate_constraints(self, x: Any) -> np.ndarray:
+            seen.append(np.asarray(x).dtype)
+            return super().evaluate_constraints(x)
+
+        def evaluate(self, x: Any) -> np.ndarray:
+            seen.append(np.asarray(x).dtype)
+            return super().evaluate(x)
+
+    problem = RecordingProblem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+        constraints=[InequalityConstraint(lambda x: float(x[0]))],
+    )
+    evaluator = JoblibEvaluator(n_jobs=1, backend="threading")
+    x = np.array([[0.0, 0.0], [1.0, -1.0]])
+    if call == "batch":
+        evaluator.evaluate_batch(x, problem)
+    else:
+        evaluator.evaluate_request(
+            EvaluationRequest(
+                request_id=np.int64(7),
+                candidate_ids=np.array([11, 12], dtype=np.int64),
+                payload=DenseVectorBatch(x),
+            ),
+            problem,
+        )
+    assert seen
+    assert all(np.issubdtype(dtype, np.integer) for dtype in seen)

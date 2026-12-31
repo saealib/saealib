@@ -207,10 +207,14 @@ def _add_deferred_surrogate(
             "the strategy cannot be serialized as a component specification."
         )
     params = dict(raw_params)
-    params["surrogate_manager"] = {
-        "type": default["type"],
-        "params": {"surrogate": surrogate_spec},
-    }
+    from saealib.registry import _with_default_manager_metadata
+
+    params["surrogate_manager"] = _with_default_manager_metadata(
+        {
+            "type": default["type"],
+            "params": {"surrogate": surrogate_spec},
+        }
+    )
     return {**spec, "params": params}
 
 

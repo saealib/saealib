@@ -31,11 +31,17 @@ from _support.transform_probes import probe_optimizer, probe_problem
 import saealib as sl
 from saealib import (
     ConfigurationError,
+    EqualityConstraint,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
+    InequalityConstraint,
+    KNNConstraintObjectiveSet,
     LHSInitializer,
+    LocalSurrogateManager,
+    LOOAccuracyEvaluator,
     Optimizer,
     PreSelectionStrategy,
+    Problem,
     ValidationError,
     max_fe,
     standalone,
@@ -481,3 +487,110 @@ def test_fit_override_drops_inherited_independent_outputs() -> None:
         manager.predict(np.array([[0.0, 0.0]]), archive, refit=True)
     assert len(declared.seen_y) == 2
     assert all(seen.shape == (3, 1) for seen in declared.seen_y)
+
+
+def test_local_accuracy_fit_excludes_computed_constraint_columns() -> None:
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(x[0])),
+            EqualityConstraint(lambda x: float(x[1]), computed=True),
+        ],
+    )
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    archive = _archive(
+        x,
+        f=np.sum(x**2, axis=1, keepdims=True),
+        g=np.column_stack([100.0 + np.arange(4.0), -100.0 - np.arange(4.0)]),
+    )
+    seen: list[tuple[int, ...]] = []
+
+    class RecordingColumns(RecordingScaledModel):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            seen.append(np.asarray(train_y).shape)
+            super().fit(train_x, train_y)
+
+    manager = LocalSurrogateManager(
+        RecordingColumns(),
+        KNNConstraintObjectiveSet(3),
+        LOOAccuracyEvaluator(),
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(22)):
+        manager.fit(archive)
+    assert seen
+    assert all(shape[-1] == 1 for shape in seen)
+
+    computed_only = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            EqualityConstraint(lambda x: float(x[0]), computed=True),
+        ],
+    )
+    computed_archive = _archive(
+        x,
+        f=np.sum(x**2, axis=1, keepdims=True),
+        g=x[:, :1],
+    )
+    refused = LocalSurrogateManager(
+        RecordingScaledModel(),
+        KNNConstraintObjectiveSet(3),
+        LOOAccuracyEvaluator(),
+    )
+    with (
+        standalone(refused, problem=computed_only, rng=np.random.default_rng(23)),
+        pytest.raises(ValidationError, match="computed"),
+    ):
+        refused.fit(computed_archive)
+
+
+def test_shared_g_manager_with_only_computed_constraints_reports_empty_accuracy(
+    monkeypatch: Any,
+) -> None:
+    from saealib.surrogate.learning import G
+
+    monkeypatch.setattr(G, "accuracy_target", True)
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            EqualityConstraint(lambda x: float(x[0] - x[1]), computed=True),
+        ],
+    )
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    archive = _archive(
+        x,
+        f=np.zeros((4, 1)),
+        g=(x[:, 0] - x[:, 1])[:, None],
+    )
+    model = RecordingScaledModel()
+    manager = SingleSurrogateManager(
+        model,
+        targets=["g"],
+        rows=AllRows(),
+        fit_scope=Shared(),
+        accuracy_evaluator=LOOAccuracyEvaluator(),
+    )
+    with standalone(manager, problem=problem, rng=np.random.default_rng(36)):
+        manager.fit(archive)
+    assert manager.last_accuracy is not None
+    assert manager.last_accuracy.metrics == {}
+    assert manager.last_accuracy.n_samples == 0
+    assert model.seen_y == []
+
+
+def _archive(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> Any:
+    return archive_from_rows(x, f=f, g=g)

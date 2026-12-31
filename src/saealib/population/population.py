@@ -2214,6 +2214,7 @@ class _PopulationSnapshot:
         else:
             result._genome_batch = selected
         result._size = count
+        result._load_present_ids()
         result.mod_structure()
         return result
 

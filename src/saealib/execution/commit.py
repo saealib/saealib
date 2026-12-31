@@ -759,7 +759,7 @@ class _PreparedOptimization:
             if name in archives:
                 continue
             empty = _empty_archive_like(template)
-            empty._aliases.clear()
+            empty._clear_aliases()
             archives[name] = empty
         self.other_collections["method_archives"] = archives
         self.other_collections["method_archive_names"] = self.archive_names

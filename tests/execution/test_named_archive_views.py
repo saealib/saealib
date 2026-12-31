@@ -510,3 +510,24 @@ def test_archive_view_keeps_schema_after_live_columns_change(
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         assert "marker" in runtime.optimizer.observation.archives["main"].schema
+
+
+def test_extending_from_published_views_points_to_extract(
+    checked_runtime: Any,
+) -> None:
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(1, algorithm=_Steady()),
+        initializer=_RowsInitializer([[0.2, 0.3], [0.7, 0.8]]),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        observation = runtime.optimizer.observation
+        rows = observation.population.extract([0])
+        before = rows.get_array("x").copy()
+        for source in (observation.archives["main"], observation.population):
+            with pytest.raises(ValidationError, match=r"call extract\(\)"):
+                rows.extend(source)
+            assert len(rows) == 1
+            np.testing.assert_array_equal(rows.get_array("x"), before)

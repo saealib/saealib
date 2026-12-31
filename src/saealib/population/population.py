@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import warnings
 import weakref
 from collections.abc import Hashable, Iterable, Mapping
@@ -76,6 +77,17 @@ def _rows_with_value(collection: Any) -> np.ndarray:
         return np.ones(len(collection), dtype=bool)
     f = np.asarray(collection.get_array("f"), dtype=float)
     return np.asarray(~np.isnan(f).any(axis=tuple(range(1, f.ndim))))
+
+
+def _copy_object_column(column: np.ndarray, name: str) -> np.ndarray:
+    """Return an independent copy of an object column's cells."""
+    try:
+        return copy.deepcopy(column)
+    except Exception as error:
+        raise ValidationError(
+            f"object column {name!r} holds a value that cannot be copied "
+            f"({type(error).__name__}: {error})"
+        ) from error
 
 
 def _mapping_row_count(
@@ -960,6 +972,12 @@ class Population(Generic[T_Individual]):
             other_size = _mapping_row_count(other, self._schema)
             other_data = other
             other_genomes = other.get("genomes", other.get("genome"))
+        else:
+            raise ValidationError(
+                f"extend() accepts a Population or a column mapping, not "
+                f"{type(other).__name__}; call extract() to copy rows from a "
+                "read-only collection into a Population first"
+            )
 
         if (
             other_genomes is None
@@ -1161,7 +1179,11 @@ class Population(Generic[T_Individual]):
         new_pop = self.empty_like(capacity=n_extract)
 
         for key, val in self._data.items():
-            new_pop._data[key][:n_extract] = val[: self._size][indices_arr]
+            if val.dtype.hasobject:
+                selected = val[: self._size][indices_arr]
+                new_pop._data[key][:n_extract] = _copy_object_column(selected, key)
+            else:
+                new_pop._data[key][:n_extract] = val[: self._size][indices_arr]
 
         # Dense genomes are backed by the x column copied above.  The helper
         # is needed only for representations whose genome storage is not in
@@ -2192,7 +2214,10 @@ class _PopulationSnapshot:
                 continue
             destination = result._data[name]
             if count:
-                destination[:count] = np.asarray(column)[: self._rows][indices_arr]
+                selected_column = np.asarray(column)[: self._rows][indices_arr]
+                if selected_column.dtype.hasobject:
+                    selected_column = _copy_object_column(selected_column, name)
+                destination[:count] = selected_column
         genome_indices = (
             np.arange(self._rows, dtype=np.intp)[indices_arr]
             if isinstance(indices_arr, slice)

@@ -6684,6 +6684,14 @@ def _archive_from_rows(base: Any, rows: Any, *, optimization: Any = None) -> Any
         for name in result.schema
         if name in getattr(source, "schema", {})
     }
+    if getattr(result, "duplicate_policy", None) == "keep_first":
+        plan = _assignment_first_rows(result, source)
+        if plan is not None:
+            kept_rows, duplicate_rows = plan
+            _bulk_assign_rows(result, source, columns, kept_rows, duplicate_rows)
+            for source_id, target_id in getattr(source, "_aliases", {}).items():
+                result._record_alias(int(source_id), int(target_id))
+            return result
     warned = False
     for row in range(len(source)):
         entry: dict[str, Any] = {
@@ -6713,6 +6721,159 @@ def _archive_from_rows(base: Any, rows: Any, *, optimization: Any = None) -> Any
     for source_id, target_id in getattr(source, "_aliases", {}).items():
         result._record_alias(int(source_id), int(target_id))
     return result
+
+
+def _assignment_first_rows(
+    result: Any, source: Any
+) -> tuple[list[int], list[tuple[int, int]]] | None:
+    """Return the first row of each point and each duplicate's first row."""
+    count = len(source)
+    identity = getattr(result, "_identity_mode", None)
+    if identity == "fingerprint":
+        service = getattr(result, "_fingerprint_service", None)
+        if service is None:
+            raise ValidationError(
+                "Archive duplicate detection requires FingerprintService"
+            )
+        kept_rows: list[int] = []
+        duplicate_rows: list[tuple[int, int]] = []
+        if not count:
+            return kept_rows, duplicate_rows
+        fingerprints = service.fingerprint(source.genomes)
+        if len(fingerprints) != count:
+            raise ValidationError(
+                "FingerprintService must return one fingerprint per genome"
+            )
+        first_by_fingerprint: dict[Any, int] = {}
+        for row, fingerprint in enumerate(fingerprints):
+            first = first_by_fingerprint.get(fingerprint)
+            if first is None:
+                first_by_fingerprint[fingerprint] = row
+                kept_rows.append(row)
+            else:
+                duplicate_rows.append((row, first))
+        return kept_rows, duplicate_rows
+    if identity == "equivalence":
+        genomes = source.genomes
+        from saealib.population.genome import DenseVectorBatch
+        from saealib.space.vector import _VectorEquivalenceService
+
+        service = getattr(result, "_equivalence_service", None)
+        if isinstance(genomes, DenseVectorBatch) and isinstance(
+            service, _VectorEquivalenceService
+        ):
+            return _dense_equivalence_first_rows(
+                genomes.array, float(result.atol), float(result.rtol)
+            )
+    return None
+
+
+def _dense_equivalence_first_rows(
+    matrix: np.ndarray, atol: float, rtol: float
+) -> tuple[list[int], list[tuple[int, int]]] | None:
+    """Find first rows under dense isclose equivalence using a KD-tree index."""
+    values = np.asarray(matrix, dtype=float)
+    count = len(values)
+    if not count:
+        return [], []
+    if not np.isfinite(values).all():
+        return None
+    from scipy.spatial import (
+        cKDTree,  # type: ignore  # cKDTree has no bundled type stubs
+    )
+
+    tree = cKDTree(values)
+    kept_mask = np.zeros(count, dtype=bool)
+    kept_rows: list[int] = []
+    duplicate_rows: list[tuple[int, int]] = []
+    chunk_size = 512
+    for start in range(0, count, chunk_size):
+        stop = min(count, start + chunk_size)
+        query = values[start:stop]
+        radii = atol + rtol * np.max(np.abs(query), axis=1) if rtol else atol
+        candidates = tree.query_ball_point(query, r=radii, p=np.inf, return_sorted=True)
+        for offset, row in enumerate(range(start, stop)):
+            matched: int | None = None
+            for candidate in candidates[offset]:
+                earlier = int(candidate)
+                if earlier >= row:
+                    break
+                if not kept_mask[earlier]:
+                    continue
+                if np.all(
+                    np.isclose(values[earlier], values[row], atol=atol, rtol=rtol)
+                ):
+                    matched = earlier
+                    break
+            if matched is None:
+                kept_mask[row] = True
+                kept_rows.append(row)
+            else:
+                duplicate_rows.append((row, matched))
+    return kept_rows, duplicate_rows
+
+
+def _bulk_assign_rows(
+    result: Any,
+    source: Any,
+    columns: Mapping[str, np.ndarray],
+    kept_rows: list[int],
+    duplicate_rows: list[tuple[int, int]],
+) -> None:
+    """Append the first row of each point once and record duplicate aliases."""
+    count = len(source)
+    ids_column = columns.get("id")
+    kept_index = np.asarray(kept_rows, dtype=np.intp)
+    if count and ids_column is not None:
+        kept_ids = np.asarray(ids_column)[kept_index]
+        kept_id_rows: dict[int, int] = {}
+        for row, value in zip(kept_rows, kept_ids.tolist(), strict=True):
+            candidate_id = int(value)
+            if candidate_id in kept_id_rows:
+                raise ValidationError(f"Duplicate candidate id {candidate_id}")
+            kept_id_rows[candidate_id] = row
+        for row, first_row in duplicate_rows:
+            incoming = int(ids_column[row])
+            existing = int(ids_column[first_row])
+            if incoming != existing and incoming in kept_id_rows:
+                raise ValidationError(f"Duplicate candidate id {incoming}")
+    if kept_rows:
+        payload: dict[str, Any] = {"genomes": source.genomes.take(kept_index)}
+        for name, column in columns.items():
+            selected = column[kept_index]
+            if np.dtype(column.dtype).hasobject:
+                copied = np.empty(selected.shape, dtype=selected.dtype)
+                for position in np.ndindex(selected.shape):
+                    copied[position] = _deepcopy_object_cell(selected[position], name)
+                payload[name] = copied
+            else:
+                payload[name] = np.array(selected, copy=True)
+        result._extend_internal(payload, preserve_ids=True)
+    kept_position = {
+        source_row: position for position, source_row in enumerate(kept_rows)
+    }
+    warned = False
+    for row, first_row in duplicate_rows:
+        if not warned:
+            entry: dict[str, Any] = {
+                "genome": source.genomes.take(np.asarray([row], dtype=np.intp))
+            }
+            for name, column in columns.items():
+                value = column[row]
+                if np.dtype(column.dtype).hasobject:
+                    entry[name] = _deepcopy_object_cell(value, name)
+                else:
+                    entry[name] = np.array(value, copy=True)
+            if _assigned_row_differs(result, kept_position[first_row], entry):
+                warned = True
+                warnings.warn(
+                    "assigned rows repeat a point with different values; the named "
+                    "archive keeps the first row and its values",
+                    RuntimeWarning,
+                    stacklevel=4,
+                )
+        if ids_column is not None:
+            result._record_alias(int(ids_column[row]), int(ids_column[first_row]))
 
 
 def _assigned_row_differs(archive: Any, index: int, entry: Mapping[str, Any]) -> bool:

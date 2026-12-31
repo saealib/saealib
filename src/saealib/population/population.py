@@ -292,6 +292,8 @@ class Population(Generic[T_Individual]):
         self._capacity = init_capacity
         self._run_token: object | None = None
         self._aliases: dict[int, int] = {}
+        self._alias_children: dict[int, set[int]] = {}
+        self._present_ids: set[int] = set()
         self.space = space
         self._size = 0
         self._structure_version = 0
@@ -330,6 +332,7 @@ class Population(Generic[T_Individual]):
         else:
             self._genome_items = []
             self._genome_batch = ObjectBatch()
+        self._load_present_ids()
         self._check_name_conflicts()
 
     def _genomes_in_bounds(self, genomes: GenomeBatch) -> np.ndarray:
@@ -352,43 +355,96 @@ class Population(Generic[T_Individual]):
         if not np.array_equal(self.get_array(IN_BOUNDS_COLUMN), inside):
             self.update_array(IN_BOUNDS_COLUMN, inside)
 
-    def _resolved_alias(self, target_id: int, present: set[int]) -> int:
-        """Return the current row ID an alias target names, when one exists."""
+    def _present_id_column(self) -> np.ndarray | None:
+        """Return the ID column when it holds one signed integer per row."""
+        if "id" not in self._schema:
+            return None
+        column = self._data["id"]
+        if column.ndim != 1 or column.dtype.kind != "i":
+            return None
+        return column
+
+    def _load_present_ids(self) -> None:
+        """Rebuild the set of row IDs present in the active rows."""
+        column = self._present_id_column()
+        if column is not None and self._size:
+            self._present_ids = set(map(int, column[: self._size].tolist()))
+        else:
+            self._present_ids = set()
+
+    def _copy_alias_state_from(self, source: Any) -> None:
+        """Copy the alias map and its reverse index from *source*."""
+        self._aliases = dict(getattr(source, "_aliases", {}))
+        self._alias_children = {
+            int(target): set(children)
+            for target, children in getattr(source, "_alias_children", {}).items()
+        }
+
+    def _clear_aliases(self) -> None:
+        """Forget every recorded alias."""
+        self._aliases.clear()
+        self._alias_children.clear()
+
+    def _set_alias(self, source_id: int, target_id: int | None) -> None:
+        """Store or remove one alias and keep the reverse index in sync."""
+        existing = self._aliases.get(source_id)
+        if existing is not None:
+            children = self._alias_children.get(existing)
+            if children is not None:
+                children.discard(source_id)
+                if not children:
+                    self._alias_children.pop(existing, None)
+        if target_id is None:
+            self._aliases.pop(source_id, None)
+            return
+        self._aliases[source_id] = target_id
+        self._alias_children.setdefault(target_id, set()).add(source_id)
+
+    def _resolved_alias(self, target_id: int) -> tuple[int, list[int]]:
+        """Return the current endpoint and the alias keys traversed to it."""
         current = int(target_id)
         seen: set[int] = set()
-        while current not in present:
+        visited: list[int] = []
+        while current not in self._present_ids:
             if current in seen or current not in self._aliases:
-                return current
+                break
             seen.add(current)
+            visited.append(current)
             current = int(self._aliases[current])
-        return current
+        return current, visited
 
     def _record_alias(self, source_id: int, target_id: int) -> None:
         """Remember that *source_id* names the row whose ID is *target_id*.
 
-        The target is stored as the current row ID when it already resolves to
-        one, and a newer mapping replaces the older mapping of the same source.
+        The target resolves to the current row ID or terminal alias when one
+        exists, and a newer mapping replaces the older mapping of the same
+        source. Every alias whose chain reaches the changed mapping is
+        flattened to the resolved endpoint so lookups stay direct.
         """
         source_id = int(source_id)
         target_id = int(target_id)
         if source_id < 0 or target_id < 0 or source_id == target_id:
             return
-        present = (
-            set(map(int, self.get_array("id")[: len(self)].tolist()))
-            if "id" in self._schema and len(self)
-            else set()
-        )
-        if source_id in present:
-            self._aliases.pop(source_id, None)
+        if source_id in self._present_ids:
+            self._set_alias(source_id, None)
             return
-        target_id = self._resolved_alias(target_id, present)
-        if target_id == source_id:
+        resolved, visited = self._resolved_alias(target_id)
+        if resolved == source_id:
             return
-        self._aliases[source_id] = target_id
-        for other, current in list(self._aliases.items()):
-            if other == source_id:
+        affected: list[int] = [source_id, *visited]
+        seen_keys: set[int] = set()
+        while affected:
+            key = affected.pop()
+            if key in seen_keys:
                 continue
-            self._aliases[other] = self._resolved_alias(current, present)
+            seen_keys.add(key)
+            children = self._alias_children.get(key)
+            if children:
+                affected.extend(child for child in children if child not in seen_keys)
+        for key in seen_keys:
+            if key in self._present_ids and key != source_id:
+                continue
+            self._set_alias(key, resolved)
 
     def resolve(self, ids: Any) -> np.ndarray:
         """Return the collection row ID for each candidate ID in *ids*.
@@ -404,18 +460,13 @@ class Population(Generic[T_Individual]):
             raise ValidationError("resolve expects a one-dimensional ID array")
         if "id" not in self._schema:
             raise ValidationError("resolve requires an 'id' column")
-        present = set(map(int, self.get_array("id")[: len(self)].tolist()))
         resolved: list[int] = []
         for value in raw.tolist():
-            current = int(value)
-            seen: set[int] = set()
-            while current not in present:
-                if current in seen or current not in self._aliases:
-                    raise ValidationError(
-                        f"candidate id {int(value)} is not in the collection"
-                    )
-                seen.add(current)
-                current = int(self._aliases[current])
+            current, _ = self._resolved_alias(value)
+            if current not in self._present_ids:
+                raise ValidationError(
+                    f"candidate id {int(value)} is not in the collection"
+                )
             resolved.append(current)
         return np.asarray(resolved, dtype=np.int64)
 
@@ -686,6 +737,9 @@ class Population(Generic[T_Individual]):
                 self._append_genomes(genome_value)
 
         self._size += 1
+        id_column = self._present_id_column()
+        if id_column is not None:
+            self._present_ids.add(int(id_column[idx]))
         if self._genome_items is not None:
             self._genome_batch = ObjectBatch(self._genome_items)
         self.mod_structure()
@@ -855,6 +909,11 @@ class Population(Generic[T_Individual]):
                     val_self[start : start + other_size] = 0
 
         self._size += other_size
+        id_column = self._present_id_column()
+        if id_column is not None:
+            self._present_ids.update(
+                map(int, id_column[start : start + other_size].tolist())
+            )
         if canonical_identity_backing:
             self._data["x"][start : start + other_size] = other._data["x"][:other_size]
         elif other_genomes is not None:
@@ -959,6 +1018,7 @@ class Population(Generic[T_Individual]):
                 source.genomes.take(selected_indices),
             )
         self._size = n_selected
+        self._load_present_ids()
         self.mod_structure()
         if IN_BOUNDS_COLUMN in self._schema:
             self._refresh_in_bounds()
@@ -1020,6 +1080,7 @@ class Population(Generic[T_Individual]):
             new_pop._copy_genomes_from(self, indices_arr)
 
         new_pop._size = n_extract
+        new_pop._load_present_ids()
         new_pop.mod_structure()
         return new_pop
 
@@ -1055,6 +1116,7 @@ class Population(Generic[T_Individual]):
                 self._genome_batch = self.genomes.take(
                     np.arange(new_size, dtype=np.intp)
                 )
+            self._load_present_ids()
             self.mod_structure()
 
     def delete(self, index: int | slice | list[int] | np.ndarray) -> None:
@@ -1079,6 +1141,7 @@ class Population(Generic[T_Individual]):
             v[:new_size] = valid_data[bool_mask]
         self._reorder_genomes(np.flatnonzero(bool_mask))
         self._size = new_size
+        self._load_present_ids()
         self.mod_structure()
 
     def reorder(self, order: np.ndarray) -> None:
@@ -1146,6 +1209,7 @@ class Population(Generic[T_Individual]):
             self._genome_batch = ObjectBatch()
         elif not isinstance(self._genome_batch, DenseVectorBatch):
             self._genome_batch = self.genomes.take([])
+        self._present_ids.clear()
         self.mod_structure()
 
     def empty_like(self, capacity: int | None = None):
@@ -1182,7 +1246,7 @@ class Population(Generic[T_Individual]):
             dense_numeric_view=self._dense_numeric_view,
         )
         result._run_token = self._run_token
-        result._aliases = dict(self._aliases)
+        result._copy_alias_state_from(self)
         return result
 
     @overload
@@ -1666,6 +1730,8 @@ class Population(Generic[T_Individual]):
             self._data[spec.name] = allocated[spec.name]
             self._schema[spec.name] = spec
         if new_specs:
+            if any(spec.name == "id" for spec in new_specs):
+                self._load_present_ids()
             self.mod_structure()
         return [spec.name for spec in new_specs]
 
@@ -1760,6 +1826,7 @@ class Population(Generic[T_Individual]):
         if len(live) != len(np.unique(live)):
             raise ValidationError("Duplicate candidate id after assignment")
         id_col[idx] = ids
+        self._load_present_ids()
         self.mod_value()
 
     @property

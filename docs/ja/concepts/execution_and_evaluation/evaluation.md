@@ -81,7 +81,7 @@ print(result.fe)
 ### 評価計画
 
 `EvaluationPlan`は順序付きの`PlannedEvaluation`リクエストのタプルと`completion_rule`を持ちます。
-`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)`は`candidate_ids`に対する1つのリクエストを持つ計画を返します。候補IDは一意でなければならず、`request`は`PlannedEvaluation`の項目である`replicates`（正の整数、既定1）、`metadata`（pickle可能なマップ）を受け取ります。`EvaluationPlan.of`は`fidelity=`キーワードを拒否します。`FidelityEvaluation`または`FidelityPromotion`を含む設定は、このベータでは段の渡し方によらず実行前に拒否されます。低い忠実度の段の値が答えとして返る可能性があり、評価関数を指定する新しい方法がこれらを置き換える予定です。それらのプランナを含むプリセットを読み込む場合も同じエラーになります。
+`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)`は`candidate_ids`に対する1つのリクエストを持つ計画を返します。候補IDは一意でなければならず、`request`は`PlannedEvaluation`の項目である`replicates`（正の整数、既定1）、`metadata`（pickle可能なマップ）を受け取ります。`EvaluationPlan.of`は`fidelity=`キーワードを拒否します。`FidelityEvaluation`または`FidelityPromotion`を含む設定は、このベータでは段の渡し方によらず実行前に拒否されます。低い忠実度の段の値が答えとして返る可能性があり、評価関数を指定する新しい方法がこれらを置き換える予定です。それらのプランナを含むプリセットを読み込む場合も同じエラーになります。段の値を持つ評価の依頼も、続きの依頼を含めて評価の前に拒否されます。
 同じ候補IDを1つの計画の2つのリクエストに含めることはできません。
 
 ```python

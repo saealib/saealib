@@ -186,9 +186,6 @@ def test_topk_component_validates_selects_stable_ties_and_empty_plans() -> None:
     ]
     with pytest.raises(ValidationError, match="non-negative"):
         planner.plan(candidates, scores, k=-1)
-    assert planner.plan(candidates, scores, limit=1).requests[
-        0
-    ].candidate_ids.tolist() == [collection_ids(candidates)[2]]
     tied = AcquisitionResult(
         scores=np.array([1.0, 5.0, 5.0, 5.0, 2.0], dtype=np.float64)
     )

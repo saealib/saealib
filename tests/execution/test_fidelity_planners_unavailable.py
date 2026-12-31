@@ -4,12 +4,22 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 import pytest
 from _support.component_fixtures import FixedRows
-from _support.evaluation_plans import FidelityPlanPlanner, PromotionHolder
-from _support.problems import optional_constraint_sphere_problem
+from _support.driven_runtimes import ScriptedOptimizer
+from _support.evaluation_plans import (
+    ContractPlanner,
+    FidelityPlanPlanner,
+    PromotionHolder,
+)
+from _support.problems import (
+    optional_constraint_sphere_problem,
+    sphere_problem_bounded_by_five,
+)
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import baseline_ga
+from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     DirectStrategy,
@@ -22,7 +32,13 @@ from saealib import (
     minimize,
 )
 from saealib.component.position import Position
-from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+from saealib.exceptions import (
+    ConfigurationError,
+    ReplacementRejectedError,
+    ValidationError,
+)
+from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
+from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
 from saealib.planning import (
@@ -363,3 +379,75 @@ def test_commit_point_refuses_replacing_the_planner_with_a_fidelity_planner(
         assert raised.value.recoverable is True
         assert raised.value.diagnostics[0].code == "fidelity_planner_unavailable"
         assert runtime.optimizer.strategy.evaluation_planner is original
+
+
+@pytest.mark.parametrize(
+    "build",
+    (
+        lambda ids: LedgerEvaluationPlan(
+            requests=(PlannedEvaluation(candidate_ids=ids, fidelity=2),)
+        ),
+        lambda ids: LedgerEvaluationPlan(
+            requests=(
+                PlannedEvaluation(
+                    candidate_ids=ids,
+                    fidelity=0,
+                    metadata={"next_fidelity": 1, "promotion_count": 1},
+                ),
+            ),
+            completion_rule="fidelity_promotion",
+        ),
+    ),
+    ids=("fidelity-request", "promotion-request"),
+)
+def test_a_planned_request_with_fidelity_is_refused_before_evaluation(
+    build: Any, checked_runtime: Any
+) -> None:
+    evaluator = ScriptedEvaluator()
+    optimizer = _optimizer(ContractPlanner(build))
+    with checked_runtime(optimizer, seed=7, evaluator=evaluator) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        charged = runtime._runtime.ledger.charged
+        submitted = len(evaluator.submitted)
+        with pytest.raises(ValidationError, match="fidelity"):
+            runtime.step()
+        assert runtime._runtime.ledger.charged == charged == 2
+        assert len(evaluator.submitted) == submitted == 1
+        assert runtime.optimizer.observation.step == 0
+
+
+def test_a_continuation_request_with_fidelity_is_refused_before_evaluation(
+    checked_runtime: Any,
+) -> None:
+    evaluator = ScriptedEvaluator()
+
+    def plan_factory(strategy: Any, offspring: Any) -> LedgerEvaluationPlan:
+        ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+        if strategy.progress.step == 0:
+            return LedgerEvaluationPlan.of(ids)
+        return LedgerEvaluationPlan(
+            requests=(
+                PlannedEvaluation(
+                    candidate_ids=ids,
+                    metadata={"next_fidelity": 1, "promotion_count": 1},
+                ),
+            ),
+            completion_rule="fidelity_promotion",
+        )
+
+    optimizer = ScriptedOptimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=ScriptedStrategy(n=2, plan_factory=plan_factory),
+        initializer=FixedRows([[0.0, 0.0]]),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=11, evaluator=evaluator) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(ValidationError, match="fidelity"):
+            runtime.step()
+        assert runtime._runtime.ledger.charged == 4
+        assert len(evaluator.submitted) == 2
+        assert all(
+            "fidelity" not in request.metadata for request in evaluator.submitted
+        )
+        assert runtime.optimizer.observation.step == 0

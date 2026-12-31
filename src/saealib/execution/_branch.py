@@ -397,6 +397,7 @@ def _create_branch(
                 rows = rows.extract(np.arange(len(rows), dtype=np.intp))
                 if "id" in rows.schema:
                     rows._data["id"][:] = run.allocator.allocate(len(rows))
+                    rows._load_present_ids()
             if "g" in rows.schema and "cv" in rows.schema:
                 from saealib.execution._derivation import (
                     derived_cv_columns,

@@ -126,8 +126,7 @@ def _optimizer(problem: Any, strategy: Any) -> Any:
 
 
 class _OverridingTopK(TopKEvaluation):
-    def plan(self, candidates, acquisition, *, k=None, limit=None):
-        del limit
+    def plan(self, candidates, acquisition, *, k=None):
         return super().plan(candidates, acquisition, k=k)
 
 
@@ -188,7 +187,7 @@ class _RecordingSerial(SerialEvaluator):
         return super().evaluate_batch(x, problem)
 
 
-def test_evaluate_all_keeps_candidate_order_when_rows_fit_or_are_selected() -> None:
+def test_evaluate_all_keeps_candidate_order_and_ignores_scores() -> None:
     candidates = Population(
         [
             PopulationAttribute("x", np.float64, (1,)),
@@ -201,36 +200,23 @@ def test_evaluate_all_keeps_candidate_order_when_rows_fit_or_are_selected() -> N
         preserve_ids=True,
     )
     scores = AcquisitionResult(scores=np.array([0.5, 2.0, 3.0, 1.0]))
-    for limit in (None, 4, 5):
-        plan = EvaluateAll().plan(candidates, scores, limit=limit)
-        assert plan.requests[0].candidate_ids.tolist() == [0, 1, 2, 3]
-    cut = EvaluateAll().plan(candidates, scores, limit=2)
-    assert cut.requests[0].candidate_ids.tolist() == [1, 2]
-
-
-def test_evaluate_all_uses_scores_when_given_and_candidate_order_otherwise() -> None:
-    candidates = Population(
-        [
-            PopulationAttribute("x", np.float64, (1,)),
-            PopulationAttribute("id", np.int64, (), -1),
-        ],
-        init_capacity=4,
-    )
-    candidates._extend_internal(
-        {"x": np.zeros((4, 1)), "id": np.arange(4, dtype=np.int64)},
-        preserve_ids=True,
-    )
-    scores = AcquisitionResult(scores=np.array([0.5, 3.0, 1.0, 2.0]))
-    scored = EvaluateAll().plan(candidates, scores, limit=2).requests[0]
-    assert scored.candidate_ids.tolist() == [1, 3]
-    plain = EvaluateAll().plan(candidates, None, limit=2).requests[0]
-    assert plain.candidate_ids.tolist() == [0, 1]
+    plan = EvaluateAll().plan(candidates, scores)
+    assert plan.requests[0].candidate_ids.tolist() == [0, 1, 2, 3]
     empty = AcquisitionResult(
         scores=np.array([0.5, np.nan, 1.0, 2.0], dtype=np.float64)
     )
-    assert EvaluateAll().plan(candidates, empty, limit=2).requests[
-        0
-    ].candidate_ids.tolist() == [2, 3]
+    assert EvaluateAll().plan(candidates, empty).requests[0].candidate_ids.tolist() == [
+        0,
+        1,
+        2,
+        3,
+    ]
+    assert EvaluateAll().plan(candidates, None).requests[0].candidate_ids.tolist() == [
+        0,
+        1,
+        2,
+        3,
+    ]
 
 
 @pytest.mark.parametrize(

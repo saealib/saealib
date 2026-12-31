@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from itertools import permutations
 from time import sleep
-from typing import Any
 
 import numpy as np
 import pytest
@@ -17,7 +16,6 @@ from _support.collection_helpers import (
 )
 from _support.component_fixtures import FixedRows
 from _support.driven_runtimes import (
-    direct_promotion_optimizer,
     direct_promotion_runtime,
     strategy_runtime_context,
 )
@@ -29,7 +27,6 @@ from _support.evaluation_plans import (
 from _support.feedback_fixtures import RecordingFeedback
 from _support.narrowing import root_strategy
 from _support.problems import (
-    maximised_sphere_problem,
     optional_constraint_sphere_problem,
 )
 from _support.recording_strategies import RecordingGA, recording_ga
@@ -56,7 +53,6 @@ from saealib import (
     SteadyStateStrategy,
     max_gen,
 )
-from saealib.callback import PostEvaluationRequestEvent
 from saealib.component.position import Position
 from saealib.evaluators import (
     EvaluationErrorInfo,
@@ -294,55 +290,36 @@ def test_planners_retain_settings_and_support_subclasses() -> None:
     assert isinstance(DerivedPromotion(0, 1), FidelityPromotion)
 
 
-def test_direct_runs_each_planner_to_termination() -> None:
+def test_direct_runs_repeated_planner_to_termination() -> None:
     problem = optional_constraint_sphere_problem()
-    cases = (
-        (RepeatedEvaluation(2), 24),
-        (FidelityPlanPlanner(2), 12),
-        (FidelityPlanPlanner(0, 1, promotion_count=1), 14),
+    evaluator = FidelityOffsetEvaluator()
+    strategy = DirectStrategy(
+        2,
+        algorithm=baseline_ga(problem),
+        evaluation_planner=RepeatedEvaluation(2),
     )
-    for planner, expected_fe in cases:
-        evaluator = FidelityOffsetEvaluator()
-        strategy = DirectStrategy(
-            2,
-            algorithm=baseline_ga(problem),
-            evaluation_planner=planner,
+    with strategy_runtime_context(
+        problem,
+        strategy,
+        evaluator,
+        termination=max_gen(2),
+        seed=15,
+    ) as run:
+        assert drive_limited(run)[-1] is StepStatus.FINISHED
+        obs = run.optimization.observation
+        assert run.optimization.finish_reason == "termination"
+        assert (obs.gen, obs.decision_count, obs.fe) == (2, 2, 24)
+        assert run.ledger.charged == 24
+        assert all(
+            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
         )
-        with strategy_runtime_context(
-            problem,
-            strategy,
-            evaluator,
-            termination=max_gen(2),
-            seed=15,
-        ) as run:
-            assert drive_limited(run)[-1] is StepStatus.FINISHED
-            obs = run.optimization.observation
-            assert run.optimization.finish_reason == "termination"
-            assert (obs.gen, obs.decision_count, obs.fe) == (2, 2, expected_fe)
-            assert run.ledger.charged == expected_fe
-            assert all(
-                source == TRUE_SOURCE_CODE
-                for source in objective_source_codes(obs.archive)
-            )
-            assert all(
-                source == TRUE_SOURCE_CODE
-                for source in objective_source_codes(obs.population)
-            )
-            initial = 2 if isinstance(planner, RepeatedEvaluation) else 1
-            step_requests = evaluator.submitted[initial:]
-            if isinstance(planner, FidelityPlanPlanner) and (
-                planner.next_fidelity is not None
-            ):
-                assert len(step_requests) == 4
-                assert sum(len(request.candidate_ids) for request in step_requests) == 6
-            elif isinstance(planner, RepeatedEvaluation):
-                assert len(step_requests) == 4
-                assert all(len(request.candidate_ids) == 2 for request in step_requests)
-            else:
-                assert len(step_requests) == 2
-                assert all(
-                    request.metadata.get("fidelity") == 2 for request in step_requests
-                )
+        assert all(
+            source == TRUE_SOURCE_CODE
+            for source in objective_source_codes(obs.population)
+        )
+        step_requests = evaluator.submitted[2:]
+        assert len(step_requests) == 4
+        assert all(len(request.candidate_ids) == 2 for request in step_requests)
 
 
 def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
@@ -400,51 +377,12 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
         )
 
 
-def test_generation_based_promotion_completes_inside_step() -> None:
-    problem = optional_constraint_sphere_problem()
-    evaluator = FidelityOffsetEvaluator()
-    planner = FidelityPlanPlanner(0, 1, promotion_count=1)
-    strategy = generation_strategy(problem, gen_ctrl=2, evaluation_planner=planner)
-    with strategy_runtime_context(
-        problem,
-        strategy,
-        evaluator,
-        termination=max_gen(2),
-        seed=15,
-    ) as run:
-        assert drive_limited(run)[-1] is StepStatus.FINISHED
-        obs = run.optimization.observation
-        assert run.optimization.finish_reason == "termination"
-        assert (obs.gen, obs.decision_count, obs.fe) == (3, 1, 14)
-        step_requests = evaluator.submitted[1:]
-        assert [len(request.candidate_ids) for request in step_requests] == [5, 1]
-        assert [request.metadata.get("fidelity") for request in step_requests] == [
-            0,
-            1,
-        ]
-        assert "promotion_of" in step_requests[1].metadata
-        assert all(
-            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
-        )
-        assert obs.fe == run.ledger.charged
-
-
-@pytest.mark.parametrize(
-    ("planner", "expected_fe", "requests_per_step"),
-    [
-        (RepeatedEvaluation(2), 22, 2),
-        (FidelityPlanPlanner(2), 11, 1),
-    ],
-    ids=["repeated", "fidelity"],
-)
-def test_steady_state_refills_repeated_and_fidelity_plans(
-    planner, expected_fe: int, requests_per_step: int
-) -> None:
+def test_steady_state_refills_repeated_plans() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = ScriptedEvaluator()
     strategy = SteadyStateStrategy(
         algorithm=recording_ga(problem),
-        evaluation_planner=planner,
+        evaluation_planner=RepeatedEvaluation(2),
     )
     with strategy_runtime_context(
         problem,
@@ -457,10 +395,9 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert run.optimization.finish_reason == "termination"
-        assert (obs.gen, run.optimization.decision_count, obs.fe) == (3, 3, expected_fe)
-        assert run.ledger.charged == expected_fe
-        initial = 2 * requests_per_step
-        assert len(evaluator.submitted) == initial + 3 * requests_per_step
+        assert (obs.gen, run.optimization.decision_count, obs.fe) == (3, 3, 22)
+        assert run.ledger.charged == 22
+        assert len(evaluator.submitted) == 4 + 3 * 2
         assert len(obs.archive) == 11
         assert all(
             source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
@@ -469,43 +406,27 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
             source == TRUE_SOURCE_CODE
             for source in objective_source_codes(obs.population)
         )
-        if isinstance(planner, FidelityPlanPlanner):
-            assert all(
-                request.metadata.get("fidelity") == 2
-                for request in evaluator.submitted[2:]
-            )
 
 
 @pytest.mark.parametrize("kind", ["ib", "ps"])
-@pytest.mark.parametrize(
-    ("planner", "expected_fe"),
-    [
-        (RepeatedEvaluation(2), 36),
-        (FidelityPlanPlanner(2), 18),
-        (FidelityPlanPlanner(0, 1, promotion_count=1), 20),
-    ],
-    ids=["repeated", "fidelity", "promotion"],
-)
-def test_ib_and_ps_explicit_planners_complete_with_hooks(
-    kind: str, planner, expected_fe: int
-) -> None:
+def test_ib_and_ps_explicit_planners_complete_with_hooks(kind: str) -> None:
     problem = optional_constraint_sphere_problem()
     manager = rbf_surrogate_manager(recording=True)
     evaluator = FidelityOffsetEvaluator()
-    planner_component = planner
+    planner = RepeatedEvaluation(2)
     if kind == "ib":
         strategy = individual_strategy(
             problem,
             algorithm=baseline_ga(problem),
             manager=manager,
-            evaluation_planner=planner_component,
+            evaluation_planner=planner,
         )
     else:
         strategy = preselection_strategy(
             problem,
             algorithm=baseline_ga(problem),
             manager=manager,
-            evaluation_planner=planner_component,
+            evaluation_planner=planner,
             n_candidates=5,
             n_select=5,
         )
@@ -519,8 +440,8 @@ def test_ib_and_ps_explicit_planners_complete_with_hooks(
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert run.optimization.finish_reason == "termination"
-        assert (obs.gen, obs.decision_count, obs.fe) == (2, 2, expected_fe)
-        assert run.ledger.charged == expected_fe
+        assert (obs.gen, obs.decision_count, obs.fe) == (2, 2, 36)
+        assert run.ledger.charged == 36
         assert len(obs.archive) == 18
         for collection in (obs.population, obs.archive, obs.pareto_archive):
             assert all(
@@ -528,31 +449,13 @@ def test_ib_and_ps_explicit_planners_complete_with_hooks(
                 for source in objective_source_codes(collection)
             )
         assert manager.ends == [(1, 13), (2, 18)]
-        initial = 2 if isinstance(planner, RepeatedEvaluation) else 1
-        step_requests = evaluator.submitted[initial:]
-        if isinstance(planner, RepeatedEvaluation):
-            assert len(step_requests) == 4
-            assert all(len(request.candidate_ids) == 5 for request in step_requests)
-            assert all(
-                "replicate" not in request.metadata
-                and "plan_id" not in request.metadata
-                for request in step_requests
-            )
-        elif isinstance(planner, FidelityPlanPlanner) and (
-            planner.next_fidelity is not None
-        ):
-            assert len(step_requests) == 4
-            low = [r for r in step_requests if r.metadata.get("fidelity") == 0]
-            high = [r for r in step_requests if r.metadata.get("fidelity") == 1]
-            assert len(low) == 2 and len(high) == 2
-            assert all(len(r.candidate_ids) == 5 for r in low)
-            assert all(len(r.candidate_ids) == 1 for r in high)
-            assert all("promotion_of" in r.metadata for r in high)
-        else:
-            assert len(step_requests) == 2
-            assert all(
-                request.metadata.get("fidelity") == 2 for request in step_requests
-            )
+        step_requests = evaluator.submitted[2:]
+        assert len(step_requests) == 4
+        assert all(len(request.candidate_ids) == 5 for request in step_requests)
+        assert all(
+            "replicate" not in request.metadata and "plan_id" not in request.metadata
+            for request in step_requests
+        )
 
 
 def _f_by_id(collection) -> dict[int, float]:
@@ -630,160 +533,14 @@ def test_repeated_charges_and_publishes_mean_in_archive_and_tell() -> None:
         )
 
 
-def test_promotion_continuation_completes_in_step_and_combines_values() -> None:
-    problem = optional_constraint_sphere_problem()
-    evaluator = FidelityOffsetEvaluator()
-    feedback = RecordingFeedback()
-    strategy = individual_strategy(
-        problem,
-        algorithm=baseline_ga(problem),
-        evaluation_planner=FidelityPlanPlanner(0, 1, promotion_count=1),
-        feedback_builder=feedback,
-    )
-    with strategy_runtime_context(
-        problem,
-        strategy,
-        evaluator,
-        termination=max_gen(1),
-        seed=11,
-    ) as run:
-        assert run.step() is StepStatus.ADVANCED
-        assert len(evaluator.submitted) == 1
-        assert run.step() is StepStatus.ADVANCED
-        assert len(evaluator.submitted) == 3
-        obs = run.optimization.observation
-        assert (obs.gen, run.optimization.decision_count, obs.fe) == (1, 1, 14)
-        assert run.ledger.charged == 14
-        low, high = evaluator.submitted[1:]
-        assert low.metadata["fidelity"] == 0
-        assert low.metadata["next_fidelity"] == 1
-        assert low.metadata["promotion_count"] == 1
-        assert low.metadata["promotion_fraction"] == 0.5
-        assert high.metadata["fidelity"] == 1
-        assert high.metadata["promotion_of"] == int(low.request_id)
-        assert len(low.candidate_ids) == 5 and len(high.candidate_ids) == 1
-        low_values = _update_f_by_id(evaluator, int(low.request_id))
-        assert high.candidate_ids.tolist() == [
-            min(low_values, key=low_values.__getitem__)
-        ]
-        promoted_id = int(high.candidate_ids[0])
-        archive_values = _f_by_id(obs.archive)
-        population_values = _f_by_id(obs.population)
-        for candidate_id, low_value in low_values.items():
-            expected = low_value + (10.0 if candidate_id == promoted_id else 0.0)
-            assert archive_values[candidate_id] == pytest.approx(expected, rel=1e-12)
-        assert set(population_values) <= set(archive_values)
-        for candidate_id, value in population_values.items():
-            if candidate_id in low_values:
-                expected = low_values[candidate_id] + (
-                    10.0 if candidate_id == promoted_id else 0.0
-                )
-                assert value == pytest.approx(expected, rel=1e-12)
-        told_ids = feedback.calls[0][0]
-        told = feedback.values[0]
-        for candidate_id, value in zip(told_ids, told, strict=True):
-            if candidate_id in low_values:
-                expected = low_values[candidate_id] + (
-                    10.0 if candidate_id == promoted_id else 0.0
-                )
-                assert value == pytest.approx(expected, rel=1e-12)
-        assert all(
-            source == TRUE_SOURCE_CODE for source in objective_source_codes(obs.archive)
-        )
-
-
-@pytest.mark.parametrize("maximize", [False, True])
-def test_promotion_fraction_selects_ceil_rows_for_min_and_max(
-    maximize: bool, checked_runtime: Any
-) -> None:
-    for n_offspring, promoted_count in ((4, 2), (5, 3)):
-        problem = (
-            maximised_sphere_problem()
-            if maximize
-            else optional_constraint_sphere_problem()
-        )
-        direction = float(problem.direction[0])
-        evaluator = FidelityOffsetEvaluator()
-        planner = FidelityPlanPlanner(0, 1, promotion_fraction=0.5)
-        optimizer = direct_promotion_optimizer(
-            problem, n_offspring=n_offspring, planner=planner
-        )
-        with checked_runtime(optimizer, seed=5, evaluator=evaluator) as run:
-            assert run.step() is StepStatus.ADVANCED
-            assert run.step() is StepStatus.ADVANCED
-            assert len(evaluator.submitted) == 3
-            low, high = evaluator.submitted[1:]
-            assert len(low.candidate_ids) == n_offspring
-            assert len(high.candidate_ids) == promoted_count
-            assert high.metadata["fidelity"] == 1
-            low_by_id = _update_f_by_id(evaluator, int(low.request_id))
-            low_ids = low.candidate_ids.tolist()
-            order = np.argsort(
-                -direction * np.asarray([low_by_id[cid] for cid in low_ids]),
-                kind="stable",
-            )[:promoted_count]
-            assert high.candidate_ids.tolist() == [low_ids[index] for index in order]
-            archive_values = _f_by_id(run.optimizer.observation.archive)
-            promoted = set(high.candidate_ids.tolist())
-            for candidate_id, low_value in low_by_id.items():
-                expected = low_value + (10.0 if candidate_id in promoted else 0.0)
-                assert archive_values[candidate_id] == pytest.approx(
-                    expected, rel=1e-12
-                )
-
-
-def test_promotion_high_failure_keeps_low_values() -> None:
-    problem = optional_constraint_sphere_problem()
-    evaluator = FidelityOffsetEvaluator()
-    evaluator.fail_requests = {3}
-    with direct_promotion_runtime(problem, evaluator) as run:
-        assert run.step() is StepStatus.ADVANCED
-        assert run.step() is StepStatus.ADVANCED
-        obs = run.optimization.observation
-        assert (obs.gen, run.optimization.decision_count, obs.fe) == (1, 1, 11)
-        assert len(evaluator.submitted) == 2
-        low_values = _update_f_by_id(evaluator, int(evaluator.submitted[1].request_id))
-        archive_values = _f_by_id(obs.archive)
-        for candidate_id, low_value in low_values.items():
-            assert archive_values[candidate_id] == pytest.approx(low_value, rel=1e-12)
-
-
-def test_promotion_budget_refusal_keeps_low_values(
-    checked_runtime: Any,
-) -> None:
-    problem = optional_constraint_sphere_problem()
-    evaluator = FidelityOffsetEvaluator()
-    optimizer = direct_promotion_optimizer(problem, generations=3, hard_max_fe=10)
-    requests: list[Any] = []
-    with checked_runtime(optimizer, seed=5, evaluator=evaluator) as run:
-        run.callbacks.register(PostEvaluationRequestEvent, requests.append)
-        assert run.step() is StepStatus.ADVANCED
-        assert run.step() is StepStatus.ADVANCED
-        obs = run.optimizer.observation
-        assert (obs.gen, obs.decision_count, obs.fe) == (1, 1, 10)
-        assert run._runtime.ledger.charged == 10
-        assert len(evaluator.submitted) == 2
-        low_values = _update_f_by_id(evaluator, int(evaluator.submitted[1].request_id))
-        archive_values = _f_by_id(obs.archive)
-        for candidate_id, low_value in low_values.items():
-            assert archive_values[candidate_id] == pytest.approx(low_value, rel=1e-12)
-        submitted_ids = {int(request.request_id) for request in evaluator.submitted}
-        refused = [
-            event for event in requests if int(event.request_id) not in submitted_ids
-        ]
-        assert len(refused) == 1
-        assert refused[0].status is EvaluationStatus.CANCELLED
-        assert refused[0].size == 0
-        assert refused[0].candidate_ids.tolist() == []
-        assert run.step() is StepStatus.FINISHED
-        assert run.optimizer.observation.finish_reason == "hard_max_fe"
-
-
 @allows_skipped_evaluation
-def test_promotion_low_failure_leaves_no_true_rows() -> None:
+def test_failed_low_request_leaves_no_true_rows() -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = FidelityOffsetEvaluator()
-    with direct_promotion_runtime(problem, evaluator, on_failure="skip") as run:
+    planner = FidelityPlanPlanner(None, 1, promotion_count=1)
+    with direct_promotion_runtime(
+        problem, evaluator, planner=planner, on_failure="skip"
+    ) as run:
         assert run.step() is StepStatus.ADVANCED
         initial_ids = collection_ids(run.optimization.observation.archive)
         evaluator.script[2] = [("fail", 0)]
@@ -1477,7 +1234,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
         assert (run.optimization.observation.gen, run.ledger.charged) == (1, 26)
-        replacement_planner = FidelityPlanPlanner(2)
+        replacement_planner = RepeatedEvaluation(3)
         run.request(
             ReplaceComponent(
                 run.tree.position_of(strategy.evaluation_planner),
@@ -1487,12 +1244,12 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         assert run.step() is StepStatus.ADVANCED
         replacement_planner = run_copy(run, replacement_planner)
         assert strategy.evaluation_planner is replacement_planner
-        assert (run.optimization.observation.gen, run.ledger.charged) == (2, 31)
-        assert evaluator.submitted[-1].metadata.get("fidelity") == 2
+        assert (run.optimization.observation.gen, run.ledger.charged) == (2, 41)
+        assert len(evaluator.submitted[-1].candidate_ids) == 5
         replacement_ps = preselection_strategy(
             problem,
             algorithm=baseline_ga(problem),
-            evaluation_planner=FidelityPlanPlanner(0, 1, promotion_count=1),
+            evaluation_planner=RepeatedEvaluation(2),
             n_candidates=5,
             n_select=5,
         )
@@ -1500,9 +1257,8 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         assert run.step() is StepStatus.ADVANCED
         replacement_ps = run_copy(run, replacement_ps, changed=("direction",))
         assert root_strategy(run, PreSelectionStrategy) is replacement_ps
-        assert (run.optimization.observation.gen, run.ledger.charged) == (3, 37)
-        assert evaluator.submitted[-1].metadata.get("fidelity") == 1
-        assert "promotion_of" in evaluator.submitted[-1].metadata
+        assert (run.optimization.observation.gen, run.ledger.charged) == (3, 51)
+        assert len(evaluator.submitted[-1].candidate_ids) == 5
     for planner in (
         RepeatedEvaluation(2),
         FidelityEvaluation(2),

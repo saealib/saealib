@@ -96,7 +96,7 @@ class FidelityPlanPlanner(EvaluationPlanner):
 
     def __init__(
         self,
-        fidelity: int = 0,
+        fidelity: int | None = 0,
         next_fidelity: int | None = None,
         *,
         promotion_count: int | None = None,

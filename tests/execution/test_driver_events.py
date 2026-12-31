@@ -16,7 +16,6 @@ from _support.component_fixtures import ScoreColumns
 from _support.driven_runtimes import scripted_optimizer_root
 from _support.driven_runtimes import scripted_runtime as _plain_make
 from _support.evaluation_plans import (
-    promotion_request_plan,
     repeated_evaluation_plan,
     replicated_request_plan,
     two_request_plan,
@@ -3031,28 +3030,6 @@ def test_a_plan_event_reports_the_folded_values_of_a_replicate_plan() -> None:
 
     columns = _delivered_facts(node, runtime)
     assert np.isfinite(columns["f"]).all()
-
-
-def test_a_plan_event_reports_the_promoted_values_of_a_fidelity_plan() -> None:
-    evaluator = PollEvaluator()
-    node = Editing(n=3, plan_factory=promotion_request_plan)
-    node.fill = -1.0
-    node.register_plan = True
-    runtime = _make(node, evaluator)
-    node.runtimes.append(runtime)
-    _published_step(runtime, 2)
-
-    columns = _delivered_facts(node, runtime)
-    promoted = {
-        int(value)
-        for request in evaluator.submitted
-        if "promotion_of" in request.metadata
-        for value in request.candidate_ids
-    }
-    assert promoted
-    low = np.sum(np.asarray(columns["x"], dtype=float) ** 2, axis=1).reshape(-1, 1)
-    offset = np.where(np.isin(columns["id"], list(promoted)), evaluator.advantage, 0.0)
-    np.testing.assert_allclose(columns["f"], low + offset.reshape(-1, 1))
 
 
 def test_a_request_handler_registers_a_handler_for_delivered_values() -> None:

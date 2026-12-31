@@ -105,6 +105,48 @@ def test_a_failed_parent_step_takes_back_what_its_children_published() -> None:
     run_machine(NestedRunMachine, share=2)
 
 
+def test_a_retried_run_compares_population_rows_by_identity_not_arrival_order() -> None:
+    """Replay receipt-order row swapping between a retried run and a clean one."""
+    run = NestedRun(
+        "islands",
+        ("shared", "other", "other"),
+        migrating=False,
+        catching=False,
+        asynchronous=True,
+    )
+    for _ in range(2):
+        run.fail("evaluate", None, None, None, InjectedError("evaluate"))
+        run.advance()
+    run.advance()
+    run.fail("evaluate", None, None, KeyboardInterrupt("evaluate"))
+    run.advance()
+    run.fail("propose", KeyboardInterrupt("propose"))
+    run.advance()
+    run.fail("parent", InjectedError("parent"))
+    run.advance()
+    run.advance()
+    run.fail("apply", None, KeyboardInterrupt("apply"))
+    run.advance()
+    if not run.done:
+        run.advance()
+    retried = run.snapshot()
+    clean = NestedRun(
+        "islands",
+        ("shared", "other", "other"),
+        migrating=False,
+        catching=False,
+        asynchronous=True,
+    )
+    for _ in range(run.rounds + 1):
+        clean.advance_once()
+    clean_snapshot = clean.snapshot()
+    clean.runtime.close()
+    assert retried[1][4][:2] == [4, 3]
+    assert clean_snapshot[1][4][:2] == [3, 4]
+    assert sorted(retried[1][4]) == sorted(clean_snapshot[1][4])
+    run.finish()
+
+
 class HeldEvaluationMachine(RuleBasedStateMachine):
     """Interrupt, request and close while a worker thread still evaluates.
 

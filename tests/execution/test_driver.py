@@ -32,7 +32,6 @@ from _support.driven_runtimes import (
     scripted_runtime,
 )
 from _support.evaluation_plans import (
-    promotion_request_plan,
     replicated_request_plan,
     two_request_plan,
 )
@@ -4426,30 +4425,6 @@ def test_an_empty_close_keeps_a_released_replicate_record_s_rows() -> None:
     evaluator = ScriptedEvaluator()
     node = EmptyRetry(n=2, plan_factory=replicated_request_plan)
     runtime = scripted_runtime(node, evaluator, seed=331, failed_trial_results="budget")
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        step0_ids = {int(record.request_id) for record in evaluator.submitted}
-        error = RuntimeError("the node refused")
-        node.fail_apply_on[len(node.applied) + 1] = error
-        fail_step(runtime, error)
-        entry = runtime.optimization.plans[-1]
-        assert entry.ticket is not None
-        assert settle_runtime(runtime) is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
-        assert runtime.optimization.step_index == 2
-        assert entry.ticket.state is _TicketState.CANCELLED
-        request_ids = {
-            int(record.request_id) for record in evaluator.submitted
-        } - step0_ids
-        _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids), step=1)
-    finally:
-        runtime.close()
-
-
-def test_an_empty_close_keeps_a_released_promotion_record_s_rows() -> None:
-    evaluator = ScriptedEvaluator()
-    node = EmptyRetry(n=2, plan_factory=promotion_request_plan)
-    runtime = scripted_runtime(node, evaluator, seed=337, failed_trial_results="budget")
     try:
         assert runtime.step() is StepStatus.ADVANCED
         step0_ids = {int(record.request_id) for record in evaluator.submitted}

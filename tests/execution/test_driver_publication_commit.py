@@ -14,7 +14,6 @@ from _support.collection_helpers import collection_rows
 from _support.driven_runtimes import scripted_runtime
 from _support.evaluation_plans import (
     grouped_plan,
-    promotion_request_plan,
     replicated_request_plan,
     two_request_plan,
 )
@@ -536,33 +535,6 @@ def test_a_suspended_replicate_record_projects_a_status_without_rows() -> None:
         )
         ticket.state = _TicketState.OPEN
         assert runtime.optimization._projected_final_status(entry) is None
-    finally:
-        runtime.close()
-
-
-def test_a_suspended_continuation_ticket_is_marked_and_closed() -> None:
-    evaluator = ScriptedEvaluator()
-    node = ScriptedStrategy(n=2, plan_factory=promotion_request_plan)
-    node.fail_apply_on[1] = RuntimeError("the node refused")
-    runtime = scripted_runtime(node, evaluator, failed_trial_results="budget")
-    try:
-        with pytest.raises(RuntimeError, match="node refused"):
-            runtime.step()
-        entry = runtime.optimization.plans[0]
-        assert entry.continuation_ticket is not None
-        assert entry.ticket is not None
-        entry.ticket.requests.clear()
-        trial = runtime.optimization._begin(
-            trial_step := runtime.optimization.step_index,
-            runtime.optimization._memory.get(trial_step),
-            None,
-        )
-        runtime.optimization._fix_step_records(trial)
-        assert entry.ticket.state is _TicketState.SUSPENDED
-        assert entry.continuation_ticket.state is _TicketState.SUSPENDED
-        assert trial.orphans == {entry.key}
-        runtime.optimization._publish(trial, finish_reason="empty_proposal")
-        assert entry.continuation_ticket.closed is True
     finally:
         runtime.close()
 
@@ -1547,8 +1519,6 @@ def test_a_handler_registered_during_cancel_receives_the_next_step(
         canceled_request = int(evaluator.submitted[-1].request_id)
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         assert evaluator.cancelled == [canceled_request]
-        assert evaluator.request_events == []
-        assert evaluator.plan_events == []
         assert settle_runtime(runtime) is StepStatus.ADVANCED
         request_ids = [
             int(require(event.request_id)) for event in evaluator.request_events
@@ -1559,6 +1529,10 @@ def test_a_handler_registered_during_cancel_receives_the_next_step(
         assert request_ids[0] in {
             int(request.request_id) for request in evaluator.submitted
         }
+        assert all(
+            event_context(event).step == 2
+            for event in (*evaluator.request_events, *evaluator.plan_events)
+        )
     finally:
         runtime.close()
 

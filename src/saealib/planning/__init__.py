@@ -95,25 +95,13 @@ class EvaluateAll(EvaluationPlanner):
         self,
         candidates: Population,
         acquisition: AcquisitionResult | None,
-        *,
-        limit: int | None = None,
     ) -> EvaluationPlan:
-        """Return one request holding the selected rows in candidate order."""
+        """Return one request holding every candidate ID in candidate order."""
+        del acquisition
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         if not len(ids):
             return EvaluationPlan()
-        if limit is None:
-            return EvaluationPlan.of(ids)
-        bounded = _non_negative_int("limit", limit)
-        if bounded >= len(ids):
-            return EvaluationPlan.of(ids)
-        if not bounded:
-            return EvaluationPlan()
-        if acquisition is not None and acquisition.scores is not None:
-            scores = _scores(acquisition, len(ids), sanitize_nonfinite=True)
-            selected = np.sort(select_top_k(scores, bounded))
-            return EvaluationPlan.of(ids[selected])
-        return EvaluationPlan.of(ids[:bounded])
+        return EvaluationPlan.of(ids)
 
 
 def _scores(
@@ -299,58 +287,11 @@ def _fidelity_planner_message(name: str) -> str:
 
 def _find_fidelity_planner(root: object) -> object | None:
     """Return a reachable fidelity planner in ``root``, or ``None``."""
-    import types
-    from collections.abc import Mapping as _Mapping
+    from saealib.component.position import Position
+    from saealib.execution.preparation._fidelity import _iter_configured
 
-    from saealib.component.tree import _instance_dictionary, _slot_values
-
-    leaves = (
-        str,
-        bytes,
-        bytearray,
-        int,
-        float,
-        complex,
-        bool,
-        range,
-        slice,
-        type,
-        types.ModuleType,
-        types.FunctionType,
-        types.BuiltinFunctionType,
-        np.ndarray,
-        np.generic,
-    )
-    stack: list[object] = [root]
-    seen: set[int] = set()
-    while stack:
-        value = stack.pop()
-        if value is None or isinstance(value, leaves):
-            continue
-        if _fidelity_planner_name(value) is not None:
-            return value
-        identity = id(value)
-        if identity in seen:
-            continue
-        seen.add(identity)
-        if type(value).__module__.startswith("saealib.problem"):
-            continue
-        if isinstance(value, _Mapping):
-            stack.extend(list(value.values()))
-            continue
-        if isinstance(value, (list, tuple, set, frozenset)):
-            stack.extend(value)
-            continue
-        for klass in type(value).__mro__:
-            if klass is object:
-                continue
-            for attribute in vars(klass).values():
-                if _fidelity_planner_name(attribute) is not None:
-                    return attribute
-        attributes, _ = _instance_dictionary(value)
-        if attributes:
-            stack.extend(attributes.values())
-        stack.extend(_slot_values(value).values())
+    for value, _ in _iter_configured(root, Position.root(), set()):
+        return value
     return None
 
 
@@ -381,7 +322,6 @@ class RatioEvaluation(EvaluationPlanner):
         acquisition: AcquisitionResult | None,
         *,
         ratio: float | None = None,
-        limit: int | None = None,
     ) -> EvaluationPlan:
         """Return the ratio-selected prefix of the proposal's candidates."""
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
@@ -394,8 +334,6 @@ class RatioEvaluation(EvaluationPlanner):
         )
         effective = self.ratio if ratio is None else _validate_ratio(ratio)
         indices = select_ratio(scores, effective)
-        if limit is not None:
-            indices = indices[: _non_negative_int("limit", limit)]
         return EvaluationPlan.of(ids[indices])
 
 
@@ -426,7 +364,6 @@ class TopKEvaluation(EvaluationPlanner):
         acquisition: AcquisitionResult | None,
         *,
         k: int | None = None,
-        limit: int | None = None,
     ) -> EvaluationPlan:
         """Return the top-k candidate IDs in stable descending score order."""
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
@@ -438,8 +375,6 @@ class TopKEvaluation(EvaluationPlanner):
             sanitize_nonfinite=self.sanitize_nonfinite,
         )
         effective = self.k if k is None else _non_negative_int("k", k)
-        if limit is not None:
-            effective = min(effective, _non_negative_int("limit", limit))
         indices = select_top_k(scores, effective)
         if not len(indices):
             return EvaluationPlan()

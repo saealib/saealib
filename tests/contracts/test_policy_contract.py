@@ -155,9 +155,9 @@ def test_planner_counts_accept_integral_floats_and_store_ints():
     scores = AcquisitionResult(np.array([1.0, 3.0], dtype=np.float64))
     top = TopKEvaluation(3.0)
     assert top.k == 3 and type(top.k) is int
-    assert top.plan(state.offspring, scores, k=2.0, limit=1.0).requests[
+    assert top.plan(state.offspring, scores, k=2.0).requests[
         0
-    ].candidate_ids.tolist() == [state.offspring.id[1]]
+    ].candidate_ids.tolist() == [state.offspring.id[1], state.offspring.id[0]]
     repeated = RepeatedEvaluation(2.0)
     assert repeated.replicates == 2 and type(repeated.replicates) is int
     fidelity = FidelityEvaluation(3.0)
@@ -166,13 +166,10 @@ def test_planner_counts_accept_integral_floats_and_store_ints():
     assert type(promotion.fidelity) is int and type(promotion.next_fidelity) is int
     assert type(promotion.promotion_count) is int
     assert (
-        EvaluateAll()
-        .plan(state.offspring, None, limit=2.0)
-        .requests[0]
-        .candidate_ids.tolist()
-        == state.offspring.id[:2].tolist()
+        EvaluateAll().plan(state.offspring, None).requests[0].candidate_ids.tolist()
+        == state.offspring.id.tolist()
     )
-    ratio = RatioEvaluation(0.5).plan(state.offspring, scores, ratio=0.5, limit=1.0)
+    ratio = RatioEvaluation(0.5).plan(state.offspring, scores, ratio=0.5)
     assert ratio.requests[0].candidate_ids.tolist() == [state.offspring.id[1]]
     more_scores = np.array([1.0, 3.0, 2.0, 0.0], dtype=np.float64)
     np.testing.assert_array_equal(

@@ -389,8 +389,8 @@ class NestedRun:
                 clean = NestedRun(shape, problems, **self.options)
                 for _ in range(self.rounds + 1):
                     clean.advance_once()
-                retried = _canonical_archives(retried)
-                clean_snapshot = _canonical_archives(clean.snapshot())
+                retried = _canonical_collections(retried)
+                clean_snapshot = _canonical_collections(clean.snapshot())
                 for left, right in zip(retried, clean_snapshot, strict=True):
                     if isinstance(left, tuple):
                         left = left[:2] + left[3:]
@@ -399,24 +399,35 @@ class NestedRun:
                 clean.runtime.close()
 
 
-def _canonical_archives(snapshot: list[Any]) -> list[Any]:
-    """Sort archive rows by ID so retried and clean runs compare by content."""
+def _canonical_collections(snapshot: list[Any]) -> list[Any]:
+    """Sort population and archive rows by ID to compare collections by content.
+
+    A failure can change the receipt order of rows, and the comparator breaks
+    rank ties in input order, so the row order of either collection may differ
+    between a retried run and a clean one while their rows and IDs match.
+    """
+
+    def ordered(
+        ids: list[int], x: list[Any], f: list[Any]
+    ) -> tuple[list[int], list[Any], list[Any]]:
+        order = sorted(range(len(ids)), key=lambda index: int(ids[index]))
+        return (
+            [ids[index] for index in order],
+            [x[index] for index in order],
+            [f[index] for index in order],
+        )
+
     canonical: list[Any] = []
     for item in snapshot:
         if isinstance(item, tuple) and len(item) == 10:
             step, gen, fe, reason, pid, px, pf, aid, ax, af = item
-            order = sorted(range(len(aid)), key=lambda index: int(aid[index]))
             item = (
                 step,
                 gen,
                 fe,
                 reason,
-                pid,
-                px,
-                pf,
-                [aid[index] for index in order],
-                [ax[index] for index in order],
-                [af[index] for index in order],
+                *ordered(pid, px, pf),
+                *ordered(aid, ax, af),
             )
         canonical.append(item)
     return canonical

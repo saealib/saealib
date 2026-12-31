@@ -189,8 +189,17 @@ class _CollectionMachine(RuleBasedStateMachine):
                 None,
             )
             if duplicate is not None:
-                assert self.collection.add(id=new_id, **values) == duplicate
-                self._finish(False, False)
+                if any(
+                    i != duplicate and r["id"] == new_id
+                    for i, r in enumerate(self.rows)
+                ):
+                    self._refused(
+                        lambda: self.collection.add(id=new_id, **values),
+                        ValidationError,
+                    )
+                else:
+                    assert self.collection.add(id=new_id, **values) == duplicate
+                    self._finish(False, False)
             elif id_mode == "duplicate":
                 self._refused(
                     lambda: self.collection.add(id=new_id, **values), ValidationError
@@ -569,6 +578,38 @@ def test_archive_duplicate_lookup_uses_its_tolerance():
         assert archive.add(x=np.array(x), f=np.array([float(i)]), id=i) == i
     assert archive.add(x=np.array([0.05, 0.0]), f=np.array([9.0]), id=3) == 0
     assert len(archive) == 3 and archive.get_array("id").tolist() == [0, 1, 2]
+
+
+def test_archive_rejects_duplicate_id_for_duplicate_point_after_alias_recording() -> (
+    None
+):
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+    ]
+    archive = Archive(attrs, 4, key_attr="x", atol=_ATOL)
+    assert archive.add(x=np.array([-1.0, -1.0]), f=np.array([1.0]), id=0) == 0
+    assert archive.add(x=np.array([-1.0, -1.0]), f=np.array([2.0]), id=1) == 0
+    assert archive.add(x=np.array([-1.0, -1.0]), f=np.array([3.0]), id=2) == 0
+    assert archive.add(x=np.array([-0.5, -0.5]), f=np.array([4.0]), id=3) == 1
+    assert archive.resolve([1, 2, 0, 3]).tolist() == [0, 0, 0, 3]
+    ids_before = archive.get_array("id")[: len(archive)].copy()
+    f_before = archive.get_array("f")[: len(archive)].copy()
+    x_before = archive.get_array("x")[: len(archive)].copy()
+    structure_before = archive.structure_version
+    value_before = archive.value_version
+
+    with pytest.raises(ValidationError, match="Duplicate candidate id 0"):
+        archive.add(x=np.array([-0.5, -0.5]), f=np.array([5.0]), id=0)
+
+    assert len(archive) == 2
+    np.testing.assert_array_equal(archive.get_array("id")[: len(archive)], ids_before)
+    np.testing.assert_array_equal(archive.get_array("f")[: len(archive)], f_before)
+    np.testing.assert_array_equal(archive.get_array("x")[: len(archive)], x_before)
+    assert archive.structure_version == structure_before
+    assert archive.value_version == value_before
+    assert archive.resolve([1, 2, 0, 3]).tolist() == [0, 0, 0, 3]
 
 
 @given(

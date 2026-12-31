@@ -217,52 +217,28 @@ class Runtime:
             capacity=max(sum(len(archive) for archive in archives), 1)
         )
 
-        def value_key(value: Any) -> Any:
-            if isinstance(value, np.ndarray):
-                return (
-                    "array",
-                    value.shape,
-                    value.dtype.str,
-                    np.ascontiguousarray(value).tobytes(),
-                )
-            if isinstance(value, (list, tuple)):
-                return ("sequence", tuple(value_key(item) for item in value))
-            if isinstance(value, np.generic):
-                return value.item()
-            try:
-                hash(value)
-            except TypeError:
-                return repr(value)
-            return value
-
-        def point_key(collection: Any, index: int) -> Any:
-            from saealib.population.genome import genome_value
-
-            return value_key(genome_value(collection.genomes, index))
-
         merged._extend_internal(archives[0], preserve_ids=True)
         seen_ids = {int(cid) for cid in merged.get_array("id")}
-        point_ids: dict[Any, int] = {}
-        for index in range(len(merged)):
-            point_ids.setdefault(
-                point_key(merged, index), int(merged.get_array("id")[index])
-            )
         id_remap: dict[int, int] = {}
         deduplicate = getattr(merged, "duplicate_policy", "keep_first") != "append"
         for archive in archives[1:]:
             archive_ids = np.asarray(archive.get_array("id"), dtype=np.int64)
+            matches = (
+                merged._first_point_matches(merged.genomes, archive.genomes)
+                if deduplicate and len(merged)
+                else np.full(len(archive), -1, dtype=np.intp)
+            )
             keep: list[int] = []
             for idx, cid in enumerate(archive_ids):
                 candidate_id = int(cid)
                 if candidate_id in seen_ids:
                     continue
-                key = point_key(archive, int(idx))
-                existing = point_ids.get(key) if deduplicate else None
-                if existing is not None:
-                    id_remap[candidate_id] = int(existing)
+                match = int(matches[idx]) if deduplicate else -1
+                if match >= 0:
+                    existing_id = int(merged.get_array("id")[match])
+                    id_remap[candidate_id] = existing_id
                     continue
                 keep.append(int(idx))
-                point_ids[key] = candidate_id
                 id_remap[candidate_id] = candidate_id
             if not keep:
                 continue
@@ -272,9 +248,8 @@ class Runtime:
             seen_ids.update(int(archive_ids[idx]) for idx in keep)
         for archive in archives:
             for source_id, target_id in getattr(archive, "_aliases", {}).items():
-                try:
-                    resolved = int(archive.resolve([int(target_id)])[0])
-                except ValidationError:
+                resolved, _ = archive._resolved_alias(int(target_id))
+                if resolved not in archive._present_ids:
                     resolved = int(target_id)
                 mapped = id_remap.get(resolved, resolved)
                 merged._record_alias(int(source_id), int(mapped))

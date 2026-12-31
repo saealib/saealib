@@ -36,7 +36,6 @@ from saealib import (
     Problem,
     RandomInitializer,
     ReplaceInPopulation,
-    Runtime,
     SerialEvaluator,
     TournamentSelection,
     TruncationSelection,
@@ -536,7 +535,9 @@ def test_fidelity_keyword_is_rejected_explicitly(action: Any) -> None:
         action(problem)
 
 
-def test_child_shortfall_keeps_received_row_evaluated_before_over_budget_plan() -> None:
+def test_child_shortfall_keeps_received_row_evaluated_before_over_budget_plan(
+    checked_runtime: Any,
+) -> None:
     problem = _sphere_problem(hard_max_fe=4)
     child, _ = child_optimizer_and_strategy(problem)
     evaluator = ScriptedEvaluator()
@@ -545,12 +546,12 @@ def test_child_shortfall_keeps_received_row_evaluated_before_over_budget_plan() 
         if step == 2:
             target.receive([[0.4, 0.6]], target="population")
 
-    root = RelayOptimizer(child, action=action)
-    with open_relay_runtime(root, _sphere_problem(), evaluator, seed=1) as runtime:
+    root = RelayOptimizer(child, action=action, problem=_sphere_problem())
+    with checked_runtime(root, seed=1, evaluator=evaluator) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
-    observation = child.observation
+        observation = runtime.optimizer.child.observation
     assert observation.finish_reason == "hard_max_fe"
     assert observation.step == 1
     assert observation.fe == 3
@@ -567,9 +568,9 @@ def test_child_shortfall_keeps_received_row_evaluated_before_over_budget_plan() 
     assert [len(request.candidate_ids) for request in evaluator.submitted] == [2, 1]
 
 
-def test_migration_duplicate_protects_receiver_row_and_merged_archive_keeps_alias() -> (
-    None
-):
+def test_migration_duplicate_protects_receiver_row_and_merged_archive_keeps_alias(
+    checked_runtime: Any,
+) -> None:
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
@@ -618,16 +619,15 @@ def test_migration_duplicate_protects_receiver_row_and_merged_archive_keeps_alia
         initializer=FixedInitializer([[0.1, 0.1], [0.9, 0.9]]),
         termination=max_gen(1),
     )
-    root = ParentOptimizer(first, RelayOptimizer(child, action=action))
-    with open_relay_runtime(root, problem, ScriptedEvaluator(), seed=1) as runtime:
+    root = ParentOptimizer(first, RelayOptimizer(child, action=action), problem=problem)
+    with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
         runtime.run()
-        result = Runtime(runtime).result()
-        assert result.archive.resolve([seen["duplicate_source_id"]]).tolist() == [
-            seen["receiver_id"]
-        ]
+        assert runtime.result().archive.resolve(
+            [seen["duplicate_source_id"]]
+        ).tolist() == [seen["receiver_id"]]
 
 
-def test_migration_rejects_rows_from_another_run() -> None:
+def test_migration_rejects_rows_from_another_run(checked_runtime: Any) -> None:
     problem = _sphere_problem()
     child = Optimizer(
         problem.derive(),
@@ -655,8 +655,8 @@ def test_migration_rejects_rows_from_another_run() -> None:
             seen["error"] = str(error)
         seen["after"] = target.observation.population.get_array("id").tolist()
 
-    root = RelayOptimizer(child, action=action)
-    with open_relay_runtime(root, problem, ScriptedEvaluator(), seed=1) as runtime:
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
         runtime.run()
     assert "another run" in seen["error"]
     assert seen["after"] == seen["before"]
@@ -784,6 +784,163 @@ def test_two_migrated_rows_with_one_point_keep_the_archived_row_and_both_aliases
     assert seen["archive_ids"] == [0, 1, 60]
     assert seen["archive_resolved"] == [0, 0]
     assert seen["population_resolved"] == [50, 50]
+
+
+@pytest.mark.parametrize(
+    "near_x", [-0.0, 1e-17], ids=["signed-zero", "within-tolerance"]
+)
+def test_migration_uses_archive_same_point_for_repeated_alias(
+    near_x: float, checked_runtime: Any
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.0, 0.5], [0.8, 0.8]]),
+        termination=max_gen(4),
+    )
+    seen: dict[str, Any] = {}
+
+    def migrated(
+        population: Any, row: int, x: list[float], value: float, identifier: int
+    ) -> Any:
+        source = population.extract([row])
+        source.update_array("x", np.array([x], dtype=float))
+        source.update_array("f", np.array([[value]]))
+        source.update_array("objective_source", np.array([0], dtype=np.uint8))
+        source._data["id"][0] = identifier
+        return source
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        ids = population.get_array("id").tolist()
+        target.request(
+            ReplaceInPopulation(
+                ids=[ids[0]],
+                rows=migrated(population, 0, [0.9, 0.9], 0.81, 70),
+            )
+        )
+        population = target.observation.population
+        target.request(
+            ReplaceInPopulation(
+                ids=[int(population.get_array("id")[1])],
+                rows=migrated(population, 0, [near_x, 0.5], 0.25, 50),
+            )
+        )
+        population = target.observation.population
+        row = population.get_array("id").tolist().index(50)
+        target.request(
+            ReplaceInPopulation(
+                ids=[50],
+                rows=migrated(population, row, [near_x, 0.5], 0.25, 50),
+            )
+        )
+        archive = target.observation.archive
+        seen["archive"] = archive.resolve([50]).tolist()
+        seen["archive_ids"] = archive.get_array("id")[: len(archive)].tolist()
+        seen["population"] = target.observation.population.resolve([50]).tolist()
+
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
+        for _ in range(3):
+            runtime.step()
+    assert seen["archive"] == [0]
+    assert 50 not in seen["archive_ids"]
+    assert seen["population"] == [50]
+
+
+@pytest.mark.parametrize(
+    "near_x", [-0.0, 1e-17], ids=["signed-zero", "within-tolerance"]
+)
+def test_migration_matches_receiver_point_within_archive_tolerance(
+    near_x: float, checked_runtime: Any
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.0, 0.5], [0.8, 0.8]]),
+        termination=max_gen(4),
+    )
+    seen: dict[str, Any] = {}
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        ids = population.get_array("id").tolist()
+        source = population.extract([0])
+        source.update_array("x", np.array([[near_x, 0.5]]))
+        source.update_array("f", np.array([[0.25]]))
+        source.update_array("objective_source", np.array([0], dtype=np.uint8))
+        source._data["id"][0] = 50
+        target.request(ReplaceInPopulation(ids=[ids[1]], rows=source))
+        updated = target.observation.population
+        archive = target.observation.archive
+        seen["population_ids"] = updated.get_array("id").tolist()
+        seen["population_resolved"] = updated.resolve([50]).tolist()
+        seen["archive_ids"] = archive.get_array("id")[: len(archive)].tolist()
+        seen["archive_resolved"] = archive.resolve([50]).tolist()
+
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
+        for _ in range(3):
+            runtime.step()
+    assert seen["population_ids"] == [0, 1]
+    assert seen["population_resolved"] == [0]
+    assert seen["archive_resolved"] == [0]
+    assert 50 not in seen["archive_ids"]
+
+
+def test_migration_with_duplicate_receiver_rows_replaces_the_free_row(
+    checked_runtime: Any,
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
+        termination=max_gen(5),
+    )
+    seen: dict[str, Any] = {}
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive([[0.2, 0.2]], target="population")
+            return
+        if step != 3:
+            return
+        population = target.observation.population
+        ids = population.get_array("id").tolist()
+        assert len(ids) == 3
+        duplicate_ids = [
+            int(cid)
+            for cid in ids
+            if np.allclose(population.get_array("x")[ids.index(int(cid))], [0.2, 0.2])
+        ]
+        assert len(duplicate_ids) == 2
+        first, second = duplicate_ids
+        source = population.extract([ids.index(first), ids.index(second)])
+        source.update_array("x", np.array([[0.2, 0.2], [0.5, 0.5]]))
+        source.update_array("f", np.array([[0.08], [0.25]]))
+        source.update_array("objective_source", np.array([0, 0], dtype=np.uint8))
+        source._data["id"][:] = np.array([second, 60], dtype=np.int64)
+        target.request(ReplaceInPopulation(ids=[first, second], rows=source))
+        updated = target.observation.population
+        seen["ids"] = updated.get_array("id").tolist()
+        seen["x"] = updated.get_array("x").round(6).tolist()
+
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
+        for _ in range(4):
+            runtime.step()
+    assert seen["ids"][0] == 60
+    assert 0 not in seen["ids"]
+    assert seen["ids"].count(seen["ids"][1]) == 1
+    assert [0.5, 0.5] in seen["x"]
+    assert seen["x"].count([0.2, 0.2]) == 1
 
 
 def test_fidelity_planners_take_positional_and_keyword_levels() -> None:

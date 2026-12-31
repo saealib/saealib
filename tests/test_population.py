@@ -1685,6 +1685,33 @@ def test_population_alias_resolution_and_validation() -> None:
         no_ids.resolve([1])
 
 
+def test_recording_and_resolving_aliases_does_not_scan_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+    ]
+    population = Population(attrs, 3)
+    population._extend_internal(
+        {
+            "x": [[0.0, 0.0], [1.0, 1.0]],
+            "f": [[1.0], [4.0]],
+            "id": [5, 6],
+        },
+        preserve_ids=True,
+    )
+
+    def fail_scan(*args, **kwargs):
+        raise AssertionError("alias recording or lookup scanned the rows")
+
+    monkeypatch.setattr(population, "get_array", fail_scan)
+    for source in range(100, 1100):
+        population._record_alias(source, 5)
+    assert population.resolve([100, 1099, 6]).tolist() == [5, 5, 6]
+
+
 def test_population_without_a_bounds_service_keeps_rows_in_bounds() -> None:
     attrs = [
         PopulationAttribute("x", np.float64, (2,)),

@@ -203,7 +203,7 @@ class Result:
             pareto = self.ctx.pareto_archive
             if len(pareto):
                 empty_pareto = pareto.extract(np.empty(0, dtype=np.intp))
-                empty_pareto._aliases.clear()
+                empty_pareto._clear_aliases()
                 self.ctx = self.ctx._with_pareto_archive(empty_pareto)
             message = (
                 "the optimization has no true answer: result.x and result.f are "

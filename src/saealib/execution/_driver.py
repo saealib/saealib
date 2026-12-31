@@ -2921,6 +2921,7 @@ class _Optimization:
         capacity.  A replicated request is split over its rows, and every part
         keeps all replicates.
         """
+        _refuse_plan_fidelity(plan)
         for request in plan.requests:
             self.tables.ledger._estimated_cost(request)
         memory = trial.memory
@@ -4007,6 +4008,7 @@ class _Optimization:
         if continuation is None:
             return
         plan = EvaluationPlan(requests=(continuation.request,))
+        _refuse_plan_fidelity(plan)
         ledger_step = self.tables.ledger_step
         adopt = self._adoptable(plan, entry.candidates, ledger_step)
         high = self.tables.ledger.issue(
@@ -4265,29 +4267,6 @@ class _Optimization:
         else:
             source_ids = self._run.allocator.allocate(source_count)
 
-        def value_key(value: Any) -> Any:
-            if isinstance(value, np.ndarray):
-                return (
-                    "array",
-                    value.shape,
-                    value.dtype.str,
-                    np.ascontiguousarray(value).tobytes(),
-                )
-            if isinstance(value, (list, tuple)):
-                return ("sequence", tuple(value_key(item) for item in value))
-            if isinstance(value, np.generic):
-                return value.item()
-            try:
-                hash(value)
-            except TypeError:
-                return repr(value)
-            return value
-
-        def genome_key(genome: Any) -> Any:
-            from saealib.population.genome import genome_value
-
-            return value_key(genome_value(genome, 0))
-
         def resolved_id(collection: Any, value: int) -> int | None:
             if "id" not in getattr(collection, "schema", {}):
                 return None
@@ -4308,40 +4287,51 @@ class _Optimization:
             if pareto_target is not None and source_id != pareto_target:
                 pareto_archive._record_alias(source_id, pareto_target)
 
-        target_keys: dict[Any, int] = {}
-        for row_index in range(len(population)):
-            genome = population.genomes.take([row_index])
-            target_keys.setdefault(genome_key(genome), int(target_ids[row_index]))
         source_genomes = source.genomes
-        source_keys = [
-            genome_key(source_genomes.take([position]))
-            for position in range(source_count)
-        ]
-        protected_ids: set[int] = set()
+        if len(population) and source_count:
+            initial_matches = archive._first_point_matches(
+                population.genomes, source_genomes
+            )
+        else:
+            initial_matches = np.full(source_count, -1, dtype=np.intp)
         for position in range(source_count):
             sid = int(source_ids[position])
-            key = source_keys[position]
             if sid in id_to_index:
                 existing_row = id_to_index[sid]
-                existing_key = genome_key(population.genomes.take([existing_row]))
-                if existing_key != key:
+                if not archive._same_point(
+                    population.genomes.take([existing_row]),
+                    source_genomes.take([position]),
+                ):
                     raise ValidationError(
                         f"candidate id {sid} already names another point in the "
                         "target population"
                     )
+        protected_ids: set[int] = set()
+        for position in range(source_count):
+            sid = int(source_ids[position])
+            if sid in id_to_index:
                 protected_ids.add(sid)
-            existing_id = target_keys.get(key)
-            if existing_id is not None:
-                protected_ids.add(int(existing_id))
-
+                continue
+            match = int(initial_matches[position])
+            if match >= 0:
+                protected_ids.add(int(target_ids[match]))
         replacements: dict[int, dict[str, Any]] = {}
         incoming_true: list[dict[str, Any]] = []
+        inserted_points: list[tuple[Any, int]] = []
         used_evictions: set[int] = set()
         for position in range(source_count):
             sid = int(source_ids[position])
             row_genome = source_genomes.take([position])
-            key = source_keys[position]
-            existing_id = sid if sid in id_to_index else target_keys.get(key)
+            existing_id = sid if sid in id_to_index else None
+            if existing_id is None:
+                match = int(initial_matches[position])
+                if match >= 0:
+                    existing_id = int(target_ids[match])
+                else:
+                    for inserted_genome, inserted_id in inserted_points:
+                        if archive._same_point(inserted_genome, row_genome):
+                            existing_id = inserted_id
+                            break
             if existing_id is not None:
                 population._record_alias(sid, int(existing_id))
                 record_archive_alias(sid, int(existing_id))
@@ -4386,7 +4376,7 @@ class _Optimization:
                 "source_position": position,
                 "source_id": sid,
             }
-            target_keys[key] = sid
+            inserted_points.append((row_genome, sid))
             if self._is_true_evaluation(source, position):
                 incoming_true.append(
                     {
@@ -4420,11 +4410,6 @@ class _Optimization:
                 )
             population = new_population
 
-        archive_ids = (
-            set(map(int, archive.get_array("id")[: len(archive)].tolist()))
-            if "id" in archive.schema
-            else set()
-        )
         for item in incoming_true:
             row = source.extract(np.asarray([item["position"]], dtype=np.intp))
             if "cv" in row.schema and "g" in row.schema:
@@ -4442,24 +4427,27 @@ class _Optimization:
             source_id = int(item["source_id"])
             if "id" in row.schema:
                 row._data["id"][0] = archive_id
+                row._load_present_ids()
             archive_target = resolved_id(archive, archive_id)
             if archive_target is not None:
-                existing_row = int(
-                    np.flatnonzero(
-                        archive.get_array("id")[: len(archive)] == archive_target
-                    )[0]
-                )
-                existing_key = genome_key(archive.genomes.take([existing_row]))
-                if existing_key != genome_key(row.genomes.take([0])):
-                    raise ValidationError(
-                        f"candidate id {archive_id} already names another point "
-                        "in the target archive"
+                if archive_target == archive_id:
+                    existing_row = int(
+                        np.flatnonzero(
+                            archive.get_array("id")[: len(archive)] == archive_target
+                        )[0]
                     )
+                    if not archive._same_point(
+                        archive.genomes.take([existing_row]),
+                        row.genomes.take([0]),
+                    ):
+                        raise ValidationError(
+                            f"candidate id {archive_id} already names another point "
+                            "in the target archive"
+                        )
                 record_archive_alias(source_id, archive_target)
                 continue
             from saealib.execution.driving import _intake
 
-            before = len(archive)
             _intake(
                 row,
                 np.asarray([0], dtype=np.intp),
@@ -4469,8 +4457,6 @@ class _Optimization:
                 run=self._run,
                 problem=self.problem,
             )
-            if len(archive) > before:
-                archive_ids.add(archive_id)
             record_archive_alias(source_id, archive_id)
         self._refresh_collection_bounds(population, archive, pareto_archive)
         self._published = _PublishedCollections(
@@ -5754,6 +5740,17 @@ def _split_plan(plan: EvaluationPlan, chunks: int) -> EvaluationPlan:
     return EvaluationPlan(requests=tuple(parts), completion_rule=plan.completion_rule)
 
 
+def _refuse_plan_fidelity(plan: EvaluationPlan) -> None:
+    """Refuse a planned request that carries a fidelity level."""
+    for request in plan.requests:
+        if request.fidelity is not None:
+            raise ValidationError(
+                "a planned request cannot carry a fidelity level in this beta: "
+                "a lower fidelity level could be returned as the answer; evaluate "
+                "through the objective function instead"
+            )
+
+
 def _require_plan_rows(plan: EvaluationPlan, candidates: Population, role: str) -> None:
     """Refuse a plan that names a candidate the proposal does not carry."""
     known = set(np.asarray(candidates.get_array("id")[: len(candidates)]).tolist())
@@ -5837,7 +5834,7 @@ def _copy_collection(source: Any) -> Any:
     else:
         copied = source.empty_like(capacity=capacity)
     copied._extend_internal(source, preserve_ids=True)
-    copied._aliases = dict(getattr(source, "_aliases", {}))
+    copied._copy_alias_state_from(source)
     return copied
 
 

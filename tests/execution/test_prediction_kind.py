@@ -287,17 +287,24 @@ class _RecordingGA(GA):
 
     def tell(self, population, offspring, feedback, *, comparator):
         self.told = [*getattr(self, "told", []), feedback]
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
+        return population
 
 
 class _RecordingPSO(PSO):
     def tell(self, population, offspring, feedback, *, comparator):
         self.told = [*getattr(self, "told", []), feedback]
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
+        return population
 
 
 class _EvaluateNothing(EvaluationPlanner):
     def plan(self, candidates, acquisition):
+        del candidates, acquisition
         return EvaluationPlan()
 
 
@@ -717,7 +724,7 @@ def test_a_directed_acquisition_is_checked_per_channel(acquisition: Any) -> None
 class _SmallConstraint(PointwiseAcquisition):
     """A user-written criterion that prefers small constraint values."""
 
-    reads = ("constraint",)
+    accepts = ("constraint",)
     requires_uncertainty = False
 
     def compute_reference(self, archive, rng=None):
@@ -878,7 +885,7 @@ def test_a_pairwise_manager_without_a_strategy_gets_the_win_rate_acquisition() -
 class _Directed(PointwiseAcquisition):
     """A user-written criterion that follows ``self.direction``."""
 
-    reads = ("objective", "score")
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     seen: ClassVar[list[tuple[str, list[float]]]] = []
@@ -906,7 +913,7 @@ def _no_directions_seen():
 class _DirectedEvaluate(AcquisitionFunction):
     """The same criterion written on the general base class."""
 
-    reads = ("objective", "score")
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def evaluate(  # ty: ignore[incompatible-method-override]
@@ -918,7 +925,7 @@ class _DirectedEvaluate(AcquisitionFunction):
 class _Weighted(PointwiseAcquisition):
     """Leave the scoring to an acquisition inside."""
 
-    reads = ("objective", "score")
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def __init__(self) -> None:
@@ -934,7 +941,7 @@ class _Weighted(PointwiseAcquisition):
 class _ReadsAnother(_Directed):
     """Read the direction of an acquisition that does not score the labels."""
 
-    reads = ("objective", "score")
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     other: ClassVar[_Directed]
@@ -947,7 +954,7 @@ class _ReadsAnother(_Directed):
 class _NestedRun(_Directed):
     """Run an inner optimization that reads its own direction before scoring."""
 
-    reads = ("objective", "score")
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def __init__(self, mode: str) -> None:
@@ -983,7 +990,7 @@ class _NestedRun(_Directed):
 class _Threaded(_Directed):
     """Read the direction before handing the work to another thread."""
 
-    reads = ("objective", "score")
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def score(self, prediction, reference=None, rng=None):
@@ -1060,7 +1067,7 @@ def test_an_inner_run_reads_its_own_direction(mode: str) -> None:
 
 def test_a_general_acquisition_in_a_composite_follows_its_channel() -> None:
     class Recording(_DirectedEvaluate):
-        reads = ("objective", "score")
+        accepts = ("objective", "score")
         requires_uncertainty = False
 
         def __init__(self, name):
@@ -1306,7 +1313,7 @@ def _kind_removed() -> TrainingSet:
 
 def _build_assigned() -> TrainingSet:
     class Own(TopKBipartitionSet):
-        reads = ("objective", "score")
+        accepts = ("objective", "score")
         requires_uncertainty = False
         pass
 
@@ -1587,7 +1594,7 @@ def test_negative_weights_set_after_construction_are_refused_at_the_start() -> N
 
 def test_weights_of_an_acquisition_with_its_own_scoring_are_left_alone() -> None:
     class Own(MeanPrediction):
-        reads = ("objective", "score")
+        accepts = ("objective", "score")
         requires_uncertainty = False
 
         def score(self, prediction, reference=None, rng=None):
@@ -1911,7 +1918,7 @@ class _Forwarding(GlobalSurrogateManager):
 class _Holder(AcquisitionFunction):
     """Hand the prediction to an acquisition inside."""
 
-    reads = ("objective", "score", "constraint")
+    accepts = ("objective", "score", "constraint")
     requires_uncertainty = False
 
     def __init__(self, inner: Any) -> None:
@@ -1952,7 +1959,7 @@ def test_the_returned_channel_is_checked_when_the_manager_does_not_tell(
 
 
 class _SmallMean(MeanPrediction):
-    reads = ("constraint",)
+    accepts = ("constraint",)
     requires_uncertainty = False
 
     def score(self, prediction, reference=None, rng=None):
@@ -1962,7 +1969,7 @@ class _SmallMean(MeanPrediction):
 class _OwnComparison(ExpectedImprovement):
     """Replace both the bundled score and the bundled reference."""
 
-    reads = ("score",)
+    accepts = ("score",)
     requires_uncertainty = False
 
     def compute_reference(self, archive, rng=None):
@@ -1993,7 +2000,7 @@ def test_a_subclass_with_its_own_scoring_is_not_refused(
 
 def _scaled(base: Any) -> Any:
     class Scaled(base):
-        reads = ("objective", "score", "constraint")
+        accepts = ("objective", "score", "constraint")
         requires_uncertainty = True
 
         def score(self, prediction, reference=None, rng=None):
@@ -2012,7 +2019,7 @@ def _fixed(base: Any) -> Any:
 
 def _own_score(base: Any) -> Any:
     class OwnScore(base):
-        reads = ("objective", "score", "constraint")
+        accepts = ("objective", "score", "constraint")
         requires_uncertainty = False
 
         def score(self, prediction, reference=None, rng=None):
@@ -2072,7 +2079,7 @@ def test_entering_the_bundled_comparison_through_super_is_refused(
     class Entered(change(base)):
         """The start check cannot tell what these methods do."""
 
-        reads = ("objective", "score", "constraint")
+        accepts = ("objective", "score", "constraint")
         requires_uncertainty = True
 
         def evaluate(
@@ -2097,7 +2104,7 @@ def test_entering_the_bundled_comparison_through_super_is_refused(
 
 def test_a_subclass_of_joint_improvement_calling_it_is_refused() -> None:
     class Joint(BatchExpectedImprovement):
-        reads = ("objective", "score", "constraint")
+        accepts = ("objective", "score", "constraint")
         requires_uncertainty = True
 
         def evaluate(  # ty: ignore[incompatible-method-override]

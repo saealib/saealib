@@ -1,0 +1,112 @@
+"""Warnings for rebuilt components retain shared and archive declarations."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from _support.problems import sphere_problem_bounded_by_five
+
+from saealib import (
+    GA,
+    CrossoverSBX,
+    DirectStrategy,
+    LHSInitializer,
+    MutationPolynomial,
+    Optimizer,
+    SetParameter,
+    TournamentSelection,
+    TruncationSelection,
+    max_gen,
+)
+
+
+def _optimizer(mutation: MutationPolynomial) -> Optimizer:
+    return Optimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=DirectStrategy(
+            algorithm=GA(
+                CrossoverSBX(prob=0.9, eta=15),
+                mutation,
+                TournamentSelection(2),
+                TruncationSelection(),
+            )
+        ),
+        initializer=LHSInitializer(4, 4),
+        termination=max_gen(2),
+        shared={"kept": 3},
+    )
+
+
+def test_rebuild_warning_retains_declared_shared_and_archive_names(
+    checked_runtime: Any,
+) -> None:
+    class DeclaredMutation(MutationPolynomial):
+        reads = ("shared.kept", "archives.main")
+        writes = ("shared.kept", "archives.pareto")
+
+        def __init__(self, eta: float = 20, *, scale: float = 1.0) -> None:
+            super().__init__(eta=eta)
+            self.scale = scale
+            self.weights = np.array([1.0, 2.0])
+
+    optimizer = _optimizer(DeclaredMutation(scale=1.0))
+    with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
+        runtime.step()
+        with pytest.warns(RuntimeWarning, match="rebuilt it and reset") as caught:
+            runtime.request(SetParameter("strategy.algorithm.mutation", "scale", 2.0))
+        runtime.step()
+    message = str(caught[0].message)
+    assert "shared.kept" in message
+    assert "archives.main" in message
+    assert "archives.pareto" in message
+    assert "scale" in message
+    assert "weights" not in message
+
+
+def test_rebuild_warning_survives_a_read_declaration_property_error(
+    checked_runtime: Any,
+) -> None:
+    class ChangingMutation(MutationPolynomial):
+        writes = ("shared.kept",)
+        broken = False
+
+        def __init__(self, eta: float = 20, *, scale: float = 1.0) -> None:
+            super().__init__(eta=eta)
+            self.scale = scale
+
+        @property
+        def reads(self) -> tuple[str, ...]:
+            if type(self).broken:
+                raise RuntimeError("declaration failed")
+            return ("shared.kept",)
+
+        def mutate_batch(
+            self,
+            candidates_batch: np.ndarray,
+            mutate_range: Any,
+            rng: Any = None,
+        ) -> np.ndarray:
+            if not type(self).broken:
+                type(self).broken = True
+
+                def broken_reads(self: Any) -> tuple[str, ...]:
+                    del self
+                    raise RuntimeError("declaration failed")
+
+                type(self).reads = property(broken_reads)  # ty: ignore[invalid-assignment]
+            return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+    optimizer = _optimizer(ChangingMutation(scale=1.0))
+    with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.step()
+        assert ChangingMutation.broken is True
+        with pytest.warns(RuntimeWarning, match="rebuilt it and reset") as caught:
+            runtime.request(SetParameter("strategy.algorithm.mutation", "scale", 2.0))
+        setattr(ChangingMutation, "reads", ("shared.kept",))
+        runtime.step()
+    message = str(caught[0].message)
+    assert "shared.kept" in message
+    assert "scale" in message

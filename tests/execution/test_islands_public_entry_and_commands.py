@@ -217,8 +217,16 @@ def test_migration_runs_inside_solve_through_replace_in_population() -> None:
             archive: Any,
             *,
             comparator: Any = None,
-        ) -> None:
-            del results, population, archive, comparator
+        ) -> Population:
+            del results, archive, comparator
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     inner_problem = problem.derive()
     inner = ObservingIslands(
@@ -332,8 +340,9 @@ def test_receive_on_nested_islands_own_record_points_to_receive(target: str) -> 
             archive: Any,
             *,
             comparator: Any = None,
-        ) -> None:
-            del results, population, archive, comparator
+        ) -> Population:
+            del results, archive, comparator
+            return population
 
     inner_problem = problem.derive()
     inner = Islands(
@@ -442,8 +451,16 @@ def test_replace_in_population_is_undone_when_target_is_not_stepped() -> None:
             archive: Any,
             *,
             comparator: Any = None,
-        ) -> None:
-            del results, population, archive, comparator
+        ) -> Population:
+            del results, archive, comparator
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     target = _make_island(problem.derive(), n_gen=3)
     source = _make_island(problem.derive(), n_gen=3)
@@ -547,8 +564,16 @@ def test_replace_in_population_refuses_rows_missing_evaluated_columns() -> None:
             archive: Any,
             *,
             comparator: Any = None,
-        ) -> None:
-            del results, population, archive, comparator
+        ) -> Population:
+            del results, archive, comparator
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     target = _make_island(problem.derive(), n_gen=3)
     outer = Optimizer(

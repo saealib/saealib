@@ -32,7 +32,7 @@ page_type: guide
 コンポーネントは`Component`を継承し、設定を通常の属性に保持します。
 `rng`と`problem`は結び付けられた実行が供給し、代入や宣言はできません。
 実行中に変更できる設定は`@runtime_parameters(...)`で宣言します。複数の値をまとめて更新するメソッドは`@updates(...)`で宣言します。
-`OptimizationStrategy.propose()`は新しい`Proposal`を返し、`OptimizationStrategy.apply_results()`または`Algorithm.tell()`は作業中の`Population`を更新します。
+`OptimizationStrategy.propose()`は新しい`Proposal`を返し、`OptimizationStrategy.apply_results()`または`Algorithm.tell()`は渡された集団と配列を変更せずに次の`Population`を返します。
 公開済みコレクションへの参照をステップをまたいで保持せず、ロールメソッドに渡された作業用コレクションを使います。
 
 ## コントローラーと遷移

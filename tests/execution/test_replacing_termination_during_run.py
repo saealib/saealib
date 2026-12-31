@@ -21,6 +21,7 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
+from saealib.population import Population
 from saealib.registry import build, to_spec
 from saealib.strategies import OptimizationStrategy
 from saealib.termination import Termination, max_gen
@@ -60,8 +61,9 @@ class _StubStrategy(OptimizationStrategy):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
-        del results, population, archive, comparator
+    ) -> Population:
+        del results, archive, comparator
+        return population
 
 
 def _stop_after_first_observation(observation: Any) -> bool:

@@ -40,8 +40,13 @@ class Caller(OptimizationStrategy):
         self.action(self, self.progress)
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         pass
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def branch_template(

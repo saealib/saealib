@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from _support.sticky import StickyDict
+
 from saealib.evaluators import EvaluationLimits
 from saealib.execution._driver import _Runtime
 
@@ -56,7 +58,7 @@ def attach_limits(evaluator: Any, **limits: Any) -> Any:
 
 def split_limits(options: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Pop limit keywords from *options* and return both mappings."""
-    limits: dict[str, Any] = {}
+    limits: dict[str, Any] = StickyDict({})
     for key in _LIMIT_KEYS:
         if key in options:
             limits[key] = options.pop(key)

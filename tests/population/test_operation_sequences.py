@@ -189,10 +189,11 @@ class _CollectionMachine(RuleBasedStateMachine):
                 None,
             )
             if duplicate is not None:
-                if any(
-                    i != duplicate and r["id"] == new_id
-                    for i, r in enumerate(self.rows)
-                ):
+                reused = any(
+                    index != duplicate and row["id"] == new_id
+                    for index, row in enumerate(self.rows)
+                )
+                if reused:
                     self._refused(
                         lambda: self.collection.add(id=new_id, **values),
                         ValidationError,

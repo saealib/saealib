@@ -66,9 +66,16 @@ def ask(algorithm, state, provider=None, *, n_offspring=None):
 
 def tell(algorithm, state, offspring, provider=None):
     with _standalone(algorithm, state.problem, seed=int(state.rng.integers(2**32))):
-        return algorithm.tell(
+        population = algorithm.tell(
             state.population, offspring, None, comparator=state.comparator
         )
+    try:
+        state.population = population
+    except AttributeError:
+        inner = getattr(state, "_ctx", None)
+        if inner is not None:
+            inner.population = population
+    return population
 
 
 def evaluated_state(problem, size, seed, extra_attrs=None):

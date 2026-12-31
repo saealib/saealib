@@ -75,19 +75,24 @@ class OptimizationStrategy(Component):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
-        """Consume the evaluated proposal of one step.
+    ) -> Population:
+        """Consume the evaluated proposal and return the next population.
 
         Parameters
         ----------
         results : ProposalResults
             The proposal with the true values that arrived.
         population : Population
-            Working population of the step.
+            Working population of the step; it is left unchanged.
         archive : Archive
             Working archive of the step.
         comparator : Component or None
             Comparator held by the root and lent to the strategy.
+
+        Returns
+        -------
+        Population
+            The next population; returning ``None`` is refused.
         """
         raise NotImplementedError
 
@@ -123,7 +128,7 @@ register_role(
                         default=None,
                     ),
                 ),
-                returns="nothing",
+                returns="the next population, leaving the given one unchanged",
             ),
         ),
     ),

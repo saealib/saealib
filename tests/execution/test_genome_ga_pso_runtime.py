@@ -26,6 +26,7 @@ from _support.problems import (
 from _support.run_copies import run_copy
 from _support.runtime_control import settle_runtime as _settle
 from _support.scripted_evaluators import ScriptedEvaluator
+from _support.sticky import StickyList
 from _support.strategy_builders import (
     configured_swarm,
     direct_strategy_for_algorithm,
@@ -292,7 +293,8 @@ class _OneShort(Algorithm):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
-        del population, offspring, feedback, comparator
+        del offspring, feedback, comparator
+        return population
 
 
 class _SplitPlanner(EvaluationPlanner):
@@ -337,10 +339,10 @@ class _FailingSwarm(PSO):
 
     def __init__(self, **options: Any) -> None:
         super().__init__(**options)
-        self.asks: list[int] = []
-        self.tells: list[list[int]] = []
-        self.fail_ask: list[int] = []
-        self.fail_tell: list[int] = []
+        self.asks: list[int] = StickyList()
+        self.tells: list[list[int]] = StickyList()
+        self.fail_ask: list[int] = StickyList()
+        self.fail_tell: list[int] = StickyList()
 
     def ask(self, population, archive, *, n_offspring, comparator):
         self.asks.append(1)
@@ -354,10 +356,13 @@ class _FailingSwarm(PSO):
 
     def tell(self, population, offspring, feedback, *, comparator):
         self.tells.append(_ids(offspring))
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
         if self.fail_tell:
             self.fail_tell.pop()
             raise RuntimeError("the swarm refused the feedback")
+        return population
 
 
 class _FailingGenomeGA(GenomeGA):
@@ -365,15 +370,18 @@ class _FailingGenomeGA(GenomeGA):
 
     def __init__(self, **options: Any) -> None:
         super().__init__(**options)
-        self.tells: list[list[int]] = []
-        self.fail_tell: list[int] = []
+        self.tells: list[list[int]] = StickyList()
+        self.fail_tell: list[int] = StickyList()
 
     def tell(self, population, offspring, feedback, *, comparator):
         self.tells.append(_ids(offspring))
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
         if self.fail_tell:
             self.fail_tell.pop()
             raise RuntimeError("the genome algorithm refused the feedback")
+        return population
 
 
 class _HeldDelivery(ScriptedEvaluator):

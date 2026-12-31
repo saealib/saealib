@@ -43,6 +43,7 @@ from __future__ import annotations
 import inspect
 import types
 from collections.abc import Callable, Mapping
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import wraps
@@ -60,6 +61,7 @@ from saealib.component._direction import (
     _checked_direction,
     _passing,
 )
+from saealib.component._state_snapshot import state_snapshot
 from saealib.component._transformed_calls import (
     _ADAPTERS,
     _Arguments,
@@ -288,6 +290,9 @@ class _Contract(NamedTuple):
     variadic_receiver: bool
     keyword_variadic: str | None
     absorbed: frozenset[str]
+    dropped: frozenset[str]
+    dropped_positions: tuple[int, ...]
+    role_parameters: tuple[Any, ...]
     directed: bool
     places: Mapping[str, int]
 
@@ -320,8 +325,38 @@ def _make_contract(
     absorbed = frozenset(
         name
         for name in (parameter.name for parameter in parameters)
-        if name not in signature.parameters
+        if (
+            name not in signature.parameters
+            and keyword_variadic is not None
+            and next(
+                (parameter.kind for parameter in parameters if parameter.name == name),
+                None,
+            )
+            is ParameterKind.KEYWORD_ONLY
+        )
         or (name == first.name and first.kind is inspect.Parameter.POSITIONAL_ONLY)
+    )
+    dropped = frozenset(
+        parameter.name
+        for parameter in parameters
+        if parameter.has_default
+        and parameter.name not in signature.parameters
+        and parameter.name not in absorbed
+    )
+    has_positional_variadic = any(
+        parameter.kind is inspect.Parameter.VAR_POSITIONAL
+        for parameter in signature.parameters.values()
+    )
+    positional_role_kinds = (
+        ParameterKind.POSITIONAL_ONLY,
+        ParameterKind.POSITIONAL_OR_KEYWORD,
+    )
+    dropped_positions = tuple(
+        index
+        for index, parameter in enumerate(
+            item for item in parameters if item.kind in positional_role_kinds
+        )
+        if parameter.name in dropped and not has_positional_variadic
     )
     places: dict[str, int] = {}
     for index, parameter in enumerate(signature.parameters.values()):
@@ -333,14 +368,6 @@ def _make_contract(
         ):
             places[parameter.name] = index - 1
     named_places = set(places.values())
-    has_positional_variadic = any(
-        parameter.kind is inspect.Parameter.VAR_POSITIONAL
-        for parameter in signature.parameters.values()
-    )
-    positional_role_kinds = (
-        ParameterKind.POSITIONAL_ONLY,
-        ParameterKind.POSITIONAL_OR_KEYWORD,
-    )
     for place, parameter in enumerate(parameters):
         if (
             parameter.name not in signature.parameters
@@ -358,6 +385,9 @@ def _make_contract(
         variadic_receiver=first.kind is inspect.Parameter.VAR_POSITIONAL,
         keyword_variadic=keyword_variadic,
         absorbed=absorbed,
+        dropped=dropped,
+        dropped_positions=dropped_positions,
+        role_parameters=parameters,
         directed=method in _DIRECTED_METHODS.get(role, ()),
         places=places,
     )
@@ -379,13 +409,243 @@ def _make_wrapper(contract: _Contract) -> Any:
     return wrapper
 
 
+def _actual_call_arguments(
+    contract: _Contract, args: tuple[Any, ...], kwargs: dict[str, Any]
+) -> tuple[tuple[Any, ...], dict[str, Any]]:
+    """Return the arguments the override itself takes.
+
+    Optional role parameters omitted by the override are removed from both
+    positional and keyword arguments; they remain visible to the event and
+    trace facts.
+    """
+    actual_args = args
+    if contract.dropped_positions:
+        kept = list(args)
+        for position in sorted(contract.dropped_positions, reverse=True):
+            if position < len(kept):
+                del kept[position]
+        actual_args = tuple(kept)
+    actual_kwargs = (
+        {name: value for name, value in kwargs.items() if name not in contract.dropped}
+        if contract.dropped
+        else kwargs
+    )
+    return actual_args, actual_kwargs
+
+
+def _same_array(left: np.ndarray, right: np.ndarray) -> bool:
+    if left.shape != right.shape or left.dtype != right.dtype:
+        return False
+    try:
+        if left.dtype.hasobject or right.dtype.hasobject:
+            return all(
+                a is b or (type(a) is type(b) and a == b)
+                for a, b in zip(left.flat, right.flat, strict=True)
+            )
+        return bool(np.array_equal(left, right, equal_nan=True))
+    except Exception:
+        return False
+
+
+class _PopulationBackup:
+    __slots__ = ("data", "population", "schema", "size")
+
+    def __init__(self, population: Any) -> None:
+        self.population = population
+        self.schema = tuple(population.schema)
+        self.size = len(population)
+        self.data = {
+            name: np.array(population.get_array(name)[: self.size], copy=True)
+            for name in self.schema
+        }
+
+    def changed(self) -> bool:
+        population = self.population
+        if len(population) != self.size or tuple(population.schema) != self.schema:
+            return True
+        for name, old in self.data.items():
+            current = np.asarray(population.get_array(name)[: self.size])
+            if not _same_array(current, old):
+                return True
+        return False
+
+    def restore(self) -> None:
+        population = self.population
+        data = {name: np.array(value, copy=True) for name, value in self.data.items()}
+        population.clear()
+        if not self.size:
+            return
+        try:
+            population._extend_internal(data, preserve_ids=True)
+        except Exception:
+            with suppress(Exception):
+                population._extend_internal(
+                    data, preserve_ids=True, allow_duplicate_ids=True
+                )
+
+    def copy_current(self) -> Any:
+        population = self.population
+        copied = population.empty_like(capacity=max(len(population), 1))
+        if len(population):
+            try:
+                copied._extend_internal(population, preserve_ids=True)
+            except Exception:
+                copied._extend_internal(
+                    population, preserve_ids=True, allow_duplicate_ids=True
+                )
+        copied._aliases = dict(getattr(population, "_aliases", {}))
+        return copied
+
+
+class _ArrayBackup:
+    __slots__ = ("array", "copy")
+
+    def __init__(self, array: np.ndarray) -> None:
+        self.array = array
+        self.copy = np.array(array, copy=True)
+
+    def changed(self) -> bool:
+        return not _same_array(self.array, self.copy)
+
+    def restore(self) -> None:
+        if self.array.flags.writeable and self.array.shape == self.copy.shape:
+            self.array[...] = self.copy
+
+
+def _input_backups(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[Any]:
+    from saealib.population import Population
+    from saealib.population.archive import Archive
+
+    backups: list[Any] = []
+    seen: set[int] = set()
+
+    def collect(value: Any, depth: int = 0) -> None:
+        if depth > 2 or value is None:
+            return
+        marker = id(value)
+        if marker in seen:
+            return
+        seen.add(marker)
+        if isinstance(value, Population):
+            if not isinstance(value, Archive):
+                backups.append(_PopulationBackup(value))
+            return
+        if isinstance(value, np.ndarray):
+            backups.append(_ArrayBackup(value))
+            return
+        if isinstance(value, (list, tuple)):
+            for item in value:
+                collect(item, depth + 1)
+        elif isinstance(value, dict):
+            for item in value.values():
+                collect(item, depth + 1)
+
+    collect(args)
+    collect(kwargs)
+    return backups
+
+
+class _InputState:
+    __slots__ = ("result",)
+
+    def __init__(self) -> None:
+        self.result: Any = None
+
+
+@contextmanager
+def _guard_inputs(
+    contract: _Contract,
+    component: Any,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> Any:
+    state = _InputState()
+    if (
+        contract.method not in ("tell", "apply_results")
+        or contract.role not in ("algorithm", "strategy")
+        or type(component).__module__.startswith("saealib.")
+    ):
+        yield state
+        return
+    backups = _input_backups(args, kwargs)
+    try:
+        yield state
+    except BaseException:
+        for backup in backups:
+            if backup.changed():
+                backup.restore()
+        raise
+    else:
+        changed = [backup for backup in backups if backup.changed()]
+        if not changed:
+            return
+        from saealib.population import Population
+
+        replacement = None
+        result = state.result
+        if isinstance(result, Population):
+            for backup in changed:
+                if (
+                    isinstance(backup, _PopulationBackup)
+                    and result is backup.population
+                ):
+                    replacement = backup.copy_current()
+                    break
+        for backup in changed:
+            backup.restore()
+        if replacement is not None:
+            state.result = replacement
+
+
+def _checked_result(contract: _Contract, component: Any, result: Any) -> Any:
+    if contract.method not in ("tell", "apply_results"):
+        return result
+    from saealib.population import Population
+
+    if result is None:
+        raise ConfigurationError(
+            f"{type(component).__name__}.{contract.method}() returned None "
+            "instead of the next population; return the population unchanged "
+            "when nothing changes",
+            code="population_not_returned",
+        )
+    if not isinstance(result, Population):
+        raise ConfigurationError(
+            f"{type(component).__name__}.{contract.method}() returned "
+            f"{type(result).__name__} instead of the next Population",
+            code="population_not_returned",
+        )
+    return result
+
+
+def _checked_result_ids(contract: _Contract, component: Any, result: Any) -> None:
+    if contract.method not in ("tell", "apply_results"):
+        return
+    if "id" not in result.schema or not len(result):
+        return
+    ids = np.asarray(result.get_array("id")[: len(result)], dtype=np.int64)
+    if ids.ndim != 1 or np.any(ids < 0) or len(np.unique(ids)) != len(ids):
+        raise ConfigurationError(
+            f"{type(component).__name__}.{contract.method}() returned a "
+            "population whose candidate IDs are missing or repeated; repeated "
+            "seats belong in the method's state, not as duplicate population rows",
+            code="duplicate_population_ids",
+        )
+
+
 def _call(
     contract: _Contract, component: Any, args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> Any:
     binding = _binding_of(component)
-    if binding is None or binding.problem is None:
+    if binding is None:
         _warn_unbound(component, contract.role, contract.method)
-        return contract.function(component, *args, **kwargs)
+        actual_args, actual_kwargs = _actual_call_arguments(contract, args, kwargs)
+        with _guard_inputs(contract, component, args, kwargs) as guard:
+            guard.result = contract.function(component, *actual_args, **actual_kwargs)
+        result = _checked_result(contract, component, guard.result)
+        return result
+    if binding.problem is None:
+        _warn_unbound(component, contract.role, contract.method)
     return _invoke(contract, binding, component, args, kwargs)
 
 
@@ -394,8 +654,6 @@ def _call_directed(
 ) -> Any:
     """Run a call that names ``direction``, also for a method that does not take it."""
     value = kwargs["direction"]
-    if "direction" not in contract.signature.parameters:
-        kwargs = {name: v for name, v in kwargs.items() if name != "direction"}
     if value is None:
         return _call(contract, component, args, kwargs)
     try:
@@ -406,8 +664,7 @@ def _call_directed(
         contract.method, {**arguments, "direction": value}
     )
     direction = _checked_direction(value, columns)
-    if "direction" in kwargs:
-        kwargs = {**kwargs, "direction": direction}
+    kwargs = {**kwargs, "direction": direction}
     with _passing(component, direction):
         return _call(contract, component, args, kwargs)
 
@@ -554,9 +811,15 @@ def _invoke(
         return contract.function(component, *args, **kwargs)
     hooks = binding.hooks
     if hooks is None:
-        result = _run_body(contract, component, binding, args, kwargs)
-        return component._finished_call(contract.method, result)
-    return _invoke_with_hooks(hooks, contract, component, binding, args, kwargs)
+        with state_snapshot(component, contract.method):
+            with _guard_inputs(contract, component, args, kwargs) as guard:
+                guard.result = _run_body(contract, component, binding, args, kwargs)
+            result = _checked_result(contract, component, guard.result)
+            _finished = component._finished_call(contract.method, result)
+            _checked_result_ids(contract, component, _finished)
+            return _finished
+    with state_snapshot(component, contract.method):
+        return _invoke_with_hooks(hooks, contract, component, binding, args, kwargs)
 
 
 def _run_body(
@@ -568,11 +831,12 @@ def _run_body(
 ) -> Any:
     """Run the role method on the values its transform setting asks for."""
     outer = _ACTIVE_ROLE.get()
-    call = _Arguments(contract.places, args, kwargs)
+    actual_args, actual_kwargs = _actual_call_arguments(contract, args, kwargs)
+    call = _Arguments(contract.places, actual_args, actual_kwargs)
     with _RoleFrame(component, contract.method, contract.role, call):
         adapter = _ADAPTERS.get((contract.role, contract.method))
         if adapter is None or (outer is not None and outer.owns(component)):
-            return contract.function(component, *args, **kwargs)
+            return contract.function(component, *actual_args, **actual_kwargs)
 
         def run() -> Any:
             return contract.function(component, *call.args, **call.kwargs)
@@ -680,13 +944,22 @@ def _invoke_with_hooks(
         if invocation is not None:
             token = _ACTIVE_INVOCATION.set(invocation)
         try:
-            result = _run_body(contract, component, binding, args, kwargs)
-        finally:
-            if invocation is not None:
-                _ACTIVE_INVOCATION.reset(token)
-                invocation.end()
-        result = component._finished_call(contract.method, result)
-        output_ids = _assign_output_ids(hooks, where, result, trace is not None)
+            try:
+                with _guard_inputs(contract, component, args, kwargs) as guard:
+                    guard.result = _run_body(contract, component, binding, args, kwargs)
+                result = guard.result
+            finally:
+                if invocation is not None:
+                    _ACTIVE_INVOCATION.reset(token)
+                    invocation.end()
+            result = _checked_result(contract, component, result)
+            result = component._finished_call(contract.method, result)
+            output_ids = _assign_output_ids(hooks, where, result, trace is not None)
+            _checked_result_ids(contract, component, result)
+        except BaseException:
+            if record is not None:
+                record.status = _FAILED
+            raise
         if record is not None:
             record.output = _output_facts(result)
             record.output_ids = output_ids
@@ -752,7 +1025,8 @@ def _bound_arguments(
     kwargs: dict[str, Any],
 ) -> dict[str, Any]:
     """Return the arguments of the call by parameter name, without the receiver."""
-    bound = contract.signature.bind(component, *args, **kwargs)
+    actual_args, actual_kwargs = _actual_call_arguments(contract, args, kwargs)
+    bound = contract.signature.bind(component, *actual_args, **actual_kwargs)
     bound.apply_defaults()
     arguments = dict(bound.arguments)
     if contract.variadic_receiver:
@@ -765,6 +1039,31 @@ def _bound_arguments(
         for name in contract.absorbed:
             if name in keyword_variadic:
                 arguments[name] = keyword_variadic.pop(name)
+    if contract.dropped:
+        positional_role = [
+            parameter
+            for parameter in contract.role_parameters
+            if parameter.kind
+            in (
+                ParameterKind.POSITIONAL_ONLY,
+                ParameterKind.POSITIONAL_OR_KEYWORD,
+            )
+        ]
+        for parameter in contract.role_parameters:
+            if parameter.name not in contract.dropped:
+                continue
+            value = _MISSING
+            if parameter.name in kwargs:
+                value = kwargs[parameter.name]
+            else:
+                for index, role_parameter in enumerate(positional_role):
+                    if role_parameter.name == parameter.name and index < len(args):
+                        value = args[index]
+                        break
+            if value is _MISSING and parameter.has_default:
+                value = parameter.default
+            if value is not _MISSING:
+                arguments[parameter.name] = value
     return arguments
 
 

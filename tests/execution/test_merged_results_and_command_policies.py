@@ -35,7 +35,7 @@ from saealib.execution import same_evaluated_problem
 from saealib.execution.commit import _AppendUnevaluatedRows
 from saealib.execution.driving import Proposal
 from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSpec
-from saealib.population import DenseVectorBatch
+from saealib.population import DenseVectorBatch, Population
 from saealib.strategies import OptimizationStrategy
 
 
@@ -81,8 +81,9 @@ class _DirectStrategy(OptimizationStrategy):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
-        del results, population, archive, comparator
+    ) -> Population:
+        del results, archive, comparator
+        return population
 
 
 def _make_island(problem: Problem, *, n_gen: int = 2) -> Optimizer:

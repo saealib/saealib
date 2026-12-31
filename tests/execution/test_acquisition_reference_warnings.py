@@ -85,7 +85,7 @@ def _finite_baseline_values(archive: Any) -> tuple[float, float | None]:
 
 
 class _InnerReferenceAcquisition(AcquisitionFunction):
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
     direction_sensitive = False
 

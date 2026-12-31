@@ -227,6 +227,8 @@ class ScriptedNode(RefillingStrategy):
             results, population, archive, comparator=comparator
         )
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 # --------------------------------------------------------- the evaluator
 

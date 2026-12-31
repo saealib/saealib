@@ -20,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
+from saealib.component._access import declaration_problem
 from saealib.component.position import Position
 from saealib.component.tree import ComponentTree, build_tree
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
@@ -151,29 +152,33 @@ def _preparation_diagnostics(
     *,
     evaluator: object | None = None,
     hooks: bool = True,
+    warnable: list[Diagnostic] | None = None,
 ) -> tuple[ComponentTree, tuple[Diagnostic, ...]]:
     """Return the tree and its diagnostics, without the hooks when asked."""
     tree = build_tree(root)
     diagnostics: list[Diagnostic] = list(tree.diagnostics)
     diagnostics.extend(_components._evaluator_diagnostics(evaluator))
     parts = _optimization_parts(tree)
-    for part in parts.values():
-        for check in _checks._CHECKS:
-            diagnostics.extend(check(part))
     problems_by_position = position_problems(tree, problem)
     views: dict[int, ProblemView] = {}
     for root_position, part in parts.items():
-        if not _problem_decided(part):
-            continue
         part_problem = problems_by_position[root_position]
-        diagnostics.extend(
-            _problem_checks(
-                part,
-                part_problem,
-                problem_view=_preparation_view(part_problem, views),
-                hooks=hooks,
-            )
-        )
+        view = _preparation_view(part_problem, views)
+        with declaration_problem(view):
+            for check in _checks._CHECKS:
+                diagnostics.extend(check(part))
+            if _problem_decided(part):
+                found = _problem_checks(
+                    part,
+                    part_problem,
+                    problem_view=view,
+                    hooks=hooks,
+                )
+                diagnostics.extend(found)
+                if warnable is not None:
+                    warnable.extend(
+                        item for item in found if item.severity is Severity.WARNING
+                    )
     return tree, _ordered_unique(diagnostics)
 
 

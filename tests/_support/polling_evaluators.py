@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from _support.sticky import StickyDict, StickyList, StickySet
 from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationHandle,
@@ -24,19 +25,19 @@ class PollEvaluator(Evaluator):
 
     def __init__(self, *, delay: int = 1) -> None:
         self.delay = delay
-        self.waiting: dict[int, int] = {}
-        self.script: dict[int, list[str]] = {}
-        self.submitted: list[EvaluationRequest] = []
-        self.updates: list[EvaluationUpdate] = []
-        self.failed: set[int] = set()
+        self.waiting: dict[int, int] = StickyDict()
+        self.script: dict[int, list[str]] = StickyDict()
+        self.submitted: list[EvaluationRequest] = StickyList()
+        self.updates: list[EvaluationUpdate] = StickyList()
+        self.failed: set[int] = StickySet()
         self.default_script: list[str] = ["complete"]
-        self.fail_fidelity: set[int] = set()
+        self.fail_fidelity: set[int] = StickySet()
         self.fail_submit: BaseException | None = None
         self.fail_promotion: BaseException | None = None
-        self.promotion_attempts: list[EvaluationRequest] = []
-        self.cancelled: list[int] = []
-        self.applied: dict[int, set[int]] = {}
-        self.hold: dict[int, int] = {}
+        self.promotion_attempts: list[EvaluationRequest] = StickyList()
+        self.cancelled: list[int] = StickyList()
+        self.applied: dict[int, set[int]] = StickyDict()
+        self.hold: dict[int, int] = StickyDict()
         self.advantage = 100.0
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
@@ -160,7 +161,7 @@ class HeldSerialEvaluator(SerialEvaluator):
     """Deliver the synchronous result only after one empty poll."""
 
     def __init__(self) -> None:
-        self.held: set[int] = set()
+        self.held: set[int] = StickySet()
 
     def submit(self, request: Any, problem: Problem) -> Any:
         handle = super().submit(request, problem)

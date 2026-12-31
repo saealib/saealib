@@ -25,6 +25,7 @@ from _support.problems import sphere_value as _sphere
 from _support.run_copies import run_copy
 from _support.runtime_control import settle_runtime as _settle
 from _support.scripted_evaluators import ReversedDelivery, ScriptedEvaluator
+from _support.sticky import StickyDict, StickyList
 from _support.strategy_builders import driven_direct_strategy
 from _support.warnings import allows_skipped_evaluation
 
@@ -183,11 +184,11 @@ class RecordingGA(GA):
 
     def __init__(self, **options: Any) -> None:
         super().__init__(**options)
-        self.calls = {"ask": 0, "tell": 0}
-        self.asked: list[list[list[float]]] = []
-        self.tells: list[dict[str, Any]] = []
-        self.ask_failures: list[int] = []
-        self.tell_failures: list[int] = []
+        self.calls = StickyDict({"ask": 0, "tell": 0})
+        self.asked: list[list[list[float]]] = StickyList()
+        self.tells: list[dict[str, Any]] = StickyList()
+        self.ask_failures: list[int] = StickyList()
+        self.tell_failures: list[int] = StickyList()
 
     def ask(self, population, archive, *, n_offspring, comparator):
         self.calls["ask"] += 1
@@ -208,10 +209,13 @@ class RecordingGA(GA):
                 "x": np.asarray(offspring.get_array("x")).tolist(),
             }
         )
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
         if self.tell_failures:
             self.tell_failures.pop()
             raise RuntimeError("the feedback was refused")
+        return population
 
 
 class FixedGenomesGA(GA):
@@ -220,9 +224,9 @@ class FixedGenomesGA(GA):
     def __init__(self, rows: list[list[float]], **options: Any) -> None:
         super().__init__(**options)
         self.rows = rows
-        self.asks: list[int] = []
-        self.tells: list[list[int]] = []
-        self.ask_failures: list[int] = []
+        self.asks: list[int] = StickyList()
+        self.tells: list[list[int]] = StickyList()
+        self.ask_failures: list[int] = StickyList()
 
     def ask(self, population, archive, *, n_offspring, comparator):
         del archive, n_offspring, comparator
@@ -236,7 +240,10 @@ class FixedGenomesGA(GA):
 
     def tell(self, population, offspring, feedback, *, comparator):
         self.tells.append(collection_ids(offspring))
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
+        return population
 
 
 class AlwaysDrawingTruncation(TruncationSelection):
@@ -244,7 +251,7 @@ class AlwaysDrawingTruncation(TruncationSelection):
 
     def __init__(self) -> None:
         super().__init__()
-        self.draws: list[int] = []
+        self.draws: list[int] = StickyList()
 
     def select(self, pool, n_survivors, rng=None, *, comparator):
         generator = _operator_rng(self, rng)
@@ -733,7 +740,10 @@ class TellRecorder(GA):
                 "feedback": np.asarray(feedback.candidate_ids).tolist(),
             }
         )
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
+        return population
 
 
 class WatchBuilder(TrueOnlyFeedback):
@@ -795,7 +805,7 @@ class ChosenBuilder(TrueOnlyFeedback):
         population,
         comparator,
     ):
-        del candidates, prediction, evaluation, problem, population, comparator
+        del candidates, prediction, evaluation, problem, comparator
         ids = np.asarray(self.choose(np.asarray(evaluated_indices)), dtype=np.int64)
         return FeedbackResult(
             ids,
@@ -1381,7 +1391,7 @@ class RecordingDirect(DirectStrategy):
 
     def __init__(self, **options: Any) -> None:
         super().__init__(**options)
-        self.limits: list[tuple[int, int | None]] = []
+        self.limits: list[tuple[int, int | None]] = StickyList()
 
     def propose(self, population, archive, *, limit, comparator=None) -> Proposal:
         self.limits.append((self.progress.step, limit))
@@ -1391,6 +1401,8 @@ class RecordingDirect(DirectStrategy):
             limit=limit,
             comparator=comparator,
         )
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def test_a_partial_delivery_waits_and_feeds_back_at_the_completion() -> None:
@@ -1628,7 +1640,7 @@ def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
     def record_issue(plan, candidates, **options):
         records = options.get("adopt")
         if records is not None and not isinstance(records, (list, tuple)):
-            records = [records]
+            records = StickyList([records])
         if records:
             adopted.append([int(record.request_id) for record in records])
         return issue(plan, candidates, **options)

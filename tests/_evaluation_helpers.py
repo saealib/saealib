@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from _support.sticky import StickyDict, StickyList
+
 from saealib.evaluators import (
     EvaluationHandle,
     EvaluationRequest,
@@ -15,12 +17,12 @@ from saealib.problem import Problem
 
 class _Evaluator(Evaluator):
     def __init__(self) -> None:
-        self.delivered: dict[int, EvaluationUpdate] = {}
-        self.submitted: list[EvaluationRequest] = []
+        self.delivered: dict[int, EvaluationUpdate] = StickyDict({})
+        self.submitted: list[EvaluationRequest] = StickyList([])
         self._delivered: set[int] = set()
         self._seen_in_pass: set[int] = set()
         self._released_in_pass = False
-        self.completion_order: list[int] = []
+        self.completion_order: list[int] = StickyList([])
 
     def evaluate_batch(self, x, problem):
         return SerialEvaluator().evaluate_batch(x, problem)

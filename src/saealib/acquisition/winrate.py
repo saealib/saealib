@@ -39,9 +39,9 @@ class WinRateAcquisition(AcquisitionFunction):
     them itself.
     """
 
-    reads = ("score",)
+    accepts = ("score",)
     requires_uncertainty = False
-    channel = "win_rate"
+    channels = ("win_rate",)
     # Win rate is not an objective-space quantity; it has no direction.
     direction_sensitive: bool = False
 

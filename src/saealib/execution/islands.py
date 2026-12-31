@@ -238,9 +238,10 @@ class Islands(Optimizer):
         population: Any,
         archive: Any,
         pareto_archive: Any,
-    ) -> None:
-        """Consume nothing; the islands keep their own results."""
-        del results, population, archive, pareto_archive
+    ) -> Any:
+        """Consume nothing and keep the population; the islands own their results."""
+        del results, archive, pareto_archive
+        return population
 
     def should_stop(self, observation: OptimizationState) -> bool:
         """Return whether the islands' own stop condition holds.
@@ -278,7 +279,10 @@ class Islands(Optimizer):
                 part = parts.get(position)
                 if part is None:
                     continue
-                diagnostics.extend(_max_fe_diagnostics(part, problems[position]))
+                from saealib.component._access import declaration_problem
+
+                with declaration_problem(problems[position]):
+                    diagnostics.extend(_max_fe_diagnostics(part, problems[position]))
                 if isinstance(island, Islands):
                     check_islands(island.islands)
 
@@ -300,7 +304,8 @@ class Islands(Optimizer):
                 component = tree[refusal_path]
                 message = (
                     f"{type(component).__name__} at {refusal_path} declares "
-                    "population.accepts_injected_rows=False, so the optimization "
+                    "population.accepts_injected_rows=False or "
+                    "accepts_population_change=False, so the optimization "
                     f"at {island_position} cannot take rows from outside"
                 )
                 diagnostics.append(

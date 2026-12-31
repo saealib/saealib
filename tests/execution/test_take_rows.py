@@ -24,6 +24,7 @@ from saealib.feedback import (
     TRUE,
 )
 from saealib.initializers import Initializer
+from saealib.population import Population
 
 
 def _archive_rows(archive: Any) -> tuple[list[int], list[Any], list[Any]]:
@@ -185,8 +186,8 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
             archive,
             *,
             comparator=None,
-        ) -> None:
-            return None
+        ) -> Population:
+            return population
 
     def shared(x: Any) -> np.ndarray:
         return np.array([float(np.sum((np.asarray(x) - 0.5) ** 2))])
@@ -378,8 +379,8 @@ def _predicted_result(problem: Problem, missing: bool) -> Optimizer:
     class Predicted(ScriptedStrategy):
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
-            super().apply_results(
+        ) -> Population:
+            population = super().apply_results(
                 results,
                 population,
                 archive,
@@ -398,6 +399,7 @@ def _predicted_result(problem: Problem, missing: bool) -> Optimizer:
             if not missing:
                 entry["f"] = np.asarray([1.0])
             archive.add(entry)
+            return population
 
     return Optimizer(
         strategy=Predicted(n=1),
@@ -502,9 +504,9 @@ def test_take_skips_existing_identifier_with_a_different_genome() -> None:
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             if self.added:
-                return
+                return population
             self.added = True
             parent = target["archive"]
             entry: dict[str, Any] = {}
@@ -518,6 +520,7 @@ def test_take_skips_existing_identifier_with_a_different_genome() -> None:
             entry["objective_source"] = np.uint8(OBJECTIVE_SOURCE_CODES[TRUE])
             entry["genome"] = self.problem.space.sample(1, self.rng).take([0])
             archive.add(entry)
+            return population
 
     inner = Optimizer(
         strategy=DuplicateIdStrategy(),
@@ -607,8 +610,9 @@ def test_take_warns_when_an_inner_row_was_already_archived_with_another_value(
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
-            del results, population, archive, comparator
+        ) -> Population:
+            del results, archive, comparator
+            return population
 
     optimizer = Optimizer(
         problem,

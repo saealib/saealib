@@ -53,7 +53,7 @@ class _Keeps(ProbeAcquisition):
             archive,
         )
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
 
@@ -306,7 +306,7 @@ def test_a_kwargs_override_passing_an_encoder_uses_a_new_frame(
 
 
 class _KeepsScores(_Keeps):
-    reads = ("score",)
+    accepts = ("score",)
 
 
 class _ScoreOutput(GlobalSurrogateManager):

@@ -269,6 +269,8 @@ class _Portfolio(ScriptedStrategy):
         plan = EvaluationPlan.of(candidates.get_array("id"))
         return Proposal(candidates=candidates, plan=plan)
 
+    reads = ("progress.gen", "progress.step", "progress.fe", "progress.decision_count")
+
 
 def test_a_custom_strategy_can_hold_several_algorithms_in_one_slot() -> None:
     problem = sphere_problem_bounded_by_five()

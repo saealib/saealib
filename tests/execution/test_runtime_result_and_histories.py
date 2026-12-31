@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.sticky import StickyList, StickySet
 
 from saealib import (
     DirectStrategy,
@@ -30,6 +31,7 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
+from saealib.population import Population
 from saealib.result import Result
 from saealib.strategies import OptimizationStrategy
 
@@ -74,10 +76,10 @@ class _ChildStepStrategy(OptimizationStrategy):
     ) -> None:
         self.child = child
         self.template = template
-        self.failures = set(failures)
-        self.branch_copies: list[Optimizer] = []
-        self.branch_observations: list[Any] = []
-        self.solve_results: list[Any] = []
+        self.failures = StickySet(failures)
+        self.branch_copies: list[Optimizer] = StickyList()
+        self.branch_observations: list[Any] = StickyList()
+        self.solve_results: list[Any] = StickyList()
 
     def propose(self, population, archive, *, limit, comparator=None):
         if self.progress.step >= 1:
@@ -116,6 +118,9 @@ class _ChildStepStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         pass
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 class _NestedStrategy(OptimizationStrategy):
@@ -131,6 +136,9 @@ class _NestedStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         pass
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 class _CopyCallsStrategy(OptimizationStrategy):
@@ -144,12 +152,12 @@ class _CopyCallsStrategy(OptimizationStrategy):
         fail_nested: bool = False,
     ) -> None:
         self.template = template
-        self.fail_steps = set() if fail_step is None else {fail_step}
+        self.fail_steps = StickySet() if fail_step is None else StickySet({fail_step})
         self.fail_nested = fail_nested
         self.run_step = 1
-        self.branch_copies: list[Optimizer] = []
-        self.branch_observations: list[Any] = []
-        self.solve_results: list[Any] = []
+        self.branch_copies: list[Optimizer] = StickyList()
+        self.branch_observations: list[Any] = StickyList()
+        self.solve_results: list[Any] = StickyList()
 
     def _run_calls(self, step: int) -> None:
         copy = self.branch(
@@ -194,6 +202,9 @@ class _CopyCallsStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         pass
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 class _HolderStrategy(OptimizationStrategy):
@@ -207,6 +218,7 @@ class _HolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         pass
+        return population
 
 
 class _IslandsRoot(Optimizer):
@@ -232,8 +244,9 @@ class _IslandsRoot(Optimizer):
                 island.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive) -> None:
+    def apply_results(self, results, population, archive, pareto_archive) -> Population:
         pass
+        return population
 
 
 def _entry_for(runtime: Runtime, position: str, *, key: Any = None) -> Any:
@@ -259,7 +272,7 @@ def _record_count(runtime: Runtime) -> int:
 
 
 def _record_events(runtime: Runtime) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
+    events: list[dict[str, Any]] = StickyList([])
 
     def on_request(event: Any) -> None:
         ctx = event.ctx

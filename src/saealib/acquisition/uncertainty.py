@@ -59,7 +59,7 @@ class MaxUncertainty(PointwiseAcquisition):
     Cybernetics-Part C*, 35(2), 183-194.
     """
 
-    reads = ("objective", "score", "constraint")
+    accepts = ("objective", "score", "constraint")
     requires_uncertainty = True
     # Uncertainty magnitude has no notion of objective direction.
     direction_sensitive: bool = False

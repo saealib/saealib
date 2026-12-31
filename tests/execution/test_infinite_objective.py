@@ -28,6 +28,7 @@ from saealib.execution.driving import Proposal, StepStatus
 from saealib.execution.transition import EvaluateRequest, Transition
 from saealib.feedback import ComparatorWorstFallback
 from saealib.initializers import Initializer
+from saealib.population import Population
 from saealib.surrogate import (
     GlobalSurrogateManager,
     RBFSurrogate,
@@ -133,7 +134,10 @@ def test_ib_worst_fallback_tells_every_row_when_population_holds_infinity(
             self.told.append(len(offspring))
             if len(offspring) != 10:
                 raise ValueError(f"needs 10 rows, got {len(offspring)}")
-            super().tell(population, offspring, feedback, comparator=comparator)
+            population = super().tell(
+                population, offspring, feedback, comparator=comparator
+            )
+            return population
 
     def objective(x: np.ndarray) -> np.ndarray:
         if x[0] < 0.1 and x[1] < 0.1:
@@ -474,8 +478,9 @@ def test_take_rows_warn_best_side(checked_runtime) -> None:
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
 
     optimizer = Optimizer(
         problem,

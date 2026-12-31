@@ -647,16 +647,21 @@ def _mismatch(
                 var_keyword
                 and role_parameter.kind is ParameterKind.KEYWORD_ONLY
                 and role_parameter.has_default
+                and receiver.kind is ParameterKind.POSITIONAL_OR_KEYWORD
+                and receiver.name == role_parameter.name
             ):
-                if (
-                    receiver.kind is ParameterKind.POSITIONAL_OR_KEYWORD
-                    and receiver.name == role_parameter.name
-                ):
-                    return (
-                        f"does not accept parameter {role_parameter.name!r} through "
-                        "**kwargs; the receiver is named the same, so the keyword "
-                        "would pass it twice"
-                    )
+                return (
+                    f"does not accept parameter {role_parameter.name!r} through "
+                    "**kwargs; the receiver is named the same, so the keyword "
+                    "would pass it twice"
+                )
+            if role_parameter.has_default:
+                continue
+            if (
+                var_keyword
+                and role_parameter.kind is ParameterKind.KEYWORD_ONLY
+                and role_parameter.has_default
+            ):
                 continue
             return (
                 f"does not accept parameter {role_parameter.name!r}; a role "
@@ -694,13 +699,20 @@ def _mismatch(
         for parameter in role_method_definition.parameters
         if parameter.kind in _POSITIONAL_KINDS
     ]
+    required_positional = [
+        parameter for parameter in role_positional if not parameter.has_default
+    ]
     actual_positional = [
         parameter for parameter in actual if parameter.kind in _POSITIONAL_KINDS
     ]
-    if len(actual_positional) < len(role_positional):
+    if len(actual_positional) < len(required_positional):
         return "accepts fewer positional parameters than the role"
+    actual_names = {parameter.name for parameter in actual}
+    retained_positional = [
+        parameter for parameter in role_positional if parameter.name in actual_names
+    ]
     for index, (role_parameter, parameter) in enumerate(
-        zip(role_positional, actual_positional)
+        zip(retained_positional, actual_positional)
     ):
         if parameter.name != role_parameter.name:
             return f"moves parameter {role_parameter.name!r} away from position {index}"
@@ -709,8 +721,7 @@ def _mismatch(
             continue
         if parameter.kind in _VARIADIC_KINDS:
             continue
-        if not parameter.has_default:
-            return f"adds required parameter {parameter.name!r}"
+        return f"adds parameter {parameter.name!r} that the role does not take"
     return None
 
 
@@ -813,11 +824,66 @@ def register_role(base: type, definition: Role) -> Role:
         return _register_role(base, definition)
 
 
+def _base_optionals(base: type, definition: Role) -> Role:
+    """Add the optional parameters the role base method declares.
+
+    A library role method may later add an optional argument.  The role table
+    keeps it so a caller may pass it, while an override that does not name it
+    is still accepted and called without it.
+    """
+    methods: list[RoleMethod] = []
+    changed = False
+    for method in definition.methods:
+        raw = _class_dict(base).get(method.name)
+        if type(raw) is not types.FunctionType:
+            methods.append(method)
+            continue
+        try:
+            parameters = inspect.signature(raw, follow_wrapped=False).parameters
+        except (TypeError, ValueError):
+            methods.append(method)
+            continue
+        known = set(method.parameter_names)
+        extra: list[ParameterSpec] = []
+        for parameter in tuple(parameters.values())[1:]:
+            if parameter.name in known:
+                continue
+            if parameter.kind not in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            ):
+                continue
+            if parameter.default is inspect.Parameter.empty:
+                continue
+            if not _is_role_default(parameter.default):
+                continue
+            extra.append(
+                ParameterSpec(
+                    parameter.name,
+                    kind=ParameterKind.KEYWORD_ONLY,
+                    default=parameter.default,
+                )
+            )
+        if extra:
+            changed = True
+            methods.append(
+                RoleMethod(
+                    name=method.name,
+                    parameters=(*method.parameters, *extra),
+                    returns=method.returns,
+                )
+            )
+        else:
+            methods.append(method)
+    return Role(name=definition.name, methods=tuple(methods)) if changed else definition
+
+
 def _register_role(base: type, definition: Role) -> Role:
     if not isinstance(base, type):
         raise ValidationError("A role is registered for a class")
     if not isinstance(definition, Role):
         raise ValidationError("A registered role must be a Role value")
+    definition = _base_optionals(base, definition)
     existing = _registrations_for(_REGISTRATIONS, base)
     for registration in existing:
         if registration.role is definition:

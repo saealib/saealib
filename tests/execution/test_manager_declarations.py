@@ -86,18 +86,21 @@ def _stating(predicts: Any, uncertainty: Any = False, **kinds: str | None) -> An
 
 
 class _Labels(PointwiseAcquisition):
-    reads = ("score",)
+    accepts = ("score",)
     requires_uncertainty = False
 
     def compute_reference(self, archive, rng=None):
         return None
 
     def score(self, prediction, reference=None, rng=None):
-        return prediction.channels[self.channel].value[:, 0]
+        channel = prediction.channels.get(self.channels[0])
+        if channel is None:
+            channel = prediction.channels[prediction._main]
+        return channel.value[:, 0]
 
 
 class _Ranks(_Labels):
-    channel = "rank"
+    channels = ("rank",)
 
 
 def _codes(manager: Any, acquisition: Any) -> list[tuple[Severity, str]]:
@@ -284,7 +287,7 @@ def test_a_channel_that_states_no_kind_is_refused_before_it_is_scored(
     scored: list[Any] = []
 
     class Watching(MeanPrediction):
-        reads = ("objective", "score", "constraint")
+        accepts = ("objective", "score", "constraint")
         requires_uncertainty = False
 
         def score(self, prediction, reference=None, rng=None):
@@ -339,7 +342,7 @@ def test_the_declaration_counts_for_what_is_returned(
     seen: list[np.ndarray] = []
 
     class Watching(MeanPrediction):
-        reads = ("objective", "score")
+        accepts = ("objective", "score")
         requires_uncertainty = False
 
         def score(self, prediction, reference=None, rng=None):
@@ -358,7 +361,7 @@ def test_one_declared_kind_leaves_the_kind_another_channel_states(
     kinds: list[dict[str, str | None]] = []
 
     class Watching(_Labels):
-        reads = ("score",)
+        accepts = ("score",)
         requires_uncertainty = False
 
         def score(self, prediction, reference=None, rng=None):
@@ -437,7 +440,7 @@ def test_training_set_is_the_first_suggested_declaration() -> None:
 
 
 class _Rank(PointwiseAcquisition):
-    reads = ("score",)
+    accepts = ("score",)
     requires_uncertainty = False
 
     def compute_reference(self, archive, rng=None):
@@ -545,18 +548,19 @@ def test_a_custom_strategy_refuses_an_unmarked_unknown_channel(
 
 def _labels_on_channel(channel: str, uncertainty: Any = False) -> Any:
     class ReadChannel(PointwiseAcquisition):
-        reads = ("score",)
+        accepts = ("score",)
         requires_uncertainty = uncertainty
-        _channel_name = channel
-
-        def __init__(self):
-            self.channel = channel
+        channels = (channel,)
 
         def compute_reference(self, archive, rng=None):
             return None
 
         def score(self, prediction, reference=None, rng=None):
-            return prediction.channels[channel].value[:, 0]
+            name = self.channels[0]
+            selected = prediction.channels.get(
+                name, prediction.channels.get(prediction._main)
+            )
+            return selected.value[:, 0]
 
     return ReadChannel()
 
@@ -575,7 +579,7 @@ def test_a_channel_that_cannot_be_verified_warns_and_refuses_a_missing_one(
     assert refusal.value.code == "missing_acquisition_channel"
     assert "the prediction has only ['objective']" in str(refusal.value)
     assert (
-        "Write channel = '<name>' in the acquisition function to read another one"
+        "Write channels = ('<name>',) in the acquisition function to read another one"
         in str(refusal.value)
     )
     assert len(evaluated) == 8
@@ -698,7 +702,7 @@ def test_a_composite_subclass_with_its_own_evaluate_checks_whole_channels(
     checked_runtime: Any,
 ) -> None:
     class Whole(CompositeAcquisition):
-        reads = ("objective",)
+        accepts = ("objective",)
         requires_uncertainty = False
 
         def evaluate(  # ty: ignore[incompatible-method-override]
@@ -713,7 +717,7 @@ def test_a_composite_subclass_with_its_own_evaluate_checks_whole_channels(
             return AcquisitionResult(scores=prediction.value[:, 0].copy())
 
     class Logged(CompositeAcquisition):
-        reads = ("objective",)
+        accepts = ("objective",)
         requires_uncertainty = False
 
         def evaluate(  # ty: ignore[incompatible-method-override]
@@ -761,7 +765,7 @@ def test_a_declaration_refuses_a_different_marked_kind(
     checked_runtime: Any,
 ) -> None:
     class ConstraintReader(PointwiseAcquisition):
-        reads = ("constraint",)
+        accepts = ("constraint",)
         requires_uncertainty = False
 
         def compute_reference(self, archive, rng=None):

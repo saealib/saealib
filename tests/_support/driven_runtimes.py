@@ -47,7 +47,7 @@ class ScriptedOptimizer(Optimizer):
 
     def apply_results(self, results, population, archive, pareto_archive):
         assert self.strategy is not None
-        self.strategy.apply_results(results, population, archive)
+        return self.strategy.apply_results(results, population, archive)
 
 
 def scripted_optimizer_root(

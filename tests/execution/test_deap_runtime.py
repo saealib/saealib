@@ -63,6 +63,7 @@ from saealib.execution.preparation import (
 )
 from saealib.initializers import RandomInitializer as DrivenRandom
 from saealib.mutation import DeapMutation
+from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies.direct import DirectStrategy
@@ -131,7 +132,7 @@ class _FailingUpdateCma(cma.Strategy):
     """Draw from both global states and then fail update."""
 
     def update(self, population: Any) -> None:
-        del population
+        pass
         np.random.random()  # noqa: NPY002
         random.random()
         raise RuntimeError("the update failed")
@@ -147,7 +148,7 @@ class _StaticStrategy:
         return [ind_init(row) for row in self.rows]
 
     def update(self, population: Any) -> None:
-        del population
+        pass
 
 
 class _LockedStrategy:
@@ -179,11 +180,14 @@ class _FailingTellComponent(DeapGenerateUpdateAlgorithm):
         feedback: Any,
         *,
         comparator: Any,
-    ) -> None:
-        super().tell(population, offspring, feedback, comparator=comparator)
+    ) -> Population:
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
         if _TELL_FAILURES["remaining"]:
             _TELL_FAILURES["remaining"] -= 1
             raise RuntimeError("the tell failed")
+        return population
 
 
 class _RefillableFailingTell(_FailingTellComponent):

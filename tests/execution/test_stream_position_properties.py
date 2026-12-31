@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+from _support.sticky import StickyDict, StickyList
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -39,7 +40,8 @@ class _FastEvaluator(Evaluator):
 
 class _Draw(Component):
     def __init__(self, count=2, seed=None):
-        self.count, self.seed, self.draws = count, seed, []
+        self.count, self.seed = count, seed
+        self.draws = StickyList()
 
     def draw(self):
         values = tuple(float(v) for v in self.rng.random(self.count))
@@ -64,8 +66,8 @@ class _StreamStrategy(OptimizationStrategy):
         self.right = _Draw(count)
         self.extra = _Draw(count) if extra else None
         self.fail_step, self.fail_phase = fail_step, fail_phase
-        self.fail_state = {"done": False}
-        self.trace = []
+        self.fail_state = StickyDict({"done": False})
+        self.trace = StickyList()
 
     def propose(self, population, archive, *, limit, comparator=None):
         left, right = self.left.draw(), self.right.draw()
@@ -82,7 +84,7 @@ class _StreamStrategy(OptimizationStrategy):
         return Proposal(candidates=population.extract([0]), generations=1)
 
     def apply_results(self, results, population, archive, *, comparator=None):
-        del results, population, archive, comparator
+        del results, archive, comparator
         if (
             self.fail_phase == "apply_results"
             and self.progress.step == self.fail_step
@@ -90,6 +92,9 @@ class _StreamStrategy(OptimizationStrategy):
         ):
             self.fail_state["done"] = True
             raise RuntimeError("apply_results failed once")
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def _run(seed, steps, count, **options):

@@ -193,7 +193,7 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
     (Constraint-handling with independent surrogates.)
     """
 
-    reads = ("objective", "constraint")
+    accepts = ("objective", "constraint")
     requires_uncertainty = True
     # Feasibility probability has no notion of objective direction.
     direction_sensitive: bool = False
@@ -379,7 +379,7 @@ class ProductOfFeasibility(PointwiseAcquisition):
     Conceptual origin also draws on Eriksson & Poloczek (2021), SCBO.
     """
 
-    reads = ("objective", "constraint")
+    accepts = ("objective", "constraint")
     requires_uncertainty = True
     # Feasibility probability has no notion of objective direction.
     direction_sensitive: bool = False

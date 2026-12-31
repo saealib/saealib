@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from _support.collection_helpers import collection_ids, visible_collection_ids
+from _support.sticky import StickyList
 from _support.strategy_builders import GA_OPERATOR_FIELDS, plain_ga
 from saealib import GA, PSO
 from saealib.execution.driving import Proposal
@@ -16,8 +17,8 @@ class RecordingStepStrategy(OptimizationStrategy):
     """Record the step and the population each generation is asked for."""
 
     def __init__(self) -> None:
-        self.proposed: list[tuple[int, list[int]]] = []
-        self.applied: list[int] = []
+        self.proposed: list[tuple[int, list[int]]] = StickyList()
+        self.applied: list[int] = StickyList()
 
     def propose(self, population, archive, *, limit, comparator=None):
         self.proposed.append((self.progress.step, visible_collection_ids(population)))
@@ -25,6 +26,9 @@ class RecordingStepStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         self.applied.append(self.progress.step)
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def recording_ga(
@@ -51,11 +55,11 @@ class RecordingGA(GA):
         self, *, fail_ask_at: Any = (), fail_tell_at: Any = (), **options: Any
     ) -> None:
         super().__init__(**options)
-        self.fail_ask_at = list(fail_ask_at)
-        self.fail_tell_at = list(fail_tell_at)
-        self.asks: list[int] = []
-        self.probs: list[float] = []
-        self.tells: list[list[int]] = []
+        self.fail_ask_at = StickyList(fail_ask_at)
+        self.fail_tell_at = StickyList(fail_tell_at)
+        self.asks: list[int] = StickyList()
+        self.probs: list[float] = StickyList()
+        self.tells: list[list[int]] = StickyList()
 
     def ask(self, population, archive, *, n_offspring, comparator):
         self.asks.append(int(n_offspring))
@@ -69,11 +73,14 @@ class RecordingGA(GA):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
         self.tells.append(collection_ids(offspring))
         if self.fail_tell_at and self.fail_tell_at[0] == len(self.tells):
             self.fail_tell_at.pop(0)
             raise RuntimeError("the feedback was refused")
+        return population
 
 
 class CountingSwarm(PSO):
@@ -81,7 +88,7 @@ class CountingSwarm(PSO):
 
     def __init__(self, **options: Any) -> None:
         super().__init__(**options)
-        self.asks: list[int] = []
+        self.asks: list[int] = StickyList()
 
     def ask(self, population, archive, *, n_offspring, comparator):
         self.asks.append(1)
@@ -98,5 +105,8 @@ class RecordingSwarm(PSO):
         self.tells = 0
 
     def tell(self, population, offspring, feedback, *, comparator):
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
         self.tells += 1
+        return population

@@ -107,8 +107,14 @@ def _ga() -> GA:
 
 @register("PresetSharedCountingStrategy")
 class _SharedCountingStrategy(ScriptedStrategy):
-    reads_shared = ("v",)
-    writes_shared = ("v",)
+    reads = (
+        "shared.v",
+        "progress.step",
+        "progress.fe",
+        "progress.gen",
+        "progress.decision_count",
+    )
+    writes = ("shared.v",)
 
     def __init__(self, n: int = 1) -> None:
         super().__init__(n=n)
@@ -473,6 +479,7 @@ class _TwoPartHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @pytest.mark.parametrize(
@@ -832,6 +839,7 @@ class _RegistrySpecStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @register("PresetTemplateHolderStrategy")
@@ -845,6 +853,7 @@ class _TemplateHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @register("PresetProblemHolderStrategy")
@@ -858,6 +867,7 @@ class _ProblemHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @register("PresetPipelineHolderStrategy")
@@ -870,6 +880,7 @@ class _PipelineHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @register("PresetVarargHolderStrategy")
@@ -883,6 +894,7 @@ class _VarargHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 def test_problem_argument_is_not_written_as_a_component(tmp_path: Path) -> None:
@@ -1511,6 +1523,43 @@ def test_deferred_surrogate_preset_keeps_constrained_defaults(
         assert manager_again.surrogate.alpha == pytest.approx(0.123)
     finally:
         runtime_again.close()
+
+
+def test_default_preset_creates_and_runs_on_constrained_problem_silently(
+    tmp_path: Path, checked_runtime: Any
+) -> None:
+    constrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    optimizer = driving.Optimizer(
+        None,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        initializer=LHSInitializer(4, 4),
+        termination=max_fe(8),
+    )
+    path = save_preset(optimizer, tmp_path / "deferred_constrained.yaml")
+    reloaded = driving.Optimizer(constrained, **load_preset(path))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with checked_runtime(reloaded, seed=1) as runtime:
+            manager = runtime.optimizer.strategy.surrogate_manager
+            assert isinstance(manager, LocalSurrogateManager)
+            assert manager.targets == ["f", "g"]
+            result = runtime.run()
+    assert result.fe > 0
+    assert not [
+        item
+        for item in caught
+        if issubclass(item.category, RuntimeWarning)
+        and "constraints_not_learned" in str(item.message)
+    ]
 
 
 def test_deferred_surrogate_preset_preserves_explicit_manager_settings(
@@ -2383,6 +2432,7 @@ def test_preset_with_unknown_component_and_shared_values_saves_and_can_be_filled
 
         def apply_results(self, results, population, archive, *, comparator=None):
             pass
+            return population
 
     inner = _AttributeReadingSharedOptimizer(
         strategy=_LocalLabelledStrategy("inner"),
@@ -2451,6 +2501,7 @@ def test_unknown_placeholder_in_another_branch_does_not_bypass_shared_value_refu
 
         def apply_results(self, results, population, archive, *, comparator=None):
             pass
+            return population
 
     inner = _AttributeReadingSharedOptimizer(
         strategy=_CountingComponentStrategy("ok"), shared={"v": 5}
@@ -2627,6 +2678,7 @@ def test_type_dependent_optimizer_with_unknown_component_saves_and_fills(
 
         def apply_results(self, results, population, archive, *, comparator=None):
             pass
+            return population
 
     inner = factory(_LocalStrategy())
     holder = _TemplateHolderStrategy(inner, ratio=0.7)
@@ -2664,6 +2716,7 @@ def test_doubling_optimizer_with_unknown_component_saves_with_shared_warning(
 
         def apply_results(self, results, population, archive, *, comparator=None):
             pass
+            return population
 
     inner = _DoublingUnknownSharedOptimizer(strategy=_LocalStrategy(), shared={"v": 5})
     holder = _TemplateHolderStrategy(inner, ratio=0.7)

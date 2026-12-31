@@ -26,7 +26,7 @@ Behavior is carried by role methods defined on a component base class such as `A
 `role_method`, `roles_of`, and `register_role` in `saealib.component` expose the role table; a user normally subclasses the base class instead of registering a new role.
 Role methods are validated for compatible overrides, and calls made through a role boundary are observed by the runtime.
 
-Components do not hold the working collections they update through `Population` arguments; a strategy receives the step's working population and archive and returns a `Proposal` or modifies the population in place through its documented contract.
+Components do not hold the working collections they update through `Population` arguments; a strategy receives the step's working population and archive, returns a `Proposal` from `propose()`, and returns the next `Population` from `apply_results()` without changing the given collections.
 
 ```python
 import numpy as np
@@ -50,7 +50,7 @@ A run binds `rng` and `problem` while the component is active, and a change to `
 
 ## Progress counters
 
-A component reads the counters of its optimization through `self.progress` inside a run or a `standalone` block. Each read returns a fresh `Progress` carrying `step`, `fe`, `gen`, and `decision_count`: `fe` counts submitted rows, so it also advances inside `ask` when `solve()` evaluates the same problem, includes rows still in flight with asynchronous evaluation, and includes rows that arrived earlier in the same step when the run refills; `gen` counts finished generations. Inside a termination condition each counter equals the same counter of the observation. `max_fe` is the evaluation bound known from the termination and the problem's `source` chain, and `ratio` is `min(1, fe / max_fe)`, or `1` when `max_fe` is `0`. See [Termination](../concepts/execution_and_evaluation/termination.md) for the bound rules, `reads_max_fe`, and islands.
+A component reads the counters of its optimization through `self.progress` inside a run or a `standalone` block. Each read returns a fresh `Progress` carrying `step`, `fe`, `gen`, and `decision_count`: `fe` counts submitted rows, so it also advances inside `ask` when `solve()` evaluates the same problem, includes rows still in flight with asynchronous evaluation, and includes rows that arrived earlier in the same step when the run refills; `gen` counts finished generations. Inside a termination condition each counter equals the same counter of the observation. `max_fe` is the evaluation bound known from the termination and the problem's `source` chain, and `ratio` is `min(1, fe / max_fe)`, or `1` when `max_fe` is `0`. See [Termination](../concepts/execution_and_evaluation/termination.md) for the bound rules, `reads = ("progress.max_fe",)`, and islands.
 
 ```python
 import numpy as np
@@ -58,7 +58,7 @@ import saealib as sl
 
 
 class RecordedMutation(sl.MutationPolynomial):
-    reads_max_fe = True
+    reads = ("progress.max_fe",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
         self.last_progress = self.progress
@@ -102,11 +102,11 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 ## Shared values
 
-`Optimizer(..., shared={"name": value})` supplies start values that every component of the optimization reads and writes as `self.shared[name]`. A value is a number, a string, `None`, a numeric array, or a tuple of these; NumPy scalars become Python numbers, and arrays are copied on entry and handed out read-only. A component declares the names it reads in `reads_shared` and the names it writes in `writes_shared` (both default to `()`, and a write also allows reading). The view supports item access, `in`, iteration, and `len` over the declared names, and reading or writing an undeclared name raises `ConfigurationError` with code `undeclared_shared_value` naming the line to add. Arrays are not modified in place; write a new array as `self.shared["v"] = self.shared["v"] + 1`. Each copy made for a fold or a held-out row during accuracy evaluation binds `self.rng`, `self.problem`, `self.progress`, and `self.shared` as in the original; its shared values are taken from the current values when a component of the copy first uses `self.shared`, arrays stay read-only and are not copied, and a shared write stays in that copy.
+`Optimizer(..., shared={"name": value})` supplies start values that every component of the optimization reads and writes as `self.shared[name]`. A value is a number, a string, `None`, a numeric array, or a tuple of these; NumPy scalars become Python numbers, and arrays are copied on entry and handed out read-only. A component declares the dotted names it reads in `reads` and the names it writes in `writes`, such as `"shared.count"` or `"progress.max_fe"` (both default to `()`, and a write also allows reading). The view supports item access, `in`, iteration, and `len` over the declared names, and reading or writing an undeclared name raises `ConfigurationError` with code `undeclared_shared_value` naming the line to add. Arrays are not modified in place; write a new array as `self.shared["v"] = self.shared["v"] + 1`. Each copy made for a fold or a held-out row during accuracy evaluation binds `self.rng`, `self.problem`, `self.progress`, and `self.shared` as in the original; its shared values are taken from the current values when a component of the copy first uses `self.shared`, arrays stay read-only and are not copied, and a shared write stays in that copy.
 
 Start values belong to the `Optimizer` and do not change; every run, island, and `solve()`/`branch()` copy starts from its own copy. `solve(..., shared=)` and `branch(..., shared=)` replace the start values of that copy only: a name not given keeps the template's value, a name the template has no start value for raises `unknown_shared_value`, and a failed call leaves the template's values unchanged. A write is journaled for the trial and returns to the last published value when the step fails or is retried; it survives replacing a component during the run. Writes are allowed only in the methods the run calls, such as `mutate_batch`, during a step, and in a `standalone` block; termination conditions and commit points raise `shared_write_outside_step`. With asynchronous evaluation, the order in which results arrive decides the order in which component writes happen.
 
-Before the run, at a replacement, and for templates, preparation refuses a declared name without a start value (`unknown_shared_value`) and two components of one optimization that write the same name (`shared_value_written_twice`); an unused start value is allowed. `reads_shared` and `writes_shared` must be tuples of non-empty strings or properties, refused at class definition with `unknown_declared_value`, and a subclass value replaces the inherited one. `shared` is reserved like `progress`; controllers cannot access it, and `minimize()` and `maximize()` do not take `shared=`. `Islands` takes no `shared=`; pass the start values to the `Optimizer` of each island. `to_spec()` and `save_preset()` write the optimizer's shared start values, never its running values; arrays of `longdouble` or `clongdouble` dtype are refused with `ConfigurationError` (`shared_values_not_serializable`). Saving an `Optimizer` subclass that has its own constructor and holds shared values runs that constructor once more on the written arguments unless an argument that could not be written is among them (supply the missing argument with `fill`, keyed by the marker's position), and refuses with `shared_values_not_serializable` when they do not give back the same shared values; the check is not made when `shared` is empty or an argument that could not be written is among the arguments, so arguments changed after construction can give other shared values after loading.
+Before the run, at a replacement, and for templates, preparation refuses a declared name without a start value (`unknown_shared_value`); an unused start value is allowed. `reads` and `writes` must be tuples of dotted names or properties, refused at class definition with `unknown_declared_value`; a built-in base class keeps its own declarations and a subclass adds its own, while among ordinary user classes a subclass value replaces the inherited one. `shared` is reserved like `progress`; controllers cannot access it, and `minimize()` and `maximize()` do not take `shared=`. `Islands` takes no `shared=`; pass the start values to the `Optimizer` of each island. `to_spec()` and `save_preset()` write the optimizer's shared start values, never its running values; arrays of `longdouble` or `clongdouble` dtype are refused with `ConfigurationError` (`shared_values_not_serializable`). Saving an `Optimizer` subclass that has its own constructor and holds shared values runs that constructor once more on the written arguments unless an argument that could not be written is among them (supply the missing argument with `fill`, keyed by the marker's position), and refuses with `shared_values_not_serializable` when they do not give back the same shared values; the check is not made when `shared` is empty or an argument that could not be written is among the arguments, so arguments changed after construction can give other shared values after loading.
 
 ```python
 import numpy as np
@@ -114,7 +114,7 @@ import saealib as sl
 
 
 class CountingMutation(sl.MutationPolynomial):
-    writes_shared = ("count",)
+    writes = ("shared.count",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
         self.shared["count"] = self.shared["count"] + 1
@@ -122,7 +122,7 @@ class CountingMutation(sl.MutationPolynomial):
 
 
 class RecordingCrossover(sl.CrossoverSBX):
-    reads_shared = ("count",)
+    reads = ("shared.count",)
 
     def crossover_batch(self, parents_batch, bounds=None, rng=None):
         self.last_count = self.shared["count"]
@@ -165,7 +165,7 @@ from saealib.execution.driving import Proposal
 
 
 class OffsetMutation(sl.MutationPolynomial):
-    reads_shared = ("offset",)
+    reads = ("shared.offset",)
 
     def mutate_batch(self, candidates_batch, mutate_range, rng=None):
         self.last_offset = self.shared["offset"]
@@ -191,6 +191,7 @@ template = sl.Optimizer(
 
 class LocalSearch(sl.OptimizationStrategy):
     requires_surrogate = False
+    reads = ("progress.step",)
 
     def __init__(self, template):
         self.template = template
@@ -206,7 +207,7 @@ class LocalSearch(sl.OptimizationStrategy):
         return Proposal(candidates=population.empty_like())
 
     def apply_results(self, results, population, archive, *, comparator=None):
-        pass
+        return population
 
 
 problem = sl.Problem(
@@ -229,7 +230,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 ## Standalone blocks
 
-`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)` binds the component and every child for the block, yields the component, and always unbinds them. The counters of a block remain as given; while a strategy with inner generations runs, its finished inner generations are added to `gen`. `GenerationBasedStrategy.propose` starts again from the given `gen`; an overridden `propose` that reads `self.progress.gen` before it calls `super().propose()` still sees the finished inner generations of the preceding proposal in the same block. Open a new block for each step; runs are not affected. `shared` gives the values components read and write as `self.shared` until the block ends, without changing the caller's dict or arrays. `max_fe` gives the evaluation bound components read as `self.progress.max_fe` and `self.progress.ratio`; omitted, those reads raise `ConfigurationError` with code `unknown_max_fe` and point to `max_fe=`. `standalone` does not refuse a component with `reads_max_fe = True`. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
+`standalone(component, *, problem=None, rng=None, fe=0, gen=0, step=0, decision_count=0, max_fe=None, shared=None)` binds the component and every child for the block, yields the component, and always unbinds them. The counters of a block remain as given; while a strategy with inner generations runs, its finished inner generations are added to `gen`. `GenerationBasedStrategy.propose` starts again from the given `gen`; an overridden `propose` that reads `self.progress.gen` before it calls `super().propose()` still sees the finished inner generations of the preceding proposal in the same block. Open a new block for each step; runs are not affected. `shared` gives the values components read and write as `self.shared` until the block ends, without changing the caller's dict or arrays. `max_fe` gives the evaluation bound components read as `self.progress.max_fe` and `self.progress.ratio`; omitted, those reads raise `ConfigurationError` with code `unknown_max_fe` and point to `max_fe=`. `standalone` does not refuse a component that declares `reads = ("progress.max_fe",)`. It refuses a component already bound by a run or another block before changing anything. Without `problem`, reading `self.problem` raises `component_unbound`. Every bound component draws from the generator bound to it: a component with an explicit `seed` gets a fresh generator from that seed and ignores `rng`; every other component uses `rng`, or one fresh standalone generator when `rng` is omitted. A transform set with `with_transform` has no effect inside a block without a problem. A role call that numbers candidates inside a block, such as `ask`, does so from the population it is given without knowing an archive, so new candidate IDs can repeat IDs an archive of the same run holds. When the block ends, also by an exception or a failed binding, every component's remembered direction returns to its value at entry to the block.
 
 ```python
 import numpy as np
@@ -276,9 +277,19 @@ If the default must be an instance of your own class, define `__reduce__` to ret
 
 Components are bound when `Optimizer.create_runtime()` prepares the run's copy. After that, writing a bound component's attribute from outside its own role execution is refused: the root message points to `runtime.optimizer.pending`, and a descendant message points to a positioned `SetParameter` or `ReplaceComponent` request. The run applies accepted changes at the next commit point.
 
+## Outside population changes and rollback
+
+`Algorithm.tell()` and `OptimizationStrategy.apply_results()` return the next `Population`, leave the given populations and arrays unchanged, and return a `Population` (returning `None` is refused, as is a population with repeated candidate IDs, with `duplicate_population_ids`). The same contract applies inside `standalone` blocks. Repeated seats (for example particles sharing one solution ID) are kept in method state, not as duplicate population rows.
+
+A role call is rolled back when it raises: component attributes, slots, built-in containers (`list`, `dict` including `Counter`, `OrderedDict`, `defaultdict`, and subclasses with their own attributes and update methods, `set`, `deque`, `bytearray`, `array`), user objects and their `__slots__`, owned NumPy generators, Python `random.Random` state, and `saealib.population` objects such as `Population` return to their values at the call boundary, including changes made in nested components and `shared` values written inside the failed call. Iterators such as `itertools.count` and other objects whose state is not held in ordinary attributes are not restored; keep the current position in an ordinary integer attribute when it must roll back. State held in objects from excluded packages (`sklearn`, `torch`, `scipy`, `deap`, `pymoo`, `joblib`, `xgboost`, `lightgbm`) is not copied or restored, including instances of user classes derived from classes in those packages. On any rollback, of a role call or of a step, one `RuntimeWarning` names every component attribute that reaches such an object through built-in containers or user objects, with its module (for example `MyStrategy.model (sklearn.linear_model._base)`), and says that it was not restored and may have changed. Holders such as a bound method (`model.predict`), a `functools.partial`, a closure, or a class attribute are not named. The warning does not prove that the object changed: it is emitted whether or not the object's content changed, and successful calls do not inspect the object's content. A fitted estimator therefore remains fitted with the coefficients and other state it has when the rollback occurs. A warning does not replace the original failure even when `RuntimeWarning` is treated as an error. An attribute that cannot be copied raises `ConfigurationError` (`uncopyable_attribute`) naming the attribute when a failed call has to restore its change; a successful call does not check copyability, so a lock or another noncopyable object assigned during a successful call is kept and is only detected later if a failed call has to restore it. An inner role call that fails restores only its own changes, so an outer method may catch the failure and keep earlier successful work.
+
+Rollback backups are taken at entry to each outer role boundary, so mutable state is copied there: a large writable array, container, or ordinary object adds copying cost to every top-level call of a component that holds it, even when the call does not change it. Nested boundaries reuse unchanged backups from the enclosing snapshot. Immutable values and read-only NumPy arrays are not copied by these backups, so hold a large constant array read-only (`array.setflags(write=False)`) to avoid the repeated boundary copies; the run's prepared copy keeps the flag.
+
+When rows of a population are replaced from outside the method (migration or population editing), an algorithm that keeps state derived from the whole population implements `on_population_change(population, removed, added)` and rebuilds it there. An algorithm that cannot accept outside rows declares `accepts_population_change = False` (or `_assumptions = {"population.accepts_injected_rows": False}`); islands refuse such a setup before the run and row injection is refused at acceptance. A component with neither hook nor opt-out that keeps running state changed since the run started gets a `RuntimeWarning` naming those attributes when rows change from outside. The hook declaration must be callable with three arguments, and `accepts_population_change` and `_assumptions` values must be booleans.
+
 ## Invariants and diagnostics
 
-Reserved names cannot be declared by a subclass or assigned on an instance; violations raise `ConfigurationError` with code `reserved_attribute`. `reads_max_fe` must be a bool or a property, and `reads_shared` and `writes_shared` must be tuples of non-empty strings or properties; another declaration raises `ConfigurationError` with code `unknown_declared_value` when the class is defined, and an invalid value returned by a property is refused before the run. Reading `rng`, `problem`, `progress`, or `shared` while a column declaration runs raises `declaration_reads_bound_name`. A setting with no `@runtime_parameters` or `@updates` declaration is still changed by `SetParameter` or `pending`: the run rebuilds the component from its constructor arguments, so state the constructor does not restore is lost. Calling `component.set_params(name=...)` with an undeclared name raises `ConfigurationError` with code `parameter_not_settable`, and assigning a bound component's attribute directly is refused with `component_write_needs_pending`.
+Reserved names cannot be declared by a subclass or assigned on an instance; violations raise `ConfigurationError` with code `reserved_attribute`. `reads` and `writes` must be tuples of dotted names or properties; another declaration raises `ConfigurationError` with code `unknown_declared_value` when the class is defined, and an invalid value returned by a property is refused before the run. A component that reads progress counters declares every one it reads (`step`, `fe`, `gen`, `decision_count`, `max_fe`, `ratio`) in `reads` too (for example `reads = ("progress.max_fe", "progress.step")`); reading an undeclared value in a role method raises `ConfigurationError` with code `undeclared_access`. `create_runtime()` warns before the first evaluation about detectable missing declarations, `check_problem()` warnings, and other problem-dependent preparation warnings. Reading `rng`, `problem`, `progress`, or `shared` while a column declaration runs raises `declaration_reads_bound_name`. A setting with no `@runtime_parameters` or `@updates` declaration is still changed by `SetParameter` or `pending`: the run rebuilds the component from its constructor arguments, so state the constructor does not restore is lost. Calling `component.set_params(name=...)` with an undeclared name raises `ConfigurationError` with code `parameter_not_settable`, and assigning a bound component's attribute directly is refused with `component_write_needs_pending`.
 
 A component that changes a setting inside its own role method changes its ordinary attribute; a caller that wants a rollback-safe change uses `pending` or a runtime command so it is validated and recorded at the commit point.
 

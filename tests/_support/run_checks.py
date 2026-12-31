@@ -16,6 +16,7 @@ from _support.run_components import (
     scripted_problem,
 )
 from _support.run_model import SOURCE, Change, Rule, RunModel, same
+from _support.sticky import StickyDict, StickyList
 from _support.values import check_publication, recorded_problem, verify_run
 from _support.values_recording import Published
 from saealib import (
@@ -79,11 +80,11 @@ class CheckedRun(RunModel):
             on_rejection=on_rejection,
         )
         self.component = self.runtime.optimizer.strategy.source
-        self.part_copies: dict[int, tuple[Any, Any]] = {}
-        self.snapshots: list[Published] = []
+        self.part_copies: dict[int, tuple[Any, Any]] = StickyDict()
+        self.snapshots: list[Published] = StickyList()
         self.recorder.watch(self.runtime)
         self.starts, self.sound = 0, True
-        self.heard: list[tuple[str, int]] = []
+        self.heard: list[tuple[str, int]] = StickyList()
         callbacks = self.runtime.callbacks
         for kind, name in (
             (RunStartEvent, "start"),
@@ -337,7 +338,7 @@ class CheckedRun(RunModel):
         del root.strategy.pending.source
         del root.strategy.source.pending.scale
         del root.strategy.source.pending.part
-        self.queue = []
+        self.queue = StickyList([])
 
     def finish(self) -> None:
         """Replace a component, step, close, and compare with a clean run."""

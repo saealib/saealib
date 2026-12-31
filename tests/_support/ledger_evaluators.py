@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from _support.sticky import StickyDict, StickyList, StickySet
 from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationHandle,
@@ -23,25 +24,25 @@ class LedgerScriptedEvaluator(Evaluator):
     """Deliver prepared update blocks, one per collect call, when enabled."""
 
     def __init__(self) -> None:
-        self.submitted: list[EvaluationRequest] = []
-        self.steps: dict[int, list[tuple[str, int]]] = {}
+        self.submitted: list[EvaluationRequest] = StickyList()
+        self.steps: dict[int, list[tuple[str, int]]] = StickyDict()
         self.available = 0
         self.rollback = True
         self.reattachable = True
         self.cancellation = True
         self.detachment = False
-        self.cancelled: list[int] = []
-        self.detached: list[int] = []
-        self.applied: dict[int, set[int]] = {}
-        self.completion_times: dict[int, float] = {}
-        self.ack_failures: dict[int, int] = {}
-        self.acknowledged: list[tuple[int, int]] = []
+        self.cancelled: list[int] = StickyList()
+        self.detached: list[int] = StickyList()
+        self.applied: dict[int, set[int]] = StickyDict()
+        self.completion_times: dict[int, float] = StickyDict()
+        self.ack_failures: dict[int, int] = StickyDict()
+        self.acknowledged: list[tuple[int, int]] = StickyList()
         self.collect_error: BaseException | None = None
-        self.collect_errors: list[BaseException] = []
-        self.reject_requests: set[int] = set()
-        self.reject_attempts: set[int] = set()
+        self.collect_errors: list[BaseException] = StickyList()
+        self.reject_requests: set[int] = StickySet()
+        self.reject_attempts: set[int] = StickySet()
         self.ledger: Any = None
-        self.submit_observations: list[tuple[int, str, int]] = []
+        self.submit_observations: list[tuple[int, str, int]] = StickyList()
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
         return SerialEvaluator().evaluate_batch(x, problem)
@@ -208,9 +209,9 @@ class SilentEvaluator(Evaluator):
     """Accept submissions and never deliver an update."""
 
     def __init__(self) -> None:
-        self.submitted: list[EvaluationRequest] = []
-        self.cancelled: list[int] = []
-        self.detached: list[int] = []
+        self.submitted: list[EvaluationRequest] = StickyList()
+        self.cancelled: list[int] = StickyList()
+        self.detached: list[int] = StickyList()
         self.cancellation = True
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
@@ -245,12 +246,12 @@ class RepeatingEvaluator(Evaluator):
 
     def __init__(self, build: Any) -> None:
         self._build = build
-        self.submitted: list[EvaluationRequest] = []
-        self.acknowledged: list[tuple[int, int]] = []
-        self.ack_failures: dict[int, int] = {}
+        self.submitted: list[EvaluationRequest] = StickyList()
+        self.acknowledged: list[tuple[int, int]] = StickyList()
+        self.ack_failures: dict[int, int] = StickyDict()
         self.cancellation = True
         self.detachment = True
-        self.detached: list[int] = []
+        self.detached: list[int] = StickyList()
         self.silent = False
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
@@ -316,12 +317,12 @@ class MultiUpdateEvaluator(Evaluator):
 
     def __init__(self, build: Any) -> None:
         self._build = build
-        self.submitted: list[EvaluationRequest] = []
-        self.acknowledged: list[tuple[int, int]] = []
-        self.ack_failures: dict[int, int] = {}
+        self.submitted: list[EvaluationRequest] = StickyList()
+        self.acknowledged: list[tuple[int, int]] = StickyList()
+        self.ack_failures: dict[int, int] = StickyDict()
         self.cancellation = True
         self.detachment = False
-        self.delivered: set[int] = set()
+        self.delivered: set[int] = StickySet()
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
         return SerialEvaluator().evaluate_batch(x, problem)

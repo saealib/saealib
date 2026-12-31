@@ -271,7 +271,7 @@ def test_an_override_with_the_same_signature_is_accepted() -> None:
     assert roles_of(Same) == (role,)
 
 
-def test_an_override_may_add_a_defaulted_parameter() -> None:
+def test_an_override_may_not_add_an_unknown_defaulted_parameter() -> None:
     class Fitter(Component):
         def fit(self, features, targets=None):
             return None
@@ -284,14 +284,17 @@ def test_an_override_may_add_a_defaulted_parameter() -> None:
     )
     register_role(Fitter, role)
 
-    class Extra(Fitter):
-        def fit(self, features, targets=None, weights=None):
-            return None
+    with pytest.raises(ConfigurationError) as refused:
 
-    assert roles_of(Extra) == (role,)
+        class Extra(Fitter):
+            def fit(self, features, targets=None, weights=None):
+                return None
+
+    assert refused.value.code == "role_signature_mismatch"
+    assert "weights" in str(refused.value)
 
 
-def test_an_override_may_add_defaulted_keyword_only_parameters() -> None:
+def test_an_override_may_not_add_unknown_keyword_only_parameters() -> None:
     class Fitter(Component):
         def fit(self, features, *, targets=None):
             return None
@@ -306,11 +309,14 @@ def test_an_override_may_add_defaulted_keyword_only_parameters() -> None:
     )
     register_role(Fitter, role)
 
-    class Extra(Fitter):
-        def fit(self, features, *, targets=None, weights=None):
-            return None
+    with pytest.raises(ConfigurationError) as refused:
 
-    assert roles_of(Extra) == (role,)
+        class Extra(Fitter):
+            def fit(self, features, *, targets=None, weights=None):
+                return None
+
+    assert refused.value.code == "role_signature_mismatch"
+    assert "weights" in str(refused.value)
 
 
 @pytest.mark.parametrize(
@@ -588,26 +594,23 @@ def test_an_override_that_makes_a_parameter_positional_only_is_rejected() -> Non
     assert info.value.code == "role_signature_mismatch"
 
 
-def test_an_override_that_removes_a_role_parameter_is_rejected() -> None:
+def test_an_override_may_omit_an_optional_role_parameter() -> None:
     class Fitter(Component):
         def fit(self, data, model=None):
-            return None
+            return data
 
-    register_role(
-        Fitter,
-        role_with_methods(
-            "fitter",
-            _method("fit", ParameterSpec("data"), ParameterSpec("model", default=None)),
-        ),
+    role = role_with_methods(
+        "fitter",
+        _method("fit", ParameterSpec("data"), ParameterSpec("model", default=None)),
     )
+    register_role(Fitter, role)
 
-    with pytest.raises(ConfigurationError) as info:
+    class Removed(Fitter):
+        def fit(self, data):  # ty: ignore[incompatible-method-override]
+            return data
 
-        class Removed(Fitter):
-            def fit(self, data):  # ty: ignore[incompatible-method-override]
-                return None
-
-    assert info.value.code == "role_signature_mismatch"
+    assert roles_of(Removed) == (role,)
+    assert Removed().fit(3) == 3
 
 
 def test_one_base_class_may_carry_two_roles_with_distinct_methods() -> None:

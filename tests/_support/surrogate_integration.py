@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import itertools
 import threading
 import time
 from typing import Any, ClassVar
 
 import numpy as np
 
+from _support.sticky import StickyList
 from saealib import (
     CategoricalVariable,
     ContinuousVariable,
@@ -18,13 +20,34 @@ from saealib import (
 )
 from saealib.surrogate import RegressionSurrogate, SurrogatePrediction
 
+_GATE_TOKENS = itertools.count(1)
+_GATE_COUNTERS: dict[int, list[int]] = {}
+
 
 class FailureGate:
-    """Shared failure script that state copies keep by identity."""
+    """Shared failure script that state copies and rollback keep by identity."""
+
+    __slots__ = ("_token",)
 
     def __init__(self) -> None:
-        self.predict_failures = 0
-        self.fit_failures = 0
+        self._token = next(_GATE_TOKENS)
+        _GATE_COUNTERS[self._token] = [0, 0]
+
+    @property
+    def predict_failures(self) -> int:
+        return _GATE_COUNTERS[self._token][0]
+
+    @predict_failures.setter
+    def predict_failures(self, value: int) -> None:
+        _GATE_COUNTERS[self._token][0] = value
+
+    @property
+    def fit_failures(self) -> int:
+        return _GATE_COUNTERS[self._token][1]
+
+    @fit_failures.setter
+    def fit_failures(self, value: int) -> None:
+        _GATE_COUNTERS[self._token][1] = value
 
     def __deepcopy__(self, memo: dict[int, Any]) -> FailureGate:
         del memo
@@ -99,7 +122,7 @@ class DelayedSerialEvaluator(SerialEvaluator):
         self.delays = list(delays)
         self.lock = threading.Lock()
         self.submissions = 0
-        self.completion_order: list[int] = []
+        self.completion_order: list[int] = StickyList()
 
     def evaluate_batch(self, x: Any, problem: Problem) -> Any:
         with self.lock:
@@ -122,7 +145,7 @@ class OutOfOrderSerialEvaluator(SerialEvaluator):
         self.lock = threading.Lock()
         self.condition = threading.Condition(self.lock)
         self.submissions = 0
-        self.completion_order: list[int] = []
+        self.completion_order: list[int] = StickyList()
         self.released = False
 
     def evaluate_batch(self, x: Any, problem: Problem) -> Any:

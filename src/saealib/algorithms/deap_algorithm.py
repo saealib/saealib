@@ -285,7 +285,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         feedback: Any,
         *,
         comparator: Any,
-    ) -> None:
+    ) -> Population:
         """Set fitness by generation index, update the strategy, adopt offspring."""
         del feedback, comparator
         if self._last_individuals is None:
@@ -303,4 +303,8 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         told = _told_individuals(
             self._last_individuals, offspring, self.allow_partial_tell
         )
-        _adopt_offspring(population, offspring, told, self._working_strategy, self.rng)
+        next_population = population.empty_like(capacity=len(offspring))
+        _adopt_offspring(
+            next_population, offspring, told, self._working_strategy, self.rng
+        )
+        return next_population

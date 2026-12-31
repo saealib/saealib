@@ -26,6 +26,7 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
+from saealib.population import Population
 from saealib.strategies import OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
@@ -154,8 +155,13 @@ class _AcquisitionMaximizer(OptimizationStrategy):
         plan = self.evaluation_planner.plan(candidates, None)
         return Proposal(candidates=candidates, plan=plan)
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         pass
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def test_bayesian_optimization_maximizes_acquisition_and_compares_with_common() -> None:
@@ -233,8 +239,13 @@ class _TrustRegionSearch(OptimizationStrategy):
         plan = self.evaluation_planner.plan(candidates, None)
         return Proposal(candidates=candidates, plan=plan)
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         pass
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def test_trust_region_branch_has_narrower_bounds_each_step() -> None:
@@ -311,8 +322,13 @@ class _MemeticSurrogate(OptimizationStrategy):
             return Proposal(candidates=candidates, plan=plan)
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         pass
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def test_surrogate_strategy_takes_local_search_rows_for_next_fit() -> None:
@@ -388,8 +404,13 @@ class _DerivedTrustRegion(OptimizationStrategy):
         plan = self.evaluation_planner.plan(candidates, None)
         return Proposal(candidates=candidates, plan=plan)
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         pass
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def test_trust_region_derives_run_problem_with_budget_per_region() -> None:

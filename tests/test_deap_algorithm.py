@@ -133,7 +133,7 @@ class _BothGlobalsStrategy:
         return rows()
 
     def update(self, population: Any) -> None:
-        del population
+        pass
         self.update_draws.append(
             (random.random(), float(np.random.random()))  # noqa: NPY002
         )

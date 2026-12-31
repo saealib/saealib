@@ -48,6 +48,7 @@ from _support.scripted_evaluators import (
     ReversedDelivery,
     ScriptedEvaluator,
 )
+from _support.sticky import StickyList
 from _support.strategy_builders import (
     baseline_ga,
     configured_swarm,
@@ -130,12 +131,12 @@ from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
 class _RecordingAcquisition(AcquisitionFunction):
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
     direction_sensitive = False
 
     def __init__(self) -> None:
-        self.calls: list[tuple[int, int, int, int, int]] = []
+        self.calls: list[tuple[int, int, int, int, int]] = StickyList()
 
     def evaluate(  # ty: ignore[incompatible-method-override]
         self, candidates_x, prediction, archive, rng=None, *, prepared=None
@@ -152,6 +153,8 @@ class _RecordingAcquisition(AcquisitionFunction):
         )
         return AcquisitionResult(scores=-prediction.value[:, 0].astype(np.float64))
 
+    reads = ("progress.decision_count", "progress.fe", "progress.gen", "progress.step")
+
 
 class _RecordingGlobalManager(FaultyGlobalManager):
     predicts = "training_set"
@@ -165,9 +168,11 @@ class _RecordingGlobalManager(FaultyGlobalManager):
         **options: Any,
     ) -> None:
         super().__init__(end_failures=end_failures, **options)
-        self.fits: list[tuple[int, int, int, int, int, int | None]] = []
-        self.predict_calls: list[tuple[int, int, int, int, bool, int, int | None]] = []
-        self.predict_failures = list(predict_failures)
+        self.fits: list[tuple[int, int, int, int, int, int | None]] = StickyList()
+        self.predict_calls: list[tuple[int, int, int, int, bool, int, int | None]] = (
+            StickyList()
+        )
+        self.predict_failures = StickyList(predict_failures)
 
     def fit(
         self,
@@ -227,6 +232,8 @@ class _RecordingGlobalManager(FaultyGlobalManager):
             comparator=comparator,
             feature_encoder=feature_encoder,
         )
+
+    reads = ("progress.decision_count", "progress.fe", "progress.gen", "progress.step")
 
 
 def _recording_manager(
@@ -431,6 +438,13 @@ def test_an_overridden_propose_reads_finished_generations_in_a_run(
                 population, archive, limit=limit, comparator=comparator
             )
 
+        reads = (
+            "progress.gen",
+            "progress.step",
+            "progress.fe",
+            "progress.decision_count",
+        )
+
     strategy = Derived(
         2,
         algorithm=baseline_ga(problem),
@@ -583,7 +597,10 @@ class _FeedbackRecordingGA(RecordingGA):
 
     def tell(self, population, offspring, feedback, *, comparator):
         self.feedbacks.append(feedback)
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
+        return population
 
 
 def test_generation_inner_generations_receive_predicted_constraint_values() -> None:
@@ -1351,7 +1368,10 @@ def test_hard_budget_ga_and_pso() -> None:
 
 class _SwarmThatNeedsEveryValue(PSO):
     def tell(self, population, offspring, feedback, *, comparator):
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
+        return population
 
 
 def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
@@ -1524,17 +1544,20 @@ def test_non_final_delivery_and_comparator_guards() -> None:
         arrived=None,
         final=False,
     )
-    strategy.apply_results(
-        results,
-        None,
-        None,
-        comparator=object(),
+    assert (
+        strategy.apply_results(
+            results,
+            results.candidates,
+            None,
+            comparator=object(),
+        )
+        is results.candidates
     )
     assert algorithm.tells == [] and manager.ends == []
     with pytest.raises(ConfigurationError, match="GenerationBasedStrategy"):
         strategy.propose(None, None, limit=None, comparator=None)
     with pytest.raises(ConfigurationError, match="GenerationBasedStrategy"):
-        strategy.apply_results(results, None, None, comparator=None)
+        strategy.apply_results(results, results.candidates, None, comparator=None)
 
 
 @allows_skipped_evaluation
@@ -1652,7 +1675,7 @@ def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None
         evaluator = ScriptedEvaluator()
         algorithm = baseline_ga(problem, cls=RecordingGA)
         if stage == "outer_tell":
-            algorithm.fail_tell_at = [3]
+            algorithm.fail_tell_at = StickyList([3])
         surrogate = (
             FaultyRBF(GaussianKernel(), post_fit_failures=[1])
             if stage == "fit_post_fit"
@@ -2485,7 +2508,10 @@ def test_predicted_feedback_inner_generation_marks_rows_unevaluated(
 
         def tell(self, population, offspring, feedback, *, comparator):
             self.masks.append(np.array(feedback.evaluated_mask, copy=True))
-            super().tell(population, offspring, feedback, comparator=comparator)
+            population = super().tell(
+                population, offspring, feedback, comparator=comparator
+            )
+            return population
 
     problem = optional_constraint_sphere_problem()
     algorithm = baseline_ga(problem, cls=MaskRecordingGA)

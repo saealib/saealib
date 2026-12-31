@@ -32,6 +32,7 @@ from saealib.execution.driving import (
     Proposal,
 )
 from saealib.execution.islands import Islands
+from saealib.population import Population
 from saealib.problem import Problem
 
 
@@ -124,8 +125,9 @@ class _StrategyLessRoot(Optimizer):
         self.child.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, pareto_archive) -> None:
-        del results, population, archive, pareto_archive
+    def apply_results(self, results, population, archive, pareto_archive) -> Population:
+        del results, archive, pareto_archive
+        return population
 
     def should_stop(self, observation: Any) -> bool:
         del observation

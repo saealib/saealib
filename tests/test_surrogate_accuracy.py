@@ -789,7 +789,7 @@ def test_accuracy_copy_before_start_refuses_surrogate_using_shared(
 
 def test_accuracy_copies_share_arrays_read_only_without_copying() -> None:
     class ArraySurrogate(Surrogate):
-        reads_shared = ("arr",)
+        reads = ("shared.arr",)
         seen: ClassVar[list[tuple[bool, bool]]] = []
         original: ClassVar[Any] = None
 
@@ -829,8 +829,8 @@ def test_accuracy_copies_share_arrays_read_only_without_copying() -> None:
 
 def test_accuracy_copy_takes_current_shared_values_at_first_use_per_copy() -> None:
     class LateSurrogate(Surrogate):
-        reads_shared = ("v",)
-        writes_shared = ("v",)
+        reads = ("shared.v",)
+        writes = ("shared.v",)
         source: ClassVar[Any] = None
         seen: ClassVar[list[tuple[int, int]]] = []
 

@@ -112,12 +112,12 @@ def _scores(acquisition, prediction, archive=None, **options):
 
 
 class ValueMeanPrediction(MeanPrediction):
-    channel = "value"
+    channels = ("value",)
 
 
 class ClippedValueMeanPrediction(MeanPrediction):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def score(self, prediction, reference=None, rng=None):
@@ -126,8 +126,8 @@ class ClippedValueMeanPrediction(MeanPrediction):
 
 
 class KindlessObjectiveMeanPrediction(MeanPrediction):
-    channel = "objective"
-    reads = ("objective", "score")
+    channels = ("objective",)
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def score(self, prediction, reference=None, rng=None):
@@ -136,8 +136,8 @@ class KindlessObjectiveMeanPrediction(MeanPrediction):
 
 
 class KindlessPartMeanPrediction(MeanPrediction):
-    channel = "objective"
-    reads = ("objective", "score")
+    channels = ("objective",)
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def __init__(self):
@@ -150,8 +150,8 @@ class KindlessPartMeanPrediction(MeanPrediction):
 
 
 class SelectObjectiveMeanPrediction(MeanPrediction):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def score(self, prediction, reference=None, rng=None):
@@ -159,8 +159,8 @@ class SelectObjectiveMeanPrediction(MeanPrediction):
 
 
 class SelectValueMeanPrediction(MeanPrediction):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def score(self, prediction, reference=None, rng=None):
@@ -168,8 +168,8 @@ class SelectValueMeanPrediction(MeanPrediction):
 
 
 class KeptPartMeanPrediction(MeanPrediction):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def __init__(self):
@@ -186,8 +186,8 @@ class KeptPartMeanPrediction(MeanPrediction):
 
 
 class ChannelNameRecordingMeanPrediction(MeanPrediction):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def __init__(self):
@@ -203,8 +203,8 @@ class ChannelNameRecordingMeanPrediction(MeanPrediction):
 
 
 class ReadingOtherPredictionMeanPrediction(MeanPrediction):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def __init__(self, other):
@@ -216,12 +216,12 @@ class ReadingOtherPredictionMeanPrediction(MeanPrediction):
 
 
 class ValueLowerConfidenceBound(LowerConfidenceBound):
-    channel = "value"
+    channels = ("value",)
 
 
 class SelectObjectiveLowerConfidenceBound(LowerConfidenceBound):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
     requires_uncertainty = True
 
     def score(self, prediction, reference=None, rng=None):
@@ -229,8 +229,8 @@ class SelectObjectiveLowerConfidenceBound(LowerConfidenceBound):
 
 
 class SelectValueLowerConfidenceBound(LowerConfidenceBound):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
     requires_uncertainty = True
 
     def score(self, prediction, reference=None, rng=None):
@@ -238,13 +238,13 @@ class SelectValueLowerConfidenceBound(LowerConfidenceBound):
 
 
 class ValueExpectedImprovement(ExpectedImprovement):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
 
 
 class ScoreExpectedImprovement(ExpectedImprovement):
-    channel = "objective"
-    reads = ("score",)
+    channels = ("objective",)
+    accepts = ("score",)
     requires_uncertainty = True
 
     def score(self, prediction, reference=None, rng=None):
@@ -252,13 +252,13 @@ class ScoreExpectedImprovement(ExpectedImprovement):
 
 
 class ValueMaxUncertainty(MaxUncertainty):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
 
 
 class SelectValueMaxUncertainty(MaxUncertainty):
-    channel = "value"
-    reads = ("objective", "score")
+    channels = ("value",)
+    accepts = ("objective", "score")
     requires_uncertainty = True
 
     def score(self, prediction, reference=None, rng=None):
@@ -266,13 +266,13 @@ class SelectValueMaxUncertainty(MaxUncertainty):
 
 
 class ValueBatchExpectedImprovement(BatchExpectedImprovement):
-    channel = "value"
-    reads = ("objective",)
+    channels = ("value",)
+    accepts = ("objective",)
 
 
 class ForwardingValueMeanPrediction(MeanPrediction):
-    channel = "value"
-    reads = ("objective",)
+    channels = ("value",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
     def evaluate(
@@ -296,8 +296,8 @@ class ForwardingValueMeanPrediction(MeanPrediction):
 
 
 class ForwardingValueCORSDistance(CORSDistance):
-    channel = "value"
-    reads = ("objective",)
+    channels = ("value",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
     def evaluate(
@@ -321,8 +321,8 @@ class ForwardingValueCORSDistance(CORSDistance):
 
 
 class OwnEvaluateAcquisition(AcquisitionFunction):
-    channel = "value"
-    reads = ("objective",)
+    channels = ("value",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
     def evaluate(
@@ -339,8 +339,8 @@ class OwnEvaluateAcquisition(AcquisitionFunction):
 
 
 class OuterScoreAcquisition(AcquisitionFunction):
-    channel = "value"
-    reads = ("score",)
+    channels = ("value",)
+    accepts = ("score",)
     requires_uncertainty = True
 
     def __init__(self, part, how="evaluate"):
@@ -368,8 +368,8 @@ class OuterScoreAcquisition(AcquisitionFunction):
 
 
 class ValuePartWrapperAcquisition(AcquisitionFunction):
-    channel = "value"
-    reads = ("objective",)
+    channels = ("value",)
+    accepts = ("objective",)
     requires_uncertainty = True
 
     def __init__(self, part):
@@ -389,7 +389,7 @@ class ValuePartWrapperAcquisition(AcquisitionFunction):
 
 
 class ObjectivePartWrapperAcquisition(ValuePartWrapperAcquisition):
-    channel = "objective"
+    channels = ("objective",)
 
 
 class ContinuousChannelSurrogate(Surrogate):

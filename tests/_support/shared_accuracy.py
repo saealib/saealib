@@ -29,8 +29,8 @@ def shared_accuracy_surrogate(
     """Return a surrogate that records shared reads and optionally writes."""
 
     class SharedAccuracySurrogate(Surrogate):
-        reads_shared = ("v",)
-        writes_shared = ("v",) if writes else ()
+        reads = ("shared.v",)
+        writes = ("shared.v",)
 
         def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
             del train_x, train_y

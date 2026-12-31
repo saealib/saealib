@@ -118,8 +118,11 @@ class _HeldProblemStrategy(OptimizationStrategy):
         self.solve(self.child, key="inner", problem=self.held_problem)
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         pass
+        return population
 
 
 def test_copy_shares_strategy_held_problem_and_source_and_copies_other_objects() -> (
@@ -365,8 +368,9 @@ class _Holder(OptimizationStrategy):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
+    ) -> Population:
         pass
+        return population
 
 
 def test_three_level_derived_problem_is_in_the_enclosing_source_chain() -> None:
@@ -491,8 +495,16 @@ def test_nested_branch_inside_given_evaluator_without_evaluator_names_evaluator(
             archive: Any,
             *,
             comparator: Any = None,
-        ) -> None:
+        ) -> Population:
             pass
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     middle = Optimizer(
         strategy=Mid(leaf), initializer=RandomInitializer(1, 1), termination=max_gen(1)
@@ -745,8 +757,9 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 archive: Any,
                 *,
                 comparator: Any = None,
-            ) -> None:
+            ) -> Population:
                 pass
+                return population
 
         class Mid(OptimizationStrategy):
             requires_surrogate = False
@@ -790,8 +803,16 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 archive: Any,
                 *,
                 comparator: Any = None,
-            ) -> None:
+            ) -> Population:
                 pass
+                return population
+
+            reads = (
+                "progress.step",
+                "progress.fe",
+                "progress.gen",
+                "progress.decision_count",
+            )
 
         class Top(OptimizationStrategy):
             requires_surrogate = False
@@ -840,8 +861,16 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
                 archive: Any,
                 *,
                 comparator: Any = None,
-            ) -> None:
+            ) -> Population:
                 pass
+                return population
+
+            reads = (
+                "progress.step",
+                "progress.fe",
+                "progress.gen",
+                "progress.decision_count",
+            )
 
         leaf = Optimizer(
             strategy=Leaf(), initializer=RandomInitializer(2, 2), termination=max_gen(1)

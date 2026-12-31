@@ -43,6 +43,7 @@ from _support.scripted_evaluators import (
     ReversedDelivery,
     ScriptedEvaluator,
 )
+from _support.sticky import StickyList
 from _support.strategy_builders import (
     baseline_ga,
     configured_swarm,
@@ -120,7 +121,7 @@ from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
 class _ScoreAcquisition(AcquisitionFunction):
-    reads = ()
+    accepts = ()
     requires_uncertainty = False
     direction_sensitive = False
 
@@ -149,6 +150,8 @@ class _RecordingCORS(CORSDistance):
         reference = super().prepare(archive, rng=rng)
         self.prepared.append((self.progress.decision_count, reference.beta))
         return reference
+
+    reads = ("progress.decision_count", "progress.step", "progress.fe", "progress.gen")
 
 
 def _recording_swarm(problem) -> RecordingSwarm:
@@ -674,7 +677,7 @@ def test_split_reversed_and_streaming_partial_match_sync(kind: str) -> None:
 @pytest.mark.parametrize("kind", ["ga", "pso"])
 def test_hard_budget_keeps_candidate_pool_for_default_planner(kind: str) -> None:
     problem = optional_constraint_sphere_problem()
-    log: list[np.ndarray] = []
+    log: list[np.ndarray] = StickyList([])
     surrogate = FaultyRBF(GaussianKernel(), log=log)
     algorithm = baseline_ga(problem, cls=RecordingGA) if kind == "ga" else PSO()
     evaluator = ScriptedEvaluator()
@@ -945,11 +948,11 @@ def test_retry_after_predict_post_fit_tell_and_end_failures() -> None:
         surrogate = FaultyRBF(GaussianKernel())
         manager = rbf_surrogate_manager(surrogate)
         if failing == "predict":
-            surrogate.predict_failures = [1]
+            surrogate.predict_failures = StickyList([1])
         elif failing == "post_fit":
-            surrogate.post_fit_failures = [1]
+            surrogate.post_fit_failures = StickyList([1])
         elif failing == "tell":
-            algorithm.fail_tell_at = [1]
+            algorithm.fail_tell_at = StickyList([1])
         else:
             manager = FaultyGlobalManager(
                 surrogate=manager.surrogate,
@@ -1284,17 +1287,20 @@ def test_non_final_delivery_comparator_guards_feedback_and_short_swarm() -> None
         arrived=None,
         final=False,
     )
-    strategy.apply_results(
-        results,
-        None,
-        None,
-        comparator=object(),
+    assert (
+        strategy.apply_results(
+            results,
+            results.candidates,
+            None,
+            comparator=object(),
+        )
+        is results.candidates
     )
     assert algorithm.tells == [] and manager.ends == []
     with pytest.raises(ConfigurationError, match="PreSelectionStrategy"):
         strategy.propose(None, None, limit=None, comparator=None)
     with pytest.raises(ConfigurationError, match="PreSelectionStrategy"):
-        strategy.apply_results(results, None, None, comparator=None)
+        strategy.apply_results(results, results.candidates, None, comparator=None)
     with strategy_runtime_context(
         problem,
         preselection_strategy(problem, feedback_builder=UnknownCandidateFeedback()),

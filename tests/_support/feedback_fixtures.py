@@ -7,15 +7,16 @@ from typing import Any
 
 import numpy as np
 
+from _support.sticky import StickyList
 from saealib.feedback import MixedFeedback, TrueOnlyFeedback
 
 
 class RecordingFeedback(MixedFeedback):
     def __init__(self) -> None:
         super().__init__()
-        self.calls: list[tuple[list[int], list[int]]] = []
-        self.sources: list[list[int]] = []
-        self.values: list[list[float]] = []
+        self.calls: list[tuple[list[int], list[int]]] = StickyList()
+        self.sources: list[list[int]] = StickyList()
+        self.values: list[list[float]] = StickyList()
 
     def build(
         self,

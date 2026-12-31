@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import contextlib
 import threading
-from collections import defaultdict
 from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 
+from _support.sticky import StickyDefaultDict, StickyList
 from saealib import (
     ConfigurationError,
     Controller,
@@ -44,13 +44,13 @@ class Script:
     """Failures and actions shared by every copy of the scripted components."""
 
     def __init__(self) -> None:
-        self.failures: dict[str, list[BaseException | None]] = defaultdict(list)
-        self.actions: dict[str, list[Callable[[], Any]]] = defaultdict(list)
-        self.proposed: list[np.ndarray] = []
-        self.outcomes: list[Any] = []
-        self.events: list[tuple[str, int]] = []
-        self.consulted: list[tuple[str, int]] = []
-        self.request_sizes: list[int] = []
+        self.failures: dict[str, list[BaseException | None]] = StickyDefaultDict(list)
+        self.actions: dict[str, list[Callable[[], Any]]] = StickyDefaultDict(list)
+        self.proposed: list[np.ndarray] = StickyList()
+        self.outcomes: list[Any] = StickyList()
+        self.events: list[tuple[str, int]] = StickyList()
+        self.consulted: list[tuple[str, int]] = StickyList()
+        self.request_sizes: list[int] = StickyList()
         self.evaluating = threading.local()
 
     def __deepcopy__(self, memo: Any) -> Script:
@@ -99,7 +99,9 @@ class Source(Algorithm):
 
     def tell(self, population, offspring, feedback, *, comparator):
         del feedback, comparator
-        population.extend(offspring)
+        next_population = population.extract(np.arange(len(population), dtype=np.intp))
+        next_population.extend(offspring)
+        return next_population
 
 
 class ProblemRefusingSource(Source):
@@ -156,8 +158,14 @@ class AppendingStrategy(OptimizationStrategy):
             cv[guessed] = 0.0
             rows.update_array("cv", cv)
             keep |= guessed
-        population.extend(rows.extract(np.flatnonzero(keep)))
+        selected = np.flatnonzero(keep)
+        next_population = population.empty_like(
+            capacity=len(population) + len(selected)
+        )
+        next_population._extend_internal(population, preserve_ids=True)
+        next_population._extend_internal(rows.extract(selected), preserve_ids=True)
         self.script.reach("apply")
+        return next_population
 
 
 class ScriptedInitializer(LHSInitializer):
@@ -222,7 +230,7 @@ def scripted_problem(
                 value = float("nan")
         return np.array([value, -value][:n_obj])
 
-    limits = [InequalityConstraint(lambda x: float(x[1]), threshold=0.5)]
+    limits = StickyList([InequalityConstraint(lambda x: float(x[1]), threshold=0.5)])
     return Problem(
         objective,
         dim=2,

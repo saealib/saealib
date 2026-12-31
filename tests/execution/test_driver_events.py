@@ -173,6 +173,8 @@ class ProbedStrategy(BoundedStrategy):
         self.probe.inspect(proposal.candidates)
         return proposal
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 class EmptyProposalStrategy(BoundedStrategy):
     """A strategy that publishes an empty proposal from the second step on."""
@@ -188,6 +190,8 @@ class EmptyProposalStrategy(BoundedStrategy):
         if self.progress.step >= 1:
             return Proposal(candidates=population.empty_like(capacity=0))
         return super().propose(population, archive, limit=limit, comparator=comparator)
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def _record(runtime: _Runtime, event_type: type[Event], log: list[Any]) -> None:
@@ -2637,6 +2641,13 @@ def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
                 results, population, archive, comparator=comparator
             )
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     runtime = _make(Registering(n=2))
     holder.append(runtime)
     runtime.step()
@@ -2662,6 +2673,13 @@ def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -
             if self.progress.step >= 1 and not results.final:
                 results.candidates.delete([0])
             return outcome
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("partial", 1), ("silent", 0), ("complete", 0)]
@@ -2775,6 +2793,8 @@ class Editing(_Editing, ScriptedStrategy):
         self.edit(results)
         return outcome
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 class Refilling(_Editing, RefillNode):
     """A refilling node that edits its working rows after each delivery."""
@@ -2803,6 +2823,8 @@ class Refilling(_Editing, RefillNode):
         self.note_plan(self.progress)
         self.edit(results)
         return outcome
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def _split_refill_plan(ids: Any, progress: Any) -> EvaluationPlan:

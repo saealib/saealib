@@ -12,6 +12,7 @@ from saealib.acquisition.base import AcquisitionResult
 from saealib.component.base import Component
 from saealib.component.parameters import updates
 from saealib.component.roles import (
+    ParameterKind,
     ParameterSpec,
     Role,
     RoleMethod,
@@ -63,6 +64,16 @@ register_role(
                 parameters=(
                     ParameterSpec("candidates"),
                     ParameterSpec("acquisition"),
+                    ParameterSpec(
+                        "ratio",
+                        kind=ParameterKind.KEYWORD_ONLY,
+                        default=None,
+                    ),
+                    ParameterSpec(
+                        "k",
+                        kind=ParameterKind.KEYWORD_ONLY,
+                        default=None,
+                    ),
                 ),
                 returns="the evaluation plan of one step",
             ),

@@ -28,12 +28,12 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 
 `evaluate()`か`score()`を定義するクラスは、クラス属性を2つ宣言します。宣言がなければ、クラスを定義した時点で`ConfigurationError`になり、選べる行がメッセージに表示されます。どちらのメソッドも上書きしないサブクラスは、値を継承します。
 
-- `reads`：採点で読める予測の種類のタプルです。`"objective"`は目的値、`"score"`は大きいほど良いラベルや順位、`"constraint"`は制約値です。予測を読まない場合は`()`にします。予測の種類は[TrainingSet](training_set.md)の`target_kind`で決まります。
+- `accepts`：採点で読める予測の種類のタプルです。`"objective"`は目的値、`"score"`は大きいほど良いラベルや順位、`"constraint"`は制約値です。予測を読まない場合は`()`にします。複数チャンネルを読む場合はチャンネル名ごとに種類を対応付けたマッピングにします。予測の種類は[TrainingSet](training_set.md)の`target_kind`で決まります。
 - `requires_uncertainty`：採点に`SurrogatePrediction.std`が必要かどうかです。
 
 読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、`create_runtime()`と実行中の変更で拒否されます。`CompositeAcquisition`は、2つの値を中の獲得関数から求めます。`evaluate()`を上書きしたサブクラスでは宣言が必要で、そのチャンネルと各部品の両方で検査されます。
 
-省略できる`channel`は、獲得関数が読む予測チャンネルの名前で、既定は`"objective"`です。サロゲートマネージャーがそのチャンネルを返さないと分かっている獲得関数は拒否されます。チャンネルの名前と中身は変わりません。ほかのチャンネルは名前で読めるままです。組み込みの`evaluate()`はどこから呼ばれても宣言チャンネルを読みます。利用者独自の`evaluate()`は、渡された予測が指すチャンネルを読みます。`score()`の直接呼び出しもそのチャンネルを読みます。`CompositeAcquisition`の中の各部品は、担当するチャンネルを`"objective"`という名前で受け取ります。別のチャンネルを宣言した部品は拒否されます。
+省略できる`channels`は、獲得関数が読む予測チャンネルの名前のtupleで、既定は`("objective",)`です。サロゲートマネージャーがそのチャンネルを返さないと分かっている獲得関数は拒否されます。チャンネルの名前と中身は変わりません。ほかのチャンネルは名前で読めるままです。組み込みの`evaluate()`はどこから呼ばれても宣言チャンネルを読みます。利用者独自の`evaluate()`は、渡された予測が指すチャンネルを読みます。`score()`の直接呼び出しもそのチャンネルを読みます。`CompositeAcquisition`の中の各部品は、担当するチャンネルを`"objective"`という名前で受け取ります。別のチャンネルを宣言した部品は拒否されます。
 
 `score()`の中で`SurrogatePrediction(...)`、`dataclasses.replace(...)`、`select_channel()`から作った予測は新しい予測です。その`value`は新しい予測の`"objective"`を読みます。作ったチャンネルの中身が採点中の予測と種類が違う場合は、そのチャンネルに`kind=`を指定します。
 
@@ -43,7 +43,8 @@ from saealib import MeanPrediction
 from saealib.surrogate import PredictionChannel, SurrogatePrediction
 
 class ValueMean(MeanPrediction):
-    channel = "value"
+    channels = ("value",)
+    accepts = ("objective", "score")
 
 prediction = SurrogatePrediction({
     "objective": PredictionChannel(np.array([[10.0], [20.0]])),
@@ -60,7 +61,7 @@ print(scores)  # [-2. -1.]
 
 ## 組み込みAcquisitionFunction
 
-| クラス | 特徴 | `reads` | `requires_uncertainty` |
+| クラス | 特徴 | `accepts` | `requires_uncertainty` |
 |---|---|---|---|
 | `MeanPrediction` | 予測平均のみを使う、最も単純な獲得関数 | objective, score | `False` |
 | `ExpectedImprovement` | 期待改善量（EI）{cite}`jones1998ego` | objective | `True` |
@@ -178,7 +179,7 @@ from saealib import PointwiseAcquisition
 class ThreadedMean(PointwiseAcquisition):
     """候補をいくつかに分け、複数のスレッドで採点する。"""
 
-    reads = ("objective", "score")
+    accepts = ("objective", "score")
     requires_uncertainty = False
 
     def compute_reference(self, archive, rng=None):
@@ -204,7 +205,7 @@ from saealib import PointwiseAcquisition
 class ThresholdAcquisition(PointwiseAcquisition):
     """Gives a higher score to candidates whose predictive mean falls further below a threshold (assumes minimization)."""
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
     def __init__(self, threshold: float = 0.0):

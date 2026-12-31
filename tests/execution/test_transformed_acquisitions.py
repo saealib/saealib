@@ -117,7 +117,7 @@ def test_a_data_step_measures_encoded_variables(checked_runtime: Any) -> None:
 class _Around(AcquisitionFunction):
     """Hand every argument to the acquisition function it holds."""
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
     def __init__(self, inner: AcquisitionFunction) -> None:
@@ -337,8 +337,8 @@ class _BothChannelManager(GlobalSurrogateManager):
 
 
 class _DeclaredProbe(ProbeAcquisition):
-    channel = "value"
-    reads = ("objective",)
+    channels = ("value",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
     def evaluate(
@@ -361,7 +361,8 @@ class _FixedRows(Algorithm):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
-        del population, offspring, feedback, comparator
+        del offspring, feedback, comparator
+        return population
 
 
 def test_a_value_transform_keeps_the_declared_channel(checked_runtime: Any) -> None:

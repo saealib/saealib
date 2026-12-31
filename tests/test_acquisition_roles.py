@@ -118,13 +118,14 @@ def test_the_role_parameters_are_the_borrowed_values() -> None:
     prepare = role_method(AcquisitionFunction, "prepare")
     evaluate = role_method(AcquisitionFunction, "evaluate")
     assert prepare is not None and evaluate is not None
-    assert prepare.parameter_names == ("archive", "rng")
+    assert prepare.parameter_names == ("archive", "rng", "direction")
     assert evaluate.parameter_names == (
         "candidates_x",
         "prediction",
         "archive",
         "rng",
         "prepared",
+        "direction",
     )
     parameters = {parameter.name: parameter for parameter in prepare.parameters}
     assert parameters["rng"].kind is ParameterKind.POSITIONAL_OR_KEYWORD
@@ -136,7 +137,7 @@ def test_the_role_parameters_are_the_borrowed_values() -> None:
 
 def test_omitting_prepared_prepares_and_an_explicit_none_does_not() -> None:
     class Counting(PointwiseAcquisition):
-        reads = ()
+        accepts = ()
         requires_uncertainty = False
 
         def __init__(self) -> None:
@@ -344,7 +345,7 @@ def test_a_renamed_role_parameter_is_refused() -> None:
     with pytest.raises(ConfigurationError) as refused:
 
         class Renamed(AcquisitionFunction):
-            reads = ()
+            accepts = ()
             requires_uncertainty = False
 
             def evaluate(  # ty: ignore[incompatible-method-override]
@@ -364,7 +365,7 @@ def test_a_renamed_role_parameter_is_refused() -> None:
 
 def test_an_override_with_trailing_kwargs_is_accepted() -> None:
     class Trailing(PointwiseAcquisition):
-        reads = ()
+        accepts = ()
         requires_uncertainty = False
 
         def compute_reference(self, archive, rng=None, **kwargs):
@@ -386,7 +387,7 @@ def test_an_override_with_trailing_kwargs_is_accepted() -> None:
 class PrepareCounter(PointwiseAcquisition):
     """Acquisition that counts how often it prepares a reference."""
 
-    reads = ()
+    accepts = ()
     requires_uncertainty = False
 
     def __init__(self) -> None:
@@ -402,7 +403,7 @@ class PrepareCounter(PointwiseAcquisition):
 
 def test_an_acquisition_may_absorb_the_optional_prepared_argument() -> None:
     class Forwarding(PrepareCounter):
-        reads = ()
+        accepts = ()
         requires_uncertainty = False
 
         def evaluate(
@@ -416,7 +417,7 @@ def test_an_acquisition_may_absorb_the_optional_prepared_argument() -> None:
             return super().evaluate(candidates_x, prediction, archive, rng, **options)
 
     class Naming(PrepareCounter):
-        reads = ()
+        accepts = ()
         requires_uncertainty = False
 
         def evaluate(  # ty: ignore[incompatible-method-override]

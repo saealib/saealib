@@ -59,6 +59,7 @@ from _support.scripted_evaluators import (
     ReversedDelivery,
     ScriptedEvaluator,
 )
+from _support.sticky import StickyList
 from _support.strategy_builders import (
     baseline_ga,
     encoder_diagnostics,
@@ -191,6 +192,7 @@ class _KeepOffspring(Algorithm):
         del feedback, comparator
         population.clear()
         population._extend_internal(offspring, preserve_ids=True)
+        return population
 
 
 class _FixedRowsAlgorithm(Algorithm):
@@ -206,9 +208,10 @@ class _FixedRowsAlgorithm(Algorithm):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
-        del population, comparator
+        del comparator
         self.offspring = offspring
         self.feedback = feedback
+        return population
 
 
 class _SparseConstraintRegression(RegressionSurrogate):
@@ -555,6 +558,23 @@ def _constraint_channel(values):
     return (np.asarray(values, dtype=float).reshape(-1, 1), "constraint")
 
 
+def _runtime_warning_messages(caught: Any) -> list[str]:
+    return [str(item.message) for item in caught if item.category is RuntimeWarning]
+
+
+def _assert_unverified_channel_warning(
+    messages: list[str], channel: str, manager: str
+) -> None:
+    matching = [
+        message
+        for message in messages
+        if "cannot_verify_acquisition_channel" in message
+    ]
+    assert len(matching) == 1
+    assert f"Prediction channel {channel!r}" in matching[0]
+    assert f"{manager} does not declare its channel names" in matching[0]
+
+
 def test_feasibility_first_orders_predicted_candidates_by_tier_then_score(
     checked_runtime: Any,
 ) -> None:
@@ -745,7 +765,7 @@ def test_composite_reading_constraint_channel_keeps_its_scores(
     checked_runtime: Any,
 ) -> None:
     class _ConstraintChild(FixedScoreAcquisition):
-        reads = ("constraint",)
+        accepts = ("constraint",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
     channels = {
@@ -793,7 +813,7 @@ def test_acquisition_declaring_constraint_reads_is_ordered_when_reading_objectiv
     checked_runtime: Any,
 ) -> None:
     class _ReadsConstraintAcquisition(FixedScoreAcquisition):
-        reads = ("objective", "constraint")
+        accepts = ("objective", "constraint")
 
     problem = optional_constraint_sphere_problem(constrained=True)
     channels = {
@@ -874,7 +894,7 @@ def test_objective_channel_named_cost_is_ordered(
     checked_runtime: Any, rule: Any
 ) -> None:
     class _CostAcquisition(ObjectiveValueAcquisition):
-        channel = "cost"
+        channels = ("cost",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
     channels = {
@@ -963,8 +983,8 @@ def test_label_only_acquisition_prefers_named_objective_with_several_objectives(
     checked_runtime: Any,
 ) -> None:
     class _LabelAcquisition(FixedScoreAcquisition):
-        reads = ("score",)
-        channel = "feasibility"
+        accepts = ("score",)
+        channels = ("feasibility",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
     channels = {
@@ -982,7 +1002,9 @@ def test_label_only_acquisition_prefers_named_objective_with_several_objectives(
         proposal, bound = _proposal_with_fixed_channels(
             checked_runtime, problem, _five_rows(), channels, acquisition
         )
-    assert [item for item in caught if item.category is RuntimeWarning] == []
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 1
+    _assert_unverified_channel_warning(messages, "feasibility", "FixedChannelManager")
     np.testing.assert_array_equal(proposal.scores, [0.0, 2.0, 3.0, 1.0, 4.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
     ids = proposal.candidates.get_array("id")
@@ -996,8 +1018,8 @@ def test_label_only_acquisition_with_ambiguous_objectives_warns_once(
     checked_runtime: Any,
 ) -> None:
     class _LabelAcquisition(FixedScoreAcquisition):
-        reads = ("score",)
-        channel = "feasibility"
+        accepts = ("score",)
+        channels = ("feasibility",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
     channels = {
@@ -1014,7 +1036,10 @@ def test_label_only_acquisition_with_ambiguous_objectives_warns_once(
         proposal, bound = _proposal_with_fixed_channels(
             checked_runtime, problem, _five_rows(), channels, acquisition
         )
-    assert len(caught) == 1
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 2
+    assert len([message for message in messages if "not used to order" in message]) == 1
+    _assert_unverified_channel_warning(messages, "feasibility", "FixedChannelManager")
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
     ids = proposal.candidates.get_array("id")
@@ -1048,7 +1073,10 @@ def test_two_objective_channels_warn_and_keep_raw_scores(
             channels,
             acquisition,
         )
-    assert len(caught) == 1
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 2
+    assert len([message for message in messages if "not used to order" in message]) == 1
+    _assert_unverified_channel_warning(messages, "cost", "FixedChannelManager")
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     ids = proposal.candidates.get_array("id")
     assert (
@@ -1092,8 +1120,8 @@ def test_label_only_acquisition_uses_the_objective_channel(
     }
 
     class _LabelAcquisition(FixedScoreAcquisition):
-        reads = ("score",)
-        channel = "feasibility"
+        accepts = ("score",)
+        channels = ("feasibility",)
 
     acquisition = _LabelAcquisition([10.0, 20.0, 30.0, 40.0, 50.0])
     proposal, bound = _proposal_with_fixed_channels(
@@ -1107,8 +1135,8 @@ def test_label_only_acquisition_without_objective_channel_keeps_scores(
     checked_runtime: Any,
 ) -> None:
     class _LabelAcquisition(FixedScoreAcquisition):
-        reads = ("score",)
-        channel = "feasibility"
+        accepts = ("score",)
+        channels = ("feasibility",)
 
     problem = optional_constraint_sphere_problem(constrained=True)
     channels = {
@@ -1124,7 +1152,9 @@ def test_label_only_acquisition_without_objective_channel_keeps_scores(
         proposal, bound = _proposal_with_fixed_channels(
             checked_runtime, problem, _five_rows(), channels, acquisition
         )
-    assert [item for item in caught if item.category is RuntimeWarning] == []
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 1
+    _assert_unverified_channel_warning(messages, "feasibility", "FixedChannelManager")
     np.testing.assert_array_equal(proposal.scores, [10.0, 20.0, 30.0, 40.0, 50.0])
     np.testing.assert_allclose(bound.seen[-1][:, 0], [0.2, 0.8, 0.4, 0.9, 0.1])
 
@@ -1192,12 +1222,13 @@ def test_ordering_warning_is_separate_from_constraint_prediction_warning(
             for _ in range(5):
                 if runtime.step() is StepStatus.FINISHED:
                     break
-    messages = [str(item.message) for item in caught if item.category is RuntimeWarning]
+    messages = _runtime_warning_messages(caught)
+    assert len(messages) == 3
     assert len([message for message in messages if "not used to order" in message]) == 1
     assert (
         len([message for message in messages if "constraint channel" in message]) == 1
     )
-    assert len(messages) == 2
+    _assert_unverified_channel_warning(messages, "cost", "_ChangingChannels")
 
 
 def test_predicted_rows_use_predicted_constraints_and_runtime_aggregation() -> None:
@@ -2548,7 +2579,10 @@ def test_feedback_artifacts_drop_filled_mask_before_tell() -> None:
     class _RecordingPSO(PSO):
         def tell(self, population, offspring, feedback, *, comparator):
             seen.append(dict(feedback.artifacts))
-            super().tell(population, offspring, feedback, comparator=comparator)
+            population = super().tell(
+                population, offspring, feedback, comparator=comparator
+            )
+            return population
 
     problem = optional_constraint_sphere_problem(constrained=True)
     with strategy_runtime_context(
@@ -2966,6 +3000,7 @@ def test_prefilled_candidate_constraint_code_is_not_read_or_raised() -> None:
             del feedback, comparator
             population.clear()
             population._extend_internal(offspring, preserve_ids=True)
+            return population
 
     problem = optional_constraint_sphere_problem(constrained=True)
     with strategy_runtime_context(
@@ -3029,6 +3064,7 @@ def test_true_evaluation_overwrites_prefilled_constraint_code() -> None:
             del feedback, comparator
             population.clear()
             population._extend_internal(offspring, preserve_ids=True)
+            return population
 
     problem = optional_constraint_sphere_problem(constrained=True)
     with strategy_runtime_context(
@@ -3259,11 +3295,14 @@ def test_feedback_outside_proposal_and_non_final_delivery() -> None:
         arrived=None,
         final=False,
     )
-    strategy.apply_results(
-        results,
-        None,
-        None,
-        comparator=object(),
+    assert (
+        strategy.apply_results(
+            results,
+            results.candidates,
+            None,
+            comparator=object(),
+        )
+        is results.candidates
     )
     assert algorithm.tells == [] and manager.ends == []
 
@@ -3344,11 +3383,11 @@ def test_retry_after_each_stage_failure_restores_state_and_charges_once() -> Non
         )
         manager = rbf_surrogate_manager(surrogate)
         if stage == "predict":
-            surrogate.predict_failures = [1]
+            surrogate.predict_failures = StickyList([1])
         elif stage == "post_fit":
-            surrogate.post_fit_failures = [1]
+            surrogate.post_fit_failures = StickyList([1])
         elif stage == "tell":
-            algorithm.fail_tell_at = [1]
+            algorithm.fail_tell_at = StickyList([1])
         else:
             manager = FaultyGlobalManager(
                 surrogate=manager.surrogate,
@@ -3633,7 +3672,7 @@ def test_propose_and_apply_results_require_a_comparator_and_full_swarm() -> None
         final=True,
     )
     with pytest.raises(ConfigurationError, match="comparator"):
-        strategy.apply_results(results, None, None, comparator=None)
+        strategy.apply_results(results, results.candidates, None, comparator=None)
     with strategy_runtime_context(
         problem,
         individual_strategy(problem, algorithm=partial_population_pso(problem)),

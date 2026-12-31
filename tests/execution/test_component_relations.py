@@ -492,8 +492,9 @@ class _FixedAlgorithm(Algorithm):
 
     def tell(
         self, population: Any, offspring: Any, feedback: Any, *, comparator: Any
-    ) -> None:
+    ) -> Population:
         population.clear()
+        return population
 
 
 class _Oracle(Surrogate):
@@ -691,8 +692,8 @@ class _StepAlgorithm(Algorithm):
 
     def tell(
         self, population: Any, offspring: Any, feedback: Any, *, comparator: Any
-    ) -> None:
-        return None
+    ) -> Population:
+        return population
 
 
 def test_constrained_termination_uses_threshold_definitions(

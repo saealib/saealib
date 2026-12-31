@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from inspect import signature
 from typing import Any
 
 from saealib._preparation_vocabulary import (
@@ -19,10 +20,12 @@ from saealib.execution._optimization_parts import (
     _OptimizationPart,
 )
 from saealib.execution.preparation._common import (
+    _MISSING,
     _cannot_verify_requirement,
     _declaration,
     _declaration_positions,
     _declared_flag,
+    _read_declaration,
     _strategy_component,
     _strategy_subtree,
 )
@@ -260,6 +263,91 @@ def _vocabulary_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
         if warning is not None:
             diagnostics.append(warning)
             continue
+        raw_assumptions, assumptions_error = _read_declaration(
+            component, "_assumptions"
+        )
+        if assumptions_error is None and isinstance(raw_assumptions, Mapping):
+            for assumption, value in raw_assumptions.items():
+                if type(value) is not bool:
+                    diagnostics.append(
+                        Diagnostic(
+                            severity=Severity.ERROR,
+                            code="invalid_assumption_value",
+                            message=(
+                                f"{type(component).__name__}._assumptions"
+                                f"[{assumption!r}] must be a boolean, not "
+                                f"{type(value).__name__}"
+                            ),
+                            path=position,
+                        )
+                    )
+        pop_value, pop_error = _read_declaration(component, "accepts_population_change")
+        if pop_error is not None:
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="invalid_population_change_declaration",
+                    message=(
+                        f"{type(component).__name__}.accepts_population_change cannot "
+                        f"be read: {type(pop_error).__name__}: {pop_error}"
+                    ),
+                    path=position,
+                )
+            )
+        elif pop_value is not _MISSING and type(pop_value) is not bool:
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="invalid_population_change_declaration",
+                    message=(
+                        f"{type(component).__name__}.accepts_population_change must be "
+                        f"a boolean, not {type(pop_value).__name__}"
+                    ),
+                    path=position,
+                )
+            )
+        hook, hook_error = _read_declaration(component, "on_population_change")
+        if hook_error is not None:
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="invalid_population_change_declaration",
+                    message=(
+                        f"{type(component).__name__}.on_population_change cannot be "
+                        f"read: {type(hook_error).__name__}: {hook_error}"
+                    ),
+                    path=position,
+                )
+            )
+        elif hook is not _MISSING:
+            if not callable(hook):
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.ERROR,
+                        code="invalid_population_change_declaration",
+                        message=(
+                            f"{type(component).__name__}.on_population_change must be "
+                            "callable"
+                        ),
+                        path=position,
+                    )
+                )
+            else:
+                try:
+                    signature(hook).bind(None, None, None)
+                except TypeError as error:
+                    diagnostics.append(
+                        Diagnostic(
+                            severity=Severity.ERROR,
+                            code="invalid_population_change_declaration",
+                            message=(
+                                f"{type(component).__name__}.on_population_change must "
+                                "take (population, removed, added): "
+                                f"{type(error).__name__}: {error}"
+                            ),
+                            path=position,
+                        )
+                    )
         for assumption in assumptions:
             if ASSUMPTION_KEYS.get(assumption) is None:
                 diagnostics.append(

@@ -17,6 +17,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.population import Population
 from saealib.problem import Problem
 
 
@@ -242,8 +243,9 @@ class _CollectionHolder(Optimizer):
 
     def apply_results(
         self, results: Any, population: Any, archive: Any, pareto_archive: Any
-    ) -> None:
-        del results, population, archive, pareto_archive
+    ) -> Population:
+        del results, archive, pareto_archive
+        return population
 
 
 def test_children_in_lists_and_dicts_finish_and_keep_their_last_observation() -> None:

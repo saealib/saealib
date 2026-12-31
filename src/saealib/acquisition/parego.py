@@ -72,7 +72,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
     saealib uses the weighted augmentation variant documented above.)
     """
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = True
     _compares_with_objectives: bool = True
     default_transform: ClassVar = {"f": RangeScaling()}

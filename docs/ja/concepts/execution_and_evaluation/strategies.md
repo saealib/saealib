@@ -15,7 +15,7 @@ page_type: concept
 
 **`propose(population, archive, *, limit, comparator=None) -> Proposal`**：1ステップが進める候補、評価計画、予測、世代数を組み立てます。作業用PopulationとArchiveは読み取りのために受け取り、ここでは変更しません。
 
-**`apply_results(results, population, archive, *, comparator=None) -> None`**：真の値が書き込まれた候補、評価済み・到着済みマスク、最終フラグを含む`ProposalResults`を受け取り、作業用Populationを直接更新します。
+**`apply_results(results, population, archive, *, comparator=None) -> Population`**：真の値が書き込まれた候補、評価済み・到着済みマスク、最終フラグを含む`ProposalResults`を受け取り、次のPopulationを返します。渡された集団と配列は変更せず、`None`を返すと拒否されます。同じ解の複数の席は戦略の状態として持ちます。
 
 戦略はステップのカウンターを`self.progress`から読みます。
 
@@ -125,7 +125,7 @@ class MyDirectStrategy(OptimizationStrategy):
 
     def apply_results(self, results: ProposalResults, population, archive, *, comparator=None):
         if not results.final:
-            return
+            return population
         candidates = results.candidates
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         rows = np.flatnonzero(np.asarray(results.evaluated, dtype=bool))
@@ -141,9 +141,10 @@ class MyDirectStrategy(OptimizationStrategy):
             population=population, comparator=comparator,
         )
         if len(feedback.candidate_ids):
-            self.algorithm.tell(
+            return self.algorithm.tell(
                 population, candidates.extract(rows), feedback, comparator=comparator
             )
+        return population
 
 
 problem = Problem(

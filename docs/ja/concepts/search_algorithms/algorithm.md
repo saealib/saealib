@@ -15,7 +15,7 @@ page_type: concept
 **`ask(population, archive, *, n_offspring, comparator) -> Population`**：作業用PopulationとArchiveから新しい候補を生成します。
 `n_offspring`は実行が要求する件数、またはアルゴリズム自身が件数を決める場合は`None`です。返す行は親Populationのスキーマを持ち、候補IDは持ちません。ロール境界がIDを割り当てます。アルゴリズムはここで候補を評価したり作業用Populationを変更したりしません。
 
-**`tell(population, offspring, feedback, *, comparator) -> None`**：候補IDと届いた目的値、制約値、違反値を持つ`feedback`を使って、次のPopulationを作業用Populationへ直接書き込みます。`tell()`は状態パッチを返さず、作業用Populationが更新対象です。
+**`tell(population, offspring, feedback, *, comparator) -> Population`**：候補IDと届いた目的値、制約値、違反値を持つ`feedback`を使って、次のPopulationを返します。渡された`population`、`offspring`、配列は変更せず、`None`を返すと拒否されます。同じ解の複数の席はPopulationの重複行ではなく、手法の状態として持ちます。
 
 どの候補を高コストな真の評価へ送るかは`Algorithm`の外側の責務です。`EvaluationPlanner`が`EvaluationPlan`を作り、Evaluatorが評価し、フィードバックビルダーが`tell()`用の`FeedbackResult`を実体化します。
 `ask()`と`tell()`は有効な比較器をキーワード専用の必須引数として受け取ります。
@@ -111,7 +111,7 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 基底クラスが`algorithm`ロールを持つため、`Optimizer`コンストラクタと`ReplaceComponent`がインスタンスを受け付けます。スロットはアルゴリズム固有のメタデータではなく、ロールと呼び出し可能なメソッドのシグネチャを検査します。
 追加のPopulation列が必要な組み込みアルゴリズムは`get_required_attrs(problem)`をオーバーライドして`PopulationAttribute`定義を返します。標準の`x`/`f`/`g`/`cv`/`id`スキーマは実行準備とInitializerが構築します。
 
-新しい実装では、`ask()`は候補IDを持たない候補行の`Population`を返し、`tell()`は`offspring`と`feedback`から作業用`Population`を直接更新します。
+新しい実装では、`ask()`は候補IDを持たない候補行の`Population`を返し、`tell()`は渡された集団や配列を変更せず、次の`Population`を返します。
 `tell()`が受け取るのは、値のある行だけです。`PSO`は値のない行も受け取り、`PSO`のサブクラスも`tell()`をオーバーライドしなければ同じです。`tell()`をオーバーライドしたサブクラスには、フィードバックビルダーがすべての粒子の行を返した世代だけが渡ります。それ以外の世代は捨てられ、実行ごとに1回警告が出ます。独自の`ask()`では`comparator`で行を順位付けします。`f`の`np.argmin`は値のない行を返すためです。
 PSOのpbestのような永続的な補助情報は、`get_required_attrs()`で宣言した`Population`属性として扱います。PSOは各pbestの目的値の由来も`pbest_source`に記録するため、集約変更時は真の評価由来のパーソナルベストだけを再導出します。
 
@@ -140,10 +140,10 @@ class Requeue(Algorithm):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
+        del feedback
         keep = min(len(population), len(offspring))
-        survivors = offspring.extract(comparator.sort_population(offspring)[:keep])
-        population.clear()
-        population.extend(survivors)
+        order = comparator.sort_population(offspring)[:keep]
+        return offspring.extract(order)
 
 
 problem = Problem(

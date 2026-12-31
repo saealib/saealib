@@ -12,6 +12,7 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
@@ -38,9 +39,11 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.surrogate._prediction_meaning import (
     _COMPARES,
     _KIND_NAMES,
+    _accepts,
     _advice,
     _channel_hint,
     _channel_read,
+    _channels,
     _mismatch_message,
     _misreading,
     _reads,
@@ -129,33 +132,35 @@ def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) 
     """Refuse a prediction whose values ``acquisition`` would misread."""
     if prediction is None or _hands_on_channels(acquisition):
         return
-    name = _channel_read(acquisition)
-    if (
-        isinstance(acquisition, CompositeAcquisition)
-        and name not in acquisition.acquisitions
-    ):
-        return
-    channel = prediction.channels.get(name)
-    if channel is None:
-        if _reads(acquisition) in (None, ()):
-            return
-        raise ConfigurationError(
-            f"{type(acquisition).__name__} reads prediction channel {name!r}, but "
-            f"the prediction has only {sorted(prediction.channels)}. Write "
-            "channel = '<name>' in the acquisition function to read another one",
-            code="missing_acquisition_channel",
-        )
-    kind = _stored_kind(channel)
-    if kind is None:
-        return
-    misreading = _misreading(acquisition, kind)
-    if misreading is not None:
-        _refuse_kind(
-            misreading[0],
-            kind,
-            misreading[1],
-            _channel_hint(acquisition, misreading[1]),
-        )
+
+    for name in _channels(acquisition):
+        if (
+            isinstance(acquisition, CompositeAcquisition)
+            and name not in acquisition.acquisitions
+        ):
+            continue
+        channel = prediction.channels.get(name)
+        if channel is None:
+            if _reads(acquisition, name) in (None, ()):
+                continue
+            raise ConfigurationError(
+                f"{type(acquisition).__name__} reads prediction channel {name!r}, but "
+                f"the prediction has only {sorted(prediction.channels)}. Write "
+                "channels = ('<name>',) in the acquisition function to read "
+                "another one",
+                code="missing_acquisition_channel",
+            )
+        kind = _stored_kind(channel)
+        if kind is None:
+            continue
+        misreading = _misreading(acquisition, kind, name)
+        if misreading is not None:
+            _refuse_kind(
+                misreading[0],
+                kind,
+                misreading[1],
+                _channel_hint(acquisition, misreading[1]),
+            )
 
 
 def _require_comparable(
@@ -203,8 +208,8 @@ def _scoring(prediction: Any, readers: tuple[_Reader, ...]) -> Generator[None]:
         _SCORING.reset(token)
 
 
-def _reads_kind(acquisition: Any, kind: str) -> bool:
-    reads = _reads(acquisition)
+def _reads_kind(acquisition: Any, kind: str, channel: str | None = None) -> bool:
+    reads = _reads(acquisition, channel)
     return reads is not None and kind in reads
 
 
@@ -317,22 +322,37 @@ def _declaration_value(cls: type, name: str) -> Any:
 
 
 def _checks_target_name(name: Any) -> bool:
-    return isinstance(name, str) and name in _TARGET_NAMES
+    return isinstance(name, str) and name in _KIND_NAMES
 
 
-def _checked_reads_targets(cls: type, value: Any) -> tuple[str, ...]:
-    if (
-        not isinstance(value, tuple)
-        or not value
-        or any(not _checks_target_name(name) for name in value)
-        or len(set(value)) != len(value)
-    ):
-        raise ConfigurationError(
-            f"{cls.__name__}.reads_targets must be a non-empty tuple of distinct "
-            f"target names from {', '.join(map(repr, _TARGET_NAMES))}; got {value!r}",
+class _Accepts(Declared):
+    """The kinds of prediction values an acquisition can handle."""
+
+    def accepts(self, value: Any) -> bool:
+        if type(value) is tuple:
+            return len(set(value)) == len(value) and all(
+                _checks_target_name(name) for name in value
+            )
+        if isinstance(value, Mapping):
+            if not value:
+                return False
+            return all(
+                isinstance(name, str)
+                and bool(name)
+                and type(kinds) is tuple
+                and len(set(kinds)) == len(kinds)
+                and all(_checks_target_name(kind) for kind in kinds)
+                for name, kinds in value.items()
+            )
+        return False
+
+    def _unusable(self, cls: type, problem: str) -> ConfigurationError:
+        return ConfigurationError(
+            f"{cls.__name__}.accepts {problem}; use a tuple of kinds from "
+            f"{', '.join(map(repr, _KIND_NAMES))}, or a mapping from prediction "
+            "channel names to such tuples",
             code="unknown_declared_value",
         )
-    return value
 
 
 class _RequiresUncertainty(Declared):
@@ -349,6 +369,20 @@ class _RequiresUncertainty(Declared):
     def accepts(self, value: Any) -> bool:
         if type(value) is bool:
             return True
+        if isinstance(value, Mapping):
+            return bool(value) and all(
+                isinstance(name, str)
+                and bool(name)
+                and (
+                    type(held) is bool
+                    or (
+                        type(held) is tuple
+                        and len(set(held)) == len(held)
+                        and all(_checks_target_name(kind) for kind in held)
+                    )
+                )
+                for name, held in value.items()
+            )
         return (
             isinstance(value, tuple)
             and bool(value)
@@ -358,8 +392,8 @@ class _RequiresUncertainty(Declared):
 
     def _unusable(self, cls: type, problem: str) -> ConfigurationError:
         return ConfigurationError(
-            f"{cls.__name__}.requires_uncertainty {problem}; use True, False, or "
-            "a non-empty tuple of distinct target names from reads_targets",
+            f"{cls.__name__}.requires_uncertainty {problem}; use True, False, a "
+            "non-empty tuple of distinct kinds, or a mapping from channel names",
             code="unknown_declared_value",
         )
 
@@ -368,29 +402,171 @@ class _RequiresUncertainty(Declared):
             return
         if not self.accepts(value):
             raise self._unusable(cls, f"is {value!r}")
-        declared = _declaration_value(cls, "reads_targets")
-        if declared is None:
-            reads = _declaration_value(cls, "reads")
-            declared = (
-                tuple(name for name in reads if _checks_target_name(name))
-                if isinstance(reads, tuple)
-                else ()
+        accepted = _declaration_value(cls, "accepts")
+        channels_value = _declaration_value(cls, "channels")
+        if isinstance(accepted, Mapping):
+            allowed = {
+                kind
+                for kinds in accepted.values()
+                if isinstance(kinds, tuple)
+                for kind in kinds
+            }
+            allowed_channels = set(accepted)
+        elif isinstance(accepted, tuple):
+            allowed = set(accepted)
+            allowed_channels = (
+                set(channels_value)
+                if isinstance(channels_value, tuple)
+                else {"objective"}
             )
-        missing = [name for name in value if name not in declared]
-        if missing:
-            names = ", ".join(repr(name) for name in dict.fromkeys(missing))
+        else:
+            allowed = set()
+            allowed_channels = (
+                set(channels_value)
+                if isinstance(channels_value, tuple)
+                else {"objective"}
+            )
+        named: list[str] = []
+        if isinstance(value, Mapping):
+            for name, held in value.items():
+                if name not in allowed_channels:
+                    named.append(name)
+                if isinstance(held, tuple):
+                    named.extend(kind for kind in held if kind not in allowed)
+        elif isinstance(value, tuple):
+            named.extend(kind for kind in value if kind not in allowed)
+        if named:
+            names = ", ".join(repr(name) for name in dict.fromkeys(named))
             raise self._unusable(
-                cls,
-                f"names {names} that are not declared by reads_targets or reads "
-                f"({value!r})",
+                cls, f"names {names} that accepts does not allow ({value!r})"
             )
 
 
-_READS = Declared(
+def _effective_raw_declaration(cls: type, name: str) -> Any:
+    """Return the nearest raw declaration value, ignoring Declared sentinels."""
+    for base in cls.__mro__:
+        if name in vars(base):
+            value = vars(base)[name]
+            if isinstance(value, Declared):
+                return None
+            return value
+    return None
+
+
+def _computed_value(value: Any) -> bool:
+    return isinstance(value, (property, cached_property))
+
+
+def _validate_channels_value(cls: type, value: Any) -> None:
+    if _computed_value(value):
+        return
+    if (
+        type(value) is not tuple
+        or not value
+        or len(set(value)) != len(value)
+        or any(not isinstance(name, str) or not name for name in value)
+    ):
+        raise ConfigurationError(
+            f"{cls.__name__}.channels must be a non-empty tuple of distinct "
+            f"strings, or a property, not {value!r}",
+            code="unknown_declared_value",
+        )
+
+
+def _validate_effective_acquisitions(cls: type) -> None:
+    accepted = _effective_raw_declaration(cls, "accepts")
+    channels_value = _effective_raw_declaration(cls, "channels")
+    if _computed_value(channels_value):
+        return
+    if channels_value is not None:
+        _validate_channels_value(cls, channels_value)
+    if isinstance(accepted, Mapping):
+        if isinstance(channels_value, tuple) and set(accepted) != set(channels_value):
+            raise ConfigurationError(
+                f"{cls.__name__}.accepts names channels {sorted(accepted)}, but "
+                f"channels is {channels_value!r}",
+                code="unknown_declared_value",
+            )
+    elif (
+        isinstance(accepted, tuple)
+        and isinstance(channels_value, tuple)
+        and len(channels_value) > 1
+    ):
+        raise ConfigurationError(
+            f"{cls.__name__}.channels names {channels_value!r}; with more than "
+            "one channel, accepts must map each channel to its kinds",
+            code="unknown_declared_value",
+        )
+    if (
+        accepted is not None
+        and not isinstance(accepted, Declared)
+        and not _computed_value(accepted)
+    ):
+        _ACCEPTS.check(cls, accepted)
+    requirement = _effective_raw_declaration(cls, "requires_uncertainty")
+    if requirement is not None and not _computed_value(requirement):
+        _REQUIRES_UNCERTAINTY.check(cls, requirement)
+
+
+def _validate_declaration_assignment(cls: type, name: str, value: Any) -> None:
+    """Validate a declaration assigned after class creation."""
+    if name in ("reads_targets", "channel"):
+        raise ConfigurationError(
+            f"{cls.__name__} cannot assign the retired acquisition attribute "
+            f"{name!r}; use accepts = (kinds...) and channels = (names...)",
+            code="unknown_declared_value",
+        )
+    if name == "channels":
+        _validate_channels_value(cls, value)
+        accepted = _effective_raw_declaration(cls, "accepts")
+        if _computed_value(value):
+            return
+        if isinstance(accepted, Mapping):
+            if set(accepted) != set(value):
+                raise ConfigurationError(
+                    f"{cls.__name__}.accepts names channels {sorted(accepted)}, "
+                    f"but channels is {value!r}",
+                    code="unknown_declared_value",
+                )
+        elif isinstance(accepted, tuple) and len(value) > 1:
+            raise ConfigurationError(
+                f"{cls.__name__}.channels names {value!r}; with more than one "
+                "channel, accepts must map each channel to its kinds",
+                code="unknown_declared_value",
+            )
+    elif name == "accepts":
+        if not isinstance(value, Declared) and not _computed_value(value):
+            _ACCEPTS.check(cls, value)
+            channels_value = _effective_raw_declaration(cls, "channels")
+            if isinstance(value, Mapping) and isinstance(channels_value, tuple):
+                if set(value) != set(channels_value):
+                    raise ConfigurationError(
+                        f"{cls.__name__}.accepts names channels {sorted(value)}, "
+                        f"but channels is {channels_value!r}",
+                        code="unknown_declared_value",
+                    )
+            elif (
+                isinstance(value, tuple)
+                and isinstance(channels_value, tuple)
+                and len(channels_value) > 1
+            ):
+                raise ConfigurationError(
+                    f"{cls.__name__}.channels names {channels_value!r}; with "
+                    "more than one channel, accepts must map each channel to "
+                    "its kinds",
+                    code="unknown_declared_value",
+                )
+    elif name == "requires_uncertainty":
+        if not isinstance(value, Declared) and not _computed_value(value):
+            _REQUIRES_UNCERTAINTY.check(cls, value)
+
+
+_ACCEPTS = _Accepts(
     _KIND_NAMES,
     about=("evaluate", "score"),
-    meaning="which predictions it reads",
+    meaning="which kinds of predictions it can handle",
     several=True,
+    by_channel=True,
 )
 _REQUIRES_UNCERTAINTY = _RequiresUncertainty()
 
@@ -412,46 +588,56 @@ class AcquisitionFunction(_Directed, Component):
         ``direction`` passed to the current call, else +1 per output while labels
         or ranks are scored, else the direction of the problem being solved.
         None, outside a run, minimizes every objective.
-    reads : tuple of str
-        The kinds of predictions the scoring can read: ``"objective"`` for
-        objective values, ``"score"`` for labels or ranks, and ``"constraint"``
-        for constraint values. ``()`` reads no prediction. There is no default: a
-        class that defines ``evaluate()`` or ``score()`` states it, and a subclass
-        that leaves both alone inherits it.
-    requires_uncertainty : bool or tuple of str
-        Whether the scoring needs uncertainty estimates. Stated like ``reads``;
-        a non-empty tuple names the targets that need it.
-    reads_targets : tuple of str or None
-        Target names the scoring reads. When stated, ``reads`` may be omitted.
-    channel : str
-        Name of the prediction channel the scoring reads.
+    accepts : tuple of str or mapping
+        The kinds of prediction values the scoring can handle: ``"objective"``
+        for objective values, ``"score"`` for labels or ranks, and
+        ``"constraint"`` for constraint values, or a mapping from prediction
+        channel names to such tuples. There is no default: a class that
+        defines ``evaluate()`` or ``score()`` states it.
+    channels : tuple of str
+        Prediction channel names the scoring reads; ``("objective",)`` by
+        default. When several are named, ``accepts`` maps each channel to the
+        kinds it handles.
+    requires_uncertainty : bool, tuple of str, or mapping
+        Whether the scoring needs uncertainty estimates.
     direction_sensitive : bool
         Whether scoring reads ``direction``. Only then is the length of a
         direction passed to a call checked.
     """
 
-    reads: tuple[str, ...] = cast(Any, _READS)
+    accepts: tuple[str, ...] | Mapping[str, tuple[str, ...]] = cast(Any, _ACCEPTS)
+    channels: tuple[str, ...] = cast(Any, ("objective",))
     requires_uncertainty: bool | tuple[str, ...] = cast(Any, _REQUIRES_UNCERTAINTY)
-    reads_targets: tuple[str, ...] | None = None
-    channel: str = "objective"
 
     direction_sensitive: bool = True
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        if any(name in vars(cls) for name in ("evaluate", "score")) and (
-            "reads_targets" not in vars(cls)
-        ):
-            cls.reads_targets = None
-        if "reads_targets" in vars(cls):
-            declared = vars(cls)["reads_targets"]
-            if declared is not None:
-                checked = _checked_reads_targets(cls, declared)
-                cls.reads_targets = checked
-                if "reads" not in vars(cls):
-                    cls.reads = checked
-                if "channel" not in vars(cls):
-                    cls.channel = checked[0]
+        retired: list[str] = []
+        if "reads" in vars(cls):
+            declared_reads = vars(cls)["reads"]
+            dotted = isinstance(declared_reads, property) or (
+                type(declared_reads) is tuple
+                and all(
+                    type(name) is str and name.count(".") == 1
+                    for name in declared_reads
+                )
+                and declared_reads != ()
+            )
+            if not dotted and declared_reads != ():
+                retired.append("reads")
+        for name in ("reads_targets", "channel"):
+            if name in vars(cls):
+                retired.append(name)
+        if retired:
+            names = ", ".join(repr(name) for name in retired)
+            raise ConfigurationError(
+                f"{cls.__name__} declares the retired acquisition attribute(s) "
+                f"{names}; use accepts = (kinds...) and channels = (names...) on "
+                "the class",
+                code="unknown_declared_value",
+            )
+        _validate_effective_acquisitions(cls)
 
     # Whether the reference is taken from the objectives in the archive.
     _compares_with_objectives: bool = False
@@ -585,6 +771,9 @@ register_role(
                 parameters=(
                     ParameterSpec("archive"),
                     ParameterSpec("rng", default=None),
+                    ParameterSpec(
+                        "direction", kind=ParameterKind.KEYWORD_ONLY, default=None
+                    ),
                 ),
                 returns="a reference value passed to evaluate",
             ),
@@ -597,6 +786,9 @@ register_role(
                     ParameterSpec("rng", default=None),
                     ParameterSpec(
                         "prepared", kind=ParameterKind.KEYWORD_ONLY, default=None
+                    ),
+                    ParameterSpec(
+                        "direction", kind=ParameterKind.KEYWORD_ONLY, default=None
                     ),
                 ),
                 returns="one acquisition score per candidate",
@@ -615,7 +807,7 @@ class PointwiseAcquisition(AcquisitionFunction):
     """
 
     # The evaluate() below is the same for all, so that score() is described.
-    reads = cast(Any, _READS)
+    accepts = cast(Any, _ACCEPTS)
     requires_uncertainty = cast(Any, _REQUIRES_UNCERTAINTY)
 
     @abstractmethod
@@ -781,10 +973,20 @@ class CompositeAcquisition(AcquisitionFunction):
         self.combine_fn = combine_fn
 
     @property
-    def reads(self) -> tuple[str, ...]:  # ty: ignore[incompatible-property-override]
-        """The kinds of predictions that at least one part reads."""
-        held = [_reads(part) or () for part in self.acquisitions.values()]
-        return tuple(kind for kind in _KIND_NAMES if any(kind in r for r in held))
+    def channels(self) -> tuple[str, ...]:  # ty: ignore[incompatible-property-override]
+        """The prediction channel names of the parts of this composite."""
+        return tuple(self.acquisitions)
+
+    @property
+    def accepts(self) -> Mapping[str, tuple[str, ...]]:  # ty: ignore[incompatible-property-override]
+        """The kinds each part accepts from the channel of its name."""
+        found: dict[str, tuple[str, ...]] = {}
+        for name, part in self.acquisitions.items():
+            kinds = _accepts(part, _channel_read(part))
+            if kinds is None:
+                kinds = ()
+            found[name] = kinds
+        return found
 
     @property
     def requires_uncertainty(self) -> bool | tuple[str, ...]:  # ty: ignore[incompatible-property-override]
@@ -792,12 +994,33 @@ class CompositeAcquisition(AcquisitionFunction):
         held = [part.requires_uncertainty for part in self.acquisitions.values()]
         if any(value is True for value in held):
             return True
+        for value in held:
+            if isinstance(value, Mapping) and any(
+                item is True for item in value.values()
+            ):
+                return True
         names = tuple(
             dict.fromkeys(
-                name for value in held if isinstance(value, tuple) for name in value
+                name
+                for value in held
+                if isinstance(value, tuple)
+                for name in value
+                if isinstance(name, str)
             )
         )
-        return names if names else False
+        if names:
+            return names
+        channel_names = tuple(
+            dict.fromkeys(
+                f"{channel}.{name}"
+                for value in held
+                if isinstance(value, Mapping)
+                for channel, item in value.items()
+                if isinstance(item, tuple)
+                for name in item
+            )
+        )
+        return channel_names if channel_names else False
 
     def _direction_columns(
         self, method: str, arguments: Mapping[str, Any]

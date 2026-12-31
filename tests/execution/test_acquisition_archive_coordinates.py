@@ -28,7 +28,7 @@ SCALE = np.array([100.0, 1.0])
 class _Reader(AcquisitionFunction):
     """Record the archive it reads, then run ``also`` on it."""
 
-    reads = ()
+    accepts = ()
     requires_uncertainty = False
 
     def __init__(self, also: Any = None) -> None:

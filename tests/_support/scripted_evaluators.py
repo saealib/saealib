@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from _support.sticky import StickyDict, StickyList, StickySet
 from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationHandle,
@@ -23,18 +24,18 @@ class ScriptedEvaluator(Evaluator):
     """Deliver prepared update blocks for the requests a run submits."""
 
     def __init__(self) -> None:
-        self.submitted: list[EvaluationRequest] = []
-        self.updates: list[EvaluationUpdate] = []
-        self.script: dict[int, list[tuple[str, int]]] = {}
+        self.submitted: list[EvaluationRequest] = StickyList()
+        self.updates: list[EvaluationUpdate] = StickyList()
+        self.script: dict[int, list[tuple[str, int]]] = StickyDict()
         self.default_script: list[tuple[str, int]] = [("complete", 0)]
-        self.delays: dict[int, int] = {}
-        self.applied: dict[int, set[int]] = {}
+        self.delays: dict[int, int] = StickyDict()
+        self.applied: dict[int, set[int]] = StickyDict()
         self.fail_submit: BaseException | None = None
-        self.fail_requests: set[int] = set()
+        self.fail_requests: set[int] = StickySet()
         self.fail_collect: BaseException | None = None
         self.fail_ack: BaseException | None = None
         self.malformed = False
-        self.cancelled: list[int] = []
+        self.cancelled: list[int] = StickyList()
         self.collects = 0
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
@@ -167,7 +168,7 @@ class ReversedDelivery(ScriptedEvaluator):
         super().__init__()
         self.reverse = False
         self.held: int | None = None
-        self.delivered: list[int] = []
+        self.delivered: list[int] = StickyList()
 
     def collect(self, handle, *, wait=True):
         request, _problem = handle.backend_token
@@ -188,10 +189,10 @@ class HeldEvaluator(ScriptedEvaluator):
         super().__init__()
         self.delay = delay
         self.hold_new = False
-        self.held: list[int] = []
+        self.held: list[int] = StickyList()
         self.active = 0
         self.max_active = 0
-        self.closed: set[int] = set()
+        self.closed: set[int] = StickySet()
 
     def submit(self, request, problem):
         handle = super().submit(request, problem)

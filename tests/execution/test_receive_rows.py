@@ -42,6 +42,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.initializers import GenomeInitializer
+from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import GlobalSurrogateManager, RBFSurrogate
@@ -258,9 +259,17 @@ def test_receive_works_for_a_child_inside_a_child() -> None:
 
         def apply_results(self, results, population, archive, pareto_archive):
             pass
+            return population
 
         def should_stop(self, observation: Any) -> bool:
             return self.inner.observation.finish_reason is not None
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     middle = Middle(grandchild)
     root = RelayOptimizer(middle)
@@ -292,6 +301,13 @@ def test_receive_from_a_sibling_is_refused() -> None:
                 comparator=comparator,
             )
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     class Two(Optimizer):
         _required_children = ()
 
@@ -310,6 +326,7 @@ def test_receive_from_a_sibling_is_refused() -> None:
 
         def apply_results(self, results, population, archive, pareto_archive):
             pass
+            return population
 
         def should_stop(self, observation: Any) -> bool:
             return all(
@@ -363,6 +380,13 @@ def test_received_rows_wait_across_parent_steps_until_the_child_steps() -> None:
                 limit=limit,
             )
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     root = Patient(child, action=action)
     with open_relay_runtime(root, callable_sphere_problem(1)) as runtime:
         runtime.step()
@@ -402,6 +426,13 @@ def test_retry_reuses_a_row_queued_before_the_failed_step() -> None:
                     pareto_archive,
                     limit=limit,
                 )
+
+            reads = (
+                "progress.step",
+                "progress.fe",
+                "progress.gen",
+                "progress.decision_count",
+            )
 
         parent = Delayed(child, action=action, after_step=after_step)
         evaluator = ScriptedEvaluator()
@@ -1078,8 +1109,9 @@ def test_receive_warns_when_a_received_row_repeats_an_archived_point(
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
-            del results, population, archive, comparator
+        ) -> Population:
+            del results, archive, comparator
+            return population
 
     optimizer = Optimizer(
         problem,

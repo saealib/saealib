@@ -25,6 +25,7 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
+from saealib.population import Population
 from saealib.strategies import DirectStrategy, OptimizationStrategy
 from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
 
@@ -97,11 +98,14 @@ class _CooperativeSearch(OptimizationStrategy):
             plan=self.evaluation_planner.plan(candidates, None),
         )
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         rows = results.candidates
         if rows.get_array("f")[0, 0] <= population.get_array("f")[0, 0]:
             population.clear()
             population.extend({name: rows.get_array(name) for name in ("x", "f")})
+        return population
 
 
 def test_cooperative_search_counts_every_call_of_the_whole_problem() -> None:
@@ -196,8 +200,11 @@ class _SearchPerWeight(OptimizationStrategy):
             plan=self.evaluation_planner.plan(candidates, None),
         )
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         pass
+        return population
 
 
 def test_one_search_for_each_weight_spreads_points_along_the_front() -> None:
@@ -254,6 +261,7 @@ class _TransferBetweenTasks(Optimizer):
 
     def apply_results(self, results, population, archive, pareto_archive):
         pass
+        return population
 
     def should_stop(self, observation: Any) -> bool:
         return all(

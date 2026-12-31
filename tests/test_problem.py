@@ -413,8 +413,9 @@ def test_integer_only_fractional_candidates_fail_in_a_runtime(
             feedback: Any,
             *,
             comparator: Any,
-        ) -> None:
-            del population, offspring, feedback, comparator
+        ) -> Any:
+            del offspring, feedback, comparator
+            return population
 
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x) ** 2)),

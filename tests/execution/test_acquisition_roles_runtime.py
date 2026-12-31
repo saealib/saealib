@@ -56,6 +56,8 @@ class Drawing(ScriptedStrategy):
             self.references[name] = acquisition.prepare(test_archive)
         return super()._propose(population, limit)
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 def _records(runtime, role: str) -> list[tuple[str, str, str]]:
     """Return (position, method, status) of the trace records of one role."""

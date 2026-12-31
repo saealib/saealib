@@ -43,6 +43,7 @@ class ParentOptimizer(Optimizer):
 
     def apply_results(self, results, population, archive, pareto_archive):
         pass
+        return population
 
     def should_stop(self, observation: Any) -> bool:
         return (
@@ -82,9 +83,12 @@ class RelayOptimizer(Optimizer):
 
     def apply_results(self, results, population, archive, pareto_archive):
         pass
+        return population
 
     def should_stop(self, observation: Any) -> bool:
         return self.child.observation.finish_reason is not None
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def child_optimizer_and_strategy(

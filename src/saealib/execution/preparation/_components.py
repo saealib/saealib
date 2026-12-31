@@ -5,7 +5,12 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping, Sized
 from typing import Any, cast
 
-from saealib.component._shared import _is_shared_names, _missing_shared_advice
+from saealib.component._access import (
+    effective_reads,
+    effective_writes,
+    resolved_names,
+)
+from saealib.component._shared import _missing_shared_advice
 from saealib.component.base import Component
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
@@ -505,26 +510,23 @@ def _component_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     )
 
 
-def _shared_declaration(
-    component: Component, name: str, position: Position
+def _access_declaration(
+    component: Component, attribute: str, position: Position
 ) -> tuple[tuple[str, ...], Diagnostic | None]:
-    """Return one shared-value declaration or the diagnostic refusing it."""
-    value, error = _read_declaration(component, name)
-    if error is not None:
+    """Return one resolved read or write declaration or its refusal."""
+    try:
+        names = resolved_names(component, attribute)
+    except Exception as error:
         reason = f"cannot be read ({type(error).__name__}: {error})"
-    elif value is _MISSING:
-        return (), None
-    elif _is_shared_names(value):
-        return cast(tuple[str, ...], value), None
     else:
-        reason = f"must be a tuple of non-empty strings, not {value!r}"
+        return names, None
     return (), Diagnostic(
         severity=Severity.ERROR,
         code="unknown_declared_value",
-        message=f"{type(component).__name__}.{name} {reason}",
+        message=f"{type(component).__name__}.{attribute} {reason}",
         path=position,
         resolutions=(
-            f"Set {name} to a tuple of non-empty strings, or make its property "
+            f"Set {attribute} to a tuple of dotted names, or make its property "
             "return one.",
         ),
     )
@@ -537,17 +539,19 @@ def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]
     if not isinstance(given, Mapping):
         given = {}
     found: list[Diagnostic] = []
-    writers: dict[str, tuple[Position, str]] = {}
     for position in part.positions:
         component = part.tree[position]
-        reads, reads_error = _shared_declaration(component, "reads_shared", position)
-        writes, writes_error = _shared_declaration(component, "writes_shared", position)
+        reads, reads_error = _access_declaration(component, "reads", position)
+        writes, writes_error = _access_declaration(component, "writes", position)
         for error in (reads_error, writes_error):
             if error is not None:
                 found.append(error)
         if reads_error is not None or writes_error is not None:
             continue
-        for name in dict.fromkeys((*reads, *writes)):
+        for path_name in dict.fromkeys((*reads, *writes)):
+            if not path_name.startswith("shared."):
+                continue
+            name = path_name[7:]
             if name in given:
                 continue
             advice, resolutions = _missing_shared_advice(root, name)
@@ -564,28 +568,6 @@ def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]
                     resolutions=(
                         *resolutions,
                         f"Or remove {name!r} from the component's shared declaration.",
-                    ),
-                )
-            )
-        for name in dict.fromkeys(writes):
-            existing = writers.get(name)
-            if existing is None:
-                writers[name] = (position, type(component).__name__)
-                continue
-            earlier_position, earlier_name = existing
-            earlier = str(earlier_position) or "<root>"
-            found.append(
-                Diagnostic(
-                    severity=Severity.ERROR,
-                    code="shared_value_written_twice",
-                    message=(
-                        f"{type(component).__name__} and {earlier_name} at "
-                        f"{earlier} both write the shared value {name!r}"
-                    ),
-                    path=position,
-                    resolutions=(
-                        "Let only one component of the optimization write "
-                        f"{name!r}, and have the other read it.",
                     ),
                 )
             )
@@ -677,44 +659,21 @@ def _repair_interval_diagnostics(
     return tuple(found)
 
 
-def _reads_max_fe(component: object) -> tuple[bool, str | None]:
-    """Return the bool ``reads_max_fe`` of a component, or why it is invalid."""
-    value, error = _read_declaration(component, "reads_max_fe")
-    if error is not None:
-        return False, f"cannot be read ({type(error).__name__}: {error})"
-    if value is _MISSING:
-        return False, None
-    if not isinstance(value, bool):
-        return False, f"must be True or False, not {value!r}"
-    return value, None
-
-
 def _max_fe_diagnostics(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
-    """Check reads_max_fe declarations and an unknown evaluation bound."""
+    """Check progress.max_fe declarations and an unknown evaluation bound."""
     from saealib.termination import _known_max_fe
 
     known = _known_max_fe(getattr(part.tree[part.root], "termination", None), problem)
     found: list[Diagnostic] = []
     for position in part.positions:
         component = part.tree[position]
-        value, error = _reads_max_fe(component)
-        if error is not None:
-            found.append(
-                Diagnostic(
-                    severity=Severity.ERROR,
-                    code="unknown_declared_value",
-                    message=f"{type(component).__name__}.reads_max_fe {error}",
-                    path=position,
-                    resolutions=(
-                        "Set reads_max_fe = True or False, or make its property "
-                        "return one.",
-                    ),
-                )
-            )
+        try:
+            reads = effective_reads(component)
+        except Exception:
             continue
-        if value and known is None:
+        if ("progress.max_fe" in reads or "progress.ratio" in reads) and known is None:
             found.append(
                 Diagnostic(
                     severity=Severity.ERROR,
@@ -735,6 +694,63 @@ def _max_fe_diagnostics(
     return tuple(found)
 
 
+def _access_declaration_diagnostics(
+    part: _OptimizationPart, problem: object
+) -> tuple[Diagnostic, ...]:
+    """Validate reads and writes and warn about detectable missing declarations."""
+    from saealib.execution.preparation._access_audit import audit_component_access
+
+    del problem
+    found: list[Diagnostic] = []
+    for position in part.positions:
+        component = part.tree[position]
+        for attribute in ("reads", "writes"):
+            _, error = _access_declaration(component, attribute, position)
+            if error is not None:
+                found.append(error)
+        try:
+            reads = effective_reads(component)
+            writes = effective_writes(component)
+        except Exception:
+            continue
+        missing_reads, missing_writes = audit_component_access(component, reads, writes)
+        if missing_reads:
+            names = ", ".join(repr(name) for name in missing_reads)
+            found.append(
+                Diagnostic(
+                    severity=Severity.WARNING,
+                    code="missing_access_declaration",
+                    message=(
+                        f"{type(component).__name__} uses {names} without "
+                        "declaring it in reads or writes"
+                    ),
+                    path=position,
+                    resolutions=(
+                        f"Add the name(s) to reads = {(*reads, *missing_reads)!r} "
+                        "on the class.",
+                    ),
+                )
+            )
+        if missing_writes:
+            names = ", ".join(repr(name) for name in missing_writes)
+            found.append(
+                Diagnostic(
+                    severity=Severity.WARNING,
+                    code="missing_access_declaration",
+                    message=(
+                        f"{type(component).__name__} assigns {names} without "
+                        "declaring it in writes"
+                    ),
+                    path=position,
+                    resolutions=(
+                        f"Add the name(s) to writes = {(*writes, *missing_writes)!r} "
+                        "on the class.",
+                    ),
+                )
+            )
+    return tuple(found)
+
+
 def _problem_component_checks(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
@@ -745,4 +761,5 @@ def _problem_component_checks(
         *_check_weights(part, problem),
         *_check_constraint_columns(part, problem),
         *_repair_diagnostics(part, problem),
+        *_access_declaration_diagnostics(part, problem),
     )

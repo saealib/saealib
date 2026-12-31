@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from saealib._rules import _kind_is_read
@@ -32,13 +32,39 @@ _WORKING_PAIRS = {
 }
 _BUNDLED_SETS = {"score": "TopKBipartitionSet", "constraint": "ConstraintObjectiveSet"}
 
-# The attribute of an acquisition function that names the channel it reads.
-_CHANNEL_ATTRIBUTE = "channel"
+# The attributes an acquisition function uses to state its prediction channels.
+_CHANNEL_ATTRIBUTE = "channels"
+
+
+def _channels(acquisition: Any) -> tuple[str, ...]:
+    """Return the prediction channel names ``acquisition`` reads."""
+    from saealib.exceptions import ConfigurationError
+
+    try:
+        value = getattr(acquisition, _CHANNEL_ATTRIBUTE, ("objective",))
+    except Exception as error:
+        raise ConfigurationError(
+            f"{type(acquisition).__name__}.channels cannot be read "
+            f"({type(error).__name__}: {error})",
+            code="unknown_declared_value",
+        ) from error
+    if (
+        type(value) is not tuple
+        or not value
+        or len(set(value)) != len(value)
+        or any(not isinstance(name, str) or not name for name in value)
+    ):
+        raise ConfigurationError(
+            f"{type(acquisition).__name__}.channels must be a non-empty tuple "
+            f"of distinct strings, or a property, not {value!r}",
+            code="unknown_declared_value",
+        )
+    return value
 
 
 def _channel_read(acquisition: Any) -> str:
-    value = getattr(acquisition, _CHANNEL_ATTRIBUTE, "objective")
-    return value if isinstance(value, str) else "objective"
+    channels = _channels(acquisition)
+    return channels[0] if len(channels) == 1 else "objective"
 
 
 def _declares(component: Any, flag: str, methods: tuple[str, ...]) -> bool:
@@ -54,18 +80,32 @@ def _declares(component: Any, flag: str, methods: tuple[str, ...]) -> bool:
     return cls is not None and vars(cls)[flag] is True
 
 
-def _reads(acquisition: Any) -> tuple[str, ...] | None:
-    """Return the kinds ``acquisition`` declares to read, ``None`` if unusable."""
+def _accepts(acquisition: Any, channel: str | None = None) -> tuple[str, ...] | None:
+    """Return the kinds ``acquisition`` accepts for ``channel``, or ``None``."""
     try:
-        reads = acquisition.reads
-        usable = isinstance(reads, tuple) and all(kind in _KIND_NAMES for kind in reads)
+        value = acquisition.accepts
     except Exception:
         return None
-    return reads if usable else None
+    if isinstance(value, Mapping):
+        if channel is None:
+            names = _channels(acquisition)
+            channel = names[0] if names else None
+        if channel not in value:
+            return ()
+        value = value[channel]
+    if not isinstance(value, tuple):
+        return None
+    usable = type(value) is tuple and all(kind in _KIND_NAMES for kind in value)
+    return value if usable else None
+
+
+def _reads(acquisition: Any, channel: str | None = None) -> tuple[str, ...] | None:
+    """Return the kinds ``acquisition`` declares to read, ``None`` if unusable."""
+    return _accepts(acquisition, channel)
 
 
 def _misreading(
-    acquisition: Any, kind: str | None
+    acquisition: Any, kind: str | None, channel: str | None = None
 ) -> tuple[str, tuple[str, ...]] | None:
     """Return how ``acquisition`` misreads predictions of ``kind``, if it does.
 
@@ -82,7 +122,7 @@ def _misreading(
         and _kind_is_read(("objective",), kind) is False
     ):
         return f"{type(acquisition).__name__} {_COMPARES}", ("objective",)
-    reads = _reads(acquisition)
+    reads = _reads(acquisition, channel)
     if reads is None or _kind_is_read(reads, kind) is not False:
         return None
     names = " and ".join(_KIND_NAMES[read] for read in reads)
@@ -119,7 +159,7 @@ def _channel_hint(acquisition: Any, reads: Sequence[str]) -> str:
     if name == "objective":
         return (
             f" If {type(acquisition).__name__} reads another prediction channel, "
-            f"write {_CHANNEL_ATTRIBUTE} = '<name>' in it."
+            f"write {_CHANNEL_ATTRIBUTE} = ('<name>',) in it."
         )
     return (
         f" If channel {name!r} holds {_KIND_NAMES[reads[0]]}, write "

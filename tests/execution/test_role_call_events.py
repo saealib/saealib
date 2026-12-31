@@ -23,6 +23,7 @@ from _support.run_components import (
     scripted_problem,
 )
 from _support.scripted_evaluators import ScriptedEvaluator
+from _support.sticky import StickyDict, StickyList
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, RoleCallEvent, SerialEvaluator, max_gen
@@ -37,6 +38,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.population import Population
 from saealib.strategies import OptimizationStrategy
 
 
@@ -166,6 +168,13 @@ def test_role_call_event_progress_is_kept_from_the_call_until_delivery(
                 results, population, archive, comparator=comparator
             )
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
         strategy=RecordingStrategy(n=1),
@@ -195,6 +204,13 @@ def test_role_call_event_progress_of_a_solve_copy_is_the_copy_counters() -> None
             return super().apply_results(
                 results, population, archive, comparator=comparator
             )
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     inner = Optimizer(
         strategy=RecordingStrategy(n=1),
@@ -293,6 +309,7 @@ def test_role_call_events_are_built_only_with_a_handler(
 
         def apply_results(self, results, population, archive, pareto_archive) -> None:
             pass
+            return population
 
         def should_stop(self, observation: Any) -> bool:
             return False
@@ -331,7 +348,7 @@ def test_role_call_events_are_built_only_with_a_handler(
 class _FailOnce(ScriptedStrategy):
     def __init__(self, n: int = 2, state: dict[str, bool] | None = None) -> None:
         super().__init__(n=n)
-        self.fail_state = {"fail": True} if state is None else state
+        self.fail_state = StickyDict({"fail": True} if state is None else state)
 
     def propose(self, population, archive, *, limit, comparator=None):
         if self.fail_state["fail"] and self.progress.step >= 1:
@@ -343,6 +360,8 @@ class _FailOnce(ScriptedStrategy):
             limit=limit,
             comparator=comparator,
         )
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def _event_trace(runtime: Any, events: list[RoleCallEvent]) -> list[tuple[Any, ...]]:
@@ -415,7 +434,7 @@ def test_a_retried_root_step_delivers_each_role_call_once() -> None:
         problem=problem,
     )
     runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5)
-    events: list[RoleCallEvent] = []
+    events: list[RoleCallEvent] = StickyList([])
     runtime.callbacks.register(RoleCallEvent, events.append)
     try:
         runtime.step()
@@ -512,8 +531,9 @@ def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
 
     template = Optimizer(
         strategy=Holder(child),

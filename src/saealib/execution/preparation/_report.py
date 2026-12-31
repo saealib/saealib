@@ -51,7 +51,7 @@ _PAIRWISE_PAIR = (
     "default feedback builder and WinRateAcquisition."
 )
 _OWN_WIN_RATE = (
-    f"Declare {_CHANNEL_ATTRIBUTE} = 'win_rate' in an acquisition function of your "
+    f"Declare {_CHANNEL_ATTRIBUTE} = ('win_rate',) in an acquisition function of your "
     "own that reads the win rate."
 )
 
@@ -221,7 +221,7 @@ def _missing_diagnostics(
         yield found(_NESTED_CHANNEL_MISSING, nested=nested)
         return
     required, unreadable = _uncertainty_requirement(
-        reading.acquisition, reading.channel
+        reading.acquisition, reading.channel, reading.kind
     )
     if unreadable is not None:
         yield _cannot_verify_requirement(
@@ -248,7 +248,7 @@ def _kind_diagnostics(part: _OptimizationPart, flow: _Flow) -> Iterator[Diagnost
         yield from _objective_reader_diagnostics(part, flow, str(flow.kind))
     for path, readings in flow.readings:
         for reading in readings:
-            misreading = _misreading(reading.acquisition, reading.kind)
+            misreading = _misreading(reading.acquisition, reading.kind, reading.channel)
             if misreading is not None:
                 text, reads = misreading
                 override = _label_advice_for(reading.acquisition, reading.kind)

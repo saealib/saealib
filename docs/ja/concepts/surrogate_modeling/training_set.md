@@ -56,8 +56,8 @@ build(
 `PreSelectionStrategy`または`IndividualBasedStrategy`と組み合わせ、ラベルには`MeanPrediction`などを、制約値には`ProbabilityOfFeasibility`または`ProductOfFeasibility`を使います。
 `MeanPrediction`、`CORSDistance`、`LowerConfidenceBound`と制約値の組み合わせは拒否されます。`MeanPrediction`が既定で使われる場合も同じです。目的の方向に従うため、最大化問題では違反が最も大きい候補を選んでしまうからです。
 `CompositeAcquisition`の中では、獲得関数ごとに、読むチャンネルとの組み合わせを確認します。目的値のチャンネルに`MeanPrediction`、制約値のチャンネルに`ProbabilityOfFeasibility`を使う組み合わせは動きます。
-独自の獲得関数は、読める種類を[`reads`](acquisition_functions.md)で宣言し、それ以外の種類との組み合わせは拒否されます。制約値を読む場合は、小さい値ほど高いスコアを返すようにします。
-アーカイブと比べる獲得関数を継承したものは、組み込みの`score()`か、アーカイブから求める組み込みの基準値を使う限り、`super()`経由でも、`reads`の値にかかわらず拒否されます。`score()`と`compute_reference()`の両方を上書きし、組み込みの処理を呼ばなければ、独自の獲得関数として扱います。
+独自の獲得関数は、読める種類を[`accepts`](acquisition_functions.md)で、読むチャンネルを`channels`で宣言し、それ以外の種類との組み合わせは拒否されます。制約値を読む場合は、小さい値ほど高いスコアを返すようにします。
+アーカイブと比べる獲得関数を継承したものは、組み込みの`score()`か、アーカイブから求める組み込みの基準値を使う限り、`super()`経由でも、`accepts`と`channels`の値にかかわらず拒否されます。`score()`と`compute_reference()`の両方を上書きし、組み込みの処理を呼ばなければ、独自の獲得関数として扱います。
 `predict()`を上書きした独自のサロゲートマネージャーは、返す予測の中身を`predicts`で宣言し、同じように確認されます。[SurrogateManager](surrogate_manager.md)を参照してください。`predicts = "unknown"`の場合は、採点の前に確認し、実行中に`ConfigurationError`を送出します。
 
 ## 文献パターンとの対応

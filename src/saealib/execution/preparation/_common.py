@@ -44,7 +44,7 @@ def _declared_flag(component: object, name: str) -> tuple[bool | None, str | Non
 
 
 def _uncertainty_requirement(
-    component: object, channel: str
+    component: object, channel: str, kind: str | None = None
 ) -> tuple[bool | None, str | None]:
     value, error = _read_declaration(component, "requires_uncertainty")
     if error is not None:
@@ -53,14 +53,33 @@ def _uncertainty_requirement(
         return None, None
     if isinstance(value, bool):
         return value, None
+    if isinstance(value, Mapping):
+        held = value.get(channel)
+        if isinstance(held, bool):
+            return held, None
+        if isinstance(held, tuple):
+            return (
+                (channel in held) or (kind is not None and kind in held),
+                None,
+            )
+        if held is None:
+            return False, None
+        return None, (
+            "requires_uncertainty mapping is not a channel-to-boolean or tuple "
+            f"mapping, but {value!r}"
+        )
     if isinstance(value, tuple):
         if not value or any(not isinstance(name, str) for name in value):
             return None, (
-                "requires_uncertainty is not a boolean or a tuple of target "
-                f"names, but {type(value).__name__}"
+                "requires_uncertainty is not a boolean, a tuple of target names, "
+                f"or a mapping, but {type(value).__name__}"
             )
-        return channel in value, None
-    return None, f"requires_uncertainty is not a boolean, but {type(value).__name__}"
+        return (channel in value) or (kind is not None and kind in value), None
+    return (
+        None,
+        "requires_uncertainty is not a boolean, a tuple of names, or a mapping, "
+        f"but {type(value).__name__}",
+    )
 
 
 def _string_sequence(value: object, name: str) -> tuple[tuple[str, ...], str | None]:

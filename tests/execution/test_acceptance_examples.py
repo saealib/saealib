@@ -146,6 +146,7 @@ class _PlainDE(Algorithm):
         pool._extend_internal(offspring, preserve_ids=True)
         population.clear()
         population._extend_internal(pool.extract(choice), preserve_ids=True)
+        return population
 
 
 @runtime_parameters("sigma")
@@ -182,6 +183,7 @@ class _PlainCMAES(Algorithm):
         self.mean = self.weights @ selected
         population.clear()
         population._extend_internal(offspring, preserve_ids=True)
+        return population
 
 
 class _RecordingTrainingSet(ArchiveObjectiveSet):
@@ -217,6 +219,8 @@ class _WatchingAcquisition(MeanPrediction):
     def prepare(self, archive, rng=None):  # ty: ignore[incompatible-method-override]
         self.preparations.append((self.progress, rng))
         return super().prepare(archive, rng=rng)
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 class _WatchingFeedback(MixedFeedback):

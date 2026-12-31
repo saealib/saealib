@@ -15,6 +15,7 @@ from saealib._external import (
 )
 from saealib.algorithms.base import (
     Algorithm,
+    _copy_population_rows,
     _driver_bounds,
 )
 from saealib.component._bindings import _binding_of
@@ -194,7 +195,7 @@ class PymooAlgorithm(Algorithm):
         feedback: FeedbackResult,
         *,
         comparator: Comparator,
-    ) -> None:
+    ) -> Population:
         """Update the engine with the evaluated candidates and mirror its survivors."""
         del feedback
         self._working_engine, self._infills = copy.deepcopy(
@@ -220,7 +221,9 @@ class PymooAlgorithm(Algorithm):
             else:
                 _set_candidate_ids(infills, offspring.get_array("id"))
         engine.tell(infills=infills)
-        _mirror_engine_population(population, offspring, engine.pop, problem)
+        next_population = _copy_population_rows(population)
+        _mirror_engine_population(next_population, offspring, engine.pop, problem)
+        return next_population
 
 
 def _build_pymoo_problem(

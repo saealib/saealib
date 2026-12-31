@@ -10,6 +10,7 @@ import numpy as np
 
 from saealib.algorithms.base import (
     Algorithm,
+    _copy_population_rows,
     _require_role,
 )
 from saealib.algorithms.ga import _select_survivors
@@ -217,16 +218,18 @@ class GenomeGA(Algorithm):
         feedback: FeedbackResult,
         *,
         comparator: Comparator,
-    ) -> None:
-        """Select the (mu+lambda) survivors of the working population."""
+    ) -> Population:
+        """Return the (mu+lambda) survivors, leaving the given population unchanged."""
         del feedback
+        next_population = _copy_population_rows(population)
         _select_survivors(
-            population,
+            next_population,
             offspring,
             self.survivor_selection,
             rng=None,
             comparator=comparator,
         )
+        return next_population
 
 
 def _require_genome_operator(

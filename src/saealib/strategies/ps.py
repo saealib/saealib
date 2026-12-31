@@ -29,6 +29,7 @@ class PreSelectionStrategy(_ScoredStrategyComponent):
     _owner = _OWNER
     requires_surrogate: bool = True
     _node_namespace = ""
+    reads = ("progress.gen",)
 
     def __init__(
         self,

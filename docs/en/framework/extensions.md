@@ -32,7 +32,7 @@ For concrete component examples, see [Add a custom component to an existing cont
 A component subclasses `Component` and keeps configuration in ordinary attributes.
 `rng` and `problem` are supplied by the bound run and cannot be assigned or declared.
 A setting that may change during a run must be declared with `@runtime_parameters(...)`; a multi-value update uses `@updates(...)`.
-Return a new `Proposal` from `OptimizationStrategy.propose()` and update the working `Population` in `OptimizationStrategy.apply_results()` or `Algorithm.tell()`.
+Return a new `Proposal` from `OptimizationStrategy.propose()` and return the next `Population` from `OptimizationStrategy.apply_results()` or `Algorithm.tell()`, leaving the given populations and arrays unchanged.
 Do not keep a reference to a published collection across steps: use the working collection passed to the role method.
 
 ## Controllers and transitions

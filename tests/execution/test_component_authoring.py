@@ -1599,79 +1599,92 @@ def test_caught_nested_uncopyable_failure_is_named_and_restored() -> None:
     assert strategy.child.bad.value == 0
 
 
-def test_nested_boundaries_reuse_unchanged_state_backups() -> None:
+def test_nested_boundaries_reuse_unchanged_state_backups(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     child_values = np.arange(200_000, dtype=np.float64)
     parent_values = np.arange(100_000, dtype=np.float64)
     sizes: list[int] = []
-    was_tracing = tracemalloc.is_tracing()
-    if not was_tracing:
-        tracemalloc.start()
-    try:
+    copied: list[int] = []
+    tracked: dict[int, np.ndarray] = {}
+    original_array = np.array
 
-        class Child(OptimizationStrategy):
-            reads = ()
+    def tracking_array(value: Any, *args: Any, **kwargs: Any) -> Any:
+        if kwargs.get("copy") is True and tracked.get(id(value)) is value:
+            copied.append(int(value.nbytes))
+        return original_array(value, *args, **kwargs)
 
-            def __init__(self, values: np.ndarray, fail: bool = False) -> None:
-                self.fail = fail
-                self.values = values
+    monkeypatch.setattr(np, "array", tracking_array)
 
-            def propose(self, population, archive, *, limit, comparator=None):
-                del population, archive, limit, comparator
-                sizes.append(tracemalloc.get_traced_memory()[0])
-                if self.fail:
-                    raise RuntimeError("child failed")
-                return Proposal(candidates=cast(Population, object()))
+    class Child(OptimizationStrategy):
+        reads = ()
 
-            def apply_results(self, results, population, archive, *, comparator=None):
-                return population
+        def __init__(self, values: np.ndarray, fail: bool = False) -> None:
+            self.fail = fail
+            self.values = values
 
-        class Parent(OptimizationStrategy):
-            reads = ()
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            sizes.append(sum(copied))
+            if self.fail:
+                raise RuntimeError("child failed")
+            return Proposal(candidates=cast(Population, object()))
 
-            def __init__(self, child: Any, values: np.ndarray) -> None:
-                self.child = child
-                self.values = values
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
 
-            def propose(self, population, archive, *, limit, comparator=None):
-                del population, archive, limit, comparator
-                sizes.append(tracemalloc.get_traced_memory()[0])
+    class Parent(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self, child: Any, values: np.ndarray) -> None:
+            self.child = child
+            self.values = values
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            sizes.append(sum(copied))
+            self.child.propose(None, None, limit=None)
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = Parent(Child(child_values), parent_values)
+    tracked.update({id(child_values): child_values, id(parent_values): parent_values})
+    with standalone(strategy, problem=_problem()):
+        strategy.propose(None, None, limit=None)
+    outer_size, nested_size = sizes
+    total_bytes = child_values.nbytes + parent_values.nbytes
+    assert outer_size >= total_bytes // 2
+    assert nested_size - outer_size < child_values.nbytes // 2
+
+    sizes.clear()
+    copied.clear()
+
+    class ChangingParent(Parent):
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            sizes.append(sum(copied))
+            self.child.values[0] = 5.0
+            self.child.fail = True
+            with pytest.raises(RuntimeError, match="child failed"):
                 self.child.propose(None, None, limit=None)
-                return Proposal(candidates=cast(Population, object()))
+            assert self.child.values[0] == 5.0
+            return Proposal(candidates=cast(Population, object()))
 
-            def apply_results(self, results, population, archive, *, comparator=None):
-                return population
-
-        strategy = Parent(Child(child_values), parent_values)
-        before = tracemalloc.get_traced_memory()[0]
-        with standalone(strategy, problem=_problem()):
-            strategy.propose(None, None, limit=None)
-        outer_size, nested_size = sizes
-        total_bytes = child_values.nbytes + parent_values.nbytes
-        assert outer_size - before >= total_bytes // 2
-        assert nested_size - outer_size < child_values.nbytes // 2
-
-        sizes.clear()
-
-        class ChangingParent(Parent):
-            def propose(self, population, archive, *, limit, comparator=None):
-                del population, archive, limit, comparator
-                sizes.append(tracemalloc.get_traced_memory()[0])
-                self.child.values[0] = 5.0
-                self.child.fail = True
-                with pytest.raises(RuntimeError, match="child failed"):
-                    self.child.propose(None, None, limit=None)
-                assert self.child.values[0] == 5.0
-                return Proposal(candidates=cast(Population, object()))
-
-        changed = ChangingParent(Child(child_values.copy()), parent_values.copy())
-        with standalone(changed, problem=_problem()):
-            changed.propose(None, None, limit=None)
-        changed_outer, changed_nested = sizes
-        assert changed_nested - changed_outer >= child_values.nbytes // 2
-        assert changed.child.values[0] == 5.0
-    finally:
-        if not was_tracing:
-            tracemalloc.stop()
+    changed = ChangingParent(Child(child_values.copy()), parent_values.copy())
+    tracked.clear()
+    tracked.update(
+        {
+            id(changed.child.values): changed.child.values,
+            id(changed.values): changed.values,
+        }
+    )
+    with standalone(changed, problem=_problem()):
+        changed.propose(None, None, limit=None)
+    changed_outer, changed_nested = sizes
+    assert changed_nested - changed_outer >= child_values.nbytes // 2
+    assert changed.child.values[0] == 5.0
 
 
 def test_one_boundary_probes_a_shared_attribute_object_once() -> None:

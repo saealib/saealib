@@ -221,16 +221,162 @@ class _VectorEquivalenceService:
         stored = _dense_array(collection)
         query = _dense_array(genomes)
         result = np.full(len(query), -1, dtype=np.intp)
-        if len(stored) == 0:
+        if len(stored) == 0 or len(query) == 0:
             return result
-        for position, row in enumerate(query):
-            matches = np.all(
-                np.isclose(stored, row, atol=self._atol, rtol=self._rtol), axis=1
-            )
-            first = int(matches.argmax())
-            if matches[first]:
-                result[position] = first
-        return result
+        with np.errstate(over="ignore", invalid="ignore"):
+            atol = float(self._atol)
+            rtol = float(self._rtol)
+            if len(query) < 32 or not (
+                np.isfinite(atol) and atol >= 0.0 and np.isfinite(rtol) and rtol >= 0.0
+            ):
+                for position, row in enumerate(query):
+                    matches = np.all(
+                        np.isclose(stored, row, atol=self._atol, rtol=self._rtol),
+                        axis=1,
+                    )
+                    first = int(matches.argmax())
+                    if matches[first]:
+                        result[position] = first
+                return result
+            with np.errstate(over="ignore", invalid="ignore"):
+                bounds = atol + rtol * np.abs(query)
+                usable = np.all(np.isfinite(query), axis=1) & np.all(
+                    np.isfinite(bounds), axis=1
+                )
+            # Non-finite queries (including infinite matches in all-nonfinite
+            # collections) always use the exact full comparison.
+            for position in np.flatnonzero(~usable).tolist():
+                row = query[position]
+                matches = np.all(
+                    np.isclose(stored, row, atol=self._atol, rtol=self._rtol), axis=1
+                )
+                first = int(matches.argmax())
+                if matches[first]:
+                    result[position] = first
+            positions = np.flatnonzero(usable)
+            if not len(positions):
+                return result
+            finite_stored = np.all(np.isfinite(stored), axis=1)
+            if not np.any(finite_stored):
+                return result
+            indices = np.flatnonzero(finite_stored)
+            dimension = stored.shape[1]
+            order_matrix = np.empty((dimension, len(indices)), dtype=np.intp)
+            key_matrix = np.empty((dimension, len(indices)), dtype=np.float64)
+            for coordinate in range(dimension):
+                order = indices[np.argsort(stored[indices, coordinate], kind="stable")]
+                order_matrix[coordinate] = order
+                key_matrix[coordinate] = stored[order, coordinate]
+            values = query[positions]
+            position_bounds = bounds[positions]
+            counts = np.empty((len(positions), dimension), dtype=np.intp)
+            lefts = np.empty_like(counts)
+            rights = np.empty_like(counts)
+            with np.errstate(over="ignore", invalid="ignore"):
+                # np.isclose compares |round(stored - query)| <= bound. Doubling
+                # the bound covers rounding of that subtraction (including
+                # cancellation near zero), and outward rounding of both endpoints
+                # covers rounding of q +/- reach. Every candidate found through
+                # any dimension remains a superset of the exact matches, and each
+                # is still checked with the exact np.isclose call below.
+                for coordinate in range(dimension):
+                    reach = position_bounds[:, coordinate] * 2.0
+                    left_endpoint = np.nextafter(values[:, coordinate] - reach, -np.inf)
+                    right_endpoint = np.nextafter(values[:, coordinate] + reach, np.inf)
+                    left = np.searchsorted(
+                        key_matrix[coordinate], left_endpoint, side="left"
+                    )
+                    right = np.searchsorted(
+                        key_matrix[coordinate], right_endpoint, side="right"
+                    )
+                    lefts[:, coordinate] = left
+                    rights[:, coordinate] = right
+                    counts[:, coordinate] = right - left
+            selected = np.argmin(counts, axis=1)
+            rows = np.arange(len(positions))
+            selected_counts = counts[rows, selected]
+            singles = np.flatnonzero(selected_counts == 1)
+            if len(singles):
+                candidates = order_matrix[
+                    selected[singles], lefts[singles, selected[singles]]
+                ]
+                matches = np.all(
+                    np.isclose(
+                        stored[candidates],
+                        values[singles],
+                        atol=self._atol,
+                        rtol=self._rtol,
+                    ),
+                    axis=1,
+                )
+                result[positions[singles[matches]]] = candidates[matches]
+            multi = np.flatnonzero(selected_counts > 1)
+            if not len(multi):
+                return result
+            reaches = position_bounds[multi] * 2.0
+            max_reaches = np.max(reaches, axis=1)
+            chosen_reaches = reaches[np.arange(len(multi)), selected[multi]]
+            # A box query in every coordinate is safe when the largest coordinate
+            # radius is not much wider than the narrowest dimension's range.  Use
+            # the per-dimension ranges when one dimension would make the box much
+            # larger, or when an overflowing radius is infinite.
+            use_tree = np.isfinite(max_reaches) & (max_reaches <= chosen_reaches * 4.0)
+            tree_locals = multi[use_tree]
+            if len(tree_locals):
+                tree = cKDTree(stored[indices])
+                radii = np.nextafter(max_reaches[use_tree], np.inf)
+                try:
+                    boxes = tree.query_ball_point(values[tree_locals], radii, p=np.inf)
+                except ValueError:
+                    use_tree[:] = False
+                    boxes = []
+                    tree_locals = np.empty(0, dtype=np.intp)
+                for local, found in zip(tree_locals.tolist(), boxes, strict=True):
+                    candidates = indices[np.asarray(found, dtype=np.intp)]
+                    matches = np.all(
+                        np.isclose(
+                            stored[candidates],
+                            values[local],
+                            atol=self._atol,
+                            rtol=self._rtol,
+                        ),
+                        axis=1,
+                    )
+                    if np.any(matches):
+                        result[int(positions[local])] = int(candidates[matches].min())
+            remaining = multi[~use_tree]
+            if not len(remaining):
+                return result
+            coordinate_order = np.argsort(counts, axis=1, kind="stable")
+            for local in remaining.tolist():
+                coordinate = int(selected[local])
+                candidates = order_matrix[
+                    coordinate, lefts[local, coordinate] : rights[local, coordinate]
+                ]
+                for other in coordinate_order[local].tolist():
+                    if other == coordinate:
+                        continue
+                    mask = np.isclose(
+                        stored[candidates, other],
+                        values[local, other],
+                        atol=self._atol,
+                        rtol=self._rtol,
+                    )
+                    candidates = candidates[mask]
+                    if len(candidates) <= 1:
+                        break
+                matches = np.all(
+                    np.isclose(
+                        stored[candidates],
+                        values[local],
+                        atol=self._atol,
+                        rtol=self._rtol,
+                    ),
+                    axis=1,
+                )
+                if np.any(matches):
+                    result[int(positions[local])] = int(candidates[matches].min())
+            return result
 
 
 def _dense_array(genomes: GenomeBatch) -> np.ndarray:

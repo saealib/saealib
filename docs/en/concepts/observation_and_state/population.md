@@ -94,7 +94,7 @@ Individual-attribute arrays share the same individual count and schema, and muta
 
 `Archive` is a concrete class mixing `ArchiveMixin` into `Population`, used to accumulate evaluated solutions without duplicates.
 
-`add(element, **kwargs)` takes almost the same arguments as `append`, but differs in that it ignores duplicate solutions. When a run adds a true evaluation of a point the archive already holds and its `f` or `g` differs from the stored values, the run emits one `RuntimeWarning`; the archive and `result()` keep the first value.
+`add(element, **kwargs)` takes almost the same arguments as `append`, but differs in that it ignores duplicate solutions. When a run adds a true evaluation of the exact same point the archive already holds and its `f` or `g` differs from the stored values, the run emits one `RuntimeWarning`; a distinct point that only matches an archived row within the archive tolerance does not warn. The archive and `result()` keep the first value.
 The attribute used for duplicate detection is specified via the `key_attr` argument (default `"x"`), with `atol`/`rtol` adjusting the tolerance.
 `get_knn(x, k)` provides nearest-neighbor search via a kd-tree (lazily built on first call) in the units of the problem. [LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)'s default `training_set` uses it when the variables are [not transformed](../surrogate_modeling/transforms.md).
 

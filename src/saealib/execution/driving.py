@@ -66,6 +66,7 @@ from saealib.feedback import (
 )
 from saealib.planning import FidelityPromotion, RepeatedEvaluation
 from saealib.population import DenseVectorBatch, Population
+from saealib.population.genome import genome_value
 from saealib.population.population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
@@ -1294,11 +1295,64 @@ def _copy_declared_columns(candidates: Population, archive: Any) -> None:
             archive.update_array(name, values)
 
 
+def _single_archive_genome(archive: Any, index: int) -> Any:
+    """Return one archive genome without materializing the whole collection."""
+    batch = getattr(archive, "_genome_batch", None)
+    if batch is not None and 0 <= index < len(batch):
+        return batch.take([index])
+    return archive.genomes.take([index])
+
+
+def _same_genome_values(left: Any, right: Any) -> bool:
+    """Return whether two one-row genomes carry the same exact values."""
+    left_value = genome_value(left, 0)
+    right_value = genome_value(right, 0)
+    if not (
+        isinstance(left_value, np.ndarray)
+        and isinstance(right_value, np.ndarray)
+        and left_value.dtype.kind in "biufc"
+        and right_value.dtype.kind in "biufc"
+    ):
+        return True
+    if left_value.dtype.kind in "fc" or right_value.dtype.kind in "fc":
+        return bool(np.array_equal(left_value, right_value, equal_nan=True))
+    return bool(np.array_equal(left_value, right_value))
+
+
+def _same_exact_point(archive: Any, index: int, entry: Mapping[str, Any]) -> bool:
+    """Return whether the archive row and entry name the same exact point."""
+    genome = entry.get("genome")
+    mode = getattr(archive, "_identity_mode", None)
+    if mode == "fingerprint":
+        return genome is not None
+    service = getattr(archive, "_fingerprint_service", None)
+    if service is not None and genome is not None:
+        stored = _single_archive_genome(archive, index)
+        stored_fingerprints = service.fingerprint(stored)
+        entry_fingerprints = service.fingerprint(genome)
+        if len(stored_fingerprints) != 1 or len(entry_fingerprints) != 1:
+            return False
+        return bool(stored_fingerprints[0] == entry_fingerprints[0])
+    if mode == "legacy":
+        key = getattr(archive, "key_attr", "x")
+        incoming = entry.get(key)
+        if incoming is None:
+            return False
+        stored_value = archive.get_array(key)[index]
+        return bool(np.array_equal(np.asarray(stored_value), np.asarray(incoming)))
+    if genome is not None:
+        stored = _single_archive_genome(archive, index)
+        return _same_genome_values(stored, genome)
+    return False
+
+
 def _warn_reevaluated_point(
     run: Any, archive: Any, index: int, entry: Mapping[str, Any]
 ) -> None:
     """Warn once per run when the archive keeps an earlier value for a point."""
     if run is None or getattr(run, "_reevaluated_point_warned", False):
+        return
+    if not _same_exact_point(archive, index, entry):
         return
 
     def same(left: Any, right: Any) -> bool:
@@ -1394,9 +1448,10 @@ def _intake(
         standard fields only, ``None`` every column the target declares.
     run : run or None, optional
         Run whose archive state is being recorded.  When given, a true
-        evaluation the archive drops because it already holds that point with
-        different objective or constraint values emits one ``RuntimeWarning``
-        per run.
+        evaluation of the exact same point that the archive drops because it
+        already holds that point with different objective or constraint values
+        emits one ``RuntimeWarning`` per run.  A distinct point that matches an
+        archived row only within the archive tolerance does not warn.
     problem : Problem or None, optional
         Problem whose objective directions apply.  When given, a true objective
         value infinite on its best side emits one ``RuntimeWarning`` per run
@@ -1431,9 +1486,6 @@ def _intake(
     _warn_infinite_best_side(warning_run, owner, chosen, problem)
     if population is not None:
         population._extend_internal(owner.extract(chosen), preserve_ids=True)
-    for collection in (archive, pareto_archive, population):
-        if collection is not None and hasattr(collection, "_refresh_in_bounds"):
-            collection._refresh_in_bounds()
 
 
 def _promotion_planner(root: Any) -> bool:

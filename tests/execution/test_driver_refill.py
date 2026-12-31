@@ -780,6 +780,24 @@ def test_a_refilling_run_refuses_partial_delivery() -> None:
         polling_runtime(node, PollEvaluator(delay=0), max_pending=1)
 
 
+def test_a_refilling_root_declaring_a_promotion_planner_is_refused_at_creation() -> (
+    None
+):
+    class PromotionOptimizer(ScriptedOptimizer):
+        @property
+        def promotion_planner(self) -> bool:
+            return True
+
+    with pytest.raises(
+        ConfigurationError, match="fidelity_promotion plans cannot be combined"
+    ):
+        polling_runtime(
+            PromotionOptimizer(strategy=RefillingStrategy(n=1)),
+            PollEvaluator(delay=0),
+            max_pending=1,
+        )
+
+
 def test_a_fidelity_promotion_planner_held_in_an_attribute_is_refused() -> None:
     class Holder(RefillingStrategy):
         def __init__(self) -> None:

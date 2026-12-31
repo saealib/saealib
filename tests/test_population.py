@@ -19,6 +19,13 @@ import warnings
 
 import numpy as np
 import pytest
+from _support.population_builders import (
+    bounded_space,
+    bounds_attrs,
+    dense_collection,
+    dense_view,
+    typed_population,
+)
 
 from saealib.comparators import Dominator, EpsilonDominator, ParetoDominator
 from saealib.exceptions import ValidationError
@@ -1706,20 +1713,281 @@ def test_recording_and_resolving_aliases_does_not_scan_rows(
     def fail_scan(*args, **kwargs):
         raise AssertionError("alias recording or lookup scanned the rows")
 
+    class GuardedColumns(dict):
+        def __getitem__(self, key):
+            raise AssertionError("alias recording or lookup read rows directly")
+
     monkeypatch.setattr(population, "get_array", fail_scan)
+    monkeypatch.setattr(population, "_data", GuardedColumns(population._data))
     for source in range(100, 1100):
         population._record_alias(source, 5)
     assert population.resolve([100, 1099, 6]).tolist() == [5, 5, 6]
 
 
-def test_population_without_a_bounds_service_keeps_rows_in_bounds() -> None:
+def test_alias_rewrite_stops_at_an_id_that_is_a_remaining_row() -> None:
     attrs = [
-        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("x", np.float64, (1,)),
         PopulationAttribute("id", np.int64, (), default=-1),
-        PopulationAttribute("in_bounds", np.bool_, (), default=False),
     ]
+    population = Population(attrs, 4)
+    population._extend_internal({"x": [[7.0]], "id": [7]}, preserve_ids=True)
+    population._record_alias(1, 2)
+    population._extend_internal({"x": [[1.0]], "id": [1]}, preserve_ids=True)
+    population._record_alias(4, 1)
+    population._record_alias(5, 4)
+    population._record_alias(2, 7)
+
+    assert population.resolve([1, 2, 4, 5]).tolist() == [1, 7, 1, 1]
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "expected"),
+    [
+        ("x", np.array([10.0]), [False, True, True]),
+        ("in_bounds", False, [True, True, True]),
+    ],
+    ids=["x", "in_bounds"],
+)
+def test_individual_update_refreshes_in_bounds_on_next_append(
+    column: str, value: object, expected: list[bool]
+) -> None:
+    space = bounded_space()
+    population = typed_population(space, attrs=bounds_attrs(1))
+    population.extend({"x": np.array([[0.0], [0.0]])})
+    assert population.get_array("in_bounds")[:2].tolist() == [True, True]
+    setattr(population[0], column, value)
+    population.append(x=np.array([0.0]))
+    assert population.get_array("in_bounds")[:3].tolist() == expected
+
+
+@pytest.mark.parametrize("operation", ["append", "extend"])
+def test_changing_space_refreshes_in_bounds_on_next_addition(
+    operation: str,
+) -> None:
+    wide = bounded_space(lower=-10.0, upper=10.0)
+    narrow = bounded_space()
+    population = typed_population(wide, attrs=bounds_attrs(1))
+    population.append(x=np.array([5.0]))
+    assert population.get_array("in_bounds")[:1].tolist() == [True]
+    population.space = narrow
+    if operation == "append":
+        population.append(x=np.array([0.0]))
+    else:
+        population.extend({"x": np.array([[0.0]])})
+    assert population.get_array("in_bounds")[:2].tolist() == [False, True]
+
+
+def test_extending_from_constructed_population_recomputes_in_bounds() -> None:
+    space = bounded_space()
+    source = typed_population(space, [[2.0], [0.0]], attrs=bounds_attrs(1))
+    target = typed_population(space, attrs=bounds_attrs(1))
+    target.extend(source)
+    assert target.get_array("in_bounds")[:2].tolist() == [False, True]
+
+
+def test_extending_population_from_another_space_recomputes_in_bounds() -> None:
+    wide = bounded_space(lower=-10.0, upper=10.0)
+    narrow = bounded_space()
+    source = typed_population(wide, attrs=bounds_attrs(1))
+    source.append(x=np.array([5.0]))
+    assert source.get_array("in_bounds")[:1].tolist() == [True]
+    target = typed_population(narrow, attrs=bounds_attrs(1))
+    target.extend(source)
+    assert target.get_array("in_bounds")[:1].tolist() == [False]
+
+
+def test_archive_extend_and_update_refresh_in_bounds() -> None:
+    space = bounded_space()
+    attrs = bounds_attrs(1, objective=True)
+    archive = dense_collection(Archive, space, attrs=attrs, capacity=16)
+    archive.extend({"x": np.array([[0.0], [3.0]]), "f": np.array([[1.0], [2.0]])})
+    assert archive.get_array("in_bounds")[:2].tolist() == [True, False]
+    archive.extend({"x": np.array([[0.5]]), "f": np.array([[3.0]])})
+    assert archive.get_array("in_bounds")[:3].tolist() == [True, False, True]
+    archive.add(x=np.array([-0.5]), f=np.array([4.0]), id=10)
+    assert archive.get_array("in_bounds")[:4].tolist() == [
+        True,
+        False,
+        True,
+        True,
+    ]
+    archive.update_array("x", np.array([[3.0], [3.0], [0.5], [-0.5]]))
+    archive.add(x=np.array([0.0]), f=np.array([5.0]), id=11)
+    assert archive.get_array("in_bounds")[:5].tolist() == [
+        False,
+        False,
+        True,
+        True,
+        True,
+    ]
+
+
+def test_archive_changed_space_refreshes_bounds_on_add() -> None:
+    wide = bounded_space(lower=-10.0, upper=10.0)
+    narrow = bounded_space()
+    archive = dense_collection(
+        Archive, wide, attrs=bounds_attrs(1, objective=True), capacity=8
+    )
+    archive.add(x=np.array([5.0]), f=np.array([1.0]), id=1)
+    assert archive.get_array("in_bounds")[:1].tolist() == [True]
+    archive.space = narrow
+    archive.add(x=np.array([0.0]), f=np.array([2.0]), id=2)
+    assert archive.get_array("in_bounds")[:2].tolist() == [False, True]
+
+
+def test_archive_extend_from_unspaced_population_uses_archive_bounds() -> None:
+    attrs = bounds_attrs(1, include_id=False)
+    space = bounded_space()
+    source = dense_collection(Population, space, attrs=attrs)
+    source.space = None
+    source.append(x=np.array([2.0]))
+    assert source.get_array("in_bounds")[:1].tolist() == [True]
+    archive = Archive(
+        attrs, 4, dense_numeric_view=dense_view(space), services=space.services
+    )
+    archive.extend(source)
+    assert archive.get_array("x")[:1].tolist() == [[2.0]]
+    assert archive.get_array("in_bounds")[:1].tolist() == [False]
+
+
+def test_archive_extend_from_different_registry_bounds_recomputes_in_bounds() -> None:
+    attrs = bounds_attrs(1, include_id=False)
+    wide = bounded_space(lower=-10.0, upper=10.0)
+    narrow = bounded_space()
+    source = Archive(
+        attrs, 4, dense_numeric_view=dense_view(wide), services=wide.services
+    )
+    source.add(x=np.array([5.0]))
+    assert source.get_array("in_bounds")[:1].tolist() == [True]
+    target = Archive(
+        attrs, 4, dense_numeric_view=dense_view(narrow), services=narrow.services
+    )
+    target.extend(source)
+    assert target.get_array("x")[:1].tolist() == [[5.0]]
+    assert target.get_array("in_bounds")[:1].tolist() == [False]
+
+
+@pytest.mark.parametrize(
+    ("stored_x", "override_x", "expected"),
+    [(0.0, 2.0, False), (2.0, 0.0, True)],
+    ids=["to-out-of-bounds", "to-in-bounds"],
+)
+def test_archive_add_checks_final_stored_coordinates_for_in_bounds(
+    stored_x: float, override_x: float, expected: bool
+) -> None:
+    attrs = bounds_attrs(1, include_id=False)
+    space = bounded_space()
+    population = dense_collection(Population, space, attrs=attrs)
+    population.append(x=np.array([stored_x]))
+    archive = dense_collection(Archive, space, attrs=attrs)
+    archive.add(population[0], x=np.array([override_x]))
+    assert archive.get_array("x")[:1].tolist() == [[override_x]]
+    assert archive.get_array("in_bounds")[:1].tolist() == [expected]
+
+
+def test_archive_without_a_bounds_service_keeps_rows_in_bounds() -> None:
+    attrs = bounds_attrs(2, in_bounds_default=False)
+    archive = Archive(attrs, 2)
+    archive.add(x=np.array([10.0, 10.0]), id=1)
+    assert archive.get_array("in_bounds")[:1].tolist() == [True]
+
+
+@pytest.mark.parametrize(
+    ("stored_x", "replacement_x", "expected"),
+    [(1.07, 0.98, True), (0.98, 1.07, False)],
+    ids=["moves-inside", "moves-outside"],
+)
+def test_archive_replace_recomputes_in_bounds_from_stored_coordinates(
+    stored_x: float, replacement_x: float, expected: bool
+) -> None:
+    space = bounded_space(atol=0.1)
+    attrs = bounds_attrs(1, objective=True)
+    archive = dense_collection(
+        Archive,
+        space,
+        attrs=attrs,
+        duplicate_policy="replace",
+    )
+    archive.add(x=np.array([stored_x]), f=np.array([1.0]), id=1)
+    archive.add(x=np.array([replacement_x]), f=np.array([2.0]), id=1)
+    assert len(archive) == 1
+    assert archive.get_array("x")[:1].tolist() == [[replacement_x]]
+    assert archive.get_array("in_bounds")[:1].tolist() == [expected]
+
+
+def test_archive_replace_after_a_coordinate_update_refreshes_every_row() -> None:
+    space = bounded_space(atol=0.1)
+    archive = dense_collection(
+        Archive,
+        space,
+        attrs=bounds_attrs(1, objective=True),
+        duplicate_policy="replace",
+    )
+    archive.add(x=np.array([-0.8]), f=np.array([1.0]), id=1)
+    archive.add(x=np.array([0.5]), f=np.array([1.5]), id=2)
+    archive.update_array("x", np.array([[-0.8], [2.0]]))
+    archive.add(x=np.array([-0.8]), f=np.array([3.0]), id=1)
+    assert len(archive) == 2
+    assert archive.get_array("in_bounds")[:2].tolist() == [True, False]
+
+
+def test_extract_refreshes_copied_in_bounds_on_the_next_append() -> None:
+    space = bounded_space()
+    population = typed_population(space, attrs=bounds_attrs(1))
+    population.extend({"x": np.array([[0.0], [0.5]])})
+    population.update_array("x", np.array([[3.0], [0.5]]))
+    copied = population.extract([0, 1])
+    copied.append(x=np.array([0.2]))
+    assert copied.get_array("in_bounds")[:3].tolist() == [False, True, True]
+
+
+def test_added_in_bounds_column_is_refreshed_on_the_next_append() -> None:
+    space = bounded_space()
+    population = dense_collection(
+        Population,
+        space,
+        [[2.0]],
+        attrs=[PopulationAttribute("x", np.float64, (1,))],
+    )
+    assert population.add_columns(
+        [PopulationAttribute("in_bounds", np.bool_, (), default=True)]
+    ) == ["in_bounds"]
+    population.append(x=np.array([0.0]))
+    assert population.get_array("in_bounds")[:2].tolist() == [False, True]
+
+
+def test_refresh_bounds_column_name_is_available_to_population() -> None:
+    space = bounded_space()
+    population = dense_collection(
+        Population,
+        space,
+        attrs=bounds_attrs(
+            1, extra=[PopulationAttribute("refresh_bounds", np.int64, (), default=-1)]
+        ),
+    )
+    population.append(x=np.array([2.0]), refresh_bounds=0)
+    assert population.get_array("refresh_bounds")[:1].tolist() == [0]
+    assert population.get_array("in_bounds")[:1].tolist() == [False]
+
+
+def test_refresh_bounds_column_name_is_available_to_archive() -> None:
+    space = bounded_space()
+    archive = dense_collection(
+        Archive,
+        space,
+        attrs=bounds_attrs(
+            1, extra=[PopulationAttribute("refresh_bounds", np.int64, (), default=-1)]
+        ),
+    )
+    archive.add(x=np.array([2.0]), id=1, refresh_bounds=0)
+    assert archive.get_array("refresh_bounds")[:1].tolist() == [0]
+    assert archive.get_array("in_bounds")[:1].tolist() == [False]
+
+
+def test_population_without_a_bounds_service_keeps_rows_in_bounds() -> None:
+    attrs = bounds_attrs(2, in_bounds_default=False)
     population = Population(attrs, 2, space=SequenceSpace(("a", "b"), 1, 1))
-    population._extend_internal({"x": [[10.0, 10.0]], "id": [1]}, preserve_ids=True)
+    population.append(x=np.array([10.0, 10.0]))
     assert population.get_array("in_bounds")[:1].tolist() == [True]
 
 

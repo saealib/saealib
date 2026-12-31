@@ -93,7 +93,7 @@ pop[0:1]  # a Population containing only the first individual
 
 `Archive`は、`ArchiveMixin`を`Population`にミックスインした具象クラスで、評価済み解を重複なく蓄積する目的で使います。
 
-`add(element, **kwargs)`は`append`とほぼ同じ引数を取りますが、重複解を無視する点が異なります。実行がすでにアーカイブにある点の真の評価を追加し、その`f`または`g`が保存値と異なる場合、実行ごとに1回`RuntimeWarning`を送出します。アーカイブと`result()`は最初の値を保持します。
+`add(element, **kwargs)`は`append`とほぼ同じ引数を取りますが、重複解を無視する点が異なります。実行がすでにアーカイブにある点とまったく同じ点の真の評価を追加し、その`f`または`g`が保存値と異なる場合、実行ごとに1回`RuntimeWarning`を送出します。アーカイブの許容差の内側で一致しただけの別の点では警告しません。アーカイブと`result()`は最初の値を保持します。
 重複判定に使う属性は`key_attr`引数（既定`"x"`）で指定し、`atol`/`rtol`で許容誤差を調整します。
 `get_knn(x, k)`はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を、問題の単位で行います。[LocalSurrogateManager](../surrogate_modeling/surrogate_manager.md)の既定`training_set`は、変数を[変換しない](../surrogate_modeling/transforms.md)ときにこれを使います。
 

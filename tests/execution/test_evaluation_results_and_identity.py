@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import Any
 
 import numpy as np
@@ -665,6 +666,130 @@ def test_migration_rejects_rows_from_another_run() -> None:
     assert seen["after"] == seen["before"]
 
 
+def test_repeated_migration_rebinds_the_source_alias_to_the_current_row(
+    checked_runtime: Any,
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
+        termination=max_gen(4),
+    )
+    seen: dict[str, Any] = {}
+
+    def migrated(
+        population: Any, row: int, x: list[float], value: float, identifier: int
+    ) -> Any:
+        source = population.extract([row])
+        source.update_array("x", np.array([x], dtype=float))
+        source.update_array("f", np.array([[value]]))
+        source.update_array("objective_source", np.array([0], dtype=np.uint8))
+        source._data["id"][0] = identifier
+        return source
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        ids = population.get_array("id").tolist()
+        target.request(
+            ReplaceInPopulation(
+                ids=[ids[0]], rows=migrated(population, 0, [0.2, 0.2], 0.08, 50)
+            )
+        )
+        population = target.observation.population
+        target.request(
+            ReplaceInPopulation(
+                ids=[ids[0]], rows=migrated(population, 0, [0.6, 0.6], 0.72, 60)
+            )
+        )
+        population = target.observation.population
+        target.request(
+            ReplaceInPopulation(
+                ids=[ids[1]], rows=migrated(population, 1, [0.2, 0.2], 0.08, 70)
+            )
+        )
+        population = target.observation.population
+        target.request(
+            ReplaceInPopulation(
+                ids=[int(population.get_array("id")[1])],
+                rows=migrated(population, 1, [0.2, 0.2], 0.08, 50),
+            )
+        )
+        updated = target.observation.population
+        seen["ids"] = updated.get_array("id").tolist()
+        seen["population_resolved"] = updated.resolve([50]).tolist()
+        seen["archive_resolved"] = target.observation.archive.resolve([50]).tolist()
+
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
+        for _ in range(3):
+            runtime.step()
+    assert seen["ids"] == [60, 70]
+    assert seen["population_resolved"] == [70]
+    assert seen["archive_resolved"] == [0]
+
+
+def test_two_migrated_rows_with_one_point_keep_the_archived_row_and_both_aliases(
+    checked_runtime: Any,
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
+        termination=max_gen(4),
+    )
+    seen: dict[str, Any] = {}
+
+    def migrated(
+        population: Any, row: int, x: list[float], value: float, identifier: int
+    ) -> Any:
+        source = population.extract([row])
+        source.update_array("x", np.array([x], dtype=float))
+        source.update_array("f", np.array([[value]]))
+        source.update_array("objective_source", np.array([0], dtype=np.uint8))
+        source._data["id"][0] = identifier
+        return source
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        ids = population.get_array("id").tolist()
+        target.request(
+            ReplaceInPopulation(
+                ids=[ids[0]], rows=migrated(population, 0, [0.6, 0.6], 0.72, 60)
+            )
+        )
+        population = target.observation.population
+        source = population.extract([0, 1])
+        source.update_array("x", np.array([[0.2, 0.2], [0.2, 0.2]]))
+        source.update_array("f", np.array([[0.08], [0.08]]))
+        source.update_array("objective_source", np.array([0, 0], dtype=np.uint8))
+        source._data["id"][:] = np.array([50, 51], dtype=np.int64)
+        target.request(
+            ReplaceInPopulation(
+                ids=population.get_array("id").tolist(),
+                rows=source,
+            )
+        )
+        updated = target.observation.population
+        archive = target.observation.archive
+        seen["archive_ids"] = archive.get_array("id")[: len(archive)].tolist()
+        seen["archive_resolved"] = archive.resolve([50, 51]).tolist()
+        seen["population_resolved"] = updated.resolve([50, 51]).tolist()
+
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
+        for _ in range(3):
+            runtime.step()
+    assert seen["archive_ids"] == [0, 1, 60]
+    assert seen["archive_resolved"] == [0, 0]
+    assert seen["population_resolved"] == [50, 50]
+
+
 def test_fidelity_planners_take_positional_levels() -> None:
     candidates = Population(
         [
@@ -690,12 +815,14 @@ def test_fidelity_planners_take_positional_levels() -> None:
     assert promotion.requests[0].metadata["next_fidelity"] == 1
 
 
-def _run_failed_alternating_step(
+@contextmanager
+def _failed_alternating_run(
+    checked_runtime: Any,
     *,
     hard_max_fe: int,
     retry_rows: list[list[float]],
     max_pending: int = 2,
-) -> tuple[Any, list[dict[str, Any]], ScriptedEvaluator]:
+):
     fail = [False]
     tells: list[dict[str, Any]] = []
     calls = {"n": 0}
@@ -712,23 +839,23 @@ def _run_failed_alternating_step(
         hard_max_fe=hard_max_fe,
     )
     evaluator = attach_limits(ScriptedEvaluator(), max_pending=max_pending)
-    runtime = optimizer.create_runtime(seed=1, evaluator=evaluator)
-    assert runtime.step() is StepStatus.ADVANCED
-    fail[0] = True
-    with pytest.raises(RuntimeError, match="application failed"):
-        runtime.step()
-    selection["value"] = 1
-    return runtime, tells, evaluator
+    with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        fail[0] = True
+        with pytest.raises(RuntimeError, match="application failed"):
+            runtime.step()
+        selection["value"] = 1
+        yield runtime, tells, evaluator
 
 
-def test_changed_retry_over_budget_stops_before_issuing_chunks_without_telling() -> (
-    None
-):
-    runtime, tells, evaluator = _run_failed_alternating_step(
+def test_changed_retry_over_budget_stops_before_issuing_chunks_without_telling(
+    checked_runtime: Any,
+) -> None:
+    with _failed_alternating_run(
+        checked_runtime,
         hard_max_fe=5,
         retry_rows=[[0.9, 0.9], [0.7, 0.8]],
-    )
-    try:
+    ) as (runtime, tells, evaluator):
         submitted = len(evaluator.submitted)
         status = runtime.step()
         assert status is StepStatus.FINISHED
@@ -745,30 +872,30 @@ def test_changed_retry_over_budget_stops_before_issuing_chunks_without_telling()
         assert [0.2, 0.3] in archive_x
         assert [0.4, 0.5] in archive_x
         assert [0.9, 0.9] not in archive_x
-    finally:
-        runtime.close()
 
 
-def test_changed_retry_with_room_evaluates_both_and_tells_both() -> None:
-    runtime, tells, _ = _run_failed_alternating_step(
+def test_changed_retry_with_room_evaluates_both_and_tells_both(
+    checked_runtime: Any,
+) -> None:
+    with _failed_alternating_run(
+        checked_runtime,
         hard_max_fe=6,
         retry_rows=[[0.9, 0.9], [0.7, 0.8]],
-    )
-    try:
+    ) as (runtime, tells, _):
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimizer.observation.fe == 6
         assert len(tells) == 1
         assert tells[0]["x"] == [[0.9, 0.9], [0.7, 0.8]]
-    finally:
-        runtime.close()
 
 
-def test_partial_adoption_with_no_remaining_budget_recovers_without_telling() -> None:
-    runtime, tells, evaluator = _run_failed_alternating_step(
+def test_partial_adoption_with_no_remaining_budget_recovers_without_telling(
+    checked_runtime: Any,
+) -> None:
+    with _failed_alternating_run(
+        checked_runtime,
         hard_max_fe=4,
         retry_rows=[[0.2, 0.3], [0.7, 0.8]],
-    )
-    try:
+    ) as (runtime, tells, evaluator):
         submitted = len(evaluator.submitted)
         status = runtime.step()
         assert status is StepStatus.FINISHED
@@ -784,12 +911,12 @@ def test_partial_adoption_with_no_remaining_budget_recovers_without_telling() ->
         )
         assert [0.2, 0.3] in archive_x
         assert [0.4, 0.5] in archive_x
-    finally:
-        runtime.close()
 
 
 @pytest.mark.parametrize("action", ["returned", "written"])
-def test_initializer_prediction_cannot_enter_the_main_archive(action: str) -> None:
+def test_initializer_prediction_cannot_enter_the_main_archive(
+    action: str, checked_runtime: Any
+) -> None:
     entries = {"x": np.array([[0.2, 0.2]]), "f": np.array([[-99.0]])}
     code = np.array([1], dtype=np.uint8)
 
@@ -823,16 +950,15 @@ def test_initializer_prediction_cannot_enter_the_main_archive(action: str) -> No
         initializer=initializer,
         termination=max_gen(0),
     )
-    runtime = optimizer.create_runtime(seed=1)
-    try:
+    with checked_runtime(optimizer, seed=1) as runtime:
         with pytest.raises(ValidationError, match="true evaluations"):
             runtime.step()
         assert len(runtime.optimizer.observation.archive) == 0
-    finally:
-        runtime.close()
 
 
-def test_identical_points_keep_the_first_delivered_request_value() -> None:
+def test_identical_points_keep_the_first_delivered_request_value(
+    checked_runtime: Any,
+) -> None:
     problem = _sphere_problem()
     calls = {"n": 0}
 
@@ -856,20 +982,19 @@ def test_identical_points_keep_the_first_delivered_request_value() -> None:
     )
     evaluator = attach_limits(ScriptedEvaluator(), max_pending=2)
     evaluator.delays = {1: 2}
-    with pytest.warns(
-        RuntimeWarning, match=r"archive and result\(\) keep the first value"
+    with (
+        pytest.warns(
+            RuntimeWarning, match=r"archive and result\(\) keep the first value"
+        ),
+        checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime,
     ):
-        runtime = optimizer.create_runtime(seed=1, evaluator=evaluator)
-        try:
-            runtime.run()
-            archive = runtime.optimizer.observation.archive
-            values = archive.get_array("f")[: len(archive)].ravel().tolist()
-            assert len(values) == 1
-            assert values[0] == pytest.approx(0.08 + 1e-3)
-            result = runtime.result()
-            assert result.f == pytest.approx([0.08 + 1e-3])
-        finally:
-            runtime.close()
+        runtime.run()
+        archive = runtime.optimizer.observation.archive
+        values = archive.get_array("f")[: len(archive)].ravel().tolist()
+        assert len(values) == 1
+        assert values[0] == pytest.approx(0.08 + 1e-3)
+        result = runtime.result()
+        assert result.f == pytest.approx([0.08 + 1e-3])
 
 
 def test_migrated_rows_recompute_violation_under_the_receiver(
@@ -974,7 +1099,9 @@ def test_merged_result_deduplicates_points_and_keeps_aliases(
         ] == pytest.approx(source_f)
 
 
-def test_mixed_retry_orders_recovered_and_adopted_rows_by_receipt() -> None:
+def test_mixed_retry_orders_recovered_and_adopted_rows_by_receipt(
+    checked_runtime: Any,
+) -> None:
     fail = [False]
     tells: list[dict[str, Any]] = []
 
@@ -996,8 +1123,7 @@ def test_mixed_retry_orders_recovered_and_adopted_rows_by_receipt() -> None:
         retry_rows=[[0.2, 0.3], [0.7, 0.8]],
     )
     evaluator = attach_limits(DelayedSecondChunk(), max_pending=2)
-    runtime = optimizer.create_runtime(seed=1, evaluator=evaluator)
-    try:
+    with checked_runtime(optimizer, seed=1, evaluator=evaluator) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         fail[0] = True
         for _ in range(20):
@@ -1023,11 +1149,11 @@ def test_mixed_retry_orders_recovered_and_adopted_rows_by_receipt() -> None:
         archive_ids = archive.get_array("id")[: len(archive)].tolist()
         first_received = archive_ids[archive_x.index([0.2, 0.3])]
         assert first_received == told["ids"][0]
-    finally:
-        runtime.close()
 
 
-def test_initializer_predicted_constraint_cannot_enter_the_main_archive() -> None:
+def test_initializer_predicted_constraint_cannot_enter_the_main_archive(
+    checked_runtime: Any,
+) -> None:
     class WritingPredictedConstraint(FixedInitializer):
         def initial_candidates(
             self, population: Any, archive: Any, *, limit: int | None
@@ -1059,15 +1185,12 @@ def test_initializer_predicted_constraint_cannot_enter_the_main_archive() -> Non
         initializer=WritingPredictedConstraint([[0.2, 0.2]]),
         termination=max_gen(0),
     )
-    runtime = optimizer.create_runtime(seed=1)
-    try:
+    with checked_runtime(optimizer, seed=1) as runtime:
         with pytest.raises(
             ValidationError, match="constraint values must come from true evaluations"
         ):
             runtime.step()
         assert len(runtime.optimizer.observation.archive) == 0
-    finally:
-        runtime.close()
 
 
 def test_migration_assigns_fresh_id_to_same_run_row_with_unassigned_id(
@@ -1422,3 +1545,42 @@ def test_merged_result_compares_object_genomes_and_tolerates_stale_aliases(
     assert len(result.archive) == 4
     values = sorted(result.archive.get_array("f")[: len(result.archive), 0].tolist())
     assert values == [1.0, 2.0, 3.0, 4.0]
+
+
+@allows_skipped_evaluation
+def test_retry_budget_exhaustion_keeps_the_evaluated_population(
+    checked_runtime: Any,
+) -> None:
+    calls = {"n": 0, "failed": False}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if not calls["failed"] and calls["n"] == 1:
+            calls["failed"] = True
+            raise ValueError("first evaluation failed")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    problem = Problem(
+        objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1.0],
+        hard_max_fe=8,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=RandomInitializer(8, 8),
+        termination=max_gen(2),
+    )
+    evaluator = SerialEvaluator(on_failure="skip", retry_limit=1)
+    with checked_runtime(optimizer, seed=0, evaluator=evaluator) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        assert observation.finish_reason == "hard_max_fe"
+        assert observation.fe == 8
+        assert len(observation.archive) == 7
+        assert len(observation.population) == 7
+        assert runtime.result().f is not None

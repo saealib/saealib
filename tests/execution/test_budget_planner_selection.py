@@ -234,6 +234,33 @@ def test_evaluate_all_uses_scores_when_given_and_candidate_order_otherwise() -> 
 
 
 @pytest.mark.parametrize(
+    ("planner", "expected"),
+    [
+        pytest.param(TopKEvaluation(2), [11, 13], id="top-k"),
+        pytest.param(RatioEvaluation(0.5), [11, 13], id="ratio"),
+        pytest.param(EvaluateAll(), [10, 11, 12, 13], id="all"),
+    ],
+)
+def test_planners_select_the_best_scoring_rows(
+    planner: Any, expected: list[int]
+) -> None:
+    candidates = Population(
+        [
+            PopulationAttribute("x", np.float64, (1,)),
+            PopulationAttribute("id", np.int64, (), -1),
+        ],
+        init_capacity=4,
+    )
+    candidates._extend_internal(
+        {"x": np.zeros((4, 1)), "id": np.array([10, 11, 12, 13], dtype=np.int64)},
+        preserve_ids=True,
+    )
+    scores = AcquisitionResult(scores=np.array([0.5, 3.0, 1.0, 2.0]))
+    plan = planner.plan(candidates, scores)
+    assert plan.requests[0].candidate_ids.tolist() == expected
+
+
+@pytest.mark.parametrize(
     "kind", ["ib", "ps", "gb"], ids=["individual", "pre-selection", "generation"]
 )
 @pytest.mark.parametrize(
@@ -244,7 +271,7 @@ def test_evaluate_all_uses_scores_when_given_and_candidate_order_otherwise() -> 
         pytest.param(EvaluateAll, id="all"),
     ],
 )
-def test_planners_evaluate_the_best_rows_that_fit_the_budget(
+def test_planners_stop_when_their_plan_exceeds_the_budget(
     kind: str, planner: Any, checked_runtime: Any
 ) -> None:
     problem = sphere_problem_bounded_by_five()

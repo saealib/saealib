@@ -1084,11 +1084,10 @@ class _Runtime:
         omitted.  It is an identifier only and takes no part in a plan's logical
         identity.
     failed_trial_results : str, optional
-        ``"reproducible"`` cancels the records a retry of their step does not
-        adopt when the step publishes and ignores their later arrivals.
-        ``"budget"`` waits for those records inside the step, keeps their
-        delivered rows in the step's archives under fresh candidate IDs, and
-        never delivers them to the population or to ``apply_results``.
+        Accepted result-mode name, either ``"reproducible"`` or ``"budget"``.
+        In both modes delivered rows of a failed trial are recovered under
+        fresh candidate IDs when a retry uses a different plan; ``"budget"`` is
+        refused for a refilling run.
     trace : bool, optional
         Whether the role boundary keeps a trace of every call.  The trace is
         append-only: a rolled-back trial leaves the records it wrote in place.
@@ -3482,15 +3481,14 @@ class _Optimization:
         self._refresh_plan_views()
         if trial.step == 0 and final and self._owns_run:
             self._dispatch_initial_requests(trial)
+        self._apply(trial, results)
         if not final:
-            self._apply(trial, results)
             return None
         trial.finished.add(entry.key)
         if self._plan_budget_refused(entry):
             self._stop_cause = "hard_max_fe"
             self._publish(trial, finish_reason="hard_max_fe")
             return self._finish("hard_max_fe")
-        self._apply(trial, results)
         self._publish(trial)
         return StepStatus.ADVANCED
 
@@ -4285,6 +4283,26 @@ class _Optimization:
 
             return value_key(genome_value(genome, 0))
 
+        def resolved_id(collection: Any, value: int) -> int | None:
+            if "id" not in getattr(collection, "schema", {}):
+                return None
+            try:
+                return int(collection.resolve([int(value)])[0])
+            except ValidationError:
+                return None
+
+        def record_archive_alias(source_id: int, target_id: int) -> None:
+            archive_target = resolved_id(archive, target_id)
+            if archive_target is None:
+                return
+            if source_id != archive_target:
+                archive._record_alias(source_id, archive_target)
+            pareto_target = resolved_id(pareto_archive, archive_target)
+            if pareto_target is None and target_id != archive_target:
+                pareto_target = resolved_id(pareto_archive, target_id)
+            if pareto_target is not None and source_id != pareto_target:
+                pareto_archive._record_alias(source_id, pareto_target)
+
         target_keys: dict[Any, int] = {}
         for row_index in range(len(population)):
             genome = population.genomes.take([row_index])
@@ -4321,12 +4339,7 @@ class _Optimization:
             existing_id = sid if sid in id_to_index else target_keys.get(key)
             if existing_id is not None:
                 population._record_alias(sid, int(existing_id))
-                archive_has_id = "id" in archive.schema and np.any(
-                    archive.get_array("id")[: len(archive)] == int(existing_id)
-                )
-                if archive_has_id:
-                    archive._record_alias(sid, int(existing_id))
-                    pareto_archive._record_alias(sid, int(existing_id))
+                record_archive_alias(sid, int(existing_id))
                 if self._is_true_evaluation(source, position):
                     incoming_true.append(
                         {
@@ -4421,17 +4434,14 @@ class _Optimization:
                     ),
                 )
             archive_id = int(item["archive_id"])
+            source_id = int(item["source_id"])
             if "id" in row.schema:
                 row._data["id"][0] = archive_id
-            if int(item["source_id"]) != archive_id:
-                policy = getattr(archive, "duplicate_policy", "keep_first")
-                if policy == "keep_first":
-                    archive._record_alias(int(item["source_id"]), archive_id)
-                    pareto_archive._record_alias(int(item["source_id"]), archive_id)
-            if archive_id in archive_ids:
+            archive_target = resolved_id(archive, archive_id)
+            if archive_target is not None:
                 existing_row = int(
                     np.flatnonzero(
-                        archive.get_array("id")[: len(archive)] == archive_id
+                        archive.get_array("id")[: len(archive)] == archive_target
                     )[0]
                 )
                 existing_key = genome_key(archive.genomes.take([existing_row]))
@@ -4440,9 +4450,11 @@ class _Optimization:
                         f"candidate id {archive_id} already names another point "
                         "in the target archive"
                     )
+                record_archive_alias(source_id, archive_target)
                 continue
             from saealib.execution.driving import _intake
 
+            before = len(archive)
             _intake(
                 row,
                 np.asarray([0], dtype=np.intp),
@@ -4452,7 +4464,9 @@ class _Optimization:
                 run=self._run,
                 problem=self.problem,
             )
-            archive_ids.add(archive_id)
+            if len(archive) > before:
+                archive_ids.add(archive_id)
+            record_archive_alias(source_id, archive_id)
         self._refresh_collection_bounds(population, archive, pareto_archive)
         self._published = _PublishedCollections(
             population=population,

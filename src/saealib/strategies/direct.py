@@ -163,7 +163,6 @@ class DirectStrategy(OptimizationStrategy):
         plan = self.evaluation_planner.plan(candidates, None)
         _require_plan(
             plan,
-            limit,
             ids=(
                 np.asarray(candidates.get_array("id"), dtype=np.int64)
                 if _needs_every_value(self.algorithm)
@@ -246,7 +245,6 @@ class SteadyStateStrategy(DirectStrategy):
 
 def _require_plan(
     plan: Any,
-    limit: int | None,
     ids: np.ndarray | None = None,
     *,
     owner: str = "a driven strategy",
@@ -260,8 +258,8 @@ def _require_plan(
     ------
     ValidationError
         If the plan names an unknown completion rule, carries a malformed
-        promotion plan, carries an empty request, evaluates more rows than the
-        trial's remaining budget, or misses or replaces a candidate of ``ids``.
+        promotion plan, carries an empty request, or misses or replaces a
+        candidate of ``ids``.
     """
     if plan.completion_rule not in {"all_requests_completed", "fidelity_promotion"}:
         raise ValidationError(
@@ -284,7 +282,6 @@ def _require_plan(
                 "a fidelity_promotion plan must name the next_fidelity of its "
                 "continuation"
             )
-    del limit
     for request in plan.requests:
         if not len(request.candidate_ids):
             raise ValidationError(

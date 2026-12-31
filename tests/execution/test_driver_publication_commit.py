@@ -27,7 +27,7 @@ from _support.ledger_helpers import (
     failed_update,
     ledger_owner,
 )
-from _support.narrowing import plan_ticket, require, root_strategy
+from _support.narrowing import event_context, plan_ticket, require, root_strategy
 from _support.runtime_control import fail_step, run_steps, settle_runtime
 from _support.scripted_evaluators import RefusingEvaluator, ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
@@ -1497,7 +1497,9 @@ def test_closing_request_events_come_after_the_real_arrivals() -> None:
         runtime.close()
 
 
-def test_a_handler_registered_during_cancel_receives_the_next_step() -> None:
+def test_a_handler_registered_during_cancel_receives_the_next_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     class RegisterOnCancel(ScriptedEvaluator):
         runtime: _Runtime
 
@@ -1505,6 +1507,13 @@ def test_a_handler_registered_during_cancel_receives_the_next_step() -> None:
             super().__init__()
             self.plan_events: list[PostEvaluationEvent] = []
             self.request_events: list[PostEvaluationRequestEvent] = []
+            self.delay_requests = False
+
+        def submit(self, request: Any, problem: Any) -> Any:
+            handle = super().submit(request, problem)
+            if self.delay_requests:
+                self.delays[int(request.request_id)] = 2
+            return handle
 
         def cancel(self, handle: Any) -> bool:
             self.runtime.callbacks.register(
@@ -1516,18 +1525,40 @@ def test_a_handler_registered_during_cancel_receives_the_next_step() -> None:
             return super().cancel(handle)
 
     evaluator = RegisterOnCancel()
-    node = ScriptedStrategy(n=2, completion="partial_allowed", vary=True)
-    runtime = scripted_runtime(node, evaluator)
+    node = ScriptedStrategy(n=1, vary=True)
+    node.supports_async_refill = True
+    runtime = scripted_runtime(node, evaluator, max_pending=1)
     evaluator.runtime = runtime
+    real_state = driver_module.OptimizationState
+    failures = [1]
+
+    def fail_once(**kwargs: Any) -> Any:
+        if failures[0]:
+            failures[0] -= 1
+            raise RuntimeError("observation build")
+        return real_state(**kwargs)
+
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED
-        evaluator.script[2] = [("partial", 1)] + [("silent", 0)] * 30
-        node.fail_apply_on[2] = RuntimeError("reject first attempt")
-        with pytest.raises(RuntimeError):
-            settle_runtime(runtime)
-        evaluator.script[2] = [("complete", 0)]
+        evaluator.delay_requests = True
+        monkeypatch.setattr(driver_module, "OptimizationState", fail_once)
+        with pytest.raises(RuntimeError, match="observation build"):
+            runtime.step()
+        canceled_request = int(evaluator.submitted[-1].request_id)
         assert settle_runtime(runtime) is StepStatus.ADVANCED
+        assert evaluator.cancelled == [canceled_request]
+        assert evaluator.request_events == []
+        assert evaluator.plan_events == []
         assert settle_runtime(runtime) is StepStatus.ADVANCED
+        request_ids = [
+            int(require(event.request_id)) for event in evaluator.request_events
+        ]
+        plan_ids = [int(require(event.request_id)) for event in evaluator.plan_events]
+        assert len(request_ids) == 1 and request_ids[0] != canceled_request
+        assert plan_ids == request_ids
+        assert request_ids[0] in {
+            int(request.request_id) for request in evaluator.submitted
+        }
     finally:
         runtime.close()
 
@@ -1548,7 +1579,7 @@ def test_a_late_handler_receives_this_step_with_another_subscriber() -> None:
 
     evaluator = RegisterOnCancel()
     node = ScriptedStrategy(n=2, completion="partial_allowed", vary=True)
-    runtime = scripted_runtime(node, evaluator)
+    runtime = scripted_runtime(node, evaluator, hard_max_fe=4)
     evaluator.runtime = runtime
     runtime.callbacks.register(PostEvaluationRequestEvent, lambda event: None)
     try:
@@ -1558,8 +1589,13 @@ def test_a_late_handler_receives_this_step_with_another_subscriber() -> None:
         with pytest.raises(RuntimeError):
             settle_runtime(runtime)
         evaluator.script[2] = [("complete", 0)]
-        assert settle_runtime(runtime) is StepStatus.ADVANCED
-        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.FINISHED
+        assert evaluator.cancelled
+        assert [
+            (int(require(event.request_id)), require(event.status))
+            for event in evaluator.request_events
+        ] == [(2, EvaluationStatus.CANCELLED)]
+        assert all(event_context(event).step == 1 for event in evaluator.request_events)
     finally:
         runtime.close()
 

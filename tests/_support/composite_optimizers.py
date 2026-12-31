@@ -56,8 +56,9 @@ class RelayOptimizer(Optimizer):
         *,
         action: Callable[[Optimizer, int], None] | None = None,
         after_step: Callable[[int], None] | None = None,
+        problem: Problem | None = None,
     ) -> None:
-        super().__init__(strategy=None, initializer=None, termination=None)
+        super().__init__(problem, strategy=None, initializer=None, termination=None)
         self.child = child
         self.action = action
         self.after_step = after_step

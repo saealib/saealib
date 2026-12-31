@@ -1637,9 +1637,14 @@ def test_population_alias_resolution_and_validation() -> None:
         PopulationAttribute("f", np.float64, (1,)),
         PopulationAttribute("id", np.int64, (), default=-1),
     ]
-    population = Population(attrs, 2)
+    population = Population(attrs, 3)
     population._extend_internal(
-        {"x": [[0.0, 0.0]], "f": [[1.0]], "id": [5]}, preserve_ids=True
+        {
+            "x": [[0.0, 0.0], [1.0, 1.0]],
+            "f": [[1.0], [4.0]],
+            "id": [5, 6],
+        },
+        preserve_ids=True,
     )
 
     assert population.resolve(5).tolist() == [5]
@@ -1654,12 +1659,20 @@ def test_population_alias_resolution_and_validation() -> None:
     population._record_alias(5, 100)
     assert 5 not in population._aliases
     population._record_alias(100, 5)
-    with pytest.raises(ValidationError, match="cannot name two rows"):
-        population._record_alias(100, 6)
-    population._record_alias(101, 102)
-    population._record_alias(102, 101)
+    assert population.resolve(100).tolist() == [5]
+    population._record_alias(101, 103)
+    population._record_alias(103, 5)
+    assert population._aliases[101] == 5
+    population._record_alias(101, 6)
+    assert population.resolve(101).tolist() == [6]
+    population._record_alias(102, 104)
+    population._record_alias(104, 5)
+    population._record_alias(104, 6)
+    assert population.resolve([102, 104]).tolist() == [5, 6]
+    population._record_alias(105, 106)
+    population._record_alias(106, 105)
     with pytest.raises(ValidationError, match="not in the collection"):
-        population.resolve([101])
+        population.resolve([105])
 
     no_ids = Population(
         [

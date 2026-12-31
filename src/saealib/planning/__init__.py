@@ -392,17 +392,6 @@ class _StrategyTopKPlanner(TopKEvaluation):
     }
 
 
-_BUNDLED_PLANNER_TYPES = (EvaluateAll, RatioEvaluation, TopKEvaluation)
-
-
-def _bounded_bundled_planner(planner: EvaluationPlanner) -> bool:
-    """Return whether a strategy may pass its budget limit to ``planner``."""
-    for kind in _BUNDLED_PLANNER_TYPES:
-        if isinstance(planner, kind):
-            return type(planner).plan is kind.plan
-    return False
-
-
 @dataclass(frozen=True)
 class ReplicateSummary:
     """Aggregated observations for one candidate batch."""

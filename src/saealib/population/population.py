@@ -352,25 +352,43 @@ class Population(Generic[T_Individual]):
         if not np.array_equal(self.get_array(IN_BOUNDS_COLUMN), inside):
             self.update_array(IN_BOUNDS_COLUMN, inside)
 
+    def _resolved_alias(self, target_id: int, present: set[int]) -> int:
+        """Return the current row ID an alias target names, when one exists."""
+        current = int(target_id)
+        seen: set[int] = set()
+        while current not in present:
+            if current in seen or current not in self._aliases:
+                return current
+            seen.add(current)
+            current = int(self._aliases[current])
+        return current
+
     def _record_alias(self, source_id: int, target_id: int) -> None:
-        """Remember that *source_id* names the row whose ID is *target_id*."""
+        """Remember that *source_id* names the row whose ID is *target_id*.
+
+        The target is stored as the current row ID when it already resolves to
+        one, and a newer mapping replaces the older mapping of the same source.
+        """
         source_id = int(source_id)
         target_id = int(target_id)
         if source_id < 0 or target_id < 0 or source_id == target_id:
             return
-        if (
-            "id" in self._schema
-            and len(self)
-            and np.any(self.get_array("id") == source_id)
-        ):
+        present = (
+            set(map(int, self.get_array("id")[: len(self)].tolist()))
+            if "id" in self._schema and len(self)
+            else set()
+        )
+        if source_id in present:
+            self._aliases.pop(source_id, None)
             return
-        existing = self._aliases.get(source_id)
-        if existing is not None and existing != target_id:
-            raise ValidationError(
-                f"candidate id {source_id} cannot name two rows ({existing} and "
-                f"{target_id})"
-            )
+        target_id = self._resolved_alias(target_id, present)
+        if target_id == source_id:
+            return
         self._aliases[source_id] = target_id
+        for other, current in list(self._aliases.items()):
+            if other == source_id:
+                continue
+            self._aliases[other] = self._resolved_alias(current, present)
 
     def resolve(self, ids: Any) -> np.ndarray:
         """Return the collection row ID for each candidate ID in *ids*.

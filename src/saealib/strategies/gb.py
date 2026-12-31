@@ -351,7 +351,6 @@ class GenerationBasedStrategy(OptimizationStrategy):
         plan = self.evaluation_planner.plan(candidates, scored)
         _require_plan(
             plan,
-            limit,
             ids=np.asarray(candidates.get_array("id"), dtype=np.int64)
             if _needs_every_value(self.algorithm)
             else None,

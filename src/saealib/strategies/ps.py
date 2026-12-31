@@ -91,8 +91,7 @@ class PreSelectionStrategy(_ScoredStrategyComponent):
         del population
         return self.n_candidates
 
-    def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
-        del limit
+    def _plan(self, candidates: Any, acquisition_result: Any) -> Any:
         planner = self.evaluation_planner
         if isinstance(planner, _StrategyTopKPlanner):
             return planner.plan(

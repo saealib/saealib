@@ -378,6 +378,46 @@ def test_islands_same_seed_repeats_rows_and_migration_events(
     )
 
 
+@pytest.mark.parametrize(
+    ("migration_size", "topology"),
+    [(1, "ring"), (2, "fully_connected")],
+    ids=["ring-one", "fully-connected-two"],
+)
+def test_pso_islands_keep_the_corner_optimum_across_seeds(
+    checked_runtime, migration_size: int, topology: str
+) -> None:
+    problem = Problem(
+        func=lambda x: float(np.sum(x)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1.0],
+    )
+    for seed in range(6):
+        islands = [
+            Optimizer(
+                problem.derive(),
+                algorithm=PSO(),
+                strategy=DirectStrategy(),
+                initializer=RandomInitializer(8, 8),
+                termination=max_gen(12),
+            )
+            for _ in range(3)
+        ]
+        root = Islands(
+            islands,
+            problem=problem,
+            migration_size=migration_size,
+            topology=topology,
+        )
+        with checked_runtime(root, seed=seed) as runtime:
+            runtime.run()
+            result = runtime.result()
+        assert result.f is not None
+        np.testing.assert_allclose(result.f, [0.0])
+
+
 def test_pso_migration_transfers_shared_algorithm_columns(monkeypatch) -> None:
     from saealib.execution import islands
 

@@ -273,7 +273,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
     def _candidate_count(self, population: Any) -> int:
         raise NotImplementedError
 
-    def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
+    def _plan(self, candidates: Any, acquisition_result: Any) -> Any:
         raise NotImplementedError
 
     def propose(
@@ -329,8 +329,8 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             comparator=comparator,
             problem=self.problem,
         )
-        plan = self._plan(candidates, acquisition_result, limit)
-        _require_plan(plan, limit, owner=f"a driven {type(self).__name__}")
+        plan = self._plan(candidates, acquisition_result)
+        _require_plan(plan, owner=f"a driven {type(self).__name__}")
         return Proposal(
             candidates=candidates,
             plan=plan,
@@ -490,8 +490,7 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
     def _candidate_count(self, population: Any) -> int:
         return len(population)
 
-    def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
-        del limit
+    def _plan(self, candidates: Any, acquisition_result: Any) -> Any:
         planner = self.evaluation_planner
         if isinstance(planner, _StrategyRatioPlanner):
             return planner.plan(

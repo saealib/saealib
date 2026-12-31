@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from itertools import permutations
 from time import sleep
+from typing import Any
 
 import numpy as np
 import pytest
@@ -15,7 +16,11 @@ from _support.collection_helpers import (
     objective_source_codes,
 )
 from _support.component_fixtures import FixedRows
-from _support.driven_runtimes import direct_promotion_runtime, strategy_runtime_context
+from _support.driven_runtimes import (
+    direct_promotion_optimizer,
+    direct_promotion_runtime,
+    strategy_runtime_context,
+)
 from _support.evaluation_plans import (
     ContractPlanner,
     FidelityPlanPlanner,
@@ -51,6 +56,7 @@ from saealib import (
     SteadyStateStrategy,
     max_gen,
 )
+from saealib.callback import PostEvaluationRequestEvent
 from saealib.component.position import Position
 from saealib.evaluators import (
     EvaluationErrorInfo,
@@ -687,35 +693,43 @@ def test_promotion_continuation_completes_in_step_and_combines_values() -> None:
 
 
 @pytest.mark.parametrize("maximize", [False, True])
-def test_promotion_fraction_selects_ceil_rows_for_min_and_max(maximize: bool) -> None:
-    problem = (
-        maximised_sphere_problem() if maximize else optional_constraint_sphere_problem()
-    )
-    direction = float(problem.direction[0])
-    evaluator = FidelityOffsetEvaluator()
-    planner = FidelityPlanPlanner(0, 1, promotion_fraction=0.5)
-    with direct_promotion_runtime(
-        problem, evaluator, n_offspring=4, planner=planner
-    ) as run:
-        assert run.step() is StepStatus.ADVANCED
-        assert run.step() is StepStatus.ADVANCED
-        assert len(evaluator.submitted) == 3
-        low, high = evaluator.submitted[1:]
-        assert len(low.candidate_ids) == 4
-        assert len(high.candidate_ids) == 2
-        assert high.metadata["fidelity"] == 1
-        low_by_id = _update_f_by_id(evaluator, int(low.request_id))
-        low_ids = low.candidate_ids.tolist()
-        order = np.argsort(
-            -direction * np.asarray([low_by_id[cid] for cid in low_ids]),
-            kind="stable",
-        )[:2]
-        assert high.candidate_ids.tolist() == [low_ids[index] for index in order]
-        archive_values = _f_by_id(run.optimization.observation.archive)
-        promoted = set(high.candidate_ids.tolist())
-        for candidate_id, low_value in low_by_id.items():
-            expected = low_value + (10.0 if candidate_id in promoted else 0.0)
-            assert archive_values[candidate_id] == pytest.approx(expected, rel=1e-12)
+def test_promotion_fraction_selects_ceil_rows_for_min_and_max(
+    maximize: bool, checked_runtime: Any
+) -> None:
+    for n_offspring, promoted_count in ((4, 2), (5, 3)):
+        problem = (
+            maximised_sphere_problem()
+            if maximize
+            else optional_constraint_sphere_problem()
+        )
+        direction = float(problem.direction[0])
+        evaluator = FidelityOffsetEvaluator()
+        planner = FidelityPlanPlanner(0, 1, promotion_fraction=0.5)
+        optimizer = direct_promotion_optimizer(
+            problem, n_offspring=n_offspring, planner=planner
+        )
+        with checked_runtime(optimizer, seed=5, evaluator=evaluator) as run:
+            assert run.step() is StepStatus.ADVANCED
+            assert run.step() is StepStatus.ADVANCED
+            assert len(evaluator.submitted) == 3
+            low, high = evaluator.submitted[1:]
+            assert len(low.candidate_ids) == n_offspring
+            assert len(high.candidate_ids) == promoted_count
+            assert high.metadata["fidelity"] == 1
+            low_by_id = _update_f_by_id(evaluator, int(low.request_id))
+            low_ids = low.candidate_ids.tolist()
+            order = np.argsort(
+                -direction * np.asarray([low_by_id[cid] for cid in low_ids]),
+                kind="stable",
+            )[:promoted_count]
+            assert high.candidate_ids.tolist() == [low_ids[index] for index in order]
+            archive_values = _f_by_id(run.optimizer.observation.archive)
+            promoted = set(high.candidate_ids.tolist())
+            for candidate_id, low_value in low_by_id.items():
+                expected = low_value + (10.0 if candidate_id in promoted else 0.0)
+                assert archive_values[candidate_id] == pytest.approx(
+                    expected, rel=1e-12
+                )
 
 
 def test_promotion_high_failure_keeps_low_values() -> None:
@@ -734,24 +748,35 @@ def test_promotion_high_failure_keeps_low_values() -> None:
             assert archive_values[candidate_id] == pytest.approx(low_value, rel=1e-12)
 
 
-def test_promotion_budget_refusal_keeps_low_values() -> None:
+def test_promotion_budget_refusal_keeps_low_values(
+    checked_runtime: Any,
+) -> None:
     problem = optional_constraint_sphere_problem()
     evaluator = FidelityOffsetEvaluator()
-    with direct_promotion_runtime(
-        problem, evaluator, generations=3, hard_max_fe=10
-    ) as run:
+    optimizer = direct_promotion_optimizer(problem, generations=3, hard_max_fe=10)
+    requests: list[Any] = []
+    with checked_runtime(optimizer, seed=5, evaluator=evaluator) as run:
+        run.callbacks.register(PostEvaluationRequestEvent, requests.append)
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
-        obs = run.optimization.observation
-        assert (obs.gen, run.optimization.decision_count, obs.fe) == (1, 1, 10)
-        assert run.ledger.charged == 10
+        obs = run.optimizer.observation
+        assert (obs.gen, obs.decision_count, obs.fe) == (1, 1, 10)
+        assert run._runtime.ledger.charged == 10
         assert len(evaluator.submitted) == 2
         low_values = _update_f_by_id(evaluator, int(evaluator.submitted[1].request_id))
         archive_values = _f_by_id(obs.archive)
         for candidate_id, low_value in low_values.items():
             assert archive_values[candidate_id] == pytest.approx(low_value, rel=1e-12)
+        submitted_ids = {int(request.request_id) for request in evaluator.submitted}
+        refused = [
+            event for event in requests if int(event.request_id) not in submitted_ids
+        ]
+        assert len(refused) == 1
+        assert refused[0].status is EvaluationStatus.CANCELLED
+        assert refused[0].size == 0
+        assert refused[0].candidate_ids.tolist() == []
         assert run.step() is StepStatus.FINISHED
-        assert run.optimization.finish_reason == "hard_max_fe"
+        assert run.optimizer.observation.finish_reason == "hard_max_fe"
 
 
 @allows_skipped_evaluation

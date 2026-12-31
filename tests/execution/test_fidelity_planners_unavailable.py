@@ -227,7 +227,9 @@ def test_flat_preset_with_fidelity_planner_is_refused() -> None:
     assert raised.value.code == "fidelity_planner_unavailable"
 
 
-def test_optimizer_form_preset_with_fidelity_planner_is_refused() -> None:
+def test_optimizer_form_preset_with_fidelity_planner_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     preset = {
         "schema_version": 2,
         "optimizer": {
@@ -252,6 +254,11 @@ def test_optimizer_form_preset_with_fidelity_planner_is_refused() -> None:
     ) as loaded:
         load_preset(preset)
     assert loaded.value.code == "fidelity_planner_unavailable"
+
+    def fail_runtime_creation(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a refused optimizer-form preset created a runtime")
+
+    monkeypatch.setattr(Optimizer, "create_runtime", fail_runtime_creation)
     with pytest.raises(
         ConfigurationError, match="FidelityPromotion cannot be used in this beta"
     ) as minimized:
@@ -264,6 +271,7 @@ def test_optimizer_form_preset_with_fidelity_planner_is_refused() -> None:
             verbose=False,
         )
     assert minimized.value.code == "fidelity_planner_unavailable"
+    assert str(minimized.value) == str(loaded.value)
 
 
 def test_from_problem_file_with_optimizer_form_fidelity_preset_is_refused(

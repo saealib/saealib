@@ -313,6 +313,30 @@ def open_relay_runtime(
         runtime.close()
 
 
+def direct_promotion_optimizer(
+    problem,
+    *,
+    n_offspring: int = 2,
+    generations: int = 1,
+    planner=None,
+    hard_max_fe: int | None = None,
+):
+    planner = (
+        FidelityPlanPlanner(0, 1, promotion_count=1) if planner is None else planner
+    )
+    chosen = problem if hard_max_fe is None else problem.derive(hard_max_fe=hard_max_fe)
+    return Optimizer(
+        chosen,
+        strategy=DirectStrategy(
+            n_offspring,
+            algorithm=baseline_ga(problem),
+            evaluation_planner=planner,
+        ),
+        initializer=FixedRows(SAMPLE_GENOMES.tolist()),
+        termination=max_gen(generations),
+    )
+
+
 def direct_promotion_runtime(
     problem,
     evaluator,

@@ -72,15 +72,20 @@ def drive_to_finish(runtime: Any) -> list[StepStatus]:
             return statuses
 
 
+def _published_step(runtime: Any) -> int:
+    """Return the publication step index of an internal or public runtime."""
+    if hasattr(runtime, "optimization"):
+        return int(runtime.optimization.step_index)
+    return int(runtime._runtime.optimization.step_index)
+
+
 def advance_to_step(runtime: Any, step: int, cap: int = 60) -> None:
     """Drive the run until it published *step* steps."""
     for _ in range(cap):
-        if runtime.optimization.step_index >= step:
+        if _published_step(runtime) >= step:
             return
         runtime.step()
-    raise AssertionError(
-        f"the run reached step {runtime.optimization.step_index}, not {step}"
-    )
+    raise AssertionError(f"the run reached step {_published_step(runtime)}, not {step}")
 
 
 class MetadataAskingTransition(Transition):

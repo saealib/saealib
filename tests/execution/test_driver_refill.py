@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.component_fixtures import FixedRows
 from _support.driven_runtimes import ScriptedOptimizer, polling_runtime
 from _support.evaluation_plans import replication_plan
 from _support.narrowing import event_context, random_state_tuple, require
@@ -785,43 +786,79 @@ def test_a_refilling_root_refuses_a_promotion_plan() -> None:
         runtime.close()
 
 
-def test_a_continuation_submission_failure_delivers_the_low_fidelity_rows() -> None:
+def test_a_continuation_submission_failure_delivers_the_low_fidelity_rows(
+    checked_runtime: Any,
+) -> None:
     node = Promoting()
     evaluator = PollEvaluator(delay=0)
     evaluator.fail_promotion = RuntimeError("the promotion was refused")
-    runtime = polling_runtime(node, evaluator, seed=31)
-    try:
+    requests: list[Any] = []
+    optimizer = ScriptedOptimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=node,
+        initializer=FixedRows([[0.0, 0.0]]),
+    )
+    with checked_runtime(optimizer, seed=31, evaluator=evaluator) as runtime:
+        node = runtime.optimizer.strategy
+        runtime.callbacks.register(PostEvaluationRequestEvent, requests.append)
         advance_to_step(runtime, 2)
-        assert runtime.optimization.step_index == 2
+        assert runtime._runtime.optimization.step_index == 2
         lows, highs = _promotions(evaluator)
         assert len(lows) == 1
         assert highs == []
+        assert len(evaluator.promotion_attempts) == 1
+        attempt = evaluator.promotion_attempts[0]
+        assert attempt.metadata["promotion_of"] == int(lows[0].request_id)
+        assert attempt.metadata["fidelity"] == 1
+        submitted_ids = {int(request.request_id) for request in evaluator.submitted}
+        failed = [
+            event for event in requests if int(event.request_id) not in submitted_ids
+        ]
+        assert [event.status for event in failed] == [EvaluationStatus.FAILED]
+        assert failed[0].request_id == attempt.request_id
+        assert failed[0].size == 0
         delivers = [entry for entry in node.applied if entry["plan"] == 1]
         assert len(delivers) == 1
         assert delivers[0]["final"] is True
         assert len(delivers[0]["evaluated"]) == 2
         assert np.asarray(delivers[0]["f"], dtype=np.float64).max() < 100.0
-        assert runtime.ledger.rewind() == []
-    finally:
-        runtime.close()
+        assert runtime._runtime.ledger.rewind() == []
 
 
-def test_a_refused_continuation_by_the_budget_keeps_the_low_fidelity_rows() -> None:
+def test_a_refused_continuation_by_the_budget_keeps_the_low_fidelity_rows(
+    checked_runtime: Any,
+) -> None:
     node = Promoting()
     evaluator = PollEvaluator(delay=0)
-    runtime = polling_runtime(node, evaluator, seed=37, hard_max_fe=4)
-    try:
+    requests: list[Any] = []
+    problem = sphere_problem_bounded_by_five().derive(hard_max_fe=4)
+    optimizer = ScriptedOptimizer(
+        problem,
+        strategy=node,
+        initializer=FixedRows([[0.0, 0.0]]),
+    )
+    with checked_runtime(optimizer, seed=37, evaluator=evaluator) as runtime:
+        node = runtime.optimizer.strategy
+        runtime.callbacks.register(PostEvaluationRequestEvent, requests.append)
         advance_to_step(runtime, 2)
         lows, highs = _promotions(evaluator)
         assert len(lows) == 1
         assert highs == []
+        assert evaluator.promotion_attempts == []
+        submitted_ids = {int(request.request_id) for request in evaluator.submitted}
+        refused = [
+            event for event in requests if int(event.request_id) not in submitted_ids
+        ]
+        assert len(refused) == 1
+        assert int(refused[0].request_id) > int(lows[0].request_id)
+        assert refused[0].status is EvaluationStatus.CANCELLED
+        assert refused[0].size == 0
+        assert refused[0].candidate_ids.tolist() == []
         delivers = [entry for entry in node.applied if entry["plan"] == 1]
         assert len(delivers) == 1
         assert len(delivers[0]["evaluated"]) == 2
         assert np.asarray(delivers[0]["f"], dtype=np.float64).max() < 100.0
-        assert runtime.ledger.charged == 4
-    finally:
-        runtime.close()
+        assert runtime._runtime.ledger.charged == 4
 
 
 def test_a_retry_adopts_the_continuation_request_without_resubmitting() -> None:
@@ -1333,25 +1370,50 @@ def test_a_deferred_submit_reaches_the_commit_point() -> None:
         runtime.close()
 
 
-def test_a_budget_exception_from_a_promotion_leaves_no_pending_arrival() -> None:
+def test_a_budget_exception_from_a_promotion_leaves_no_pending_arrival(
+    checked_runtime: Any,
+) -> None:
     from saealib.exceptions import BudgetExhaustedError
+
+    attempted: list[EvaluationRequest] = []
 
     class Eval(PollEvaluator):
         def submit(self, request, problem):
             if "promotion_of" in request.metadata:
+                attempted.append(request)
                 raise BudgetExhaustedError("backend budget")
             return super().submit(request, problem)
 
     node = Promoting()
-    runtime = polling_runtime(node, Eval(delay=0))
-    try:
+    evaluator = Eval(delay=0)
+    requests: list[Any] = []
+    optimizer = ScriptedOptimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=node,
+        initializer=FixedRows([[0.0, 0.0]]),
+    )
+    with checked_runtime(optimizer, seed=13, evaluator=evaluator) as runtime:
+        node = runtime.optimizer.strategy
+        runtime.callbacks.register(PostEvaluationRequestEvent, requests.append)
         advance_to_step(runtime, 2)
-        assert runtime.optimization.step_index == 2
-        assert runtime.ledger.pending_arrivals() == 0
-        assert runtime.ledger.rewind() == []
+        assert runtime._runtime.optimization.step_index == 2
+        assert runtime._runtime.ledger.pending_arrivals() == 0
+        assert runtime._runtime.ledger.rewind() == []
         assert [entry["plan"] for entry in node.applied] == [0, 1]
-    finally:
-        runtime.close()
+        lows, highs = _promotions(evaluator)
+        assert len(lows) == 1
+        assert highs == []
+        assert len(attempted) == 1
+        assert attempted[0].metadata["promotion_of"] == int(lows[0].request_id)
+        assert attempted[0].metadata["fidelity"] == 1
+        failed = [
+            event
+            for event in requests
+            if int(event.request_id) == int(attempted[0].request_id)
+        ]
+        assert len(failed) == 1
+        assert failed[0].status is EvaluationStatus.FAILED
+        assert failed[0].size == 0
 
 
 def test_the_archive_receives_the_rows_in_role_call_order() -> None:

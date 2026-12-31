@@ -631,11 +631,32 @@ def _repair_interval_diagnostics(
 ) -> tuple[Diagnostic, ...]:
     """Refuse repair parts whose constraints have unusable feasible intervals."""
     constraints = getattr(problem, "constraints", None) or ()
-    if not constraints:
-        return ()
+    from saealib.problem.problem import _integer_only_problem
+
+    integer_only = _integer_only_problem(problem)
     found: list[Diagnostic] = []
     for position in part.positions:
         if not isinstance(part.tree[position], GradientRepair):
+            continue
+        if integer_only:
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="gradient_repair_integer_only",
+                    message=(
+                        "GradientRepair cannot repair an integer-only problem: "
+                        "constraint functions receive integer arrays and "
+                        "finite-difference gradients need fractional perturbations."
+                    ),
+                    path=position,
+                    resolutions=(
+                        "Drop GradientRepair, or use continuous variables for the "
+                        "problem.",
+                    ),
+                )
+            )
+            continue
+        if not constraints:
             continue
         try:
             for constraint in constraints:

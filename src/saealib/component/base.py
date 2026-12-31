@@ -96,7 +96,12 @@ from saealib.component._declared import _check_class_declarations
 from saealib.component._direction import _drop_unset_direction
 from saealib.component._pending import _PendingView
 from saealib.component._shared import _is_shared_names
-from saealib.component._transforms import _UNSET, _check_default, _set_transform
+from saealib.component._transforms import (
+    _UNSET,
+    _check_default,
+    _invalidate_default_owner,
+    _set_transform,
+)
 from saealib.component.config import (
     _CONSTRUCTION_KEY,
     _ConstructionRecord,
@@ -622,6 +627,7 @@ class Component(metaclass=ComponentMeta):
     def __setattr__(self, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
             _refuse_reserved("assign", self, name)
+        _invalidate_default_owner(self, name)
         if name == _CONSTRUCTION_KEY:
             if type(value) is not _ConstructionRecord:
                 _refuse_construction("assign", self)
@@ -646,6 +652,7 @@ class Component(metaclass=ComponentMeta):
     def __delattr__(self, name: str) -> None:
         if name in _RESERVED_NAMES:
             _refuse_reserved("delete", self, name)
+        _invalidate_default_owner(self, name)
         if name == _CONSTRUCTION_KEY:
             _refuse_construction("delete", self)
         binding = _binding_of(self)

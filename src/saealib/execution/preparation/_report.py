@@ -164,9 +164,11 @@ def _kind_mismatch(
     )
 
 
-def _check_predictions(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
+def _check_predictions(
+    part: _OptimizationPart, problem: Any = None
+) -> tuple[Diagnostic, ...]:
     """Return what is wrong with the predictions of one optimization."""
-    facts = _facts_of(part)
+    facts = _facts_of(part, problem)
     return (
         *(
             found
@@ -316,7 +318,7 @@ def _check_weights(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic, .
     a bundled set of constraint values. The number of columns of any other
     channel is not known in advance.
     """
-    facts = _facts_of(part)
+    facts = _facts_of(part, problem)
     if facts.broken_declarations:
         return ()
     invalid: list[Diagnostic] = []
@@ -397,7 +399,7 @@ def _check_constraint_columns(
     part: _OptimizationPart, problem: Any
 ) -> tuple[Diagnostic, ...]:
     """Refuse feasibility probabilities of columns that hold no named constraint."""
-    facts = _facts_of(part)
+    facts = _facts_of(part, problem)
     constraints = tuple(getattr(problem, "constraints", None) or ())
     if facts.broken_declarations or not constraints:
         return ()

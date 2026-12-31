@@ -7,11 +7,28 @@ Tests cover:
   contract, both without and with constraints
 """
 
+from typing import Any
+
 import numpy as np
 import pytest
 
+from saealib import (
+    Algorithm,
+    IndividualBasedStrategy,
+    LHSInitializer,
+    Optimizer,
+    SerialEvaluator,
+    max_fe,
+)
 from saealib.exceptions import ValidationError
 from saealib.problem import EqualityConstraint, InequalityConstraint, Problem
+from saealib.variables import (
+    CategoricalVariable,
+    ContinuousVariable,
+    IntegerVariable,
+)
+
+BATCH_DTYPES: list[Any] = []
 
 
 def _sphere_problem(constraints=None):
@@ -220,6 +237,267 @@ def test_constraint_copies_array_thresholds_and_tolerances() -> None:
     assert np.array_equal(np.asarray(inequality.threshold), [0.5])
     assert np.array_equal(np.asarray(equality.tolerance), [0.1])
     assert threshold.flags.writeable and tolerance.flags.writeable
+
+
+def test_integer_only_functions_receive_integer_x_and_mixed_receive_float(
+    checked_runtime: Any,
+) -> None:
+    integer_dtypes: list[np.dtype[Any]] = []
+
+    def integer_objective(x: np.ndarray) -> float:
+        integer_dtypes.append(x.dtype)
+        return float(np.sum(np.asarray(x) ** 2))
+
+    def integer_constraint(x: np.ndarray) -> float:
+        integer_dtypes.append(x.dtype)
+        return float(x[0] - 1)
+
+    integer_problem = Problem(
+        integer_objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+        constraints=[InequalityConstraint(integer_constraint)],
+    )
+    np.testing.assert_array_equal(
+        integer_problem.evaluate(np.array([1.0, -1.0])), [2.0]
+    )
+    integer_problem.evaluate_constraints(np.array([1.0, -1.0]))
+    optimizer = Optimizer(
+        integer_problem,
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+    assert integer_dtypes
+    assert all(np.issubdtype(dtype, np.integer) for dtype in integer_dtypes)
+
+    mixed_dtypes: list[np.dtype[Any]] = []
+
+    def mixed_objective(x: np.ndarray) -> float:
+        mixed_dtypes.append(x.dtype)
+        return float(np.sum(np.asarray(x) ** 2))
+
+    def mixed_constraint(x: np.ndarray) -> float:
+        mixed_dtypes.append(x.dtype)
+        return float(x[0] - 1)
+
+    mixed_problem = Problem(
+        mixed_objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[ContinuousVariable(-2.0, 2.0), IntegerVariable(-2, 2)],
+        constraints=[InequalityConstraint(mixed_constraint)],
+    )
+    optimizer = Optimizer(
+        mixed_problem,
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+    assert mixed_dtypes
+    assert all(dtype == np.dtype(np.float64) for dtype in mixed_dtypes)
+
+
+def test_integer_only_categorical_mix_keeps_float_x() -> None:
+    dtypes: list[np.dtype[Any]] = []
+    problem = Problem(
+        lambda x: dtypes.append(x.dtype) or float(np.sum(np.asarray(x) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(0, 2), CategoricalVariable([0, 1])],
+    )
+    Problem.evaluate(problem, np.array([1.0, 0.0]))
+    assert dtypes == [np.dtype(np.float64)]
+
+
+def test_batch_evaluation_receives_integer_payload_for_integer_only(
+    checked_runtime: Any,
+) -> None:
+    class BatchRecorder(Problem):
+        def evaluate_batch(self, x: Any) -> tuple[np.ndarray, np.ndarray]:
+            values = np.asarray(x)
+            BATCH_DTYPES.append(values.dtype)
+            f = np.sum(values.astype(float) ** 2, axis=1, keepdims=True)
+            return f, np.zeros((len(values), 0))
+
+    BATCH_DTYPES.clear()
+    integer_problem = BatchRecorder(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+    )
+    optimizer = Optimizer(
+        integer_problem,
+        initializer=LHSInitializer(4, 4),
+        termination=max_fe(4),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+    assert BATCH_DTYPES
+    assert all(np.issubdtype(dtype, np.integer) for dtype in BATCH_DTYPES)
+
+    BATCH_DTYPES.clear()
+    mixed_problem = BatchRecorder(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[ContinuousVariable(-2.0, 2.0), IntegerVariable(-2, 2)],
+    )
+    optimizer = Optimizer(
+        mixed_problem,
+        initializer=LHSInitializer(4, 4),
+        termination=max_fe(4),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+    assert BATCH_DTYPES
+    assert all(dtype == np.dtype(np.float64) for dtype in BATCH_DTYPES)
+
+
+def test_integer_only_fractional_original_values_are_refused() -> None:
+    calls: list[np.ndarray] = []
+    problem = Problem(
+        lambda x: calls.append(np.array(x, copy=True)) or float(np.sum(x**2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+        constraints=[InequalityConstraint(lambda x: float(x[0]))],
+    )
+    with pytest.raises(ValidationError, match="integer"):
+        problem.evaluate(np.array([1.4, 0.6]))
+    with pytest.raises(ValidationError, match="integer"):
+        problem.evaluate_constraints(np.array([1.4, 0.6]))
+    with pytest.raises(ValidationError, match="integer"):
+        SerialEvaluator().evaluate_batch(np.array([[1.4, 0.6]]), problem)
+    with pytest.raises(ValidationError, match="dtype"):
+        problem.evaluate(np.array(["a", "b"]))
+    assert calls == []
+    np.testing.assert_array_equal(problem.evaluate(np.array([1.0, -1.0])), [2.0])
+    np.testing.assert_array_equal(
+        problem.evaluate(np.array([1, -1], dtype=np.int64)), [2.0]
+    )
+    assert calls and np.issubdtype(calls[-1].dtype, np.integer)
+
+
+def test_integer_only_fractional_candidates_fail_in_a_runtime(
+    checked_runtime: Any,
+) -> None:
+    class FractionalCandidates(Algorithm):
+        def ask(
+            self,
+            population: Any,
+            archive: Any,
+            *,
+            n_offspring: Any,
+            comparator: Any,
+        ) -> Any:
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=1)
+            candidates.extend({"x": np.array([[1.4, 0.6]])})
+            return candidates
+
+        def tell(
+            self,
+            population: Any,
+            offspring: Any,
+            feedback: Any,
+            *,
+            comparator: Any,
+        ) -> None:
+            del population, offspring, feedback, comparator
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5, algorithm=FractionalCandidates()),
+        initializer=LHSInitializer(2, 2),
+        termination=max_fe(4),
+    )
+    with (
+        pytest.raises(ValidationError, match="integer"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+
+
+def test_nested_integer_only_problem_receives_integer_array(
+    checked_runtime: Any,
+) -> None:
+    seen: list[np.dtype[Any]] = []
+
+    def inner_objective(x: Any) -> float:
+        seen.append(np.asarray(x).dtype)
+        return float(np.sum(np.asarray(x) ** 2))
+
+    inner = Problem(
+        inner_objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+    )
+
+    def outer_objective(x: Any) -> float:
+        return float(inner.evaluate(np.array([1.0, -1.0]))[0]) + float(
+            np.sum(np.asarray(x, dtype=float) ** 2)
+        )
+
+    outer = Problem(
+        outer_objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[ContinuousVariable(-2.0, 2.0), ContinuousVariable(-2.0, 2.0)],
+    )
+    optimizer = Optimizer(
+        outer,
+        initializer=LHSInitializer(2, 2),
+        termination=max_fe(4),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        result = runtime.run()
+    assert result.fe > 0
+    assert seen and all(np.issubdtype(dtype, np.integer) for dtype in seen)
+
+
+def test_integer_only_problem_with_adapter_passes_payload_unchanged() -> None:
+    seen: list[Any] = []
+
+    class Adapter:
+        def transform(self, genomes: Any, request: Any) -> Any:
+            del genomes, request
+            return []
+
+    def objective(row: Any) -> float:
+        seen.append(row)
+        return float(row["value"])
+
+    problem = Problem(
+        objective,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(0, 4)],
+        evaluation_adapter=Adapter(),
+    )
+    np.testing.assert_allclose(problem.evaluate({"value": 0.25}), [0.25])
+    assert seen == [{"value": 0.25}]
 
 
 def test_derive_rejects_an_unexpected_keyword_argument():

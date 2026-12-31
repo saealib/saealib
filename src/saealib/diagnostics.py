@@ -501,6 +501,49 @@ DIAGNOSTIC_CODES.register(
         ),
     ),
 )
+DIAGNOSTIC_CODES.register(
+    "constraints_not_learned",
+    DiagnosticCodeDescriptor(
+        name="constraints_not_learned",
+        description=(
+            "An explicit surrogate manager does not learn the problem's constraints."
+        ),
+        severity=Severity.WARNING,
+        resolution=(
+            "Add 'g' to targets, use a constraint training set, or omit surrogate "
+            "to use the default manager."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
+    "gradient_repair_integer_only",
+    DiagnosticCodeDescriptor(
+        name="gradient_repair_integer_only",
+        description=(
+            "GradientRepair finite-difference gradients cannot be used on an "
+            "integer-only problem."
+        ),
+        severity=Severity.ERROR,
+        resolution=(
+            "Drop GradientRepair, or use continuous variables for the problem."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
+    "constraint_learning_fallback",
+    DiagnosticCodeDescriptor(
+        name="constraint_learning_fallback",
+        description=(
+            "The surrogate cannot fit constraint columns, so only objective "
+            "values are learned."
+        ),
+        severity=Severity.WARNING,
+        resolution=(
+            "Use a surrogate that can fit the objective and constraint columns "
+            "to learn constraints."
+        ),
+    ),
+)
 
 
 @dataclass(frozen=True, kw_only=True)

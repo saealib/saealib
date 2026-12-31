@@ -254,6 +254,17 @@ class GradientRepair(Repair):
     ) -> np.ndarray:
         """Apply simultaneous pseudoinverse updates toward feasibility."""
         del lb, ub
+        from saealib.component._bindings import _binding_of
+        from saealib.problem.problem import _integer_only_problem
+
+        binding = _binding_of(self)
+        if binding is not None and _integer_only_problem(binding.problem):
+            raise ValidationError(
+                "GradientRepair cannot repair an integer-only problem: constraint "
+                "functions receive integer arrays and finite-difference gradients "
+                "need fractional perturbations; drop GradientRepair or use "
+                "continuous variables"
+            )
         checked = [
             (constraint, _feasible_intervals(constraint)) for constraint in constraints
         ]
@@ -347,6 +358,16 @@ def repair_candidates(
         Repaired values with the input shape.
     """
     parts = _repair_parts(repair)
+    if any(isinstance(part, GradientRepair) for part in parts):
+        from saealib.problem.problem import _integer_only_problem
+
+        if _integer_only_problem(problem):
+            raise ValidationError(
+                "GradientRepair cannot repair an integer-only problem: constraint "
+                "functions receive integer arrays and finite-difference gradients "
+                "need fractional perturbations; drop GradientRepair or use "
+                "continuous variables"
+            )
     array = np.asarray(x, dtype=float)
     scalar = array.ndim == 1
     if not parts:

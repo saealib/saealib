@@ -49,6 +49,7 @@ build(
 抽象クラス（`@abstractmethod`の付いたメソッドが残るクラス）は、宣言を最初の具象サブクラスに任せられます。
 これ以外の値は、クラスを定義した時点で拒否されます。その時点で分からないものは、`create_runtime()`と、実行中の変更の適用時に確認されます。プロパティで計算する値、インスタンスに設定した値、dataclassの`field()`で与えた値、後からクラスに代入した`build()`が該当します。`AttributeError`を送出するプロパティのように、`target_kind`を読めない場合も、ここで拒否されます。
 `ArchiveObjectiveSet`と`KNNObjectiveSet`を`ComparisonSurrogate`と組み合わせた場合は、ラベルとして扱います。0か1の値をとる目的のように、このサロゲートで目的そのものを予測する場合は、サブクラスかインスタンスに`target_kind = "objective"`と設定します。
+`"score"`の学習データ集合は、ラベルまたは順位が問題の制約を使うとき`learns_constraints = True`も宣言します。組み込みのスコアの集合は`True`にしています。目的値だけを読む独自のスコアの集合は`False`のままにし、その集合を使う明示した管理部品では準備時に`constraints_not_learned`が報告されます。
 
 ラベルと制約値は、どの候補を評価するかを決めるために使い、目的値としては保存しません。
 目的値を必要とする部品と組み合わせると、`create_runtime()`は`ConfigurationError`を送出し、実行中の変更は拒否されます。該当するのは、`gen_ctrl > 0`の`GenerationBasedStrategy`、`PredictedFeedback`、予測値をアーカイブの目的値と比べる獲得関数（`ExpectedImprovement`、`BatchExpectedImprovement`、`EHVIAcquisition`、`SMSEGOAcquisition`、`ParEGOAcquisition`）です。
@@ -84,9 +85,9 @@ build(
 | `PairwiseComparisonSet` | `source="archive", n_pairs=None` | 2点をペアにし、比較の勝敗をラベル付けします |
 | `ReferencePointComparisonSet` | `ref_source="population_best"` | アーカイブ上の点が参照点を支配するかどうかの二値ラベル。 |
 
-`ConstraintObjectiveSet`/`KNNConstraintObjectiveSet`は、問題に制約がない場合（`archive.g`の列数が0）に`ValidationError`を送出します。
+`ConstraintObjectiveSet`/`KNNConstraintObjectiveSet`は、問題に制約がない場合（`archive.g`の列が0）に`ValidationError`を送出します。`computed=True`の制約は候補ごとに直接計算するため学習列から除き、局所的なleave-one-out精度評価の学習にも残りの制約列だけを使います。すべての制約が計算指定のときは学習する制約列が残らないため拒否します。
 
-`FeasibilityClassificationSet`は、`g`の制約ごとの違反量が許容幅の内側ですべて0のサンプルを実行可能とラベル付けします。`Result`とsummary履歴が使うのと同じ判定です。結び付けられた問題に制約がない場合は`cv <= 0`にフォールバックします。
+`FeasibilityClassificationSet`は、`Result`とサマリー履歴が使うのと同じ判定で、各制約の許容幅を反映した違反量がすべて0の行を実行可能としてラベル付けします。この判定には`computed=True`の制約も含まれます。問題に制約がない場合は`cv <= 0`にフォールバックします。
 
 `source`引数を持つクラス（`FeasibilityClassificationSet`/`TopKBipartitionSet`/`LevelBasedSet`/`PairwiseComparisonSet`）は、`source="population"`を指定したときに`population=None`であれば、いずれも`ValidationError`を送出します。
 順位付けを使う集合は、比較器が利用できない場合も`ValidationError`を送出します。

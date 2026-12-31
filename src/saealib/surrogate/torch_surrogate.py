@@ -10,7 +10,7 @@ import numpy as np
 
 from saealib.component._bindings import _binding_of
 from saealib.exceptions import ValidationError
-from saealib.surrogate.base import RegressionSurrogate
+from saealib.surrogate.base import RegressionSurrogate, _definition_index, _fit_answer
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -99,10 +99,36 @@ class TorchSurrogate(RegressionSurrogate):
         self.epochs = epochs
         self.n_obj: int | None = None
 
-    def check_fit(self, data: Any) -> None:
-        """Return ``None`` because the adapter does not know which targets fit."""
-        del data
+    @staticmethod
+    def _module_output_width(module: Any) -> int | None:
+        """Return the readable output width of ``module``, or ``None``."""
+        import torch.nn as nn
+
+        if type(module) is nn.Linear:
+            return module.out_features
+        if type(module) is nn.Sequential:
+            children = list(module)
+            if children and type(children[-1]) is nn.Linear:
+                return children[-1].out_features
         return None
+
+    def check_fit(self, data: Any) -> bool | str | None:
+        """Refuse a target column count the readable output layer cannot return."""
+        if _definition_index(type(self), "predict") < _definition_index(
+            type(self), "check_fit"
+        ):
+            return _fit_answer(self, None)
+        width = self._module_output_width(self.model)
+        if width is None:
+            return _fit_answer(self, None)
+        requested = len(data.targets)
+        if requested != width:
+            return _fit_answer(
+                self,
+                f"output layer returns {width} target column(s), "
+                f"but {requested} were requested",
+            )
+        return _fit_answer(self, None)
 
     @classmethod
     def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:

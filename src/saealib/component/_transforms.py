@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import types
+import weakref
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import cached_property
@@ -16,6 +18,10 @@ from saealib.transforms import BoundsScaling, Scaling, _Step
 
 _KEY: Final = "_transform_setting"
 _ABOVE: Final = None
+_CLASS_NAMESPACE: Final = type.__dict__["__dict__"]
+_CLASS_MRO: Final = type.__dict__["__mro__"]
+_GETSET_DESCRIPTOR: Final = types.GetSetDescriptorType
+_NOT_FOUND: Final = object()
 _DEFAULT: Final[dict[str, tuple[Any, ...]]] = {
     "x": (BoundsScaling(),),
     "f": (),
@@ -98,8 +104,83 @@ def _given_steps(setting: _Setting) -> dict[str, tuple[Any, ...]]:
     }
 
 
+_DICT_ENTRIES: weakref.WeakKeyDictionary[type, Any] = weakref.WeakKeyDictionary()
+_NOT_CACHED: Final = object()
+_NO_DICT: Final = object()
+
+
+def _namespace_dict_entry(declared_in: type) -> Any:
+    """Return the ``__dict__`` entry in a class namespace, or ``_NOT_FOUND``."""
+    namespace = _CLASS_NAMESPACE.__get__(declared_in)
+    return namespace.get("__dict__", _NOT_FOUND)
+
+
+def _dict_entry(cls: type) -> Any:
+    """Return the cached ``__dict__`` descriptor of a class, or ``None``."""
+    cached = _DICT_ENTRIES.get(cls, _NOT_CACHED)
+    if cached is _NO_DICT:
+        return None
+    if cached is not _NOT_CACHED:
+        declared_in = cached()
+        if declared_in is not None:
+            entry = _namespace_dict_entry(declared_in)
+            if entry is not _NOT_FOUND and type(entry) is _GETSET_DESCRIPTOR:
+                return declared_in, entry
+    found = None
+    for declared_in in _CLASS_MRO.__get__(cls):
+        entry = _namespace_dict_entry(declared_in)
+        if entry is _NOT_FOUND:
+            continue
+        if type(entry) is _GETSET_DESCRIPTOR:
+            found = (declared_in, entry)
+        break
+    _DICT_ENTRIES[cls] = _NO_DICT if found is None else weakref.ref(found[0])
+    return found
+
+
+def _instance_dictionary(component: Any) -> dict[str, Any] | None:
+    """Return the instance dictionary without running a component hook."""
+    found = _dict_entry(type(component))
+    if found is None:
+        return None
+    declared_in, entry = found
+    try:
+        held = entry.__get__(component, declared_in)
+    except AttributeError:
+        return None
+    return held if type(held) is dict else None
+
+
+def _invalidate_default_owner(component: Any, name: str | None = None) -> None:
+    """Invalidate a default-origin token after a component setting changes."""
+    if name is not None and (name.startswith("_") or name == "last_accuracy"):
+        return
+    held = _instance_dictionary(component)
+    if held is None:
+        return
+    token = held.get("_default_owner_marker")
+    if token is None:
+        return
+    from saealib.surrogate.manager import (
+        _DEFAULT_MANAGER_MARKER,
+        _DEFAULT_OWNER_MARKER,
+        _DefaultManagerToken,
+    )
+
+    if not isinstance(token, _DefaultManagerToken):
+        return
+    if _DEFAULT_MANAGER_MARKER in held:
+        if name == "surrogate":
+            return
+        held.pop(_DEFAULT_MANAGER_MARKER, None)
+        held.pop(_DEFAULT_OWNER_MARKER, None)
+        return
+    token.active = False
+
+
 def _store_setting(component: Any, setting: _Setting | None) -> None:
     held = component.__dict__
+    _invalidate_default_owner(component)
     if setting is None:
         held.pop(_KEY, None)
     else:

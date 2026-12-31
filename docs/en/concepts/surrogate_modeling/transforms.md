@@ -70,10 +70,11 @@ surrogate.with_transform(f=None)
 Steps run in order, and each one measures what the earlier steps left, including the bounds.
 `RangeScaling` and `StandardScaling` measure the archive rows that are finite and inside the bounds, also for a surrogate that is trained on a few neighbors and for encoded rows.
 Each call of a surrogate manager measures them once, and when the archive has no such row these steps are not applied.
+Each nested `RowSelector` computes its distances and objective values with its own `x` and `f` transforms, so an outer selector and an inner selector can use different steps and an inner selector can read untransformed objectives with `f=None`.
 
 `columns` counts from 0. For `f`, a setting on the `Optimizer` or on a component above names the objectives of the problem.
 In a manager that uses `training_set`, constraint values, labels, ranks, and win rates are not transformed. A surrogate that learns one objective, as in `PerObjectiveSurrogate`, takes the part of the transform that concerns it; a setting on that child surrogate itself names its own columns, so its only objective is column 0.
-In a manager that uses `targets`, `columns` always names objectives of the problem, also on a surrogate or on a child of `PerObjectiveSurrogate`. For example, `with_transform(f=StandardScaling(columns=(0,)))` scales objective 0 even when `targets=["g", "f"]`. On a child, the same column number names objective 0, not the child's own column 0. A transform on such a manager without `columns`, including the model's default, applies to every learned target column, including `"g"`.
+In a manager that uses `targets`, `columns` always names objectives of the problem, also on a surrogate or on a child of `PerObjectiveSurrogate`. For example, `with_transform(f=StandardScaling(columns=(0,)))` scales objective 0 even when `targets=["g", "f"]`. On a child, the same column number names objective 0, not the child's own column 0. A transform on such a manager without `columns`, including the model's default, applies to every learned target column, including `"g"`. A `RowSelector` reads its objective values through its `f` setting, so `with_transform(f=...)` on a row selector (or above it) applies to `data.f`.
 `minimize` and `maximize` take the same setting as `transform={"x": None}`, and a component spec takes it under the key `transform`.
 
 A setting is part of the configuration, so a run does not accept a new one.

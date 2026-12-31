@@ -101,6 +101,13 @@ def _innermost(acquisition: Any) -> tuple[Any, tuple[str, ...]]:
     return acquisition, tuple(unreachable)
 
 
+def _all_constraints_computed(problem: Any) -> bool:
+    constraints = tuple(getattr(problem, "constraints", None) or ())
+    return bool(constraints) and all(
+        getattr(constraint, "computed", False) for constraint in constraints
+    )
+
+
 def _reading(
     channel: str,
     acquisition: Any,
@@ -108,9 +115,10 @@ def _reading(
     *,
     kind_known: bool,
     unreachable: tuple[str, ...] = (),
+    problem: Any = None,
 ) -> _Reading:
     step = next(_channel_walk(manager, channel, kind_known=kind_known))
-    return _Reading(
+    reading = _Reading(
         channel,
         acquisition,
         step.provider,
@@ -121,21 +129,47 @@ def _reading(
         step.uncertainty_from,
         unreachable,
     )
+    if (
+        problem is not None
+        and channel == "constraint"
+        and _all_constraints_computed(problem)
+    ):
+        reading = replace(
+            reading,
+            provider=manager,
+            present=True,
+            lacks_objective=None,
+            kind="constraint",
+            uncertainty=True,
+        )
+    return reading
 
 
-def _readings(acquisition: Any, manager: Any, kind_known: bool) -> Iterator[_Reading]:
+def _readings(
+    acquisition: Any, manager: Any, kind_known: bool, problem: Any = None
+) -> Iterator[_Reading]:
     """Yield every channel ``acquisition`` or a part of it reads from ``manager``."""
     parts = _named(acquisition, "acquisitions")
     if parts is None:
         targets = getattr(acquisition, "reads_targets", None)
         if isinstance(targets, tuple) and targets:
             for channel in targets:
-                reading = _reading(channel, acquisition, manager, kind_known=kind_known)
+                reading = _reading(
+                    channel,
+                    acquisition,
+                    manager,
+                    kind_known=kind_known,
+                    problem=problem,
+                )
                 if reading.present is not None or _reads(acquisition) != ():
                     yield reading
             return
         reading = _reading(
-            _channel_read(acquisition), acquisition, manager, kind_known=kind_known
+            _channel_read(acquisition),
+            acquisition,
+            manager,
+            kind_known=kind_known,
+            problem=problem,
         )
         if reading.present is not None or _reads(acquisition) != ():
             yield reading
@@ -144,21 +178,28 @@ def _readings(acquisition: Any, manager: Any, kind_known: bool) -> Iterator[_Rea
         for name, part in parts.items():
             reader, unreachable = _innermost(part)
             yield _reading(
-                name, reader, manager, kind_known=kind_known, unreachable=unreachable
+                name,
+                reader,
+                manager,
+                kind_known=kind_known,
+                unreachable=unreachable,
+                problem=problem,
             )
         return
     # How an evaluate of its own uses the parts is not known.
     for name, part in parts.items():
-        yield _reading(name, part, manager, kind_known=False)
+        yield _reading(name, part, manager, kind_known=False, problem=problem)
     channel = _channel_read(acquisition)
     if channel in parts:
-        whole = _reading(channel, acquisition, manager, kind_known=kind_known)
+        whole = _reading(
+            channel, acquisition, manager, kind_known=kind_known, problem=problem
+        )
         if whole.present:
             # Another part may be the one that needs the standard deviation.
             yield whole if len(parts) == 1 else replace(whole, uncertainty=True)
 
 
-def _facts_of(part: _OptimizationPart) -> _Facts:
+def _facts_of(part: _OptimizationPart, problem: Any = None) -> _Facts:
     """Follow the predictions of one optimization from the training set on."""
     broken = [
         (position, name, error)
@@ -212,7 +253,17 @@ def _facts_of(part: _OptimizationPart) -> _Facts:
                 manager,
                 _kind_of(manager) if kinds_known else None,
                 tuple(
-                    (at, tuple(_readings(part.tree[at], manager, kinds_known)))
+                    (
+                        at,
+                        tuple(
+                            _readings(
+                                part.tree[at],
+                                manager,
+                                kinds_known,
+                                problem=problem,
+                            )
+                        ),
+                    )
                     for at in beside["acquisition"]
                 ),
                 beside["feedback"],

@@ -198,6 +198,16 @@ def _build_value(value: Any) -> Any:
     return value
 
 
+_DEFAULT_MANAGER_METADATA = "_default_surrogate_manager"
+
+
+def _with_default_manager_metadata(spec: dict[str, Any]) -> dict[str, Any]:
+    """Return ``spec`` marked as a framework-default surrogate manager."""
+    marked = dict(spec)
+    marked["_registry_stage_metadata"] = {_DEFAULT_MANAGER_METADATA: True}
+    return marked
+
+
 def _restore_metadata(result: Any, metadata: Any, type_name: str) -> Any:
     if metadata is None:
         return result
@@ -245,7 +255,23 @@ def build(spec: Any) -> Any:
         params = spec.get("params", {})
         metadata = spec.get("_registry_stage_metadata")
         result = _construct_from_params(cls, type_name, params)
-        return _with_built_setting(_restore_metadata(result, metadata, type_name), spec)
+        restore = metadata
+        marked = False
+        if isinstance(metadata, Mapping):
+            restore = dict(metadata)
+            marked = restore.pop(_DEFAULT_MANAGER_METADATA, False) is True
+        result = _with_built_setting(
+            _restore_metadata(result, restore, type_name), spec
+        )
+        if marked:
+            from saealib.surrogate.manager import (
+                _mark_default_manager,
+                _matches_default_manager_settings,
+            )
+
+            if _matches_default_manager_settings(result):
+                _mark_default_manager(result)
+        return result
     if isinstance(spec, (list, tuple, dict)):
         return _build_value(spec)
     return spec
@@ -894,7 +920,18 @@ def _constructor_spec(
             unknown_written,
             policy,
         )
-    return _with_setting_spec(spec, obj, path, active, seen, root)
+    spec = _with_setting_spec(spec, obj, path, active, seen, root)
+    try:
+        from saealib.surrogate.manager import _is_default_manager
+    except Exception:
+        _is_default_manager = None
+    if (
+        _is_default_manager is not None
+        and _is_default_manager(obj)
+        and "_registry_stage_metadata" not in spec
+    ):
+        spec = _with_default_manager_metadata(spec)
+    return spec
 
 
 def _to_spec(

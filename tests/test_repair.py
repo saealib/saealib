@@ -10,17 +10,23 @@ import pytest
 from saealib import (
     BoundReflect,
     BoundReinit,
+    ConfigurationError,
     EqualityConstraint,
     GradientRepair,
     InequalityConstraint,
+    LHSInitializer,
     Optimizer,
     Problem,
     Repair,
+    max_fe,
     max_gen,
+    standalone,
 )
 from saealib.exceptions import ValidationError
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.repair import repair_candidates
 from saealib.space import PermutationSpace
+from saealib.variables import ContinuousVariable, IntegerVariable
 
 
 def _problem(**overrides: Any):
@@ -455,3 +461,135 @@ def test_gradient_repair_reads_intervals_once_per_call() -> None:
     )
     assert repaired[0] == pytest.approx(0.5, abs=1e-9)
     assert constraint.interval_reads == 1
+
+
+def test_gradient_repair_refuses_integer_only_problem(
+    checked_runtime: Any,
+) -> None:
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(0, 4), IntegerVariable(0, 4)],
+        constraints=[InequalityConstraint(lambda x: float(x[0] + x[1] - 1))],
+    )
+    optimizer = Optimizer(
+        problem,
+        repair=GradientRepair(max_iter=1),
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    errors = _error_codes(optimizer, problem, "gradient_repair_integer_only")
+    assert len(errors) == 1
+    assert "integer-only" in errors[0].message
+    assert "fractional perturbations" in errors[0].message
+    with (
+        pytest.raises(ConfigurationError, match="GradientRepair"),
+        checked_runtime(optimizer, seed=0),
+    ):
+        pass
+    unconstrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(0, 4), IntegerVariable(0, 4)],
+    )
+    unconstrained_optimizer = Optimizer(
+        unconstrained,
+        repair=GradientRepair(max_iter=1),
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    assert (
+        len(
+            _error_codes(
+                unconstrained_optimizer, unconstrained, "gradient_repair_integer_only"
+            )
+        )
+        == 1
+    )
+    with (
+        pytest.raises(ConfigurationError, match="GradientRepair"),
+        checked_runtime(unconstrained_optimizer, seed=0),
+    ):
+        pass
+    with pytest.raises(ValidationError, match="GradientRepair"):
+        repair_candidates(
+            np.array([1.0, 1.0]),
+            problem=problem,
+            repair=GradientRepair(max_iter=1),
+        )
+    part = GradientRepair(max_iter=1)
+    with (
+        standalone(part, problem=problem, rng=np.random.default_rng(17)),
+        pytest.raises(ValidationError, match="GradientRepair"),
+    ):
+        part.repair(
+            np.array([1.0, 1.0]),
+            constraints=problem.constraints,
+            lb=problem.lb,
+            ub=problem.ub,
+        )
+
+
+def test_gradient_repair_works_on_mixed_integer_and_continuous_problem(
+    checked_runtime: Any,
+) -> None:
+    dtypes: list[np.dtype[Any]] = []
+
+    def objective(x: Any) -> float:
+        values = np.asarray(x)
+        dtypes.append(values.dtype)
+        return float(values[0] ** 2 + values[1] ** 2)
+
+    def constraint(x: Any) -> float:
+        values = np.asarray(x)
+        dtypes.append(values.dtype)
+        return float(values[0] + values[1] - 0.5)
+
+    problem = Problem(
+        objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[ContinuousVariable(-2.0, 2.0), IntegerVariable(-2, 2)],
+        constraints=[InequalityConstraint(constraint)],
+    )
+    part = GradientRepair(max_iter=2)
+    optimizer = Optimizer(
+        problem,
+        repair=part,
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    assert _error_codes(optimizer, problem, "gradient_repair_integer_only") == []
+    with checked_runtime(optimizer, seed=0) as runtime:
+        result = runtime.run()
+    assert result.fe > 0
+    assert dtypes
+    assert all(dtype == np.dtype(np.float64) for dtype in dtypes)
+    direct = standalone(
+        GradientRepair(max_iter=2), problem=problem, rng=np.random.default_rng(18)
+    )
+    with direct as bound:
+        repaired = bound.repair(
+            np.array([1.1, 1.0]),
+            constraints=problem.constraints,
+            lb=problem.lb,
+            ub=problem.ub,
+        )
+    assert problem.evaluate_constraints(repaired)[0] <= 0.0
+    rounded = repair_candidates(np.array([1.1, 1.0]), problem=problem, repair=part)
+    assert problem.evaluate_constraints(rounded)[0] <= 0.0
+    assert rounded[1] == pytest.approx(round(rounded[1]))
+
+
+def _error_codes(root: Any, problem: Any, code: str) -> list[Any]:
+    _, diagnostics = preparation_diagnostics(root, problem)
+    return [
+        item
+        for item in diagnostics
+        if item.code == code and item.severity.name == "ERROR"
+    ]

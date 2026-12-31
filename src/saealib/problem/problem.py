@@ -48,6 +48,48 @@ def _hard_max_fe_value(value: Any) -> int | None:
     return int(value)
 
 
+def _integer_only_problem(problem: Any) -> bool:
+    """Return whether every design variable of ``problem`` is integer."""
+    variables = getattr(problem, "variables", None)
+    if not variables:
+        return False
+    mask = getattr(problem, "integer_mask", None)
+    if mask is None or not len(mask) or not bool(np.all(mask)):
+        return False
+    categorical = getattr(problem, "categorical_mask", None)
+    return categorical is None or not bool(np.any(categorical))
+
+
+def _function_x(problem: Any, x: Any) -> Any:
+    """Return ``x`` in the dtype user functions receive for ``problem``.
+
+    Integer-only problems without an evaluation adapter pass an integer array;
+    their original design values must be integral and are never rounded.
+    Problems with an evaluation adapter receive the adapter's output unchanged,
+    and continuous or mixed problems keep their representation unchanged.
+    """
+    if getattr(problem, "evaluation_adapter", None) is not None:
+        return x
+    if not _integer_only_problem(problem):
+        return x
+    values = np.asarray(x)
+    if np.issubdtype(values.dtype, np.integer):
+        return values
+    try:
+        floats = np.asarray(values, dtype=float)
+    except (TypeError, ValueError) as error:
+        raise ValidationError(
+            "an integer-only problem evaluates integer design values, but the "
+            f"values have dtype {values.dtype}"
+        ) from error
+    if not np.all(np.isfinite(floats)) or not np.array_equal(floats, np.rint(floats)):
+        raise ValidationError(
+            "an integer-only problem evaluates integer design values; pass "
+            "integer values without fractional parts"
+        )
+    return np.rint(floats).astype(np.int64)
+
+
 def _normalize_bounds(
     dim: int, lb: npt.ArrayLike, ub: npt.ArrayLike
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -440,9 +482,10 @@ class Problem:
         """
         if not self.constraints:
             return np.empty(0, dtype=float)
+        evaluated_x = _function_x(self, x)
         g = np.empty(len(self.constraints), dtype=float)
         for i, c in enumerate(self.constraints):
-            g[i] = c.evaluate(x)
+            g[i] = c.evaluate(evaluated_x)
         return g
 
     def evaluate_batch(self, x: Any) -> tuple[np.ndarray, np.ndarray] | None:
@@ -492,5 +535,5 @@ class Problem:
         np.ndarray
             The raw objective value(s) at solution x. shape = (n_obj, )
         """
-        result = self.func(x)
+        result = self.func(_function_x(self, x))
         return np.atleast_1d(np.asarray(result, dtype=float))

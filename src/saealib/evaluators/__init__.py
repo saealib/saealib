@@ -1183,12 +1183,17 @@ class SerialEvaluator(_BundledEvaluator):
         detect_nan: bool,
         stop_first: bool,
     ) -> tuple[EvaluationResult | None, BaseException | None]:
+        from saealib.problem.problem import _function_x
+
         genomes = x
         payload: Any = genomes
+        convert_original = problem.evaluation_adapter is None
         if problem.evaluation_adapter is not None:
             payload = problem.evaluation_adapter.transform(genomes, request)
         elif isinstance(genomes, DenseVectorBatch):
             payload = genomes.array
+        if convert_original and isinstance(payload, np.ndarray):
+            payload = _function_x(problem, payload)
         n = len(genomes)
         n_constraints = problem.n_constraints
 
@@ -1350,7 +1355,9 @@ class JoblibEvaluator(_BundledEvaluator):
             Batched raw objective values and raw constraint values.
         """
         if problem.evaluation_adapter is None:
-            x = np.atleast_2d(np.asarray(x, dtype=float))
+            from saealib.problem.problem import _function_x
+
+            x = _function_x(problem, np.atleast_2d(np.asarray(x, dtype=float)))
             ids = np.arange(len(x), dtype=np.int64)
             result, failure = self._run_rows(x, problem, ids, detect_nan=False)
         else:
@@ -1390,7 +1397,11 @@ class JoblibEvaluator(_BundledEvaluator):
             return Evaluator.evaluate_request(self, request, problem)
         ids = np.asarray(request.candidate_ids, dtype=np.int64)
         if problem.evaluation_adapter is None:
-            x = np.atleast_2d(np.asarray(request.payload, dtype=float))
+            from saealib.problem.problem import _function_x
+
+            x = _function_x(
+                problem, np.atleast_2d(np.asarray(request.payload, dtype=float))
+            )
             result, failure = self._run_rows(x, problem, ids, detect_nan=True)
         else:
             query = _request_query(request)

@@ -98,7 +98,7 @@ def _decide(
     if role not in _ROW_READERS or _measures_distances(component, manager):
         chosen = _choose(settings, position, component, "x")
         parts["x"] = _variables(chosen, problem, encoded)
-    if role not in _ROW_READERS:
+    if role != "training_set":
         chosen = _choose(settings, position, component, "f")
         parts["f"] = _objectives(chosen, component, around, manager, problem)
     return parts
@@ -110,7 +110,11 @@ def _reader_role(component: Any) -> str | None:
 
     roles = {role.name for role in roles_of(type(component))}
     role = next((name for name in _READERS if name in roles), None)
-    return None if role is None or _holds(component, role) else role
+    if role is None:
+        return None
+    if role == "row_selector":
+        return role
+    return None if _holds(component, role) else role
 
 
 def _holds(component: Any, role: str) -> bool:

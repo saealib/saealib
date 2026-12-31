@@ -20,6 +20,58 @@ To classify rows yourself, apply `violation_from_value` to each row's `g` column
 `Problem` keeps only raw values: `evaluate_constraints(x)` returns raw `g(x)` and `evaluate(x)` returns the raw objective.
 An evaluator returns raw `f` and `g`, and the runtime computes `cv` in one place for every evaluation path (initial evaluation, driver, asynchronous, islands, transitions, retries, and warm starts).
 
+## Learning constraints
+
+On a constrained problem, the default surrogate manager learns the objective and all constraints on the main archive rows across `minimize`, `maximize`, `Optimizer`, and runtime assembly. Its default status is recorded when the framework creates it and kept through copies and presets until a setting changes. An explicit `SurrogateManager` is honored as configured; preparation warns with `constraints_not_learned` when it does not learn the constraints. For the default manager (a surrogate omitted or given as a bare model), if a model's `check_fit` refuses the constraint columns while accepting the objective columns, if it returns only the number of objective columns although objectives and constraints were requested, or if the rows the model would receive cannot fit a constraint column (no finite value; a single finite row for RBF; too few or affinely dependent rows for the polynomial basis of `CubicKernel`, `ThinPlateSplineKernel`, or `polynomial_degree=1`; fewer than two rows for `SklearnLGBMSurrogate`; or no row finite in every column for a joint-output model), it learns objective values from all their rows and warns once for that model with `constraint_learning_fallback` naming `LocalSurrogateManager(model)` to keep objective-only learning without the warning and `PerObjectiveSurrogate([...])` to learn the constraints too; replacing the model asks the new model again and warns again if it also falls back. `TorchSurrogate.check_fit` reads the target width before any fit only from an exact `nn.Linear` or an exact `nn.Sequential` whose last module is an exact `nn.Linear`, gives no width for other modules or for a subclass that overrides `predict`, and an objective-only prediction is refitted on the objective with the rows objective-only learning would use. When `fit` raises under the default manager while constraint targets are requested, the original exception propagates unchanged after a runtime warning naming those two alternatives, even when warnings are configured as errors. An explicit manager that names constraint targets which its model refuses is rejected before the run with `check_fit_refused` instead of falling back, and a model that returns only the objective columns raises the prediction-shape error; both carry the same advice.
+
+A constraint that has its own function can be computed directly instead of learned by passing `computed=True`, as in `InequalityConstraint(func, computed=True)` or `EqualityConstraint(func, computed=True)`. Computed constraints are excluded from the surrogate's fitted columns, including `ConstraintObjectiveSet`, `KNNConstraintObjectiveSet`, and the leave-one-out fits of a local accuracy evaluator; when every constraint is computed those training sets refuse because no constraint column remains to learn. Computed constraint functions are evaluated for candidates when predictions are built, using the evaluator payload (the candidate genomes and `Problem.evaluation_adapter`, with the candidate IDs available at prediction time; an adapter that depends on the request id, request metadata, or information unavailable before planning can give different values during scoring than during evaluation); their predicted column keeps the exact value with zero reported standard deviation (also when every constraint is computed and the manager learns only the objective), and those calls do not count toward evaluation requests (`fe`). When every constraint is computed, the complete exact constraint channel is supplied even when the manager learns only the objective, with zero standard deviation so uncertainty-based acquisitions such as `ProbabilityOfFeasibility` and `ProductOfFeasibility` can use it. Passing `computed=True` for a constraint without its own function raises `ValidationError` at construction. All other constraints, including equality constraints, are learned. Equality constraints are worth watching: a learned equality constraint can make predicted candidates gather far from the optimum, so mark a cheap equality constraint `computed=True` when its exact value is needed during candidate scoring. `FeasibilityClassificationSet` labels feasibility across all constraints, including computed ones. When objective-only fallback drops learned constraints on a problem that also has computed constraints, no partial constraint channel is exposed; preparation reports a missing constraint channel when an acquisition or strategy needs complete constraint values.
+
+Per-constraint classification models are not bundled; write a `TrainingSet` for one constraint and pair it with a classification surrogate. The built-in `FeasibilityClassificationSet` labels all constraints together. A custom `target_kind = "score"` training set that uses constraints sets `learns_constraints = True`; otherwise preparation reports that the manager does not learn the constraints.
+
+```python
+import numpy as np
+from saealib import GlobalSurrogateManager, SklearnRFCClassificationSurrogate
+from saealib.surrogate import TrainingData, TrainingSet
+
+
+class ConstraintFeasibilitySet(TrainingSet):
+    """Label one constraint's feasible rows as 1 and the rest as 0."""
+
+    target_kind = "score"
+    learns_constraints = True
+
+    def __init__(self, index=0):
+        self.index = index
+
+    def build(
+        self,
+        archive,
+        population,
+        candidate_x=None,
+        *,
+        comparator=None,
+        feature_encoder=None,
+    ):
+        del population, candidate_x, comparator, feature_encoder
+        values = archive.get_array("g")[:, self.index]
+        constraint = self.problem.constraints[self.index]
+        labels = np.array(
+            [float(constraint.violation_from_value(value) == 0.0) for value in values]
+        )
+        return TrainingData(
+            train_x=archive.get_array("x"),
+            train_y=labels[:, None],
+        )
+
+
+classifier = GlobalSurrogateManager(
+    SklearnRFCClassificationSurrogate(n_estimators=20, random_state=0),
+    ConstraintFeasibilitySet(0),
+)
+```
+
+Create one classifier per constraint and combine their channels with `CompositeSurrogateManager` or read them in a custom manager or acquisition.
+
 ## Constraint predictions on surrogate rows
 
 When a strategy keeps rows that were not truly evaluated—for example, predicted rows of `IndividualBasedStrategy`, `PreSelectionStrategy` with `MixedFeedback`, or the inner generations of `GenerationBasedStrategy`—the runtime can attach predicted constraint values to those rows. It applies them only when the problem has constraints, the prediction carries exactly one channel whose stored kind is `"constraint"` and whose column count equals the number of constraints (the channel name is not used), and the feedback builder leaves both `g` and `cv` as `None`.
@@ -35,7 +87,7 @@ The strategy builds a predicted population with the chosen predicted objectives,
 If predicted rows all fall in one tier, the acquisition scores are unchanged. When the rule produces more than one tier, `Proposal.scores` holds ranks (higher is better), the original score magnitudes are lost, and tied tier and score receive the same rank. Extra value columns returned by a rule are not passed to the acquisition; a rule that also changes the values of feasible rows, such as an augmented Lagrangian, shifts the scale of the acquisition reference (limitation).
 If a classifier and a constraint regression are both present in a composite surrogate manager, ordering still applies when the acquisition reads the classifier channel rather than a constraint regression channel (for example, an acquisition combining the objective and feasibility-classifier channels). It uses the constraint regression prediction for the comparator tiers while leaving the classifier scores as they are. The predicted constraint values do not replace a constraint-aware acquisition: an acquisition reading the constraint regression channel itself, such as PoF, keeps its own scores and is not reordered.
 
-Limits: only these predicted constraint values are applied; the runtime does not add a constraint model automatically when the surrogate is omitted and does not change `ProbabilityOfFeasibility` or `ProductOfFeasibility`. Partial or ambiguous predictions (a subset of constraints in one channel, multiple constraint channels, or mismatched columns) are ignored rather than interpreted. When at least one constraint prediction channel is present but cannot be used because more than one constraint channel is present or its columns do not match the constraints, the runtime leaves the rows unchanged and emits one `RuntimeWarning` per run; this check does not depend on whether any row needs a predicted constraint, so it also runs when every candidate was truly evaluated or no feedback row is present. A prediction without a constraint channel, or a problem without constraints, is treated as having no constraint prediction without that warning. A builder that returns its own `g` or `cv` is left as it is, and no warning about unusable constraint predictions is given then. `PSO` personal bests keep their existing objective-origin rule rather than tracking constraint origins. The constraint-source column is internal and not part of the public schema contract.
+Limits: only these predicted constraint values are applied; the default manager learns the objective and all constraints when the surrogate is omitted, an explicit manager is honored as configured, and the runtime does not change `ProbabilityOfFeasibility` or `ProductOfFeasibility`. Constraints marked `computed=True` are filled with their directly evaluated values in the constraint prediction channel before these checks. Partial or ambiguous predictions (a subset of constraints in one channel, multiple constraint channels, or mismatched columns) are ignored rather than interpreted. When at least one constraint prediction channel is present but cannot be used because more than one constraint channel is present or its columns do not match the constraints, the runtime leaves the rows unchanged and emits one `RuntimeWarning` per run; this check does not depend on whether any row needs a predicted constraint, so it also runs when every candidate was truly evaluated or no feedback row is present. A prediction without a constraint channel, or a problem without constraints, is treated as having no constraint prediction without that warning. A builder that returns its own `g` or `cv` is left as it is, and no warning about unusable constraint predictions is given then. `PSO` personal bests keep their existing objective-origin rule rather than tracking constraint origins. The constraint-source column is internal and not part of the public schema contract.
 
 ## Violation aggregation
 
@@ -192,6 +244,7 @@ Constraints whose `gradient()` returns `None` fall back to a forward-difference 
 
 GA (after crossover and after mutation), PSO, pymoo, and DEAP all use this shared repair path.
 Initial candidates without objective values go through it once before they are evaluated; see [Initializer](../execution_and_evaluation/initialization.md).
+`GradientRepair` refuses an integer-only problem at preparation and on a direct repair call, because finite-difference gradients need fractional perturbations while constraint functions on integer-only problems receive integer arrays; use continuous variables or drop `GradientRepair`. Continuous and mixed continuous-plus-integer problems keep working unchanged: their constraint functions receive floating-point arrays, so the finite differences can perturb every variable. Mixed problems still round integer variables after repair through the shared bounds and rounding step.
 Non-vector genomes (permutations and sequences) refuse `repair=` at preparation with a clear diagnostic, and keep their default behavior.
 
 ## Constraint gradients

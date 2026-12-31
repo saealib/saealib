@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import copy
+import gc
 import pickle
+import weakref
 from typing import Any, ClassVar
 
 import pytest
@@ -100,3 +102,17 @@ class Doubled(Scaling):
 def test_a_step_of_a_user_is_accepted() -> None:
     component = _surrogate().with_transform(f=Doubled(2.0))
     assert "Doubled" in repr(component.__dict__)
+
+
+def test_component_transform_cache_does_not_keep_class_alive() -> None:
+    def make() -> weakref.ref[type]:
+        class Temporary(RBFSurrogate):
+            pass
+
+        component = Temporary(GaussianKernel())
+        component.with_transform(x=None)
+        return weakref.ref(Temporary)
+
+    reference = make()
+    gc.collect()
+    assert reference() is None

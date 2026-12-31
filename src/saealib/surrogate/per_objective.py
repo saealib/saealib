@@ -49,6 +49,17 @@ class PerObjectiveSurrogate(RegressionSurrogate):
         """True only when every constituent surrogate provides uncertainty."""
         return all(s.provides_uncertainty for s in self.surrogates)
 
+    def _check_training_rows(
+        self, train_x: np.ndarray, n_columns: int
+    ) -> bool | str | None:
+        """Return the first child refusal about these rows."""
+        del n_columns
+        for child in self.surrogates:
+            answer = child._check_training_rows(train_x, 1)
+            if isinstance(answer, str) and answer:
+                return answer
+        return True
+
     def check_fit(self, data: Any) -> bool | str | None:
         """Return whether the columns match and the child models accept them."""
         count = len(self.surrogates)

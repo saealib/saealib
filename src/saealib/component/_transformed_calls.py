@@ -433,6 +433,55 @@ def _predict_surrogate(
     return prediction
 
 
+def _select_rows(
+    run: Any, component: Any, binding: Any, call: _Arguments, outer: Any
+) -> Any:
+    """Give one row selector its own distances in its own coordinates."""
+    from saealib.surrogate.learning import Data, _distances
+
+    data = call.get("data")
+    if not isinstance(data, Data):
+        return run()
+    source = _source_of(outer)
+    parts = _parts_of(component, binding, source)
+    raw_x = np.asarray(data.x, dtype=float)
+    width = raw_x.shape[1] if raw_x.ndim == 2 else 0
+    part = parts.get("x")
+    fitted = None
+    if part is not None and part.steps:
+        fitted = _fit_x(part, binding.position, source, width, raw_x)
+
+    def distances(points: Any) -> np.ndarray:
+        raw_points = np.atleast_2d(np.asarray(points, dtype=float))
+        rows = raw_x
+        targets = raw_points
+        if fitted is not None:
+            rows = fitted.forward(raw_x)
+            targets = fitted.forward(raw_points)
+        return _distances(rows, targets)
+
+    values = {**vars(data), "distances": distances}
+    f_part = parts.get("f")
+    raw_f = getattr(data, "_raw_f", getattr(data, "f", None))
+    if raw_f is not None:
+        objective_values = np.asarray(raw_f, dtype=float)
+        values["f"] = objective_values
+        values["_raw_f"] = objective_values
+        if f_part is not None and f_part.steps:
+            fitted_f = _fit_f(
+                f_part,
+                binding.position,
+                source,
+                objective_values.shape[1],
+                objective_values,
+            )
+            if fitted_f is not None:
+                values["f"] = fitted_f.forward(objective_values)
+    changed = Data(**values)
+    call.replace("data", changed)
+    return run()
+
+
 def _score(run: Any, component: Any, binding: Any, call: _Arguments, outer: Any) -> Any:
     """Run ``prepare`` or ``evaluate`` of an acquisition function."""
     from saealib.population._replaced import _ReplacedColumns
@@ -477,6 +526,7 @@ _ADAPTERS: Final = {
     ("surrogate", "fit"): _fit_surrogate,
     ("surrogate", "predict"): _predict_surrogate,
     ("comparison_surrogate", "predict_proba"): _predict_surrogate,
+    ("row_selector", "select"): _select_rows,
     ("acquisition", "prepare"): _score,
     ("acquisition", "evaluate"): _score,
 }

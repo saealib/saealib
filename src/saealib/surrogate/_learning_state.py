@@ -136,6 +136,23 @@ def _with_state(
             held.update(values)
 
 
+class _PredictionShapeError(ValidationError):
+    """A prediction returned a different value shape than was requested."""
+
+    def __init__(
+        self, model: Any, got: tuple[int, ...], expected: tuple[int, ...]
+    ) -> None:
+        self.model_name = model if isinstance(model, str) else type(model).__name__
+        self.got = got
+        self.expected = expected
+        super().__init__(
+            f"{self.model_name}.predict returned shape {got}; expected {expected}"
+        )
+
+    def __reduce__(self) -> tuple[Any, tuple[Any, ...]]:
+        return (type(self), (self.model_name, self.got, self.expected))
+
+
 class _Learned:
     """Predict columns from ``x`` while restoring the fitted state per part.
 
@@ -158,9 +175,10 @@ class _Learned:
             with _with_state(state):
                 prediction = self.model.predict(x)
             if prediction.value.shape != (len(x), len(cols)):
-                raise ValidationError(
-                    f"{type(self.model).__name__}.predict returned shape "
-                    f"{prediction.value.shape}; expected {(len(x), len(cols))}"
+                raise _PredictionShapeError(
+                    self.model,
+                    tuple(prediction.value.shape),
+                    (len(x), len(cols)),
                 )
             value[:, cols] = prediction.value
             if prediction.std is not None:

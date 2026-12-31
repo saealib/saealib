@@ -97,6 +97,14 @@ def test_torch_check_fit_is_unknown_and_post_fit_forwards_inner() -> None:
     torch_model = TorchSurrogate(torch.nn.Linear(2, 1))
     assert torch_model.check_fit(_data((_target(),))) is None
     assert torch_model.check_fit(_data((_target("label", (0, 1)),))) is None
+    assert isinstance(torch_model.check_fit(_data((_target(), _target()))), str)
+    two = TorchSurrogate(
+        torch.nn.Sequential(
+            torch.nn.Linear(2, 4), torch.nn.ReLU(), torch.nn.Linear(4, 2)
+        )
+    )
+    assert two.check_fit(_data((_target(), _target()))) is None
+    assert isinstance(two.check_fit(_data((_target(),))), str)
     inner = RBFSurrogate(GaussianKernel())
     wrapped = PostFitSurrogate(inner)
     data = _data((_target(),))
@@ -137,6 +145,71 @@ def test_fit_override_drops_bundled_check_fit_answers() -> None:
         ).check_fit(two)
         is None
     )
+
+
+def test_torch_check_fit_reads_only_linear_or_sequential_ending_in_linear() -> None:
+    pytest.importorskip("torch")
+    import torch.nn as nn
+
+    class RegisteredFirst(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.head = nn.Linear(2, 1)
+            self.body = nn.Linear(2, 8)
+
+        def forward(self, values: Any) -> Any:
+            return self.head(values)
+
+    class ColumnMean(nn.Module):
+        def forward(self, values: Any) -> Any:
+            return values.mean(dim=1, keepdim=True)
+
+    class DerivedLinear(nn.Linear):
+        pass
+
+    class DerivedSequential(nn.Sequential):
+        pass
+
+    two = _data((_target(), _target()))
+    one = _data((_target(),))
+    assert isinstance(TorchSurrogate(nn.Linear(2, 1)).check_fit(two), str)
+    assert (
+        TorchSurrogate(nn.Sequential(nn.Linear(2, 4), nn.Linear(4, 2))).check_fit(two)
+        is None
+    )
+    assert isinstance(
+        TorchSurrogate(nn.Sequential(nn.Linear(2, 4), nn.Linear(4, 2))).check_fit(one),
+        str,
+    )
+    assert TorchSurrogate(RegisteredFirst()).check_fit(two) is None
+    assert TorchSurrogate(RegisteredFirst()).check_fit(one) is None
+    assert (
+        TorchSurrogate(nn.Sequential(nn.Linear(2, 8), ColumnMean())).check_fit(two)
+        is None
+    )
+    assert TorchSurrogate(DerivedLinear(2, 1)).check_fit(two) is None
+    assert TorchSurrogate(DerivedSequential(nn.Linear(2, 1))).check_fit(two) is None
+
+
+def test_torch_check_fit_drops_width_when_predict_is_overridden() -> None:
+    pytest.importorskip("torch")
+    import torch.nn as nn
+
+    class OverridesPredict(TorchSurrogate):
+        def predict(self, test_x: Any) -> SurrogatePrediction:
+            rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+            return SurrogatePrediction.objective(
+                value=np.zeros((rows, 1)), std=np.ones((rows, 1))
+            )
+
+    model = nn.Sequential(nn.Linear(2, 8), nn.Linear(8, 2))
+    one = _data((_target(),))
+    two = _data((_target(), _target()))
+    assert isinstance(TorchSurrogate(model).check_fit(one), str)
+    assert TorchSurrogate(model).check_fit(two) is None
+    overridden = OverridesPredict(model)
+    assert overridden.check_fit(one) is None
+    assert overridden.check_fit(two) is None
 
 
 def test_sklearn_fit_override_drops_check_fit_answers() -> None:

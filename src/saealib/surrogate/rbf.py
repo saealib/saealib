@@ -44,6 +44,22 @@ def _resolve_polynomial_degree(
     return polynomial_degree
 
 
+_POLYNOMIAL_RANK_ERROR = (
+    "polynomial_degree=1 requires the augmented basis [1, X] to "
+    "have full column rank; got too few training points or "
+    "affinely degenerate training data"
+)
+
+
+def _require_linear_basis_rank(train_x: np.ndarray) -> None:
+    """Refuse rows whose augmented linear polynomial basis is rank deficient."""
+    polynomial_basis = np.hstack(
+        [np.ones((len(train_x), 1)), np.asarray(train_x, dtype=float)]
+    )
+    if np.linalg.matrix_rank(polynomial_basis) < polynomial_basis.shape[1]:
+        raise ValidationError(_POLYNOMIAL_RANK_ERROR)
+
+
 def _validate_kernel(value: RBFKernel) -> None:
     if not isinstance(value, RBFKernel):
         raise ValidationError("kernel must be an RBFKernel")
@@ -113,14 +129,8 @@ class _RBFModel:
             if self.polynomial_degree == 0:
                 polynomial_basis = np.ones((n_samples, 1))
             else:
+                _require_linear_basis_rank(self.train_x)
                 polynomial_basis = np.hstack([np.ones((n_samples, 1)), self.train_x])
-                rank = np.linalg.matrix_rank(polynomial_basis)
-                if rank < polynomial_basis.shape[1]:
-                    raise ValidationError(
-                        "polynomial_degree=1 requires the augmented basis [1, X] to "
-                        "have full column rank; got too few training points or "
-                        "affinely degenerate training data"
-                    )
             n_poly = polynomial_basis.shape[1]
             a = np.block(
                 [
@@ -265,6 +275,19 @@ class RBFSurrogate(RegressionSurrogate):
     def check_fit(self, data: Any) -> bool | str | None:
         """Return whether the target columns are all real-valued."""
         return _fit_answer(self, _regression_targets_check(data))
+
+    def _check_training_rows(
+        self, train_x: np.ndarray, n_columns: int
+    ) -> bool | str | None:
+        """Return whether the kernel and polynomial basis fit these rows."""
+        del n_columns
+        try:
+            self._kernel.resolve(train_x)
+            if self._resolved_polynomial_degree == 1:
+                _require_linear_basis_rank(np.asarray(train_x, dtype=float))
+        except ValidationError as error:
+            return _fit_answer(self, str(error))
+        return _fit_answer(self, True)
 
     def _invalidate_fit(self) -> None:
         self._models = None

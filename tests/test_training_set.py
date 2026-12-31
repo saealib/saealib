@@ -8,14 +8,16 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.component_fakes import archive_from_rows
 from _support.surrogate_fixtures import acquisition_call_arguments, score_in_direction
 
+from saealib import standalone
 from saealib.comparators import SingleObjectiveComparator
 from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import PermutationBatch, VariableLengthBatch
-from saealib.problem import Problem
+from saealib.problem import EqualityConstraint, InequalityConstraint, Problem
 from saealib.space import PermutationSpace, SequenceSpace
 from saealib.space.permutation import _PermutationFeatureEncoder
 from saealib.space.sequence import _SequenceFeatureEncoder
@@ -1224,3 +1226,193 @@ def test_knn_constraint_set_keeps_nan_targets_and_excludes_only_infinite() -> No
         data = training_set.build(constrained, None, candidate_x=np.array([0.0, 0.0]))
     np.testing.assert_allclose(data.train_x[:, 0], [0.0, 0.1, 0.3])
     assert np.isnan(data.train_y[1, 0])
+
+
+def test_constraint_training_sets_exclude_computed_columns() -> None:
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(x[0])),
+            EqualityConstraint(lambda x: float(x[1]), computed=True),
+        ],
+    )
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    f = np.sum(x**2, axis=1, keepdims=True)
+    g = np.column_stack([100.0 + np.arange(4.0), -1000.0 - np.arange(4.0)])
+    archive = _archive(x, f=f, g=g)
+
+    all_rows = ConstraintObjectiveSet()
+    with standalone(all_rows, problem=problem, rng=np.random.default_rng(10)) as bound:
+        data = bound.build(archive, None)
+    assert data.train_y.shape == (4, 1)
+    np.testing.assert_array_equal(data.train_y[:, 0], g[:, 0])
+
+    nearest = KNNConstraintObjectiveSet(2)
+    with standalone(nearest, problem=problem, rng=np.random.default_rng(11)) as bound:
+        data = bound.build(archive, None, candidate_x=np.zeros((1, 2)))
+    assert data.train_y.shape == (2, 1)
+    assert np.all(np.isin(data.train_y[:, 0], g[:, 0]))
+
+    computed_only = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            EqualityConstraint(lambda x: float(x[0]), computed=True),
+        ],
+    )
+    computed_archive = _archive(x, f=f, g=g[:, :1])
+    for training_set in (ConstraintObjectiveSet(), KNNConstraintObjectiveSet(2)):
+        with (
+            standalone(
+                training_set, problem=computed_only, rng=np.random.default_rng(12)
+            ) as bound,
+            pytest.raises(ValidationError, match="computed"),
+        ):
+            bound.build(computed_archive, None, candidate_x=np.zeros((1, 2)))
+
+    classified_problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(x[0])),
+            EqualityConstraint(lambda x: float(x[1]), tolerance=0.0, computed=True),
+        ],
+    )
+    classified_archive = _archive(
+        x[:2],
+        f=f[:2],
+        g=np.array([[-1.0, 0.0], [-1.0, 1.0]]),
+    )
+    classification = FeasibilityClassificationSet()
+    with standalone(
+        classification, problem=classified_problem, rng=np.random.default_rng(13)
+    ) as bound:
+        data = bound.build(classified_archive, None)
+    np.testing.assert_array_equal(data.train_y, [1.0, 0.0])
+
+
+def test_knn_constraint_training_set_keeps_learned_columns_for_subclass_archive() -> (
+    None
+):
+    class SubclassArchive(Archive):
+        pass
+
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (2,)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    archive = SubclassArchive(attrs, init_capacity=8)
+    for index in range(4):
+        archive.add(
+            x=np.array([0.5 * index, 0.0]),
+            f=np.array([float(index)]),
+            g=np.array([float(index), 100.0 + index]),
+            cv=0.0,
+        )
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[
+            InequalityConstraint(lambda x: float(x[0])),
+            EqualityConstraint(lambda x: float(x[1]), computed=True),
+        ],
+    )
+    training_set = KNNConstraintObjectiveSet(2).with_transform(x=None)
+    with standalone(
+        training_set, problem=problem, rng=np.random.default_rng(38)
+    ) as bound:
+        data = bound.build(archive, None, candidate_x=np.zeros(2))
+    assert data.train_y.shape == (2, 1)
+    assert set(data.train_y[:, 0].tolist()).issubset({0.0, 1.0, 2.0, 3.0})
+    assert not np.any(data.train_y >= 100.0)
+
+
+def test_training_sets_keep_all_columns_when_constraint_count_differs() -> None:
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0]))],
+    )
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    g = np.column_stack([np.arange(4.0), 10.0 + np.arange(4.0)])
+    archive = _archive(x, f=np.zeros((4, 1)), g=g)
+    training_set = KNNConstraintObjectiveSet(2)
+    with standalone(
+        training_set, problem=problem, rng=np.random.default_rng(39)
+    ) as bound:
+        data = bound.build(archive, None, candidate_x=np.zeros(2))
+    assert data.train_y.shape == (2, 2)
+    assert set(data.train_y[:, 0].tolist()).issubset(set(g[:, 0].tolist()))
+    assert set(data.train_y[:, 1].tolist()).issubset(set(g[:, 1].tolist()))
+
+
+def test_knn_training_set_returns_empty_data_for_empty_archive() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (0,)),
+        PopulationAttribute("cv", np.float64, ()),
+    ]
+    archive = Archive(attrs, init_capacity=4)
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    training_set = KNNObjectiveSet(2)
+    with standalone(
+        training_set, problem=problem, rng=np.random.default_rng(40)
+    ) as bound:
+        data = bound.build(archive, None, candidate_x=np.zeros(2))
+    assert data.train_x.shape == (0, 2)
+    assert data.train_y.shape == (0, 1)
+
+
+def test_knn_training_set_drops_all_infinite_objective_rows() -> None:
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+    archive = archive_from_rows(x, f=np.full((4, 1), np.inf))
+    problem = Problem(
+        lambda x: 0.0,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    training_set = KNNObjectiveSet(2)
+    with standalone(
+        training_set, problem=problem, rng=np.random.default_rng(41)
+    ) as bound:
+        data = bound.build(archive, None, candidate_x=np.zeros(2))
+    assert data.train_x.shape == (0, 2)
+    assert data.train_y.shape == (0, 1)
+
+
+def _archive(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> Any:
+    return archive_from_rows(x, f=f, g=g)

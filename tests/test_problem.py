@@ -436,7 +436,9 @@ def test_integer_only_fractional_candidates_fail_in_a_runtime(
         runtime.run()
 
 
-def test_nested_integer_only_problem_receives_integer_array() -> None:
+def test_nested_integer_only_problem_receives_integer_array(
+    checked_runtime: Any,
+) -> None:
     seen: list[np.dtype[Any]] = []
 
     def inner_objective(x: Any) -> float:
@@ -463,7 +465,14 @@ def test_nested_integer_only_problem_receives_integer_array() -> None:
         direction=np.array([-1.0]),
         variables=[ContinuousVariable(-2.0, 2.0), ContinuousVariable(-2.0, 2.0)],
     )
-    np.testing.assert_allclose(outer.evaluate(np.array([0.5, 0.5])), [2.5])
+    optimizer = Optimizer(
+        outer,
+        initializer=LHSInitializer(2, 2),
+        termination=max_fe(4),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        result = runtime.run()
+    assert result.fe > 0
     assert seen and all(np.issubdtype(dtype, np.integer) for dtype in seen)
 
 

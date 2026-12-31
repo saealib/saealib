@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import textwrap
 import warnings
 from pathlib import Path
@@ -1531,11 +1532,15 @@ def test_deferred_surrogate_preset_preserves_explicit_manager_settings(
     )
     path = save_preset(optimizer, tmp_path / "deferred.yaml")
     text = path.read_text("utf-8")
+    assert "_registry_spec_snapshot" not in text
     assert "_deferred_default_surrogate" not in text
     saved = yaml.safe_load(text)
     assert set(saved["strategy"]["params"]["surrogate_manager"]["params"]) == {
         "surrogate"
     }
+    assert saved["strategy"]["params"]["surrogate_manager"][
+        "_registry_stage_metadata"
+    ] == {"_default_surrogate_manager": True}
 
     for problem in (None, constrained):
         modified = yaml.safe_load(text)
@@ -2934,3 +2939,158 @@ def test_changed_nested_manager_setting_drops_default_status(
             item.code == "constraints_not_learned"
             for item in runtime.optimizer.diagnose()
         )
+
+
+@pytest.mark.parametrize("edit", ("alpha", "kernel"))
+def test_edited_surrogate_in_deferred_preset_keeps_default_status(
+    tmp_path: Path, edit: str, checked_runtime: Any
+) -> None:
+    constrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    optimizer = driving.Optimizer(
+        None,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+    )
+    path = save_preset(optimizer, tmp_path / "deferred_surrogate.yaml")
+    modified = yaml.safe_load(path.read_text("utf-8"))
+    surrogate = modified["strategy"]["params"]["surrogate_manager"]["params"][
+        "surrogate"
+    ]
+    if edit == "alpha":
+        surrogate["params"]["alpha"] = 0.456
+    else:
+        surrogate["params"]["kernel"] = {"type": "CubicKernel", "params": {}}
+    modified_path = tmp_path / f"deferred_{edit}.yaml"
+    modified_path.write_text(yaml.safe_dump(modified, sort_keys=False), "utf-8")
+    loaded = load_preset(modified_path)
+    reloaded = driving.Optimizer(constrained, **loaded)
+    with checked_runtime(reloaded, seed=1) as runtime:
+        live = runtime.optimizer.strategy.surrogate_manager
+        assert isinstance(live, LocalSurrogateManager)
+        assert live.targets == ["f", "g"]
+        if edit == "alpha":
+            assert live.surrogate.alpha == pytest.approx(0.456)
+        else:
+            assert type(live.surrogate.kernel).__name__ == "CubicKernel"
+        assert not any(
+            item.code == "constraints_not_learned"
+            for item in runtime.optimizer.diagnose()
+        )
+
+
+def test_assigning_surrogate_after_preset_load_keeps_default_status(
+    tmp_path: Path, checked_runtime: Any
+) -> None:
+    constrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    optimizer = driving.Optimizer(
+        None,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+    )
+    path = save_preset(optimizer, tmp_path / "deferred_surrogate.yaml")
+    loaded = load_preset(path)
+    loaded["strategy"].surrogate_manager.surrogate = RBFSurrogate(
+        GaussianKernel(), alpha=0.789
+    )
+    reloaded = driving.Optimizer(constrained, **loaded)
+    with checked_runtime(reloaded, seed=1) as runtime:
+        live = runtime.optimizer.strategy.surrogate_manager
+        assert isinstance(live, LocalSurrogateManager)
+        assert live.targets == ["f", "g"]
+        assert live.surrogate.alpha == pytest.approx(0.789)
+        assert not any(
+            item.code == "constraints_not_learned"
+            for item in runtime.optimizer.diagnose()
+        )
+
+
+@pytest.mark.parametrize("where", ("manager", "training_set"))
+def test_default_manager_with_transform_is_treated_as_explicit(
+    tmp_path: Path, where: str, checked_runtime: Any
+) -> None:
+    constrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    optimizer = driving.Optimizer(
+        None,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+    )
+    path = save_preset(optimizer, tmp_path / "deferred.yaml")
+    loaded = load_preset(path)
+    manager = loaded["strategy"].surrogate_manager
+    if where == "manager":
+        manager.with_transform(x=None)
+        expected = to_spec(manager).get("transform")
+    else:
+        manager.training_set.with_transform(x=None)
+        expected = to_spec(manager.training_set).get("transform")
+    reloaded = driving.Optimizer(constrained, **loaded)
+    with checked_runtime(reloaded, seed=1) as runtime:
+        live = runtime.optimizer.strategy.surrogate_manager
+        assert getattr(live, "targets", None) is None
+        if where == "manager":
+            assert to_spec(live).get("transform") == expected
+        else:
+            assert to_spec(live.training_set).get("transform") == expected
+        assert any(
+            item.code == "constraints_not_learned"
+            for item in runtime.optimizer.diagnose()
+        )
+
+
+def test_deepcopy_and_shallow_copy_default_manager_do_not_share_status(
+    tmp_path: Path,
+) -> None:
+    optimizer = driving.Optimizer(
+        None,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+    )
+    path = save_preset(optimizer, tmp_path / "deferred.yaml")
+    manager = load_preset(path)["strategy"].surrogate_manager
+    assert (
+        to_spec(manager)["_registry_stage_metadata"]["_default_surrogate_manager"]
+        is True
+    )
+
+    deep = copy.deepcopy(manager)
+    deep.training_set.n_neighbors = 7
+    assert (
+        to_spec(manager)["_registry_stage_metadata"]["_default_surrogate_manager"]
+        is True
+    )
+    assert "_registry_stage_metadata" not in to_spec(deep)
+    assert to_spec(copy.deepcopy(manager))["_registry_stage_metadata"] == {
+        "_default_surrogate_manager": True
+    }
+
+    shallow = copy.copy(manager)
+    shallow.accuracy_evaluator = LOOAccuracyEvaluator()
+    assert (
+        to_spec(manager)["_registry_stage_metadata"]["_default_surrogate_manager"]
+        is True
+    )
+    assert "_registry_stage_metadata" not in to_spec(shallow)

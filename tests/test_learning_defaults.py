@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable
 from typing import Any, ClassVar, cast
 
@@ -58,17 +59,24 @@ from saealib.surrogate import (
     CompositeSurrogateManager,
     NearestRows,
     PerCandidate,
+    PerObjectiveSurrogate,
+    PostFitSurrogate,
     PredictionChannel,
     RegressionSurrogate,
     Shared,
     SingleSurrogateManager,
     SklearnGPRSurrogate,
+    SklearnLGBMSurrogate,
     SurrogateManager,
     SurrogatePrediction,
     TrainingData,
     TrainingSet,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernels import (
+    CubicKernel,
+    GaussianKernel,
+    ThinPlateSplineKernel,
+)
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -1947,3 +1955,212 @@ def test_infinite_constraint_rows_kept_for_other_columns_warn_about_columns() ->
     assert all("left out of surrogate learning" not in message for message in messages)
     assert sorted(len(fitted) for fitted in FIT_INPUTS) == [2, 4]
     assert FIT_COLUMNS == [1, 1]
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: RBFSurrogate(CubicKernel()),
+        lambda: RBFSurrogate(ThinPlateSplineKernel()),
+        lambda: RBFSurrogate(GaussianKernel(), polynomial_degree=1),
+    ],
+    ids=["cubic", "thin_plate_spline", "polynomial_degree_1"],
+)
+@pytest.mark.parametrize("finite_rows", [0, 1, 2, 3])
+def test_rbf_row_checks_follow_fit_conditions_and_fall_back(
+    factory: Callable[[], Any], finite_rows: int, checked_runtime: Any
+) -> None:
+    rows = np.array(
+        [
+            [-2.0, -1.0, 0.5],
+            [-1.0, 1.0, -0.5],
+            [0.0, 0.0, 0.0],
+            [1.0, -1.0, 0.5],
+            [2.0, 1.0, -0.5],
+            [3.0, 0.0, 1.0],
+        ]
+    )
+    threshold = -2.0 + finite_rows - 0.5
+
+    def constraint(x: Any) -> float:
+        return float(x[0]) if float(x[0]) < threshold else float("inf")
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-3.0, -3.0, -3.0],
+        ub=[3.0, 3.0, 3.0],
+        constraints=[InequalityConstraint(constraint)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=factory(),
+        initializer=FixedInitializer(rows),
+        termination=max_fe(7),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        result = runtime.run()
+    assert result.fe > 0
+
+
+def test_rbf_polynomial_degree_1_learns_constraints_with_enough_rows(
+    checked_runtime: Any,
+) -> None:
+    rows = np.array(
+        [
+            [-2.0, 0.0, 0.0],
+            [-1.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            [2.0, 1.0, 1.0],
+            [3.0, 0.0, 0.0],
+        ]
+    )
+
+    def constraint(x: Any) -> float:
+        return float(x[0]) if float(x[0]) < 1.5 else float("inf")
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-3.0, -3.0, -3.0],
+        ub=[3.0, 3.0, 3.0],
+        constraints=[InequalityConstraint(constraint)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RBFSurrogate(GaussianKernel(), polynomial_degree=1),
+        initializer=FixedInitializer(rows),
+        termination=max_fe(7),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with checked_runtime(optimizer, seed=0) as runtime:
+            result = runtime.run()
+    assert result.fe > 0
+    assert not any(
+        "learning objective values only" in str(item.message)
+        for item in caught
+        if issubclass(item.category, RuntimeWarning)
+    )
+
+
+@pytest.mark.parametrize("finite_rows", [0, 1])
+def test_lightgbm_falls_back_when_constraint_rows_are_below_its_minimum(
+    finite_rows: int, checked_runtime: Any
+) -> None:
+    pytest.importorskip("lightgbm")
+    rows = np.array([[-2.0, 0.0], [-1.0, 0.0], [0.0, 0.0]])
+    threshold = -2.0 + finite_rows - 0.5
+
+    def constraint(x: Any) -> float:
+        return float(x[0]) if float(x[0]) < threshold else float("inf")
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(constraint)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=SklearnLGBMSurrogate(verbose=-1),
+        initializer=FixedInitializer(rows),
+        termination=max_fe(4),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        result = runtime.run()
+    assert result.fe > 0
+
+
+def test_lightgbm_learns_constraints_with_two_rows(checked_runtime: Any) -> None:
+    pytest.importorskip("lightgbm")
+    rows = np.array([[-2.0, 0.0], [-1.0, 0.0], [0.0, 0.0]])
+
+    def constraint(x: Any) -> float:
+        return float(x[0]) if float(x[0]) < 1.5 else float("inf")
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        constraints=[InequalityConstraint(constraint)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=SklearnLGBMSurrogate(verbose=-1),
+        initializer=FixedInitializer(rows),
+        termination=max_fe(4),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with checked_runtime(optimizer, seed=0) as runtime:
+            result = runtime.run()
+    assert result.fe > 0
+    assert not any(
+        "learning objective values only" in str(item.message)
+        for item in caught
+        if issubclass(item.category, RuntimeWarning)
+    )
+
+
+def test_wrappers_delegate_row_checks_to_their_children() -> None:
+    rows = np.array([[-2.0, -1.0], [-1.0, 1.0], [0.0, 0.0]])
+    for model in (
+        PostFitSurrogate(RBFSurrogate(CubicKernel())),
+        PerObjectiveSurrogate(
+            [RBFSurrogate(CubicKernel()), RBFSurrogate(GaussianKernel())]
+        ),
+    ):
+        answer = model._check_training_rows(rows[:1], 2)
+        assert isinstance(answer, str) and "polynomial_degree=1" in answer
+
+
+def test_row_checks_use_only_the_rows_the_fit_receives(
+    checked_runtime: Any,
+) -> None:
+    class RowCheckRecorder(RecordingModel):
+        def __init__(self) -> None:
+            super().__init__()
+            self.row_counts: list[int] = []
+
+        def _check_training_rows(self, train_x: Any, n_columns: int) -> Any:
+            self.row_counts.append(len(train_x))
+            return super()._check_training_rows(train_x, n_columns)
+
+    rows = np.column_stack([np.linspace(-2.0, 2.0, 60), np.linspace(-1.0, 1.0, 60)])
+    problem = _constrained_problem()
+    model = RowCheckRecorder()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=model,
+        initializer=FixedInitializer(rows),
+        termination=max_fe(61),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        result = runtime.run()
+        live = runtime.optimizer.strategy.surrogate_manager.surrogate
+    assert result.fe > 0
+    assert live.row_counts
+    assert max(live.row_counts) <= 50

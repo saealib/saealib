@@ -173,6 +173,68 @@ def _is_default_manager(manager: Any) -> bool:
     return isinstance(token, _DefaultManagerToken) and token.active
 
 
+def _matches_default_manager_settings(manager: Any) -> bool:
+    """Return whether ``manager``'s own settings match a framework default.
+
+    The surrogate is deliberately ignored: changing its kernel or parameters
+    keeps the manager a default manager.  This check is only used for a manager
+    whose serialized specification carries the default marker.
+    """
+    from saealib._defaults.builtin import _default_composition
+    from saealib.component._transforms import _own_setting
+    from saealib.surrogate.base import ComparisonSurrogate
+    from saealib.surrogate.learning import NearestRows, PerCandidate
+
+    if not isinstance(manager, SurrogateManager):
+        return False
+    if _own_setting(manager) is not None:
+        return False
+    if getattr(manager, "accuracy_evaluator", None) is not None:
+        return False
+    surrogate = getattr(manager, "surrogate", None)
+    if surrogate is None or isinstance(surrogate, ComparisonSurrogate):
+        return False
+    default = _default_composition().get("surrogate_manager")
+    if not isinstance(default, Mapping) or not isinstance(default.get("type"), str):
+        return False
+    if type(manager).__name__ != default["type"]:
+        return False
+    declarations = getattr(manager, "_target_declarations", None)
+    if declarations is not None:
+        rows = getattr(manager, "rows", None)
+        scope = getattr(manager, "fit_scope", None)
+        return (
+            getattr(manager, "targets", None) == ["f", "g"]
+            and isinstance(rows, NearestRows)
+            and getattr(rows, "k", None) == 50
+            and getattr(rows, "around", None) is None
+            and _own_setting(rows) is None
+            and isinstance(scope, PerCandidate)
+            and _own_setting(scope) is None
+        )
+    params = default.get("params")
+    if not isinstance(params, Mapping):
+        return False
+    default_set = params.get("training_set")
+    if not isinstance(default_set, Mapping):
+        return False
+    training_set = getattr(manager, "training_set", None)
+    if type(training_set).__name__ != default_set.get("type"):
+        return False
+    default_params = default_set.get("params")
+    if not isinstance(default_params, Mapping):
+        return False
+    if getattr(training_set, "n_neighbors", None) != default_params.get("n_neighbors"):
+        return False
+    if _own_setting(training_set) is not None:
+        return False
+    return (
+        getattr(manager, "targets", None) is None
+        and getattr(manager, "rows", None) is None
+        and getattr(manager, "fit_scope", None) is None
+    )
+
+
 def _has_post_fit(surrogate: Surrogate) -> bool:
     """Return whether ``surrogate`` overrides or carries a post-fit hook."""
     if "post_fit" in vars(surrogate):

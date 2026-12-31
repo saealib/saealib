@@ -103,9 +103,16 @@ def _given_steps(setting: _Setting) -> dict[str, tuple[Any, ...]]:
     }
 
 
-def _instance_dictionary(component: Any) -> dict[str, Any] | None:
-    """Return the instance dictionary without running a component hook."""
-    cls = type(component)
+_DICT_ENTRIES: dict[type, Any] = {}
+_NOT_CACHED: Final = object()
+
+
+def _dict_entry(cls: type) -> Any:
+    """Return the cached ``__dict__`` descriptor of a class, or ``None``."""
+    cached = _DICT_ENTRIES.get(cls, _NOT_CACHED)
+    if cached is not _NOT_CACHED:
+        return cached
+    found = None
     for declared_in in _CLASS_MRO.__get__(cls):
         namespace = _CLASS_NAMESPACE.__get__(declared_in)
         entry = _NOT_FOUND
@@ -115,14 +122,24 @@ def _instance_dictionary(component: Any) -> dict[str, Any] | None:
                 break
         if entry is _NOT_FOUND:
             continue
-        if type(entry) is not _GETSET_DESCRIPTOR:
-            return None
-        try:
-            held = entry.__get__(component, declared_in)
-        except AttributeError:
-            return None
-        return held if type(held) is dict else None
-    return None
+        if type(entry) is _GETSET_DESCRIPTOR:
+            found = (declared_in, entry)
+        break
+    _DICT_ENTRIES[cls] = found
+    return found
+
+
+def _instance_dictionary(component: Any) -> dict[str, Any] | None:
+    """Return the instance dictionary without running a component hook."""
+    found = _dict_entry(type(component))
+    if found is None:
+        return None
+    declared_in, entry = found
+    try:
+        held = entry.__get__(component, declared_in)
+    except AttributeError:
+        return None
+    return held if type(held) is dict else None
 
 
 def _invalidate_default_owner(component: Any, name: str | None = None) -> None:
@@ -135,10 +152,21 @@ def _invalidate_default_owner(component: Any, name: str | None = None) -> None:
     token = held.get("_default_owner_marker")
     if token is None:
         return
-    from saealib.surrogate.manager import _DefaultManagerToken
+    from saealib.surrogate.manager import (
+        _DEFAULT_MANAGER_MARKER,
+        _DEFAULT_OWNER_MARKER,
+        _DefaultManagerToken,
+    )
 
-    if isinstance(token, _DefaultManagerToken):
-        token.active = False
+    if not isinstance(token, _DefaultManagerToken):
+        return
+    if _DEFAULT_MANAGER_MARKER in held:
+        if name == "surrogate":
+            return
+        held.pop(_DEFAULT_MANAGER_MARKER, None)
+        held.pop(_DEFAULT_OWNER_MARKER, None)
+        return
+    token.active = False
 
 
 def _store_setting(component: Any, setting: _Setting | None) -> None:

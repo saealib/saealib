@@ -48,7 +48,6 @@ bundled component, including inside a preset loaded for an optimizer.
 
 from __future__ import annotations
 
-import copy
 import importlib
 import inspect
 import math
@@ -200,16 +199,12 @@ def _build_value(value: Any) -> Any:
 
 
 _DEFAULT_MANAGER_METADATA = "_default_surrogate_manager"
-_REGISTRY_SNAPSHOT_METADATA = "_registry_spec_snapshot"
 
 
 def _with_default_manager_metadata(spec: dict[str, Any]) -> dict[str, Any]:
     """Return ``spec`` marked as a framework-default surrogate manager."""
     marked = dict(spec)
-    marked["_registry_stage_metadata"] = {
-        _DEFAULT_MANAGER_METADATA: True,
-        _REGISTRY_SNAPSHOT_METADATA: copy.deepcopy(spec),
-    }
+    marked["_registry_stage_metadata"] = {_DEFAULT_MANAGER_METADATA: True}
     return marked
 
 
@@ -261,27 +256,21 @@ def build(spec: Any) -> Any:
         metadata = spec.get("_registry_stage_metadata")
         result = _construct_from_params(cls, type_name, params)
         restore = metadata
+        marked = False
         if isinstance(metadata, Mapping):
             restore = dict(metadata)
-            snapshot = restore.pop(_REGISTRY_SNAPSHOT_METADATA, _MISSING)
-            if snapshot is not _MISSING:
-                actual = {
-                    key: value
-                    for key, value in spec.items()
-                    if key != "_registry_stage_metadata"
-                }
-                if actual != snapshot:
-                    restore.pop(_DEFAULT_MANAGER_METADATA, None)
+            marked = restore.pop(_DEFAULT_MANAGER_METADATA, False) is True
         result = _with_built_setting(
             _restore_metadata(result, restore, type_name), spec
         )
-        if (
-            isinstance(restore, Mapping)
-            and restore.get(_DEFAULT_MANAGER_METADATA) is True
-        ):
-            from saealib.surrogate.manager import _mark_default_manager
+        if marked:
+            from saealib.surrogate.manager import (
+                _mark_default_manager,
+                _matches_default_manager_settings,
+            )
 
-            _mark_default_manager(result)
+            if _matches_default_manager_settings(result):
+                _mark_default_manager(result)
         return result
     if isinstance(spec, (list, tuple, dict)):
         return _build_value(spec)

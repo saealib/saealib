@@ -64,6 +64,18 @@ class Surrogate(Component):
         """
         pass
 
+    def _check_training_rows(
+        self, train_x: np.ndarray, n_columns: int
+    ) -> bool | str | None:
+        """Return whether this model can fit these rows.
+
+        ``True`` or ``None`` means the model has no objection to the rows; a
+        non-empty reason string says why it cannot fit them.  Wrappers delegate
+        the question to their children.
+        """
+        del train_x, n_columns
+        return True
+
     def check_fit(self, data: Any) -> bool | str | None:
         """Return whether this model can fit the described target columns.
 
@@ -284,6 +296,12 @@ class PostFitSurrogate(Surrogate):
     def provides_uncertainty(self) -> bool:  # ty: ignore[incompatible-property-override]
         """Return whether the wrapped surrogate provides prediction uncertainty."""
         return self.inner.provides_uncertainty
+
+    def _check_training_rows(
+        self, train_x: np.ndarray, n_columns: int
+    ) -> bool | str | None:
+        """Return the wrapped surrogate's answer about these rows."""
+        return self.inner._check_training_rows(train_x, n_columns)
 
     def check_fit(self, data: Any) -> bool | str | None:
         """Return the wrapped surrogate's answer about the fit description."""

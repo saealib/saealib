@@ -436,6 +436,15 @@ class SklearnLGBMSurrogate(SklearnSurrogate):
         self.kwargs = kwargs
         super().__init__(LGBMRegressor(**kwargs))  # type: ignore  # LightGBM stubs mistype __init__ kwargs
 
+    def _check_training_rows(
+        self, train_x: np.ndarray, n_columns: int
+    ) -> bool | str | None:
+        """Return whether there are enough rows for LightGBM to fit."""
+        del n_columns
+        if len(train_x) < 2:
+            return _fit_answer(self, "LGBMRegressor requires at least 2 training rows")
+        return _fit_answer(self, True)
+
 
 class SklearnClassificationSurrogate(ComparisonSurrogate):
     """

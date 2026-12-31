@@ -272,17 +272,6 @@ class OptimizationState:
         )
         return clone
 
-    def _with_archives(self, updates: Mapping[str, Any]) -> OptimizationState:
-        """Return an instance of this observation with replaced archive views."""
-        clone = object.__new__(OptimizationState)
-        for name in OptimizationState.__slots__:
-            object.__setattr__(clone, name, object.__getattribute__(self, name))
-        named = dict(object.__getattribute__(self, "_archives"))
-        for name, value in updates.items():
-            named[name] = _read_only_collection_value(value)
-        object.__setattr__(clone, "_archives", MappingProxyType(named))
-        return clone
-
     def _with_pareto_archive(self, pareto_archive: Any) -> OptimizationState:
         """Return an instance of this observation with a replaced Pareto archive."""
         clone = object.__new__(OptimizationState)
@@ -523,17 +512,22 @@ class _StopPredicate:
 class _ReadOnlyCollection:
     """Read-only view of a published population, archive, or Pareto archive.
 
-    Every reading member is defined here and reads the backing collection when
-    it is called, so no bound method of the backing collection and no closure
-    holding it is returned.  Iteration and indexing are refused because they
-    hand out row proxies that write to the collection.  Private names are not
-    part of the protection, as the module docstring states.
+    Every reading member is defined here and reads the captured snapshot of
+    the collection when it is called, so no bound method of the backing
+    collection and no closure holding it is returned.  Iteration and indexing
+    are refused because they hand out row proxies that write to the collection.
+    Private names are not part of the protection, as the module docstring
+    states.
     """
 
-    __slots__ = ("__collection",)
+    __slots__ = ("__collection", "__rows")
 
     def __init__(self, collection: Any) -> None:
-        object.__setattr__(self, "_ReadOnlyCollection__collection", collection)
+        snapshot = (
+            collection._snapshot() if hasattr(collection, "_snapshot") else collection
+        )
+        object.__setattr__(self, "_ReadOnlyCollection__collection", snapshot)
+        object.__setattr__(self, "_ReadOnlyCollection__rows", len(snapshot))
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError(f"read-only value; cannot set {name!r}")
@@ -542,10 +536,18 @@ class _ReadOnlyCollection:
         raise AttributeError(f"read-only value; cannot delete {name!r}")
 
     def __repr__(self) -> str:
-        return f"read-only {type(_backing(self)).__name__}({len(_backing(self))} rows)"
+        backing = _backing(self)
+        name = getattr(backing, "_type_name", type(backing).__name__)
+        return f"read-only {name}({len(backing)} rows)"
 
     def __len__(self) -> int:
-        return len(_backing(self))
+        return int(object.__getattribute__(self, "_ReadOnlyCollection__rows"))
+
+    def _slice(self, value: Any) -> Any:
+        rows = len(self)
+        if isinstance(value, np.ndarray) and value.ndim >= 1 and value.shape[0] != rows:
+            return value[:rows]
+        return value
 
     def __iter__(self):
         raise TypeError(
@@ -576,29 +578,35 @@ class _ReadOnlyCollection:
 
     def get_array(self, key: str) -> Any:
         """Return a frozen read of one column of the published collection."""
-        return _read_only_archive_value(_backing(self).get_array(key))
+        return _read_only_archive_value(self._slice(_backing(self).get_array(key)))
 
     def get(self, key: str, default: Any = None) -> Any:
         """Return a frozen read of one column, or ``default`` when it is absent."""
-        return _read_only_archive_value(_backing(self).get(key, default))
+        return _read_only_archive_value(self._slice(_backing(self).get(key, default)))
+
+    def _snapshot(self) -> Any:
+        return _backing(self)
 
     def extract(self, indices: Any) -> Any:
         """Return an independent copy of the selected rows."""
-        return _backing(self).extract(indices)
+        return self._snapshot().extract(indices)
 
     def resolve(self, ids: Any) -> Any:
         """Return the retained row IDs for candidate IDs of the collection."""
-        return _backing(self).resolve(ids)
+        return self._snapshot().resolve(ids)
 
     @property
     def candidate_ids(self) -> Any:
         """Return a frozen read of the candidate IDs."""
-        return _read_only_collection_value(_backing(self).candidate_ids)
+        return _read_only_collection_value(self._slice(_backing(self).candidate_ids))
 
     @property
     def columns(self) -> Any:
         """Return a read-only mapping of frozen column arrays."""
-        return _read_only_archive_value(_backing(self).columns)
+        columns = {
+            key: self._slice(value) for key, value in _backing(self).columns.items()
+        }
+        return _read_only_archive_value(columns)
 
     @property
     def schema(self) -> Any:

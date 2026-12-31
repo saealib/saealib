@@ -318,6 +318,7 @@ class Population(Generic[T_Individual]):
         self._value_version = 0
         self._data: dict[str, np.ndarray] = {}
         self._cache: dict[Hashable, Any] = {}
+        self._snapshots: list[weakref.ReferenceType[Any]] = []
         for attr in attrs:
             self._init_column(attr, self._capacity)
         self._schema = {attr.name: attr for attr in attrs}
@@ -371,6 +372,33 @@ class Population(Generic[T_Individual]):
         lb, ub = service.bounds
         return np.all((array >= lb) & (array <= ub), axis=1)
 
+    def _freeze_snapshots(self, keys: tuple[str, ...] | None = None) -> None:
+        """Freeze captured columns of live snapshots before live storage changes."""
+        if not self._snapshots:
+            return
+        alive: list[weakref.ReferenceType[Any]] = []
+        for reference in self._snapshots:
+            snapshot = reference()
+            if snapshot is None:
+                continue
+            alive.append(reference)
+            snapshot._freeze(keys)
+        self._snapshots = alive
+
+    def _mutable_column(self, key: str) -> np.ndarray:
+        """Return the live column storage after freezing active snapshots."""
+        self._freeze_snapshots((key,))
+        return self._data[key]
+
+    def _snapshot(self) -> _PopulationSnapshot:
+        """Capture a lightweight read-only view of the current rows."""
+        snapshot = _PopulationSnapshot(self)
+        self._snapshots = [
+            reference for reference in self._snapshots if reference() is not None
+        ]
+        self._snapshots.append(weakref.ref(snapshot))
+        return snapshot
+
     def _genomes_in_bounds(self, genomes: GenomeBatch) -> np.ndarray:
         """Return which genomes lie inside the bounds of the collection's space."""
         if not isinstance(genomes, DenseVectorBatch):
@@ -389,7 +417,7 @@ class Population(Generic[T_Individual]):
         inside = self._genomes_in_bounds(self.genomes)
         column = self._data[IN_BOUNDS_COLUMN]
         if not np.array_equal(column[: self._size], inside):
-            column[: self._size] = inside
+            self._mutable_column(IN_BOUNDS_COLUMN)[: self._size] = inside
             self.mod_value()
         self._in_bounds_dirty = False
 
@@ -404,7 +432,7 @@ class Population(Generic[T_Individual]):
             inside = self._genomes_in_bounds(self.genomes.take(rows))
         column = self._data[IN_BOUNDS_COLUMN]
         if not np.array_equal(column[start:stop], inside):
-            column[start:stop] = inside
+            self._mutable_column(IN_BOUNDS_COLUMN)[start:stop] = inside
             self.mod_value()
 
     def _present_id_column(self) -> np.ndarray | None:
@@ -1172,6 +1200,7 @@ class Population(Generic[T_Individual]):
         if new_size < 0:
             raise ValidationError("new_size must be non-negative")
         if new_size < self._size:
+            self._freeze_snapshots()
             self._size = new_size
             if self._genome_items is not None:
                 del self._genome_items[new_size:]
@@ -1200,7 +1229,9 @@ class Population(Generic[T_Individual]):
         bool_mask = np.ones(self._size, dtype=bool)
         bool_mask[index] = False
         new_size = np.sum(bool_mask)
-        for k, v in self._data.items():
+        self._freeze_snapshots()
+        for k in list(self._data):
+            v = self._data[k]
             valid_data = v[: self._size]
             v[:new_size] = valid_data[bool_mask]
         self._reorder_genomes(np.flatnonzero(bool_mask))
@@ -1230,7 +1261,9 @@ class Population(Generic[T_Individual]):
             raise ValidationError(
                 f"Order length {len(order)} must match population size {self._size}"
             )
-        for k, v in self._data.items():
+        self._freeze_snapshots()
+        for k in list(self._data):
+            v = self._data[k]
             valid_data = v[: self._size]
             v[: self._size] = valid_data[order]
         self._reorder_genomes(order)
@@ -1267,6 +1300,7 @@ class Population(Generic[T_Individual]):
 
     def clear(self) -> None:
         """Clear the population."""
+        self._freeze_snapshots()
         self._size = 0
         if self._genome_items is not None:
             self._genome_items.clear()
@@ -1396,7 +1430,12 @@ class Population(Generic[T_Individual]):
     def _replace_genome_rows(self, indices: np.ndarray, genomes: GenomeBatch) -> None:
         if isinstance(self._genome_batch, DenseVectorBatch):
             values = np.asarray(self._require_dense_view().get_view(genomes))
-            self._data["x"][indices] = values
+            index_array = np.asarray(indices)
+            if index_array.size and np.any(index_array < self._size):
+                column = self._mutable_column("x")
+            else:
+                column = self._data["x"]
+            column[index_array] = values
         elif self._genome_items is not None:
             if not isinstance(genomes, ObjectBatch):
                 raise ValidationError(
@@ -1552,7 +1591,7 @@ class Population(Generic[T_Individual]):
         """Update array in place and bump the value version."""
         if key == "x":
             if self._legacy_scalar_x:
-                self._get_mutable_array(key)[:] = value
+                self._mutable_column(key)[: self._size] = value
                 self._in_bounds_dirty = True
                 self.mod_value()
                 return
@@ -1564,7 +1603,7 @@ class Population(Generic[T_Individual]):
             normalized = self._copy_validated_array(
                 value, arr.shape, np.dtype(arr.dtype)
             )
-            arr[:] = normalized
+            self._mutable_column("x")[: self._size] = normalized
             self._in_bounds_dirty = True
             self.mod_value()
             return
@@ -1572,7 +1611,7 @@ class Population(Generic[T_Individual]):
             raise ValidationError(
                 "Cannot update the reserved 'id' column via update_array()"
             )
-        self._get_mutable_array(key)[:] = value
+        self._mutable_column(key)[: self._size] = value
         if key == IN_BOUNDS_COLUMN:
             self._in_bounds_dirty = True
         self.mod_value()
@@ -1699,7 +1738,7 @@ class Population(Generic[T_Individual]):
         )
 
         for key, arr in normalized_values.items():
-            self._data[key][normalized_indices] = arr
+            self._mutable_column(key)[normalized_indices] = arr
         if normalized_genome is not None:
             self._replace_genome_rows(normalized_indices, normalized_genome)
         if touches_bounds:
@@ -1893,7 +1932,7 @@ class Population(Generic[T_Individual]):
         population. Validates fully before mutating (atomic).
         """
         idx = np.asarray(indices, dtype=np.intp)
-        id_col = self._get_mutable_array("id")
+        id_col = self._data["id"][: self._size]
         if np.any(id_col[idx] != -1):
             raise ValidationError("Cannot reassign an already-assigned candidate id")
         prospective = id_col.copy()
@@ -1901,7 +1940,7 @@ class Population(Generic[T_Individual]):
         live = prospective[prospective != -1]
         if len(live) != len(np.unique(live)):
             raise ValidationError("Duplicate candidate id after assignment")
-        id_col[idx] = ids
+        self._mutable_column("id")[idx] = ids
         self._load_present_ids()
         self.mod_value()
 
@@ -1966,6 +2005,219 @@ class Population(Generic[T_Individual]):
             raise TypeError("Invalid argument type.")
 
 
+class _PopulationSnapshot:
+    """Read-only captured rows of one population-like collection.
+
+    A snapshot captures references to the current column storage and the row
+    count without copying column data.  Before the live collection changes
+    existing rows while a snapshot is alive, each snapshot copies the affected
+    columns so its captured arrays keep the values they held when it was made,
+    while the live storage and any borrowed views over it keep updating in
+    place.
+    """
+
+    def __init__(self, source: Population) -> None:
+        self._source = source
+        self._type_name = type(source).__name__
+        self._rows = source._size
+        self._schema = dict(source._schema)
+        self._columns: dict[str, np.ndarray] = {}
+        for name in self._schema:
+            column = source._data.get(name)
+            if column is None:
+                column = source.get_array(name)
+            self._columns[name] = column
+        self._aliases = dict(source._aliases)
+        self._alias_children = {
+            int(target): set(children)
+            for target, children in source._alias_children.items()
+        }
+        self._genomes = source.genomes
+        self._run_token = source._run_token
+        self._space = getattr(source, "space", None)
+        self._dense_numeric_view = getattr(source, "_dense_numeric_view", None)
+        self._value_version = source._value_version
+        self._structure_version = source._structure_version
+        self._has_direction = hasattr(source, "direction")
+        self._direction = getattr(source, "direction", None)
+
+    def _freeze(self, keys: tuple[str, ...] | None = None) -> None:
+        """Copy captured column storage that still aliases live collection data."""
+        names = self._columns.keys() if keys is None else keys
+        for key in names:
+            column = self._columns.get(key)
+            if not isinstance(column, np.ndarray):
+                continue
+            if column is not self._source._data.get(key):
+                continue
+            copied = column.copy()
+            copied.setflags(write=False)
+            self._columns[key] = copied
+            if key == "x" and isinstance(self._genomes, DenseVectorBatch):
+                self._genomes = DenseVectorBatch._from_borrowed_view(
+                    copied[: self._rows]
+                )
+
+    def __len__(self) -> int:
+        return self._rows
+
+    def get_array(self, key: str) -> np.ndarray:
+        if key not in self._columns:
+            if key == "x":
+                raise AttributeError(
+                    "Population.x requires the DenseNumericView service"
+                )
+            raise KeyError(key)
+        column = self._columns[key]
+        if (
+            isinstance(column, np.ndarray)
+            and column.ndim >= 1
+            and column.shape[0] > self._rows
+        ):
+            return column[: self._rows]
+        return column
+
+    def get(self, key: str, default: Any = None) -> Any:
+        if key in self._columns:
+            return self.get_array(key)
+        return default
+
+    @property
+    def columns(self) -> Any:
+        return MappingProxyType(
+            {key: self.get_array(key) for key in self._schema if key not in {"x", "id"}}
+        )
+
+    @property
+    def candidate_ids(self) -> np.ndarray:
+        if "id" in self._columns:
+            ids = self.get_array("id")
+            return ids
+        ids = np.full(self._rows, -1, dtype=np.int64)
+        ids.setflags(write=False)
+        return ids
+
+    @property
+    def schema(self) -> Any:
+        return MappingProxyType(self._schema)
+
+    @property
+    def direction(self) -> Any:
+        if not self._has_direction:
+            raise AttributeError("this collection has no direction")
+        return self._direction
+
+    @property
+    def genomes(self) -> GenomeBatch:
+        return self._genomes
+
+    @property
+    def value_version(self) -> int:
+        return int(self._value_version)
+
+    @property
+    def structure_version(self) -> int:
+        return int(self._structure_version)
+
+    def resolve(self, ids: Any) -> np.ndarray:
+        raw = np.asarray(ids, dtype=np.int64)
+        if raw.ndim == 0:
+            raw = raw.reshape(1)
+        if raw.ndim != 1:
+            raise ValidationError("resolve expects a one-dimensional ID array")
+        if "id" not in self._columns:
+            raise ValidationError("resolve requires an 'id' column")
+        present = set(map(int, np.asarray(self.get_array("id")[: self._rows]).tolist()))
+        resolved: list[int] = []
+        for value in raw.tolist():
+            current = int(value)
+            seen: set[int] = set()
+            while current not in present:
+                if current in seen or current not in self._aliases:
+                    raise ValidationError(
+                        f"candidate id {int(value)} is not in the collection"
+                    )
+                seen.add(current)
+                current = int(self._aliases[current])
+            resolved.append(current)
+        return np.asarray(resolved, dtype=np.int64)
+
+    def _new_collection(self, capacity: int) -> Population:
+        source = self._source
+        result = source.empty_like(capacity=capacity)
+        for name in list(result._schema):
+            if name not in self._schema:
+                result._schema.pop(name)
+                result._data.pop(name, None)
+        for name, attribute in self._schema.items():
+            if name not in result._schema:
+                result._schema[name] = attribute
+                result._data[name] = result._allocate_column(attribute, capacity)
+        result._run_token = self._run_token
+        result._copy_alias_state_from(self)
+        return result
+
+    def empty_like(self, capacity: int | None = None) -> Population:
+        if capacity is None:
+            capacity = getattr(self._source, "_capacity", self._rows)
+        return self._new_collection(capacity)
+
+    def extract(self, indices: Any) -> Population:
+        raw = np.asarray(indices)
+        if isinstance(indices, slice):
+            start, stop, step = indices.indices(self._rows)
+            indices_arr: Any = slice(start, stop, step)
+            count = len(range(start, stop, step))
+        elif raw.dtype == np.bool_:
+            if raw.ndim != 1:
+                raise ValidationError("extract() boolean mask must be one-dimensional")
+            if len(raw) != self._rows:
+                raise ValidationError(
+                    "extract() boolean mask length must match the active "
+                    f"population size {self._rows}, got {len(raw)}"
+                )
+            indices_arr = np.flatnonzero(raw)
+            count = len(indices_arr)
+        elif raw.size == 0:
+            indices_arr = np.empty(0, dtype=np.intp)
+            count = 0
+        else:
+            indices_arr = raw
+            count = len(indices_arr)
+
+        result = self._new_collection(count)
+        for name in self._schema:
+            column = self._columns.get(name)
+            if column is None:
+                continue
+            destination = result._data[name]
+            if count:
+                destination[:count] = np.asarray(column)[: self._rows][indices_arr]
+        genome_indices = (
+            np.arange(self._rows, dtype=np.intp)[indices_arr]
+            if isinstance(indices_arr, slice)
+            else indices_arr
+        )
+        selected = self._genomes.take(genome_indices)
+        if isinstance(result._genome_batch, DenseVectorBatch):
+            values = np.asarray(result._require_dense_view().get_view(selected))
+            result._data["x"][:count] = values
+            result._dense_genomes_view_cache = None
+            result._genome_batch = DenseVectorBatch._from_borrowed_view(
+                result._data["x"]
+            )
+        elif result._genome_items is not None:
+            if not isinstance(selected, ObjectBatch):
+                raise ValidationError("incompatible genome batch representation")
+            result._genome_items = list(selected.items)
+            result._genome_batch = ObjectBatch(result._genome_items)
+        else:
+            result._genome_batch = selected
+        result._size = count
+        result.mod_structure()
+        return result
+
+
 class Individual(Generic[T_Population]):
     """Live view of one population row; structural changes invalidate it."""
 
@@ -2010,7 +2262,7 @@ class Individual(Generic[T_Population]):
                 "Cannot update the reserved 'id' column via update_value()"
             )
         population = self._get_pop()
-        population._get_mutable_array(key)[self._index] = value
+        population._mutable_column(key)[self._index] = value
         if key in {"x", IN_BOUNDS_COLUMN}:
             population._in_bounds_dirty = True
         population.mod_value()

@@ -153,7 +153,8 @@ def tree_state(tree) -> dict[object, object]:
 
 def mark_predicted_rows(runtime: Any) -> np.ndarray:
     """Mark every published population row as a prediction and return its ID."""
-    population = runtime.optimization.published.population
+    optimization = runtime.optimization
+    population = optimization.published.population
     ids = np.asarray(
         population.get_array("id")[: len(population)], dtype=np.int64
     ).copy()
@@ -161,4 +162,5 @@ def mark_predicted_rows(runtime: Any) -> np.ndarray:
         OBJECTIVE_SOURCE_COLUMN,
         np.full(len(population), OBJECTIVE_SOURCE_CODES[SURROGATE], dtype=np.uint8),
     )
+    optimization._observation = optimization._observation._with_population(population)
     return ids

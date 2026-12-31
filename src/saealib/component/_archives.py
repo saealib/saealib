@@ -102,26 +102,29 @@ class AccessVersions:
                 )
             self.last_read[key] = new
 
-    def copy(self) -> AccessVersions:
-        """Return an independent copy of the two maps."""
-        copied = AccessVersions()
-        copied.versions = dict(self.versions)
-        copied.last_read = dict(self.last_read)
-        return copied
+    def forget_position(self, position: Any) -> None:
+        """Forget every last-read version recorded at one tree position."""
+        for key in [key for key in self.last_read if key[0] == position]:
+            del self.last_read[key]
 
 
 class ArchiveSnapshotView:
     """Read-only snapshot view of one named archive collection.
 
-    Arrays are frozen copies, so later writes or changes to the backing archive
-    cannot change values already read.  ``extract`` and ``empty_like`` return
-    independent mutable collections.
+    The row count and captured column values are fixed when the view is made,
+    so later appends or in-place changes to the backing archive do not change
+    what this view reads.  ``extract`` and ``empty_like`` return independent
+    mutable collections.
     """
 
-    __slots__ = ("_collection",)
+    __slots__ = ("_collection", "_rows")
 
     def __init__(self, collection: Any) -> None:
-        object.__setattr__(self, "_collection", collection)
+        snapshot = (
+            collection._snapshot() if hasattr(collection, "_snapshot") else collection
+        )
+        object.__setattr__(self, "_collection", snapshot)
+        object.__setattr__(self, "_rows", len(snapshot))
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError("a named archive view is read-only")
@@ -129,8 +132,17 @@ class ArchiveSnapshotView:
     def __delattr__(self, name: str) -> None:
         raise AttributeError("a named archive view is read-only")
 
+    def _slice(self, value: Any) -> Any:
+        if (
+            isinstance(value, np.ndarray)
+            and value.ndim >= 1
+            and value.shape[0] != self._rows
+        ):
+            return value[: self._rows]
+        return value
+
     def __len__(self) -> int:
-        return len(self._collection)
+        return self._rows
 
     def __iter__(self) -> Iterator[Any]:
         raise TypeError(
@@ -144,14 +156,15 @@ class ArchiveSnapshotView:
 
     def get_array(self, key: str, *args: Any, **kwargs: Any) -> Any:
         """Return a frozen read-only copy of one column."""
-        return _named_frozen(self._collection.get_array(key, *args, **kwargs))
+        value = self._collection.get_array(key, *args, **kwargs)
+        return _named_frozen(self._slice(value))
 
     def get(self, key: str, default: Any = None) -> Any:
         """Return a frozen read of one column, or ``default`` when absent."""
         value = self._collection.get(key, _MISSING)
         if value is _MISSING:
             return default
-        return _named_frozen(value)
+        return _named_frozen(self._slice(value))
 
     def extract(self, indices: Any) -> Any:
         """Return an independent collection of the selected rows."""
@@ -170,7 +183,7 @@ class ArchiveSnapshotView:
         """Return a read-only mapping of frozen column arrays."""
         return MappingProxyType(
             {
-                key: _named_frozen(value)
+                key: _named_frozen(self._slice(value))
                 for key, value in self._collection.columns.items()
             }
         )
@@ -180,7 +193,7 @@ class ArchiveSnapshotView:
         """Return a frozen read of the candidate IDs."""
         if "id" in self._collection.schema:
             return self.get_array("id")
-        return _named_frozen(self._collection.candidate_ids)
+        return _named_frozen(self._slice(self._collection.candidate_ids))
 
     @property
     def schema(self) -> Any:
@@ -202,10 +215,10 @@ class ArchiveSnapshotView:
     def genomes(self) -> Any:
         """Return an independent copy of the archive genomes."""
         collection = object.__getattribute__(self, "_collection")
-        return collection.genomes.take(np.arange(len(collection), dtype=np.intp))
+        return collection.genomes.take(np.arange(self._rows, dtype=np.intp))
 
     def __repr__(self) -> str:
-        return f"<named archive view of {len(self._collection)} rows>"
+        return f"<named archive view of {self._rows} rows>"
 
     def __getstate__(self) -> Any:
         raise TypeError(
@@ -370,7 +383,6 @@ class _TemporaryArchiveStore:
     def read(self, component: Any, name: str, path: str) -> Any:
         """Return a frozen snapshot of one archive for a copied component."""
         from saealib.component.base import _write_is_internal
-        from saealib.execution._driver import _copy_collection
 
         values = self._collections()
         if name not in values:
@@ -381,7 +393,7 @@ class _TemporaryArchiveStore:
             )
         if _write_is_internal(component):
             self._versions.note_read(component, path, self._journal())
-        return ArchiveSnapshotView(_copy_collection(values[name]))
+        return ArchiveSnapshotView(values[name])
 
     def write(self, component: Any, name: str, path: str, rows: Any) -> None:
         """Replace one method archive inside a temporary copy."""

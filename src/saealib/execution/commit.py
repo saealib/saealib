@@ -2592,6 +2592,12 @@ class _CommitPoint:
         """Advance the streams, bind the new components, and publish."""
         runtime = self.runtime
         published_tree = self.tables.tree
+        old_owners = dict(self.tables.position_owners)
+        changed_positions = [
+            position
+            for position in set(published_tree) | set(self.applied_tree)
+            if published_tree.get(position) is not self.applied_tree.get(position)
+        ]
         # Objects the publication displaces live until it is over, so that no
         # finalizer of theirs runs in the middle of it.
         self.keep = (
@@ -2630,6 +2636,15 @@ class _CommitPoint:
         self._consume()
         for prepared in self.prepared.values():
             prepared.record_history()
+        for position in changed_positions:
+            root_position = self.tables.position_owners.get(position)
+            if root_position is None:
+                root_position = old_owners.get(position)
+            if root_position is None:
+                continue
+            owner = self.tables.optimizations.get(root_position)
+            if owner is not None:
+                owner._versions.forget_position(position)
         return version
 
     def _refresh_ancestor_observations(self) -> None:

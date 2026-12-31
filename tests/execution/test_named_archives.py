@@ -7,7 +7,13 @@ from typing import Any
 
 import numpy as np
 import pytest
-from _support.driven_runtimes import scripted_runtime
+from _support.component_fixtures import Drawer
+from _support.composite_optimizers import (
+    RelayOptimizer,
+    child_optimizer_and_strategy,
+)
+from _support.driven_runtimes import ScriptedOptimizer, scripted_runtime
+from _support.problems import callable_sphere_problem, sphere_problem_bounded_by_five
 from _support.runtime_control import (
     MetadataAskingTransition,
     request_transition_replacement,
@@ -121,7 +127,43 @@ class _RowsInitializer(Initializer):
         return candidates
 
 
-def test_named_archives_start_empty_and_expose_library_and_method_names() -> None:
+@pytest.mark.parametrize("target", ["archive", "population"])
+def test_receive_rows_are_recorded_in_evaluations_and_history(
+    checked_runtime: Any, target: str
+) -> None:
+    child, _ = child_optimizer_and_strategy(callable_sphere_problem(2))
+    received = [[1.0, 2.0], [3.0, 4.0]]
+
+    def action(target_optimizer: Optimizer, step: int) -> None:
+        if step == 2:
+            target_optimizer.receive(received, target=target)
+
+    root = RelayOptimizer(child, problem=callable_sphere_problem(1), action=action)
+    with checked_runtime(
+        root,
+        seed=0,
+        evaluator=ScriptedEvaluator(),
+        history_channels={"child": ("evaluation",)},
+    ) as runtime:
+        for _ in range(4):
+            assert runtime.step() is StepStatus.ADVANCED
+        child_run = runtime.optimizer.child
+        observation = child_run.observation
+        evaluations = observation.archives["evaluations"]
+        assert evaluations.get_array("id").tolist() == list(range(8))
+        evaluation_x = evaluations.get_array("x")
+        for point in ([1.0, 2.0], [3.0, 4.0]):
+            rows = np.flatnonzero(np.all(np.isclose(evaluation_x, point), axis=1))
+            assert len(rows) == 1
+            assert not bool(evaluations.get_array("failed")[rows[0]])
+        history = runtime.result(child_run).history
+        assert history is not None
+        assert history.channel("evaluation")["origin_kind"].tolist() == [0, 2, 0, 0]
+
+
+def test_named_archives_start_empty_and_expose_library_and_method_names(
+    checked_runtime: Any,
+) -> None:
     seen: dict[str, Any] = {}
 
     class Inspector(Algorithm):
@@ -164,7 +206,7 @@ def test_named_archives_start_empty_and_expose_library_and_method_names() -> Non
         initializer=_RowsInitializer([[0.2, 0.3]]),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
         archives = observation.archives
@@ -317,7 +359,9 @@ def test_multiple_writers_are_allowed_and_diagnose_lists_access() -> None:
     assert len(shared_writers) == 2
 
 
-def test_dynamic_archive_declarations_create_and_validate_names() -> None:
+def test_dynamic_archive_declarations_create_and_validate_names(
+    checked_runtime: Any,
+) -> None:
     seen: dict[str, Any] = {}
 
     class DynamicArchives(Algorithm):
@@ -346,15 +390,6 @@ def test_dynamic_archive_declarations_create_and_validate_names() -> None:
             self.archives["c_0"] = offspring
             return offspring
 
-    problem = Problem(
-        lambda x: float(np.sum(np.asarray(x) ** 2)),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[0.0, 0.0],
-        ub=[1.0, 1.0],
-        constraints=[],
-    )
     # A dynamic name needs constraints; use an inequality constraint count of 2.
     from saealib import InequalityConstraint
 
@@ -378,7 +413,7 @@ def test_dynamic_archive_declarations_create_and_validate_names() -> None:
     )
     diagnostics = optimizer.diagnose()
     assert not [item for item in diagnostics if item.severity.value == "error"]
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
         assert {"main", "pareto", "evaluations", "c_0", "c_1"} <= set(
@@ -391,7 +426,9 @@ def test_dynamic_archive_declarations_create_and_validate_names() -> None:
     assert seen["sizes"] == [0, 0]
 
 
-def test_alias_lookup_works_for_published_and_method_archives() -> None:
+def test_alias_lookup_works_for_published_and_method_archives(
+    checked_runtime: Any,
+) -> None:
     calls = {"count": 0}
 
     def objective(x: Any) -> float:
@@ -435,7 +472,7 @@ def test_alias_lookup_works_for_published_and_method_archives() -> None:
     )
     with (
         pytest.warns(RuntimeWarning, match="keep the first value"),
-        optimizer.create_runtime(seed=0) as runtime,
+        checked_runtime(optimizer, seed=0) as runtime,
     ):
         runtime.run()
         observation = runtime.optimizer.observation
@@ -450,8 +487,47 @@ def test_alias_lookup_works_for_published_and_method_archives() -> None:
     assert seen == {"elite": [0, 0], "main": [0, 0], "pareto": [0, 0]}
 
 
+def test_initial_rows_with_values_copy_custom_columns_into_archives(
+    checked_runtime: Any,
+) -> None:
+    class Tagged(Algorithm):
+        def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+            del problem
+            return [PopulationAttribute("tag", np.int64, (), default=-1)]
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            return _candidate(population, [[0.2, 0.3]])
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    class StoredRows(_RowsInitializer):
+        def initial_candidates(self, population, archive, *, limit):
+            candidates = super().initial_candidates(population, archive, limit=limit)
+            candidates.update_array(
+                "f", np.array([[0.26, 0.74], [0.76, 0.24]], dtype=float)
+            )
+            return candidates
+
+    optimizer = Optimizer(
+        _problem(n_obj=2),
+        strategy=_direct(Tagged()),
+        initializer=StoredRows([[0.26, 0.1], [0.76, 0.2]], tag=[17, 23]),
+        termination=max_gen(0),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        assert observation.archives["main"].get_array("tag").tolist() == [17, 23]
+        assert observation.archives["pareto"].get_array("tag").tolist() == [17, 23]
+
+
 @allows_skipped_evaluation
-def test_evaluations_archive_records_failed_rows_and_all_receipts() -> None:
+def test_evaluations_archive_records_failed_rows_and_all_receipts(
+    checked_runtime: Any,
+) -> None:
     def objective(x: Any) -> float:
         if abs(float(x[0]) - 0.2) < 1e-9:
             raise ValueError("first point failed")
@@ -478,8 +554,8 @@ def test_evaluations_archive_records_failed_rows_and_all_receipts() -> None:
         initializer=_RowsInitializer([[0.2, 0.2], [0.7, 0.7]]),
         termination=max_gen(0),
     )
-    with optimizer.create_runtime(
-        seed=0, evaluator=SerialEvaluator(on_failure="skip")
+    with checked_runtime(
+        optimizer, seed=0, evaluator=SerialEvaluator(on_failure="skip")
     ) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
@@ -494,7 +570,9 @@ def test_evaluations_archive_records_failed_rows_and_all_receipts() -> None:
         assert evaluations.get_array("function").tolist() == ["main", "main"]
 
 
-def test_evaluation_time_custom_columns_and_first_receipt_are_preserved() -> None:
+def test_evaluation_time_custom_columns_and_first_receipt_are_preserved(
+    checked_runtime: Any,
+) -> None:
     seen: dict[str, Any] = {}
 
     class Tagged(Algorithm):
@@ -527,7 +605,7 @@ def test_evaluation_time_custom_columns_and_first_receipt_are_preserved() -> Non
         initializer=Initializer([[0.2, 0.3]], tag=[3]),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
         archive = observation.archive
@@ -544,7 +622,9 @@ def test_evaluation_time_custom_columns_and_first_receipt_are_preserved() -> Non
     assert seen["archive_tag"] == [3, 7]
 
 
-def test_repeated_receipt_keeps_first_value_and_custom_columns() -> None:
+def test_repeated_receipt_keeps_first_value_and_custom_columns(
+    checked_runtime: Any,
+) -> None:
     calls = {"count": 0}
 
     def objective(x: Any) -> float:
@@ -586,7 +666,7 @@ def test_repeated_receipt_keeps_first_value_and_custom_columns() -> None:
     )
     with (
         pytest.warns(RuntimeWarning, match="keep the first value"),
-        optimizer.create_runtime(seed=0) as runtime,
+        checked_runtime(optimizer, seed=0) as runtime,
     ):
         runtime.run()
         observation = runtime.optimizer.observation
@@ -601,7 +681,9 @@ def test_repeated_receipt_keeps_first_value_and_custom_columns() -> None:
         )
 
 
-def test_method_archive_keeps_predicted_rows_and_objective_source() -> None:
+def test_method_archive_keeps_predicted_rows_and_objective_source(
+    checked_runtime: Any,
+) -> None:
     seen: dict[str, Any] = {}
 
     class PredictedArchive(Algorithm):
@@ -629,7 +711,7 @@ def test_method_archive_keeps_predicted_rows_and_objective_source() -> None:
         initializer=_RowsInitializer([[0.1, 0.1]]),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
         predicted = observation.archives["predicted"]
@@ -641,7 +723,7 @@ def test_method_archive_keeps_predicted_rows_and_objective_source() -> None:
     assert seen == {"source": [1], "main": 1}
 
 
-def test_method_archive_snapshot_isolation_and_rollback() -> None:
+def test_method_archive_snapshot_isolation_and_rollback(checked_runtime: Any) -> None:
     seen: dict[str, Any] = {}
 
     class ReplaceAndFail(Algorithm):
@@ -675,7 +757,7 @@ def test_method_archive_snapshot_isolation_and_rollback() -> None:
         initializer=_RowsInitializer([[0.1, 0.1]]),
         termination=max_gen(3),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert len(runtime.optimizer.observation.archives["elite"]) == 0
         assert runtime.step() is StepStatus.ADVANCED
@@ -694,7 +776,9 @@ def test_method_archive_snapshot_isolation_and_rollback() -> None:
     assert seen["previous_x"] == [[0.1, 0.1]]
 
 
-def test_method_archive_assignment_copies_rows_from_later_changes() -> None:
+def test_method_archive_assignment_copies_rows_from_later_changes(
+    checked_runtime: Any,
+) -> None:
     seen: dict[str, Any] = {}
 
     class Copying(Algorithm):
@@ -721,7 +805,7 @@ def test_method_archive_assignment_copies_rows_from_later_changes() -> None:
         initializer=_RowsInitializer([[0.1, 0.1]]),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         runtime.run()
         stored = runtime.optimizer.observation.archives["elite"]
         assert stored.get_array("x").round(6).tolist() == [[0.4, 0.5]]
@@ -733,7 +817,7 @@ def test_method_archive_assignment_copies_rows_from_later_changes() -> None:
     assert seen == {"x": [[0.4, 0.5]], "f": [pytest.approx(np.nan, nan_ok=True)]}
 
 
-def test_islands_keep_independent_named_archives() -> None:
+def test_islands_keep_independent_named_archives(checked_runtime: Any) -> None:
     class IslandArchive(Algorithm):
         writes = ("archives.elite",)
         reads = ("archives.main",)
@@ -768,7 +852,7 @@ def test_islands_keep_independent_named_archives() -> None:
         problem=problem,
         migration_interval=0,
     )
-    with root.create_runtime(seed=0) as runtime:
+    with checked_runtime(root, seed=0) as runtime:
         runtime.run()
         first = runtime.optimizer.islands[0].observation
         second = runtime.optimizer.islands[1].observation
@@ -896,10 +980,12 @@ def _shared_optimizer(
     )
 
 
-def test_stale_writes_are_refused_and_rereads_or_blind_replacement_pass() -> None:
+def test_stale_writes_are_refused_and_rereads_or_blind_replacement_pass(
+    checked_runtime: Any,
+) -> None:
     with (
         pytest.raises(ConfigurationError) as stale,
-        _shared_optimizer("stale_shared").create_runtime(seed=0) as runtime,
+        checked_runtime(_shared_optimizer("stale_shared"), seed=0) as runtime,
     ):
         runtime.step()
         runtime.step()
@@ -908,21 +994,21 @@ def test_stale_writes_are_refused_and_rereads_or_blind_replacement_pass() -> Non
 
     with (
         pytest.raises(ConfigurationError) as stale_archive,
-        _shared_optimizer("stale_archive").create_runtime(seed=0) as runtime,
+        checked_runtime(_shared_optimizer("stale_archive"), seed=0) as runtime,
     ):
         runtime.step()
         runtime.step()
     assert stale_archive.value.code == "stale_access_write"
     assert "archives.elite" in str(stale_archive.value)
 
-    with _shared_optimizer("reread").create_runtime(seed=0) as runtime:
+    with checked_runtime(_shared_optimizer("reread"), seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         strategy = runtime.optimizer.strategy
         assert strategy is not None
         assert strategy.shared["v"] == 2
 
-    with _shared_optimizer("blind").create_runtime(seed=0) as runtime:
+    with checked_runtime(_shared_optimizer("blind"), seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         strategy = runtime.optimizer.strategy
@@ -930,8 +1016,8 @@ def test_stale_writes_are_refused_and_rereads_or_blind_replacement_pass() -> Non
         assert strategy.shared["v"] == 2
 
 
-def test_stale_versions_roll_back_after_a_failed_step() -> None:
-    with _shared_optimizer("rollback").create_runtime(seed=0) as runtime:
+def test_stale_versions_roll_back_after_a_failed_step(checked_runtime: Any) -> None:
+    with checked_runtime(_shared_optimizer("rollback"), seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         strategy = runtime.optimizer.strategy
         assert strategy is not None
@@ -946,7 +1032,156 @@ def test_stale_versions_roll_back_after_a_failed_step() -> None:
         assert strategy.shared["v"] == 7
 
 
-def test_undeclared_archive_read_and_library_write_fail_at_use() -> None:
+@pytest.mark.parametrize("target", ["shared.v", "archives.elite"])
+@pytest.mark.parametrize(
+    "prior_write", [False, True], ids=["first_write", "later_write"]
+)
+def test_stale_versions_roll_back_first_and_later_writes(
+    checked_runtime: Any, target: str, prior_write: bool
+) -> None:
+    class RollbackStrategy(ScriptedStrategy):
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+            "shared.v",
+            "archives.elite",
+        )
+        writes = ("shared.v", "archives.elite")
+
+        def _read(self) -> None:
+            if target == "shared.v":
+                self.shared["v"]
+            else:
+                self.archives["elite"]
+
+        def _write(self, population: Population, value: int) -> None:
+            if target == "shared.v":
+                self.shared["v"] = value
+            else:
+                self.archives["elite"] = population
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 0:
+                if prior_write:
+                    self._write(population, 1)
+                    self._read()
+                else:
+                    self._read()
+            else:
+                self._write(population, 2)
+            return super().propose(
+                population, archive, limit=limit, comparator=comparator
+            )
+
+    optimizer = ScriptedOptimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=RollbackStrategy(n=2),
+        termination=max_gen(2),
+        shared={"v": 0},
+    )
+    with checked_runtime(optimizer, seed=0, evaluator=ScriptedEvaluator()) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        strategy = runtime.optimizer.strategy
+        strategy.fail_apply_on[2] = RuntimeError("failed after the version write")
+        with pytest.raises(RuntimeError, match="failed after the version write"):
+            runtime.step()
+        strategy.fail_apply_on.clear()
+        stale: list[str] = []
+        status = None
+        try:
+            status = runtime.step()
+        except ConfigurationError as error:
+            assert error.code is not None
+            stale.append(error.code)
+        assert stale == []
+        assert status is StepStatus.ADVANCED
+        if target == "shared.v":
+            assert strategy.shared["v"] == 2
+        else:
+            assert len(runtime.optimizer.observation.archives["elite"]) == 2
+
+
+@pytest.mark.parametrize("change", ["replace", "rebuild"])
+def test_replacing_or_rebuilding_forgets_read_versions(
+    checked_runtime: Any, change: str
+) -> None:
+    class WriterSource(Drawer):
+        writes = ("shared.v",)
+
+        def fill(self, candidates):
+            super().fill(candidates)
+            self.shared["v"] = 7
+
+    class ReaderWriter(ScriptedStrategy):
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+            "shared.v",
+        )
+        writes = ("shared.v",)
+
+        def __init__(self, *, n: int = 4, vary: bool = False) -> None:
+            super().__init__(n=n, vary=vary)
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            if self.progress.step == 0:
+                self.shared["v"]
+            else:
+                self.shared["v"] = 9
+            return super().propose(
+                population, archive, limit=limit, comparator=comparator
+            )
+
+    class BlindWriter(ScriptedStrategy):
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+        writes = ("shared.v",)
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            self.shared["v"] = 9
+            return super().propose(
+                population, archive, limit=limit, comparator=comparator
+            )
+
+    first = ReaderWriter(n=2)
+    first.generator = WriterSource()
+    optimizer = ScriptedOptimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=first,
+        termination=max_gen(2),
+        shared={"v": 0},
+    )
+    with checked_runtime(optimizer, seed=0, evaluator=ScriptedEvaluator()) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.optimizer.strategy.shared["v"] == 7
+        if change == "replace":
+            runtime.request(ReplaceComponent("strategy", BlindWriter(n=2)))
+        else:
+            with pytest.warns(RuntimeWarning, match="rebuilt it and reset"):
+                runtime.request(SetParameter("strategy", "vary", True))
+        errors: list[str] = []
+        status = None
+        try:
+            status = runtime.step()
+        except ConfigurationError as error:
+            assert error.code is not None
+            errors.append(error.code)
+        assert errors == []
+        assert status is StepStatus.ADVANCED
+        assert runtime.optimizer.strategy.shared["v"] == 9
+
+
+def test_undeclared_archive_read_and_library_write_fail_at_use(
+    checked_runtime: Any,
+) -> None:
     class Snoop(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
             del archive, n_offspring, comparator
@@ -963,7 +1198,10 @@ def test_undeclared_archive_read_and_library_write_fail_at_use() -> None:
         initializer=_RowsInitializer([[0.1, 0.1]]),
         termination=max_gen(2),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with (
+        pytest.warns(RuntimeWarning, match="missing_access_declaration"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ConfigurationError) as undeclared:
             runtime.step()
@@ -993,7 +1231,9 @@ def test_undeclared_archive_read_and_library_write_fail_at_use() -> None:
 
 
 @allows_skipped_evaluation
-def test_evaluations_archive_is_visible_to_tell_with_current_failures() -> None:
+def test_evaluations_archive_is_visible_to_tell_with_current_failures(
+    checked_runtime: Any,
+) -> None:
     seen: list[tuple[list[int], list[bool]]] = []
 
     class Inspector(Algorithm):
@@ -1033,8 +1273,8 @@ def test_evaluations_archive_is_visible_to_tell_with_current_failures() -> None:
         initializer=_RowsInitializer([[0.2, 0.2], [0.7, 0.7]]),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(
-        seed=0, evaluator=SerialEvaluator(on_failure="skip")
+    with checked_runtime(
+        optimizer, seed=0, evaluator=SerialEvaluator(on_failure="skip")
     ) as runtime:
         runtime.run()
     assert seen
@@ -1043,7 +1283,9 @@ def test_evaluations_archive_is_visible_to_tell_with_current_failures() -> None:
     assert True in seen[-1][1]
 
 
-def test_component_archives_reserved_and_dynamic_replacements() -> None:
+def test_component_archives_reserved_and_dynamic_replacements(
+    checked_runtime: Any,
+) -> None:
     class ArchivesReserved(Component):
         pass
 
@@ -1082,7 +1324,7 @@ def test_component_archives_reserved_and_dynamic_replacements() -> None:
         termination=max_gen(5),
     )
     optimizer.extra = Placeholder()
-    with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
+    with checked_runtime(optimizer, seed=0, on_rejection="stop") as runtime:
         runtime.step()
         replacement = Dynamic()
         runtime.request(ReplaceComponent("extra", replacement))
@@ -1156,7 +1398,9 @@ def test_evaluation_archive_column_names_are_reserved_for_custom_columns() -> No
         assert name in str(raised.value)
 
 
-def test_object_custom_columns_keep_objects_in_evaluations_and_archives() -> None:
+def test_object_custom_columns_keep_objects_in_evaluations_and_archives(
+    checked_runtime: Any,
+) -> None:
     class Labelled(Algorithm):
         reads = ("archives.main",)
         writes = ("archives.snapshot",)
@@ -1186,7 +1430,7 @@ def test_object_custom_columns_keep_objects_in_evaluations_and_archives() -> Non
         ),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
         for archive in (
@@ -1245,7 +1489,65 @@ def test_commit_point_transition_failed_attempts_remain_in_evaluations() -> None
         runtime.close()
 
 
-def test_a_failed_step_retry_keeps_both_attempts_in_evaluations() -> None:
+@pytest.mark.parametrize(
+    "fail_points",
+    [(0, 0), (0, 0, 0), (0, 1)],
+    ids=["two_same_point_failures", "three_same_point_failures", "another_point"],
+)
+def test_consecutive_failed_steps_keep_every_evaluation(
+    checked_runtime: Any, fail_points: tuple[int, ...]
+) -> None:
+    points = [[0.2, 0.2], [0.5, 0.5], [0.7, 0.7]]
+    calls: list[tuple[list[float], float]] = []
+    current: dict[str, int | None] = {"fail": None}
+
+    def objective(x: Any) -> float:
+        array = np.asarray(x, dtype=float)
+        failing = current["fail"]
+        if failing is not None and np.allclose(array, points[failing]):
+            raise ValueError(f"point {failing} failed")
+        value = float(np.sum(array**2))
+        calls.append((array.tolist(), value))
+        return value
+
+    optimizer = Optimizer(
+        Problem(
+            objective,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[0.0, 0.0],
+            ub=[1.0, 1.0],
+        ),
+        strategy=_direct(_SteadyStrategy()),
+        initializer=_RowsInitializer(points),
+        termination=max_gen(0),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        for index in range(len(fail_points) + 1):
+            current["fail"] = fail_points[index] if index < len(fail_points) else None
+            if current["fail"] is not None:
+                with pytest.raises(ValueError, match=f"point {current['fail']} failed"):
+                    runtime.step()
+            else:
+                assert runtime.step() is StepStatus.ADVANCED
+        observation = runtime.optimizer.observation
+        evaluations = observation.archives["evaluations"]
+        assert observation.fe == len(evaluations)
+        failed = np.asarray(evaluations.get_array("failed"), dtype=bool)
+        successful = np.flatnonzero(~failed)
+        assert len(successful) == len(calls)
+        evaluation_x = evaluations.get_array("x")
+        evaluation_f = evaluations.get_array("f")
+        for row, (x, value) in zip(successful, calls, strict=True):
+            assert np.allclose(evaluation_x[row], x)
+            assert float(evaluation_f[row, 0]) == pytest.approx(value)
+        assert int(failed.sum()) == len(evaluations) - len(calls)
+
+
+def test_a_failed_step_retry_keeps_both_attempts_in_evaluations(
+    checked_runtime: Any,
+) -> None:
     calls = {"count": 0}
 
     def objective(x: Any) -> float:
@@ -1267,7 +1569,7 @@ def test_a_failed_step_retry_keeps_both_attempts_in_evaluations() -> None:
         initializer=_RowsInitializer([[0.2, 0.2]]),
         termination=max_gen(0),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         with pytest.raises(ValueError, match="transient failure"):
             runtime.step()
         assert runtime.step() is StepStatus.ADVANCED
@@ -1278,7 +1580,9 @@ def test_a_failed_step_retry_keeps_both_attempts_in_evaluations() -> None:
         assert len(runtime.optimizer.observation.archive) == 1
 
 
-def test_removing_last_method_archive_declaration_hides_the_archive() -> None:
+def test_removing_last_method_archive_declaration_hides_the_archive(
+    checked_runtime: Any,
+) -> None:
     class Writer(Algorithm):
         writes = ("archives.elite",)
 
@@ -1306,7 +1610,7 @@ def test_removing_last_method_archive_declaration_hides_the_archive() -> None:
         initializer=_RowsInitializer([[0.2, 0.2]]),
         termination=max_gen(3),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         if len(runtime.optimizer.observation.archives["elite"]) == 0:
             assert runtime.step() is StepStatus.ADVANCED
@@ -1318,7 +1622,9 @@ def test_removing_last_method_archive_declaration_hides_the_archive() -> None:
         assert {"main", "pareto", "evaluations"} <= set(observation.archives)
 
 
-def test_dynamic_method_archive_declarations_update_and_validate_at_commit() -> None:
+def test_dynamic_method_archive_declarations_update_and_validate_at_commit(
+    checked_runtime: Any,
+) -> None:
     from saealib.component.parameters import runtime_parameters
 
     @runtime_parameters("active", "orphan")
@@ -1343,7 +1649,7 @@ def test_dynamic_method_archive_declarations_update_and_validate_at_commit() -> 
         termination=max_gen(5),
     )
     optimizer.extra = dynamic
-    with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
+    with checked_runtime(optimizer, seed=0, on_rejection="stop") as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(SetParameter("extra", "active", False))
         assert runtime.step() is StepStatus.ADVANCED
@@ -1442,7 +1748,9 @@ def test_failed_step_rolls_back_published_evaluations_until_retry() -> None:
         runtime.close()
 
 
-def test_rebuild_warning_names_other_method_archives_and_evaluations() -> None:
+def test_rebuild_warning_names_other_method_archives_and_evaluations(
+    checked_runtime: Any,
+) -> None:
     class Declares(Component):
         writes = ("archives.elite",)
 
@@ -1453,7 +1761,7 @@ def test_rebuild_warning_names_other_method_archives_and_evaluations() -> None:
         termination=max_gen(2),
     )
     optimizer.extra = Declares()
-    with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
+    with checked_runtime(optimizer, seed=1, on_rejection="stop") as runtime:
         runtime.step()
         with pytest.warns(RuntimeWarning, match="rebuilt it and reset") as caught:
             runtime.request(SetParameter("strategy", "n_offspring", 2))
@@ -1500,8 +1808,10 @@ def test_retry_attempts_keep_failed_and_completed_evaluation_records() -> None:
         ("failed_reread_archive", "archives.elite"),
     ],
 )
-def test_a_failed_reread_does_not_authorize_a_stale_write(mode: str, path: str) -> None:
-    with _shared_optimizer(mode, generations=3).create_runtime(seed=0) as runtime:
+def test_a_failed_reread_does_not_authorize_a_stale_write(
+    mode: str, path: str, checked_runtime: Any
+) -> None:
+    with checked_runtime(_shared_optimizer(mode, generations=3), seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(RuntimeError, match="failed after writes"):
@@ -1512,10 +1822,72 @@ def test_a_failed_reread_does_not_authorize_a_stale_write(mode: str, path: str) 
         assert path in str(stale.value)
 
 
+def test_partial_delivery_keeps_evaluation_time_custom_columns(
+    checked_runtime: Any,
+) -> None:
+    class TagColumns(Component):
+        def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+            del problem
+            return [PopulationAttribute("tag", np.int64, (), default=-1)]
+
+    finals: list[bool] = []
+
+    class MutatingStrategy(ScriptedStrategy):
+        def _candidates(self, population, attempt):
+            candidates = super()._candidates(population, attempt)
+            candidates.update_array(
+                "tag", np.arange(len(candidates), dtype=np.int64) + 10
+            )
+            return candidates
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            finals.append(bool(results.final))
+            if not results.final:
+                results.candidates.update_array(
+                    "tag", np.full(len(results.candidates), 777, dtype=np.int64)
+                )
+            return super().apply_results(
+                results, population, archive, comparator=comparator
+            )
+
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("partial", 2), ("silent", 0), ("complete", 0)]
+    node = MutatingStrategy(n=4, completion="partial_allowed")
+    node.columns = TagColumns()
+    optimizer = ScriptedOptimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=node,
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=11, evaluator=evaluator) as runtime:
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        assert False in finals
+        observation = runtime.optimizer.observation
+        main = observation.archives["main"]
+        evaluations = observation.archives["evaluations"]
+        assert main.get_array("tag").tolist() == [10, 11, 12, 13]
+        assert evaluations.get_array("tag").tolist() == [10, 11, 12, 13]
+
+
 def test_retry_evaluation_ids_resolve_to_the_retained_genomes() -> None:
+    class LabelColumns(Component):
+        def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+            del problem
+            return [PopulationAttribute("label", object, (), default=None)]
+
+    class LabelledStrategy(ScriptedStrategy):
+        def _candidates(self, population, attempt):
+            candidates = super()._candidates(population, attempt)
+            labels = np.empty(len(candidates), dtype=object)
+            for row in range(len(candidates)):
+                labels[row] = {"attempt": attempt, "row": row}
+            candidates.update_array("label", labels)
+            return candidates
+
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("complete", 0)]
-    node = ScriptedStrategy(n=2, completion="partial_allowed", vary=True)
+    node = LabelledStrategy(n=2, completion="partial_allowed", vary=True)
+    node.columns = LabelColumns()
     node.fail_apply_on[1] = RuntimeError("the node refused")
     runtime = scripted_runtime(node, evaluator, seed=113, failed_trial_results="budget")
     try:
@@ -1539,11 +1911,74 @@ def test_retry_evaluation_ids_resolve_to_the_retained_genomes() -> None:
                 evaluations.get_array("x")[row], main.get_array("x")[main_row]
             )
             assert not bool(evaluations.get_array("failed")[row])
+            main_label = main.get_array("label")[main_row]
+            assert type(main_label) is dict
+            assert evaluations.get_array("label")[row] == main_label
     finally:
         runtime.close()
 
 
-def test_mutable_object_cells_are_isolated_on_assignment_and_reads() -> None:
+def test_object_custom_columns_keep_container_cells_through_evaluation(
+    checked_runtime: Any,
+) -> None:
+    class Containers(Algorithm):
+        def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+            del problem
+            return [PopulationAttribute("tag", object, (), default=None)]
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = _candidate(population, [[0.9, 0.9]])
+            labels = np.empty(1, dtype=object)
+            labels[0] = (7, 8)
+            candidates.update_array("tag", labels)
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    points = [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6], [0.7, 0.8], [0.9, 0.9]]
+    expected = [
+        {"a": 1},
+        [1, 2],
+        (3, 4),
+        np.array([5, 6]),
+        (7, 8),
+    ]
+    labels = np.empty(4, dtype=object)
+    for row, value in enumerate(expected[:4]):
+        labels[row] = value
+    optimizer = Optimizer(
+        _problem(),
+        strategy=_direct(Containers()),
+        initializer=_RowsInitializer(points[:4], tag=labels),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        for archive in (
+            observation.archives["main"],
+            observation.archives["evaluations"],
+        ):
+            x = archive.get_array("x")
+            tags = archive.get_array("tag")
+            for point, value in zip(points, expected, strict=True):
+                rows = np.flatnonzero(np.all(np.isclose(x, point), axis=1))
+                assert len(rows) == 1
+                cell = tags[int(rows[0])]
+                if isinstance(value, np.ndarray):
+                    assert isinstance(cell, np.ndarray)
+                    assert np.array_equal(cell, value)
+                else:
+                    assert type(cell) is type(value)
+                    assert cell == value
+
+
+def test_mutable_object_cells_are_isolated_on_assignment_and_reads(
+    checked_runtime: Any,
+) -> None:
     seen: dict[str, Any] = {}
 
     class Labelled(Algorithm):
@@ -1596,7 +2031,7 @@ def test_mutable_object_cells_are_isolated_on_assignment_and_reads() -> None:
         ),
         termination=max_gen(2),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         initial = runtime.optimizer.observation
         assert initial.archives["main"].get_array("label")[0]["nested"]["value"] == 0
@@ -1635,7 +2070,43 @@ def test_mutable_object_cells_are_isolated_on_assignment_and_reads() -> None:
     }
 
 
-def test_archive_assignment_keeps_one_row_per_point_and_resolves_aliases() -> None:
+def test_assigned_duplicate_point_with_different_values_warns(
+    checked_runtime: Any,
+) -> None:
+    class AssignDuplicates(Algorithm):
+        writes = ("archives.elite",)
+
+        def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+            del problem
+            return [PopulationAttribute("tag", np.int64, (), default=-1)]
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            source = _candidate(population, [[0.2, 0.2], [0.2, 0.2]])
+            source.update_array("tag", np.array([1, 2], dtype=np.int64))
+            self.archives["elite"] = source
+            return _candidate(population, [[0.4, 0.4]])
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=_direct(AssignDuplicates()),
+        initializer=_RowsInitializer([[0.1, 0.1]]),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        with pytest.warns(RuntimeWarning, match="different values"):
+            runtime.run()
+        elite = runtime.optimizer.observation.archives["elite"]
+        assert elite.get_array("tag").tolist() == [1]
+
+
+def test_archive_assignment_keeps_one_row_per_point_and_resolves_aliases(
+    checked_runtime: Any,
+) -> None:
     class CopiesEvaluations(Algorithm):
         reads = ("archives.evaluations", "progress.step")
         writes = ("archives.elite",)
@@ -1656,7 +2127,7 @@ def test_archive_assignment_keeps_one_row_per_point_and_resolves_aliases() -> No
         initializer=_RowsInitializer([[0.2, 0.3], [0.2, 0.3]]),
         termination=max_gen(2),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         elite = runtime.optimizer.observation.archives["elite"]
@@ -1666,7 +2137,9 @@ def test_archive_assignment_keeps_one_row_per_point_and_resolves_aliases() -> No
         assert elite.get_array("x").round(6).tolist() == [[0.2, 0.3]]
 
 
-def test_unnumbered_rows_assigned_in_ask_share_main_candidate_ids() -> None:
+def test_unnumbered_rows_assigned_in_ask_share_main_candidate_ids(
+    checked_runtime: Any,
+) -> None:
     seen: dict[str, Any] = {}
 
     class AssignsInAsk(Algorithm):
@@ -1693,7 +2166,7 @@ def test_unnumbered_rows_assigned_in_ask_share_main_candidate_ids() -> None:
         initializer=_RowsInitializer([[0.2, 0.3]]),
         termination=max_gen(2),
     )
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         observation = runtime.optimizer.observation
@@ -1713,15 +2186,12 @@ def test_unnumbered_rows_assigned_in_ask_share_main_candidate_ids() -> None:
             assert main.get_array("id")[main_rows].tolist() == [candidate_id]
 
 
-def test_archive_assignment_refuses_rows_from_another_run() -> None:
-    runtime = _shared_optimizer("blind").create_runtime(seed=0)
-    try:
+def test_archive_assignment_refuses_rows_from_another_run(checked_runtime: Any) -> None:
+    with checked_runtime(_shared_optimizer("blind"), seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         foreign = runtime.optimizer.observation.population.extract(
             np.array([0], dtype=np.intp)
         )
-    finally:
-        runtime.close()
 
     class ForeignWriter(Algorithm):
         writes = ("archives.elite",)
@@ -1743,13 +2213,15 @@ def test_archive_assignment_refuses_rows_from_another_run() -> None:
     )
     with (
         pytest.raises(ValidationError, match="another run"),
-        optimizer.create_runtime(seed=0) as runtime,
+        checked_runtime(optimizer, seed=0) as runtime,
     ):
         assert runtime.step() is StepStatus.ADVANCED
         runtime.step()
 
 
-def test_a_rejected_parameter_change_restores_dynamic_archive_reads() -> None:
+def test_a_rejected_parameter_change_restores_dynamic_archive_reads(
+    checked_runtime: Any,
+) -> None:
     from saealib.component.parameters import runtime_parameters
 
     @runtime_parameters("use_orphan")
@@ -1768,7 +2240,7 @@ def test_a_rejected_parameter_change_restores_dynamic_archive_reads() -> None:
         termination=max_gen(5),
     )
     optimizer.extra = DynamicReader()
-    with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
+    with checked_runtime(optimizer, seed=0, on_rejection="stop") as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(SetParameter("extra", "use_orphan", True))
         with pytest.raises(ReplacementRejectedError) as refused:
@@ -1783,7 +2255,9 @@ def test_a_rejected_parameter_change_restores_dynamic_archive_reads() -> None:
         assert runtime.step() is StepStatus.ADVANCED
 
 
-def test_method_archive_rows_survive_an_undeclared_interval() -> None:
+def test_method_archive_rows_survive_an_undeclared_interval(
+    checked_runtime: Any,
+) -> None:
     seen: list[list[list[float]]] = []
 
     class Writer(Algorithm):
@@ -1816,7 +2290,7 @@ def test_method_archive_rows_survive_an_undeclared_interval() -> None:
         initializer=_RowsInitializer([[0.2, 0.2]]),
         termination=max_gen(4),
     )
-    with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
+    with checked_runtime(optimizer, seed=0, on_rejection="stop") as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         if len(runtime.optimizer.observation.archives["elite"]) == 0:
             assert runtime.step() is StepStatus.ADVANCED
@@ -1838,7 +2312,7 @@ def test_method_archive_rows_survive_an_undeclared_interval() -> None:
     assert seen and seen[0] == saved_x
 
 
-def test_narrowing_bounds_refreshes_every_named_archive() -> None:
+def test_narrowing_bounds_refreshes_every_named_archive(checked_runtime: Any) -> None:
     def problem_with_bounds(lb: float, ub: float) -> Problem:
         return Problem(
             lambda x: np.array([float(x[0]), float(x[1])]),
@@ -1887,7 +2361,7 @@ def test_narrowing_bounds_refreshes_every_named_archive() -> None:
     )
     from saealib.space import VectorSpace
 
-    with optimizer.create_runtime(seed=0) as runtime:
+    with checked_runtime(optimizer, seed=0) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         problem._space = VectorSpace(dim=2, lb=[0.0, 0.0], ub=[0.5, 0.5])
@@ -1901,6 +2375,255 @@ def test_narrowing_bounds_refreshes_every_named_archive() -> None:
                 False,
                 False,
             ]
+
+
+def test_archive_snapshots_keep_values_after_bounds_change(
+    checked_runtime: Any,
+) -> None:
+    def problem_with_bounds(lb: float, ub: float) -> Problem:
+        return Problem(
+            lambda x: np.array([float(x[0]), float(x[1])]),
+            dim=2,
+            n_obj=2,
+            direction=np.array([-1.0, -1.0]),
+            lb=[lb, lb],
+            ub=[ub, ub],
+        )
+
+    saved: dict[str, Any] = {}
+
+    class BoundsInspector(Algorithm):
+        reads = (
+            "archives.main",
+            "archives.pareto",
+            "archives.evaluations",
+            "archives.elite",
+            "progress.step",
+        )
+        writes = ("archives.elite",)
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            if self.progress.step == 1:
+                self.archives["elite"] = self.archives["main"]
+                saved["snapshots"] = {
+                    name: self.archives[name]
+                    for name in ("main", "evaluations", "elite")
+                }
+                return _candidate(population, [[0.5, 0.5]])
+            return _candidate(population, [[0.2, 0.2]])
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    from saealib.space import VectorSpace
+
+    problem = problem_with_bounds(0.0, 1.0)
+    optimizer = Optimizer(
+        problem,
+        strategy=_direct(BoundsInspector()),
+        initializer=_RowsInitializer([[0.8, 0.2], [0.2, 0.8]]),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        old_observation = runtime.optimizer.observation
+        names = ("main", "evaluations", "elite")
+        before_observation = {
+            name: old_observation.archives[name].get_array("in_bounds").tolist()
+            for name in names
+        }
+        before_views = {
+            name: saved["snapshots"][name].get_array("in_bounds").tolist()
+            for name in names
+        }
+        assert all(all(values) for values in before_observation.values())
+        assert all(all(values) for values in before_views.values())
+        problem._space = VectorSpace(dim=2, lb=[0.0, 0.0], ub=[0.5, 0.5])
+        with pytest.warns(RuntimeWarning, match="outside the bounds"):
+            assert runtime.step() is StepStatus.ADVANCED
+        current = runtime.optimizer.observation
+        for name in names:
+            assert current.archives[name].get_array("in_bounds").tolist()[:2] == [
+                False,
+                False,
+            ]
+            assert (
+                old_observation.archives[name].get_array("in_bounds").tolist()
+                == before_observation[name]
+            )
+            assert (
+                saved["snapshots"][name].get_array("in_bounds").tolist()
+                == before_views[name]
+            )
+        old_evaluations = saved["snapshots"]["evaluations"]
+        extracted = old_evaluations.extract(np.arange(len(old_evaluations)))
+        assert extracted.get_array("in_bounds").tolist() == before_views["evaluations"]
+
+
+def test_archive_snapshots_keep_genomes_after_live_genome_update(
+    checked_runtime: Any,
+) -> None:
+    captured: dict[str, Any] = {}
+
+    class Capture(Algorithm):
+        reads = ("archives.main",)
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            if "view" not in captured:
+                captured["view"] = self.archives["main"]
+            return _candidate(population, [[0.2, 0.3]])
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=_direct(Capture()),
+        initializer=_RowsInitializer([[0.2, 0.3]]),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        view = captured["view"]
+        assert len(view) == 1
+        old_observation = runtime.optimizer.observation
+        old_observation_x = old_observation.archive.get_array("x").copy()
+        old_view_x = view.genomes.array.copy()
+        live = runtime._runtime.optimization.published.archive
+        replacement = np.full_like(live.get_array("x"), 9.5)
+        live.update_array("x", replacement)
+        np.testing.assert_array_equal(view.genomes.array, old_view_x)
+        np.testing.assert_array_equal(view.get_array("x"), old_view_x)
+        np.testing.assert_array_equal(
+            old_observation.archive.get_array("x"), old_observation_x
+        )
+        np.testing.assert_array_equal(live.get_array("x"), replacement)
+
+
+def test_old_evaluation_views_keep_rows_after_failed_retry(
+    checked_runtime: Any,
+) -> None:
+    state: dict[str, Any] = {"fail": False, "snapshot": None}
+
+    class CapturingStrategy(ScriptedStrategy):
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+            "archives.evaluations",
+        )
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            if state["fail"]:
+                if state["snapshot"] is None:
+                    state["snapshot"] = self.archives["evaluations"]
+                raise RuntimeError("apply failed")
+            return super().apply_results(
+                results, population, archive, comparator=comparator
+            )
+
+    optimizer = ScriptedOptimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=CapturingStrategy(n=2, vary=True),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=11, evaluator=ScriptedEvaluator()) as runtime:
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        old_observation = runtime.optimizer.observation
+        old_x = old_observation.archives["evaluations"].get_array("x").copy()
+        old_ids = old_observation.archives["evaluations"].get_array("id").copy()
+        state["fail"] = True
+        with pytest.raises(RuntimeError, match="apply failed"):
+            settle_runtime(runtime)
+        failed_view = state["snapshot"]
+        assert failed_view is not None
+        failed_x = failed_view.get_array("x").copy()
+        failed_ids = failed_view.get_array("id").copy()
+        assert len(failed_view) == 4
+        state["fail"] = False
+        assert settle_runtime(runtime) is StepStatus.ADVANCED
+        current = runtime.optimizer.observation.archives["evaluations"]
+        assert len(current) == 6
+        assert not np.array_equal(current.get_array("id")[:4], failed_ids)
+        for view, expected_x, expected_ids in (
+            (old_observation.archives["evaluations"], old_x, old_ids),
+            (failed_view, failed_x, failed_ids),
+        ):
+            assert len(view) == len(expected_x)
+            np.testing.assert_array_equal(view.get_array("x"), expected_x)
+            np.testing.assert_array_equal(view.get_array("id"), expected_ids)
+
+
+def test_consecutive_failed_steps_history_matches_evaluations(
+    checked_runtime: Any,
+) -> None:
+    points = [[0.2, 0.2], [0.5, 0.5], [0.7, 0.7]]
+    current: dict[str, int | None] = {"fail": None}
+
+    def objective(x: Any) -> float:
+        array = np.asarray(x, dtype=float)
+        failing = current["fail"]
+        if failing is not None and np.allclose(array, points[failing]):
+            raise ValueError(f"point {failing} failed")
+        return float(np.sum(array**2))
+
+    class Steady(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            return _candidate(population, [[0.2, 0.2]])
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    fail_points = (0, 0)
+    optimizer = Optimizer(
+        Problem(
+            objective,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[0.0, 0.0],
+            ub=[1.0, 1.0],
+        ),
+        strategy=_direct(Steady()),
+        initializer=_RowsInitializer(points),
+        termination=max_gen(0),
+    )
+    with checked_runtime(
+        optimizer, seed=0, history_channels=("evaluation",)
+    ) as runtime:
+        for index in range(len(fail_points) + 1):
+            current["fail"] = fail_points[index] if index < len(fail_points) else None
+            if current["fail"] is not None:
+                with pytest.raises(ValueError, match=f"point {current['fail']} failed"):
+                    runtime.step()
+            else:
+                assert runtime.step() is StepStatus.ADVANCED
+        history = runtime.result().history
+        assert history is not None
+        channel = history.channel("evaluation")
+        status_codes = channel["status_code"].tolist()
+        sizes = channel["size"].tolist()
+        assert status_codes == [4, 4, 3]
+        assert sizes == [3, 3, 3]
+        blocks = history.blocks("evaluation", "candidate_ids")
+        history_ids = np.concatenate([block[:, 0] for block in blocks])
+        evaluations = runtime.optimizer.observation.archives["evaluations"]
+        np.testing.assert_array_equal(history_ids, evaluations.get_array("id"))
+        failed_from_history = [
+            bool(status == 4)
+            for status, size in zip(status_codes, sizes, strict=True)
+            for _ in range(size)
+        ]
+        assert failed_from_history == evaluations.get_array("failed").tolist()
 
 
 def test_failed_evaluation_records_survive_column_migration() -> None:

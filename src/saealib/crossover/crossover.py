@@ -38,6 +38,16 @@ if TYPE_CHECKING:
     from typing import Any
 
 
+def _sbx_beta_q(beta_limit: np.ndarray, u: np.ndarray, eta: float) -> np.ndarray:
+    """Return the SBX beta_q factor for one draw and distribution index."""
+    alpha = 2.0 - beta_limit ** (-(eta + 1))
+    return np.where(
+        u <= 1.0 / alpha,
+        (alpha * u) ** (1.0 / (eta + 1)),
+        (1.0 / (2.0 - alpha * u)) ** (1.0 / (eta + 1)),
+    )
+
+
 @runtime_parameters("prob")
 class Crossover(Component):
     """Base class for crossover operators.
@@ -485,17 +495,8 @@ class CrossoverSBX(_CheckedProbabilityCrossover):
                 separated = diff > 1e-14
                 safe_diff = np.where(separated, diff, 1.0)
                 u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
-
-                def _beta_q(beta_limit: np.ndarray) -> np.ndarray:
-                    alpha = 2.0 - beta_limit ** (-(self.eta + 1))
-                    return np.where(
-                        u <= 1.0 / alpha,
-                        (alpha * u) ** (1.0 / (self.eta + 1)),
-                        (1.0 / (2.0 - alpha * u)) ** (1.0 / (self.eta + 1)),
-                    )
-
-                beta_q1 = _beta_q(1.0 + 2.0 * (y1 - lb) / safe_diff)
-                beta_q2 = _beta_q(1.0 + 2.0 * (ub - y2) / safe_diff)
+                beta_q1 = _sbx_beta_q(1.0 + 2.0 * (y1 - lb) / safe_diff, u, self.eta)
+                beta_q2 = _sbx_beta_q(1.0 + 2.0 * (ub - y2) / safe_diff, u, self.eta)
                 o1 = np.clip(0.5 * ((y1 + y2) - beta_q1 * diff), lb, ub)
                 o2 = np.clip(0.5 * ((y1 + y2) + beta_q2 * diff), lb, ub)
                 swap = rng.random(size=(n_pair, dim)) < 0.5
@@ -524,16 +525,8 @@ class CrossoverSBX(_CheckedProbabilityCrossover):
                 finite_mask, 1.0 + 2.0 * (ub_safe - y2) / safe_diff, 1.0
             )
 
-            def _beta_q_mixed(beta_limit: np.ndarray) -> np.ndarray:
-                alpha = 2.0 - beta_limit ** (-(self.eta + 1))
-                return np.where(
-                    u <= 1.0 / alpha,
-                    (alpha * u) ** (1.0 / (self.eta + 1)),
-                    (1.0 / (2.0 - alpha * u)) ** (1.0 / (self.eta + 1)),
-                )
-
-            beta_q1 = _beta_q_mixed(beta_limit1)
-            beta_q2 = _beta_q_mixed(beta_limit2)
+            beta_q1 = _sbx_beta_q(beta_limit1, u, self.eta)
+            beta_q2 = _sbx_beta_q(beta_limit2, u, self.eta)
             o1 = np.clip(0.5 * ((y1 + y2) - beta_q1 * diff), lb_safe, ub_safe)
             o2 = np.clip(0.5 * ((y1 + y2) + beta_q2 * diff), lb_safe, ub_safe)
             swap = rng.random(size=(n_pair, dim)) < 0.5
@@ -931,17 +924,8 @@ class CrossoverIntegerSBX(_CheckedProbabilityCrossover):
                 separated = diff > 1e-14
                 safe_diff = np.where(separated, diff, 1.0)
                 u = rng.uniform(0.0, 1.0, size=(n_pair, dim))
-
-                def _beta_q(beta_limit: np.ndarray) -> np.ndarray:
-                    alpha = 2.0 - beta_limit ** (-(self.eta + 1))
-                    return np.where(
-                        u <= 1.0 / alpha,
-                        (alpha * u) ** (1.0 / (self.eta + 1)),
-                        (1.0 / (2.0 - alpha * u)) ** (1.0 / (self.eta + 1)),
-                    )
-
-                beta_q1 = _beta_q(1.0 + 2.0 * (y1 - lb) / safe_diff)
-                beta_q2 = _beta_q(1.0 + 2.0 * (ub - y2) / safe_diff)
+                beta_q1 = _sbx_beta_q(1.0 + 2.0 * (y1 - lb) / safe_diff, u, self.eta)
+                beta_q2 = _sbx_beta_q(1.0 + 2.0 * (ub - y2) / safe_diff, u, self.eta)
                 o1 = np.clip(np.round(0.5 * ((y1 + y2) - beta_q1 * diff)), lb, ub)
                 o2 = np.clip(np.round(0.5 * ((y1 + y2) + beta_q2 * diff)), lb, ub)
                 swap = rng.random(size=(n_pair, dim)) < 0.5
@@ -970,16 +954,8 @@ class CrossoverIntegerSBX(_CheckedProbabilityCrossover):
                 finite_mask, 1.0 + 2.0 * (ub_safe - y2) / safe_diff, 1.0
             )
 
-            def _beta_q_mixed(beta_limit: np.ndarray) -> np.ndarray:
-                alpha = 2.0 - beta_limit ** (-(self.eta + 1))
-                return np.where(
-                    u <= 1.0 / alpha,
-                    (alpha * u) ** (1.0 / (self.eta + 1)),
-                    (1.0 / (2.0 - alpha * u)) ** (1.0 / (self.eta + 1)),
-                )
-
-            beta_q1 = _beta_q_mixed(beta_limit1)
-            beta_q2 = _beta_q_mixed(beta_limit2)
+            beta_q1 = _sbx_beta_q(beta_limit1, u, self.eta)
+            beta_q2 = _sbx_beta_q(beta_limit2, u, self.eta)
             o1 = np.clip(np.round(0.5 * ((y1 + y2) - beta_q1 * diff)), lb_safe, ub_safe)
             o2 = np.clip(np.round(0.5 * ((y1 + y2) + beta_q2 * diff)), lb_safe, ub_safe)
             swap = rng.random(size=(n_pair, dim)) < 0.5

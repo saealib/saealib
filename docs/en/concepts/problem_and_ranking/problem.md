@@ -27,7 +27,7 @@ Problem(
 
 **`func`**: The objective function used by the evaluator.
 For a vector problem it normally receives an array of design variables; a non-vector problem may receive the payload produced by its evaluation adapter.
-An integer-only problem passes an integer array to `func` and constraint functions; continuous, continuous-plus-integer, and categorical problems pass a floating-point array (a continuous-plus-integer value needs `int(x[i])` where an integer is required). On an integer-only problem the original design values are checked to be integral and converted without rounding; `EvaluationAdapter` output is passed to `func` and constraint functions unchanged, never converted or rounded.
+An integer-only problem passes an integer array to `func` and constraint functions; continuous, continuous-plus-integer, and categorical problems pass a floating-point array (a continuous-plus-integer value needs `int(x[i])` where an integer is required). On an integer-only problem, design values passed directly to `Problem.evaluate`/`Problem.evaluate_constraints`, initial rows carrying `f`, and stored rows are checked to be integral and converted without rounding (fractional values are refused), while candidates returned by `ask()` and unevaluated initial rows are rounded to integers before evaluation; `EvaluationAdapter` output is passed to `func` and constraint functions unchanged, never converted or rounded.
 **`dim`**: The number of design-variable dimensions.
 It can be omitted when `space` provides `dim`.
 **`n_obj`**: The number of objective functions.

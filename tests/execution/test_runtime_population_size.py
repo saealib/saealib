@@ -32,7 +32,7 @@ from saealib import (
     max_gen,
     runtime_parameters,
 )
-from saealib.exceptions import ReplacementRejectedError
+from saealib.exceptions import ReplacementRejectedError, ValidationError
 
 
 def _ga(*, population_size: int | None = None) -> GA:
@@ -285,3 +285,33 @@ def test_runtime_rejects_invalid_population_size_change_without_advancing(
         np.testing.assert_array_equal(
             runtime.optimizer.observation.population.get_array("x"), before
         )
+
+
+def test_population_below_tournament_size_raises_clear_validation_error(
+    checked_runtime,
+) -> None:
+    ga = GA(
+        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        MutationPolynomial(eta=20),
+        TournamentSelection(3),
+        TruncationSelection(),
+        population_size=6,
+    )
+    optimizer = Optimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=DirectStrategy(algorithm=ga),
+        initializer=LHSInitializer(6, 6),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.step()
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 2))
+        with pytest.raises(
+            ValidationError,
+            match=(
+                r"TournamentSelection\(tournament_size=3\).*population has 2; "
+                r"keep population_size at least 3 or lower tournament_size"
+            ),
+        ):
+            for _ in range(3):
+                runtime.step()

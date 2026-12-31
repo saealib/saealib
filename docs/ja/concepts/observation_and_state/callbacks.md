@@ -36,8 +36,8 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 | `GenerationEndEvent` | 各世代の終了時 | — |
 | `SurrogateStartEvent` / `SurrogateEndEvent` | サロゲートによるスコアリングの前後 | `offspring` |
 | `AcquisitionStartEvent` / `AcquisitionEndEvent` | 獲得関数のスコアリングの前後 | 開始時は`offspring`、終了時は`offspring`と`result` |
-| `PostCrossoverEvent` | 交叉と修復の後 | `candidates` |
-| `PostMutationEvent` | 変異と修復の後 | `candidates` |
+| `PostCrossoverEvent` | 交叉の後、修復の前 | `candidates` |
+| `PostMutationEvent` | 変異の後、修復の前 | `candidates` |
 | `PostAskEvent` | `ask()`全体（交叉と変異）の後 | `candidates` |
 | `PostSurrogateFitEvent` | サロゲートのfit後 | `surrogate`、任意で`train_x`と`train_f` |
 | `PostEvaluationEvent` | 評価計画ごとに1回、選択された候補の真の評価後。コミットポイントで遷移が要求した評価では代わりに`PostEvaluationRequestEvent`が発火します | `offspring`、任意で`request_id`、`candidate_ids`、`status` |

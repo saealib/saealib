@@ -15,6 +15,7 @@ from saealib import (
     EvaluateAll,
     Initializer,
     Mutation,
+    MutationPolynomial,
     Optimizer,
     Problem,
     Repair,
@@ -23,6 +24,7 @@ from saealib import (
     max_gen,
 )
 from saealib.population import PopulationAttribute
+from saealib.variables import CategoricalVariable, IntegerVariable
 
 
 def _problem(objective: Any = None) -> Problem:
@@ -121,7 +123,7 @@ def test_duplicate_elimination_checks_projected_rows_and_repairs_each_once(
         evaluated = runtime.optimizer.observation.population.get_array("x")
     assert len(mutation_calls) == 2
     np.testing.assert_array_equal(evaluated, np.zeros((4, 2)))
-    assert len(repair_calls) == 4
+    assert len(repair_calls) == 12
 
 
 def test_duplicate_elimination_retries_more_than_once(checked_runtime) -> None:
@@ -257,3 +259,114 @@ def test_duplicate_elimination_replacements_are_processed_by_column_ga_subclass(
     x, sums = records[-1]
     np.testing.assert_array_equal(x, np.tile([0.2, 0.2], (4, 1)))
     np.testing.assert_allclose(sums, x.sum(axis=1))
+
+
+class GridRepair(Repair):
+    def __init__(self, step: float) -> None:
+        self.step = step
+
+    def repair(self, x, *, constraints, lb, ub):
+        del constraints, lb, ub
+        values = np.asarray(x, dtype=float)
+        return np.round(values / self.step) * self.step
+
+
+def test_duplicate_elimination_compares_grid_snapping_repair(
+    checked_runtime,
+) -> None:
+    mutation_calls: list[int] = []
+    evaluated: list[np.ndarray] = []
+
+    def objective(x: Any) -> float:
+        row = np.asarray(x, dtype=float)
+        evaluated.append(row.copy())
+        return float(np.sum(row**2))
+
+    optimizer = Optimizer(
+        _problem(objective),
+        strategy=DirectStrategy(
+            n_offspring=4,
+            algorithm=GA(
+                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                _batch_mutation(mutation_calls, 0.1, 0.3),
+                TournamentSelection(2),
+                TruncationSelection(),
+                duplicate_elimination=DuplicateElimination(max_retries=2),
+                population_size=4,
+            ),
+        ),
+        initializer=FixedInitial(np.zeros((4, 2))),
+        termination=max_gen(2),
+        repair=GridRepair(0.25),
+    )
+    with checked_runtime(optimizer, seed=67) as runtime:
+        runtime.step()
+        evaluated.clear()
+        mutation_calls.clear()
+        runtime.step()
+    assert len(mutation_calls) == 2
+    np.testing.assert_array_equal(evaluated, np.tile([0.25, 0.25], (4, 1)))
+
+
+def test_duplicate_elimination_compares_repaired_integer_and_categorical_rows(
+    checked_runtime,
+) -> None:
+    calls: list[str] = []
+    evaluated: list[np.ndarray] = []
+
+    class ConstantMutation(Mutation):
+        def __init__(self, label: str, first: float, later: float) -> None:
+            self.prob = 1.0
+            self.prob_var = 1.0
+            self.label = label
+            self.values = (first, later)
+
+        def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+            del mutate_range, rng
+            calls.append(self.label)
+            index = min(calls.count(self.label) - 1, 1)
+            return np.full_like(candidates_batch, self.values[index], dtype=float)
+
+    class ClampRepair(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            return np.minimum(np.asarray(x, dtype=float), 1.4)
+
+    def objective(x: Any) -> float:
+        row = np.asarray(x, dtype=float)
+        evaluated.append(row.copy())
+        return float(np.sum(row**2))
+
+    problem = Problem(
+        objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-3, 3), CategoricalVariable([0, 1, 2])],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            n_offspring=4,
+            algorithm=GA(
+                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                MutationPolynomial(eta=20.0),
+                TournamentSelection(2),
+                TruncationSelection(),
+                duplicate_elimination=DuplicateElimination(max_retries=2),
+                population_size=4,
+                integer_mutation=ConstantMutation("integer", 2.4, 0.4),
+                categorical_mutation=ConstantMutation("categorical", 2.4, 0.4),
+            ),
+        ),
+        initializer=FixedInitial(np.tile([1.0, 1.0], (4, 1))),
+        termination=max_gen(2),
+        repair=ClampRepair(),
+    )
+    with checked_runtime(optimizer, seed=69) as runtime:
+        runtime.step()
+        evaluated.clear()
+        calls.clear()
+        runtime.step()
+    assert calls == ["integer", "categorical", "integer", "categorical"]
+    np.testing.assert_array_equal(evaluated, np.zeros((4, 2)))

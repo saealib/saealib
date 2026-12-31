@@ -17,6 +17,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.exceptions import ValidationError
 from saealib.population import Population
 from saealib.registry import register
 
@@ -136,6 +137,13 @@ class TournamentSelection(ParentSelection):
         """
         rng = _operator_rng(self, rng)
         n_pop = len(population)
+        if n_pop < self.tournament_size:
+            raise ValidationError(
+                f"TournamentSelection(tournament_size={self.tournament_size}) "
+                f"needs at least {self.tournament_size} candidates, but the "
+                f"population has {n_pop}; keep population_size at least "
+                f"{self.tournament_size} or lower tournament_size"
+            )
         cmp = comparator
         selected_idx = np.zeros((n_pair, n_parents), dtype=int)
         for i in range(n_pair):

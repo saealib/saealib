@@ -819,7 +819,7 @@ class GA(Algorithm):
         if elimination is not None and target > 0 and len(population):
             parent_x = np.asarray(population.get_array("x"), dtype=float)
             for _ in range(elimination.max_retries):
-                projected = np.asarray(self.problem.repair(cand), dtype=float)
+                projected = np.asarray(self.repair_candidate(cand), dtype=float)
                 duplicate = np.asarray(
                     elimination.find_duplicates(projected, parent_x), dtype=bool
                 )

@@ -233,3 +233,47 @@ def test_warning_as_error_still_delivers_configuration_event(checked_runtime) ->
             for change in events[-1].changes
         )
         assert isinstance(runtime.optimizer.strategy.algorithm, PSO)
+
+
+def test_cancelled_restoration_keeps_orphan_records_of_published_tree(
+    checked_runtime,
+) -> None:
+    optimizer = _optimizer()
+    fired: list[str] = []
+
+    class RestoreWithComponentValue:
+        def decide(self, state: Any) -> list[Any]:
+            if state.step < 1 or fired:
+                return []
+            fired.append("called")
+            return [
+                ReplaceComponent("strategy.algorithm", _ga(5)),
+                SetParameter(
+                    "strategy.algorithm",
+                    "population_size",
+                    LHSInitializer(2, 2),
+                ),
+            ]
+
+    with checked_runtime(optimizer, seed=73, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.request(ReplaceComponent("strategy.algorithm", PSO()))
+        runtime.step()
+        assert isinstance(runtime.optimizer.strategy.algorithm, PSO)
+        runtime.add_controller(RestoreWithComponentValue())
+        with pytest.raises(ReplacementRejectedError, match="holds a component"):
+            runtime.step()
+        assert isinstance(runtime.optimizer.strategy.algorithm, PSO)
+        with pytest.raises(ConfigurationError, match="holds a component"):
+            runtime.request(
+                SetParameter(
+                    "strategy.algorithm",
+                    "w",
+                    LHSInitializer(2, 2),
+                )
+            )
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 2))
+        with pytest.warns(RuntimeWarning, match=r"skipped write.*population_size"):
+            runtime.step()
+        assert isinstance(runtime.optimizer.strategy.algorithm, PSO)

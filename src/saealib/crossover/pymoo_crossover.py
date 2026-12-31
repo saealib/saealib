@@ -7,6 +7,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from saealib._argument_checks import _probability
+from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng
 from saealib.crossover.crossover import _CheckedProbabilityCrossover
@@ -182,16 +183,3 @@ class PymooCrossover(_CheckedProbabilityCrossover):
         x_pymoo_layout = np.swapaxes(parents, 0, 1)
         q_pymoo_layout = self.operator._do(problem, x_pymoo_layout, random_state=rng)
         return np.asarray(np.swapaxes(q_pymoo_layout, 0, 1), dtype=float)
-
-
-def _clip_finite(
-    values: np.ndarray, bounds: tuple[np.ndarray, np.ndarray] | None
-) -> np.ndarray:
-    """Project ``values`` onto finite bounds, leaving unbounded axes unchanged."""
-    if bounds is None:
-        return values
-    lb = np.asarray(bounds[0], dtype=float)
-    ub = np.asarray(bounds[1], dtype=float)
-    lower = np.where(np.isfinite(lb), lb, -np.inf)
-    upper = np.where(np.isfinite(ub), ub, np.inf)
-    return np.clip(values, lower, upper)

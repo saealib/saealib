@@ -36,8 +36,8 @@ Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.
 | `GenerationEndEvent` | At the end of each generation | — |
 | `SurrogateStartEvent` / `SurrogateEndEvent` | Before/after surrogate-based scoring | `offspring` |
 | `AcquisitionStartEvent` / `AcquisitionEndEvent` | Before/after acquisition scoring | `offspring` at start; `offspring` and `result` at end |
-| `PostCrossoverEvent` | After crossover and repair | `candidates` |
-| `PostMutationEvent` | After mutation and repair | `candidates` |
+| `PostCrossoverEvent` | After crossover, before repair | `candidates` |
+| `PostMutationEvent` | After mutation, before repair | `candidates` |
 | `PostAskEvent` | After all of `ask()` (crossover and mutation) | `candidates` |
 | `PostSurrogateFitEvent` | After the surrogate is fitted | `surrogate`; `train_x` and `train_f` are optional |
 | `PostEvaluationEvent` | Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a commit point fire `PostEvaluationRequestEvent` instead | `offspring`, optional `request_id`, `candidate_ids`, `status` |

@@ -149,7 +149,7 @@ class AcquisitionEndEvent(Event):
 @dataclass
 class PostCrossoverEvent(Event):
     """
-    Fired after crossover and repair.
+    Fired after crossover and before repair.
 
     ``candidates`` is exposed for observation only; reassigning it does not
     change the algorithm's output (algorithms keep using their own local
@@ -163,7 +163,7 @@ class PostCrossoverEvent(Event):
 @dataclass
 class PostMutationEvent(Event):
     """
-    Fired after mutation and repair.
+    Fired after mutation and before repair.
 
     ``candidates`` is exposed for observation only; reassigning it does not
     change the algorithm's output (algorithms keep using their own local

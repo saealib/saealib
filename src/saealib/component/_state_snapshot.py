@@ -9,6 +9,7 @@ import copy
 import hashlib
 import types
 import warnings
+import weakref
 from collections import deque
 from collections.abc import Generator
 from typing import Any, Literal, cast
@@ -69,9 +70,20 @@ _SKIP_MODULE_ROOTS = (
     "torch",
     "scipy",
     "joblib",
+    "xgboost",
+    "lightgbm",
 )
 _RESTORED_MODULE_ROOTS = ("saealib.population",)
-_EXCLUDED_ESTIMATOR_ROOTS = ("deap", "pymoo", "sklearn", "torch", "scipy", "joblib")
+_EXCLUDED_ESTIMATOR_ROOTS = (
+    "deap",
+    "pymoo",
+    "sklearn",
+    "torch",
+    "scipy",
+    "joblib",
+    "xgboost",
+    "lightgbm",
+)
 _COPY_SAFE_MODULE_ROOTS = (
     "saealib",
     "numpy",
@@ -381,7 +393,11 @@ class _Node:
             _restore_node_members(self)
             return
         if kind == "dict":
-            obj.clear()
+            try:
+                obj.clear()
+            except Exception:
+                for key in list(obj):
+                    del obj[key]
             for key, value in self.backup:
                 obj[key] = value
             _restore_node_members(self)
@@ -555,242 +571,21 @@ def _array_copy(value: np.ndarray) -> np.ndarray:
     return np.asarray(copied)
 
 
-class _ExcludedInspector:
-    """Build a comparable token and report whether all content was inspected."""
-
-    __slots__ = ("active", "budget")
-
-    def __init__(self, budget: int = 4096) -> None:
-        self.active: set[int] = set()
-        self.budget = budget
-
-    def token(self, item: Any, depth: int = 0) -> tuple[Any, bool]:
-        self.budget -= 1
-        if self.budget <= 0 or depth > 32:
-            return ("opaque", id(item)), False
-        item_type = type(item)
-        if item is None:
-            return (None, None), True
-        if item_type in (float, complex):
-            return (item_type, repr(item)), True
-        if item_type in _IMMUTABLE_TYPES:
-            if item_type in (
-                type,
-                types.ModuleType,
-                types.FunctionType,
-                types.BuiltinFunctionType,
-                types.MethodType,
-            ):
-                return (item_type, id(item)), True
-            return (item_type, item), True
-        if isinstance(item, np.generic):
-            try:
-                return (
-                    (
-                        "npgeneric",
-                        item_type.__module__,
-                        item_type.__qualname__,
-                        item.tobytes(),
-                    ),
-                    True,
-                )
-            except Exception:
-                return ("npgeneric", id(item)), False
-        if isinstance(item, np.ndarray):
-            try:
-                shape = item.shape
-                dtype = item.dtype.str
-            except Exception:
-                return ("array", id(item)), False
-            if item.dtype.hasobject:
-                tokens = []
-                ok = True
-                for value in list(item.flat):
-                    token, part_ok = self.token(value, depth + 1)
-                    tokens.append(token)
-                    ok = ok and part_ok
-                return ("array", id(item), shape, dtype, tuple(tokens)), ok
-            try:
-                contiguous = np.ascontiguousarray(item)
-                digest = hashlib.blake2b(digest_size=16)
-                digest.update(memoryview(cast(Any, contiguous)).cast("B"))
-                content = digest.digest()
-                return ("array", id(item), shape, dtype, content), True
-            except Exception:
-                return ("array", id(item), shape, dtype), False
-        if isinstance(item, (list, tuple, dict, set, frozenset, deque)):
-            marker = id(item)
-            if marker in self.active:
-                return ("cycle", marker), True
-            self.active.add(marker)
-            try:
-                try:
-                    length = len(item)
-                except Exception:
-                    length = -1
-                if isinstance(item, dict):
-                    entries = []
-                    ok = True
-                    for key, value in item.items():
-                        key_token, key_ok = self.token(key, depth + 1)
-                        value_token, value_ok = self.token(value, depth + 1)
-                        entries.append((key_token, value_token))
-                        ok = ok and key_ok and value_ok
-                    content: Any = tuple(entries)
-                elif isinstance(item, (set, frozenset)):
-                    tokens = []
-                    ok = True
-                    for value in item:
-                        value_token, value_ok = self.token(value, depth + 1)
-                        tokens.append(value_token)
-                        ok = ok and value_ok
-                    content = tuple(sorted(tokens, key=repr))
-                else:
-                    tokens = []
-                    ok = True
-                    for value in item:
-                        value_token, value_ok = self.token(value, depth + 1)
-                        tokens.append(value_token)
-                        ok = ok and value_ok
-                    content = tuple(tokens)
-                return ("container", item_type, marker, length, content), ok
-            finally:
-                self.active.remove(marker)
-        marker = id(item)
-        if marker in self.active:
-            return ("cycle", marker), True
-        dictionary: Any = None
-        try:
-            dictionary = vars(item)
-        except Exception:
-            dictionary = None
-        try:
-            slots = _slot_names(item_type)
-        except Exception:
-            slots = ()
-        if not isinstance(dictionary, dict) and not slots:
-            return (
-                ("object", item_type.__module__, item_type.__qualname__, marker),
-                False,
-            )
-        self.active.add(marker)
-        try:
-            entries = []
-            ok = True
-            seen_names: set[str] = set()
-            if isinstance(dictionary, dict):
-                for key in sorted(dictionary, key=str):
-                    if not isinstance(key, str):
-                        continue
-                    seen_names.add(key)
-                    try:
-                        value_token, value_ok = self.token(dictionary[key], depth + 1)
-                    except Exception:
-                        value_token, value_ok = ("unreadable", key), False
-                    entries.append((key, value_token))
-                    ok = ok and value_ok
-            for name in slots:
-                if name in seen_names:
-                    continue
-                try:
-                    value = getattr(item, name)
-                except AttributeError:
-                    continue
-                try:
-                    value_token, value_ok = self.token(value, depth + 1)
-                except Exception:
-                    value_token, value_ok = ("unreadable", name), False
-                entries.append((name, value_token))
-                ok = ok and value_ok
-            if not entries:
-                return (
-                    ("object", item_type.__module__, item_type.__qualname__, marker),
-                    False,
-                )
-            return (
-                (
-                    "object",
-                    item_type.__module__,
-                    item_type.__qualname__,
-                    marker,
-                    tuple(entries),
-                ),
-                ok,
-            )
-        finally:
-            self.active.remove(marker)
-
-
-def _excluded_state(value: Any) -> tuple[Any, bool]:
-    inspector = _ExcludedInspector()
-    tokens: list[tuple[Any, Any]] = []
-    inspectable = True
-    try:
-        dictionary = vars(value)
-    except Exception:
-        dictionary = None
-    if isinstance(dictionary, dict):
-        for key in sorted(dictionary, key=str):
-            try:
-                token, ok = inspector.token(dictionary[key])
-            except Exception:
-                token, ok = ("unreadable", key), False
-            tokens.append((key, token))
-            inspectable = inspectable and ok
-    try:
-        slots = _slot_names(type(value))
-    except Exception:
-        slots = ()
-    for name in slots:
-        if isinstance(dictionary, dict) and name in dictionary:
-            continue
-        try:
-            value_token, ok = inspector.token(getattr(value, name))
-        except AttributeError:
-            continue
-        except Exception:
-            value_token, ok = ("unreadable", name), False
-        tokens.append((name, value_token))
-        inspectable = inspectable and ok
-    if not tokens:
-        tokens.append(
-            (
-                "",
-                (
-                    "object",
-                    type(value).__module__,
-                    type(value).__qualname__,
-                    id(value),
-                ),
-            )
-        )
-        inspectable = False
-    return tuple(tokens), inspectable
-
-
 class _SkippedState:
-    __slots__ = ("inspectable", "module", "name", "owner", "state", "value")
+    """Remember a component attribute whose external object is not restored."""
 
-    def __init__(self, owner: Any, name: str, module: str, value: Any) -> None:
+    __slots__ = ("module", "name", "owner")
+
+    def __init__(self, owner: Any, name: str, module: str) -> None:
         self.owner = owner
         self.name = name
         self.module = module
-        self.value = value
-        self.state, self.inspectable = _excluded_state(value)
 
-    def notice(self) -> str | None:
-        base = f"{type(self.owner).__name__}.{self.name} ({self.module})"
-        if not self.inspectable:
-            return f"{base} may have changed"
-        try:
-            state, inspectable = _excluded_state(self.value)
-        except Exception:
-            return f"{base} may have changed"
-        if not inspectable:
-            return f"{base} may have changed"
-        if state == self.state:
-            return None
-        return base
+    def notice(self) -> str:
+        return (
+            f"{type(self.owner).__name__}.{self.name} ({self.module}) "
+            "was not restored and may have changed"
+        )
 
 
 class _Snapshot:
@@ -1065,9 +860,7 @@ class _Snapshot:
                 value, types.SimpleNamespace
             ):
                 if label is not None and _module_in(module, _EXCLUDED_ESTIMATOR_ROOTS):
-                    self.skipped.append(
-                        _SkippedState(label[0], label[1], module, value)
-                    )
+                    self.skipped.append(_SkippedState(label[0], label[1], module))
                 if hasattr(type(value), "__get__") and hasattr(type(value), "__set__"):
                     node = self._add_node(value, "property", owner)
                     tasks = []
@@ -1230,11 +1023,8 @@ class _Snapshot:
             key = (id(skipped.owner), skipped.name)
             if key in seen:
                 continue
-            notice = skipped.notice()
-            if notice is None:
-                continue
             seen.add(key)
-            notices.append(notice)
+            notices.append(skipped.notice())
         return tuple(notices)
 
     def changed_names(self) -> tuple[str, ...]:
@@ -1567,7 +1357,7 @@ def _warn_excluded_state(notices: tuple[str, ...], error: BaseException | None) 
         warnings.warn(
             "state held by excluded modules was not restored after rollback: "
             + ", ".join(notices)
-            + "; copy it into ordinary attributes to roll it back",
+            + "; copy the state into ordinary attributes to roll it back",
             RuntimeWarning,
             stacklevel=3,
         )
@@ -1681,7 +1471,27 @@ def _hash_type(digest: Any, cls: type) -> None:
     )
 
 
-def _value_fingerprint(value: Any) -> bytes:
+def _readonly_array_digest(
+    value: np.ndarray,
+    cache: dict[int, tuple[weakref.ref[Any], bytes]] | None,
+) -> bytes:
+    if cache is not None:
+        entry = cache.get(id(value))
+        if entry is not None and entry[0]() is value:
+            return entry[1]
+    contiguous = np.ascontiguousarray(value)
+    content = hashlib.blake2b(
+        memoryview(cast(Any, contiguous)).cast("B"), digest_size=16
+    ).digest()
+    if cache is not None:
+        cache[id(value)] = (weakref.ref(value), content)
+    return content
+
+
+def _value_fingerprint(
+    value: Any,
+    readonly_arrays: dict[int, tuple[weakref.ref[Any], bytes]] | None = None,
+) -> bytes:
     from saealib.component.base import Component
 
     digest = hashlib.blake2b(digest_size=16)
@@ -1721,6 +1531,9 @@ def _value_fingerprint(value: Any) -> bytes:
                     _hash_chunk(digest, content)
                 else:
                     _hash_chunk(digest, b"readonly")
+                    _hash_chunk(
+                        digest, _readonly_array_digest(value_item, readonly_arrays)
+                    )
             except Exception:
                 _hash_chunk(digest, b"unreadable")
             continue
@@ -1867,13 +1680,14 @@ def _value_fingerprint(value: Any) -> bytes:
 class _ComponentFingerprint:
     """Small baseline of one component's state for the population change notice."""
 
-    __slots__ = ("entries",)
+    __slots__ = ("entries", "readonly_arrays")
 
     def __init__(self, component: Any) -> None:
-        self.entries = _component_fingerprint_entries(component)
+        self.readonly_arrays: dict[int, tuple[weakref.ref[Any], bytes]] = {}
+        self.entries = _component_fingerprint_entries(component, self.readonly_arrays)
 
     def changed_names(self, component: Any) -> tuple[str, ...]:
-        current = _component_fingerprint_entries(component)
+        current = _component_fingerprint_entries(component, self.readonly_arrays)
         changed = set(current) ^ set(self.entries)
         changed.update(
             name
@@ -1883,7 +1697,10 @@ class _ComponentFingerprint:
         return tuple(sorted(changed))
 
 
-def _component_fingerprint_entries(component: Any) -> dict[str, bytes]:
+def _component_fingerprint_entries(
+    component: Any,
+    readonly_arrays: dict[int, tuple[weakref.ref[Any], bytes]] | None = None,
+) -> dict[str, bytes]:
     entries: dict[str, bytes] = {}
     slots = _slot_names(type(component))
     slot_names = set(slots)
@@ -1892,13 +1709,13 @@ def _component_fingerprint_entries(component: Any) -> dict[str, bytes]:
         for name, value in dictionary.items():
             if name == "__saealib_construction__" or name in slot_names:
                 continue
-            entries[str(name)] = _value_fingerprint(value)
+            entries[str(name)] = _value_fingerprint(value, readonly_arrays)
     for name in slots:
         try:
             value = getattr(component, name)
         except AttributeError:
             continue
-        entries[name] = _value_fingerprint(value)
+        entries[name] = _value_fingerprint(value, readonly_arrays)
     return entries
 
 

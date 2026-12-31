@@ -811,6 +811,87 @@ def test_population_change_hook_runs_and_missing_hook_warns_with_attr_name(
     assert any("keeps running state 'seen'" in message for message in messages)
 
 
+@pytest.mark.parametrize(
+    ("mode", "warns"),
+    (
+        ("different_content", True),
+        ("same_content", False),
+        ("same_object", False),
+    ),
+)
+def test_population_change_compares_readonly_arrays_by_content_and_identity(
+    checked_runtime: Any, mode: str, warns: bool
+) -> None:
+    class SharedArray:
+        __slots__ = ("values",)
+
+        def __init__(self, values: np.ndarray) -> None:
+            self.values = values
+
+        def __deepcopy__(self, memo: Any) -> SharedArray:
+            del memo
+            return self
+
+    problem = branch_sphere_problem()
+    base = baseline_ga(problem)
+    fields = {name: getattr(base, name) for name in GA_OPERATOR_FIELDS}
+    backing = np.array([0.0, 1.0])
+    initial_values = backing.view()
+    initial_values.setflags(write=False)
+    target_values = np.array([2.0, 3.0] if mode == "different_content" else [0.0, 1.0])
+    target_values.setflags(write=False)
+    initial = SharedArray(initial_values)
+    target = initial if mode == "same_object" else SharedArray(target_values)
+
+    class SwappingGA(GA):
+        def __init__(self) -> None:
+            super().__init__(**fields)
+            self.running = initial
+
+        def ask(
+            self, population: Any, archive: Any, *, n_offspring: Any, comparator: Any
+        ) -> Any:
+            if self.running is initial:
+                self.running = target
+            return super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=SwappingGA()),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(4),
+    )
+
+    def action(target_optimizer: Optimizer, step: int) -> None:
+        if step != 3:
+            return
+        population = target_optimizer.observation.population
+        row = population.extract([0])
+        row.update_array("x", np.array([[0.55, 0.66]]))
+        row.update_array("f", np.array([[4.0]]))
+        row._data["id"][0] = 999
+        row._run_token = None
+        target_id = int(population.get_array("id")[1])
+        target_optimizer.request(ReplaceInPopulation(ids=[target_id], rows=row))
+
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
+            if mode == "same_object":
+                backing[0] = 9.0
+            for _ in range(4):
+                runtime.step()
+    messages = [str(item.message) for item in caught]
+    warned = any("keeps running state 'running'" in message for message in messages)
+    assert warned is warns
+
+
 def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds(
     checked_runtime: Any,
 ) -> None:
@@ -1891,44 +1972,84 @@ def test_failed_call_warns_for_excluded_estimator_and_leaves_it_fitted() -> None
     ):
         strategy.propose(None, None, limit=None)
     assert len(caught) == 1
-    assert "untouched" not in str(caught[0].message)
+    message = str(caught[0].message)
+    assert "HoldsEstimator.model (sklearn.linear_model" in message
+    assert "HoldsEstimator.untouched (sklearn.linear_model" in message
+    assert "was not restored and may have changed" in message
     assert strategy.changed == 0
     assert hasattr(strategy.model, "coef_")
     np.testing.assert_allclose(strategy.model.coef_, expected_coef)
     assert np.any(strategy.model.coef_ != initial_coef)
 
 
-def test_failed_call_does_not_warn_for_unchanged_excluded_state() -> None:
-    from sklearn.linear_model import LinearRegression
+def test_calls_do_not_read_excluded_models_before_or_after_a_failure() -> None:
+    reads: list[str] = []
 
-    initial_x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
-    initial_y = np.array([0.0, 1.0, 2.0, 3.0])
-
-    class HoldsEstimator(OptimizationStrategy):
-        reads = ()
+    class Payload:
+        __slots__ = ("weights",)
 
         def __init__(self) -> None:
-            self.model = LinearRegression().fit(initial_x, initial_y)
-            self.changed = 0
+            self.weights = 1
 
-        def propose(self, population, archive, *, limit, comparator=None):
-            del population, archive, limit, comparator
-            self.changed = 1
-            raise RuntimeError("ordinary failure")
+        def __getattribute__(self, name: str) -> Any:
+            if name == "weights":
+                reads.append(name)
+            return object.__getattribute__(self, name)
 
-        def apply_results(self, results, population, archive, *, comparator=None):
-            return population
+    class UnreadableModel:
+        __slots__ = ("payload",)
 
-    strategy = HoldsEstimator()
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
+        def __init__(self) -> None:
+            self.payload = Payload()
+
+    module = types.ModuleType("sklearn.unreadable_model")
+    UnreadableModel.__module__ = "sklearn.unreadable_model"
+    module.__dict__["UnreadableModel"] = UnreadableModel
+    sys.modules["sklearn.unreadable_model"] = module
+    try:
+
+        class HoldsModel(OptimizationStrategy):
+            reads = ()
+
+            def __init__(self) -> None:
+                self.model = UnreadableModel()
+                self.fail = False
+                self.changed = 0
+
+            def propose(self, population, archive, *, limit, comparator=None):
+                del population, archive, limit, comparator
+                self.changed = 1
+                if self.fail:
+                    raise RuntimeError("model failure")
+                return Proposal(candidates=cast(Population, object()))
+
+            def apply_results(self, results, population, archive, *, comparator=None):
+                del results, archive, comparator
+                return population
+
+        strategy = HoldsModel()
+        with standalone(strategy, problem=_problem()):
+            strategy.propose(None, None, limit=None)
+        assert reads == []
+        assert strategy.changed == 1
+
+        strategy.fail = True
         with (
-            pytest.raises(RuntimeError, match="ordinary failure"),
+            pytest.warns(
+                RuntimeWarning,
+                match=(
+                    r"HoldsModel\.model \(sklearn\.unreadable_model\) "
+                    "was not restored and may have changed"
+                ),
+            ) as caught,
+            pytest.raises(RuntimeError, match="model failure"),
             standalone(strategy, problem=_problem()),
         ):
             strategy.propose(None, None, limit=None)
-    assert strategy.changed == 0
-    assert not [item for item in caught if issubclass(item.category, RuntimeWarning)]
+        assert reads == []
+        assert len(caught) == 1
+    finally:
+        sys.modules.pop("sklearn.unreadable_model", None)
 
 
 def test_nested_failed_call_warns_once_for_changed_excluded_state() -> None:
@@ -2146,6 +2267,37 @@ def test_failed_call_restores_dict_subclasses_contents_and_order() -> None:
     assert list(strategy.custom.items()) == [("k", 1), ("j", 2)]
 
 
+def test_failed_call_restores_dict_subclass_that_refuses_clear() -> None:
+    class NoClearDict(dict):
+        def clear(self) -> None:
+            raise RuntimeError("clear refused")
+
+    class HoldsMapping(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.mapping = NoClearDict([("b", 2), ("a", 1)])
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.mapping["c"] = 3
+            self.mapping.pop("b")
+            self.mapping["b"] = 4
+            raise RuntimeError("mapping failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsMapping()
+    with (
+        pytest.raises(RuntimeError, match="mapping failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert list(strategy.mapping.items()) == [("b", 2), ("a", 1)]
+
+
 def test_failed_step_evaluation_restores_counter_and_retries(
     checked_runtime: Any,
 ) -> None:
@@ -2309,6 +2461,93 @@ def test_failed_step_warns_for_excluded_model_changed_by_successful_call(
         assert len(matches) == 1
         assert strategy.fits == 0
         assert strategy.model.t_ != before_t
+
+
+@pytest.mark.parametrize(
+    ("library", "module_root"),
+    (("xgboost", "xgboost.core"), ("lightgbm", "lightgbm.basic")),
+)
+def test_failed_call_warns_for_boosters_that_keep_added_trees(
+    library: str, module_root: str
+) -> None:
+    pytest.importorskip(library)
+    rng = np.random.default_rng(0)
+    x = rng.random((100, 3))
+    y = x[:, 0] * 2.0 - x[:, 1]
+    data: Any
+    booster: Any
+    if library == "xgboost":
+        import xgboost as xgb
+
+        data = cast(Any, xgb.DMatrix(x, label=y))
+        booster = cast(
+            Any,
+            xgb.train(
+                {"verbosity": 0, "objective": "reg:squarederror"},
+                data,
+                num_boost_round=1,
+            ),
+        )
+
+        def count() -> int:
+            return int(booster.num_boosted_rounds())
+
+        def train_one() -> None:
+            booster.update(data, 1)
+
+    else:
+        import lightgbm as lgb
+
+        data = cast(Any, lgb.Dataset(x, label=y))
+        booster = cast(
+            Any,
+            lgb.train(
+                {"verbosity": -1, "objective": "regression", "num_leaves": 2},
+                data,
+                num_boost_round=1,
+                keep_training_booster=True,
+            ),
+        )
+
+        def count() -> int:
+            return int(booster.num_trees())
+
+        def train_one() -> None:
+            booster.update()
+
+    before = count()
+
+    class HoldsBooster(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.booster = booster
+            self.changed = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.changed = 1
+            train_one()
+            raise RuntimeError("booster failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsBooster()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="was not restored and may have changed"
+        ) as caught,
+        pytest.raises(RuntimeError, match="booster failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    messages = [str(item.message) for item in caught]
+    assert len(messages) == 1
+    assert f"HoldsBooster.booster ({module_root}" in messages[0]
+    assert count() == before + 1
+    assert strategy.changed == 0
 
 
 def test_deep_user_object_chain_rolls_back_without_recursion_error() -> None:

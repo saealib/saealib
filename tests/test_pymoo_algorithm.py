@@ -610,7 +610,7 @@ class TestPymooAlgorithmEndToEnd:
             verbose=False,
         )
         assert result.fe > 0
-        assert np.isfinite(result.f).all()
+        assert result.f is not None and np.isfinite(result.f).all()
 
     def test_multi_objective_nsga2(self):
         def zdt1(x):

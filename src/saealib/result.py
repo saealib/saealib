@@ -217,9 +217,9 @@ class Result:
             warnings.warn(message, RuntimeWarning, stacklevel=2)
             return self
         if self.problem.n_obj == 1:
-            self.x, self.f = self.best()
+            self.x, self.f = self._best_answer()
         else:
-            self.x, self.f = self.front()
+            self.x, self.f = self._front_answer()
         self.feasible = bool(self._feasible_archive_rows().any())
         return self
 
@@ -261,6 +261,12 @@ class Result:
         """
         if not self._has_answer():
             return None
+        return self._best_answer(criterion)
+
+    def _best_answer(
+        self, criterion: Comparator | None = None
+    ) -> tuple[np.ndarray | None, np.ndarray]:
+        """Return the best solution for an archive with a true answer."""
         is_default = criterion is None
         criterion = self._resolve_criterion(criterion)
         with self._ranking_in_problem_direction(criterion):
@@ -339,6 +345,12 @@ class Result:
         """
         if not self._has_answer():
             return None, None
+        return self._front_answer(criterion)
+
+    def _front_answer(
+        self, criterion: Comparator | None = None
+    ) -> tuple[np.ndarray | None, np.ndarray]:
+        """Return the non-dominated solutions for an archive with a true answer."""
         is_default = criterion is None
         criterion = self._resolve_criterion(criterion)
         with self._ranking_in_problem_direction(criterion):

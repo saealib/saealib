@@ -171,7 +171,7 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
             runtime.optimization.observation.fe,
             runtime.optimization.observation.gen,
         )
-        assert result.f.shape == (1,)
+        assert result.f is not None and result.f.shape == (1,)
         assert result.x is not None and result.x.shape == (2,)
     finally:
         runtime.close()

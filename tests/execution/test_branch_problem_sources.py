@@ -612,6 +612,50 @@ def test_copy_population_accepts_standard_float_dtypes() -> None:
         runtime.close()
 
 
+def test_copy_population_without_ids_receives_run_ids() -> None:
+    problem = branch_sphere_problem(2)
+    inner = branch_template(1, 1)
+    seen: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step != 1:
+            return
+        rows = Population(
+            [
+                PopulationAttribute("x", float, (2,)),
+                PopulationAttribute("f", float, (1,)),
+                PopulationAttribute("g", float, (0,)),
+                PopulationAttribute("cv", float, ()),
+            ],
+            2,
+        )
+        for point in ([0.1, 0.2], [0.3, 0.4]):
+            rows.append(
+                {
+                    "x": point,
+                    "f": [float(np.sum(np.asarray(point) ** 2))],
+                    "g": [],
+                    "cv": 0.0,
+                }
+            )
+        result = strategy.solve(inner, key="rows", population=rows)
+        seen["fe"] = result.fe
+        seen["ids"] = result.population.get_array("id")[
+            : len(result.population)
+        ].tolist()
+
+    runtime, _, _, _ = run_branch_template(
+        action, problem, attrs={"inner": inner}, generations=1, seed=9
+    )
+    try:
+        drive_to_finish(runtime)
+    finally:
+        runtime.close()
+    assert seen["fe"] > 0
+    assert seen["ids"]
+    assert -1 not in seen["ids"]
+
+
 def test_three_level_derive_branch_retry_reuses_records_and_values() -> None:
     def run(fail: bool) -> tuple[Any, int, list[str]]:
         score = _Recorder()

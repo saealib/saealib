@@ -141,6 +141,13 @@ def test_fidelity_component_validates_and_plans_fidelity() -> None:
             ValidationError, match="fidelity must be a non-negative integer"
         ):
             FidelityEvaluation(bad)
+    for arguments in ((0, 1), ()):
+        with pytest.raises(
+            ValidationError, match="unexpected fidelity planner arguments"
+        ):
+            FidelityEvaluation(*arguments, extra=1)
+    with pytest.raises(ValidationError, match="unexpected fidelity planner arguments"):
+        FidelityEvaluation(0, 1)
     normalized = FidelityEvaluation(np.int64(2))
     assert normalized.fidelity == 2 and type(normalized.fidelity) is int
     candidates = _candidate_batch(optional_constraint_sphere_problem())
@@ -219,6 +226,12 @@ def test_promotion_component_validates_strictly() -> None:
             ValidationError, match=r"promotion_fraction must be in \(0, 1\]"
         ):
             FidelityPromotion(0, 1, promotion_fraction=bad)
+    with pytest.raises(ValidationError, match="unexpected fidelity planner arguments"):
+        FidelityPromotion(0, 1, extra=1)
+    with pytest.raises(ValidationError, match="unexpected fidelity planner arguments"):
+        FidelityPromotion(0, 1, 2)
+    with pytest.raises(ValidationError, match="next_fidelity was given twice"):
+        FidelityPromotion(0, 1, next_fidelity=2)
     normalized = FidelityPromotion(
         np.int64(0),
         np.int64(1),

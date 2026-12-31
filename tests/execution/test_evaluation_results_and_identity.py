@@ -15,9 +15,9 @@ from _support.composite_optimizers import (
     island_optimizer,
 )
 from _support.driven_runtimes import open_relay_runtime
-from _support.problems import islands_sphere_problem
+from _support.problems import islands_sphere_problem, long_sequence_problem
 from _support.scripted_evaluators import ScriptedEvaluator
-from _support.strategy_builders import baseline_ga
+from _support.strategy_builders import baseline_ga, sequence_genome_algorithm
 from _support.strategy_nodes import FixedStrategy
 from _support.warnings import allows_skipped_evaluation
 
@@ -40,12 +40,22 @@ from saealib import (
     TournamentSelection,
     TruncationSelection,
     max_gen,
+    maximize,
     minimize,
 )
 from saealib.algorithms.base import Algorithm
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import StepStatus
-from saealib.population import Population, PopulationAttribute
+from saealib.execution.driving import Proposal, StepStatus
+from saealib.initializers import GenomeInitializer, Initializer
+from saealib.population import (
+    ObjectBatch,
+    Population,
+    PopulationAttribute,
+    VariableLengthBatch,
+)
+from saealib.space import ObjectSpace
+from saealib.space.space import RepresentationSpec
+from saealib.strategies import OptimizationStrategy
 
 
 def _sphere_problem(*, hard_max_fe: int | None = None) -> Problem:
@@ -68,7 +78,7 @@ def _alternating_optimizer(
     first_rows: list[list[float]] | None = None,
     retry_rows: list[list[float]] | None = None,
     hard_max_fe: int | None = None,
-) -> Optimizer:
+) -> tuple[Optimizer, dict[str, int]]:
     selection = {"value": 0}
     initial_rows = [[0.2, 0.3], [0.4, 0.5]] if first_rows is None else first_rows
     next_rows = [[0.2, 0.3], [0.7, 0.8]] if retry_rows is None else retry_rows
@@ -79,7 +89,7 @@ def _alternating_optimizer(
             population: Any,
             archive: Any,
             *,
-            n_offspring: int,
+            n_offspring: int | None,
             comparator: Any,
         ) -> Any:
             del archive, n_offspring, comparator
@@ -271,9 +281,10 @@ class _FixedCountAlgorithm(Algorithm):
         self.tells: list[int] = []
 
     def ask(
-        self, population: Any, archive: Any, *, n_offspring: int, comparator: Any
+        self, population: Any, archive: Any, *, n_offspring: int | None, comparator: Any
     ) -> Population:
         del archive, comparator
+        assert n_offspring is not None
         self.asks.append(int(n_offspring))
         candidates = population.empty_like(capacity=self.count)
         values = np.column_stack(
@@ -490,6 +501,14 @@ def test_migration_recomputes_in_bounds_under_receiver_problem(
             fidelity=1,
             verbose=False,
         ),
+        lambda problem: maximize(
+            lambda x: float(x[0]),
+            dim=1,
+            lb=[0.0],
+            ub=[1.0],
+            fidelity=1,
+            verbose=False,
+        ),
         lambda problem: Problem(
             lambda x: float(x[0]),
             dim=1,
@@ -506,6 +525,7 @@ def test_migration_recomputes_in_bounds_under_receiver_problem(
     ],
     ids=[
         "minimize",
+        "maximize",
         "problem",
         "derive",
         "plan",
@@ -775,7 +795,7 @@ def test_initializer_prediction_cannot_enter_the_main_archive(action: str) -> No
 
     class ReturningPrediction(FixedInitializer):
         def initial_candidates(
-            self, population: Any, archive: Any, *, limit: int
+            self, population: Any, archive: Any, *, limit: int | None
         ) -> Any:
             candidates = super().initial_candidates(population, archive, limit=limit)
             candidates.update_array("x", np.array([[0.2, 0.2]]))
@@ -785,7 +805,7 @@ def test_initializer_prediction_cannot_enter_the_main_archive(action: str) -> No
 
     class WritingPrediction(FixedInitializer):
         def initial_candidates(
-            self, population: Any, archive: Any, *, limit: int
+            self, population: Any, archive: Any, *, limit: int | None
         ) -> Any:
             del limit
             archive.extend({**entries, "objective_source": code})
@@ -1005,3 +1025,400 @@ def test_mixed_retry_orders_recovered_and_adopted_rows_by_receipt() -> None:
         assert first_received == told["ids"][0]
     finally:
         runtime.close()
+
+
+def test_initializer_predicted_constraint_cannot_enter_the_main_archive() -> None:
+    class WritingPredictedConstraint(FixedInitializer):
+        def initial_candidates(
+            self, population: Any, archive: Any, *, limit: int | None
+        ) -> Any:
+            del limit
+            archive.extend(
+                {
+                    "x": np.array([[0.2, 0.2]]),
+                    "f": np.array([[1.0]]),
+                    "g": np.array([[0.0]]),
+                    "cv": np.array([0.0]),
+                    "_constraint_source": np.array([1], dtype=np.uint8),
+                }
+            )
+            return population.empty_like()
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0],
+        ub=[1.0, 1.0],
+        constraints=[InequalityConstraint(lambda x: float(x[0]))],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=WritingPredictedConstraint([[0.2, 0.2]]),
+        termination=max_gen(0),
+    )
+    runtime = optimizer.create_runtime(seed=1)
+    try:
+        with pytest.raises(
+            ValidationError, match="constraint values must come from true evaluations"
+        ):
+            runtime.step()
+        assert len(runtime.optimizer.observation.archive) == 0
+    finally:
+        runtime.close()
+
+
+def test_migration_assigns_fresh_id_to_same_run_row_with_unassigned_id(
+    checked_runtime: Any,
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(4),
+    )
+    seen: dict[str, Any] = {}
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        seen["old_ids"] = population.get_array("id").tolist()
+        source = population.extract([0])
+        source.update_array("x", np.array([[0.55, 0.66]]))
+        source.update_array("f", np.array([[4.0]]))
+        source.update_array("objective_source", np.array([0], dtype=np.uint8))
+        source._data["id"][0] = -1
+        target_id = int(population.get_array("id")[1])
+        target.request(ReplaceInPopulation(ids=[target_id], rows=source))
+        updated = target.observation.population
+        archive = target.observation.archive
+        seen["ids"] = updated.get_array("id").tolist()
+        seen["archive_ids"] = archive.get_array("id")[: len(archive)].tolist()
+        seen["archive_x"] = archive.get_array("x")[: len(archive)].round(6).tolist()
+
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, problem, ScriptedEvaluator(), seed=1) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.step()
+
+    assert -1 not in seen["ids"]
+    assert len(set(seen["ids"])) == len(seen["ids"])
+    fresh = [
+        identifier for identifier in seen["ids"] if identifier not in seen["old_ids"]
+    ]
+    assert len(fresh) == 1
+    assert fresh[0] in seen["archive_ids"]
+    archived_row = seen["archive_ids"].index(fresh[0])
+    assert seen["archive_x"][archived_row] == pytest.approx([0.55, 0.66])
+
+
+def test_migration_compares_sequence_elements_and_unhashable_objects(
+    checked_runtime: Any,
+) -> None:
+    problem = long_sequence_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=sequence_genome_algorithm(problem)),
+        initializer=GenomeInitializer(2, 2),
+        termination=max_gen(4),
+    )
+    seen: dict[str, Any] = {}
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        source = population.extract(np.empty(0, dtype=np.intp))
+        source._extend_internal(
+            {
+                "genomes": VariableLengthBatch(
+                    [
+                        (np.int64(1), np.int64(2)),
+                        (np.int64(3), {"marker": 1}),
+                    ]
+                ),
+                "f": np.array([[1.0], [2.0]]),
+                "g": np.empty((2, 0)),
+                "cv": np.array([0.0, 0.0]),
+                "id": np.array([100, 101], dtype=np.int64),
+                "objective_source": np.array([1, 1], dtype=np.uint8),
+            },
+            preserve_ids=True,
+        )
+        ids = population.get_array("id").tolist()
+        target.request(ReplaceInPopulation(ids=ids, rows=source))
+        updated = target.observation.population
+        seen["ids"] = updated.get_array("id").tolist()
+        rows = updated.extract(np.arange(len(updated), dtype=np.intp))
+        seen["sequences"] = list(rows.genomes.sequences)
+
+    class MigratingRelay(RelayOptimizer):
+        def propose(self, population, archive, pareto_archive, *, limit):
+            if self.progress.step == 2:
+                action(self.child, self.progress.step)
+                return Proposal(candidates=population.empty_like())
+            return super().propose(population, archive, pareto_archive, limit=limit)
+
+    root = MigratingRelay(child, action=action)
+    with open_relay_runtime(root, problem, ScriptedEvaluator(), seed=1) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.step()
+
+    assert seen["ids"] == [100, 101]
+    assert seen["sequences"][0] == (np.int64(1), np.int64(2))
+    assert seen["sequences"][1] == (np.int64(3), {"marker": 1})
+
+
+def test_migration_rejects_reusing_an_archived_id_for_another_point(
+    checked_runtime: Any,
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(4),
+    )
+    seen: dict[str, Any] = {}
+
+    def migrated_row(
+        population: Any, row: int, x: list[float], value: float, identifier: int
+    ) -> Any:
+        source = population.extract([row])
+        source.update_array("x", np.array([x], dtype=float))
+        source.update_array("f", np.array([[value]]))
+        source.update_array("objective_source", np.array([0], dtype=np.uint8))
+        source._data["id"][0] = identifier
+        return source
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        ids = population.get_array("id").tolist()
+        target.request(
+            ReplaceInPopulation(
+                ids=[ids[1]],
+                rows=migrated_row(population, 0, [0.55, 0.66], 4.0, 50),
+            )
+        )
+        population = target.observation.population
+        target.request(
+            ReplaceInPopulation(
+                ids=[50],
+                rows=migrated_row(population, 0, [0.6, 0.7], 5.0, 60),
+            )
+        )
+        population = target.observation.population
+        try:
+            target.request(
+                ReplaceInPopulation(
+                    ids=[ids[0]],
+                    rows=migrated_row(population, 1, [0.77, 0.88], 6.0, 50),
+                )
+            )
+        except ValidationError as error:
+            seen["error"] = str(error)
+        seen["ids"] = target.observation.population.get_array("id").tolist()
+
+    root = RelayOptimizer(child, action=action)
+    with open_relay_runtime(root, problem, ScriptedEvaluator(), seed=1) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.step()
+
+    assert "already names another point in the target archive" in seen["error"]
+    assert 50 not in seen["ids"]
+
+
+@pytest.mark.parametrize(
+    ("source_code", "archived"),
+    [
+        pytest.param(None, False, id="missing-source"),
+        pytest.param(1, False, id="predicted-source"),
+        pytest.param(0, True, id="true-values"),
+    ],
+)
+def test_migration_archives_only_true_external_rows(
+    checked_runtime: Any, source_code: int | None, archived: bool
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.1, 0.1], [0.9, 0.9]]),
+        termination=max_gen(4),
+    )
+    attrs = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (0,)),
+        PopulationAttribute("cv", np.float64, ()),
+        PopulationAttribute("id", np.int64, (), default=-1),
+    ]
+    if source_code is not None:
+        attrs.append(PopulationAttribute("objective_source", np.uint8, (), default=255))
+    source = Population(attrs, 2)
+    row = {
+        "x": np.array([0.55, 0.66]),
+        "f": np.array([4.0]),
+        "g": np.array([]),
+        "cv": 0.0,
+    }
+    if source_code is not None:
+        row["objective_source"] = source_code
+    source.append(row)
+    seen: dict[str, Any] = {}
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        archive = target.observation.archive
+        before = archive.get_array("id")[: len(archive)].tolist()
+        target_id = int(population.get_array("id")[1])
+        target.request(ReplaceInPopulation(ids=[target_id], rows=source))
+        updated = target.observation.population
+        updated_archive = target.observation.archive
+        seen["population_x"] = updated.get_array("x").round(6).tolist()
+        seen["before"] = before
+        seen["after"] = updated_archive.get_array("id")[: len(updated_archive)].tolist()
+        seen["archive_x"] = (
+            updated_archive.get_array("x")[: len(updated_archive)].round(6).tolist()
+        )
+
+    with open_relay_runtime(
+        RelayOptimizer(child, action=action), problem, ScriptedEvaluator(), seed=1
+    ) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.step()
+
+    assert [0.55, 0.66] in seen["population_x"]
+    if archived:
+        assert [0.55, 0.66] in seen["archive_x"]
+        assert seen["after"] != seen["before"]
+    else:
+        assert [0.55, 0.66] not in seen["archive_x"]
+        assert seen["after"] == seen["before"]
+
+
+def test_merged_result_compares_object_genomes_and_tolerates_stale_aliases(
+    checked_runtime: Any,
+) -> None:
+    class ObjectItemsSpace(ObjectSpace):
+        def __init__(self) -> None:
+            super().__init__(RepresentationSpec(kind="sequence"))
+
+            class Fingerprints:
+                def fingerprint(self, genomes: Any) -> tuple[str, ...]:
+                    return tuple(repr(item) for item in genomes.items)
+
+                def create_index(self) -> dict[str, int]:
+                    return {}
+
+                def add_to_index(self, index: dict[str, int], genomes: Any) -> None:
+                    offset = max(index.values(), default=-1) + 1
+                    for row, value in enumerate(self.fingerprint(genomes)):
+                        index.setdefault(value, offset + row)
+
+                def find_matches(self, index: dict[str, int], genomes: Any) -> Any:
+                    return np.asarray(
+                        [index.get(value, -1) for value in self.fingerprint(genomes)],
+                        dtype=np.intp,
+                    )
+
+            self.services.register("FingerprintService", Fingerprints())
+
+        @property
+        def dim(self) -> int:
+            return 1
+
+    class Adapter:
+        def transform(self, genomes: Any, request: Any) -> list[float]:
+            del request
+            values = []
+            for item in genomes.items:
+                if isinstance(item, tuple):
+                    values.append(float(item[0]))
+                elif isinstance(item, dict):
+                    values.append(3.0)
+                elif isinstance(item, str):
+                    values.append(4.0)
+                else:
+                    values.append(float(item))
+            return values
+
+    class Rows(Initializer):
+        def __init__(self, items: list[Any]) -> None:
+            self.items = items
+
+        def initial_candidates(
+            self, population: Any, archive: Any, *, limit: Any
+        ) -> Any:
+            del archive, limit
+            candidates = population.empty_like(capacity=len(self.items))
+            candidates._extend_internal(
+                {"genomes": ObjectBatch(self.items)}, preserve_ids=True
+            )
+            return candidates
+
+    class EmptyAfterInitial(OptimizationStrategy):
+        def propose(
+            self, population: Any, archive: Any, *, limit: Any, comparator: Any = None
+        ) -> Proposal:
+            del archive, limit, comparator
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self,
+            results: Any,
+            population: Any,
+            archive: Any,
+            *,
+            comparator: Any = None,
+        ) -> None:
+            del results, population, archive, comparator
+
+    problem = Problem(
+        func=lambda x: np.asarray([float(x)]),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=ObjectItemsSpace(),
+        evaluation_adapter=Adapter(),
+    )
+    first = Optimizer(
+        problem.derive(),
+        strategy=EmptyAfterInitial(),
+        initializer=Rows(
+            [np.float64(1.0), {"kind": "dict"}, (np.float64(2.0),), "label"]
+        ),
+        termination=max_gen(0),
+    )
+    second = Optimizer(
+        problem.derive(),
+        strategy=EmptyAfterInitial(),
+        initializer=Rows([np.float64(1.0)]),
+        termination=max_gen(0),
+    )
+    root = Islands([first, second], problem=problem, migration_interval=0)
+    with checked_runtime(root, seed=1) as runtime:
+        runtime.run()
+        for optimization in runtime._runtime._tables.optimizations.values():
+            if len(optimization.published.archive) == 4:
+                optimization.published.archive._record_alias(4242, 9999)
+        result = runtime.result()
+        with pytest.raises(ValidationError, match="not in the collection"):
+            result.archive.resolve([4242])
+
+    assert result.f is not None
+    assert len(result.archive) == 4
+    values = sorted(result.archive.get_array("f")[: len(result.archive), 0].tolist())
+    assert values == [1.0, 2.0, 3.0, 4.0]

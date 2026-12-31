@@ -218,8 +218,11 @@ def test_result_from_observation_matches_expected_values(case) -> None:
         WeightedSumComparator(),
     ]
     for criterion in criteria:
-        best_x, best_f = result.best(criterion)
-        reference_x, reference_f = reference.best(criterion)
+        best = result.best(criterion)
+        reference_best = reference.best(criterion)
+        assert best is not None and reference_best is not None
+        best_x, best_f = best
+        reference_x, reference_f = reference_best
         np.testing.assert_array_equal(best_f, reference_f)
         np.testing.assert_array_equal(best_x, reference_x)
         front_x, front_f = result.front(criterion)

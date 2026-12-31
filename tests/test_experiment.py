@@ -6,7 +6,7 @@ import pytest
 from _support.builders import sphere_optimizer
 from _support.component_fixtures import FixedRows
 
-from saealib import Optimizer, Problem
+from saealib import Initializer, Optimizer, Problem
 from saealib.algorithms import GenomeGA
 from saealib.crossover import OrderCrossover
 from saealib.exceptions import ValidationError
@@ -139,6 +139,9 @@ def test_run_trial_seed_argument_drives_reproducibility(tmp_path):
     same = run_trial(sphere_optimizer(), seed=7)
     other = run_trial(sphere_optimizer(), seed=8)
 
+    assert first.best_f is not None
+    assert same.best_f is not None
+    assert other.best_f is not None
     np.testing.assert_allclose(first.best_f, same.best_f)
     assert not np.allclose(first.best_f, other.best_f)
 
@@ -180,6 +183,40 @@ def test_run_trial_leaves_the_given_optimizer_unchanged():
     assert result.fe == 60
     assert optimizer.termination is termination
     assert optimizer.strategy is None
+
+
+def test_run_trial_without_a_true_answer_reports_no_best_value(tmp_path):
+    class OutsideStoredRows(Initializer):
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
+            candidates = population.empty_like(capacity=1)
+            candidates.extend({"x": np.array([[2.0]]), "f": np.array([[1.0]])})
+            return candidates
+
+    problem = Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0],
+        ub=[1.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(),
+        initializer=OutsideStoredRows(),
+        termination=max_gen(1),
+    )
+    out = tmp_path / "no_answer"
+    with pytest.warns(RuntimeWarning) as recorded:
+        result = run_trial(optimizer, seed=1, output_dir=out)
+
+    assert result.best_f is None
+    assert result.best_x is None
+    assert any("no true answer" in str(item.message) for item in recorded)
+    meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    assert meta["archive_size"] == 1
+    assert (out / "archive.csv").exists()
 
 
 def test_run_trial_on_a_non_dense_space_writes_an_archive_without_x(tmp_path):

@@ -360,7 +360,12 @@ def test_history_channels_forms_record_the_matched_optimizations() -> None:
         assert isinstance(result, Result)
         assert result.history is runtime.histories[0].history
         assert result.history.channel("summary")["gen"].size > 0
-        assert runtime.result(positioned.islands[0]).f.tolist() == result.f.tolist()
+        positioned_result = runtime.result(positioned.islands[0])
+        assert (
+            positioned_result.f is not None
+            and result.f is not None
+            and positioned_result.f.tolist() == result.f.tolist()
+        )
 
     patterned = islands()
     with patterned.create_runtime(

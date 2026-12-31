@@ -4350,10 +4350,6 @@ class _Optimization:
                         "row because no target row is left to replace"
                     )
                 eviction_id = available[0]
-            if eviction_id in used_evictions:
-                raise ValidationError(
-                    "ReplaceInPopulation names the same target row more than once"
-                )
             used_evictions.add(eviction_id)
             source_row = source.extract(np.asarray([position], dtype=np.intp))
             values = _replace_row_values(source_row, population, 1)

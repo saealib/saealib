@@ -42,8 +42,9 @@ class RunResult:
         True function evaluations consumed.
     gen : int
         Generations completed.
-    best_f : np.ndarray
-        Best objective values, shaped as :attr:`Result.f`.
+    best_f : np.ndarray or None
+        Best objective values, shaped as :attr:`Result.f`, or ``None`` when the
+        run produced no true answer inside the bounds.
     best_x : np.ndarray or None
         Best design variables, or ``None`` for a non-dense space.
     wall_time : float
@@ -63,7 +64,7 @@ class RunResult:
     seed: int
     fe: int
     gen: int
-    best_f: np.ndarray
+    best_f: np.ndarray | None
     best_x: np.ndarray | None
     wall_time: float
     output_dir: Path | None

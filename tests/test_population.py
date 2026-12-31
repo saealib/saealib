@@ -16,6 +16,7 @@ Tests cover:
 """
 
 import warnings
+from typing import cast
 
 import numpy as np
 import pytest
@@ -24,6 +25,7 @@ from saealib.comparators import Dominator, EpsilonDominator, ParetoDominator
 from saealib.exceptions import ValidationError
 from saealib.population import (
     Archive,
+    DenseVectorBatch,
     Individual,
     ParetoArchive,
     Population,
@@ -31,7 +33,7 @@ from saealib.population import (
     bind_property,
     bind_property_array,
 )
-from saealib.space import SequenceSpace
+from saealib.space import DenseNumericView, SequenceSpace, VectorSpace
 
 
 # ---------------------------------------------------------------------------
@@ -1706,10 +1708,338 @@ def test_recording_and_resolving_aliases_does_not_scan_rows(
     def fail_scan(*args, **kwargs):
         raise AssertionError("alias recording or lookup scanned the rows")
 
+    class GuardedColumns(dict):
+        def __getitem__(self, key):
+            raise AssertionError("alias recording or lookup read rows directly")
+
     monkeypatch.setattr(population, "get_array", fail_scan)
+    monkeypatch.setattr(population, "_data", GuardedColumns(population._data))
     for source in range(100, 1100):
         population._record_alias(source, 5)
     assert population.resolve([100, 1099, 6]).tolist() == [5, 5, 6]
+
+
+def test_alias_rewrite_stops_at_an_id_that_is_a_remaining_row() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+    ]
+    population = Population(attrs, 4)
+    population._extend_internal({"x": [[7.0]], "id": [7]}, preserve_ids=True)
+    population._record_alias(1, 2)
+    population._extend_internal({"x": [[1.0]], "id": [1]}, preserve_ids=True)
+    population._record_alias(4, 1)
+    population._record_alias(5, 4)
+    population._record_alias(2, 7)
+
+    assert population.resolve([1, 2, 4, 5]).tolist() == [1, 7, 1, 1]
+    assert population._aliases[4] == 1
+    assert population._aliases[5] == 1
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "expected"),
+    [
+        ("x", np.array([10.0]), [False, True, True]),
+        ("in_bounds", False, [True, True, True]),
+    ],
+    ids=["x", "in_bounds"],
+)
+def test_individual_update_marks_in_bounds_dirty_for_next_append(
+    column: str, value: object, expected: list[bool]
+) -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+    space = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    dense = cast(DenseNumericView, space.services.require("DenseNumericView"))
+    population = Population(
+        attrs,
+        4,
+        genomes=DenseVectorBatch([[0.0], [0.0]]),
+        space=space,
+        dense_numeric_view=dense,
+    )
+    population.clear()
+    population._extend_internal({"x": [[0.0], [0.0]], "id": [1, 2]}, preserve_ids=True)
+    assert population.get_array("in_bounds")[:2].tolist() == [True, True]
+    setattr(population[0], column, value)
+    assert population._in_bounds_dirty
+    population.append(x=np.array([0.0]))
+    assert population.get_array("in_bounds")[:3].tolist() == expected
+
+
+@pytest.mark.parametrize("operation", ["append", "extend"])
+def test_changing_space_marks_in_bounds_dirty_for_next_addition(
+    operation: str,
+) -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+    wide = VectorSpace(1, [-10.0], [10.0], atol=0.0, rtol=0.0)
+    narrow = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    population = Population(
+        attrs,
+        4,
+        genomes=DenseVectorBatch([[5.0]]),
+        space=wide,
+        dense_numeric_view=cast(
+            DenseNumericView, wide.services.require("DenseNumericView")
+        ),
+    )
+    population._refresh_in_bounds()
+    assert population.get_array("in_bounds")[:1].tolist() == [True]
+    population.space = narrow
+    assert population._in_bounds_dirty
+    if operation == "append":
+        population.append(x=np.array([0.0]))
+    else:
+        population.extend({"x": np.array([[0.0]])})
+    assert population.get_array("in_bounds")[:2].tolist() == [False, True]
+
+
+def test_extending_from_constructed_population_recomputes_in_bounds() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+    space = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    dense = cast(DenseNumericView, space.services.require("DenseNumericView"))
+    source = Population(
+        attrs,
+        4,
+        genomes=DenseVectorBatch([[2.0], [0.0]]),
+        space=space,
+        dense_numeric_view=dense,
+    )
+    target = Population(
+        attrs,
+        4,
+        genomes=DenseVectorBatch(np.empty((0, 1), dtype=np.float64)),
+        space=space,
+        dense_numeric_view=dense,
+    )
+    target.extend(source)
+    assert target.get_array("in_bounds")[:2].tolist() == [False, True]
+
+
+def test_extending_population_from_another_space_recomputes_in_bounds() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+    wide = VectorSpace(1, [-10.0], [10.0], atol=0.0, rtol=0.0)
+    narrow = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    source = Population(
+        attrs,
+        4,
+        genomes=DenseVectorBatch([[5.0]]),
+        space=wide,
+        dense_numeric_view=cast(
+            DenseNumericView, wide.services.require("DenseNumericView")
+        ),
+    )
+    source._refresh_in_bounds()
+    assert source.get_array("in_bounds")[:1].tolist() == [True]
+    assert not source._in_bounds_dirty
+    target = Population(
+        attrs,
+        4,
+        genomes=DenseVectorBatch(np.empty((0, 1), dtype=np.float64)),
+        space=narrow,
+        dense_numeric_view=cast(
+            DenseNumericView, narrow.services.require("DenseNumericView")
+        ),
+    )
+    target.extend(source)
+    assert target.get_array("in_bounds")[:1].tolist() == [False]
+
+
+def test_archive_extend_and_add_clear_and_preserve_in_bounds_dirty() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+    space = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    dense = cast(DenseNumericView, space.services.require("DenseNumericView"))
+    archive = Archive(
+        attrs,
+        16,
+        genomes=DenseVectorBatch(np.empty((0, 1), dtype=np.float64)),
+        space=space,
+        dense_numeric_view=dense,
+    )
+    archive._refresh_in_bounds()
+    assert not archive._in_bounds_dirty
+    archive.extend({"x": np.array([[0.0], [3.0]]), "f": np.array([[1.0], [2.0]])})
+    assert archive.get_array("in_bounds")[:2].tolist() == [True, False]
+    assert not archive._in_bounds_dirty
+    archive.extend({"x": np.array([[0.5]]), "f": np.array([[3.0]])})
+    assert archive.get_array("in_bounds")[:3].tolist() == [True, False, True]
+    assert not archive._in_bounds_dirty
+    archive.add(x=np.array([-0.5]), f=np.array([4.0]), id=10)
+    assert archive.get_array("in_bounds")[:4].tolist() == [
+        True,
+        False,
+        True,
+        True,
+    ]
+    assert not archive._in_bounds_dirty
+    archive.update_array("x", np.array([[3.0], [3.0], [0.5], [-0.5]]))
+    assert archive._in_bounds_dirty
+    archive._refresh_in_bounds()
+    assert not archive._in_bounds_dirty
+    assert archive.get_array("in_bounds")[:4].tolist() == [
+        False,
+        False,
+        True,
+        True,
+    ]
+
+
+def test_archive_changed_space_refreshes_bounds_on_add() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+    wide = VectorSpace(1, [-10.0], [10.0], atol=0.0, rtol=0.0)
+    narrow = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    archive = Archive(
+        attrs,
+        8,
+        genomes=DenseVectorBatch(np.empty((0, 1), dtype=np.float64)),
+        space=wide,
+        dense_numeric_view=cast(
+            DenseNumericView, wide.services.require("DenseNumericView")
+        ),
+    )
+    archive.add(x=np.array([5.0]), f=np.array([1.0]), id=1)
+    assert archive.get_array("in_bounds")[:1].tolist() == [True]
+    archive.space = narrow
+    assert archive._in_bounds_dirty
+    archive.add(x=np.array([0.0]), f=np.array([2.0]), id=2)
+    assert archive.get_array("in_bounds")[:2].tolist() == [False, True]
+    assert not archive._in_bounds_dirty
+
+
+def test_archive_extend_from_unspaced_population_uses_archive_bounds() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+    space = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    dense = cast(DenseNumericView, space.services.require("DenseNumericView"))
+    source = Population(attrs, 4, dense_numeric_view=dense)
+    source.append(x=np.array([2.0]))
+    assert source.get_array("in_bounds")[:1].tolist() == [True]
+    archive = Archive(attrs, 4, dense_numeric_view=dense, services=space.services)
+    archive.extend(source)
+    assert archive.get_array("x")[:1].tolist() == [[2.0]]
+    assert archive.get_array("in_bounds")[:1].tolist() == [False]
+
+
+def test_archive_extend_from_different_registry_bounds_recomputes_in_bounds() -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+    wide = VectorSpace(1, [-10.0], [10.0], atol=0.0, rtol=0.0)
+    narrow = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    wide_dense = cast(DenseNumericView, wide.services.require("DenseNumericView"))
+    narrow_dense = cast(DenseNumericView, narrow.services.require("DenseNumericView"))
+    source = Archive(attrs, 4, dense_numeric_view=wide_dense, services=wide.services)
+    source.add(x=np.array([5.0]))
+    assert source.get_array("in_bounds")[:1].tolist() == [True]
+    assert not source._in_bounds_dirty
+    target = Archive(
+        attrs, 4, dense_numeric_view=narrow_dense, services=narrow.services
+    )
+    target.extend(source)
+    assert target.get_array("x")[:1].tolist() == [[5.0]]
+    assert target.get_array("in_bounds")[:1].tolist() == [False]
+
+
+@pytest.mark.parametrize(
+    ("stored_x", "override_x", "expected"),
+    [(0.0, 2.0, False), (2.0, 0.0, True)],
+    ids=["to-out-of-bounds", "to-in-bounds"],
+)
+def test_archive_add_checks_final_stored_coordinates_for_in_bounds(
+    stored_x: float, override_x: float, expected: bool
+) -> None:
+    attrs = [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+    space = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    dense = cast(DenseNumericView, space.services.require("DenseNumericView"))
+    population = Population(
+        attrs,
+        4,
+        genomes=DenseVectorBatch(np.empty((0, 1), dtype=np.float64)),
+        space=space,
+        dense_numeric_view=dense,
+    )
+    population.append(x=np.array([stored_x]))
+    archive = Archive(
+        attrs,
+        4,
+        genomes=DenseVectorBatch(np.empty((0, 1), dtype=np.float64)),
+        space=space,
+        dense_numeric_view=dense,
+    )
+    archive.add(population[0], x=np.array([override_x]))
+    assert archive.get_array("x")[:1].tolist() == [[override_x]]
+    assert archive.get_array("in_bounds")[:1].tolist() == [expected]
+    assert not archive._in_bounds_dirty
+
+
+def _refresh_bounds_attrs() -> list[PopulationAttribute]:
+    return [
+        PopulationAttribute("x", np.float64, (1,)),
+        PopulationAttribute("refresh_bounds", np.int64, (), default=-1),
+        PopulationAttribute("in_bounds", np.bool_, (), default=True),
+    ]
+
+
+def test_refresh_bounds_column_name_is_available_to_population() -> None:
+    space = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    dense = cast(DenseNumericView, space.services.require("DenseNumericView"))
+    population = Population(
+        _refresh_bounds_attrs(),
+        4,
+        genomes=DenseVectorBatch(np.empty((0, 1), dtype=np.float64)),
+        space=space,
+        dense_numeric_view=dense,
+    )
+    population.append(x=np.array([2.0]), refresh_bounds=0)
+    assert population.get_array("refresh_bounds")[:1].tolist() == [0]
+    assert population.get_array("in_bounds")[:1].tolist() == [False]
+
+
+def test_refresh_bounds_column_name_is_available_to_archive() -> None:
+    space = VectorSpace(1, [-1.0], [1.0], atol=0.0, rtol=0.0)
+    dense = cast(DenseNumericView, space.services.require("DenseNumericView"))
+    archive = Archive(
+        _refresh_bounds_attrs(),
+        4,
+        genomes=DenseVectorBatch(np.empty((0, 1), dtype=np.float64)),
+        space=space,
+        dense_numeric_view=dense,
+    )
+    archive.add(x=np.array([2.0]), refresh_bounds=0)
+    assert archive.get_array("refresh_bounds")[:1].tolist() == [0]
+    assert archive.get_array("in_bounds")[:1].tolist() == [False]
 
 
 def test_population_without_a_bounds_service_keeps_rows_in_bounds() -> None:

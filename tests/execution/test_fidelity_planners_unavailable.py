@@ -416,6 +416,31 @@ def test_a_planned_request_with_fidelity_is_refused_before_evaluation(
         assert runtime.optimizer.observation.step == 0
 
 
+def test_a_later_planned_request_with_fidelity_is_refused_before_evaluation(
+    checked_runtime: Any,
+) -> None:
+    evaluator = ScriptedEvaluator()
+
+    def build(ids: np.ndarray) -> LedgerEvaluationPlan:
+        return LedgerEvaluationPlan(
+            requests=(
+                PlannedEvaluation(candidate_ids=ids[:1]),
+                PlannedEvaluation(candidate_ids=ids[1:], fidelity=2),
+            )
+        )
+
+    optimizer = _optimizer(ContractPlanner(build))
+    with checked_runtime(optimizer, seed=7, evaluator=evaluator) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        charged = runtime._runtime.ledger.charged
+        submitted = len(evaluator.submitted)
+        with pytest.raises(ValidationError, match="fidelity"):
+            runtime.step()
+        assert runtime._runtime.ledger.charged == charged == 2
+        assert len(evaluator.submitted) == submitted == 1
+        assert runtime.optimizer.observation.step == 0
+
+
 def test_a_continuation_request_with_fidelity_is_refused_before_evaluation(
     checked_runtime: Any,
 ) -> None:

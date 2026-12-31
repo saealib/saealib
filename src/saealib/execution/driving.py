@@ -1431,9 +1431,6 @@ def _intake(
     _warn_infinite_best_side(warning_run, owner, chosen, problem)
     if population is not None:
         population._extend_internal(owner.extract(chosen), preserve_ids=True)
-    for collection in (archive, pareto_archive, population):
-        if collection is not None and hasattr(collection, "_refresh_in_bounds"):
-            collection._refresh_in_bounds()
 
 
 def _promotion_planner(root: Any) -> bool:

@@ -88,6 +88,136 @@ def test_equivalence_collection_query_is_one_pass_not_three_dimensional(
     assert all(left == collection.array.shape for left, _right in shapes)
 
 
+def test_equivalence_bulk_query_compares_only_nearby_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vector_module = importlib.import_module("saealib.space.vector")
+    original_isclose = vector_module.np.isclose
+    shapes: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+
+    def record_isclose(left: Any, right: Any, **kwargs: Any) -> np.ndarray:
+        shapes.append((np.shape(left), np.shape(right)))
+        return original_isclose(left, right, **kwargs)
+
+    space = VectorSpace(2, [-10.0, -10.0], [10.0, 10.0], atol=1e-3)
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    collection = DenseVectorBatch(
+        np.arange(100, dtype=np.float64)[:, None] * np.array([0.1, 0.2])
+    )
+    queries = collection.take(np.arange(40, dtype=np.intp))
+    expected = list(range(40))
+    monkeypatch.setattr(vector_module.np, "isclose", record_isclose)
+    matches = service.find_matches(collection, queries)
+    assert matches.tolist() == expected
+    assert shapes
+    for left, right in shapes:
+        assert left[0] < len(collection)
+        assert left[1:] == (2,)
+        assert right == left
+
+
+def test_equivalence_bulk_query_keeps_first_match_tolerance_and_nonfinite_rules() -> (
+    None
+):
+    space = VectorSpace(2, [-10.0, -10.0], [10.0, 10.0], atol=1e-3, rtol=1e-2)
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    stored = np.array(
+        [
+            [0.0, 0.0],
+            [-0.0, 0.0],
+            [1.0005, 1.0],
+            [1.0, 1.0],
+            [np.nan, 2.0],
+            [np.inf, 3.0],
+            [5.0, -5.0],
+        ],
+        dtype=np.float64,
+    )
+    collection = DenseVectorBatch(stored)
+    queries = np.array(
+        [
+            [0.0, 0.0],
+            [-0.0, 0.0],
+            [1.0004, 1.0],
+            [1.0005, 1.0],
+            [np.nan, 2.0],
+            [np.inf, 3.0],
+            [9.0, 9.0],
+            [5.0, -5.0],
+        ]
+        * 5,
+        dtype=np.float64,
+    )
+    queries_batch = DenseVectorBatch(queries)
+    expected = []
+    for row in queries_batch.array:
+        matches = np.all(
+            np.isclose(collection.array, row, atol=1e-3, rtol=1e-2), axis=1
+        )
+        expected.append(int(np.flatnonzero(matches)[0]) if matches.any() else -1)
+    assert service.find_matches(collection, queries_batch).tolist() == expected
+
+
+@pytest.mark.parametrize(
+    ("atol", "rtol", "query", "stored_value"),
+    [
+        (1e-3, 0.0, -0.00022645551402256103, 0.0007735444859774391),
+        (1e-3, 1e-2, -0.0006613939616705204, 0.0003452199779461848),
+    ],
+    ids=["atol-only", "atol-and-rtol"],
+)
+def test_equivalence_bulk_query_widens_rounded_tolerance_endpoints(
+    atol: float, rtol: float, query: float, stored_value: float
+) -> None:
+    space = VectorSpace(1, [-10.0], [10.0], atol=atol, rtol=rtol)
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    bound = atol + rtol * abs(query)
+    assert np.isclose(stored_value, query, atol=atol, rtol=rtol)
+    assert stored_value > query + bound
+    stored = DenseVectorBatch(np.array([[stored_value]], dtype=np.float64))
+    for count in (2, 31, 32, 64):
+        queries = DenseVectorBatch(np.full((count, 1), query, dtype=np.float64))
+        assert service.find_matches(stored, queries).tolist() == [0] * count
+    multi = DenseVectorBatch(np.array([[stored_value], [query]], dtype=np.float64))
+    queries = DenseVectorBatch(np.full((32, 1), query, dtype=np.float64))
+    assert service.find_matches(multi, queries).tolist() == [0] * 32
+
+
+@pytest.mark.parametrize("query_length", [31, 32, 64])
+def test_equivalence_bulk_query_keeps_nonfinite_matches_in_nonfinite_collection(
+    query_length: int,
+) -> None:
+    space = VectorSpace(1, [-10.0], [10.0])
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    stored = DenseVectorBatch(
+        np.array([[np.inf], [-np.inf], [np.nan]], dtype=np.float64)
+    )
+    for value, expected in ((np.inf, 0), (-np.inf, 1), (np.nan, -1)):
+        queries = DenseVectorBatch(np.full((query_length, 1), value, dtype=np.float64))
+        assert (
+            service.find_matches(stored, queries).tolist() == [expected] * query_length
+        )
+
+
+@pytest.mark.parametrize(
+    ("stored_value", "query"),
+    [
+        (-1e-33, 1e-16),
+        (1e-33, -1e-16),
+    ],
+    ids=["negative-stored", "positive-stored"],
+)
+def test_equivalence_bulk_query_covers_rounded_subtraction_cancellation(
+    stored_value: float, query: float
+) -> None:
+    space = VectorSpace(1, [-10.0], [10.0])
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    stored = DenseVectorBatch(np.array([[stored_value]], dtype=np.float64))
+    for count in (31, 32, 64):
+        queries = DenseVectorBatch(np.full((count, 1), query, dtype=np.float64))
+        assert service.find_matches(stored, queries).tolist() == [0] * count
+
+
 def test_equivalence_single_query_preserves_first_match_and_nan_behavior() -> None:
     """Single-query lookup keeps first-match, tolerance, and NaN semantics."""
     space = VectorSpace(2, [-10.0, -10.0], [10.0, 10.0], atol=1e-3)

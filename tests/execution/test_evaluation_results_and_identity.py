@@ -1225,6 +1225,143 @@ def test_migrated_rows_recompute_violation_under_the_receiver(
         assert found >= 1
 
 
+@pytest.mark.parametrize(
+    "near_x", [-0.0, 1e-17], ids=["signed-zero", "within-tolerance"]
+)
+def test_merged_result_uses_archive_tolerance_for_points_from_different_islands(
+    near_x: float, checked_runtime: Any
+) -> None:
+    problem = islands_sphere_problem()
+    first = island_optimizer(problem.derive(), [[0.0, 0.5]], generations=0)
+    other_rows = [[near_x, 0.5]] + [[0.1 + 0.02 * index, 0.5] for index in range(31)]
+    second = island_optimizer(problem.derive(), other_rows, generations=0)
+    root = Islands([first, second], problem=problem, migration_interval=0)
+    with checked_runtime(root, seed=1) as runtime:
+        runtime.run()
+        result = runtime.result()
+    assert len(result.archive) == 32
+    np.testing.assert_array_equal(
+        result.archive.get_array("x")[: len(result.archive)][0], [0.0, 0.5]
+    )
+    assert float(result.archive.get_array("f")[0][0]) == pytest.approx(0.25)
+
+
+@pytest.mark.parametrize(
+    ("first_x", "near_x", "direction"),
+    [(-1e-33, 1e-16, 1.0), (1e-33, -1e-16, -1.0)],
+    ids=["positive-side", "negative-side"],
+)
+def test_merged_result_keeps_tolerance_match_after_subtraction_cancellation(
+    first_x: float, near_x: float, direction: float, checked_runtime: Any
+) -> None:
+    problem = islands_sphere_problem()
+    first = island_optimizer(problem.derive(), [[first_x, 0.5]], generations=0)
+    other_rows = [[near_x, 0.5]] + [
+        [direction * (0.1 + 0.02 * index), 0.5] for index in range(31)
+    ]
+    second = island_optimizer(problem.derive(), other_rows, generations=0)
+    root = Islands([first, second], problem=problem, migration_interval=0)
+    with checked_runtime(root, seed=1) as runtime:
+        runtime.run()
+        result = runtime.result()
+    assert len(result.archive) == 32
+    np.testing.assert_array_equal(
+        result.archive.get_array("x")[: len(result.archive)][0], [first_x, 0.5]
+    )
+    assert result.archive.resolve([1]).tolist() == [0]
+
+
+def test_migrated_duplicate_keeps_its_alias_in_the_pareto_archive(
+    checked_runtime: Any,
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
+        termination=max_gen(4),
+    )
+    seen: dict[str, Any] = {}
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        source = population.extract([0])
+        source.update_array("f", np.array([[0.08]]))
+        source.update_array("objective_source", np.array([0], dtype=np.uint8))
+        source._data["id"][0] = 50
+        target.request(
+            ReplaceInPopulation(ids=[int(population.get_array("id")[1])], rows=source)
+        )
+        observation = target.observation
+        seen["archive_ids"] = observation.archive.get_array("id")[
+            : len(observation.archive)
+        ].tolist()
+        seen["archive_resolved"] = observation.archive.resolve([50]).tolist()
+        seen["pareto_ids"] = observation.pareto_archive.get_array("id")[
+            : len(observation.pareto_archive)
+        ].tolist()
+        seen["pareto_resolved"] = observation.pareto_archive.resolve([50]).tolist()
+
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
+        for _ in range(3):
+            runtime.step()
+    assert 50 not in seen["archive_ids"]
+    assert 50 not in seen["pareto_ids"]
+    assert seen["archive_resolved"] == [0]
+    assert seen["pareto_resolved"] == [0]
+
+
+def test_migration_refreshes_present_ids_of_a_row_after_archive_id_rewrite(
+    monkeypatch: pytest.MonkeyPatch, checked_runtime: Any
+) -> None:
+    problem = _sphere_problem()
+    child = Optimizer(
+        problem.derive(),
+        strategy=DirectStrategy(1, algorithm=baseline_ga(problem)),
+        initializer=FixedInitializer([[0.2, 0.2], [0.8, 0.8]]),
+        termination=max_gen(4),
+    )
+    original = Population._load_present_ids
+    recordings: list[tuple[int, frozenset[int]]] = []
+    active = [False]
+
+    def record_load(population: Population) -> None:
+        original(population)
+        if active[0] and len(population) == 1 and "id" in population.schema:
+            identifier = int(population.get_array("id")[0])
+            recordings.append((identifier, frozenset(population._present_ids)))
+
+    monkeypatch.setattr(Population, "_load_present_ids", record_load)
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        population = target.observation.population
+        source = population.extract([0])
+        source.update_array("f", np.array([[0.08]]))
+        source.update_array("objective_source", np.array([0], dtype=np.uint8))
+        source._data["id"][0] = 50
+        active[0] = True
+        try:
+            target.request(
+                ReplaceInPopulation(
+                    ids=[int(population.get_array("id")[1])], rows=source
+                )
+            )
+        finally:
+            active[0] = False
+
+    root = RelayOptimizer(child, action=action, problem=problem)
+    with checked_runtime(root, seed=1, evaluator=ScriptedEvaluator()) as runtime:
+        for _ in range(3):
+            runtime.step()
+    assert (0, frozenset({0})) in recordings
+    assert recordings[-1] == (0, frozenset({0}))
+
+
 def test_merged_result_deduplicates_points_and_keeps_aliases(
     checked_runtime: Any,
 ) -> None:

@@ -221,15 +221,87 @@ class _VectorEquivalenceService:
         stored = _dense_array(collection)
         query = _dense_array(genomes)
         result = np.full(len(query), -1, dtype=np.intp)
-        if len(stored) == 0:
+        if len(stored) == 0 or len(query) == 0:
             return result
-        for position, row in enumerate(query):
+        atol = float(self._atol)
+        rtol = float(self._rtol)
+        if len(query) < 32 or not (
+            np.isfinite(atol) and atol >= 0.0 and np.isfinite(rtol) and rtol >= 0.0
+        ):
+            for position, row in enumerate(query):
+                matches = np.all(
+                    np.isclose(stored, row, atol=self._atol, rtol=self._rtol), axis=1
+                )
+                first = int(matches.argmax())
+                if matches[first]:
+                    result[position] = first
+            return result
+        with np.errstate(over="ignore", invalid="ignore"):
+            bounds = atol + rtol * np.abs(query)
+            usable = np.all(np.isfinite(query), axis=1) & np.all(
+                np.isfinite(bounds), axis=1
+            )
+        # Non-finite queries (including infinite matches in all-nonfinite
+        # collections) always use the exact full comparison.
+        for position in np.flatnonzero(~usable).tolist():
+            row = query[position]
             matches = np.all(
                 np.isclose(stored, row, atol=self._atol, rtol=self._rtol), axis=1
             )
             first = int(matches.argmax())
             if matches[first]:
                 result[position] = first
+        positions = np.flatnonzero(usable)
+        if not len(positions):
+            return result
+        finite_stored = np.all(np.isfinite(stored), axis=1)
+        if not np.any(finite_stored):
+            return result
+        indices = np.flatnonzero(finite_stored)
+        order = indices[np.argsort(stored[indices, 0], kind="stable")]
+        keys = stored[order, 0]
+        with np.errstate(over="ignore", invalid="ignore"):
+            first_values = query[positions, 0]
+            first_bounds = bounds[positions, 0]
+            # np.isclose compares |round(stored - query)| <= bound. Doubling
+            # the bound covers rounding of that subtraction (including
+            # cancellation near zero), and outward rounding of both endpoints
+            # covers rounding of q +/- reach. Every candidate found this way
+            # is still checked with the exact np.isclose call below.
+            reach = first_bounds * 2.0
+            left_endpoint = np.nextafter(first_values - reach, -np.inf)
+            right_endpoint = np.nextafter(first_values + reach, np.inf)
+            left = np.searchsorted(keys, left_endpoint, side="left")
+            right = np.searchsorted(keys, right_endpoint, side="right")
+        counts = right - left
+        singles = counts == 1
+        if np.any(singles):
+            single_positions = positions[singles]
+            candidates = order[left[singles]]
+            matches = np.all(
+                np.isclose(
+                    stored[candidates],
+                    query[single_positions],
+                    atol=self._atol,
+                    rtol=self._rtol,
+                ),
+                axis=1,
+            )
+            result[single_positions[matches]] = candidates[matches]
+        for index in np.flatnonzero(counts > 1).tolist():
+            position = int(positions[index])
+            candidates = order[left[index] : right[index]]
+            matches = np.all(
+                np.isclose(
+                    stored[candidates],
+                    query[position],
+                    atol=self._atol,
+                    rtol=self._rtol,
+                ),
+                axis=1,
+            )
+            if np.any(matches):
+                result[position] = int(candidates[matches].min())
         return result
 
 

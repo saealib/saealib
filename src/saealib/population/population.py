@@ -26,6 +26,7 @@ _CONSTRAINT_SOURCE_CODES = {
 }
 UNKNOWN_SOURCE_CODE = 255
 IN_BOUNDS_COLUMN = "in_bounds"
+_SPACE_UNSET = object()
 
 # Columns the framework itself reads while producing and consuming candidates.
 # ``add_columns`` may add them back, but ``drop_columns`` never removes them.
@@ -259,6 +260,22 @@ class Population(Generic[T_Individual]):
     g: np.ndarray = bind_property_array("g", doc="Constraint values")
     cv: np.ndarray = bind_property_array("cv", doc="Constraint violation")
 
+    @property
+    def space(self) -> Any | None:
+        """Return the search space associated with the population."""
+        return self._space
+
+    @space.setter
+    def space(self, value: Any | None) -> None:
+        previous = getattr(self, "_space", _SPACE_UNSET)
+        self._space = value
+        if (
+            previous is not _SPACE_UNSET
+            and previous is not value
+            and IN_BOUNDS_COLUMN in getattr(self, "_schema", {})
+        ):
+            self._in_bounds_dirty = True
+
     def __init__(
         self,
         attrs: list[PopulationAttribute],
@@ -294,6 +311,7 @@ class Population(Generic[T_Individual]):
         self._aliases: dict[int, int] = {}
         self._alias_children: dict[int, set[int]] = {}
         self._present_ids: set[int] = set()
+        self._in_bounds_dirty = False
         self.space = space
         self._size = 0
         self._structure_version = 0
@@ -316,6 +334,8 @@ class Population(Generic[T_Individual]):
         self._legacy_scalar_x = False
         if genomes is not None:
             self._initialize_genomes(genomes)
+            if len(genomes) and IN_BOUNDS_COLUMN in self._schema:
+                self._in_bounds_dirty = True
         elif "x" in self._schema:
             # Compatibility path for schema-backed ``x`` populations without
             # an explicitly supplied GenomeBatch.
@@ -335,25 +355,57 @@ class Population(Generic[T_Individual]):
         self._load_present_ids()
         self._check_name_conflicts()
 
+    def _bounds_service(self) -> Any | None:
+        """Return the BoundsService defining this collection's effective bounds."""
+        provider = getattr(self.space, "services", None)
+        get = getattr(provider, "get", None)
+        if not callable(get):
+            return None
+        return get("BoundsService")
+
+    def _dense_in_bounds(self, array: np.ndarray) -> np.ndarray:
+        """Return which rows of a dense coordinate array lie inside the bounds."""
+        service = self._bounds_service()
+        if service is None:
+            return np.ones(len(array), dtype=bool)
+        lb, ub = service.bounds
+        return np.all((array >= lb) & (array <= ub), axis=1)
+
     def _genomes_in_bounds(self, genomes: GenomeBatch) -> np.ndarray:
         """Return which genomes lie inside the bounds of the collection's space."""
-        if self.space is None or not isinstance(genomes, DenseVectorBatch):
+        if not isinstance(genomes, DenseVectorBatch):
             return np.ones(len(genomes), dtype=bool)
-        provider = getattr(self.space, "services", None)
-        service = provider.get("BoundsService") if provider is not None else None
-        if service is None:
-            return np.ones(len(genomes), dtype=bool)
-        lb, ub = service.bounds
-        return np.all((genomes.array >= lb) & (genomes.array <= ub), axis=1)
+        return self._dense_in_bounds(genomes.array)
 
     def _refresh_in_bounds(self) -> None:
         """Derive the ``in_bounds`` column of every row from its genome."""
-        if IN_BOUNDS_COLUMN not in self._schema or not len(self):
+        if IN_BOUNDS_COLUMN not in self._schema:
+            self._in_bounds_dirty = False
+            return
+        if not len(self):
+            self._in_bounds_dirty = False
             return
         self._dense_genomes_view_cache = None
         inside = self._genomes_in_bounds(self.genomes)
-        if not np.array_equal(self.get_array(IN_BOUNDS_COLUMN), inside):
-            self.update_array(IN_BOUNDS_COLUMN, inside)
+        column = self._data[IN_BOUNDS_COLUMN]
+        if not np.array_equal(column[: self._size], inside):
+            column[: self._size] = inside
+            self.mod_value()
+        self._in_bounds_dirty = False
+
+    def _refresh_in_bounds_rows(self, start: int, stop: int) -> None:
+        """Derive ``in_bounds`` for the active rows in ``[start, stop)``."""
+        if IN_BOUNDS_COLUMN not in self._schema or stop <= start or not len(self):
+            return
+        if isinstance(self._genome_batch, DenseVectorBatch):
+            inside = self._dense_in_bounds(self._data["x"][start:stop])
+        else:
+            rows = np.arange(start, stop, dtype=np.intp)
+            inside = self._genomes_in_bounds(self.genomes.take(rows))
+        column = self._data[IN_BOUNDS_COLUMN]
+        if not np.array_equal(column[start:stop], inside):
+            column[start:stop] = inside
+            self.mod_value()
 
     def _present_id_column(self) -> np.ndarray | None:
         """Return the ID column when it holds one signed integer per row."""
@@ -435,15 +487,13 @@ class Population(Generic[T_Individual]):
         seen_keys: set[int] = set()
         while affected:
             key = affected.pop()
-            if key in seen_keys:
+            if key in seen_keys or key in self._present_ids:
                 continue
             seen_keys.add(key)
             children = self._alias_children.get(key)
             if children:
                 affected.extend(child for child in children if child not in seen_keys)
         for key in seen_keys:
-            if key in self._present_ids and key != source_id:
-                continue
             self._set_alias(key, resolved)
 
     def resolve(self, ids: Any) -> np.ndarray:
@@ -744,7 +794,10 @@ class Population(Generic[T_Individual]):
             self._genome_batch = ObjectBatch(self._genome_items)
         self.mod_structure()
         if IN_BOUNDS_COLUMN in self._schema:
-            self._refresh_in_bounds()
+            if self._in_bounds_dirty:
+                self._refresh_in_bounds()
+            else:
+                self._refresh_in_bounds_rows(idx, idx + 1)
 
     def extend(self, other: Self | dict) -> None:
         """Extend the population with another candidate collection.
@@ -831,6 +884,13 @@ class Population(Generic[T_Individual]):
         """Extend while optionally preserving validated candidate IDs."""
         exact_dense_population = False
         canonical_identity_backing = False
+        copies_valid_bounds = (
+            IN_BOUNDS_COLUMN in self._schema
+            and isinstance(other, Population)
+            and IN_BOUNDS_COLUMN in other._data
+            and not getattr(other, "_in_bounds_dirty", True)
+            and other._bounds_service() is self._bounds_service()
+        )
         if isinstance(other, Population):
             other_size = len(other)
             exact_dense_population = (
@@ -925,7 +985,10 @@ class Population(Generic[T_Individual]):
             raise ValidationError("custom GenomeBatch populations require genomes")
         self.mod_structure()
         if IN_BOUNDS_COLUMN in self._schema:
-            self._refresh_in_bounds()
+            if self._in_bounds_dirty:
+                self._refresh_in_bounds()
+            elif not copies_valid_bounds:
+                self._refresh_in_bounds_rows(start, self._size)
 
     def _replace_from_population(
         self,
@@ -1081,6 +1144,7 @@ class Population(Generic[T_Individual]):
 
         new_pop._size = n_extract
         new_pop._load_present_ids()
+        new_pop._in_bounds_dirty = self._in_bounds_dirty
         new_pop.mod_structure()
         return new_pop
 
@@ -1210,6 +1274,7 @@ class Population(Generic[T_Individual]):
         elif not isinstance(self._genome_batch, DenseVectorBatch):
             self._genome_batch = self.genomes.take([])
         self._present_ids.clear()
+        self._in_bounds_dirty = False
         self.mod_structure()
 
     def empty_like(self, capacity: int | None = None):
@@ -1488,6 +1553,7 @@ class Population(Generic[T_Individual]):
         if key == "x":
             if self._legacy_scalar_x:
                 self._get_mutable_array(key)[:] = value
+                self._in_bounds_dirty = True
                 self.mod_value()
                 return
             if self._dense_numeric_view is None:
@@ -1499,6 +1565,7 @@ class Population(Generic[T_Individual]):
                 value, arr.shape, np.dtype(arr.dtype)
             )
             arr[:] = normalized
+            self._in_bounds_dirty = True
             self.mod_value()
             return
         if key == "id":
@@ -1506,6 +1573,8 @@ class Population(Generic[T_Individual]):
                 "Cannot update the reserved 'id' column via update_array()"
             )
         self._get_mutable_array(key)[:] = value
+        if key == IN_BOUNDS_COLUMN:
+            self._in_bounds_dirty = True
         self.mod_value()
 
     def _copy_validated_array(
@@ -1573,6 +1642,9 @@ class Population(Generic[T_Individual]):
             schema exactly.
         """
         genome_value = genome
+        touches_bounds = (
+            genome is not None or "x" in values or IN_BOUNDS_COLUMN in values
+        )
         # Preserve schema-backed ``x`` input when no explicit genome is supplied;
         # the explicit genome argument is canonical.
         if "x" in values and genome_value is not None:
@@ -1630,6 +1702,8 @@ class Population(Generic[T_Individual]):
             self._data[key][normalized_indices] = arr
         if normalized_genome is not None:
             self._replace_genome_rows(normalized_indices, normalized_genome)
+        if touches_bounds:
+            self._in_bounds_dirty = True
 
         self.mod_value()
 
@@ -1732,6 +1806,8 @@ class Population(Generic[T_Individual]):
         if new_specs:
             if any(spec.name == "id" for spec in new_specs):
                 self._load_present_ids()
+            if any(spec.name in {"x", IN_BOUNDS_COLUMN} for spec in new_specs):
+                self._in_bounds_dirty = True
             self.mod_structure()
         return [spec.name for spec in new_specs]
 
@@ -1933,8 +2009,11 @@ class Individual(Generic[T_Population]):
             raise ValidationError(
                 "Cannot update the reserved 'id' column via update_value()"
             )
-        self._get_pop()._get_mutable_array(key)[self._index] = value
-        self._get_pop().mod_value()
+        population = self._get_pop()
+        population._get_mutable_array(key)[self._index] = value
+        if key in {"x", IN_BOUNDS_COLUMN}:
+            population._in_bounds_dirty = True
+        population.mod_value()
 
     def __getattr__(self, name: str) -> Any:
         pop = self._get_pop()

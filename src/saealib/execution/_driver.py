@@ -2229,12 +2229,15 @@ class _Optimization:
         for collection in collections:
             if collection is None:
                 continue
-            if getattr(collection, "space", None) is not space:
+            changed = getattr(collection, "space", None) is not space
+            if changed:
                 try:
                     collection.space = space
                 except AttributeError:
                     continue
-            if hasattr(collection, "_refresh_in_bounds"):
+            if (changed or getattr(collection, "_in_bounds_dirty", True)) and hasattr(
+                collection, "_refresh_in_bounds"
+            ):
                 collection._refresh_in_bounds()
 
     @property
@@ -3975,10 +3978,6 @@ class _Optimization:
             run=self._run,
             problem=self.problem,
         )
-        working._refresh_in_bounds()
-        trial.population._refresh_in_bounds()
-        trial.archive._refresh_in_bounds()
-        trial.pareto_archive._refresh_in_bounds()
         return {int(value) for value in ids}
 
     def _offspring_values(self, entry: _Plan) -> Any:

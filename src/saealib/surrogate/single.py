@@ -13,7 +13,12 @@ from saealib.component._transformed_calls import _search_transform
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population.population import _in_bounds_rows
 from saealib.registry import register
-from saealib.surrogate._learning_state import _channel_joints, _Learned, _take_state
+from saealib.surrogate._learning_state import (
+    _channel_joints,
+    _Learned,
+    _PredictionShapeError,
+    _take_state,
+)
 from saealib.surrogate.accuracy import AccuracyEvaluator, SurrogateAccuracy
 from saealib.surrogate.base import Surrogate
 from saealib.surrogate.learning import (
@@ -257,6 +262,16 @@ class _FitDecision(NamedTuple):
     fallback: bool = False
 
 
+class _ConstraintShapeFallbackError(Exception):
+    """The default manager saw objective-only predictions for constrained targets."""
+
+
+_CONSTRAINT_FALLBACK_ADVICE = (
+    "Use LocalSurrogateManager(model) to keep objective-only learning without the "
+    "warning, or PerObjectiveSurrogate([...]) to learn the constraints too."
+)
+
+
 def _allows_constraint_fallback(manager: Any) -> bool:
     from saealib.surrogate.manager import _is_default_manager
 
@@ -426,6 +441,12 @@ def _target_decision(
                 reason=decision.reason,
                 fallback=True,
             )
+        if not allow_fallback and objective_items and constraint_columns:
+            return _FitDecision(
+                "refused",
+                answer=decision.answer,
+                reason=f"{decision.reason}. {_CONSTRAINT_FALLBACK_ADVICE}",
+            )
         return decision
     return decision
 
@@ -437,11 +458,15 @@ def _warn_constraint_fallback(manager: Any, reason: str) -> None:
     warnings.warn(
         f"{type(manager).__name__} cannot learn the problem's constraints with "
         f"{type(manager.surrogate).__name__}: {reason}; learning objective values "
-        "only. Use a surrogate that can fit the objective and constraint columns "
-        "to learn constraints.",
+        f"only. {_CONSTRAINT_FALLBACK_ADVICE}",
         RuntimeWarning,
         stacklevel=3,
     )
+
+
+def _remember_constraint_fallback(manager: Any, reason: str) -> None:
+    manager._constraint_fallback_remembered = True
+    _warn_constraint_fallback(manager, reason)
 
 
 def _rows_objectives(rows: Any, n_rows: int) -> np.ndarray:
@@ -458,6 +483,35 @@ def _rows_objectives(rows: Any, n_rows: int) -> np.ndarray:
                     values = values[:, None]
                 return values
     return np.empty((n_rows, 0), dtype=float)
+
+
+def _objective_only_prediction_reason(
+    columns: Sequence[_Column], cols: Sequence[int], error: _PredictionShapeError
+) -> str | None:
+    """Return why ``error`` means the model returned only the objective columns."""
+    requested = [columns[index] for index in cols]
+    objective_count = sum(column.channel == _OBJECTIVE_TARGET for column in requested)
+    constraint_count = len(requested) - objective_count
+    if not objective_count or not constraint_count:
+        return None
+    got, expected = error.got, error.expected
+    if (
+        len(got) == 2
+        and len(expected) == 2
+        and got[0] == expected[0]
+        and got[1] == objective_count
+        and got != expected
+    ):
+        return (
+            f"{error.model_name}.predict returned {got[1]} objective columns "
+            f"although {len(requested)} objective and constraint columns were "
+            "requested"
+        )
+    return None
+
+
+def _shape_error_with_advice(error: _PredictionShapeError) -> ValidationError:
+    return ValidationError(f"{error} {_CONSTRAINT_FALLBACK_ADVICE}")
 
 
 def _without_constraints(table: _Table) -> _Table:
@@ -594,6 +648,8 @@ def _apply_row_constraint_fallback(
         and _allows_constraint_fallback(manager)
     ):
         return table, None
+    if getattr(manager, "_constraint_fallback_remembered", False):
+        return _without_constraints(table), None
     plans = [_fit_plan(manager, table, candidates) for candidates in candidate_batches]
     reason = _unlearnable_constraints_reason(
         manager.surrogate, table.columns, table.x, table.y, plans
@@ -685,9 +741,17 @@ def _learn_with(
             parts.append((cols, _take_state(manager.surrogate)))
         else:
             assert value is not None
-            one_value, one_std, one_joint = _Learned(
-                manager.surrogate, [(cols, None)], y.shape[1]
-            )(query)
+            try:
+                one_value, one_std, one_joint = _Learned(
+                    manager.surrogate, [(cols, None)], y.shape[1]
+                )(query)
+            except _PredictionShapeError as error:
+                reason = _objective_only_prediction_reason(table.columns, cols, error)
+                if reason is None:
+                    raise
+                if _allows_constraint_fallback(manager):
+                    raise _ConstraintShapeFallbackError(reason) from error
+                raise _shape_error_with_advice(error) from error
             value[:, cols] = one_value[:, cols]
             if one_std is not None:
                 if std is None:
@@ -733,6 +797,7 @@ def _fit_targeted(manager: Any, archive, population, comparator, feature_encoder
     table, plans = _apply_row_constraint_fallback(manager, table, [None])
     manager._names, manager._kinds = table.names, table.kinds
     manager._fit_specs = table.specs
+    manager._fit_columns = table.columns
     manager._fit_constraint_indices = table.constraint_indices
     manager._learned = _learn_with(
         manager,
@@ -814,37 +879,56 @@ def _predict_targeted(
         specs = manager._fit_specs
         names = manager._names
         constraint_indices = manager._fit_constraint_indices
-        value, std, found = manager._learned(q)
+        try:
+            value, std, found = manager._learned(q)
+        except _PredictionShapeError as error:
+            columns = getattr(manager, "_fit_columns", ())
+            reason = _objective_only_prediction_reason(
+                columns, list(range(len(columns))), error
+            )
+            if reason is not None:
+                raise _shape_error_with_advice(error) from error
+            raise
         joints = _channel_joints(manager.surrogate, names, found)
     else:
         table = _table_of(manager, archive, population, encoder)
         groups = _checked_groups(manager.fit_scope.groups(Data(candidates=q)), len(q))
-        table, plans = _apply_row_constraint_fallback(
-            manager, table, [q[group] for group in groups]
-        )
-        specs = table.specs
-        names = table.names
-        constraint_indices = table.constraint_indices
-        value = np.full((len(q), len(names)), np.nan, dtype=float)
-        std = None
-        joints: dict[str, tuple[Any, Any]] = {}
-        for index, group in enumerate(groups):
-            values, deviations, found = _learn_with(
-                manager,
-                table,
-                q[group],
-                keep=False,
-                query=q[group],
-                planned=None if plans is None else plans[index],
+        while True:
+            table, plans = _apply_row_constraint_fallback(
+                manager, table, [q[group] for group in groups]
             )
-            channel_joints = _channel_joints(manager.surrogate, names, found)
-            value[group] = values
-            if deviations is not None:
-                if std is None:
-                    std = np.full_like(value, np.nan)
-                std[group] = deviations
-            if len(group) == len(q):
-                joints = channel_joints
+            specs = table.specs
+            names = table.names
+            constraint_indices = table.constraint_indices
+            value = np.full((len(q), len(names)), np.nan, dtype=float)
+            std = None
+            joints: dict[str, tuple[Any, Any]] = {}
+            retry = False
+            for index, group in enumerate(groups):
+                try:
+                    values, deviations, found = _learn_with(
+                        manager,
+                        table,
+                        q[group],
+                        keep=False,
+                        query=q[group],
+                        planned=None if plans is None else plans[index],
+                    )
+                except _ConstraintShapeFallbackError as fallback:
+                    _remember_constraint_fallback(manager, str(fallback))
+                    table = _without_constraints(table)
+                    retry = True
+                    break
+                channel_joints = _channel_joints(manager.surrogate, names, found)
+                value[group] = values
+                if deviations is not None:
+                    if std is None:
+                        std = np.full_like(value, np.nan)
+                    std[group] = deviations
+                if len(group) == len(q):
+                    joints = channel_joints
+            if not retry:
+                break
     channels = _prediction_channels(
         manager, specs, names, constraint_indices, value, std, joints, len(q)
     )

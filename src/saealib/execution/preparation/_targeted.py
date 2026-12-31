@@ -364,18 +364,18 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         )
         diagnostic = _diagnostic_from_fit_decision(decision, surrogate, items, position)
         if decision.fallback and objective_items and constraint_items:
+            from saealib.surrogate.single import _CONSTRAINT_FALLBACK_ADVICE
+
             found.append(
                 _diagnostic(
                     "constraint_learning_fallback",
                     f"{type(component).__name__} cannot learn the problem's "
                     f"constraints with {type(surrogate).__name__}: "
-                    f"{decision.reason}. Learning objective values only.",
+                    f"{decision.reason}. Learning objective values only. "
+                    f"{_CONSTRAINT_FALLBACK_ADVICE}",
                     position,
                     severity=Severity.WARNING,
-                    resolutions=(
-                        "Use a surrogate that can fit the objective and "
-                        "constraint columns to learn constraints.",
-                    ),
+                    resolutions=(_CONSTRAINT_FALLBACK_ADVICE,),
                 )
             )
             found.extend(

@@ -123,6 +123,29 @@ class RecordingModel(RegressionSurrogate):
         return SurrogatePrediction.objective(value=np.tile(self.mean, (rows, 1)))
 
 
+class ObjectiveOnlyModel(RegressionSurrogate):
+    """Fit objective columns only and return them when asked for more."""
+
+    default_transform: ClassVar = {"x": None, "f": None}
+    widths: ClassVar[list[int]] = []
+    inputs: ClassVar[list[np.ndarray]] = []
+
+    def __init__(self) -> None:
+        self.mean = np.zeros((1, 1))
+
+    def fit(self, train_x: Any, train_y: Any) -> None:
+        values = np.asarray(train_y, dtype=float)
+        if values.ndim == 1:
+            values = values.reshape(-1, 1)
+        type(self).widths.append(values.shape[1])
+        type(self).inputs.append(np.array(train_x, copy=True))
+        self.mean = values[:, :1].mean(axis=0, keepdims=True)
+
+    def predict(self, test_x: Any) -> SurrogatePrediction:
+        rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+        return SurrogatePrediction.objective(value=np.tile(self.mean, (rows, 1)))
+
+
 class ZeroModel(RegressionSurrogate):
     default_transform: ClassVar = {"x": None, "f": None}
 
@@ -755,6 +778,219 @@ def test_model_that_cannot_fit_constraints_falls_back_and_warns(
     assert set(FIT_COLUMNS) == {1}
 
 
+@pytest.mark.parametrize("constraint_count", [1, 2])
+def test_default_manager_refits_objective_when_model_returns_objective_columns(
+    constraint_count: int, checked_runtime: Any
+) -> None:
+    ObjectiveOnlyModel.widths.clear()
+    ObjectiveOnlyModel.inputs.clear()
+    constraints = [
+        InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))
+        for _ in range(constraint_count)
+    ]
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=constraints,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=ObjectiveOnlyModel(),
+        initializer=LHSInitializer(8, 8),
+        termination=max_fe(14),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="learning objective values only") as caught,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        result = runtime.run()
+    messages = [
+        str(item.message)
+        for item in caught
+        if "learning objective values only" in str(item.message)
+    ]
+    assert len(messages) == 1
+    assert "LocalSurrogateManager(model)" in messages[0]
+    assert "PerObjectiveSurrogate([...])" in messages[0]
+    assert ObjectiveOnlyModel.widths[0] == 1 + constraint_count
+    assert set(ObjectiveOnlyModel.widths[1:]) == {1}
+    assert result.fe > 0
+
+
+def test_default_manager_refits_on_rows_the_objective_alone_uses(
+    checked_runtime: Any,
+) -> None:
+    ObjectiveOnlyModel.widths.clear()
+    ObjectiveOnlyModel.inputs.clear()
+    rows = np.array([[-2.0, 0.0], [-1.0, 0.0], [1.0, 0.0], [2.0, 0.0]])
+
+    def constraint(x: Any) -> float:
+        return float(x[0]) if float(x[0]) > 0.0 else float("inf")
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-3.0, -3.0],
+        ub=[3.0, 3.0],
+        constraints=[InequalityConstraint(constraint)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=ObjectiveOnlyModel(),
+        initializer=FixedInitializer(rows),
+        termination=max_fe(7),
+    )
+    with (
+        pytest.warns(RuntimeWarning) as caught,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+    assert any("learning objective values only" in str(item.message) for item in caught)
+    assert ObjectiveOnlyModel.widths[:2] == [2, 1]
+    assert ObjectiveOnlyModel.inputs[0].shape[0] == 2
+    assert ObjectiveOnlyModel.inputs[1].shape[0] == 4
+
+
+def test_default_manager_rejects_other_prediction_shapes(
+    checked_runtime: Any,
+) -> None:
+    class WrongShapeModel(ObjectiveOnlyModel):
+        def predict(self, test_x: Any) -> SurrogatePrediction:
+            rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+            return SurrogatePrediction.objective(value=np.zeros((rows, 2)))
+
+    constraints = [
+        InequalityConstraint(lambda x: float(1.0 - x[0] - x[1])) for _ in range(2)
+    ]
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=constraints,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=WrongShapeModel(),
+        initializer=LHSInitializer(8, 8),
+        termination=max_fe(14),
+    )
+    with (
+        pytest.raises(ValidationError, match="returned shape"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+
+
+@pytest.mark.parametrize("constraint_count", [1, 2])
+def test_default_one_output_torch_falls_back_before_fitting_constraints(
+    constraint_count: int, checked_runtime: Any
+) -> None:
+    torch = pytest.importorskip("torch")
+    from saealib.surrogate import TorchSurrogate
+
+    seen_targets: list[tuple[int, ...]] = []
+
+    def loss(pred: Any, target: Any) -> Any:
+        seen_targets.append(tuple(target.shape))
+        return torch.nn.functional.mse_loss(pred, target)
+
+    constraints = [
+        InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))
+        for _ in range(constraint_count)
+    ]
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=constraints,
+    )
+    model = TorchSurrogate(
+        torch.nn.Sequential(torch.nn.Linear(2, 1)), loss_fn=loss, epochs=1
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=model,
+        initializer=LHSInitializer(8, 8),
+        termination=max_fe(14),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="LocalSurrogateManager\\(model\\)"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        result = runtime.run()
+    assert seen_targets
+    assert {shape[1] for shape in seen_targets} == {1}
+    assert result.fe > 0
+
+
+def test_default_torch_without_readable_output_layer_uses_shape_fallback(
+    checked_runtime: Any,
+) -> None:
+    torch = pytest.importorskip("torch")
+    from saealib.surrogate import TorchSurrogate
+
+    class Functional(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.weight = torch.nn.Parameter(torch.ones(2))
+
+        def forward(self, values: Any) -> Any:
+            return (values * self.weight).sum(dim=1, keepdim=True)
+
+    problem = _constrained_problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=TorchSurrogate(Functional(), epochs=0),
+        initializer=LHSInitializer(8, 8),
+        termination=max_fe(14),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning, match="LocalSurrogateManager\\(model\\)"
+        ) as caught,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        result = runtime.run()
+    assert any(
+        "predict returned 1 objective columns" in str(item.message) for item in caught
+    )
+    assert result.fe > 0
+
+
+def test_explicit_constraint_targets_keep_shape_error_with_advice(
+    checked_runtime: Any,
+) -> None:
+    problem = _constrained_problem()
+    manager = SingleSurrogateManager(
+        ObjectiveOnlyModel(), targets=["f", "g"], rows=AllRows()
+    )
+    optimizer = _manager_optimizer(problem, manager)
+    with (
+        pytest.raises(ValidationError, match="returned shape") as error,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+    assert "LocalSurrogateManager(model)" in str(error.value)
+    assert "PerObjectiveSurrogate([...])" in str(error.value)
+
+
 def test_explicit_constraint_targets_refuse_a_model_that_cannot_fit_them(
     checked_runtime: Any,
 ) -> None:
@@ -772,10 +1008,12 @@ def test_explicit_constraint_targets_refuse_a_model_that_cannot_fit_them(
     assert len(_error_codes(optimizer, problem, "check_fit_refused")) == 1
     assert _warning_codes(optimizer, problem, "constraint_learning_fallback") == []
     with (
-        pytest.raises(ConfigurationError, match="handles one target column"),
+        pytest.raises(ConfigurationError, match="handles one target column") as error,
         checked_runtime(optimizer, seed=0),
     ):
         pass
+    assert "LocalSurrogateManager(model)" in str(error.value)
+    assert "PerObjectiveSurrogate([...])" in str(error.value)
 
 
 def test_default_manager_does_not_fall_back_when_objective_check_raises(
@@ -2094,7 +2332,7 @@ def test_lightgbm_learns_constraints_with_two_rows(checked_runtime: Any) -> None
     rows = np.array([[-2.0, 0.0], [-1.0, 0.0], [0.0, 0.0]])
 
     def constraint(x: Any) -> float:
-        return float(x[0]) if float(x[0]) < 1.5 else float("inf")
+        return float(x[0]) if float(x[0]) < -0.5 else float("inf")
 
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),

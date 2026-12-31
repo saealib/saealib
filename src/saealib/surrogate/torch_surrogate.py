@@ -10,7 +10,7 @@ import numpy as np
 
 from saealib.component._bindings import _binding_of
 from saealib.exceptions import ValidationError
-from saealib.surrogate.base import RegressionSurrogate
+from saealib.surrogate.base import RegressionSurrogate, _fit_answer
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
@@ -99,10 +99,41 @@ class TorchSurrogate(RegressionSurrogate):
         self.epochs = epochs
         self.n_obj: int | None = None
 
-    def check_fit(self, data: Any) -> None:
-        """Return ``None`` because the adapter does not know which targets fit."""
-        del data
+    @staticmethod
+    def _module_output_width(module: Any) -> int | None:
+        """Return the readable output width of ``module``, or ``None``."""
+        import torch.nn as nn
+
+        if isinstance(module, nn.Sequential):
+            for child in reversed(module):
+                if child is None:
+                    continue
+                width = TorchSurrogate._module_output_width(child)
+                if width is not None:
+                    return width
+            return None
+        out_features = getattr(module, "out_features", None)
+        if isinstance(out_features, int) and not isinstance(out_features, bool):
+            return out_features
+        for child in reversed(list(module.children())):
+            width = TorchSurrogate._module_output_width(child)
+            if width is not None:
+                return width
         return None
+
+    def check_fit(self, data: Any) -> bool | str | None:
+        """Refuse a target column count the readable output layer cannot return."""
+        width = self._module_output_width(self.model)
+        if width is None:
+            return _fit_answer(self, None)
+        requested = len(data.targets)
+        if requested != width:
+            return _fit_answer(
+                self,
+                f"output layer returns {width} target column(s), "
+                f"but {requested} were requested",
+            )
+        return _fit_answer(self, None)
 
     @classmethod
     def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:

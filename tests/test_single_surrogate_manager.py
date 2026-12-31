@@ -226,6 +226,43 @@ def test_candidate_scope_fits_once_per_candidate_group() -> None:
     assert np.isfinite(prediction.value).all()
 
 
+def test_candidate_scope_fits_each_candidate_with_its_own_nearest_rows() -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    offsets = np.arange(27, dtype=float)[:, None] * 0.01
+    x = np.vstack(
+        [
+            np.hstack([-4.0 + offsets, -4.0 + offsets]),
+            np.hstack([4.0 + offsets, 4.0 + offsets]),
+        ]
+    )
+    archive = archive_from_rows(
+        x,
+        f=np.sum(x**2, axis=1, keepdims=True),
+        g=np.ones((len(x), 1)),
+    )
+    query = np.array([[-4.0, -4.0], [4.0, 4.0]])
+    model = RecordingScaledModel()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=model,
+        initializer=LHSInitializer(1, 1),
+        termination=max_fe(1),
+    )
+    manager = optimizer.strategy.surrogate_manager
+    with standalone(manager, problem=problem, rng=np.random.default_rng(9)):
+        prediction = manager.predict(query, archive, refit=True)
+    expected = [
+        np.argsort(np.linalg.norm(x - candidate, axis=1), kind="stable")[:50]
+        for candidate in query
+    ]
+    assert len(model.seen_x) == 2
+    np.testing.assert_array_equal(model.seen_x[0], x[expected[0]])
+    np.testing.assert_array_equal(model.seen_x[1], x[expected[1]])
+    assert prediction.channels["objective"].value.shape == (2, 1)
+    assert prediction.channels["constraint"].value.shape == (2, 1)
+
+
 def test_candidate_scope_with_string_works_and_feeds_rows() -> None:
     problem = multi_objective_sphere_problem(1)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F)

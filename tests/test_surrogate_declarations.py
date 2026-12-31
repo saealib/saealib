@@ -97,6 +97,14 @@ def test_torch_check_fit_is_unknown_and_post_fit_forwards_inner() -> None:
     torch_model = TorchSurrogate(torch.nn.Linear(2, 1))
     assert torch_model.check_fit(_data((_target(),))) is None
     assert torch_model.check_fit(_data((_target("label", (0, 1)),))) is None
+    assert isinstance(torch_model.check_fit(_data((_target(), _target()))), str)
+    two = TorchSurrogate(
+        torch.nn.Sequential(
+            torch.nn.Linear(2, 4), torch.nn.ReLU(), torch.nn.Linear(4, 2)
+        )
+    )
+    assert two.check_fit(_data((_target(), _target()))) is None
+    assert isinstance(two.check_fit(_data((_target(),))), str)
     inner = RBFSurrogate(GaussianKernel())
     wrapped = PostFitSurrogate(inner)
     data = _data((_target(),))

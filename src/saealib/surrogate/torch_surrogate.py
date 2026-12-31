@@ -104,21 +104,12 @@ class TorchSurrogate(RegressionSurrogate):
         """Return the readable output width of ``module``, or ``None``."""
         import torch.nn as nn
 
-        if isinstance(module, nn.Sequential):
-            for child in reversed(module):
-                if child is None:
-                    continue
-                width = TorchSurrogate._module_output_width(child)
-                if width is not None:
-                    return width
-            return None
-        out_features = getattr(module, "out_features", None)
-        if isinstance(out_features, int) and not isinstance(out_features, bool):
-            return out_features
-        for child in reversed(list(module.children())):
-            width = TorchSurrogate._module_output_width(child)
-            if width is not None:
-                return width
+        if type(module) is nn.Linear:
+            return module.out_features
+        if type(module) is nn.Sequential:
+            children = list(module)
+            if children and type(children[-1]) is nn.Linear:
+                return children[-1].out_features
         return None
 
     def check_fit(self, data: Any) -> bool | str | None:

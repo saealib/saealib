@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import warnings
+import weakref
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, ClassVar, NamedTuple, cast
 
@@ -464,9 +465,43 @@ def _warn_constraint_fallback(manager: Any, reason: str) -> None:
     )
 
 
+class _FallbackModelMemory:
+    """Identify the surrogate a default manager stopped fitting constraints for."""
+
+    __slots__ = ("_identifier", "_reference")
+
+    def __init__(self, model: Any) -> None:
+        self._identifier = id(model)
+        try:
+            self._reference: weakref.ReferenceType[Any] | None = weakref.ref(model)
+        except TypeError:
+            self._reference = None
+
+    def matches(self, model: Any) -> bool:
+        if self._reference is not None:
+            return self._reference() is model
+        return self._identifier == id(model)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _FallbackModelMemory:
+        memo[id(self)] = self
+        return self
+
+    def __reduce__(self) -> tuple[Any, tuple[None]]:
+        return (type(self), (None,))
+
+
 def _remember_constraint_fallback(manager: Any, reason: str) -> None:
-    manager._constraint_fallback_remembered = True
+    manager._constraint_fallback_memory = _FallbackModelMemory(manager.surrogate)
     _warn_constraint_fallback(manager, reason)
+
+
+def _warn_constraint_fit_failure(manager: Any, error: Exception) -> None:
+    warnings.warn(
+        f"{type(manager).__name__} could not fit the problem's constraints with "
+        f"{type(manager.surrogate).__name__}: {error}; {_CONSTRAINT_FALLBACK_ADVICE}",
+        RuntimeWarning,
+        stacklevel=3,
+    )
 
 
 def _rows_objectives(rows: Any, n_rows: int) -> np.ndarray:
@@ -648,7 +683,8 @@ def _apply_row_constraint_fallback(
         and _allows_constraint_fallback(manager)
     ):
         return table, None
-    if getattr(manager, "_constraint_fallback_remembered", False):
+    memory = getattr(manager, "_constraint_fallback_memory", None)
+    if memory is not None and memory.matches(manager.surrogate):
         return _without_constraints(table), None
     plans = [_fit_plan(manager, table, candidates) for candidates in candidate_batches]
     reason = _unlearnable_constraints_reason(
@@ -722,7 +758,14 @@ def _learn_with(
                 tuple(column_objectives[column] for column in cols),
             )
         targets = y[np.ix_(pick, cols)]
-        manager.surrogate.fit(x[pick], targets)
+        try:
+            manager.surrogate.fit(x[pick], targets)
+        except Exception as error:
+            if _allows_constraint_fallback(manager) and any(
+                column.channel == _CONSTRAINT_TARGET for column in table.columns
+            ):
+                _warn_constraint_fit_failure(manager, error)
+            raise
         if _has_post_fit(manager.surrogate):
             _call_post_fit(manager.surrogate, x[pick], targets, manager.progress)
 

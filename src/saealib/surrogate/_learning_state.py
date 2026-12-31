@@ -142,12 +142,15 @@ class _PredictionShapeError(ValidationError):
     def __init__(
         self, model: Any, got: tuple[int, ...], expected: tuple[int, ...]
     ) -> None:
-        self.model_name = type(model).__name__
+        self.model_name = model if isinstance(model, str) else type(model).__name__
         self.got = got
         self.expected = expected
         super().__init__(
             f"{self.model_name}.predict returned shape {got}; expected {expected}"
         )
+
+    def __reduce__(self) -> tuple[Any, tuple[Any, ...]]:
+        return (type(self), (self.model_name, self.got, self.expected))
 
 
 class _Learned:

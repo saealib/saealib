@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
 from typing import Any
 
 import numpy as np
@@ -34,12 +35,52 @@ from saealib.surrogate import (
     NearestRows,
     PerObjectiveSurrogate,
     PostFitSurrogate,
+    RegressionSurrogate,
     SingleSurrogateManager,
+    SurrogatePrediction,
 )
 
 X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
 Y_A = np.array([[1.0], [2.0], [3.0]])
 Y_B = np.array([[5.0], [6.0], [7.0]])
+
+
+def _prediction_shape_failure(_: int) -> str:
+    class WrongShapeModel(RegressionSurrogate):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            del train_x, train_y
+
+        def predict(self, test_x: Any) -> SurrogatePrediction:
+            rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+            return SurrogatePrediction.objective(value=np.zeros((rows, 2)))
+
+    archive = archive_from_rows(X, f=Y_A, g=np.array([[0.1], [0.2], [0.3]]))
+    problem = optional_constraint_sphere_problem(constrained=True)
+    manager = SingleSurrogateManager(WrongShapeModel(), targets=["f"], rows=AllRows())
+    with standalone(manager, problem=problem, rng=np.random.default_rng(0)):
+        manager.predict(X[:1], archive, refit=True)
+    return "no error"
+
+
+def _double_value(value: int) -> int:
+    return value * 2
+
+
+def test_prediction_shape_error_survives_process_pool() -> None:
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        failed = pool.submit(_prediction_shape_failure, 0)
+        finished = pool.submit(_double_value, 21)
+        assert finished.result(timeout=60) == 42
+        with pytest.raises(ValidationError) as caught:
+            failed.result(timeout=60)
+    error = caught.value
+    assert type(error).__name__ == "_PredictionShapeError"
+    assert getattr(error, "model_name") == "WrongShapeModel"
+    assert getattr(error, "got") == (1, 2)
+    assert getattr(error, "expected") == (1, 1)
+    assert "WrongShapeModel.predict returned shape (1, 2); expected (1, 1)" in str(
+        error
+    )
 
 
 def test_state_survives_in_place_updates_and_restores_previous_model() -> None:

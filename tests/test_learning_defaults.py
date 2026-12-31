@@ -33,6 +33,7 @@ from saealib import (
     PreSelectionStrategy,
     Problem,
     RBFSurrogate,
+    ReplaceComponent,
     SequentialSelection,
     SerialEvaluator,
     SwapMutation,
@@ -767,6 +768,8 @@ def test_model_that_cannot_fit_constraints_falls_back_and_warns(
     fallback = _warning_codes(optimizer, problem, "constraint_learning_fallback")
     assert len(fallback) == 1
     assert "objective values only" in fallback[0].message
+    assert "LocalSurrogateManager(model)" in fallback[0].message
+    assert "PerObjectiveSurrogate([...])" in fallback[0].message
     assert _error_codes(optimizer, problem, "check_fit_refused") == []
     FIT_COLUMNS.clear()
     with (
@@ -857,6 +860,66 @@ def test_default_manager_refits_on_rows_the_objective_alone_uses(
     assert ObjectiveOnlyModel.widths[:2] == [2, 1]
     assert ObjectiveOnlyModel.inputs[0].shape[0] == 2
     assert ObjectiveOnlyModel.inputs[1].shape[0] == 4
+
+
+def test_replacing_model_after_constraint_fallback_learns_constraints_again(
+    checked_runtime: Any,
+) -> None:
+    problem = _constrained_problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=ObjectiveOnlyModel(),
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    FIT_COLUMNS.clear()
+    with (
+        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.step()
+        runtime.step()
+        runtime.request(
+            ReplaceComponent("strategy.surrogate_manager.surrogate", RecordingModel())
+        )
+        runtime.run()
+    assert FIT_COLUMNS
+    assert set(FIT_COLUMNS) == {2}
+
+
+def test_default_manager_rejects_objective_columns_with_wrong_row_count(
+    checked_runtime: Any,
+) -> None:
+    class WrongRowsModel(ObjectiveOnlyModel):
+        def predict(self, test_x: Any) -> SurrogatePrediction:
+            rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
+            return SurrogatePrediction.objective(value=np.ones((rows + 1, 1)))
+
+    ObjectiveOnlyModel.widths.clear()
+    ObjectiveOnlyModel.inputs.clear()
+    problem = _constrained_problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=WrongRowsModel(),
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with (
+            pytest.raises(ValidationError, match="returned shape"),
+            checked_runtime(optimizer, seed=0) as runtime,
+        ):
+            runtime.run()
+    assert not any(
+        "learning objective values only" in str(item.message)
+        for item in caught
+        if issubclass(item.category, RuntimeWarning)
+    )
+    assert ObjectiveOnlyModel.widths
+    assert set(ObjectiveOnlyModel.widths) == {2}
 
 
 def test_default_manager_rejects_other_prediction_shapes(
@@ -974,12 +1037,73 @@ def test_default_torch_without_readable_output_layer_uses_shape_fallback(
     assert result.fe > 0
 
 
+@pytest.mark.parametrize("shape", ["registered_first", "sequential_mean"])
+def test_default_torch_with_uncertain_output_width_uses_shape_fallback(
+    shape: str, checked_runtime: Any
+) -> None:
+    torch = pytest.importorskip("torch")
+    from saealib.surrogate import TorchSurrogate
+
+    class ColumnMean(torch.nn.Module):
+        def forward(self, values: Any) -> Any:
+            return values.mean(dim=1, keepdim=True)
+
+    class RegisteredFirst(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.head = torch.nn.Linear(2, 1)
+            self.body = torch.nn.Linear(2, 8)
+
+        def forward(self, values: Any) -> Any:
+            return self.head(values)
+
+    if shape == "registered_first":
+        module: Any = RegisteredFirst()
+    else:
+        module = torch.nn.Sequential(torch.nn.Linear(2, 8), ColumnMean())
+    problem = _constrained_problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=TorchSurrogate(module, epochs=0),
+        initializer=LHSInitializer(6, 6),
+        termination=max_fe(10),
+    )
+    with (
+        pytest.warns(RuntimeWarning, match="learning objective values only") as caught,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        result = runtime.run()
+    assert any("LocalSurrogateManager(model)" in str(item.message) for item in caught)
+    assert result.fe > 0
+
+
 def test_explicit_constraint_targets_keep_shape_error_with_advice(
     checked_runtime: Any,
 ) -> None:
     problem = _constrained_problem()
     manager = SingleSurrogateManager(
         ObjectiveOnlyModel(), targets=["f", "g"], rows=AllRows()
+    )
+    optimizer = _manager_optimizer(problem, manager)
+    with (
+        pytest.raises(ValidationError, match="returned shape") as error,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+    assert "LocalSurrogateManager(model)" in str(error.value)
+    assert "PerObjectiveSurrogate([...])" in str(error.value)
+
+
+def test_explicit_candidate_manager_keeps_shape_error_with_advice(
+    checked_runtime: Any,
+) -> None:
+    problem = _constrained_problem()
+    manager = SingleSurrogateManager(
+        ObjectiveOnlyModel(),
+        targets=["f", "g"],
+        rows=AllRows(),
+        fit_scope="candidate",
     )
     optimizer = _manager_optimizer(problem, manager)
     with (
@@ -2100,18 +2224,29 @@ def test_default_manager_fit_error_is_not_hidden(
     checked_runtime: Any,
 ) -> None:
     problem = _constrained_problem()
+    failure = RuntimeError("surrogate fit failed")
+
+    class FailingModel(RecordingModel):
+        def fit(self, train_x: Any, train_y: Any) -> None:
+            raise failure
+
     optimizer = Optimizer(
         problem,
         strategy=IndividualBasedStrategy(0.5),
-        surrogate=RecordingModel(fail_fit=True),
+        surrogate=FailingModel(),
         initializer=FixedInitializer([[-1.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
         termination=max_fe(6),
     )
     with (
-        pytest.raises(RuntimeError, match="surrogate fit failed"),
+        pytest.raises(RuntimeError) as raised,
+        pytest.warns(RuntimeWarning) as caught,
         checked_runtime(optimizer, seed=0) as runtime,
     ):
         runtime.run()
+    assert raised.value is failure
+    warning_text = " ".join(str(item.message) for item in caught)
+    assert "LocalSurrogateManager(model)" in warning_text
+    assert "PerObjectiveSurrogate([...])" in warning_text
 
 
 def test_mixed_learned_and_computed_channel_without_std_keeps_learned_column() -> None:

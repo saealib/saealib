@@ -69,6 +69,10 @@ def _validate_data(
     for key, value in data.items():
         attr = schema[key]
         array = np.asarray(value)
+        if np.dtype(attr.dtype) == np.dtype(object):
+            if array.shape != attr.shape:
+                raise ValidationError(f"invalid shape for archive column {key!r}")
+            continue
         if array.dtype == np.dtype(object) or array.dtype != np.dtype(attr.dtype):
             raise ValidationError(f"invalid dtype for archive column {key!r}")
         if array.shape != attr.shape:

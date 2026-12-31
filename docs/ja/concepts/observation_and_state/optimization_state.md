@@ -12,7 +12,7 @@ page_type: concept
 ## OptimizationStateの役割
 
 `OptimizationState`は、`Runtime.iterate()`や`Runtime.run()`を通じて得られるスナップショットです。
-すべての属性は読み取り専用で、フィールドへの代入や削除は`AttributeError`になります。`population`、`archive`、`pareto_archive`のようなコレクションも読み取り専用ビューであり、配列は`get_array()`で読みます。
+すべての属性は読み取り専用で、フィールドへの代入や削除は`AttributeError`になります。`population`、`archive`、`pareto_archive`、`archives`の値のようなコレクションも読み取り専用ビューであり、配列は`get_array()`で読みます。`archives`はライブラリの`main`、`pareto`、`evaluations`とその最適化が宣言した手法のアーカイブを公開し、スナップショットは凍結した行と配列を保持します。
 コンポーネントは状態全体を変更可能なストアとして受け取りません。戦略は作業用PopulationとArchiveを引数として受け取り、コントローラーはコマンドを決めるためだけに観測を受け取ります。
 
 Runtimeは各公開境界で新しい観測を作ります。現在の観測を`x`、`f`、`fe`、`gen`、`history`、`ctx`を持つ`Result`に変換するには`runtime.result()`を使います。
@@ -29,6 +29,7 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 | `population` | 現在の`Population`の読み取り専用ビュー |
 | `archive` | 評価済み解の`Archive`の読み取り専用ビュー |
 | `pareto_archive` | ParetoArchiveの読み取り専用ビュー |
+| `archives` | 名前付きアーカイブ（`main`、`pareto`、`evaluations`と宣言された手法のアーカイブ）の読み取り専用マップ |
 | `problem` | 読み取り専用の`ProblemView`。目的評価の直接入口は拒否され、制約は読み取り専用参照です |
 | `direction` | 読み取り専用の目的方向配列 |
 | `n_obj` | 目的数 |

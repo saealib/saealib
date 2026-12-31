@@ -187,6 +187,9 @@ class _RoleHooks:
     shared_at : callable or None
         Returns the shared-value view of the optimization at one position and
         component.
+    archives_at : callable or None
+        Returns the named-archive view of the optimization at one position and
+        component.
     standalone : bool
         Whether the hooks belong to a ``standalone`` block rather than a run.
     finished_inner_generations_at : callable or None
@@ -199,6 +202,7 @@ class _RoleHooks:
     journal: _TrialJournal | None = None
     progress_at: Callable[[Any], Any] | None = None
     shared_at: Callable[[Any, Any], Any] | None = None
+    archives_at: Callable[[Any, Any], Any] | None = None
     finished_inner_generations_at: Callable[[Any, int], None] | None = None
     standalone: bool = False
     _sequence: int = 0
@@ -231,17 +235,19 @@ class _RoleHooks:
             standalone=self.standalone,
         )
         if self.shared_at is not None:
+            from saealib.component._archives import AccessVersions
             from saealib.component._shared import _SharedView
 
             original_shared_at = self.shared_at
             values: dict[str, Any] | None = None
+            versions = AccessVersions()
 
             def shared_at(_position: Any, part: Any) -> Any:
                 nonlocal values
                 if values is None:
                     current = original_shared_at(position, component)
                     values = dict(current._values)
-                return _SharedView(values, part, lambda: copied.journal)
+                return _SharedView(values, part, lambda: copied.journal, versions)
 
             copied.journal = _TrialJournal()
             copied.shared_at = shared_at

@@ -574,6 +574,97 @@ def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]
     return tuple(found)
 
 
+def _archive_diagnostics(
+    part: _OptimizationPart, problem: object
+) -> tuple[Diagnostic, ...]:
+    """Validate declared named archives and report who accesses each one."""
+    from saealib.component._access import resolved_names
+    from saealib.component._archives import (
+        LIBRARY_ARCHIVES,
+        archive_declarations,
+    )
+
+    del problem
+    try:
+        writers, readers = archive_declarations(part)
+    except Exception:
+        return ()
+    found: list[Diagnostic] = []
+    for name in LIBRARY_ARCHIVES:
+        for position in writers.get(name, ()):
+            component = part.tree[position]
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="reserved_archive_name",
+                    message=(
+                        f"{type(component).__name__} writes the library archive "
+                        f"'archives.{name}'; only the library writes "
+                        f"{', '.join(LIBRARY_ARCHIVES)}"
+                    ),
+                    path=position,
+                    resolutions=(
+                        f"Remove 'archives.{name}' from writes; read it instead "
+                        "if the component needs its rows.",
+                    ),
+                )
+            )
+    for name, positions in readers.items():
+        if name in LIBRARY_ARCHIVES or name in writers:
+            continue
+        for position in positions:
+            component = part.tree[position]
+            found.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="missing_archive_writer",
+                    message=(
+                        f"{type(component).__name__} reads archives.{name}, but "
+                        "the optimization has no writer for it; add a writer "
+                        f"declaring 'archives.{name}' in writes on the component "
+                        "that replaces it"
+                    ),
+                    path=position,
+                    resolutions=(
+                        f"Add 'archives.{name}' to the writes declaration of the "
+                        "component that owns the archive.",
+                    ),
+                )
+            )
+    for position in part.positions:
+        component = part.tree[position]
+        try:
+            reads = [
+                name[9:]
+                for name in resolved_names(component, "reads")
+                if name.startswith("archives.")
+            ]
+            writes = [
+                name[9:]
+                for name in resolved_names(component, "writes")
+                if name.startswith("archives.")
+            ]
+        except Exception:
+            continue
+        if not reads and not writes:
+            continue
+        parts: list[str] = []
+        if reads:
+            parts.append("reads " + ", ".join(f"'archives.{name}'" for name in reads))
+        if writes:
+            parts.append("writes " + ", ".join(f"'archives.{name}'" for name in writes))
+        found.append(
+            Diagnostic(
+                severity=Severity.INFO,
+                code="archive_access",
+                message=f"{type(component).__name__} {'; '.join(parts)}",
+                path=position,
+                resolutions=(),
+            )
+        )
+    return tuple(found)
+
+
 def _repair_diagnostics(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
@@ -762,4 +853,5 @@ def _problem_component_checks(
         *_check_constraint_columns(part, problem),
         *_repair_diagnostics(part, problem),
         *_access_declaration_diagnostics(part, problem),
+        *_archive_diagnostics(part, problem),
     )

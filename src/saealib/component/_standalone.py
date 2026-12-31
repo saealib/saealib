@@ -157,11 +157,14 @@ def standalone(
         nonlocal finished_inner
         finished_inner = count
 
+    from saealib.component._archives import AccessVersions
+
+    versions = AccessVersions()
     hooks = _RoleHooks(journal=_TrialJournal(), standalone=True)
     hooks.progress_at = progress_at
     hooks.finished_inner_generations_at = finished_inner_generations_at
     hooks.shared_at = lambda position, part: _SharedView(
-        values, part, lambda: hooks.journal
+        values, part, lambda: hooks.journal, versions
     )
     generator = _standalone_generator() if rng is None else rng
     store = _BindingStore(hooks=hooks)

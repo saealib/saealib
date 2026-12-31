@@ -151,12 +151,19 @@ def _declared_names(component: Any) -> tuple[str, ...]:
 class _SharedView:
     """The shared values as one component may use them."""
 
-    __slots__ = ("_component", "_journal", "_values")
+    __slots__ = ("_component", "_journal", "_values", "_versions")
 
-    def __init__(self, values: dict[str, Any], component: Any, journal: Any) -> None:
+    def __init__(
+        self,
+        values: dict[str, Any],
+        component: Any,
+        journal: Any,
+        versions: Any = None,
+    ) -> None:
         self._values = values
         self._component = component
         self._journal = journal
+        self._versions = versions
 
     def _refuse(self, message: str, code: str) -> ConfigurationError:
         return ConfigurationError(
@@ -192,6 +199,16 @@ class _SharedView:
                 f"value for; {advice}",
                 "unknown_shared_value",
             )
+        if self._versions is not None:
+            from saealib.component._bindings import _binding_of
+            from saealib.component.base import _write_is_internal
+
+            binding = _binding_of(component)
+            hooks = None if binding is None else binding.hooks
+            if _write_is_internal(component) or bool(
+                hooks is not None and getattr(hooks, "standalone", False)
+            ):
+                self._versions.note_read(component, f"shared.{name}", self._journal())
         return _handed(self._values[name])
 
     def __setitem__(self, name: str, value: Any) -> None:
@@ -219,6 +236,9 @@ class _SharedView:
                 "shared_write_outside_step",
             )
         checked = _shared_value(name, value)
+        path = f"shared.{name}"
+        if self._versions is not None:
+            self._versions.check_write(component, path)
         values = self._values
         old = values.get(name, _MISSING)
         if old is _MISSING:
@@ -229,6 +249,8 @@ class _SharedView:
             journal.record_restore(
                 lambda values=values, name=name, old=old: values.__setitem__(name, old)
             )
+        if self._versions is not None:
+            self._versions.record_write(component, path, journal)
         values[name] = checked
 
     def __contains__(self, name: object) -> bool:

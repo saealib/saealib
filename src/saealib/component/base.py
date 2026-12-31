@@ -29,6 +29,15 @@ name of the construction record described further down.
     for the trial and restored when it fails, and they are refused outside the
     component's own methods or outside a step.  Assigning, deleting, or
     declaring ``shared`` is rejected like the other reserved names.
+``archives``
+    The named archives of the optimization the component belongs to.  A
+    component reads the archives it declares in ``reads`` and replaces the
+    method archives it declares in ``writes`` as ``self.archives[name] = rows``;
+    the library archives ``main``, ``pareto``, and ``evaluations`` are read-only
+    for components.  Reading or writing an undeclared archive, or writing a
+    library archive, raises :class:`~saealib.exceptions.ConfigurationError`.
+    Assigning, deleting, or declaring ``archives`` is rejected like the other
+    reserved names.
 ``pending``
     The view that holds a change for the run's next commit point.  On a
     component a running tree binds, ``component.pending.name = value`` and
@@ -333,6 +342,30 @@ def _shared_property() -> property:
     )
 
 
+def _archives_property() -> property:
+    """Build the read-only property of the optimization's named archives."""
+
+    def get(component: Component) -> Any:
+        _declared_read(component, "archives")
+        binding = _bound_component(component, "archives")
+        read = None if binding.hooks is None else binding.hooks.archives_at
+        if read is None:
+            raise ConfigurationError(
+                f"{type(component).__name__} is bound without named archives; "
+                "use named archives inside a run",
+                code="component_unbound",
+            )
+        return read(binding.position, component)
+
+    def set_(component: Component, value: Any) -> NoReturn:
+        _refuse_reserved("assign", component, "archives")
+
+    def delete(component: Component) -> NoReturn:
+        _refuse_reserved("delete", component, "archives")
+
+    return property(get, set_, delete, doc="Named archives of the optimization.")
+
+
 def _pending_property() -> property:
     """Build the read-only property of the pending view."""
 
@@ -358,6 +391,7 @@ _RESERVED_DESCRIPTORS: Final = {
     "pending": _pending_property(),
     "progress": _progress_property(),
     "shared": _shared_property(),
+    "archives": _archives_property(),
 }
 _RESERVED_NAMES: Final = frozenset(_RESERVED_DESCRIPTORS)
 
@@ -624,9 +658,9 @@ class Component(metaclass=ComponentMeta):
     """Base class of a component.
 
     A subclass holds its children in plain attributes and may define any
-    attribute except ``rng``, ``problem``, ``pending``, ``progress``, and
-    ``shared``, which a run binds, and ``__saealib_construction__``, which holds
-    the record of its construction.
+    attribute except ``rng``, ``problem``, ``pending``, ``progress``,
+    ``shared``, and ``archives``, which a run binds, and
+    ``__saealib_construction__``, which holds the record of its construction.
 
     Attributes
     ----------
@@ -652,6 +686,7 @@ class Component(metaclass=ComponentMeta):
     pending: Any = _RESERVED_DESCRIPTORS["pending"]
     progress: Any = _RESERVED_DESCRIPTORS["progress"]
     shared: Any = _RESERVED_DESCRIPTORS["shared"]
+    archives: Any = _RESERVED_DESCRIPTORS["archives"]
     reads: tuple[str, ...] | property = ()
     writes: tuple[str, ...] | property = ()
 

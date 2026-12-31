@@ -915,7 +915,7 @@ class Optimizer(Component):
             stored_rows,
             archive,
             pareto_archive,
-            columns=(),
+            columns=None,
             problem=self.problem,
         )
         return Proposal(candidates=candidates, plan=plan)

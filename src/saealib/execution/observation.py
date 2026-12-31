@@ -74,6 +74,10 @@ class OptimizationState:
         Published archive, read-only.
     pareto_archive : ParetoArchive
         Published Pareto archive, read-only.
+    archives : Mapping
+        Read-only mapping from archive names to read-only collection views.
+        The library archives are ``main``, ``pareto``, and ``evaluations``;
+        declared method archives follow their names.
     problem : ProblemView
         Read-only view of the problem the run evaluates.
     direction : numpy.ndarray
@@ -114,6 +118,7 @@ class OptimizationState:
 
     __slots__ = (
         "_archive",
+        "_archives",
         "_comparator",
         "_data",
         "_decision_count",
@@ -145,6 +150,7 @@ class OptimizationState:
     _decision_count: int
     _population: Any
     _archive: Any
+    _archives: Any
     _comparator: Any
     _key: Any
     _surrogate_accuracy: Any
@@ -173,6 +179,7 @@ class OptimizationState:
         population: Any,
         archive: Any,
         pareto_archive: Any,
+        archives: Mapping[str, Any] | None = None,
         problem: Any,
         direction: Any,
         n_obj: int,
@@ -188,6 +195,12 @@ class OptimizationState:
         tree: Any = None,
     ) -> None:
         direction = _frozen_array(direction)
+        named = {"main": archive, "pareto": pareto_archive}
+        if archives is not None:
+            named.update(archives)
+        views = MappingProxyType(
+            {name: _read_only_collection_value(value) for name, value in named.items()}
+        )
         setters = (
             ("_step", int(step)),
             ("_gen", int(gen)),
@@ -198,8 +211,9 @@ class OptimizationState:
             ),
             ("_decision_count", int(decision_count)),
             ("_population", _read_only_collection_value(population)),
-            ("_archive", _read_only_collection_value(archive)),
-            ("_pareto_archive", _read_only_collection_value(pareto_archive)),
+            ("_archive", views["main"]),
+            ("_pareto_archive", views["pareto"]),
+            ("_archives", views),
             ("_position", position),
             (
                 "_problem",
@@ -256,14 +270,27 @@ class OptimizationState:
         )
         return clone
 
+    def _with_archives(self, updates: Mapping[str, Any]) -> OptimizationState:
+        """Return an instance of this observation with replaced archive views."""
+        clone = object.__new__(OptimizationState)
+        for name in OptimizationState.__slots__:
+            object.__setattr__(clone, name, object.__getattribute__(self, name))
+        named = dict(object.__getattribute__(self, "_archives"))
+        for name, value in updates.items():
+            named[name] = _read_only_collection_value(value)
+        object.__setattr__(clone, "_archives", MappingProxyType(named))
+        return clone
+
     def _with_pareto_archive(self, pareto_archive: Any) -> OptimizationState:
         """Return an instance of this observation with a replaced Pareto archive."""
         clone = object.__new__(OptimizationState)
         for name in OptimizationState.__slots__:
             object.__setattr__(clone, name, object.__getattribute__(self, name))
-        object.__setattr__(
-            clone, "_pareto_archive", _read_only_collection_value(pareto_archive)
-        )
+        view = _read_only_collection_value(pareto_archive)
+        object.__setattr__(clone, "_pareto_archive", view)
+        named = dict(object.__getattribute__(self, "_archives"))
+        named["pareto"] = view
+        object.__setattr__(clone, "_archives", MappingProxyType(named))
         return clone
 
     def _with_collections(
@@ -273,13 +300,17 @@ class OptimizationState:
         clone = object.__new__(OptimizationState)
         for name in OptimizationState.__slots__:
             object.__setattr__(clone, name, object.__getattribute__(self, name))
+        archive_view = _read_only_collection_value(archive)
+        pareto_view = _read_only_collection_value(pareto_archive)
         object.__setattr__(
             clone, "_population", _read_only_collection_value(population)
         )
-        object.__setattr__(clone, "_archive", _read_only_collection_value(archive))
-        object.__setattr__(
-            clone, "_pareto_archive", _read_only_collection_value(pareto_archive)
-        )
+        object.__setattr__(clone, "_archive", archive_view)
+        object.__setattr__(clone, "_pareto_archive", pareto_view)
+        named = dict(object.__getattribute__(self, "_archives"))
+        named["main"] = archive_view
+        named["pareto"] = pareto_view
+        object.__setattr__(clone, "_archives", MappingProxyType(named))
         return clone
 
     def _with_evaluation_counts(
@@ -305,7 +336,11 @@ class OptimizationState:
         clone = object.__new__(OptimizationState)
         for name in OptimizationState.__slots__:
             object.__setattr__(clone, name, object.__getattribute__(self, name))
-        object.__setattr__(clone, "_archive", _read_only_collection_value(archive))
+        view = _read_only_collection_value(archive)
+        object.__setattr__(clone, "_archive", view)
+        named = dict(object.__getattribute__(self, "_archives"))
+        named["main"] = view
+        object.__setattr__(clone, "_archives", MappingProxyType(named))
         object.__setattr__(clone, "_fe", int(fe))
         object.__setattr__(clone, "_problem", representative.problem)
         object.__setattr__(clone, "_direction", representative.direction)
@@ -351,6 +386,11 @@ class OptimizationState:
     def pareto_archive(self) -> Any:
         """Return the published Pareto archive, read-only."""
         return self._pareto_archive
+
+    @property
+    def archives(self) -> Mapping[str, Any]:
+        """Return the published named archives as read-only views."""
+        return self._archives
 
     @property
     def problem(self) -> Any:

@@ -567,6 +567,8 @@ class _PreparedOptimization:
         self.staged: dict[str, StagedColumns] = {}
         self.declared: dict[Position, frozenset[str]] = owner._declared_names
         self.collections: dict[str, Any] = {}
+        self.other_collections: dict[str, Any] = {}
+        self.archive_names: tuple[str, ...] = ()
         self.completion = owner.completion
         self.refilling = owner.refill
         self.facts_changed = False
@@ -576,12 +578,16 @@ class _PreparedOptimization:
 
     def prepare_facts(self) -> None:
         """Read the declarations and facts of this optimization's new tree."""
+        from saealib.component._access import declaration_problem
+        from saealib.component._archives import method_archive_names
         from saealib.execution._driver import _columns
 
         part = self.commit._applied_parts[self.position]
-        attributes, declared, first = _columns(
-            self.problem, part, call=self.commit._user_call
-        )
+        with declaration_problem(self.tables.store.problem_view(self.problem)):
+            attributes, declared, first = _columns(
+                self.problem, part, call=self.commit._user_call
+            )
+            self.archive_names = method_archive_names(part)
         self.declared = declared
         self._migrate(attributes, declared, first)
         self._read_facts()
@@ -673,6 +679,89 @@ class _PreparedOptimization:
             for slot in ("population", "archive", "pareto_archive"):
                 replaced.setdefault(slot, self.values[slot])
         self.collections = replaced
+        self._migrate_named_archives(attributes, first, leaving)
+
+    def _align_named_archive(
+        self,
+        base: Any,
+        attributes: list[Any],
+        first: dict[str, Position],
+        leaving: set[str],
+        protected_extra: frozenset[str] = frozenset(),
+    ) -> Any:
+        """Return ``base`` with the optimization's new declared columns."""
+        from saealib.execution._driver import _copy_collection
+
+        schema = dict(base.schema)
+        protected = base._reserved_columns() | {"x"} | set(protected_extra)
+        add: list[Any] = []
+        for attribute in attributes:
+            name = attribute.name
+            existing = schema.get(name)
+            declared_at = first.get(name)
+            if existing is not None and declared_at is not None:
+                same = self.commit._user_call(
+                    declared_at,
+                    lambda existing=existing, attribute=attribute: (
+                        _same_column_spec(existing, attribute)
+                    ),
+                )
+                if not same:
+                    error = _config_error(
+                        declared_at,
+                        f"the declaration of {name!r} conflicts with the archive "
+                        f"column: {existing} vs {attribute}",
+                        _DECLARATION,
+                    )
+                    raise _RejectionError(declared_at, error)
+            elif name not in protected and existing is None:
+                add.append(attribute)
+        drop = [name for name in sorted(leaving - protected) if name in schema]
+        if not add and not drop:
+            return base
+        copy = _copy_collection(base)
+        for attribute in add:
+            self.commit._user_call(
+                first[attribute.name],
+                lambda attribute=attribute, copy=copy: copy.add_columns([attribute]),
+            )
+        if drop:
+            copy.drop_columns(drop)
+        return copy
+
+    def _migrate_named_archives(
+        self,
+        attributes: list[Any],
+        first: dict[str, Position],
+        leaving: set[str],
+    ) -> None:
+        """Align evaluations and method archives with the new tree."""
+        from saealib.execution._driver import _EVALUATION_COLUMNS, _empty_archive_like
+
+        published = self.owner.published
+        if published.evaluations is not None:
+            self.other_collections["evaluations"] = self._align_named_archive(
+                published.evaluations,
+                attributes,
+                first,
+                leaving,
+                frozenset(_EVALUATION_COLUMNS),
+            )
+        archives = dict(published.method_archives)
+        for name, archive in list(archives.items()):
+            archives[name] = self._align_named_archive(
+                archive, attributes, first, leaving
+            )
+        template = self.collections.get("archive")
+        if template is None:
+            template = self.values.get("archive", published.archive)
+        for name in self.archive_names:
+            if name in archives:
+                continue
+            empty = _empty_archive_like(template)
+            empty._aliases.clear()
+            archives[name] = empty
+        self.other_collections["method_archives"] = archives
 
     def _apply_staged_operations(
         self, operations: Any, copy: Any, declared_now: frozenset[str]
@@ -879,6 +968,8 @@ class _PreparedOptimization:
         published = owner.published
         if self.collections:
             published = replace(published, **self.collections)
+        if self.other_collections:
+            published = replace(published, **self.other_collections)
         owner._published = published
         owner._declared_names = self.declared
         owner.completion = self.completion

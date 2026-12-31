@@ -12,7 +12,7 @@ It carries the run's counters, working collections, problem view, comparator, an
 ## OptimizationState's role
 
 `OptimizationState` is a snapshot returned by `Runtime.step()` indirectly through `Runtime.iterate()` or `Runtime.run()`.
-All attributes are read-only: assigning or deleting a field raises `AttributeError`. Collections such as `population`, `archive`, and `pareto_archive` are read-only views; read their arrays with `get_array()`.
+All attributes are read-only: assigning or deleting a field raises `AttributeError`. Collections such as `population`, `archive`, `pareto_archive`, and the values in `archives` are read-only views; read their arrays with `get_array()`. The `archives` mapping exposes the library archives `main`, `pareto`, and `evaluations` plus the declared method archives of that optimization; snapshots keep their own frozen rows and arrays.
 A component does not receive the whole state as a mutable store; a strategy receives the working population and archive as arguments, and a controller receives the observation only to decide commands.
 
 The runtime creates a new observation at each publication boundary. Use `runtime.result()` to turn the current observation into a `Result` with `x`, `f`, `fe`, `gen`, `history`, and `ctx`.
@@ -31,6 +31,7 @@ When the main archive holds no true answer inside the bounds, `Result.x` and `Re
 | `population` | Read-only view of the current `Population` |
 | `archive` | Read-only view of the `Archive` of evaluated solutions |
 | `pareto_archive` | Read-only view of the Pareto archive |
+| `archives` | Read-only mapping of named archives: `main`, `pareto`, `evaluations`, and declared method archives |
 | `problem` | Read-only `ProblemView`; direct objective entry points are refused and constraints are read-only references |
 | `direction` | Read-only objective direction array |
 | `n_obj` | Number of objectives |

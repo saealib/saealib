@@ -168,6 +168,41 @@ def test_a_failed_operation_keeps_the_published_state_and_can_be_retried() -> No
     run_machine(RunFailureMachine)
 
 
+def test_a_retried_run_maps_identity_and_keeps_recovered_rows() -> None:
+    run = CheckedRun(
+        direction=-1.0,
+        on_failure="skip",
+        guesses=1,
+        budget=None,
+        on_rejection="stop",
+    )
+    run.advance()
+    run.fail("commit", InjectedError("commit 0"))
+    run.advance()
+    run.request(Change("evaluate", 0.3))
+    run.advance()
+    run.fail("commit", InjectedError("commit 0"), InjectedError("commit 1"))
+    run.advance()
+    run.fail("apply", InjectedError("apply 0"), InjectedError("apply 1"))
+    run.advance()
+    run.request(Change("set", 0.2))
+    run.advance()
+    run.advance()
+    recovered = {tuple(map(float, point)) for point in run.unused}
+    assert len(recovered) == 2
+    observation = run.runtime.optimizer.observation
+    archive_x = [tuple(map(float, row)) for row in observation.archive.get_array("x")]
+    archive_ids = observation.archive.get_array("id").tolist()
+    recovered_ids = {
+        int(candidate_id)
+        for candidate_id, point in zip(archive_ids, archive_x, strict=True)
+        if point in recovered
+    }
+    assert len(recovered_ids) == len(recovered)
+    assert recovered_ids.isdisjoint(observation.population.get_array("id").tolist())
+    run.finish()
+
+
 @pytest.mark.parametrize("kind", (InjectedError, KeyboardInterrupt))
 @pytest.mark.parametrize("place", ("request", "generation", "commit", "end"))
 def test_a_failing_handler_keeps_no_other_handler_from_its_events(place, kind) -> None:

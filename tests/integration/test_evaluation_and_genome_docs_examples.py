@@ -52,7 +52,7 @@ def test_the_evaluation_plan_example_runs(language: str) -> None:
     request = plan.requests[0]
     assert request.candidate_ids.tolist() == [3, 5]
     assert request.replicates == 2
-    assert request.fidelity == 1
+    assert request.fidelity is None
     assert request.metadata == {"source": "docs"}
 
 

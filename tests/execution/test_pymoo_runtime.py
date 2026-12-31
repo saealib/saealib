@@ -14,6 +14,7 @@ from _support.collection_helpers import (
     SAMPLE_GENOMES,
     SURROGATE_SOURCE_CODE,
     TRUE_SOURCE_CODE,
+    assert_same_collection_rows,
     assert_same_collections,
     collection_ids,
     objective_source_codes,
@@ -68,7 +69,6 @@ from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
-    ValidationError,
 )
 from saealib.execution._component_streams import _standalone
 from saealib.execution._random_streams import _derive_stream
@@ -888,10 +888,8 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
         hard_max_fe=5,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        with pytest.raises(
-            ValidationError, match="plan evaluates 4 rows and the trial may evaluate 1"
-        ):
-            run.step()
+        assert run.step() is StepStatus.FINISHED
+        assert run.optimization.finish_reason == "hard_max_fe"
         assert (run.ledger.charged, len(evaluator.submitted)) == (4, 1)
 
     engine = PymooGA(pop_size=4)
@@ -914,12 +912,8 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
         assert drive_limited(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert obs.finish_reason == "hard_max_fe"
-        assert (obs.fe, obs.decision_count) == (5, 1)
-        assert [len(request.candidate_ids) for request in evaluator.submitted] == [
-            4,
-            1,
-        ]
-        _assert_mirrored(obs.population, component)
+        assert (obs.fe, obs.decision_count) == (4, 0)
+        assert [len(request.candidate_ids) for request in evaluator.submitted] == [4]
 
     evaluator = ScriptedEvaluator()
     with strategy_runtime_context(
@@ -932,9 +926,9 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
         hard_max_fe=5,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        with pytest.raises(ConfigurationError, match="received 1 of 4"):
-            run.step()
-        assert (run.ledger.charged, len(evaluator.submitted)) == (5, 2)
+        assert run.step() is StepStatus.FINISHED
+        assert run.optimization.finish_reason == "hard_max_fe"
+        assert (run.ledger.charged, len(evaluator.submitted)) == (4, 1)
 
 
 def test_engine_seed_is_drawn_once_into_the_working_engine() -> None:
@@ -1181,7 +1175,7 @@ def test_pymoo_partial_tell_matches_across_sync_reversed_and_partial_arrivals() 
             observations.append(obs)
     for other in observations[1:]:
         for name in ("population", "archive", "pareto_archive"):
-            assert_same_collections(
+            assert_same_collection_rows(
                 getattr(observations[0], name),
                 getattr(other, name),
                 ("x", "f", "g", "cv", "objective_source", "id", "pymoo_idx"),

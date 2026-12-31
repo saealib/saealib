@@ -412,6 +412,7 @@ class ArchiveMixin:
         """Derive the ``in_bounds`` column of every row from its genome."""
         if IN_BOUNDS_COLUMN not in self._schema or not len(self):
             return
+        self._dense_genomes_view_cache = None
         inside = self._genomes_in_bounds(self.genomes)
         if not np.array_equal(self.get_array(IN_BOUNDS_COLUMN), inside):
             self.update_array(IN_BOUNDS_COLUMN, inside)
@@ -501,15 +502,31 @@ class ArchiveMixin:
         idx = self._find_idx(key_attr_val, incoming_genome)
 
         if idx is not None and self.duplicate_policy != "append":
+            existing_id = (
+                int(self.get_array("id")[idx]) if "id" in self.schema else incoming_id
+            )
+            if (
+                "id" in self.schema
+                and incoming_id is not None
+                and incoming_id != -1
+                and incoming_id != existing_id
+                and np.any(
+                    self.get_array("id")[np.arange(len(self)) != idx] == incoming_id
+                )
+            ):
+                raise ValidationError(f"Duplicate candidate id {incoming_id}")
             if self.duplicate_policy == "keep_first":
+                if (
+                    "id" in self.schema
+                    and incoming_id is not None
+                    and existing_id is not None
+                ):
+                    self._record_alias(incoming_id, existing_id)
                 return idx
 
             # A retry of the same candidate is a value-only update.  A spatial
             # duplicate from another candidate must replace the whole row so
             # that the ID remains provenance-correct.
-            existing_id = (
-                int(self.get_array("id")[idx]) if "id" in self.schema else incoming_id
-            )
             if incoming_id == existing_id and "id" in self.schema:
                 values = {
                     key: np.asarray(value, dtype=self._schema[key].dtype).reshape(
@@ -906,6 +923,7 @@ class ArchiveMixin:
             kwargs["rtol"] = self._rtol_override
         result = self.__class__(self.attrs, capacity, **kwargs)
         result._run_token = self._run_token
+        result._aliases = dict(self._aliases)
         return result
 
 

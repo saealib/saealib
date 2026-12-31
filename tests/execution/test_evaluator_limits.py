@@ -1499,7 +1499,7 @@ def test_a_budget_refusal_of_a_retry_raises_the_budget_failure() -> None:
         statuses = _drive(runtime)
         assert statuses[-1] is StepStatus.FINISHED
         assert runtime.optimization.observation.finish_reason == "hard_max_fe"
-        assert len(runtime.optimization.observation.archive) == 2
+        assert len(runtime.optimization.observation.archive) == 3
     finally:
         runtime.close()
 

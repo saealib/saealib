@@ -76,17 +76,21 @@ A hard evaluation budget smaller than the number of replicates raises `Configura
 The Runtime owns request capacity, budget, and lifecycle; `EvaluationLimits` exposes the limits an evaluator asks it to apply.
 A failure covers its own row: rows a request already computed are kept with their candidate IDs, and only the remaining rows are retried and charged again. With `on_failure="skip"` or retries, later rows of the submission still run; with `on_failure="raise"` and `retry_limit=0`, `SerialEvaluator` stops at the first failing row, while `JoblibEvaluator` evaluates every row of the request, keeps the computed ones, and then raises the first failure in row order. A row with a wrong number of objective or constraint values fails with `SerialEvaluator` and `JoblibEvaluator`; one objective value is not copied to several objectives. Among the values themselves only NaN is a failure, in an objective or raw constraint value; positive and negative infinity remain valid evaluator values, and the default violation aggregator keeps a `+inf` violation as `+inf`; a custom aggregator may return `+inf` but must not return NaN or a negative value. A custom evaluator keeps successful rows by returning them with their candidate IDs in a `PARTIAL` update or a terminal `FAILED` update carrying its error; a whole-request exception fails every row. An infinite objective or raw constraint value is kept in feedback, archives, and results, and an objective infinite on its best side ranks best and becomes the answer when it satisfies the constraints and emits one `RuntimeWarning` per run; numeric training sets leave infinite targets out of learning and built-in acquisitions that derive archive references from objectives use only rows inside the bounds with finite objective values. A failed evaluation should therefore raise an exception, or return NaN together with `on_failure="skip"`, rather than return an infinity.
 
+### Failed steps, repeats, and evaluation history
+
+A successful evaluation from a step whose application later fails is not discarded. When the next attempt uses a different plan, rows whose values arrived are recovered into the archive of the evaluated function with fresh candidate IDs; they are not passed to `tell`, and they are not charged again. A repeated evaluation of the same point in the same function keeps the first received value in the main archive, while `tell` receives the current delivery's value. When a repeat with the same arguments returns inconsistent values, the run emits one `RuntimeWarning`. On objectives whose values change between evaluations, `tell` receives the current delivery while the main archive and `result()` keep the first received value, so the archived best may differ from the current best. Failed evaluations never enter the main archive; they remain in the `evaluation` history channel only. Every attempt, including failures, is retained in the evaluation history, and request IDs are never reused or rolled back. A result of the same request delivered twice is counted once.
+
 ### Evaluation plans
 
 `EvaluationPlan` holds an ordered tuple of `PlannedEvaluation` requests and a `completion_rule`.
-`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)` returns a plan with one request for `candidate_ids`: the candidate IDs must be unique, and `request` takes the fields of `PlannedEvaluation`, namely `replicates` (a positive integer, default 1), `fidelity` (an int, float, string, or `None`), and `metadata` (a picklable mapping without the key `"fidelity"`).
+`EvaluationPlan.of(candidate_ids, *, completion_rule="all_requests_completed", **request)` returns a plan with one request for `candidate_ids`: the candidate IDs must be unique, and `request` takes the fields of `PlannedEvaluation`, namely `replicates` (a positive integer, default 1) and `metadata` (a picklable mapping). `EvaluationPlan.of` refuses a `fidelity=` keyword. `FidelityEvaluation(level)` and `FidelityPromotion(level, next_level)` take their levels positionally and also refuse the `fidelity=` keyword.
 The same candidate ID cannot appear in two requests of one plan.
 
 ```python
 from saealib import EvaluationPlan
 
 plan = EvaluationPlan.of(
-    [3, 5], replicates=2, fidelity=1, metadata={"source": "docs"}
+    [3, 5], replicates=2, metadata={"source": "docs"}
 )
 print(plan.requests[0].candidate_ids.tolist(), plan.requests[0].replicates)
 ```

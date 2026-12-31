@@ -15,6 +15,7 @@ from _support.collection_helpers import (
     SURROGATE_SOURCE_CODE,
     TRUE_SOURCE_CODE,
     UNKNOWN_SOURCE_CODE,
+    assert_same_collection_rows,
     assert_same_collections,
     collection_ids,
     constraint_source_codes,
@@ -2368,7 +2369,7 @@ def test_split_reversed_and_streaming_partial_match_sync() -> None:
                 observations.append(run.optimization.observation)
         for other in observations[1:]:
             for name in ("population", "archive"):
-                assert_same_collections(
+                assert_same_collection_rows(
                     getattr(observations[0], name),
                     getattr(other, name),
                     ("x", "f", "g", "cv", "objective_source", "id"),
@@ -3118,7 +3119,7 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
 
 
 @pytest.mark.parametrize("kind", ["ga", "pso"])
-def test_default_ratio_planner_caps_true_evaluations_to_remaining_budget(
+def test_default_ratio_planner_stops_before_an_over_budget_plan(
     kind: str,
 ) -> None:
     problem = optional_constraint_sphere_problem()
@@ -3133,22 +3134,17 @@ def test_default_ratio_planner_caps_true_evaluations_to_remaining_budget(
         seed=37,
         hard_max_fe=9,
     ) as run:
-        assert run.step() is StepStatus.ADVANCED and run.step() is StepStatus.ADVANCED
-        assert (
-            run.ledger.charged == 9 and len(run.optimization.observation.archive) == 9
-        )
-        assert len(evaluator.submitted[1].candidate_ids) == 1
-        assert len(feedback.calls[0][0]) == 5
-        assert (
-            run.step() is StepStatus.FINISHED
-            and run.optimization.finish_reason == "hard_max_fe"
-        )
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.FINISHED
+        assert run.ledger.charged == 8
+        assert len(evaluator.submitted) == 1
+        assert feedback.calls == []
+        assert run.optimization.finish_reason == "hard_max_fe"
 
 
 @pytest.mark.parametrize(
     ("build", "message"),
     [
-        (lambda ids: LedgerEvaluationPlan.of(ids[:5]), "may evaluate 1"),
         (
             lambda ids: LedgerEvaluationPlan(
                 requests=(PlannedEvaluation(candidate_ids=ids[:1]),),
@@ -3182,7 +3178,6 @@ def test_default_ratio_planner_caps_true_evaluations_to_remaining_budget(
         ),
     ],
     ids=[
-        "over-limit",
         "unknown-rule",
         "missing-next",
         "two-requests",
@@ -3709,6 +3704,32 @@ def test_empty_feedback_still_calls_on_generation_end() -> None:
         assert manager.ends == [(1, 10)]
 
 
+def test_explicit_planner_over_budget_stops_before_issuing() -> None:
+    problem = optional_constraint_sphere_problem()
+    evaluator = ScriptedEvaluator()
+    with strategy_runtime_context(
+        problem,
+        individual_strategy(
+            problem,
+            evaluation_planner=ContractPlanner(
+                lambda ids: LedgerEvaluationPlan.of(ids[:5])
+            ),
+        ),
+        evaluator,
+        termination=max_gen(3),
+        seed=41,
+        hard_max_fe=9,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        submitted = len(evaluator.submitted)
+        assert run.step() is StepStatus.FINISHED
+        assert run.ledger.charged == 8
+        assert run.optimization.observation.step == 0
+        assert run.optimization.decision_count == 0
+        assert len(evaluator.submitted) == submitted
+        assert run.optimization.finish_reason == "hard_max_fe"
+
+
 def test_explicit_ratio_planner_ignores_ratio_update_and_budget_limit() -> None:
     problem = optional_constraint_sphere_problem()
     explicit = RatioEvaluation(0.4)
@@ -3733,10 +3754,9 @@ def test_explicit_ratio_planner_ignores_ratio_update_and_budget_limit() -> None:
         hard_max_fe=9,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        assert run.step() is StepStatus.ADVANCED
-        assert len(evaluator.submitted[-1].candidate_ids) == 1
-        assert run.ledger.charged == 9
-        assert drive_limited(run)[-1] is StepStatus.FINISHED
+        assert run.step() is StepStatus.FINISHED
+        assert len(evaluator.submitted) == 1
+        assert run.ledger.charged == 8
         assert run.optimization.finish_reason == "hard_max_fe"
     with strategy_runtime_context(
         problem,

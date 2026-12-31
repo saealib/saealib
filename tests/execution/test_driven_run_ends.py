@@ -494,10 +494,11 @@ def test_a_retry_that_proposes_other_rows_ends_at_the_shortfall() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(RuntimeError, match="the delivery refused"):
             runtime.step()
+        applied_before = list(node.applied)
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "hard_max_fe"
         assert runtime.ledger.charged == calls["n"] == 8
-        assert node.applied[-1]["evaluated"] == [False, False, False, False]
+        assert node.applied == applied_before
         limits = [limit for _, progress, limit in node.calls if progress.step == 1]
         assert limits == [4, 4]
     finally:
@@ -702,7 +703,7 @@ def test_a_strategy_plan_refused_by_the_budget_finishes_the_run() -> None:
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "hard_max_fe"
         assert runtime.ledger.charged == calls["n"] == 0
-        assert node.applied[-1]["evaluated"] == [False, False, False, False]
+        assert node.applied == []
     finally:
         runtime.close()
 

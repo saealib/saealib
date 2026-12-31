@@ -786,20 +786,15 @@ def test_promotion_low_failure_leaves_no_true_rows() -> None:
             ),
             "next_fidelity",
         ),
-        (
-            lambda ids: LedgerEvaluationPlan.of(ids[:1], replicates=2),
-            "evaluates 2 rows",
-        ),
     ],
     ids=[
         "unknown-rule",
         "two-requests",
         "replicated-promotion",
         "missing-next",
-        "over-limit",
     ],
 )
-def test_malformed_promotion_and_over_limit_plans_are_refused_with_no_charge(
+def test_malformed_promotion_plans_are_refused_with_no_charge(
     build, message: str
 ) -> None:
     problem = optional_constraint_sphere_problem()

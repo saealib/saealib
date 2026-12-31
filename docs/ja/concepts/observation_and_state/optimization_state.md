@@ -59,6 +59,8 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 
 既定では、各コンポーネント位置が実行エントロピー、位置、置換番号、branchキーから独自のストリームを導出します。コンポーネントに明示した`seed`はその導出ストリームを置き換えるため、実行シードやbranchキーが変わっても同じ値を引きます。1つの最適化が同じステップの中で同じ`common`を渡して作ったbranchは、キーが異なっても同じ乱数を引きます。branchごとに独立したストリームが必要なら、`seed`と`common`をどちらも省略し、異なるキーを使ってください。
 
+mainアーカイブに範囲内の真の答えがない場合、`Result.x`と`Result.f`は`None`、`Result.feasible`は`False`、`Result.best()`は`None`、`Result.front()`は`(None, None)`で、`Result.pareto_archive`は空です。その結果を作るときは`RuntimeWarning`を1回出し、スキップした失敗があればその最初の失敗を示します。停止理由と評価履歴は観測と`Result.history`から読めます。
+
 記録された実行の`History`は、観測とは別に`runtime.histories`から参照できます。
 
 `history_channels`が受け付ける名前は次のとおりです。`"summary"`（進んだ公開ごとに1行のカウンターと要約統計）、`"front"`（Paretoアーカイブの目的値）、`"population"`（公開された個体群の目的値、可能なら密な`x`）、`"surrogate_accuracy"`（予測を伴う戦略ステップの確定した評価リクエストごとの予測値と真値）、`"decision_candidates"`（評価計画ごとの候補、選択マスク、獲得スコア、予測、可能なら密な候補行）、`"evaluation"`（確定した評価リクエストごとの候補ID、生の`f`と`g`、`cv`、`cost`、`noise`、状態、カウンター）。`None`は`("summary",)`を記録し、`()`は何も記録しません。未知の名前は受け付ける名前の一覧を示す`ValidationError`になります。

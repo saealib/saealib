@@ -253,7 +253,7 @@ def test_generation_events_of_islands_precede_the_event_of_their_parent() -> Non
             [
                 [[0.0, 0.0], [1.0, 0.0], [8.0, 0.0], [9.0, 0.0]],
                 [[8.0, 0.0], [9.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
-                [[0.0, 0.0], [1.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
+                [[8.0, 0.0], [9.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
             ],
         ),
     ],
@@ -533,7 +533,7 @@ def test_migration_uses_each_islands_own_comparator() -> None:
         runtime.close()
 
 
-def test_target_observation_shows_migrated_population_and_ids_stay() -> None:
+def test_target_observation_shows_migrated_population_with_source_id() -> None:
     base = islands_sphere_problem()
     islands = [
         island_optimizer(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=1),
@@ -549,10 +549,11 @@ def test_target_observation_shows_migrated_population_and_ids_stay() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         target_ids = root.islands[1].observation.population.get_array("id").copy()
+        source_id = int(root.islands[0].observation.population.get_array("id")[0])
         runtime.run()
         observation = root.islands[1].observation
         np.testing.assert_array_equal(
-            observation.population.get_array("id"), target_ids
+            observation.population.get_array("id"), [int(target_ids[0]), source_id]
         )
         np.testing.assert_array_equal(
             observation.population.get_array("x")[1], [0.0, 0.0]

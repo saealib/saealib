@@ -119,6 +119,10 @@ class Problem:
         "eps_obj": (
             "use Optimizer(problem, comparator=...) with eps_obj=... on the comparator"
         ),
+        "fidelity": (
+            "fidelity is not accepted; pass one objective function and use "
+            "EvaluationPlan for evaluation requests"
+        ),
     }
 
     def __init__(
@@ -283,6 +287,7 @@ class Problem:
         lb: npt.ArrayLike | None = None,
         ub: npt.ArrayLike | None = None,
         hard_max_fe: int | None = None,
+        **removed: Any,
     ) -> Problem:
         """Return a problem sharing the evaluation function with its own count.
 
@@ -302,6 +307,16 @@ class Problem:
             A problem with the same evaluation function whose ``source`` is
             this problem.
         """
+        if removed:
+            name = next(iter(removed))
+            if name == "fidelity":
+                raise ValidationError(
+                    "fidelity= is not accepted; derive() keeps the same evaluation "
+                    "function"
+                )
+            raise ValidationError(
+                f"Problem.derive() got an unexpected keyword argument {name!r}"
+            )
         budget = _hard_max_fe_value(hard_max_fe)
         cloned = copy.copy(self)
         cloned._identity = _ProblemIdentity()

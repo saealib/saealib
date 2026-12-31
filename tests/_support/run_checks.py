@@ -25,7 +25,6 @@ from saealib import (
     PostEvaluationRequestEvent,
     RunEndEvent,
     RunStartEvent,
-    ValidationError,
 )
 from saealib.exceptions import (
     EvaluationFatalError,
@@ -314,16 +313,20 @@ class CheckedRun(RunModel):
         self.sound = True
 
     def _check_empty_result(self) -> None:
-        try:
-            self.runtime.result()
-        except ValidationError as error:
-            lost = [e for e in self.recorder.failures if isinstance(e, Exception)]
-            if self.on_failure == "skip" and self.step >= 0:
-                cause = error.__cause__
-                missing = type(cause) is type(lost[0]) is ValueError
-                assert cause is lost[0] or missing, (cause, lost[0])
-            return
-        raise AssertionError("an empty archive produced a result")
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            result = self.runtime.result()
+        assert any(
+            issubclass(item.category, RuntimeWarning)
+            and "no true answer" in str(item.message)
+            for item in caught
+        )
+        assert result.x is None and result.f is None
+        assert result.best() is None and result.feasible is False
+        assert len(result.pareto_archive) == 0
+        lost = [e for e in self.recorder.failures if isinstance(e, Exception)]
+        if self.on_failure == "skip" and lost:
+            assert f"{type(lost[0]).__name__}: {lost[0]}" in str(caught[-1].message)
 
     # -------------------------------------------------------------- finishing
 
@@ -405,12 +408,77 @@ class CheckedRun(RunModel):
                 clean = [tuple(map(float, x)) for x in script.proposed[-1]]
                 same("proposed rows of a retried run and a clean one", rows, clean)
             left, right = self.runtime.optimizer.observation, runtime.optimizer
-            for a, b in (
-                (left.population, right.observation.population),
-                (left.archive, right.observation.archive),
+            retried_population, clean_population = (
+                left.population,
+                right.observation.population,
+            )
+            for name in ("x", "f", "g", "cv", "objective_source"):
+                if name in retried_population.schema:
+                    np.testing.assert_array_equal(
+                        retried_population.get_array(name),
+                        clean_population.get_array(name),
+                    )
+            retried_ids = np.asarray(retried_population.get_array("id"))
+            clean_ids = np.asarray(clean_population.get_array("id"))
+            assert len(set(retried_ids.tolist())) == len(retried_ids)
+            assert len(set(clean_ids.tolist())) == len(clean_ids)
+            population_identity = {
+                int(clean_id): int(retried_id)
+                for clean_id, retried_id in zip(clean_ids, retried_ids, strict=True)
+            }
+            assert len(population_identity) == len(clean_ids)
+            assert len(set(population_identity.values())) == len(population_identity)
+
+            retried_archive, clean_archive = left.archive, right.observation.archive
+            retried_x = [
+                tuple(map(float, row)) for row in retried_archive.get_array("x")
+            ]
+            clean_x = [tuple(map(float, row)) for row in clean_archive.get_array("x")]
+            assert len(set(retried_x)) == len(retried_x)
+            assert len(set(clean_x)) == len(clean_x)
+            retried_row_by_point = {point: row for row, point in enumerate(retried_x)}
+            clean_row_by_point = {point: row for row, point in enumerate(clean_x)}
+            assert set(clean_row_by_point) <= set(retried_row_by_point)
+            matched = [retried_row_by_point[point] for point in clean_x]
+            retried_archive_ids = np.asarray(retried_archive.get_array("id"))
+            clean_archive_ids = np.asarray(clean_archive.get_array("id"))
+            assert len(set(retried_archive_ids.tolist())) == len(retried_archive_ids)
+            assert len(set(clean_archive_ids.tolist())) == len(clean_archive_ids)
+            archive_identity = {
+                int(clean_archive_ids[clean_row]): int(retried_archive_ids[retried_row])
+                for clean_row, retried_row in zip(
+                    range(len(clean_x)), matched, strict=True
+                )
+            }
+            assert len(archive_identity) == len(clean_x)
+            assert len(set(archive_identity.values())) == len(archive_identity)
+            for name in ("f", "g", "cv", "objective_source"):
+                if name in retried_archive.schema:
+                    np.testing.assert_array_equal(
+                        retried_archive.get_array(name)[matched],
+                        clean_archive.get_array(name),
+                    )
+            retried_point_by_id = {
+                int(candidate_id): point
+                for candidate_id, point in zip(
+                    retried_archive_ids.tolist(), retried_x, strict=True
+                )
+            }
+            for candidate_id, row_x in zip(
+                retried_ids.tolist(),
+                retried_population.get_array("x"),
+                strict=True,
             ):
-                for name in ("id", "x", "f", "cv"):
-                    np.testing.assert_array_equal(a.get_array(name), b.get_array(name))
+                point = retried_point_by_id.get(int(candidate_id))
+                if point is not None:
+                    assert point == tuple(map(float, row_x))
+            matched_rows = set(matched)
+            unused = {tuple(map(float, point)) for point in self.unused}
+            for row in range(len(retried_archive)):
+                if row in matched_rows:
+                    continue
+                assert retried_x[row] in unused
+                assert int(retried_archive_ids[row]) not in population_identity.values()
 
 
 def _position(tree: Any, text: str) -> Any:

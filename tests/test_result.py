@@ -338,9 +338,15 @@ def test_feasible_stays_fixed_while_the_run_finds_a_feasible_solution():
     assert result.feasible is False
 
 
-def test_empty_archive_raises_validation_error():
-    with pytest.raises(ValidationError):
-        _result_from_observation(_state([], [], [-1]))
+def test_empty_archive_result_has_no_answer():
+    with pytest.warns(RuntimeWarning, match="no true answer"):
+        result = _result_from_observation(_state([], [], [-1]))
+    assert result.x is None
+    assert result.f is None
+    assert result.feasible is False
+    assert result.best() is None
+    assert result.front() == (None, None)
+    assert len(result.pareto_archive) == 0
 
 
 def test_result_copies_arrays_and_normalizes_counters():

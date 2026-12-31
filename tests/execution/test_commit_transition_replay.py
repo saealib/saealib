@@ -166,19 +166,22 @@ def test_the_trial_after_the_commit_point_archives_what_the_flow_archives() -> N
                 ]
             ).tolist()
         )
-        assert sorted(
-            np.asarray(
-                plain.optimization.published.archive.get_array("id")[
-                    : len(plain.optimization.published.archive)
-                ]
-            ).tolist()
-        ) == sorted(
-            np.asarray(
-                transitioned.optimization.published.archive.get_array("id")[
-                    : len(transitioned.optimization.published.archive)
-                ]
-            ).tolist()
-        )
+
+        def rows(runtime: Any) -> list[tuple[Any, ...]]:
+            archive = runtime.optimization.published.archive
+            count = len(archive)
+            return sorted(
+                zip(
+                    np.asarray(archive.get_array("x")[:count]).round(12).tolist(),
+                    np.asarray(archive.get_array("f")[:count]).round(12).tolist(),
+                    archive.get_array("id")[:count].tolist(),
+                )
+            )
+
+        plain_rows = rows(plain)
+        transitioned_rows = rows(transitioned)
+        assert [row[:2] for row in plain_rows] == [row[:2] for row in transitioned_rows]
+        assert len({row[2] for row in plain_rows}) == len(plain_rows)
         del ticket
     finally:
         plain.close()

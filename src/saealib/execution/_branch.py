@@ -386,6 +386,17 @@ def _create_branch(
         if rows is not None:
             target = branch_tables.optimization.published.population
             _check_start_rows(rows, target.schema, template_position)
+            if getattr(rows, "_run_token", None) is not run._run_token:
+                if "id" in rows.schema:
+                    incoming = np.asarray(rows.get_array("id"), dtype=np.int64)
+                    real = incoming[incoming != -1]
+                    if len(real) != len(np.unique(real)):
+                        raise ValidationError(
+                            "a starting population cannot carry duplicate candidate ids"
+                        )
+                rows = rows.extract(np.arange(len(rows), dtype=np.intp))
+                if "id" in rows.schema:
+                    rows._data["id"][:] = run.allocator.allocate(len(rows))
             if "g" in rows.schema and "cv" in rows.schema:
                 from saealib.execution._derivation import (
                     derived_cv_columns,
@@ -399,6 +410,9 @@ def _create_branch(
                     derived_columns=derived_cv_columns(tree.values()),
                 )
             target._extend_internal(rows, preserve_ids=True)
+            target._refresh_in_bounds()
+            branch_tables.optimization.published.archive._refresh_in_bounds()
+            branch_tables.optimization.published.pareto_archive._refresh_in_bounds()
         for part in _driver._optimization_parts(tree).values():
             branch_tables._register_problem(part.root, problems[part.root])
     except BaseException:

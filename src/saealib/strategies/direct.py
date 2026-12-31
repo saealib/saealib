@@ -144,17 +144,11 @@ class DirectStrategy(OptimizationStrategy):
         if not len(population):
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
         if full:
-            if limit is not None and limit < len(population):
-                return Proposal(
-                    candidates=population.empty_like(capacity=0), generations=0
-                )
             target = len(population)
         else:
             target = (
                 self.n_offspring if self.n_offspring is not None else len(population)
             )
-            if limit is not None:
-                target = min(target, limit)
         candidates = self.algorithm.ask(
             population, archive, n_offspring=target, comparator=comparator
         )
@@ -290,7 +284,7 @@ def _require_plan(
                 "a fidelity_promotion plan must name the next_fidelity of its "
                 "continuation"
             )
-    rows = 0
+    del limit
     for request in plan.requests:
         if not len(request.candidate_ids):
             raise ValidationError(
@@ -298,11 +292,6 @@ def _require_plan(
                 "nothing to evaluate, so a request cannot carry an empty "
                 "candidate ID list"
             )
-        rows += len(request.candidate_ids) * request.replicates
-    if limit is not None and rows > limit:
-        raise ValidationError(
-            f"the plan evaluates {rows} rows and the trial may evaluate {limit}"
-        )
     if ids is None:
         return
     covered = [

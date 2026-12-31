@@ -76,7 +76,13 @@ def _all_plan(candidates: Population, **request: Any) -> EvaluationPlan:
     ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
     if not len(ids):
         return EvaluationPlan()
-    return EvaluationPlan.of(ids, **request)
+    from saealib.execution._ledger import PlannedEvaluation
+
+    completion_rule = request.pop("completion_rule", "all_requests_completed")
+    return EvaluationPlan(
+        requests=(PlannedEvaluation(candidate_ids=ids, **request),),
+        completion_rule=completion_rule,
+    )
 
 
 @register()
@@ -197,11 +203,23 @@ class RepeatedEvaluation(EvaluationPlanner):
 
 @register()
 class FidelityEvaluation(EvaluationPlanner):
-    """Attach an explicit fidelity level to every candidate on a driven run."""
+    """Attach an explicit fidelity level to every candidate on a driven run.
+
+    The level is the first positional argument (default 0).  A ``fidelity=``
+    keyword is refused; use the positional form instead.
+    """
 
     _requires_acquisition_scores: bool = False
 
-    def __init__(self, fidelity: int = 0) -> None:
+    def __init__(self, /, *args: Any, **kwargs: Any) -> None:
+        if "fidelity" in kwargs:
+            raise ValidationError(
+                "fidelity= keyword is not accepted; pass the fidelity level "
+                "positionally to FidelityEvaluation"
+            )
+        if len(args) > 1 or len(kwargs) > 0:
+            raise ValidationError("unexpected fidelity planner arguments")
+        fidelity = args[0] if args else 0
         self.fidelity = _non_negative_int("fidelity", fidelity)
 
     def plan(
@@ -214,19 +232,41 @@ class FidelityEvaluation(EvaluationPlanner):
         return _all_plan(candidates, fidelity=self.fidelity)
 
 
+_UNSET_FIDELITY = object()
+
+
 @register()
 class FidelityPromotion(FidelityEvaluation):
-    """Request every candidate at one fidelity and mark a promotion continuation."""
+    """Request every candidate at one fidelity and mark a promotion continuation.
+
+    The low-fidelity level and next level are the first two positional
+    arguments.  A ``fidelity=`` keyword is refused; use the positional form.
+    """
 
     def __init__(
         self,
-        fidelity: int = 0,
+        *args: Any,
+        fidelity: Any = _UNSET_FIDELITY,
         next_fidelity: int | None = None,
-        *,
         promotion_count: int | None = None,
         promotion_fraction: float = 0.5,
+        **kwargs: Any,
     ) -> None:
-        super().__init__(fidelity)
+        if kwargs:
+            raise ValidationError("unexpected fidelity planner arguments")
+        if fidelity is not _UNSET_FIDELITY:
+            raise ValidationError(
+                "fidelity= keyword is not accepted; pass the fidelity levels "
+                "positionally to FidelityPromotion"
+            )
+        if len(args) > 2:
+            raise ValidationError("unexpected fidelity planner arguments")
+        base = args[0] if args else 0
+        if len(args) == 2:
+            if next_fidelity is not None:
+                raise ValidationError("next_fidelity was given twice")
+            next_fidelity = args[1]
+        super().__init__(base)
         self.next_fidelity = (
             None
             if next_fidelity is None

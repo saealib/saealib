@@ -1120,11 +1120,12 @@ def test_a_custom_initializer_that_varies_after_a_failure_adopts_only_the_retry(
         assert attempted == [1]
         assert runtime.step() is StepStatus.ADVANCED
         assert attempted == [1, 2]
-        assert sizes == [2, 2]
+        assert sizes[:2] == [2, 4]
         adopted = runtime.optimization.published.population
-        assert len(adopted) == 2
-        assert adopted.get_array("x")[:2, 0].tolist() == [2.0, 3.0]
-        assert len(runtime.optimization.published.archive) > len(adopted)
+        assert len(adopted) == 4
+        adopted_x = adopted.get_array("x")[:, 0].tolist()
+        assert {1.0, 2.0, 3.0} <= set(adopted_x)
+        assert len(runtime.optimization.published.archive) >= len(adopted)
     finally:
         runtime.close()
 

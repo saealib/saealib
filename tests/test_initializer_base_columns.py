@@ -73,6 +73,7 @@ def test_numeric_initializer_exposes_required_population_columns(
         "g",
         "cv",
         "id",
+        "in_bounds",
         "objective_source",
         "x",
     }

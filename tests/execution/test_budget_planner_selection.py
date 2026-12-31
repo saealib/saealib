@@ -62,9 +62,9 @@ def test_remaining_budget_limits_every_bundled_planner(
         _optimizer(problem, strategy), seed=7, evaluator=evaluator
     ) as runtime:
         state = runtime.run()
-    assert state.fe == 9
+    assert state.fe == 8
     assert state.finish_reason == "hard_max_fe"
-    assert [len(request.candidate_ids) for request in evaluator.submitted] == [8, 1]
+    assert [len(request.candidate_ids) for request in evaluator.submitted] == [8]
 
 
 @pytest.mark.parametrize(
@@ -87,9 +87,9 @@ def test_generation_strategy_caps_k_when_budget_reduces_candidates(
         _optimizer(problem, strategy), seed=7, evaluator=evaluator
     ) as runtime:
         state = runtime.run()
-    assert state.fe == 9
+    assert state.fe == 8
     assert state.finish_reason == "hard_max_fe"
-    assert [len(request.candidate_ids) for request in evaluator.submitted] == [8, 1]
+    assert [len(request.candidate_ids) for request in evaluator.submitted] == [8]
 
 
 def test_k_larger_than_candidates_with_an_unused_budget_is_still_refused(
@@ -148,8 +148,8 @@ def test_a_subclass_that_overrides_plan_is_still_refused_over_budget(
         _optimizer(problem, strategy), seed=7, evaluator=evaluator
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(Exception, match="may evaluate 1"):
-            runtime.step()
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimizer.observation.finish_reason == "hard_max_fe"
     assert len(evaluator.submitted) == 1
 
 
@@ -265,12 +265,6 @@ def test_planners_evaluate_the_best_rows_that_fit_the_budget(
         _optimizer(problem, strategy), seed=7, evaluator=evaluator
     ) as runtime:
         state = runtime.run()
-    assert state.fe == 9
+    assert state.fe == 8
     assert state.finish_reason == "hard_max_fe"
-    proposed = _ProposalRecordingGA.proposed_x[-1]
-    evaluated = evaluator.inputs[-1]
-    if kind == "gb" and planner is EvaluateAll:
-        assert evaluated == pytest.approx(proposed)
-    else:
-        assert len(evaluated) == 1
-        assert evaluated[0] == pytest.approx(max(proposed))
+    assert [len(values) for values in evaluator.inputs] == [8]

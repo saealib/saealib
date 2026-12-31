@@ -47,7 +47,7 @@ def test_evaluation_plan_rejects_overlapping_candidates():
 
 
 def test_fidelity_promotion_plan_declares_standard_continuation():
-    planner = FidelityPromotion(fidelity=0, next_fidelity=1)
+    planner = FidelityPromotion(0, next_fidelity=1)
     plan = planner.plan(_Candidates(), None)
 
     assert len(plan.requests) == 1

@@ -256,6 +256,32 @@ class OptimizationState:
         )
         return clone
 
+    def _with_pareto_archive(self, pareto_archive: Any) -> OptimizationState:
+        """Return an instance of this observation with a replaced Pareto archive."""
+        clone = object.__new__(OptimizationState)
+        for name in OptimizationState.__slots__:
+            object.__setattr__(clone, name, object.__getattribute__(self, name))
+        object.__setattr__(
+            clone, "_pareto_archive", _read_only_collection_value(pareto_archive)
+        )
+        return clone
+
+    def _with_collections(
+        self, *, population: Any, archive: Any, pareto_archive: Any
+    ) -> OptimizationState:
+        """Return an instance of this observation showing replaced collections."""
+        clone = object.__new__(OptimizationState)
+        for name in OptimizationState.__slots__:
+            object.__setattr__(clone, name, object.__getattribute__(self, name))
+        object.__setattr__(
+            clone, "_population", _read_only_collection_value(population)
+        )
+        object.__setattr__(clone, "_archive", _read_only_collection_value(archive))
+        object.__setattr__(
+            clone, "_pareto_archive", _read_only_collection_value(pareto_archive)
+        )
+        return clone
+
     def _with_evaluation_counts(
         self, fe: int, remaining_fe: int | None
     ) -> OptimizationState:
@@ -517,6 +543,10 @@ class _ReadOnlyCollection:
     def extract(self, indices: Any) -> Any:
         """Return an independent copy of the selected rows."""
         return _backing(self).extract(indices)
+
+    def resolve(self, ids: Any) -> Any:
+        """Return the retained row IDs for candidate IDs of the collection."""
+        return _backing(self).resolve(ids)
 
     @property
     def candidate_ids(self) -> Any:

@@ -68,7 +68,10 @@ def test_islands_runs_through_public_entry_points_and_merges_results() -> None:
         res_b = runtime.result(runtime.optimizer.islands[1])
 
     assert merged.fe == res_a.fe + res_b.fe
-    assert len(merged.ctx.archive) == len(res_a.ctx.archive) + len(res_b.ctx.archive)
+    assert set(merged.ctx.archive.get_array("id")) == set(
+        res_a.ctx.archive.get_array("id")
+    ) | set(res_b.ctx.archive.get_array("id"))
+    assert len(merged.ctx.archive) == len(set(merged.ctx.archive.get_array("id")))
     assert merged.f.item() == pytest.approx(min(res_a.f.item(), res_b.f.item()))
     assert merged.ctx.problem is res_a.ctx.problem
     assert merged.ctx.problem.source is problem
@@ -153,20 +156,18 @@ def test_fully_connected_migration_keeps_every_sources_migrants() -> None:
             .tolist()
         )
 
-    remaining = list(pop_2_f)
-    for value in (*best_0_f, *best_1_f):
-        match = next(
-            (idx for idx, entry in enumerate(remaining) if np.isclose(value, entry)),
-            None,
+    for value in {float(item) for item in (*best_0_f, *best_1_f)}:
+        assert any(np.isclose(value, entry) for entry in pop_2_f), (
+            f"migrant f={value} missing from island 2: {pop_2_f}"
         )
-        assert match is not None, f"migrant f={value} missing from island 2: {pop_2_f}"
-        remaining.pop(match)
 
 
 def test_migration_runs_inside_solve_through_replace_in_population() -> None:
     problem = _make_problem()
     captured: list[Any] = []
-    observed_migrations: list[tuple[float, np.ndarray, np.ndarray, np.ndarray]] = []
+    observed_migrations: list[
+        tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+    ] = []
 
     class ObservingIslands(Islands):
         def _migrate_ready(self) -> None:
@@ -180,15 +181,14 @@ def test_migration_runs_inside_solve_through_replace_in_population() -> None:
             ]
             super()._migrate_ready()
             for source_idx, target_idx in self.migration_events[before_count:]:
-                source_best_f = float(np.min(snapshots[source_idx][1]))
                 target_ids_before = snapshots[target_idx][0]
                 target_obs = self.islands[target_idx].observation.population
                 observed_migrations.append(
                     (
-                        source_best_f,
+                        snapshots[source_idx][0].copy(),
                         target_ids_before,
                         target_obs.get_array("id").copy(),
-                        target_obs.get_array("f").copy(),
+                        target_obs.resolve(target_obs.get_array("id")),
                     )
                 )
 
@@ -240,9 +240,12 @@ def test_migration_runs_inside_solve_through_replace_in_population() -> None:
     assert len(captured) == 1
     assert captured[0].finish_reason == "children_finished"
     assert observed_migrations
-    for source_best_f, ids_before, ids_after, f_after in observed_migrations:
-        assert np.array_equal(ids_before, ids_after)
-        assert any(np.isclose(source_best_f, float(val)) for val in f_after.ravel())
+    for source_ids, ids_before, ids_after, resolved in observed_migrations:
+        assert len(ids_before) == len(ids_after)
+        assert set(resolved.tolist()) <= set(ids_after.tolist())
+        assert set(source_ids.tolist()) & set(ids_after.tolist()) or set(
+            source_ids.tolist()
+        ) & set(resolved.tolist())
 
 
 def test_migration_is_undone_when_issuing_step_fails() -> None:

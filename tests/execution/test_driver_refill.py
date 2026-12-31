@@ -1455,7 +1455,7 @@ def test_a_mixed_adoption_cancels_the_record_a_retry_did_not_adopt() -> None:
         runtime.close()
 
 
-def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
+def test_a_mixed_adoption_keeps_the_first_delivered_value() -> None:
     node: RefillingStrategy | None = None
 
     class Eval(PollEvaluator):
@@ -1509,7 +1509,10 @@ def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
             runtime.step()
         release = True
         assert runtime.step() is StepStatus.ADVANCED
-        advance_to_step(runtime, 3)
+        with pytest.warns(
+            RuntimeWarning, match=r"archive and result\(\) keep the first value"
+        ):
+            advance_to_step(runtime, 3)
         values = [
             float(np.asarray(value).reshape(-1)[0])
             for value in runtime.optimization.published.archive.get_array("f")[
@@ -1521,8 +1524,8 @@ def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
             for update in evaluator.updates
             if update.result is not None
         }
-        assert physical[4] in values
-        assert physical[2] not in values
+        assert physical[2] in values
+        assert physical[4] not in values
         assert physical[1] in values
     finally:
         runtime.close()
@@ -2037,8 +2040,8 @@ def test_a_publication_reads_the_arrival_a_refused_request_queued() -> None:
             if status is StepStatus.FINISHED:
                 break
         assert runtime.optimization.finish_reason == "hard_max_fe"
-        assert [entry["plan"] for entry in node.applied] == [0, 1]
-        assert runtime.ledger.charged == 2
+        assert [entry["plan"] for entry in node.applied] == [0]
+        assert runtime.ledger.charged == 1
     finally:
         runtime.close()
 
@@ -2755,6 +2758,47 @@ def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
             : len(runtime.optimization.published.archive)
         ].tolist()
         assert set(step_one["ids"]) <= set(archived)
+    finally:
+        runtime.close()
+
+
+def test_a_changed_refill_plan_recovers_successful_unadopted_arrivals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = driver_module.OptimizationState
+    failures = [0]
+
+    def building(**kwargs: Any) -> Any:
+        if failures[0]:
+            failures[0] -= 1
+            raise RuntimeError("observation build")
+        return real(**kwargs)
+
+    drawn: list[int] = []
+
+    class Varying(RefillingStrategy):
+        def _proposal(self, population: Population, limit: int | None) -> Proposal:
+            size = drawn.pop(0) if drawn else 1
+            self.n = size
+            return super()._proposal(population, limit)
+
+    monkeypatch.setattr(driver_module, "OptimizationState", building)
+    node = Varying(n=1)
+    runtime = polling_runtime(node, PollEvaluator(delay=0), max_pending=4)
+    try:
+        advance_to_step(runtime, 1)
+        drawn.extend([2, 1])
+        failures[0] = 1
+        with pytest.raises(RuntimeError, match="observation build"):
+            runtime.step()
+        assert runtime.step() is StepStatus.ADVANCED
+        archive = runtime.optimization.published.archive
+        ids = archive.get_array("id")[: len(archive)].tolist()
+        assert len(ids) == 3
+        assert len(set(ids)) == 3
+        assert np.isfinite(archive.get_array("f")[: len(archive)]).all()
+        assert node.applied == [node.applied[0]]
+        assert node.applied[0]["plan"] == 0
     finally:
         runtime.close()
 

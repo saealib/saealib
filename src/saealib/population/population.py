@@ -291,6 +291,7 @@ class Population(Generic[T_Individual]):
             init_capacity = max(init_capacity, len(genomes))
         self._capacity = init_capacity
         self._run_token: object | None = None
+        self._aliases: dict[int, int] = {}
         self.space = space
         self._size = 0
         self._structure_version = 0
@@ -330,6 +331,75 @@ class Population(Generic[T_Individual]):
             self._genome_items = []
             self._genome_batch = ObjectBatch()
         self._check_name_conflicts()
+
+    def _genomes_in_bounds(self, genomes: GenomeBatch) -> np.ndarray:
+        """Return which genomes lie inside the bounds of the collection's space."""
+        if self.space is None or not isinstance(genomes, DenseVectorBatch):
+            return np.ones(len(genomes), dtype=bool)
+        provider = getattr(self.space, "services", None)
+        service = provider.get("BoundsService") if provider is not None else None
+        if service is None:
+            return np.ones(len(genomes), dtype=bool)
+        lb, ub = service.bounds
+        return np.all((genomes.array >= lb) & (genomes.array <= ub), axis=1)
+
+    def _refresh_in_bounds(self) -> None:
+        """Derive the ``in_bounds`` column of every row from its genome."""
+        if IN_BOUNDS_COLUMN not in self._schema or not len(self):
+            return
+        self._dense_genomes_view_cache = None
+        inside = self._genomes_in_bounds(self.genomes)
+        if not np.array_equal(self.get_array(IN_BOUNDS_COLUMN), inside):
+            self.update_array(IN_BOUNDS_COLUMN, inside)
+
+    def _record_alias(self, source_id: int, target_id: int) -> None:
+        """Remember that *source_id* names the row whose ID is *target_id*."""
+        source_id = int(source_id)
+        target_id = int(target_id)
+        if source_id < 0 or target_id < 0 or source_id == target_id:
+            return
+        if (
+            "id" in self._schema
+            and len(self)
+            and np.any(self.get_array("id") == source_id)
+        ):
+            return
+        existing = self._aliases.get(source_id)
+        if existing is not None and existing != target_id:
+            raise ValidationError(
+                f"candidate id {source_id} cannot name two rows ({existing} and "
+                f"{target_id})"
+            )
+        self._aliases[source_id] = target_id
+
+    def resolve(self, ids: Any) -> np.ndarray:
+        """Return the collection row ID for each candidate ID in *ids*.
+
+        A repeat evaluation or a migrated duplicate may name a point with an ID
+        that the collection keeps under another row ID; follow the recorded
+        alias to the retained row.
+        """
+        raw = np.asarray(ids, dtype=np.int64)
+        if raw.ndim == 0:
+            raw = raw.reshape(1)
+        if raw.ndim != 1:
+            raise ValidationError("resolve expects a one-dimensional ID array")
+        if "id" not in self._schema:
+            raise ValidationError("resolve requires an 'id' column")
+        present = set(map(int, self.get_array("id")[: len(self)].tolist()))
+        resolved: list[int] = []
+        for value in raw.tolist():
+            current = int(value)
+            seen: set[int] = set()
+            while current not in present:
+                if current in seen or current not in self._aliases:
+                    raise ValidationError(
+                        f"candidate id {int(value)} is not in the collection"
+                    )
+                seen.add(current)
+                current = int(self._aliases[current])
+            resolved.append(current)
+        return np.asarray(resolved, dtype=np.int64)
 
     def _initialize_genomes(self, genomes: GenomeBatch) -> None:
         if len(genomes) > self._capacity:
@@ -601,6 +671,8 @@ class Population(Generic[T_Individual]):
         if self._genome_items is not None:
             self._genome_batch = ObjectBatch(self._genome_items)
         self.mod_structure()
+        if IN_BOUNDS_COLUMN in self._schema:
+            self._refresh_in_bounds()
 
     def extend(self, other: Self | dict) -> None:
         """Extend the population with another candidate collection.
@@ -775,6 +847,8 @@ class Population(Generic[T_Individual]):
         elif not isinstance(self._genome_batch, DenseVectorBatch):
             raise ValidationError("custom GenomeBatch populations require genomes")
         self.mod_structure()
+        if IN_BOUNDS_COLUMN in self._schema:
+            self._refresh_in_bounds()
 
     def _replace_from_population(
         self,
@@ -868,6 +942,8 @@ class Population(Generic[T_Individual]):
             )
         self._size = n_selected
         self.mod_structure()
+        if IN_BOUNDS_COLUMN in self._schema:
+            self._refresh_in_bounds()
         return True
 
     def extract(self, indices: np.ndarray | list[int] | slice) -> Self:
@@ -1088,6 +1164,7 @@ class Population(Generic[T_Individual]):
             dense_numeric_view=self._dense_numeric_view,
         )
         result._run_token = self._run_token
+        result._aliases = dict(self._aliases)
         return result
 
     @overload

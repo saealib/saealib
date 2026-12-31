@@ -7,7 +7,7 @@ from typing import Any
 from saealib._argument_checks import _positive_int
 from saealib.component.parameters import updates
 from saealib.feedback import TrueOnlyFeedback
-from saealib.planning import _bounded_bundled_planner, _StrategyTopKPlanner
+from saealib.planning import _StrategyTopKPlanner
 from saealib.registry import register
 from saealib.strategies.ib import _ScoredStrategyComponent
 
@@ -92,14 +92,12 @@ class PreSelectionStrategy(_ScoredStrategyComponent):
         return self.n_candidates
 
     def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
+        del limit
         planner = self.evaluation_planner
         if isinstance(planner, _StrategyTopKPlanner):
             return planner.plan(
                 candidates,
                 acquisition_result,
                 k=min(self.n_select, len(candidates)),
-                limit=limit,
             )
-        if _bounded_bundled_planner(planner):
-            return planner.plan(candidates, acquisition_result, limit=limit)
         return planner.plan(candidates, acquisition_result)

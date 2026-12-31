@@ -1287,9 +1287,8 @@ def test_identity_covers_every_input_field() -> None:
     assert identity(EvaluationPlan.of([1], metadata={"a": 1})) != identity(
         EvaluationPlan.of([1], metadata={"a": 2})
     )
-    assert identity(EvaluationPlan.of([1], fidelity=1)) != identity(
-        EvaluationPlan.of([1], fidelity=2)
-    )
+    with pytest.raises(ValidationError, match="fidelity"):
+        EvaluationPlan.of([1], fidelity=1)
     assert identity(grouped_plan([1])) != identity(grouped_plan([1, 2]))
     assert identity(grouped_plan([1, 2])) != identity(grouped_plan([2, 1]))
     same_id_other_genome = SimpleNamespace(

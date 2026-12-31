@@ -126,11 +126,12 @@ class Runtime:
             The optimization's current and final result, with its recorded
             history when it has one.
 
-        Raises
-        ------
-        ValidationError
-            If the archive is empty. When every evaluation failed and was
-            skipped, the message names the failure and chains it as the cause.
+        Notes
+        -----
+        When the main archive has no true answer inside the bounds, the result
+        has ``x`` and ``f`` set to ``None``, ``feasible`` set to ``False``, an
+        empty ``pareto_archive``, and emits one ``RuntimeWarning`` naming the
+        first skipped evaluation failure when there is one.
         """
         if optimizer is None:
             target = self._runtime.optimization
@@ -147,12 +148,9 @@ class Runtime:
                 observation = merged
             elif cause is None:
                 cause = child_cause
-        if cause is not None and len(observation.archive) == 0:
-            raise ValidationError(
-                "Nothing could be evaluated. The first skipped evaluation "
-                f"failed with {type(cause).__name__}: {cause}."
-            ) from cause
-        return _result_from_observation(observation, history=target.history)
+        return _result_from_observation(
+            observation, history=target.history, cause=cause
+        )
 
     def _collect_result_children(
         self, target: Any, tree: Any, optimizations: dict[Position, Any]
@@ -218,23 +216,71 @@ class Runtime:
         merged = archives[0].empty_like(
             capacity=max(sum(len(archive) for archive in archives), 1)
         )
+
+        def value_key(value: Any) -> Any:
+            if isinstance(value, np.ndarray):
+                return (
+                    "array",
+                    value.shape,
+                    value.dtype.str,
+                    np.ascontiguousarray(value).tobytes(),
+                )
+            if isinstance(value, (list, tuple)):
+                return ("sequence", tuple(value_key(item) for item in value))
+            if isinstance(value, np.generic):
+                return value.item()
+            try:
+                hash(value)
+            except TypeError:
+                return repr(value)
+            return value
+
+        def point_key(collection: Any, index: int) -> Any:
+            from saealib.population.genome import genome_value
+
+            return value_key(genome_value(collection.genomes, index))
+
         merged._extend_internal(archives[0], preserve_ids=True)
         seen_ids = {int(cid) for cid in merged.get_array("id")}
+        point_ids: dict[Any, int] = {}
+        for index in range(len(merged)):
+            point_ids.setdefault(
+                point_key(merged, index), int(merged.get_array("id")[index])
+            )
+        id_remap: dict[int, int] = {}
+        deduplicate = getattr(merged, "duplicate_policy", "keep_first") != "append"
         for archive in archives[1:]:
             archive_ids = np.asarray(archive.get_array("id"), dtype=np.int64)
-            keep = np.array(
-                [
-                    idx
-                    for idx, cid in enumerate(archive_ids)
-                    if int(cid) not in seen_ids
-                ],
-                dtype=np.intp,
-            )
-            if len(keep) == 0:
+            keep: list[int] = []
+            for idx, cid in enumerate(archive_ids):
+                candidate_id = int(cid)
+                if candidate_id in seen_ids:
+                    continue
+                key = point_key(archive, int(idx))
+                existing = point_ids.get(key) if deduplicate else None
+                if existing is not None:
+                    id_remap[candidate_id] = int(existing)
+                    continue
+                keep.append(int(idx))
+                point_ids[key] = candidate_id
+                id_remap[candidate_id] = candidate_id
+            if not keep:
                 continue
-            subset = archive.extract(keep)
+            keep_array = np.asarray(keep, dtype=np.intp)
+            subset = archive.extract(keep_array)
             merged._extend_internal(subset, preserve_ids=True)
             seen_ids.update(int(archive_ids[idx]) for idx in keep)
+        for archive in archives:
+            for source_id, target_id in getattr(archive, "_aliases", {}).items():
+                try:
+                    resolved = int(archive.resolve([int(target_id)])[0])
+                except ValidationError:
+                    resolved = int(target_id)
+                mapped = id_remap.get(resolved, resolved)
+                merged._record_alias(int(source_id), int(mapped))
+        for old_id, new_id in id_remap.items():
+            if old_id != new_id:
+                merged._record_alias(int(old_id), int(new_id))
         aggregators = [
             getattr(child.root, "violation_aggregator", None) for child in children
         ]

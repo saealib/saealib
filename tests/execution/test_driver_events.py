@@ -364,7 +364,7 @@ def test_a_failed_run_start_after_a_finishing_publication_delivers_run_end_once(
     None
 ):
     node = ScriptedStrategy(n=2)
-    runtime = _make(node, hard_max_fe=1)
+    runtime = _make(node, hard_max_fe=0)
     error = RuntimeError("run start")
     calls: list[int] = []
     events: list[Any] = []
@@ -1774,8 +1774,7 @@ def test_a_budget_refusal_before_submission_reports_no_rows() -> None:
     assert runtime.optimization.finish_reason == "hard_max_fe"
 
     assert runtime.ledger.charged == 0
-    assert seen[-1].status is EvaluationStatus.CANCELLED
-    assert seen[-1].size == 0
+    assert seen == []
 
 
 def test_publication_events_are_ordered_plan_request_generation() -> None:
@@ -3194,7 +3193,7 @@ def test_a_refilling_plan_event_keeps_unset_objectives_of_unreached_rows() -> No
     )
 
 
-def test_a_split_plan_archives_its_parts_in_request_order() -> None:
+def test_a_split_plan_archives_its_parts_in_delivery_order() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.delays = {1: 1, 3: 1}
     node = Editing(n=4)
@@ -3218,5 +3217,15 @@ def test_a_split_plan_archives_its_parts_in_request_order() -> None:
     planned = columns["id"].tolist()
     published = [ids for step, ids in order if step == 1]
     assert published == [planned[2:], planned[:2]]
+    delivered = [
+        int(candidate_id)
+        for update in evaluator.updates
+        if update.result is not None
+        for candidate_id in update.candidate_ids
+        if int(candidate_id) in set(planned)
+    ]
     archived = _rows_of(runtime.optimization.published.archive, "id").tolist()
-    assert archived[-4:] == planned
+    assert archived[-4:] == delivered
+    assert archived[-4:] == [
+        candidate_id for part in published for candidate_id in part
+    ]

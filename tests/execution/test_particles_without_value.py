@@ -73,12 +73,8 @@ class _FirstRows(EvaluationPlanner):
         self,
         candidates: Any,
         acquisition: Any,
-        *,
-        limit: Any = None,
-        ratio: Any = None,
-        k: Any = None,
     ) -> EvaluationPlan:
-        del acquisition, limit, ratio, k
+        del acquisition
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)[: self.count]
         return EvaluationPlan.of(ids) if len(ids) else EvaluationPlan()
 

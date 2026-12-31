@@ -69,16 +69,16 @@ def replication_plan(ids: np.ndarray, *, replicates: int = 2) -> EvaluationPlan:
 class EmptyPlan(EvaluationPlanner):
     """Plan nothing: the proposal's new candidates stay out of the archives."""
 
-    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
-        del candidates, acquisition, limit, ratio, k
+    def plan(self, candidates, acquisition):
+        del candidates, acquisition
         return EvaluationPlan()
 
 
 class SplitPlanner(EvaluationPlanner):
     """Ask for the candidates in two requests."""
 
-    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
-        del acquisition, limit, ratio, k
+    def plan(self, candidates, acquisition):
+        del acquisition
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         split = (len(ids) + 1) // 2
         return EvaluationPlan(
@@ -107,16 +107,8 @@ class FidelityPlanPlanner(EvaluationPlanner):
         self.promotion_count = promotion_count
         self.promotion_fraction = promotion_fraction
 
-    def plan(
-        self,
-        candidates: Population,
-        acquisition: Any,
-        *,
-        limit: int | None = None,
-        ratio: float | None = None,
-        k: int | None = None,
-    ) -> EvaluationPlan:
-        del acquisition, limit, ratio, k
+    def plan(self, candidates: Population, acquisition: Any) -> EvaluationPlan:
+        del acquisition
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         if not len(ids):
             return EvaluationPlan()
@@ -147,8 +139,8 @@ class PromotionHolder(EvaluationPlanner):
     def __init__(self, planner: Any) -> None:
         self.planner = planner
 
-    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
-        del candidates, acquisition, limit, ratio, k
+    def plan(self, candidates, acquisition):
+        del candidates, acquisition
         return EvaluationPlan()
 
 
@@ -158,8 +150,8 @@ class ContractPlanner(EvaluationPlanner):
     def __init__(self, build: Any) -> None:
         self.build = build
 
-    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
-        del acquisition, limit, ratio, k
+    def plan(self, candidates, acquisition):
+        del acquisition
         return self.build(np.asarray(candidates.get_array("id"), dtype=np.int64))
 
 

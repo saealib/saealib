@@ -277,8 +277,8 @@ class EvaluatedRows(Initializer):
 class PerRowPlanner(EvaluationPlanner):
     """Ask for one request per candidate, whatever the trial may evaluate."""
 
-    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
-        del acquisition, limit, ratio, k
+    def plan(self, candidates, acquisition):
+        del acquisition
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         return LedgerEvaluationPlan(
             requests=tuple(
@@ -527,8 +527,8 @@ class CountingPlanner(EvaluationPlanner):
     def __init__(self) -> None:
         self.calls = 0
 
-    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
-        del acquisition, limit, ratio, k
+    def plan(self, candidates, acquisition):
+        del acquisition
         self.calls += 1
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         return LedgerEvaluationPlan.of(ids)

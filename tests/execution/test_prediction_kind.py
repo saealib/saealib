@@ -303,8 +303,8 @@ class _RecordingPSO(PSO):
 
 
 class _EvaluateNothing(EvaluationPlanner):
-    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
-        del candidates, acquisition, limit, ratio, k
+    def plan(self, candidates, acquisition):
+        del candidates, acquisition
         return EvaluationPlan()
 
 

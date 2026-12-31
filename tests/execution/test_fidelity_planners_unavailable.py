@@ -63,16 +63,8 @@ class _ClassLevelHolder(EvaluationPlanner):
 
     planner = FidelityPromotion(0, 1)
 
-    def plan(
-        self,
-        candidates: Any,
-        acquisition: Any,
-        *,
-        limit: int | None = None,
-        ratio: float | None = None,
-        k: int | None = None,
-    ) -> EvaluationPlan:
-        del candidates, acquisition, limit, ratio, k
+    def plan(self, candidates: Any, acquisition: Any) -> EvaluationPlan:
+        del candidates, acquisition
         return EvaluationPlan()
 
 
@@ -82,16 +74,8 @@ class _NestedPlanner(EvaluationPlanner):
     def __init__(self, planner: EvaluationPlanner) -> None:
         self.planner = planner
 
-    def plan(
-        self,
-        candidates: Any,
-        acquisition: Any,
-        *,
-        limit: int | None = None,
-        ratio: float | None = None,
-        k: int | None = None,
-    ) -> EvaluationPlan:
-        return self.planner.plan(candidates, acquisition, limit=limit, ratio=ratio, k=k)
+    def plan(self, candidates: Any, acquisition: Any) -> EvaluationPlan:
+        return self.planner.plan(candidates, acquisition)
 
 
 def _optimizer(planner: Any) -> Optimizer:

@@ -12,6 +12,11 @@ import numpy as np
 __all__: list[str] = []
 
 
+def _is_python_random(value: Any) -> bool:
+    """Return whether ``value`` is Python's standard ``random.Random`` instance."""
+    return isinstance(value, random.Random)
+
+
 def _operator_rng(
     operator: Any, rng: np.random.Generator | None
 ) -> np.random.Generator:

@@ -941,12 +941,8 @@ def test_progress_max_fe_does_not_come_from_the_remaining_budget(
             self,
             candidates: Any,
             acquisition: Any,
-            *,
-            limit: Any = None,
-            ratio: Any = None,
-            k: Any = None,
         ) -> EvaluationPlan:
-            del acquisition, limit, ratio, k
+            del acquisition
             ids = np.asarray(
                 candidates.get_array("id")[: len(candidates)], dtype=np.int64
             )[:3]

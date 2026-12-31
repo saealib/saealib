@@ -7,15 +7,15 @@ import contextlib
 import contextvars
 import copy
 import hashlib
-import random as _random_module
 import types
 import warnings
 from collections import deque
 from collections.abc import Generator
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 
+from saealib._rng import _is_python_random
 from saealib.exceptions import ConfigurationError
 
 _MISSING = object()
@@ -1054,7 +1054,7 @@ class _Snapshot:
                     node.initialized = True
                     node.backup = copy.deepcopy(value.get_state())
                 continue
-            if isinstance(value, _random_module.Random):
+            if _is_python_random(value):
                 node = self._add_node(value, "python_random", owner)
                 if not node.initialized:
                     node.initialized = True
@@ -1510,16 +1510,28 @@ _WARNED_NOTICES: contextvars.ContextVar[
 ] = contextvars.ContextVar("saealib_warned_excluded_notices", default=None)
 
 
-@contextlib.contextmanager
-def _warning_chain() -> Generator[None]:
-    if _WARNED_NOTICES.get() is not None:
-        yield
-        return
-    token = _WARNED_NOTICES.set({})
-    try:
-        yield
-    finally:
-        _WARNED_NOTICES.reset(token)
+class _WarningChain:
+    """Share warned rollback notices across nested steps and snapshots."""
+
+    __slots__ = ("_token",)
+
+    def __init__(self) -> None:
+        self._token: Any = None
+
+    def __enter__(self) -> None:
+        if _WARNED_NOTICES.get() is None:
+            self._token = _WARNED_NOTICES.set({})
+        return None
+
+    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> Literal[False]:
+        del exc_type, exc, traceback
+        if self._token is not None:
+            _WARNED_NOTICES.reset(self._token)
+        return False
+
+
+def _warning_chain() -> _WarningChain:
+    return _WarningChain()
 
 
 def _journal_of(component: Any) -> Any:

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Evaluation &#8212; saealib 0.1.1.dev271+gc852ab65d documentation</title>
+    <title>Evaluation &#8212; saealib 0.1.1.dev272+g523ba6d3e documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=2a16da2f"></script>
+    <script src="../_static/documentation_options.js?v=00226664"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -773,8 +773,6 @@
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.TopKEvaluation.html">saealib.TopKEvaluation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.RatioEvaluation.html">saealib.RatioEvaluation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.RepeatedEvaluation.html">saealib.RepeatedEvaluation</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.FidelityEvaluation.html">saealib.FidelityEvaluation</a></li>
-<li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.FidelityPromotion.html">saealib.FidelityPromotion</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.ReplicateSummary.html">saealib.ReplicateSummary</a></li>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/saealib.aggregate_replicates.html">saealib.aggregate_replicates</a></li>
 </ul>
@@ -946,12 +944,6 @@ A failure covers its own row: rows a request already computed are kept with thei
 <tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.RepeatedEvaluation.html#saealib.RepeatedEvaluation" title="saealib.RepeatedEvaluation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.RepeatedEvaluation</span></code></a></p></td>
 <td><p>Request every candidate with an explicit replicate count on a driven run.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.FidelityEvaluation.html#saealib.FidelityEvaluation" title="saealib.FidelityEvaluation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.FidelityEvaluation</span></code></a></p></td>
-<td><p>Attach an explicit fidelity level to every candidate on a driven run.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="_autosummary/saealib.FidelityPromotion.html#saealib.FidelityPromotion" title="saealib.FidelityPromotion"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.FidelityPromotion</span></code></a></p></td>
-<td><p>Request every candidate at one fidelity and mark a promotion continuation.</p></td>
-</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="_autosummary/saealib.ReplicateSummary.html#saealib.ReplicateSummary" title="saealib.ReplicateSummary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">saealib.ReplicateSummary</span></code></a></p></td>
 <td><p>Aggregated observations for one candidate batch.</p></td>
 </tr>
@@ -961,6 +953,7 @@ A failure covers its own row: rows a request already computed are kept with thei
 </tbody>
 </table>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">FidelityEvaluation</span></code> and <code class="docutils literal notranslate"><span class="pre">FidelityPromotion</span></code> remain exported so the refusal is reachable, but any configuration that contains them is refused before a run in this beta: a lower fidelity level could be returned as the answer, and a new way to name evaluation functions will replace them.</p>
 </section>
 </section>
 

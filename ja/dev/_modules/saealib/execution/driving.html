@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
+    <title>saealib.execution.driving &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b30c6181"></script>
+    <script src="../../../_static/documentation_options.js?v=9938ddca"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1009,6 +1009,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._active</span><span class="w"> </span><span class="kn">import</span> <span class="n">_current_optimization</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._archive_rows</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_STANDARD_COLUMNS</span><span class="p">,</span>
+    <span class="n">_validate_true_provenance</span><span class="p">,</span>
     <span class="n">add_owner_rows</span><span class="p">,</span>
     <span class="n">append_archive_rows</span><span class="p">,</span>
 <span class="p">)</span>
@@ -1842,7 +1843,6 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_complete_written_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_require_row_in_bounds</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">)</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">)[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)])</span>
@@ -1868,30 +1868,15 @@ window.runMermaid = runMermaid;</script>
             <span class="n">columns</span><span class="o">=</span><span class="p">(),</span>
             <span class="n">problem</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">unstored</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_require_row_in_bounds</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">)</span></div>
 
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_require_row_in_bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Refuse stored rows that cannot supply an initial population.&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span>
-            <span class="ow">and</span> <span class="ow">not</span> <span class="n">_in_bounds_rows</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
-            <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">initializer</span><span class="p">,</span> <span class="s2">&quot;n_init_population&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">0</span>
-        <span class="p">):</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;all </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span><span class="si">}</span><span class="s2"> stored rows are outside the bounds of the &quot;</span>
-                <span class="s2">&quot;problem and no initial candidate is left to evaluate, so the run &quot;</span>
-                <span class="s2">&quot;has no initial population. Add candidates without &#39;f&#39;, or widen &quot;</span>
-                <span class="s2">&quot;the bounds&quot;</span>
-            <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_complete_written_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">archive</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Check and complete the rows an initializer wrote into the archive.&quot;&quot;&quot;</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;f&quot;</span><span class="p">))</span>
         <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
         <span class="n">_check_stored_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
+        <span class="n">_validate_true_provenance</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_derive_stored_cv</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
         <span class="n">_warn_infinite_best_side</span><span class="p">(</span>
             <span class="nb">getattr</span><span class="p">(</span><span class="n">_current_optimization</span><span class="p">(),</span> <span class="s2">&quot;_run&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
@@ -2407,6 +2392,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_warn_infinite_best_side</span><span class="p">(</span><span class="n">warning_run</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">chosen</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">population</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">population</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">chosen</span><span class="p">),</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">collection</span> <span class="ow">in</span> <span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">pareto_archive</span><span class="p">,</span> <span class="n">population</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">collection</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="s2">&quot;_refresh_in_bounds&quot;</span><span class="p">):</span>
+            <span class="n">collection</span><span class="o">.</span><span class="n">_refresh_in_bounds</span><span class="p">()</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_promotion_planner</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>

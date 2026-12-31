@@ -31,6 +31,7 @@
    ~Population.mod_structure
    ~Population.mod_value
    ~Population.reorder
+   ~Population.resolve
    ~Population.set_cache
    ~Population.truncate
    ~Population.update_array
@@ -90,6 +91,9 @@
 
 
 .. automethod:: saealib.Population.reorder
+
+
+.. automethod:: saealib.Population.resolve
 
 
 .. automethod:: saealib.Population.set_cache

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
+    <title>saealib.execution.islands &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b30c6181"></script>
+    <script src="../../../_static/documentation_options.js?v=9938ddca"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1007,7 +1007,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Each island advances with its own ``step_once()`` in island order, one</span>
 <span class="sd">    generation per island in a round. Migration selects the best rows of a</span>
 <span class="sd">    source by that island&#39;s comparator and overwrites the worst rows of a</span>
-<span class="sd">    target by its own comparator, keeping the target rows&#39; candidate IDs.</span>
+<span class="sd">    target by its own comparator with rows carrying the source candidate IDs.</span>
+<span class="sd">    When the target already holds the same point, its row is kept and the</span>
+<span class="sd">    source ID is recorded as an alias of it.</span>
 <span class="sd">    Values move only between islands whose problems produce the same raw</span>
 <span class="sd">    evaluated row values: the same objective function, evaluation adapter,</span>
 <span class="sd">    constraints, direction, kind of space, number of variables, and number of</span>
@@ -1050,9 +1052,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    an island&#39;s generation show its population as that generation left it, also</span>
 <span class="sd">    when rows move into it later in the same round; its ``observation`` shows</span>
 <span class="sd">    the rows that arrived.  A column of the target that the source does</span>
-<span class="sd">    not have returns to its declared default, and the target&#39;s archives do not</span>
-<span class="sd">    change.  A round proposes no</span>
-<span class="sd">    candidates, so ``apply_results`` is not called.</span>
+<span class="sd">    not have returns to its declared default.  A true evaluation row that</span>
+<span class="sd">    moves enters the target&#39;s main archive, and its Pareto archive only when</span>
+<span class="sd">    the row lies inside the target&#39;s bounds; a predicted row stays in the</span>
+<span class="sd">    population.  A round proposes no candidates, so ``apply_results`` is not</span>
+<span class="sd">    called.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">_required_children</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">()</span>

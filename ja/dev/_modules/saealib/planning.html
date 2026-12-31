@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.planning &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
+    <title>saealib.planning &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b30c6181"></script>
+    <script src="../../_static/documentation_options.js?v=9938ddca"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -981,7 +981,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">EvaluationStatus</span><span class="p">,</span>
     <span class="n">EvaluationUpdate</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigurationError</span><span class="p">,</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._ledger</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationPlan</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 
@@ -1041,7 +1041,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="o">**</span><span class="n">request</span><span class="p">)</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._ledger</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlannedEvaluation</span>
+
+    <span class="n">completion_rule</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;completion_rule&quot;</span><span class="p">,</span> <span class="s2">&quot;all_requests_completed&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">(</span>
+        <span class="n">requests</span><span class="o">=</span><span class="p">(</span><span class="n">PlannedEvaluation</span><span class="p">(</span><span class="n">candidate_ids</span><span class="o">=</span><span class="n">ids</span><span class="p">,</span> <span class="o">**</span><span class="n">request</span><span class="p">),),</span>
+        <span class="n">completion_rule</span><span class="o">=</span><span class="n">completion_rule</span><span class="p">,</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="EvaluateAll">
@@ -1058,25 +1064,13 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
         <span class="n">acquisition</span><span class="p">:</span> <span class="n">AcquisitionResult</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationPlan</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one request holding the selected rows in candidate order.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one request holding every candidate ID in candidate order.&quot;&quot;&quot;</span>
+        <span class="k">del</span> <span class="n">acquisition</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
-        <span class="n">bounded</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;limit&quot;</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">bounded</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">bounded</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">acquisition</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">acquisition</span><span class="o">.</span><span class="n">scores</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">scores</span> <span class="o">=</span> <span class="n">_scores</span><span class="p">(</span><span class="n">acquisition</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">),</span> <span class="n">sanitize_nonfinite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="n">selected</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">select_top_k</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">bounded</span><span class="p">))</span>
-            <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="n">selected</span><span class="p">])</span>
-        <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">[:</span><span class="n">bounded</span><span class="p">])</span></div>
+        <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span></div>
 </div>
 
 
@@ -1175,22 +1169,21 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<div class="viewcode-block" id="FidelityEvaluation">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.FidelityEvaluation.html#saealib.FidelityEvaluation">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FidelityEvaluation</span><span class="p">(</span><span class="n">EvaluationPlanner</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Attach an explicit fidelity level to every candidate on a driven run.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Attach an explicit fidelity level to every candidate on a driven run.</span>
+
+<span class="sd">    This planner is exported so the refusal is reachable, but any configuration</span>
+<span class="sd">    that contains it is refused before a run in this beta: a lower fidelity</span>
+<span class="sd">    level could be returned as the answer.  A new way to name evaluation</span>
+<span class="sd">    functions will replace it.  The level is the first argument (default 0).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">_requires_acquisition_scores</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
-<div class="viewcode-block" id="FidelityEvaluation.__init__">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.FidelityEvaluation.html#saealib.FidelityEvaluation.__init__">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fidelity</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;fidelity&quot;</span><span class="p">,</span> <span class="n">fidelity</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span> <span class="o">=</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;fidelity&quot;</span><span class="p">,</span> <span class="n">fidelity</span><span class="p">)</span>
 
-
-<div class="viewcode-block" id="FidelityEvaluation.plan">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.FidelityEvaluation.html#saealib.FidelityEvaluation.plan">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
@@ -1198,19 +1191,20 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationPlan</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return one fidelity-carrying request holding every candidate ID.&quot;&quot;&quot;</span>
         <span class="k">del</span> <span class="n">acquisition</span>
-        <span class="k">return</span> <span class="n">_all_plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">fidelity</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span><span class="p">)</span></div>
-</div>
+        <span class="k">return</span> <span class="n">_all_plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">fidelity</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">fidelity</span><span class="p">)</span>
 
 
-
-<div class="viewcode-block" id="FidelityPromotion">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.FidelityPromotion.html#saealib.FidelityPromotion">[ドキュメント]</a>
 <span class="nd">@register</span><span class="p">()</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FidelityPromotion</span><span class="p">(</span><span class="n">FidelityEvaluation</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Request every candidate at one fidelity and mark a promotion continuation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Request every candidate at one fidelity and mark a promotion continuation.</span>
 
-<div class="viewcode-block" id="FidelityPromotion.__init__">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.FidelityPromotion.html#saealib.FidelityPromotion.__init__">[ドキュメント]</a>
+<span class="sd">    This planner is exported so the refusal is reachable, but any configuration</span>
+<span class="sd">    that contains it is refused before a run in this beta: a lower fidelity</span>
+<span class="sd">    level could be returned as the answer.  A new way to name evaluation</span>
+<span class="sd">    functions will replace it.  The low-fidelity level and next level are the</span>
+<span class="sd">    first two arguments.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">fidelity</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
@@ -1230,11 +1224,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">promotion_count</span> <span class="ow">is</span> <span class="kc">None</span>
             <span class="k">else</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;promotion_count&quot;</span><span class="p">,</span> <span class="n">promotion_count</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">promotion_fraction</span> <span class="o">=</span> <span class="n">_validate_promotion_fraction</span><span class="p">(</span><span class="n">promotion_fraction</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">promotion_fraction</span> <span class="o">=</span> <span class="n">_validate_promotion_fraction</span><span class="p">(</span><span class="n">promotion_fraction</span><span class="p">)</span>
 
-
-<div class="viewcode-block" id="FidelityPromotion.plan">
-<a class="viewcode-back" href="../../api/_autosummary/saealib.FidelityPromotion.html#saealib.FidelityPromotion.plan">[ドキュメント]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">candidates</span><span class="p">:</span> <span class="n">Population</span><span class="p">,</span>
@@ -1253,9 +1244,46 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">&quot;promotion_count&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">promotion_count</span><span class="p">,</span>
                 <span class="s2">&quot;promotion_fraction&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">promotion_fraction</span><span class="p">,</span>
             <span class="p">},</span>
-        <span class="p">)</span></div>
-</div>
+        <span class="p">)</span>
 
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fidelity_planner_name</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the refused fidelity planner name of ``value``, if any.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">FidelityPromotion</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">&quot;FidelityPromotion&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">FidelityEvaluation</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">&quot;FidelityEvaluation&quot;</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fidelity_planner_message</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the refusal message for one unavailable fidelity planner.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> cannot be used in this beta: a lower fidelity level could be &quot;</span>
+        <span class="s2">&quot;returned as the answer. A new way to name evaluation functions will &quot;</span>
+        <span class="s2">&quot;replace it; use a custom EvaluationPlanner instead.&quot;</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_find_fidelity_planner</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return a reachable fidelity planner in ``root``, or ``None``.&quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.position</span><span class="w"> </span><span class="kn">import</span> <span class="n">Position</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution.preparation._fidelity</span><span class="w"> </span><span class="kn">import</span> <span class="n">_iter_configured</span>
+
+    <span class="k">for</span> <span class="n">value</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_iter_configured</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">Position</span><span class="o">.</span><span class="n">root</span><span class="p">(),</span> <span class="nb">set</span><span class="p">()):</span>
+        <span class="k">return</span> <span class="n">value</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fidelity_planner_error</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConfigurationError</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the refusal for a reachable fidelity planner, or ``None``.&quot;&quot;&quot;</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">_find_fidelity_planner</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">_fidelity_planner_name</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+    <span class="k">return</span> <span class="n">ConfigurationError</span><span class="p">(</span>
+        <span class="n">_fidelity_planner_message</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="n">code</span><span class="o">=</span><span class="s2">&quot;fidelity_planner_unavailable&quot;</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="RatioEvaluation">
@@ -1281,7 +1309,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">acquisition</span><span class="p">:</span> <span class="n">AcquisitionResult</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">ratio</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationPlan</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the ratio-selected prefix of the proposal&#39;s candidates.&quot;&quot;&quot;</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
@@ -1294,8 +1321,6 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="n">effective</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ratio</span> <span class="k">if</span> <span class="n">ratio</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_validate_ratio</span><span class="p">(</span><span class="n">ratio</span><span class="p">)</span>
         <span class="n">indices</span> <span class="o">=</span> <span class="n">select_ratio</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">effective</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">indices</span> <span class="o">=</span> <span class="n">indices</span><span class="p">[:</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;limit&quot;</span><span class="p">,</span> <span class="n">limit</span><span class="p">)]</span>
         <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">ids</span><span class="p">[</span><span class="n">indices</span><span class="p">])</span></div>
 </div>
 
@@ -1335,7 +1360,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">acquisition</span><span class="p">:</span> <span class="n">AcquisitionResult</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluationPlan</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the top-k candidate IDs in stable descending score order.&quot;&quot;&quot;</span>
         <span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
@@ -1347,8 +1371,6 @@ window.runMermaid = runMermaid;</script>
             <span class="n">sanitize_nonfinite</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sanitize_nonfinite</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">effective</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;k&quot;</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">effective</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">effective</span><span class="p">,</span> <span class="n">_non_negative_int</span><span class="p">(</span><span class="s2">&quot;limit&quot;</span><span class="p">,</span> <span class="n">limit</span><span class="p">))</span>
         <span class="n">indices</span> <span class="o">=</span> <span class="n">select_top_k</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">effective</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">EvaluationPlan</span><span class="p">()</span>
@@ -1366,17 +1388,6 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">&quot;strategy&#39;s n_select instead&quot;</span>
         <span class="p">)</span>
     <span class="p">}</span>
-
-
-<span class="n">_BUNDLED_PLANNER_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="n">EvaluateAll</span><span class="p">,</span> <span class="n">RatioEvaluation</span><span class="p">,</span> <span class="n">TopKEvaluation</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_bounded_bundled_planner</span><span class="p">(</span><span class="n">planner</span><span class="p">:</span> <span class="n">EvaluationPlanner</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether a strategy may pass its budget limit to ``planner``.&quot;&quot;&quot;</span>
-    <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">_BUNDLED_PLANNER_TYPES</span><span class="p">:</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">planner</span><span class="p">,</span> <span class="n">kind</span><span class="p">):</span>
-            <span class="k">return</span> <span class="nb">type</span><span class="p">(</span><span class="n">planner</span><span class="p">)</span><span class="o">.</span><span class="n">plan</span> <span class="ow">is</span> <span class="n">kind</span><span class="o">.</span><span class="n">plan</span>
-    <span class="k">return</span> <span class="kc">False</span>
 
 
 <div class="viewcode-block" id="ReplicateSummary">

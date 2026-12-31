@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution._ledger &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
+    <title>saealib.execution._ledger &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b30c6181"></script>
+    <script src="../../../_static/documentation_options.js?v=9938ddca"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1535,6 +1535,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        EvaluationPlan</span>
 <span class="sd">            The single-request plan.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="s2">&quot;fidelity&quot;</span> <span class="ow">in</span> <span class="n">request</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="s2">&quot;fidelity= is not accepted; EvaluationPlan.of does not carry a &quot;</span>
+                <span class="s2">&quot;fidelity level&quot;</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
             <span class="n">requests</span><span class="o">=</span><span class="p">(</span><span class="n">PlannedEvaluation</span><span class="p">(</span><span class="n">candidate_ids</span><span class="o">=</span><span class="n">candidate_ids</span><span class="p">,</span> <span class="o">**</span><span class="n">request</span><span class="p">),),</span>
             <span class="n">completion_rule</span><span class="o">=</span><span class="n">completion_rule</span><span class="p">,</span>

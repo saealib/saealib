@@ -33,6 +33,7 @@
    ~Archive.mod_structure
    ~Archive.mod_value
    ~Archive.reorder
+   ~Archive.resolve
    ~Archive.set_cache
    ~Archive.truncate
    ~Archive.update_array
@@ -98,6 +99,9 @@
 
 
 .. automethod:: saealib.Archive.reorder
+
+
+.. automethod:: saealib.Archive.resolve
 
 
 .. automethod:: saealib.Archive.set_cache

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Population &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
+    <title>saealib.Population &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b30c6181"></script>
+    <script src="../../_static/documentation_options.js?v=9938ddca"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -774,8 +774,6 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.TopKEvaluation.html">saealib.TopKEvaluation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.RatioEvaluation.html">saealib.RatioEvaluation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.RepeatedEvaluation.html">saealib.RepeatedEvaluation</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.FidelityEvaluation.html">saealib.FidelityEvaluation</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.FidelityPromotion.html">saealib.FidelityPromotion</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ReplicateSummary.html">saealib.ReplicateSummary</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.aggregate_replicates.html">saealib.aggregate_replicates</a></li>
 </ul>
@@ -946,16 +944,19 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#saealib.Population.reorder" title="saealib.Population.reorder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reorder</span></code></a></p></td>
 <td><p>Reorder candidates according to a complete row permutation.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Population.set_cache" title="saealib.Population.set_cache"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_cache</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Population.resolve" title="saealib.Population.resolve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve</span></code></a></p></td>
+<td><p>Return the collection row ID for each candidate ID in <em>ids</em>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Population.set_cache" title="saealib.Population.set_cache"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_cache</span></code></a></p></td>
 <td><p>Store a value in the population cache without changing its version.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Population.truncate" title="saealib.Population.truncate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">truncate</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Population.truncate" title="saealib.Population.truncate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">truncate</span></code></a></p></td>
 <td><p>Keep the first <code class="docutils literal notranslate"><span class="pre">new_size</span></code> candidates in place.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Population.update_array" title="saealib.Population.update_array"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_array</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Population.update_array" title="saealib.Population.update_array"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_array</span></code></a></p></td>
 <td><p>Update array in place and bump the value version.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#saealib.Population.update_rows" title="saealib.Population.update_rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_rows</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#saealib.Population.update_rows" title="saealib.Population.update_rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_rows</span></code></a></p></td>
 <td><p>Atomically update multiple columns for the given rows.</p></td>
 </tr>
 </tbody>
@@ -1328,6 +1329,23 @@ structure-dependent views.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="saealib.Population.resolve">
+<span class="sig-prename descclassname"><span class="pre">Population.</span></span><span class="sig-name descname"><span class="pre">resolve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ids</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/population/population.html#Population.resolve"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.Population.resolve" title="Link to this definition">#</a></dt>
+<dd><p>Return the collection row ID for each candidate ID in <em>ids</em>.</p>
+<p>A repeat evaluation or a migrated duplicate may name a point with an ID
+that the collection keeps under another row ID; follow the recorded
+alias to the retained row.</p>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ids</strong> (<em>Any</em>)</p>
+</dd>
+<dt class="field-even">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="saealib.Population.set_cache">
 <span class="sig-prename descclassname"><span class="pre">Population.</span></span><span class="sig-name descname"><span class="pre">set_cache</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/population/population.html#Population.set_cache"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.Population.set_cache" title="Link to this definition">#</a></dt>
 <dd><p>Store a value in the population cache without changing its version.</p>
@@ -1490,6 +1508,7 @@ and dtype <code class="docutils literal notranslate"><span class="pre">schema[ke
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Population.mod_structure"><code class="docutils literal notranslate"><span class="pre">Population.mod_structure()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Population.mod_value"><code class="docutils literal notranslate"><span class="pre">Population.mod_value()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Population.reorder"><code class="docutils literal notranslate"><span class="pre">Population.reorder()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Population.resolve"><code class="docutils literal notranslate"><span class="pre">Population.resolve()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Population.set_cache"><code class="docutils literal notranslate"><span class="pre">Population.set_cache()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Population.truncate"><code class="docutils literal notranslate"><span class="pre">Population.truncate()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saealib.Population.update_array"><code class="docutils literal notranslate"><span class="pre">Population.update_array()</span></code></a></li>

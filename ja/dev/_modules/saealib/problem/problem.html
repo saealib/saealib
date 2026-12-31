@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.problem.problem &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
+    <title>saealib.problem.problem &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b30c6181"></script>
+    <script src="../../../_static/documentation_options.js?v=9938ddca"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1080,6 +1080,10 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">&quot;eps_obj&quot;</span><span class="p">:</span> <span class="p">(</span>
             <span class="s2">&quot;use Optimizer(problem, comparator=...) with eps_obj=... on the comparator&quot;</span>
         <span class="p">),</span>
+        <span class="s2">&quot;fidelity&quot;</span><span class="p">:</span> <span class="p">(</span>
+            <span class="s2">&quot;fidelity is not accepted; pass one objective function and use &quot;</span>
+            <span class="s2">&quot;EvaluationPlan for evaluation requests&quot;</span>
+        <span class="p">),</span>
     <span class="p">}</span>
 
 <div class="viewcode-block" id="Problem.__init__">
@@ -1249,6 +1253,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lb</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">ub</span><span class="p">:</span> <span class="n">npt</span><span class="o">.</span><span class="n">ArrayLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">hard_max_fe</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">removed</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Problem</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a problem sharing the evaluation function with its own count.</span>
 
@@ -1268,6 +1273,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            A problem with the same evaluation function whose ``source`` is</span>
 <span class="sd">            this problem.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">removed</span><span class="p">:</span>
+            <span class="n">name</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">removed</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;fidelity&quot;</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                    <span class="s2">&quot;fidelity= is not accepted; derive() keeps the same evaluation &quot;</span>
+                    <span class="s2">&quot;function&quot;</span>
+                <span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;Problem.derive() got an unexpected keyword argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
         <span class="n">budget</span> <span class="o">=</span> <span class="n">_hard_max_fe_value</span><span class="p">(</span><span class="n">hard_max_fe</span><span class="p">)</span>
         <span class="n">cloned</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">cloned</span><span class="o">.</span><span class="n">_identity</span> <span class="o">=</span> <span class="n">_ProblemIdentity</span><span class="p">()</span>

@@ -32,6 +32,7 @@
    ~ParetoArchive.mod_structure
    ~ParetoArchive.mod_value
    ~ParetoArchive.reorder
+   ~ParetoArchive.resolve
    ~ParetoArchive.set_cache
    ~ParetoArchive.truncate
    ~ParetoArchive.update_array
@@ -94,6 +95,9 @@
 
 
 .. automethod:: saealib.ParetoArchive.reorder
+
+
+.. automethod:: saealib.ParetoArchive.resolve
 
 
 .. automethod:: saealib.ParetoArchive.set_cache

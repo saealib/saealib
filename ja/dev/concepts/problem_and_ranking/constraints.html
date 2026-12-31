@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
+    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b30c6181"></script>
+    <script src="../../_static/documentation_options.js?v=9938ddca"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -603,7 +603,7 @@ Historyの<code class="docutils literal notranslate"><span class="pre">summary</
 真の評価値はアーカイブに保持されます。
 行を自分で分類する場合は、各行の<code class="docutils literal notranslate"><span class="pre">g</span></code>列に<code class="docutils literal notranslate"><span class="pre">violation_from_value</span></code>を適用し、すべての結果が0なら実行可能と判定します。</p>
 <p><code class="docutils literal notranslate"><span class="pre">Problem</span></code>は生の値だけを保持します。<code class="docutils literal notranslate"><span class="pre">evaluate_constraints(x)</span></code>は生の<code class="docutils literal notranslate"><span class="pre">g(x)</span></code>を、<code class="docutils literal notranslate"><span class="pre">evaluate(x)</span></code>は生の目的値を返します。
-評価器は生の<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>を返し、実行側がすべての評価経路（初期評価、driver、非同期、islands、transition、再試行、fidelity promotion、warm start）で1か所だけ<code class="docutils literal notranslate"><span class="pre">cv</span></code>を計算します。</p>
+評価器は生の<code class="docutils literal notranslate"><span class="pre">f</span></code>と<code class="docutils literal notranslate"><span class="pre">g</span></code>を返し、実行側がすべての評価経路（初期評価、driver、非同期、islands、transition、再試行、warm start）で1か所だけ<code class="docutils literal notranslate"><span class="pre">cv</span></code>を計算します。</p>
 </section>
 <section id="id3">
 <h2>代理モデル行への制約予測の適用<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Constraints and violation aggregation &#8212; saealib 0.1.1.dev271+gc852ab65d documentation</title>
+    <title>Constraints and violation aggregation &#8212; saealib 0.1.1.dev272+g523ba6d3e documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=2a16da2f"></script>
+    <script src="../../_static/documentation_options.js?v=00226664"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -602,7 +602,7 @@ The <code class="docutils literal notranslate"><span class="pre">feasible_ratio<
 True evaluation values remain in the archive.
 To classify rows yourself, apply <code class="docutils literal notranslate"><span class="pre">violation_from_value</span></code> to each row’s <code class="docutils literal notranslate"><span class="pre">g</span></code> column: a row is feasible when every result is zero.</p>
 <p><code class="docutils literal notranslate"><span class="pre">Problem</span></code> keeps only raw values: <code class="docutils literal notranslate"><span class="pre">evaluate_constraints(x)</span></code> returns raw <code class="docutils literal notranslate"><span class="pre">g(x)</span></code> and <code class="docutils literal notranslate"><span class="pre">evaluate(x)</span></code> returns the raw objective.
-An evaluator returns raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code>, and the runtime computes <code class="docutils literal notranslate"><span class="pre">cv</span></code> in one place for every evaluation path (initial evaluation, driver, asynchronous, islands, transitions, retries, fidelity promotion, and warm starts).</p>
+An evaluator returns raw <code class="docutils literal notranslate"><span class="pre">f</span></code> and <code class="docutils literal notranslate"><span class="pre">g</span></code>, and the runtime computes <code class="docutils literal notranslate"><span class="pre">cv</span></code> in one place for every evaluation path (initial evaluation, driver, asynchronous, islands, transitions, retries, and warm starts).</p>
 </section>
 <section id="constraint-predictions-on-surrogate-rows">
 <h2>Constraint predictions on surrogate rows<a class="headerlink" href="#constraint-predictions-on-surrogate-rows" title="Link to this heading">#</a></h2>

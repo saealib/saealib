@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.Islands &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
+    <title>saealib.Islands &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=b30c6181"></script>
+    <script src="../../_static/documentation_options.js?v=9938ddca"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -774,8 +774,6 @@
 <li class="toctree-l2"><a class="reference internal" href="saealib.TopKEvaluation.html">saealib.TopKEvaluation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.RatioEvaluation.html">saealib.RatioEvaluation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.RepeatedEvaluation.html">saealib.RepeatedEvaluation</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.FidelityEvaluation.html">saealib.FidelityEvaluation</a></li>
-<li class="toctree-l2"><a class="reference internal" href="saealib.FidelityPromotion.html">saealib.FidelityPromotion</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.ReplicateSummary.html">saealib.ReplicateSummary</a></li>
 <li class="toctree-l2"><a class="reference internal" href="saealib.aggregate_replicates.html">saealib.aggregate_replicates</a></li>
 </ul>
@@ -884,7 +882,9 @@
 <p>Each island advances with its own <code class="docutils literal notranslate"><span class="pre">step_once()</span></code> in island order, one
 generation per island in a round. Migration selects the best rows of a
 source by that island's comparator and overwrites the worst rows of a
-target by its own comparator, keeping the target rows' candidate IDs.
+target by its own comparator with rows carrying the source candidate IDs.
+When the target already holds the same point, its row is kept and the
+source ID is recorded as an alias of it.
 Values move only between islands whose problems produce the same raw
 evaluated row values: the same objective function, evaluation adapter,
 constraints, direction, kind of space, number of variables, and number of
@@ -938,9 +938,11 @@ migration in that direction.</p></li>
 an island's generation show its population as that generation left it, also
 when rows move into it later in the same round; its <code class="docutils literal notranslate"><span class="pre">observation</span></code> shows
 the rows that arrived.  A column of the target that the source does
-not have returns to its declared default, and the target's archives do not
-change.  A round proposes no
-candidates, so <code class="docutils literal notranslate"><span class="pre">apply_results</span></code> is not called.</p>
+not have returns to its declared default.  A true evaluation row that
+moves enters the target's main archive, and its Pareto archive only when
+the row lies inside the target's bounds; a predicted row stays in the
+population.  A round proposes no candidates, so <code class="docutils literal notranslate"><span class="pre">apply_results</span></code> is not
+called.</p>
 </dd></dl>
 
 <p class="rubric">Methods</p>

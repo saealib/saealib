@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev271+gc852ab65d documentation</title>
+    <title>saealib.strategies.direct &#8212; saealib 0.1.1.dev272+g523ba6d3e documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=2a16da2f"></script>
+    <script src="../../../_static/documentation_options.js?v=00226664"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1112,17 +1112,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span><span class="n">candidates</span><span class="o">=</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">full</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">limit</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">):</span>
-                <span class="k">return</span> <span class="n">Proposal</span><span class="p">(</span>
-                    <span class="n">candidates</span><span class="o">=</span><span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">generations</span><span class="o">=</span><span class="mi">0</span>
-                <span class="p">)</span>
             <span class="n">target</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">target</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_offspring</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
             <span class="p">)</span>
-            <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">target</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span>
             <span class="n">population</span><span class="p">,</span> <span class="n">archive</span><span class="p">,</span> <span class="n">n_offspring</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">comparator</span><span class="o">=</span><span class="n">comparator</span>
         <span class="p">)</span>
@@ -1137,7 +1131,6 @@ window.runMermaid = runMermaid;</script>
         <span class="n">plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_planner</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">_require_plan</span><span class="p">(</span>
             <span class="n">plan</span><span class="p">,</span>
-            <span class="n">limit</span><span class="p">,</span>
             <span class="n">ids</span><span class="o">=</span><span class="p">(</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">_needs_every_value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">algorithm</span><span class="p">)</span>
@@ -1231,7 +1224,6 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_plan</span><span class="p">(</span>
     <span class="n">plan</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">ids</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;a driven strategy&quot;</span><span class="p">,</span>
@@ -1245,8 +1237,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ------</span>
 <span class="sd">    ValidationError</span>
 <span class="sd">        If the plan names an unknown completion rule, carries a malformed</span>
-<span class="sd">        promotion plan, carries an empty request, evaluates more rows than the</span>
-<span class="sd">        trial&#39;s remaining budget, or misses or replaces a candidate of ``ids``.</span>
+<span class="sd">        promotion plan, carries an empty request, or misses or replaces a</span>
+<span class="sd">        candidate of ``ids``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">completion_rule</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;all_requests_completed&quot;</span><span class="p">,</span> <span class="s2">&quot;fidelity_promotion&quot;</span><span class="p">}:</span>
         <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
@@ -1269,7 +1261,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">&quot;a fidelity_promotion plan must name the next_fidelity of its &quot;</span>
                 <span class="s2">&quot;continuation&quot;</span>
             <span class="p">)</span>
-    <span class="n">rows</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="k">for</span> <span class="n">request</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">requests</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
@@ -1277,11 +1268,6 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">&quot;nothing to evaluate, so a request cannot carry an empty &quot;</span>
                 <span class="s2">&quot;candidate ID list&quot;</span>
             <span class="p">)</span>
-        <span class="n">rows</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">candidate_ids</span><span class="p">)</span> <span class="o">*</span> <span class="n">request</span><span class="o">.</span><span class="n">replicates</span>
-    <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">rows</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;the plan evaluates </span><span class="si">{</span><span class="n">rows</span><span class="si">}</span><span class="s2"> rows and the trial may evaluate </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2">&quot;</span>
-        <span class="p">)</span>
     <span class="k">if</span> <span class="n">ids</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="n">covered</span> <span class="o">=</span> <span class="p">[</span>

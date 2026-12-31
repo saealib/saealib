@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.runtime &#8212; saealib 0.1.1.dev271+gc852ab65d ドキュメント</title>
+    <title>saealib.execution.runtime &#8212; saealib 0.1.1.dev272+g523ba6d3e ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=b30c6181"></script>
+    <script src="../../../_static/documentation_options.js?v=9938ddca"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1101,11 +1101,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            The optimization&#39;s current and final result, with its recorded</span>
 <span class="sd">            history when it has one.</span>
 
-<span class="sd">        Raises</span>
-<span class="sd">        ------</span>
-<span class="sd">        ValidationError</span>
-<span class="sd">            If the archive is empty. When every evaluation failed and was</span>
-<span class="sd">            skipped, the message names the failure and chains it as the cause.</span>
+<span class="sd">        Notes</span>
+<span class="sd">        -----</span>
+<span class="sd">        When the main archive has no true answer inside the bounds, the result</span>
+<span class="sd">        has ``x`` and ``f`` set to ``None``, ``feasible`` set to ``False``, an</span>
+<span class="sd">        empty ``pareto_archive``, and emits one ``RuntimeWarning`` naming the</span>
+<span class="sd">        first skipped evaluation failure when there is one.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runtime</span><span class="o">.</span><span class="n">optimization</span>
@@ -1122,12 +1123,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">observation</span> <span class="o">=</span> <span class="n">merged</span>
             <span class="k">elif</span> <span class="n">cause</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">cause</span> <span class="o">=</span> <span class="n">child_cause</span>
-        <span class="k">if</span> <span class="n">cause</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">observation</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
-                <span class="s2">&quot;Nothing could be evaluated. The first skipped evaluation &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;failed with </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">cause</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">cause</span><span class="si">}</span><span class="s2">.&quot;</span>
-            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">cause</span>
-        <span class="k">return</span> <span class="n">_result_from_observation</span><span class="p">(</span><span class="n">observation</span><span class="p">,</span> <span class="n">history</span><span class="o">=</span><span class="n">target</span><span class="o">.</span><span class="n">history</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">_result_from_observation</span><span class="p">(</span>
+            <span class="n">observation</span><span class="p">,</span> <span class="n">history</span><span class="o">=</span><span class="n">target</span><span class="o">.</span><span class="n">history</span><span class="p">,</span> <span class="n">cause</span><span class="o">=</span><span class="n">cause</span>
+        <span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_collect_result_children</span><span class="p">(</span>
@@ -1194,23 +1192,46 @@ window.runMermaid = runMermaid;</script>
         <span class="n">merged</span> <span class="o">=</span> <span class="n">archives</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span>
             <span class="n">capacity</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">)</span> <span class="k">for</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">archives</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
         <span class="p">)</span>
+
         <span class="n">merged</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">archives</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="n">seen_ids</span> <span class="o">=</span> <span class="p">{</span><span class="nb">int</span><span class="p">(</span><span class="n">cid</span><span class="p">)</span> <span class="k">for</span> <span class="n">cid</span> <span class="ow">in</span> <span class="n">merged</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)}</span>
+        <span class="n">id_remap</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">deduplicate</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">merged</span><span class="p">,</span> <span class="s2">&quot;duplicate_policy&quot;</span><span class="p">,</span> <span class="s2">&quot;keep_first&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">&quot;append&quot;</span>
         <span class="k">for</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">archives</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
             <span class="n">archive_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">archive</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
-            <span class="n">keep</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
-                <span class="p">[</span>
-                    <span class="n">idx</span>
-                    <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">cid</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">archive_ids</span><span class="p">)</span>
-                    <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">cid</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen_ids</span>
-                <span class="p">],</span>
-                <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">,</span>
+            <span class="n">matches</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">merged</span><span class="o">.</span><span class="n">_first_point_matches</span><span class="p">(</span><span class="n">merged</span><span class="o">.</span><span class="n">genomes</span><span class="p">,</span> <span class="n">archive</span><span class="o">.</span><span class="n">genomes</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">deduplicate</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">merged</span><span class="p">)</span>
+                <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">archive</span><span class="p">),</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
             <span class="p">)</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">keep</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">cid</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">archive_ids</span><span class="p">):</span>
+                <span class="n">candidate_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">cid</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">candidate_id</span> <span class="ow">in</span> <span class="n">seen_ids</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="n">match</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">matches</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span> <span class="k">if</span> <span class="n">deduplicate</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span>
+                <span class="k">if</span> <span class="n">match</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">existing_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">merged</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;id&quot;</span><span class="p">)[</span><span class="n">match</span><span class="p">])</span>
+                    <span class="n">id_remap</span><span class="p">[</span><span class="n">candidate_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">existing_id</span>
+                    <span class="k">continue</span>
+                <span class="n">keep</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="p">))</span>
+                <span class="n">id_remap</span><span class="p">[</span><span class="n">candidate_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">candidate_id</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">keep</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="n">subset</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span>
+            <span class="n">keep_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">keep</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+            <span class="n">subset</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">keep_array</span><span class="p">)</span>
             <span class="n">merged</span><span class="o">.</span><span class="n">_extend_internal</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="n">preserve_ids</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="n">seen_ids</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">archive_ids</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span> <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">keep</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">archives</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">source_id</span><span class="p">,</span> <span class="n">target_id</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="s2">&quot;_aliases&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="n">resolved</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">archive</span><span class="o">.</span><span class="n">_resolved_alias</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">target_id</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">resolved</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">archive</span><span class="o">.</span><span class="n">_present_ids</span><span class="p">:</span>
+                    <span class="n">resolved</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">target_id</span><span class="p">)</span>
+                <span class="n">mapped</span> <span class="o">=</span> <span class="n">id_remap</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">resolved</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
+                <span class="n">merged</span><span class="o">.</span><span class="n">_record_alias</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">source_id</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">mapped</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">old_id</span><span class="p">,</span> <span class="n">new_id</span> <span class="ow">in</span> <span class="n">id_remap</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">old_id</span> <span class="o">!=</span> <span class="n">new_id</span><span class="p">:</span>
+                <span class="n">merged</span><span class="o">.</span><span class="n">_record_alias</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">old_id</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">new_id</span><span class="p">))</span>
         <span class="n">aggregators</span> <span class="o">=</span> <span class="p">[</span>
             <span class="nb">getattr</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="s2">&quot;violation_aggregator&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span>
         <span class="p">]</span>

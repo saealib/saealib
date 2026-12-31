@@ -22,6 +22,7 @@ from _support.component_fixtures import (
     CountedDrawer,
     Drawer,
     DrawingInitializer,
+    FixedInitializer,
     IntegerScoreColumns,
     ScoreColumns,
     WriteRecordingComponent,
@@ -2705,6 +2706,111 @@ def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
         state = runtime.run()
     assert len(recorded) == 1
     np.testing.assert_array_equal(state.archive.get_array("f"), np.full((3, 1), 1e-13))
+
+
+def test_a_reevaluated_near_point_with_rounding_values_does_not_warn(
+    checked_runtime,
+) -> None:
+    from saealib import Algorithm
+    from saealib.problem import InequalityConstraint
+    from saealib.strategies import DirectStrategy
+
+    class Shifted(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(population))
+            if len(population):
+                x = np.array(population.x, dtype=float, copy=True)
+                x[:, 0] = np.nextafter(x[:, 0], np.inf)
+                candidates.extend({"x": x})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    def objective(x):
+        values = np.asarray(x, dtype=float)
+        return np.array([float(np.sum(values**2))])
+
+    def constraint(x):
+        return float(x[0]) - 0.40001
+
+    problem = Problem(
+        func=objective,
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0, 0.0],
+        ub=[1.0, 1.0, 1.0],
+        constraints=[InequalityConstraint(constraint)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(1, algorithm=Shifted()),
+        initializer=FixedInitializer([[0.4, 0.3, 0.30001]]),
+        termination=max_fe(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 2
+    assert len(state.archive) == 1
+
+
+def test_a_reevaluated_identical_point_with_noisy_values_warns(
+    checked_runtime,
+) -> None:
+    from saealib import Algorithm
+    from saealib.problem import InequalityConstraint
+    from saealib.strategies import DirectStrategy
+
+    class Again(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(population))
+            if len(population):
+                candidates.extend({"x": population.x})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, offspring, feedback, comparator
+
+    calls = [0]
+
+    def objective(x):
+        values = np.asarray(x, dtype=float)
+        return np.array([float(np.sum(values**2))])
+
+    def constraint(x):
+        calls[0] += 1
+        value = 1.0 - float(np.sum(np.asarray(x, dtype=float)))
+        return value + (1e-6 if calls[0] > 1 else 0.0)
+
+    problem = Problem(
+        func=objective,
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[0.0, 0.0, 0.0],
+        ub=[1.0, 1.0, 1.0],
+        constraints=[InequalityConstraint(constraint)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(1, algorithm=Again()),
+        initializer=FixedInitializer([[0.4, 0.3, 0.30001]]),
+        termination=max_fe(2),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"archive and result\(\) keep the first value, and a later "
+            r"value may remain in the population$",
+        ) as recorded,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        state = runtime.run()
+    assert len(recorded) == 1
+    assert len(state.archive) == 1
 
 
 def test_a_retry_adopts_the_earliest_matching_record() -> None:

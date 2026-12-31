@@ -1305,8 +1305,15 @@ def _single_archive_genome(archive: Any, index: int) -> Any:
 
 def _same_genome_values(left: Any, right: Any) -> bool:
     """Return whether two one-row genomes carry the same exact values."""
-    left_value = np.asarray(genome_value(left, 0))
-    right_value = np.asarray(genome_value(right, 0))
+    left_value = genome_value(left, 0)
+    right_value = genome_value(right, 0)
+    if not (
+        isinstance(left_value, np.ndarray)
+        and isinstance(right_value, np.ndarray)
+        and left_value.dtype.kind in "biufc"
+        and right_value.dtype.kind in "biufc"
+    ):
+        return True
     if left_value.dtype.kind in "fc" or right_value.dtype.kind in "fc":
         return bool(np.array_equal(left_value, right_value, equal_nan=True))
     return bool(np.array_equal(left_value, right_value))

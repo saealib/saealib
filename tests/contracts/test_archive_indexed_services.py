@@ -210,6 +210,22 @@ def test_equivalence_bulk_query_returns_no_match_for_all_nonfinite_collection() 
         assert service.find_matches(stored, queries).tolist() == [-1] * count
 
 
+def test_equivalence_bulk_query_keeps_indices_after_infinite_stored_row() -> None:
+    space = VectorSpace(2, [0.0, 0.0], [1.0, 1.0])
+    service = cast(EquivalenceService, space.services.require("EquivalenceService"))
+    stored = DenseVectorBatch(
+        [
+            [np.inf, 0.0],
+            [0.0, 0.0],
+            [0.0, 1.0],
+            [1.0, 0.0],
+            [1.0, 1.0],
+        ]
+    )
+    queries = DenseVectorBatch([[0.0, 0.0], [1.0, 1.0]] * 16)
+    assert service.find_matches(stored, queries).tolist() == [1, 4] * 16
+
+
 def test_equivalence_bulk_query_rejects_multiple_first_coordinate_candidates() -> None:
     space = VectorSpace(2, [-10.0, -10.0], [10.0, 10.0], atol=0.05)
     service = cast(EquivalenceService, space.services.require("EquivalenceService"))

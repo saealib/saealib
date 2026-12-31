@@ -3010,6 +3010,161 @@ def test_a_reevaluated_identical_point_without_fingerprint_service_warns(
     assert float(state.archive.get_array("f")[0][0]) == pytest.approx(0.5)
 
 
+def _object_space_identifying_weight_arrays():
+    """Return an object space whose equivalence service compares weight bytes."""
+    from saealib.space import ObjectSpace
+    from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
+
+    class SameWeights:
+        atol, rtol = 1e-16, 0.0
+
+        def find_matches(self, collection, genomes):
+            keys = [g["w"].tobytes() for g in collection.items]
+            return np.array(
+                [
+                    keys.index(key) if (key := g["w"].tobytes()) in keys else -1
+                    for g in genomes.items
+                ]
+            )
+
+        def find_duplicates(self, genomes):
+            keys = [g["w"].tobytes() for g in genomes.items]
+            return np.array([key in keys[:index] for index, key in enumerate(keys)])
+
+    def fixed(name, value):
+        return ParameterSpec(name=name, value=Fixed(value=value))
+
+    space = ObjectSpace(
+        RepresentationSpec(
+            kind="sequence",
+            parameters=(
+                fixed("alphabet", frozenset({"a"})),
+                fixed("min_length", 1),
+                fixed("max_length", 3),
+            ),
+        )
+    )
+    space.services.register("EquivalenceService", SameWeights())
+    return space
+
+
+def test_a_reevaluated_object_genome_with_array_values_finishes(
+    checked_runtime,
+) -> None:
+    from saealib import Algorithm, DirectStrategy
+    from saealib.population.genome import ObjectBatch
+
+    class Start(Initializer):
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
+            rows = population.empty_like(capacity=10)
+            rows.extend(
+                {"genomes": ObjectBatch([{"w": self.rng.random(3)} for _ in range(10)])}
+            )
+            return rows
+
+    class Mutate(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            new = [
+                {"w": g["w"] + (i > 0) * self.rng.normal(0, 0.1, 3)}
+                for i, g in enumerate(population.genomes.items)
+            ]
+            rows = population.empty_like(capacity=len(new))
+            rows.extend({"genomes": ObjectBatch(new)})
+            return rows
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    problem = Problem(
+        lambda g: float(np.sum(g["w"] ** 2)),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=_object_space_identifying_weight_arrays(),
+    )
+    optimizer = Optimizer(
+        problem,
+        algorithm=Mutate(),
+        strategy=DirectStrategy(10),
+        initializer=Start(),
+        termination=max_gen(5),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert state.fe == 60
+    assert len(state.archive) == 55
+
+
+def test_a_reevaluated_noisy_object_genome_with_array_values_warns(
+    checked_runtime,
+) -> None:
+    from saealib import Algorithm, DirectStrategy
+    from saealib.population.genome import ObjectBatch
+
+    class Start(Initializer):
+        def initial_candidates(self, population, archive, *, limit):
+            del archive, limit
+            rows = population.empty_like(capacity=1)
+            rows.extend(
+                {
+                    "genomes": ObjectBatch(
+                        [{"w": np.array([0.5, 0.25, 0.75], dtype=float)}]
+                    )
+                }
+            )
+            return rows
+
+    class Again(Algorithm):
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=len(population))
+            if len(population):
+                genomes = [{"w": g["w"].copy()} for g in population.genomes.items]
+                candidates.extend({"genomes": ObjectBatch(genomes)})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            return population
+
+    calls = [0]
+
+    def objective(g):
+        calls[0] += 1
+        value = float(np.sum(g["w"] ** 2))
+        return value + (10.0 if calls[0] > 1 else 0.0)
+
+    problem = Problem(
+        objective,
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=_object_space_identifying_weight_arrays(),
+    )
+    optimizer = Optimizer(
+        problem,
+        algorithm=Again(),
+        strategy=DirectStrategy(1),
+        initializer=Start(),
+        termination=max_fe(2),
+    )
+    with (
+        pytest.warns(
+            RuntimeWarning,
+            match=r"archive and result\(\) keep the first value, and a later "
+            r"value may remain in the population$",
+        ) as recorded,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        state = runtime.run()
+    assert len(recorded) == 1
+    assert state.fe == 2
+    assert len(state.archive) == 1
+
+
 def test_a_strategy_coordinate_update_refreshes_archive_in_bounds(
     checked_runtime,
 ) -> None:

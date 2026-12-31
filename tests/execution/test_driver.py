@@ -2732,7 +2732,8 @@ def test_a_reevaluated_near_point_with_rounding_values_does_not_warn(
             return candidates
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     def objective(x):
         values = np.asarray(x, dtype=float)
@@ -2788,7 +2789,8 @@ def test_a_reevaluated_identical_point_with_noisy_values_warns(
             return candidates
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     calls = [0]
 
@@ -2847,7 +2849,8 @@ def test_a_reevaluated_identical_permutation_point_with_noisy_value_warns(
             return candidates
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     calls = [0]
 
@@ -2918,7 +2921,8 @@ def test_a_reevaluated_point_with_unusable_fingerprints_does_not_warn(
             return candidates
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     calls = [0]
 
@@ -2967,7 +2971,8 @@ def test_a_reevaluated_identical_point_without_fingerprint_service_warns(
             return candidates
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     calls = [0]
 
@@ -3016,11 +3021,14 @@ def test_a_strategy_coordinate_update_refreshes_archive_in_bounds(
 
     class Mover(DirectStrategy):
         def apply_results(self, results, population, archive, *, comparator=None):
-            super().apply_results(results, population, archive, comparator=comparator)
+            next_population = super().apply_results(
+                results, population, archive, comparator=comparator
+            )
             if len(archive):
                 archive.update_array(
                     "x", np.full((len(archive), 2), 7.0, dtype=np.float64)
                 )
+            return next_population
 
     optimizer = Optimizer(
         problem,
@@ -3054,12 +3062,15 @@ def test_a_strategy_narrowing_archive_space_restores_problem_bounds(
 
     class Narrowing(DirectStrategy):
         def apply_results(self, results, population, archive, *, comparator=None):
-            super().apply_results(results, population, archive, comparator=comparator)
+            next_population = super().apply_results(
+                results, population, archive, comparator=comparator
+            )
             if len(archive):
                 archive.space = narrower
                 archive.update_array(
                     "x", np.full((len(archive), 2), 2.0, dtype=np.float64)
                 )
+            return next_population
 
     optimizer = Optimizer(
         problem,

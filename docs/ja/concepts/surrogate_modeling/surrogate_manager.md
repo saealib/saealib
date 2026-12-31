@@ -178,9 +178,9 @@ class NearestRankManager(SurrogateManager):
 class RankAcquisition(AcquisitionFunction):
     """Prefer candidates with a larger rank."""
 
-    reads = ("score",)
+    accepts = ("score",)
     requires_uncertainty = False
-    channel = "rank"
+    channels = ("rank",)
 
     def evaluate(
         self,
@@ -229,7 +229,7 @@ from saealib import AcquisitionFunction, AcquisitionResult
 class ConstantAcquisition(AcquisitionFunction):
     """A minimal acquisition that assigns every candidate the same score."""
 
-    reads = ()
+    accepts = ()
     requires_uncertainty = False
 
     def evaluate(
@@ -284,7 +284,11 @@ class MeanSurrogate(RegressionSurrogate):
         return "expects two target columns" if len(data.targets) != 2 else True
 ```
 
-独自の`PointwiseAcquisition`は`reads_targets = ("objective", "constraint")`と`requires_uncertainty`を宣言できます。準備時にチャンネルの有無が確認されます。
+独自の`PointwiseAcquisition`は`channels = ("objective", "constraint")
+    accepts = {
+        "objective": ("objective",),
+        "constraint": ("constraint",),
+    }`と`requires_uncertainty`を宣言できます。準備時にチャンネルの有無が確認されます。
 
 ```python
 import numpy as np
@@ -294,7 +298,11 @@ from saealib import PointwiseAcquisition
 class PenalizedMean(PointwiseAcquisition):
     """Prefer low objectives with small constraint violations."""
 
-    reads_targets = ("objective", "constraint")
+    channels = ("objective", "constraint")
+    accepts = {
+        "objective": ("objective",),
+        "constraint": ("constraint",),
+    }
     requires_uncertainty = False
 
     def compute_reference(self, archive, rng=None):

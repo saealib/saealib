@@ -35,6 +35,7 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
+from saealib.population import Population
 from saealib.strategies import OptimizationStrategy
 
 
@@ -607,8 +608,9 @@ def test_a_problem_held_in_a_container_subclass_keeps_its_budget_across_copies()
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
 
     shared, calls = counting_branch_problem(hard_max_fe=4)
     holder = Holder(branch_template(4, 1))
@@ -759,8 +761,8 @@ class _FixedProbeStrategy(ScriptedStrategy):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
-        return None
+    ) -> Population:
+        return population
 
 
 def test_long_inner_search_work_does_not_grow_with_steps() -> None:
@@ -845,6 +847,8 @@ class _RefillingBranching(ScriptedStrategy):
             limit=limit,
             comparator=comparator,
         )
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def test_branch_wait_keeps_caller_pending_arrival_for_caller() -> None:
@@ -1015,8 +1019,16 @@ def test_nested_run_ledger_branch_retries_equal_and_releases_problems() -> None:
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     def run(fail: bool) -> tuple[Any, ...]:
         nested_calls.clear()
@@ -1452,8 +1464,16 @@ def test_nested_branches_with_equal_inner_keys_keep_outer_keys() -> None:
 
             def apply_results(
                 self, results, population, archive, *, comparator=None
-            ) -> None:
+            ) -> Population:
                 pass
+                return population
+
+            reads = (
+                "progress.step",
+                "progress.fe",
+                "progress.gen",
+                "progress.decision_count",
+            )
 
         outer = Optimizer(
             strategy=Nesting(inner),

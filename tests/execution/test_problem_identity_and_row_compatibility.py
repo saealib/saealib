@@ -38,6 +38,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.islands import Islands
 from saealib.initializers import GenomeInitializer
+from saealib.population import Population
 from saealib.space import PermutationSpace
 from saealib.strategies import OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
@@ -257,8 +258,9 @@ class _RegionStrategy(OptimizationStrategy):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
-        del results, population, archive, comparator
+    ) -> Population:
+        del results, archive, comparator
+        return population
 
 
 def test_a_template_attribute_problem_is_shared_and_its_source_budget_holds() -> None:

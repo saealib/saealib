@@ -68,8 +68,9 @@ class LowerConfidenceBound(PointwiseAcquisition):
     Information Theory*, 58(5), 3250-3265.
     """
 
-    reads = ("objective", "score")
+    accepts = ("objective", "score")
     requires_uncertainty = True
+    reads = ("progress.decision_count",)
 
     @_refuse_direction(3)
     def __init__(

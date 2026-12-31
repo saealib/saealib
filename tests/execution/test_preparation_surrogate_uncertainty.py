@@ -416,7 +416,8 @@ def _cannot_verify(diagnostics: list[Any]) -> list[Any]:
         ),
         (
             _NonBooleanRequiresUncertainty(),
-            "requires_uncertainty is not a boolean, but str",
+            "requires_uncertainty is not a boolean, a tuple of names, or a "
+            "mapping, but str",
         ),
     ),
     ids=("unreadable", "attribute-error", "non-boolean"),

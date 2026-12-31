@@ -185,23 +185,23 @@ def test_shared_cannot_be_a_runtime_parameter_or_handler() -> None:
 def test_shared_declarations_must_be_tuple_of_nonempty_strings_or_property(
     value: Any,
 ) -> None:
-    for name in ("reads_shared", "writes_shared"):
+    for name in ("reads", "writes"):
         with pytest.raises(ConfigurationError) as refused:
             type("InvalidSharedDeclaration", (Component,), {name: value})
         assert refused.value.code == "unknown_declared_value"
 
     class PropertyDeclaration(Component):
         @property
-        def reads_shared(self) -> tuple[str, ...]:
-            return ("v",)
+        def reads(self) -> tuple[str, ...]:
+            return ("shared.v",)
 
         @property
-        def writes_shared(self) -> tuple[str, ...]:
-            return ("w",)
+        def writes(self) -> tuple[str, ...]:
+            return ("shared.w",)
 
-    assert PropertyDeclaration.reads_shared.fget is not None
+    assert PropertyDeclaration.reads.fget is not None
     with pytest.raises(ConfigurationError) as assignment_refused:
-        setattr(PropertyDeclaration, "reads_shared", value)
+        setattr(PropertyDeclaration, "reads", value)
     assert assignment_refused.value.code == "unknown_declared_value"
 
 
@@ -209,8 +209,8 @@ def test_shared_view_offers_only_declared_names() -> None:
     observed: list[tuple[Any, ...]] = []
 
     class ViewReader(MutationPolynomial):
-        reads_shared = ("b",)
-        writes_shared = ("a", "b")
+        reads = ("shared.b",)
+        writes = ("shared.a", "shared.b")
 
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
@@ -245,7 +245,7 @@ def test_shared_view_offers_only_declared_names() -> None:
 
 def test_reading_undeclared_shared_value_refuses_with_declaration_line() -> None:
     class UndeclaredReader(MutationPolynomial):
-        reads_shared = ("b",)
+        reads = ("shared.b",)
 
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
@@ -262,13 +262,13 @@ def test_reading_undeclared_shared_value_refuses_with_declaration_line() -> None
             np.zeros((2, 2)), _mutation_range(), rng=np.random.default_rng(1)
         )
     assert refused.value.code == "undeclared_shared_value"
-    assert "reads_shared" in str(refused.value)
-    assert "'v'" in str(refused.value)
+    assert "reads" in str(refused.value)
+    assert "shared.v" in str(refused.value)
 
 
 def test_writing_undeclared_shared_value_refuses_with_declaration_line() -> None:
     class UndeclaredWriter(MutationPolynomial):
-        writes_shared = ("b",)
+        writes = ("shared.b",)
 
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
@@ -286,14 +286,14 @@ def test_writing_undeclared_shared_value_refuses_with_declaration_line() -> None
             np.zeros((2, 2)), _mutation_range(), rng=np.random.default_rng(1)
         )
     assert refused.value.code == "undeclared_shared_value"
-    assert "writes_shared" in str(refused.value)
-    assert "'v'" in str(refused.value)
+    assert "writes" in str(refused.value)
+    assert "shared.v" in str(refused.value)
 
 
 def test_standalone_writes_shared_values_and_leaves_caller_values_unchanged() -> None:
     class SharedWriter(MutationPolynomial):
-        reads_shared = ("v", "n")
-        writes_shared = ("v", "n")
+        reads = ("shared.v", "shared.n")
+        writes = ("shared.v", "shared.n")
 
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None

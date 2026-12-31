@@ -36,6 +36,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.population import Population
 from saealib.problem import ProblemView
 from saealib.space import PermutationSpace
 from saealib.space.representation import RepresentationSpec
@@ -52,8 +53,11 @@ class _Holder(OptimizationStrategy):
         self.child.step_once()
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         pass
+        return population
 
 
 @runtime_parameters("shift")
@@ -1131,8 +1135,16 @@ def test_nested_branch_and_branch_inside_branch() -> None:
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     outer_template = Optimizer(
         strategy=Nesting(inner),
@@ -1353,8 +1365,11 @@ class _ChildCaller(OptimizationStrategy):
         )
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
         pass
+        return population
 
 
 def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
@@ -1442,8 +1457,16 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     outer = Optimizer(
         strategy=Nesting(inner),
@@ -1696,8 +1719,11 @@ def test_solve_allows_a_strategy_less_component_without_termination() -> None:
             del archive, pareto_archive, limit
             return Proposal(candidates=population.empty_like())
 
-        def apply_results(self, results, population, archive, pareto_archive) -> None:
-            del results, population, archive, pareto_archive
+        def apply_results(
+            self, results, population, archive, pareto_archive
+        ) -> Population:
+            del results, archive, pareto_archive
+            return population
 
     results: list[Any] = []
 
@@ -1865,8 +1891,16 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     def run(fail: bool) -> tuple[dict[str, Any], Any, Any, list[str]]:
         nested_problem = branch_sphere_problem(2, hard_max_fe=4)
@@ -2051,6 +2085,13 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
                 comparator=comparator,
             )
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     def build() -> Optimizer:
         strategy = Adaptive(n=2)
         strategy.seed = 31
@@ -2166,6 +2207,13 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
                 limit=limit,
                 comparator=comparator,
             )
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     def build() -> Optimizer:
         strategy = RecordedParams(n=2)
@@ -2570,9 +2618,18 @@ def _shared_recording_strategy(
     reads: tuple[str, ...] = ("v",),
     writes: tuple[str, ...] = ("v",),
 ) -> OptimizationStrategy:
+    read_paths = (
+        *(f"shared.{name}" for name in reads),
+        "progress.step",
+        "progress.fe",
+        "progress.gen",
+        "progress.decision_count",
+    )
+    write_paths = tuple(f"shared.{name}" for name in writes)
+
     class SharedRecordingStrategy(ScriptedStrategy):
-        reads_shared = reads
-        writes_shared = writes
+        reads = read_paths
+        writes = write_paths
 
         def _propose(self, population: Any, limit: Any) -> Proposal:
             current_label = label["value"] if isinstance(label, dict) else label
@@ -2838,7 +2895,14 @@ def test_solve_and_branch_copy_shared_arrays_read_only_and_keep_tuples(
     seen: list[tuple[Any, ...]] = []
 
     class ArrayProbe(ScriptedStrategy):
-        reads_shared = ("arr", "pair")
+        reads = (
+            "shared.arr",
+            "shared.pair",
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
         def _propose(self, population: Any, limit: Any) -> Proposal:
             arr = self.shared["arr"]

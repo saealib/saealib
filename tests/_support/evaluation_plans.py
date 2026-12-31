@@ -69,16 +69,16 @@ def replication_plan(ids: np.ndarray, *, replicates: int = 2) -> EvaluationPlan:
 class EmptyPlan(EvaluationPlanner):
     """Plan nothing: the proposal's new candidates stay out of the archives."""
 
-    def plan(self, candidates, acquisition):
-        del candidates, acquisition
+    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        del candidates, acquisition, limit, ratio, k
         return EvaluationPlan()
 
 
 class SplitPlanner(EvaluationPlanner):
     """Ask for the candidates in two requests."""
 
-    def plan(self, candidates, acquisition):
-        del acquisition
+    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        del acquisition, limit, ratio, k
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         split = (len(ids) + 1) // 2
         return EvaluationPlan(
@@ -139,8 +139,8 @@ class PromotionHolder(EvaluationPlanner):
     def __init__(self, planner: Any) -> None:
         self.planner = planner
 
-    def plan(self, candidates, acquisition):
-        del candidates, acquisition
+    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        del candidates, acquisition, limit, ratio, k
         return EvaluationPlan()
 
 
@@ -150,8 +150,8 @@ class ContractPlanner(EvaluationPlanner):
     def __init__(self, build: Any) -> None:
         self.build = build
 
-    def plan(self, candidates, acquisition):
-        del acquisition
+    def plan(self, candidates, acquisition, *, limit=None, ratio=None, k=None):
+        del acquisition, limit, ratio, k
         return self.build(np.asarray(candidates.get_array("id"), dtype=np.int64))
 
 

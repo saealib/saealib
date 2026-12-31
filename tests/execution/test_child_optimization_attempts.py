@@ -14,6 +14,7 @@ from _support.narrowing import event_context
 from _support.problems import repeated_sphere_problem
 from _support.run_copies import run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
+from _support.sticky import StickyDict, StickyList
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, max_fe, max_gen
@@ -69,7 +70,7 @@ def test_closed_runtime_and_optimizers_are_released_after_collection() -> None:
 
 
 def test_child_bookkeeping_is_restored_after_a_failed_root_step() -> None:
-    state: dict[str, Any] = {}
+    state: dict[str, Any] = StickyDict({})
     first = Optimizer(
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
@@ -129,7 +130,7 @@ def test_child_bookkeeping_is_restored_after_a_failed_root_step() -> None:
 def test_budgeted_children_keep_the_rows_of_a_failed_attempt() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("complete", 0)]
-    state: dict[str, Any] = {}
+    state: dict[str, Any] = StickyDict({})
     nodes = [ScriptedStrategy(n=3, vary=True) for _ in range(2)]
     first_problem, second_problem = (
         repeated_sphere_problem(2),
@@ -218,9 +219,11 @@ class _RoleParent(Optimizer):
         self._fail("apply_results", self.progress)
         return super().apply_results(results, population, archive, pareto_archive)
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 def _role_run(role: str | None) -> tuple[tuple[Any, ...], int]:
-    state: dict[str, Any] = {}
+    state: dict[str, Any] = StickyDict({})
     child = Optimizer(
         strategy=ScriptedStrategy(n=2, completion="partial_allowed"),
         initializer=RandomInitializer(2, 2),
@@ -272,7 +275,7 @@ def test_parent_failure_after_a_child_advances_in_each_role_is_replayed(
 
 def test_failure_after_a_child_terminates_at_the_opening_retries() -> None:
     def run(fail: bool) -> tuple[Any, ...]:
-        state: dict[str, Any] = {}
+        state: dict[str, Any] = StickyDict({})
         first = Optimizer(
             strategy=ScriptedStrategy(n=1),
             initializer=RandomInitializer(1, 1),
@@ -490,7 +493,7 @@ def test_a_rejected_entering_optimizer_keeps_its_comparator_state() -> None:
 
 def test_a_child_stopped_by_hard_max_fe_at_the_opening_retries() -> None:
     def run(fail: bool) -> tuple[Any, ...]:
-        state: dict[str, Any] = {}
+        state: dict[str, Any] = StickyDict({})
         first = Optimizer(
             strategy=ScriptedStrategy(n=2),
             initializer=RandomInitializer(2, 2),
@@ -543,7 +546,7 @@ def test_a_child_stopped_by_hard_max_fe_at_the_opening_retries() -> None:
 def test_a_failed_attempt_after_a_physical_retry_sees_the_first_attempt_counts() -> (
     None
 ):
-    state: dict[str, Any] = {}
+    state: dict[str, Any] = StickyDict({})
     first = Optimizer(
         strategy=ScriptedStrategy(n=2),
         initializer=RandomInitializer(2, 2),
@@ -562,7 +565,7 @@ def test_a_failed_attempt_after_a_physical_retry_sees_the_first_attempt_counts()
     runtime = _runtime_configured(
         root, repeated_sphere_problem(1), evaluator, seed=12, retry_limit=1
     )
-    seen: list[tuple[Any, tuple[int, int, int | None]]] = []
+    seen: list[tuple[Any, tuple[int, int, int | None]]] = StickyList([])
     try:
         runtime.callbacks.register(
             InitialEvaluationStartEvent,
@@ -673,7 +676,7 @@ def test_a_root_end_handler_failure_keeps_the_first_finish_reason() -> None:
 
 
 def test_refusal_of_a_failed_child_names_both_self_and_sibling() -> None:
-    state: dict[str, Any] = {}
+    state: dict[str, Any] = StickyDict({})
 
     class Failing(ScriptedStrategy):
         def _propose(self, population, limit):

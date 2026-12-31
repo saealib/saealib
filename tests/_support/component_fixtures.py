@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from _support.sticky import StickyList
 from saealib import RandomInitializer
 from saealib.algorithms.base import Algorithm
 from saealib.component import (
@@ -105,7 +106,7 @@ class CountedDrawer(CandidateSource):
 
     def __init__(self, refuse: bool = False) -> None:
         self.calls = 0
-        self.draws: list[float] = []
+        self.draws: list[float] = StickyList()
         self.refuse = refuse
 
     def fill(self, candidates: Population) -> None:
@@ -122,7 +123,7 @@ class WriteRecordingComponent(Component):
     def __init__(self, refuse: int = 0) -> None:
         self._value = 0
         self.refuse = refuse
-        self.log: list[int] = []
+        self.log: list[int] = StickyList()
 
     @property
     def value(self) -> int:
@@ -190,7 +191,7 @@ class PairedRangeComponent(Component):
     def __init__(self) -> None:
         self.lo = 1
         self.hi = 2
-        self.applied: list[tuple[int, int]] = []
+        self.applied: list[tuple[int, int]] = StickyList()
 
     @updates("lo", "hi")
     def _range(self, lo: int, hi: int) -> None:
@@ -214,7 +215,7 @@ class Scripted:
         self.name = name
         self.order = order
         self.error = error
-        self.observations: list[Any] = []
+        self.observations: list[Any] = StickyList()
         self.marks = 0
 
     def decide(self, observation: Any) -> list[Any]:

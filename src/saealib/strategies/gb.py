@@ -95,6 +95,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
 
     #: The acquisition scores come from a prediction of the surrogate manager.
     _scores_from_surrogate = True
+    reads = ("progress.gen",)
     _required_children: tuple[str, ...] = (
         "algorithm",
         "evaluation_planner",
@@ -255,23 +256,24 @@ class GenerationBasedStrategy(OptimizationStrategy):
             known = _archive_like_candidates(
                 archive, self.problem.space, feature_encoder
             )
+        working = population
         if self.gen_ctrl > 0:
             inner_builder = PredictedFeedback()
             for offset in range(1, self.gen_ctrl + 1):
                 _finished_inner_generations(self, offset - 1)
                 inner_candidates = self.algorithm.ask(
-                    population,
+                    working,
                     archive,
-                    n_offspring=len(population),
+                    n_offspring=len(working),
                     comparator=comparator,
                 )
                 if not len(inner_candidates):
                     continue
-                if full and len(inner_candidates) != len(population):
+                if full and len(inner_candidates) != len(working):
                     raise ValidationError(
                         "an algorithm that updates every row of the working "
                         "population needs one candidate per row, and its proposal "
-                        f"carries {len(inner_candidates)} for {len(population)} rows"
+                        f"carries {len(inner_candidates)} for {len(working)} rows"
                     )
                 inner_x = _encode_features(
                     self.problem.space, inner_candidates.genomes, feature_encoder
@@ -283,7 +285,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     inner_x,
                     archive,
                     refit=False,
-                    population=population,
+                    population=working,
                     comparator=comparator,
                     feature_encoder=feature_encoder,
                 )
@@ -295,7 +297,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     _objective_values_only(inner_pred),
                     None,
                     _EMPTY_IDS,
-                    population=population,
+                    population=working,
                     comparator=comparator,
                 )
                 inner_feedback = _with_predicted_constraints(
@@ -303,28 +305,29 @@ class GenerationBasedStrategy(OptimizationStrategy):
                     inner_candidates,
                     inner_pred,
                     self.problem,
-                    population=population,
+                    population=working,
                 )
-                _tell_algorithm(
+                working = _tell_algorithm(
                     self.algorithm,
-                    population,
+                    working,
                     inner_candidates,
                     np.arange(len(inner_candidates)),
                     inner_feedback,
                     comparator=comparator,
                 )
+        self._working_population = working
 
         _finished_inner_generations(self, self.gen_ctrl)
         candidates = self.algorithm.ask(
-            population, archive, n_offspring=target, comparator=comparator
+            working, archive, n_offspring=target, comparator=comparator
         )
         if not len(candidates):
             return Proposal(candidates=candidates, generations=0)
-        if full and len(candidates) != len(population):
+        if full and len(candidates) != len(working):
             raise ValidationError(
                 "an algorithm that updates every row of the working population "
                 "needs one candidate per row, and its proposal carries "
-                f"{len(candidates)} for {len(population)} rows"
+                f"{len(candidates)} for {len(working)} rows"
             )
         prediction = scored = None
         if predicts:
@@ -338,7 +341,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 final_x,
                 archive,
                 refit=False,
-                population=population,
+                population=working,
                 comparator=comparator,
                 feature_encoder=feature_encoder,
             )
@@ -375,17 +378,19 @@ class GenerationBasedStrategy(OptimizationStrategy):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
+    ) -> Any:
         """Feed the final true-generation delivery back and close the generation."""
-        if (
-            _apply_completed_results(
-                owner=_OWNER,
-                algorithm=self.algorithm,
-                feedback_builder=self.feedback_builder,
-                results=results,
-                population=population,
-                comparator=comparator,
-            )
-            and self.surrogate_manager is not None
-        ):
+        working = getattr(self, "_working_population", population)
+        applied, next_population = _apply_completed_results(
+            owner=_OWNER,
+            algorithm=self.algorithm,
+            feedback_builder=self.feedback_builder,
+            results=results,
+            population=working,
+            comparator=comparator,
+        )
+        if hasattr(self, "_working_population"):
+            del self._working_population
+        if applied and self.surrogate_manager is not None:
             self.surrogate_manager.on_generation_end(self.progress.gen + 1, archive)
+        return next_population

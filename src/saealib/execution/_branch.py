@@ -269,7 +269,8 @@ def _create_branch(
             _refuse(
                 template_position,
                 f"the component at {refusing} declares "
-                "population.accepts_injected_rows=False, so a copy cannot start "
+                "population.accepts_injected_rows=False or "
+                "accepts_population_change=False, so a copy cannot start "
                 "from the rows of its caller",
                 "optimization_takes_no_rows",
             )

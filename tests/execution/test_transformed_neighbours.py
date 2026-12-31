@@ -101,7 +101,7 @@ def test_neighbours_for_constraints_use_the_same_rule(checked_runtime: Any) -> N
 
 
 class _ConstraintProbe(ProbeAcquisition):
-    reads = ("constraint",)
+    accepts = ("constraint",)
 
 
 def test_encoded_rows_are_measured_by_a_data_step(checked_runtime: Any) -> None:
@@ -166,7 +166,7 @@ def test_a_left_out_row_finds_its_neighbours_in_the_same_coordinates(
 
 
 class _LabelProbe(ProbeAcquisition):
-    reads = ("score",)
+    accepts = ("score",)
 
 
 class _AllLabelled(TrainingSet):

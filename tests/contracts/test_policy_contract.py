@@ -202,6 +202,27 @@ def test_repeated_and_fidelity_planners_validate_and_annotate_requests():
     assert promotion.completion_rule == "fidelity_promotion"
 
 
+def test_builtin_planners_accept_all_optional_role_arguments():
+    state = _state()
+    scores = AcquisitionResult(np.array([1.0, 3.0], dtype=np.float64))
+    ids = state.offspring.get_array("id").tolist()
+    options = {"limit": 2, "ratio": 1.0, "k": 1}
+    repeated = RepeatedEvaluation(2).plan(state.offspring, None, **options)
+    assert repeated.requests[0].candidate_ids.tolist() == ids
+    fidelity = FidelityEvaluation(3).plan(state.offspring, None, **options)
+    assert fidelity.requests[0].fidelity == 3
+    promotion = FidelityPromotion(0, 2, promotion_count=1).plan(
+        state.offspring, None, **options
+    )
+    assert promotion.completion_rule == "fidelity_promotion"
+    evaluate_all = EvaluateAll().plan(state.offspring, None, limit=2, ratio=0.5, k=1)
+    assert evaluate_all.requests[0].candidate_ids.tolist() == ids
+    ratio = RatioEvaluation(0.5).plan(state.offspring, scores, limit=2, ratio=1.0, k=1)
+    assert ratio.requests[0].candidate_ids.tolist() == [ids[1], ids[0]]
+    top = TopKEvaluation(2).plan(state.offspring, scores, limit=2, ratio=0.5, k=1)
+    assert top.requests[0].candidate_ids.tolist() == [ids[1]]
+
+
 def test_replicate_aggregation_validates_shape_and_owns_summary():
     with pytest.raises(ValidationError, match="observations"):
         aggregate_replicates(np.array([1, 2]), np.ones((2, 1)))

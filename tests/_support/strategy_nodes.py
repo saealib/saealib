@@ -15,6 +15,7 @@ from _support.component_fixtures import (
     ScaledParameterComponent,
     WriteRecordingComponent,
 )
+from _support.sticky import StickyDict, StickyList
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
 from saealib.execution.driving import Progress, Proposal
@@ -50,12 +51,12 @@ class ScriptedStrategy(OptimizationStrategy):
         self.vary = vary
         self.alternate = alternate
         self.generations = generations
-        self.calls: list[tuple[str, Progress, int | None]] = []
-        self.applied: list[dict[str, Any]] = []
-        self.proposals: list[Any] = []
-        self.attempts: list[int] = []
-        self.fail_on_call: dict[int, BaseException] = {}
-        self.fail_apply_on: dict[int, BaseException] = {}
+        self.calls: list[tuple[str, Progress, int | None]] = StickyList()
+        self.applied: list[dict[str, Any]] = StickyList()
+        self.proposals: list[Any] = StickyList()
+        self.attempts: list[int] = StickyList()
+        self.fail_on_call: dict[int, BaseException] = StickyDict()
+        self.fail_apply_on: dict[int, BaseException] = StickyDict()
         self.write_target = False
         self.marker = 0
         self.other: Any = None
@@ -140,9 +141,14 @@ class ScriptedStrategy(OptimizationStrategy):
                 "plan_state": results.plan_state,
             }
         )
-        keep_evaluated_rows(population, results.candidates, rows)
+        next_population = population.empty_like(capacity=len(population) + len(rows))
+        next_population._extend_internal(population, preserve_ids=True)
+        keep_evaluated_rows(next_population, results.candidates, rows)
         if len(self.applied) in self.fail_apply_on:
             raise self.fail_apply_on[len(self.applied)]
+        return next_population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 @runtime_parameters("fail_on_propose", "fail_on_apply")
@@ -161,12 +167,12 @@ class RefillingStrategy(OptimizationStrategy):
         self.n = n
         self.completion = completion
         self.plan_factory = plan_factory
-        self.applied: list[dict[str, Any]] = []
-        self.proposed: list[int] = []
-        self.fail_on_propose: dict[int, BaseException] = {}
-        self.fail_on_apply: dict[int, BaseException] = {}
-        self.log: list[tuple[str, int, int]] = []
-        self.progress_seen: list[tuple[int, int, int]] = []
+        self.applied: list[dict[str, Any]] = StickyList()
+        self.proposed: list[int] = StickyList()
+        self.fail_on_propose: dict[int, BaseException] = StickyDict()
+        self.fail_on_apply: dict[int, BaseException] = StickyDict()
+        self.log: list[tuple[str, int, int]] = StickyList()
+        self.progress_seen: list[tuple[int, int, int]] = StickyList()
         self.generator = Drawer()
         self.recorder = WriteRecordingComponent()
 
@@ -232,7 +238,15 @@ class RefillingStrategy(OptimizationStrategy):
         )
         label = results.predictions
         self.log.append(("deliver", -1 if label is None else int(label), progress.step))
-        keep_evaluated_rows(population, results.candidates, np.flatnonzero(arrived))
+        selected = np.flatnonzero(arrived)
+        next_population = population.empty_like(
+            capacity=len(population) + len(selected)
+        )
+        next_population._extend_internal(population, preserve_ids=True)
+        keep_evaluated_rows(next_population, results.candidates, selected)
+        return next_population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 class ScaledStrategy(OptimizationStrategy):
@@ -250,10 +264,10 @@ class ScaledStrategy(OptimizationStrategy):
         self.generator = Drawer()
         self.first: Any = DerivedParameterComponent() if first is None else first
         self.second: Any = DerivedParameterComponent() if second is None else second
-        self.fail_on = list(fail_on or ())
+        self.fail_on = StickyList(fail_on or ())
         self.calls = 0
         self.applied = 0
-        self.samples: list[np.ndarray] = []
+        self.samples: list[np.ndarray] = StickyList()
 
     def _propose(self, population: Population) -> Proposal:
         self.calls += 1
@@ -282,6 +296,9 @@ class ScaledStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         self.applied += 1
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 class CapturingStrategy(OptimizationStrategy):
@@ -293,7 +310,7 @@ class CapturingStrategy(OptimizationStrategy):
         self.first = ScaledParameterComponent()
         self.calls = 0
         self.applied = 0
-        self.received: list[list[int]] = []
+        self.received: list[list[int]] = StickyList()
 
     def _propose(self, population: Population) -> Proposal:
         self.calls += 1
@@ -314,13 +331,15 @@ class CapturingStrategy(OptimizationStrategy):
         self, results: Any, population: Any, archive: Any, *, comparator=None
     ):
         self.applied += 1
+        return population
 
 
 class FixedStrategy(ScriptedStrategy):
     """Advance the generation without changing the population."""
 
     def apply_results(self, results, population, archive, *, comparator=None):
-        del results, population, archive, comparator
+        del results, archive, comparator
+        return population
 
 
 class ProbeStrategy(ScriptedStrategy):
@@ -328,7 +347,7 @@ class ProbeStrategy(ScriptedStrategy):
         super().__init__()
         self.action = action
         self.empty = empty
-        self.outcomes: list[object] = []
+        self.outcomes: list[object] = StickyList()
         for name, child in children.items():
             setattr(self, name, child)
 
@@ -339,3 +358,5 @@ class ProbeStrategy(ScriptedStrategy):
         if self.empty:
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
         return super().propose(population, archive, limit=limit, comparator=comparator)
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")

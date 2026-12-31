@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from _support.sticky import StickyList
 from saealib import AcquisitionFunction, AcquisitionResult
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
@@ -189,8 +190,8 @@ class RecordingScaledModel(RegressionSurrogate):
     default_transform: ClassVar = {"x": None, "f": StandardScaling()}
 
     def __init__(self) -> None:
-        self.seen_x: list[np.ndarray] = []
-        self.seen_y: list[np.ndarray] = []
+        self.seen_x: list[np.ndarray] = StickyList()
+        self.seen_y: list[np.ndarray] = StickyList()
         self._values = np.zeros((1, 1))
 
     def fit(self, train_x: Any, train_y: Any) -> None:
@@ -210,7 +211,7 @@ class RecordingGPR(SklearnGPRSurrogate):
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(optimizer=None, random_state=0, **kwargs)
-        self.seen_y: list[np.ndarray] = []
+        self.seen_y: list[np.ndarray] = StickyList()
 
     def fit(self, train_x: Any, train_y: Any) -> None:
         values = np.asarray(train_y, dtype=float).reshape(len(train_x), -1)
@@ -250,11 +251,11 @@ class CallsOtherModel(RecordingScaledModel):
 class ArchiveRecorder(AcquisitionFunction):
     """Record the objective column an acquisition call reads."""
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
     def __init__(self) -> None:
-        self.seen: list[np.ndarray] = []
+        self.seen: list[np.ndarray] = StickyList()
 
     def evaluate(
         self,
@@ -450,8 +451,8 @@ class PostFitRecordingModel(RecordingScaledModel):
 
     def __init__(self) -> None:
         super().__init__()
-        self.fit_columns: list[int] = []
-        self.post_fit_columns: list[int] = []
+        self.fit_columns: list[int] = StickyList()
+        self.post_fit_columns: list[int] = StickyList()
 
     @staticmethod
     def _columns(values: Any) -> int:

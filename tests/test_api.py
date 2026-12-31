@@ -393,6 +393,7 @@ class TestResolvedConfiguration:
 
                 def tell(self, population, offspring, feedback, *, comparator):
                     raise NotImplementedError
+                    return population
 
             @register("GenerationBasedStrategy")
             class _DimensionAwareStrategy(GenerationBasedStrategy):

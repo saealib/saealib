@@ -15,6 +15,7 @@ from _support.narrowing import event_context, random_state_tuple, require
 from _support.polling_evaluators import PollEvaluator
 from _support.problems import sphere_problem_bounded_by_five
 from _support.runtime_control import advance_to_step
+from _support.sticky import StickyDict
 from _support.strategy_nodes import RefillingStrategy
 from _support.warnings import allows_skipped_evaluation
 
@@ -493,6 +494,13 @@ def test_a_refill_limit_is_decided_after_queued_rows_are_submitted() -> None:
         def _proposal(self, population, limit):
             self.limits.append((self.progress.step, self.progress.fe, limit))
             return super()._proposal(population, limit)
+
+        reads = (
+            "progress.fe",
+            "progress.step",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     node = Recording(n=3)
     runtime = polling_runtime(
@@ -1181,7 +1189,7 @@ class _OneShot(RefillingStrategy):
     def __init__(self, **options: Any) -> None:
         super().__init__(**options)
         self.calls = 0
-        self.shots: dict[int, BaseException] = {}
+        self.shots: dict[int, BaseException] = StickyDict()
 
     def apply_results(self, results, population, archive, *, comparator=None):
         self.calls += 1
@@ -1194,7 +1202,7 @@ class _OneShot(RefillingStrategy):
 
 def _replay_twice(shots: dict[int, BaseException]) -> tuple[dict[str, Any], list[Any]]:
     node = _OneShot(n=3, completion="partial_allowed")
-    node.shots = dict(shots)
+    node.shots = StickyDict(shots)
     evaluator = PollEvaluator(delay=0)
     evaluator.default_script = ["partial", "silent", "complete"]
     runtime = polling_runtime(node, evaluator, seed=5)
@@ -1244,11 +1252,14 @@ class _Gate(RefillingStrategy):
         self.refusals: list[int] = []
 
     def apply_results(self, results, population, archive, *, comparator=None):
-        super().apply_results(results, population, archive, comparator=comparator)
+        population = super().apply_results(
+            results, population, archive, comparator=comparator
+        )
         if results.predictions == self.raise_plan:
             self.refusals.append(1)
             if len(self.refusals) == 1:
                 raise RuntimeError("b refused")
+        return population
 
 
 def _gate_run(holds: dict[int, int], stop_step: int, raise_plan: int | None = None):
@@ -1797,6 +1808,13 @@ def test_an_empty_refill_proposal_finishes_in_the_same_call() -> None:
                 )
             return Proposal(candidates=population.empty_like())
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     node = Empty(n=1)
     runtime = polling_runtime(node, PollEvaluator(delay=0), max_pending=2)
     try:
@@ -2123,6 +2141,13 @@ def test_an_empty_refilling_proposal_counts_its_reported_generations() -> None:
                 )
             return Proposal(candidates=population.empty_like(), generations=7)
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     runtime = polling_runtime(
         EmptyAfterInitialization(n=1), PollEvaluator(delay=0), max_pending=2
     )
@@ -2160,6 +2185,13 @@ def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
                 return Proposal(candidates=population.empty_like(capacity=0))
             self.n = size
             return super()._proposal(population, limit)
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     monkeypatch.setattr(driver_module, "OptimizationState", building)
     node = Varying(n=1)

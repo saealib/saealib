@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from _support.sticky import StickyList
 from saealib import (
     AcquisitionFunction,
     AcquisitionResult,
@@ -31,8 +32,8 @@ class ProbeSurrogate(RegressionSurrogate):
     provides_uncertainty = True
 
     def __init__(self) -> None:
-        self.fitted: list[tuple[np.ndarray, np.ndarray]] = []
-        self.asked: list[np.ndarray] = []
+        self.fitted: list[tuple[np.ndarray, np.ndarray]] = StickyList()
+        self.asked: list[np.ndarray] = StickyList()
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         self.fitted.append((np.array(train_x), np.array(train_y)))
@@ -49,11 +50,11 @@ class ProbeSurrogate(RegressionSurrogate):
 class ProbeAcquisition(AcquisitionFunction):
     """Record what it reads and score every candidate alike."""
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
 
     def __init__(self) -> None:
-        self.seen: list[dict[str, np.ndarray]] = []
+        self.seen: list[dict[str, np.ndarray]] = StickyList()
 
     def evaluate(
         self, candidates_x, prediction, archive, rng=None, **options

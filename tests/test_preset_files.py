@@ -107,8 +107,14 @@ def _ga() -> GA:
 
 @register("PresetSharedCountingStrategy")
 class _SharedCountingStrategy(ScriptedStrategy):
-    reads_shared = ("v",)
-    writes_shared = ("v",)
+    reads = (
+        "shared.v",
+        "progress.step",
+        "progress.fe",
+        "progress.gen",
+        "progress.decision_count",
+    )
+    writes = ("shared.v",)
 
     def __init__(self, n: int = 1) -> None:
         super().__init__(n=n)
@@ -473,6 +479,7 @@ class _TwoPartHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @pytest.mark.parametrize(
@@ -832,6 +839,7 @@ class _RegistrySpecStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @register("PresetTemplateHolderStrategy")
@@ -845,6 +853,7 @@ class _TemplateHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @register("PresetProblemHolderStrategy")
@@ -858,6 +867,7 @@ class _ProblemHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @register("PresetPipelineHolderStrategy")
@@ -870,6 +880,7 @@ class _PipelineHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 @register("PresetVarargHolderStrategy")
@@ -883,6 +894,7 @@ class _VarargHolderStrategy(OptimizationStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         raise NotImplementedError
+        return population
 
 
 def test_problem_argument_is_not_written_as_a_component(tmp_path: Path) -> None:
@@ -2383,6 +2395,7 @@ def test_preset_with_unknown_component_and_shared_values_saves_and_can_be_filled
 
         def apply_results(self, results, population, archive, *, comparator=None):
             pass
+            return population
 
     inner = _AttributeReadingSharedOptimizer(
         strategy=_LocalLabelledStrategy("inner"),
@@ -2451,6 +2464,7 @@ def test_unknown_placeholder_in_another_branch_does_not_bypass_shared_value_refu
 
         def apply_results(self, results, population, archive, *, comparator=None):
             pass
+            return population
 
     inner = _AttributeReadingSharedOptimizer(
         strategy=_CountingComponentStrategy("ok"), shared={"v": 5}
@@ -2627,6 +2641,7 @@ def test_type_dependent_optimizer_with_unknown_component_saves_and_fills(
 
         def apply_results(self, results, population, archive, *, comparator=None):
             pass
+            return population
 
     inner = factory(_LocalStrategy())
     holder = _TemplateHolderStrategy(inner, ratio=0.7)
@@ -2664,6 +2679,7 @@ def test_doubling_optimizer_with_unknown_component_saves_with_shared_warning(
 
         def apply_results(self, results, population, archive, *, comparator=None):
             pass
+            return population
 
     inner = _DoublingUnknownSharedOptimizer(strategy=_LocalStrategy(), shared={"v": 5})
     holder = _TemplateHolderStrategy(inner, ratio=0.7)

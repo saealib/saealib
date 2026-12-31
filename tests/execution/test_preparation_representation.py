@@ -74,22 +74,22 @@ class _RaisingSpaceProblem:
 
 class _CountingRequirement(Component):
     def __init__(self, requirement: RepresentationSpec) -> None:
-        self.reads = 0
+        self.read_count = 0
         self._requirement = requirement
 
     @property
     def _representation_requirement(self) -> RepresentationSpec:
-        self.reads += 1
+        self.read_count += 1
         return self._requirement
 
 
 class _RaisingRequirement(Component):
     def __init__(self) -> None:
-        self.reads = 0
+        self.read_count = 0
 
     @property
     def _representation_requirement(self) -> RepresentationSpec:
-        self.reads += 1
+        self.read_count += 1
         raise RuntimeError("requirement unavailable")
 
 
@@ -299,7 +299,7 @@ def test_representation_requirement_is_read_once_on_mismatch() -> None:
     diagnostics = diagnostics_for_code(root, problem, "incompatible_representation")
 
     assert len(diagnostics) == 1
-    assert component.reads == 1
+    assert component.read_count == 1
 
 
 def test_representation_requirement_is_read_once_on_error() -> None:
@@ -312,7 +312,7 @@ def test_representation_requirement_is_read_once_on_error() -> None:
     )
 
     assert len(diagnostics) == 1
-    assert component.reads == 1
+    assert component.read_count == 1
 
 
 def test_wrapped_representation_mismatch_reports_once_at_wrapper() -> None:

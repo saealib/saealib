@@ -17,6 +17,7 @@ from _support.problems import (
 )
 from _support.recording_strategies import RecordingStepStrategy
 from _support.scripted_evaluators import ScriptedEvaluator
+from _support.sticky import StickyList
 from _support.warnings import allows_skipped_evaluation
 
 import saealib.initializers.initializer as initializer_module
@@ -102,11 +103,14 @@ class RecordingRoot(Optimizer):
         super().__init__(
             strategy=strategy, initializer=initializer, comparator=comparator
         )
-        self.deliveries: list[tuple[int, bool]] = []
+        self.deliveries: list[tuple[int, bool]] = StickyList()
 
-    def apply_results(self, results, population, archive, pareto_archive) -> None:
+    def apply_results(self, results, population, archive, pareto_archive) -> Population:
         self.deliveries.append((self.progress.step, bool(results.final)))
-        super().apply_results(results, population, archive, pareto_archive)
+        population = super().apply_results(results, population, archive, pareto_archive)
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 class PreparedRows(Initializer):
@@ -210,7 +214,7 @@ class RowRecorder(ScriptedEvaluator):
 
     def __init__(self) -> None:
         super().__init__()
-        self.rows: list[np.ndarray] = []
+        self.rows: list[np.ndarray] = StickyList()
 
     def submit(self, request, problem):
         payload = np.asarray(getattr(request.payload, "array", request.payload))
@@ -708,7 +712,7 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
 def test_a_qmc_run_exports_its_streams_and_repeats_its_sample_after_a_failure(
     initializer: Any,
 ) -> None:
-    sizes: list[int] = []
+    sizes: list[int] = StickyList([])
     evaluator = RowRecorder()
     _, runtime = recording_initializer_runtime(
         initializer,
@@ -1093,7 +1097,7 @@ def test_an_explicit_comparator_enters_the_run_as_its_own_copy(
 def test_a_custom_initializer_that_varies_after_a_failure_adopts_only_the_retry() -> (
     None
 ):
-    attempted: list[int] = []
+    attempted: list[int] = StickyList([])
 
     class Varying(Initializer):
         def initial_candidates(self, population, archive, *, limit):
@@ -1107,7 +1111,7 @@ def test_a_custom_initializer_that_varies_after_a_failure_adopts_only_the_retry(
             return candidates
 
     evaluator = ScriptedEvaluator()
-    sizes: list[int] = []
+    sizes: list[int] = StickyList([])
     _, runtime = recording_initializer_runtime(
         Varying(),
         comparator=CountingComparator(sizes, refuse=True),
@@ -1153,7 +1157,7 @@ class RecordingEvaluator(SerialEvaluator):
     """Record the rows of each evaluated batch."""
 
     def __init__(self) -> None:
-        self.inputs: list[np.ndarray] = []
+        self.inputs: list[np.ndarray] = StickyList()
 
     @staticmethod
     def _rows(x) -> np.ndarray:

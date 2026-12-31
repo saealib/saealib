@@ -108,6 +108,8 @@ class RecordingStrategy(FixedStrategy):
             comparator=comparator,
         )
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 def _snapshot(island: Optimizer) -> tuple[Any, ...]:
     observation = island.observation
@@ -952,6 +954,7 @@ def test_islands_accept_a_component_carrying_the_optimization_role() -> None:
 
         def apply_results(self, results, population, archive, pareto_archive) -> None:
             pass
+            return population
 
         def should_stop(self, observation: Any) -> bool:
             return False

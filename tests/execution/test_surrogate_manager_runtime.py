@@ -16,6 +16,7 @@ from _support.component_fakes import (
 )
 from _support.driven_runtimes import probe_context
 from _support.problems import sphere_problem_bounded_by_five
+from _support.sticky import StickyList
 
 from saealib.comparators import SingleObjectiveComparator
 from saealib.component import Component, register_role
@@ -307,9 +308,11 @@ class ChildManager(SurrogateManager):
     def on_generation_end(self, gen, archive) -> None:
         self._log("on_generation_end", gen, archive)
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 def test_global_manager_fit_predict_and_accuracy_on_driver() -> None:
-    events: list[tuple] = []
+    events: list[tuple] = StickyList([])
     surrogate = RecordingRBF(events)
     evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=2)
     manager = GlobalSurrogateManager(surrogate, accuracy_evaluator=evaluator)

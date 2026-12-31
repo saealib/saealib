@@ -29,6 +29,7 @@ from saealib.initializers import (
     RandomInitializer,
     SobolInitializer,
 )
+from saealib.population import Population
 from saealib.problem import Problem
 
 DIM = 3
@@ -531,8 +532,9 @@ def test_solving_an_unbounded_template_from_a_population_keeps_working(
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
 
     optimizer = Optimizer(
         problem,

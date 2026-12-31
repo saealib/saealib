@@ -33,7 +33,7 @@ def test_a_role_asks_for_at_most_two_declarations() -> None:
             required[role.name] |= names
 
     assert {role: names for role, names in required.items() if names} == {
-        "acquisition": {"reads", "requires_uncertainty"},
+        "acquisition": {"accepts", "requires_uncertainty"},
         "surrogate_manager": {"predicts", "provides_uncertainty"},
         "training_set": {"target_kind"},
     }

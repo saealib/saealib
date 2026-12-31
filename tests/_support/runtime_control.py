@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from _support.component_fixtures import WriteRecordingComponent
+from _support.sticky import StickyList
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
 from saealib.execution.transition import (
@@ -94,8 +95,8 @@ class MetadataAskingTransition(Transition):
     def __init__(self, ids: Any, metadata: Any = None) -> None:
         self.ids = np.asarray(ids, dtype=np.int64)
         self.metadata = {} if metadata is None else dict(metadata)
-        self.outcomes: list[EvaluationOutcome] = []
-        self.observations: list[Any] = []
+        self.outcomes: list[EvaluationOutcome] = StickyList()
+        self.observations: list[Any] = StickyList()
 
     def apply(self, tctx: TransitionContext) -> Any:
         self.observations.append(tctx.observation)
@@ -156,7 +157,7 @@ def run_runtime_to_end(runtime) -> None:
 def step_in_background_thread(
     runtime: Any, timeout: float = 5.0
 ) -> list[BaseException]:
-    errors: list[BaseException] = []
+    errors: list[BaseException] = StickyList([])
 
     def run() -> None:
         try:

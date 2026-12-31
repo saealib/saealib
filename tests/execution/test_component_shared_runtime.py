@@ -40,6 +40,7 @@ from saealib.exceptions import (
 )
 from saealib.execution import ReplaceComponent, SetParameter
 from saealib.execution.driving import Proposal, StepStatus
+from saealib.population import Population
 from saealib.strategies import OptimizationStrategy
 from saealib.surrogate.accuracy import (
     RMSE,
@@ -81,14 +82,17 @@ class _FitManagerOnce(OptimizationStrategy):
         self.manager.fit(archive)
         return Proposal(candidates=population.empty_like(capacity=0), generations=0)
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
-        del results, population, archive, comparator
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
+        del results, archive, comparator
+        return population
 
 
 def _increment_mutation(seen: list[Any], label: str = "m") -> MutationPolynomial:
     class IncrementMutation(MutationPolynomial):
-        reads_shared = ("v",)
-        writes_shared = ("v",)
+        reads = ("shared.v",)
+        writes = ("shared.v",)
 
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
@@ -103,8 +107,7 @@ def _increment_mutation(seen: list[Any], label: str = "m") -> MutationPolynomial
 
 def _scripted_strategy(events: list[tuple[str, int, Any]]) -> ScriptedStrategy:
     class SharedScriptedStrategy(ScriptedStrategy):
-        reads_shared = ("v",)
-        writes_shared = ("v",)
+        writes = ("shared.v",)
 
         def propose(self, population, archive, *, limit, comparator=None):
             before = self.shared["v"]
@@ -127,14 +130,21 @@ def _scripted_strategy(events: list[tuple[str, int, Any]]) -> ScriptedStrategy:
                 archive,
                 comparator=comparator,
             )
+
+        reads = (
+            "shared.v",
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     return SharedScriptedStrategy(n=2)
 
 
 def _refilling_strategy(events: list[tuple[str, int, Any]]) -> RefillingStrategy:
     class SharedRefillingStrategy(RefillingStrategy):
-        reads_shared = ("v",)
-        writes_shared = ("v",)
+        writes = ("shared.v",)
 
         def propose(self, population, archive, *, limit, comparator=None):
             before = self.shared["v"]
@@ -157,6 +167,14 @@ def _refilling_strategy(events: list[tuple[str, int, Any]]) -> RefillingStrategy
                 archive,
                 comparator=comparator,
             )
+
+        reads = (
+            "shared.v",
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     return SharedRefillingStrategy(n=1)
 
@@ -167,7 +185,7 @@ def test_shared_start_values_copy_arrays_and_are_handed_out_read_only(
     seen: list[tuple[list[float], list[float]]] = []
 
     class ReadsArrays(MutationPolynomial):
-        reads_shared = ("v", "pair")
+        reads = ("shared.v", "shared.pair")
 
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
@@ -280,8 +298,8 @@ def test_solve_and_branch_copies_start_from_template_start_values(
     )
 
     class SharedCaller(Caller):
-        reads_shared = ("v",)
-        writes_shared = ("v",)
+        reads = ("shared.v", "progress.step")
+        writes = ("shared.v",)
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step != 1:
@@ -524,8 +542,8 @@ def test_replacing_a_component_keeps_shared_values(checked_runtime: Any) -> None
     old = _increment_mutation(seen, "old")
 
     class ReplacementMutation(MutationPolynomial):
-        reads_shared = ("v",)
-        writes_shared = ("v",)
+        reads = ("shared.v",)
+        writes = ("shared.v",)
 
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
@@ -560,7 +578,7 @@ def test_shared_declarations_are_checked_before_run_and_at_replacement(
     checked_runtime: Any,
 ) -> None:
     class MissingReader(MutationPolynomial):
-        reads_shared = ("missing",)
+        reads = ("shared.missing",)
 
     def optimizer(mutation: Any, shared: Any = None) -> Optimizer:
         return Optimizer(
@@ -597,7 +615,7 @@ def test_templates_use_their_own_shared_start_values_when_checked(
     checked_runtime: Any,
 ) -> None:
     class MissingReader(MutationPolynomial):
-        reads_shared = ("missing",)
+        reads = ("shared.missing",)
 
     caller = Caller(lambda strategy, progress: None)
     caller.template = Optimizer(
@@ -625,11 +643,11 @@ def test_templates_use_their_own_shared_start_values_when_checked(
     )
 
 
-def test_two_components_writing_the_same_shared_value_are_refused(
+def test_two_components_writing_the_same_shared_value_are_allowed(
     checked_runtime: Any,
 ) -> None:
     class Writer(Component):
-        writes_shared = ("v",)
+        writes = ("shared.v",)
 
     class Other(Component):
         pass
@@ -646,25 +664,15 @@ def test_two_components_writing_the_same_shared_value_are_refused(
         root.second = second
         return root
 
-    with (
-        pytest.raises(ConfigurationError) as refused,
-        checked_runtime(optimizer(Writer()), seed=0),
-    ):
-        pass
-    assert refused.value.code == "shared_value_written_twice"
-    assert any(
-        diagnostic.code == "shared_value_written_twice"
-        for diagnostic in refused.value.diagnostics
-    )
+    with checked_runtime(optimizer(Writer()), seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
 
     with checked_runtime(optimizer(Other()), seed=0, on_rejection="stop") as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.request(ReplaceComponent("second", Writer()))
-        with pytest.raises(ReplacementRejectedError) as rejected:
-            runtime.step()
-        assert [d.code for d in rejected.value.diagnostics] == [
-            "shared_value_written_twice"
-        ]
+        replacement = Writer()
+        runtime.request(ReplaceComponent("second", replacement))
+        assert runtime.step() is StepStatus.ADVANCED
 
 
 def test_shared_declaration_property_is_checked_before_the_run(
@@ -679,11 +687,11 @@ def test_shared_declaration_property_is_checked_before_the_run(
             self._writes = writes
 
         @property
-        def reads_shared(self) -> Any:
+        def reads(self) -> Any:
             return self._reads
 
         @property
-        def writes_shared(self) -> Any:
+        def writes(self) -> Any:
             return self._writes
 
         def mutate_batch(
@@ -704,14 +712,15 @@ def test_shared_declaration_property_is_checked_before_the_run(
     with (
         pytest.raises(ConfigurationError) as refused,
         checked_runtime(
-            optimizer(PropertyMutation(reads="used", writes=("v",))), seed=0
+            optimizer(PropertyMutation(reads="used", writes=("shared.v",))), seed=0
         ),
     ):
         pass
     assert refused.value.code == "unknown_declared_value"
 
     with checked_runtime(
-        optimizer(PropertyMutation(reads=("v",), writes=("v",))), seed=0
+        optimizer(PropertyMutation(reads=("shared.v",), writes=("shared.v",))),
+        seed=0,
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -724,7 +733,7 @@ def test_subclass_shared_declaration_replaces_inherited_value(
     seen: list[Any] = []
 
     class BaseMutation(MutationPolynomial):
-        reads_shared = ("a",)
+        reads = ("shared.a",)
 
         def mutate_batch(
             self, candidates_batch: np.ndarray, mutate_range: Any, rng: Any = None
@@ -733,7 +742,7 @@ def test_subclass_shared_declaration_replaces_inherited_value(
             return super().mutate_batch(candidates_batch, mutate_range, rng)
 
     class SubMutation(BaseMutation):
-        reads_shared = ("b",)
+        reads = ("shared.b",)
 
     optimizer = Optimizer(
         _problem(),
@@ -752,13 +761,13 @@ def test_reading_shared_outside_a_step_works(checked_runtime: Any) -> None:
     seen: list[tuple[str, Any]] = []
 
     class ReadingTermination(TerminationCondition):
-        reads_shared = ("v",)
+        reads = ("shared.v",)
 
         def __init__(self) -> None:
-            self.reads: list[Any] = []
+            self.seen: list[Any] = []
 
         def is_terminated(self, state: Any) -> bool:
-            self.reads.append(self.shared["v"])
+            self.seen.append(self.shared["v"])
             return state.step >= 2
 
     optimizer = Optimizer(
@@ -772,14 +781,14 @@ def test_reading_shared_outside_a_step_works(checked_runtime: Any) -> None:
         runtime.run()
         mutation = runtime.optimizer.strategy.algorithm.mutation
         assert mutation.shared["v"] == 5
-        assert runtime.optimizer.termination.reads == [3, 4, 5]
+        assert runtime.optimizer.termination.seen == [3, 4, 5]
 
     assert seen == [("m", 3), ("m", 4)]
 
 
 def test_writing_shared_in_a_termination_is_refused(checked_runtime: Any) -> None:
     class WritingTermination(TerminationCondition):
-        writes_shared = ("v",)
+        writes = ("shared.v",)
 
         def __init__(self) -> None:
             pass
@@ -826,7 +835,7 @@ def test_writing_another_components_shared_view_is_refused(
     checked_runtime: Any,
 ) -> None:
     class Writer(Component):
-        writes_shared = ("v",)
+        writes = ("shared.v",)
 
     class WritingStrategy(ScriptedStrategy):
         helper: Any

@@ -373,10 +373,10 @@ class TestPSOPbestUpdate:
         )
         offspring.update_array("x", x_new)
         counting_ctx = PopulationCountingContext(ctx)
-        _tell(pso, cast(StandaloneState, counting_ctx), offspring)
+        returned = _tell(pso, cast(StandaloneState, counting_ctx), offspring)
         assert counting_ctx.population_lookups == 1
-        assert ctx.population is population
-        np.testing.assert_array_equal(ctx.population.get_array("x"), x_new)
+        assert ctx.population is not population
+        np.testing.assert_array_equal(returned.get_array("x"), x_new)
 
 
 # ---------------------------------------------------------------------------

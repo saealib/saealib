@@ -844,6 +844,20 @@ class _OptimizationTables:
             if position not in parts or self.tree[position] is not optimization.root:
                 self.optimizations.pop(position, None)
 
+    def _capture_baselines(self) -> None:
+        """Remember the state each component of the tree starts from."""
+        from saealib.component._state_snapshot import snapshot_component
+
+        run = self.run
+        for position in self.tree:
+            component = self.tree[position]
+            key = id(component)
+            if key not in run._population_baselines:
+                run._population_baselines[key] = (
+                    component,
+                    snapshot_component(component),
+                )
+
     def _owning_optimization(self, position: Position) -> Any:
         """Return the optimization whose part holds ``position``."""
         owner = self.position_owners.get(position)
@@ -1018,6 +1032,7 @@ class _OptimizationTables:
             on_pending=self.run,
         )
         self._refresh_optimization_positions()
+        self._capture_baselines()
         optimization = _Optimization(
             self.run,
             root,
@@ -1043,6 +1058,14 @@ class _OptimizationTables:
         if self.closed:
             return
         self.closed = True
+        run = self.run
+        for position in self.tree:
+            component = self.tree[position]
+            key = id(component)
+            held = run._population_baselines.get(key)
+            if held is not None and held[0] is component:
+                run._population_baselines.pop(key, None)
+            run._external_change_warned.discard(key)
         for optimization in self.optimizations.values():
             optimization._close_branches()
         self.store.close()
@@ -1151,6 +1174,8 @@ class _Runtime:
         self._constraint_prediction_warned = False
         self._outside_rows = {"initial": 0, "late": 0}
         self._outside_warned: set[str] = set()
+        self._population_baselines: dict[int, Any] = {}
+        self._external_change_warned: set[int] = set()
         self._idle: tuple[int | None, int, bool] = (None, 0, False)
         self.callbacks = CallbackManager() if callbacks is None else callbacks
         self._started = False
@@ -1591,6 +1616,8 @@ class _Runtime:
                 self._controllers = []
                 self._controller_step = None
                 self.hooks.journal = None
+                self._population_baselines.clear()
+                self._external_change_warned.clear()
                 self.store.close()
         finally:
             self._closing = False
@@ -3462,15 +3489,22 @@ class _Optimization:
         return result
 
     def _apply(self, trial: _Trial, results: ProposalResults) -> None:
-        """Call the root's ``apply_results`` once."""
-        self._parent_call(
+        """Call the root's ``apply_results`` once and keep the next population."""
+        from saealib.strategies.direct import _require_next_population
+
+        population = trial.population
+        result = self._parent_call(
             lambda: self.root.apply_results(
                 results,
-                trial.population,
+                population,
                 trial.archive,
                 trial.pareto_archive,
             )
         )
+        next_population = _require_next_population(self.root, result, population)
+        if next_population is not population:
+            trial.population = next_population
+        self._refresh_collection_bounds(trial.population)
         self._run._check_close()
 
     def _deliver(self, trial: _Trial, entry: _Plan) -> StepStatus | None:
@@ -4223,6 +4257,89 @@ class _Optimization:
         if refusal is not None:
             raise refusal[1]
 
+    def _notify_population_change(
+        self, old_population: Any, new_population: Any
+    ) -> None:
+        """Tell each algorithm its population rows changed from outside."""
+        from saealib.component._state_snapshot import snapshot_component, state_snapshot
+        from saealib.component.base import _role_context
+        from saealib.component.roles import roles_of
+
+        old_ids = np.asarray(old_population.get_array("id"), dtype=np.int64)
+        new_ids = np.asarray(new_population.get_array("id"), dtype=np.int64)
+        removed = np.setdiff1d(old_ids, new_ids)
+        added = np.setdiff1d(new_ids, old_ids)
+        if not len(removed) and not len(added):
+            return
+        parts = _optimization_parts(self.tables.tree)
+        part = parts.get(self.position)
+        if part is None:
+            return
+        for position in part.positions:
+            component = part.tree[position]
+            if not any(role.name == "algorithm" for role in roles_of(type(component))):
+                continue
+            hook = getattr(component, "on_population_change", None)
+            if hook is not None and not callable(hook):
+                raise ConfigurationError(
+                    f"{type(component).__name__}.on_population_change must be callable",
+                    code="invalid_population_change_declaration",
+                )
+            if callable(hook):
+                with state_snapshot(component, "tell"), _role_context(component):
+                    hook(new_population, removed, added)
+                continue
+            assumptions = getattr(component, "_assumptions", None)
+            if isinstance(assumptions, Mapping):
+                assumption_value = assumptions.get(
+                    "population.accepts_injected_rows", True
+                )
+                if type(assumption_value) is not bool:
+                    raise ConfigurationError(
+                        f"{type(component).__name__}._assumptions"
+                        "['population.accepts_injected_rows'] must be a boolean, "
+                        f"not {type(assumption_value).__name__}",
+                        code="invalid_assumption_value",
+                    )
+                if assumption_value is False:
+                    continue
+            accepts_change = getattr(component, "accepts_population_change", True)
+            if type(accepts_change) is not bool:
+                raise ConfigurationError(
+                    f"{type(component).__name__}.accepts_population_change must be "
+                    f"a boolean, not {type(accepts_change).__name__}",
+                    code="invalid_population_change_declaration",
+                )
+            if accepts_change is False:
+                continue
+            run = self._run
+            key = id(component)
+            held = run._population_baselines.get(key)
+            if held is None or held[0] is not component:
+                run._population_baselines[key] = (
+                    component,
+                    snapshot_component(component),
+                )
+                continue
+            names = held[1].changed_names()
+            if names and key not in run._external_change_warned:
+                run._external_change_warned.add(key)
+                import warnings
+
+                listed = ", ".join(repr(name) for name in names)
+                warnings.warn(
+                    f"{type(component).__name__} keeps running state {listed} "
+                    "that was not rebuilt after rows of the population were "
+                    "replaced from outside; implement "
+                    "on_population_change(population, removed, added) to rebuild "
+                    "state derived from the whole population, or declare "
+                    "population.accepts_injected_rows=False or "
+                    "accepts_population_change=False when it cannot take rows "
+                    "from outside",
+                    RuntimeWarning,
+                    stacklevel=4,
+                )
+
     def _apply_replace_in_population(self, command: ReplaceInPopulation) -> None:
         """Replace rows of this optimization's published population by migration.
 
@@ -4459,6 +4576,7 @@ class _Optimization:
             )
             record_archive_alias(source_id, archive_id)
         self._refresh_collection_bounds(population, archive, pareto_archive)
+        self._notify_population_change(old_published.population, population)
         self._published = _PublishedCollections(
             population=population,
             archive=archive,
@@ -6045,6 +6163,11 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
         ids = request.candidate_ids
         if ids is None:
             ids = optimization._run.allocator.allocate(rows)
+        before_population = (
+            trial.population.extract(np.arange(len(trial.population), dtype=np.intp))
+            if request.target == _POPULATION_TARGET
+            else None
+        )
         owner = trial.population.empty_like(capacity=rows)
         owner._extend_internal(
             {"id": ids, "genomes": request.genomes}, preserve_ids=True
@@ -6065,6 +6188,8 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
             run=optimization._run,
             problem=optimization.problem,
         )
+        if before_population is not None:
+            optimization._notify_population_change(before_population, trial.population)
         optimization._run._check_close()
         optimization._run._check_fatal()
 

@@ -118,11 +118,11 @@ class Slotted(Component):
 class Counting(Component):
     def __init__(self) -> None:
         self._limit = 2
-        self.reads = 0
+        self.read_count = 0
 
     @property
     def limit(self) -> int:
-        self.reads += 1
+        self.read_count += 1
         return self._limit
 
     @limit.setter
@@ -823,7 +823,7 @@ def test_previous_reads_a_property_value_once() -> None:
 
     assert first == second
     assert (first.value, first.stored) == (2, False)
-    assert component.reads == 1
+    assert component.read_count == 1
 
 
 def test_previous_does_not_call_the_components_getattr() -> None:

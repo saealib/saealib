@@ -179,8 +179,8 @@ class DirectStrategy(OptimizationStrategy):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
-        """Feed the evaluated proposal back and select the survivors."""
+    ) -> Any:
+        """Feed the evaluated proposal back and return the next population."""
         del archive
         if comparator is None:
             raise ConfigurationError(
@@ -192,7 +192,7 @@ class DirectStrategy(OptimizationStrategy):
         arrived = np.asarray(results.evaluated, dtype=bool)
         if _requires_full_population(self.algorithm):
             if not results.final:
-                return
+                return population
         else:
             arrived = arrived & np.asarray(results.arrived, dtype=bool)
         rows = np.flatnonzero(arrived)
@@ -211,7 +211,7 @@ class DirectStrategy(OptimizationStrategy):
             population=population,
             comparator=comparator,
         )
-        _tell_algorithm(
+        return _tell_algorithm(
             self.algorithm,
             population,
             candidates,
@@ -324,6 +324,37 @@ def _needs_every_value(algorithm: Any) -> bool:
     )
 
 
+def _require_next_population(owner: Any, result: Any, population: Any) -> Any:
+    """Return the next population a role method returned, refusing ``None``."""
+    from saealib.population import Population
+
+    if result is None:
+        raise ConfigurationError(
+            f"{type(owner).__name__} returned None instead of the next "
+            "population; return the population unchanged when nothing changes",
+            code="population_not_returned",
+        )
+    if not isinstance(result, Population):
+        raise ConfigurationError(
+            f"{type(owner).__name__} returned {type(result).__name__} instead of "
+            "the next Population",
+            code="population_not_returned",
+        )
+    if "id" in result.schema and len(result):
+        import numpy as np
+
+        ids = np.asarray(result.get_array("id")[: len(result)], dtype=np.int64)
+        if ids.ndim != 1 or np.any(ids < 0) or len(np.unique(ids)) != len(ids):
+            raise ConfigurationError(
+                f"{type(owner).__name__} returned a population whose candidate IDs "
+                "are missing or repeated; repeated seats belong in the method's "
+                "state, not as duplicate population rows",
+                code="duplicate_population_ids",
+            )
+    del population
+    return result
+
+
 def _tell_algorithm(
     algorithm: Any,
     population: Any,
@@ -333,8 +364,8 @@ def _tell_algorithm(
     *,
     comparator: Any,
     final: bool = True,
-) -> None:
-    """Hand the rows of ``feedback`` to ``algorithm``.
+) -> Any:
+    """Hand the rows of ``feedback`` to ``algorithm`` and return the next population.
 
     ``rows`` are the candidates the feedback may name.  An algorithm that takes
     rows without a value receives every candidate; one that needs every value
@@ -349,10 +380,11 @@ def _tell_algorithm(
     if missing and _requires_full_population(algorithm):
         if final:
             _warn_dropped_generation(algorithm, missing, len(candidates))
-        return
+        return population
     if not len(feedback.candidate_ids):
-        return
-    algorithm.tell(population, offspring, feedback, comparator=comparator)
+        return population
+    result = algorithm.tell(population, offspring, feedback, comparator=comparator)
+    return _require_next_population(algorithm, result, population)
 
 
 def _warn_dropped_generation(algorithm: Any, missing: int, total: int) -> None:

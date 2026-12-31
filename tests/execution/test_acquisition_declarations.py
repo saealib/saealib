@@ -106,8 +106,14 @@ MISSING = (Severity.ERROR, "missing_acquisition_channel")
 @pytest.mark.parametrize(
     ("stated", "line"),
     [
-        ({"requires_uncertainty": False}, "    reads = ('objective',)  # objective"),
-        ({"reads": ()}, "    requires_uncertainty = False  # works without"),
+        (
+            {"requires_uncertainty": False},
+            "    accepts = ('objective',)  # objective values",
+        ),
+        (
+            {"accepts": ()},
+            "    requires_uncertainty = False  # works without",
+        ),
     ],
 )
 def test_a_class_that_scores_states_both_attributes(
@@ -117,7 +123,7 @@ def test_a_class_that_scores_states_both_attributes(
         _own(base, **stated)
     assert refusal.value.code == "missing_declaration"
     assert line in str(refusal.value)
-    _own(base, **{"reads": (), "requires_uncertainty": False, **stated})
+    _own(base, **{"accepts": (), "requires_uncertainty": False, **stated})
 
 
 def test_a_class_with_its_own_evaluate_states_both_attributes() -> None:
@@ -126,7 +132,7 @@ def test_a_class_with_its_own_evaluate_states_both_attributes() -> None:
     ) as refusal:
         type("Own", (AcquisitionFunction,), {"evaluate": WinRateAcquisition.evaluate})
     message = str(refusal.value)
-    assert "reads = " in message
+    assert "accepts = " in message
     assert "requires_uncertainty = " in message
 
 
@@ -134,17 +140,17 @@ def test_a_class_that_changes_only_the_reference_inherits_the_attributes() -> No
     changed: Any = type(
         "Own", (ExpectedImprovement,), {"compute_reference": _no_reference}
     )
-    assert changed().reads == ("objective",)
+    assert changed().accepts == ("objective",)
     assert changed().requires_uncertainty is True
 
 
 def test_a_score_and_a_declaration_of_two_classes_do_not_go_together() -> None:
     class Stating(MeanPrediction):
-        reads = ("constraint",)
+        accepts = ("constraint",)
         requires_uncertainty = False
 
-    scoring = _own(MeanPrediction, reads=("score",), requires_uncertainty=False)
-    with pytest.raises(ConfigurationError, match="reads from Stating"):
+    scoring = _own(MeanPrediction, accepts=("score",), requires_uncertainty=False)
+    with pytest.raises(ConfigurationError, match="accepts from Stating"):
         type("Mixed", (Stating, scoring), {})
 
 
@@ -153,7 +159,7 @@ def test_a_score_and_a_declaration_of_two_classes_do_not_go_together() -> None:
 def test_only_declared_kinds_reach_an_acquisition(
     held: str, reads: tuple[str, ...]
 ) -> None:
-    acquisition = _own(reads=reads, requires_uncertainty=False)()
+    acquisition = _own(accepts=reads, requires_uncertainty=False)()
     expected = [] if not reads or held in reads else [MISMATCH]
     assert _codes(_manager(held), acquisition) == expected
 
@@ -165,7 +171,7 @@ def test_only_declared_kinds_reach_an_acquisition(
 def test_the_advice_names_a_training_set_of_the_kind_that_is_read(
     kind: str, bundled: str
 ) -> None:
-    acquisition = _own(reads=(kind,), requires_uncertainty=False)()
+    acquisition = _own(accepts=(kind,), requires_uncertainty=False)()
     ((_, _, message),) = _found(_manager("objective"), acquisition)
     assert "predicts objective values." in message
     assert f"train the surrogate on {bundled}" in message
@@ -175,12 +181,12 @@ def test_a_manager_that_does_not_tell_is_not_refused() -> None:
     class Quiet(SurrogateManager):
         pass
 
-    acquisition = _own(reads=("score",), requires_uncertainty=False)()
+    acquisition = _own(accepts=("score",), requires_uncertainty=False)()
     assert _codes(Quiet(), acquisition) == []
 
 
 def test_a_kind_is_not_refused_for_a_prediction_that_does_not_say_it() -> None:
-    acquisition = _own(reads=("score",), requires_uncertainty=False)()
+    acquisition = _own(accepts=("score",), requires_uncertainty=False)()
     prediction = SurrogatePrediction.objective(np.array([[2.0], [1.0]]))
     archive: Any = None
     result = acquisition.evaluate(
@@ -197,13 +203,13 @@ def _arguments() -> dict[str, Any]:
     ("reads", "advice"),
     [
         (("objective", "score"), "and WinRateAcquisition."),
-        (("score",), "Declare channel = 'win_rate' in an acquisition function"),
+        (("score",), "Declare channels = ('win_rate',)"),
     ],
 )
 def test_pairwise_predictions_have_no_objective_channel(
     reads: tuple[str, ...], advice: str
 ) -> None:
-    acquisition = _own(reads=reads, requires_uncertainty=False)()
+    acquisition = _own(accepts=reads, requires_uncertainty=False)()
     ((severity, code, message),) = _found(_pairwise(), acquisition)
     assert (severity, code) == MISMATCH
     assert advice in message
@@ -211,9 +217,9 @@ def test_pairwise_predictions_have_no_objective_channel(
 
 def test_an_acquisition_names_the_channel_it_reads() -> None:
     class Rate(AcquisitionFunction):
-        reads = ("score",)
+        accepts = ("score",)
         requires_uncertainty = False
-        channel = "win_rate"
+        channels = ("win_rate",)
 
         def evaluate(  # ty: ignore[incompatible-method-override]
             self,
@@ -254,7 +260,7 @@ def test_a_kind_that_is_not_read_is_refused_when_it_is_scored() -> None:
     channel = PredictionChannel(np.zeros((2, 1)))
     channel.kind = "constraint"
     prediction = SurrogatePrediction(channels={"objective": channel})
-    acquisition = _own(reads=("score",), requires_uncertainty=False)()
+    acquisition = _own(accepts=("score",), requires_uncertainty=False)()
     archive: Any = None
     with pytest.raises(ConfigurationError, match="Own reads only labels") as refusal:
         acquisition.evaluate(
@@ -268,16 +274,21 @@ def test_a_composite_reads_what_its_parts_read() -> None:
         {"objective": MeanPrediction(), "c": ProbabilityOfFeasibility()},
         product_combine,
     )
-    assert composite.reads == ("objective", "score", "constraint")
+    assert composite.accepts == {
+        "objective": ("objective", "score"),
+        "c": ("objective", "constraint"),
+    }
+    assert composite.channels == ("objective", "c")
     assert composite.requires_uncertainty is True
     single = CompositeAcquisition({"objective": MeanPrediction()}, product_combine)
-    assert single.reads == ("objective", "score")
+    assert single.accepts == {"objective": ("objective", "score")}
+    assert single.channels == ("objective",)
     assert single.requires_uncertainty is False
 
 
 def test_a_composite_with_its_own_evaluate_is_checked_as_a_whole() -> None:
     class Whole(CompositeAcquisition):
-        reads = ("objective",)
+        accepts = ("objective",)
         requires_uncertainty = True
 
         def evaluate(  # ty: ignore[incompatible-method-override]
@@ -303,14 +314,14 @@ def test_an_unusable_value_the_class_definition_cannot_see_is_refused(
     where: Any,
 ) -> None:
     if where != "property":
-        acquisition = _own(reads=(), requires_uncertainty=False)()
-        acquisition.reads = where
+        acquisition = _own(accepts=(), requires_uncertainty=False)()
+        acquisition.accepts = where
     else:
 
         def broken(self: Any) -> Any:
             raise RuntimeError("no value")
 
-        acquisition = _own(reads=property(broken), requires_uncertainty=False)()
+        acquisition = _own(accepts=property(broken), requires_uncertainty=False)()
     assert _codes(_manager("objective"), acquisition) == [
         (Severity.ERROR, "unknown_declared_value")
     ]
@@ -320,7 +331,7 @@ def test_a_composite_subclass_with_its_own_evaluate_uses_its_parts(
     checked_runtime: Any,
 ) -> None:
     class Logged(CompositeAcquisition):
-        reads = ("objective", "constraint")
+        accepts = ("objective", "constraint")
         requires_uncertainty = True
 
         def evaluate(  # ty: ignore[incompatible-method-override]
@@ -335,7 +346,7 @@ def test_a_composite_subclass_with_its_own_evaluate_uses_its_parts(
             return super().evaluate(candidates_x, prediction, archive, rng)
 
     class OnlyG(CompositeAcquisition):
-        reads = ("constraint",)
+        accepts = ("constraint",)
         requires_uncertainty = True
 
         def evaluate(  # ty: ignore[incompatible-method-override]
@@ -395,11 +406,14 @@ def test_a_composite_subclass_with_its_own_evaluate_uses_its_parts(
 
 def test_an_attribute_that_is_not_a_channel_name_is_the_objective_channel() -> None:
     class Named(PointwiseAcquisition):
-        reads = ("objective",)
+        accepts = ("objective",)
         requires_uncertainty = False
+        channels = ("objective",)
 
         def __init__(self, channel: Any):
-            self.channel = channel
+            self.channels = (
+                (channel,) if channel in ("objective", "win_rate") else ("objective",)
+            )
 
         def compute_reference(self, archive, rng=None):
             return None
@@ -415,7 +429,7 @@ def test_an_attribute_that_is_not_a_channel_name_is_the_objective_channel() -> N
 
 def test_advice_names_the_channel_to_read_when_the_kind_differs() -> None:
     class ConstraintReader(PointwiseAcquisition):
-        reads = ("constraint",)
+        accepts = ("constraint",)
         requires_uncertainty = False
 
         def compute_reference(self, archive, rng=None):
@@ -432,7 +446,7 @@ def test_advice_names_the_channel_to_read_when_the_kind_differs() -> None:
     message = found[0][2]
     assert (
         "If ConstraintReader reads another prediction channel, write "
-        "channel = '<name>' in it." in message
+        "channels = ('<name>',) in it." in message
     )
 
 
@@ -440,7 +454,7 @@ def test_a_bundled_acquisition_gets_no_channel_advice() -> None:
     found = _found(_manager("constraint"), MeanPrediction())
     assert found
     message = found[0][2]
-    assert "write channel = '<name>'" not in message
+    assert "write channels = ('<name>',)" not in message
     assert "reads another prediction channel" not in message
 
 
@@ -452,7 +466,7 @@ def test_a_composite_missing_declaration_names_the_parent_property() -> None:
             {"evaluate": CompositeAcquisition.evaluate},
         )
     message = str(refusal.value)
-    assert "reads = CompositeAcquisition.reads" in message
+    assert "accepts = CompositeAcquisition.accepts" in message
     assert "requires_uncertainty = CompositeAcquisition.requires_uncertainty" in message
 
 
@@ -475,7 +489,7 @@ def test_a_missing_declaration_shows_the_parent_value_to_copy() -> None:
             {"evaluate": ExpectedImprovement.evaluate},
         )
     message = str(refusal.value)
-    assert "copy the parent's line: reads = ('objective',)" in message
+    assert "copy the parent's line: accepts = ('objective',)" in message
     assert "requires_uncertainty = True" in message
 
 
@@ -484,7 +498,7 @@ def test_a_computed_parent_value_is_not_shown_as_a_parent_line() -> None:
         requires_uncertainty = False
 
         @cached_property
-        def reads(self) -> tuple[str, ...]:
+        def accepts(self) -> tuple[str, ...]:  # ty: ignore[incompatible-mutable-override]
             return ("objective",)
 
         def compute_reference(self, archive: Any, rng: Any = None) -> Any:
@@ -502,5 +516,5 @@ def test_a_computed_parent_value_is_not_shown_as_a_parent_line() -> None:
                 return super().score(prediction, reference, rng)
 
     message = str(refusal.value)
-    assert "copy the parent's line: reads" not in message
+    assert "copy the parent's line: accepts" not in message
     assert "copy the parent's line: requires_uncertainty = False" in message

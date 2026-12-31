@@ -716,7 +716,7 @@ def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
         assert not np.array_equal(
             reordered.get_array("pymoo_idx"), np.arange(len(reordered))
         )
-        component.tell(
+        population = component.tell(
             population, reordered, _unused_feedback(), comparator=_unused_comparator()
         )
         idx = np.asarray(reordered.get_array("pymoo_idx"), dtype=np.int64)
@@ -1132,7 +1132,10 @@ def test_non_final_delivery_does_not_initialize_pymoo_engine() -> None:
         arrived=None,
         final=False,
     )
-    strategy.apply_results(results, None, None, comparator=object())
+    assert (
+        strategy.apply_results(results, results.candidates, None, comparator=object())
+        is results.candidates
+    )
     assert manager.ends == []
     assert component._working_engine is None
     assert component.pymoo_algorithm.pop is None

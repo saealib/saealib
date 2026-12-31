@@ -40,6 +40,7 @@ from _support.problems import constant_problem, sphere_problem_bounded_by_five
 from _support.runtime_control import fail_step, run_steps, settle_runtime
 from _support.scripted_evaluators import RefusingEvaluator, ScriptedEvaluator
 from _support.scripted_evaluators import RefusingEvaluator as RefusingCancelEvaluator
+from _support.sticky import StickyList
 from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
@@ -697,6 +698,7 @@ def test_a_component_that_only_declares_the_optimization_role_is_driven() -> Non
 
         def apply_results(self, results, population, archive, pareto_archive):
             pass
+            return population
 
         def should_stop(self, observation):
             return False
@@ -728,7 +730,7 @@ def test_a_component_that_only_declares_the_optimization_role_publishes_a_row() 
             return self.initialize(population, archive, pareto_archive, limit=limit)
 
         def apply_results(self, results, population, archive, pareto_archive):
-            self.strategy.apply_results(results, population, archive)
+            return self.strategy.apply_results(results, population, archive)
 
         def should_stop(self, observation):
             return False
@@ -1493,7 +1495,7 @@ def test_the_initialization_step_is_charged_and_shows_in_the_next_progress() -> 
 
 def test_a_failed_initialization_retries_the_same_step() -> None:
     node = RecordsValues()
-    attempts: list[dict[str, Any]] = []
+    attempts: list[dict[str, Any]] = StickyList([])
     runtime = _runtime_configured(
         Optimizer(
             strategy=node, initializer=ReusingBest(2), comparator=RefusingRank(attempts)
@@ -1844,7 +1846,7 @@ class OrderedNode(ScriptedStrategy):
         super().__init__()
         self._first = 1
         self._second = 2
-        self.log: list[tuple[str, int]] = []
+        self.log: list[tuple[str, int]] = StickyList()
 
     @property
     def first(self) -> int:
@@ -2536,7 +2538,8 @@ def _reevaluated_point_run(checked_runtime, mode: str):
             return candidates
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     if mode == "f":
         calls = [0]
@@ -2627,7 +2630,8 @@ def test_a_reevaluated_point_with_equal_values_does_not_warn(
             return candidates
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     def objective(x):
         return np.array([float(x[0])])
@@ -2666,7 +2670,8 @@ def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
             return candidates
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     calls = [0]
 
@@ -2941,7 +2946,7 @@ def test_a_permutation_space_run_builds_and_publishes_its_collections() -> None:
             return offspring
 
         def apply_results(self, results, population, archive, *, comparator=None):
-            return None
+            return population
 
     runtime = _runtime_configured(
         scripted_optimizer_root(PermutationNode()), problem, SerialEvaluator(), seed=11
@@ -3658,12 +3663,12 @@ def test_a_failure_after_the_final_delivery_lets_the_retry_adopt() -> None:
 
 
 def test_a_released_row_keeps_its_snapshot_when_the_strategy_loses_rows() -> None:
-    attempt_candidates: list[Population] = []
+    attempt_candidates: list[Population] = StickyList([])
 
     class LosesRows(ScriptedStrategy):
         def __init__(self) -> None:
             super().__init__(n=3, completion="partial_allowed", vary=True)
-            self.apply_calls: list[int] = []
+            self.apply_calls: list[int] = StickyList()
 
         def _propose(self, population, limit):
             proposal = super()._propose(population, limit)
@@ -3672,12 +3677,22 @@ def test_a_released_row_keeps_its_snapshot_when_the_strategy_loses_rows() -> Non
             return proposal
 
         def apply_results(self, results, population, archive, *, comparator=None):
-            super().apply_results(results, population, archive, comparator=comparator)
+            population = super().apply_results(
+                results, population, archive, comparator=comparator
+            )
             self.apply_calls.append(1)
             if len(self.apply_calls) == 1:
                 raise RuntimeError("the node refused")
             if len(self.apply_calls) == 2 and attempt_candidates:
                 attempt_candidates[0].truncate(1)
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     evaluator = ScriptedEvaluator()
     evaluator.script[1] = [("partial", 1), ("silent", 0), ("complete", 0)]
@@ -3845,7 +3860,12 @@ class ClosingNode(ScriptedStrategy):
 
     def apply_results(self, results, population, archive, *, comparator=None):
         self._close("apply_results")
-        super().apply_results(results, population, archive, comparator=comparator)
+        population = super().apply_results(
+            results, population, archive, comparator=comparator
+        )
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def _closing_runtime(role: str) -> tuple[ClosingNode, _Runtime]:
@@ -4409,6 +4429,8 @@ class EmptyRetry(ScriptedStrategy):
         if self.attempts.count(self.progress.step):
             return Proposal(candidates=population.empty_like(capacity=0))
         return super()._propose(population, limit)
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def _replanned(
@@ -5703,7 +5725,10 @@ class RecordsValues(ScriptedStrategy):
                 copy=True,
             )
         )
-        super().apply_results(results, population, archive, comparator=comparator)
+        population = super().apply_results(
+            results, population, archive, comparator=comparator
+        )
+        return population
 
 
 class ReusingBest(DrawingInitializer):
@@ -5930,11 +5955,11 @@ def test_a_raising_promotion_planner_reaches_the_caller_and_a_broken_tree_first(
 
         def __init__(self, strategy: Any) -> None:
             super().__init__(strategy=strategy)
-            self.reads = 0
+            self.read_count = 0
 
         @property
         def promotion_planner(self) -> bool:
-            self.reads += 1
+            self.read_count += 1
             raise error
 
     def refilling_root() -> Raising:
@@ -5952,7 +5977,7 @@ def test_a_raising_promotion_planner_reaches_the_caller_and_a_broken_tree_first(
             max_pending=2,
         )
     assert raised.value is error
-    assert root.reads == 1
+    assert root.read_count == 1
 
     broken = refilling_root()
     broken.first = Component()
@@ -5966,7 +5991,7 @@ def test_a_raising_promotion_planner_reaches_the_caller_and_a_broken_tree_first(
             max_pending=2,
         )
     assert refused.value.code == "duplicate_component_placement"
-    assert broken.reads == 0
+    assert broken.read_count == 0
 
 
 def test_a_termination_assigned_before_the_run_is_built_decides_the_stop() -> None:
@@ -6175,6 +6200,7 @@ def test_a_stop_iteration_from_a_role_fails_run() -> None:
     class Stopping(ScriptedStrategy):
         def apply_results(self, results, population, archive, *, comparator=None):
             raise StopIteration("the node stopped")
+            return population
 
     runtime = scripted_runtime(
         Stopping(n=2), CappedEvaluator(3), termination=_capped(3)
@@ -6243,7 +6269,10 @@ class DropsFirstRow(ScriptedStrategy):
             results.arrived, dtype=bool
         )
         rows = np.flatnonzero(evaluated)[1:]
-        keep_evaluated_rows(population, results.candidates, rows)
+        next_population = population.empty_like(capacity=len(population) + len(rows))
+        next_population._extend_internal(population, preserve_ids=True)
+        keep_evaluated_rows(next_population, results.candidates, rows)
+        return next_population
 
 
 def test_the_observation_reports_the_three_published_collections_separately() -> None:
@@ -6557,6 +6586,8 @@ class WritesOwnAttribute(ScriptedStrategy):
         self.own = self.progress.step
         return super()._propose(population, limit)
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 def test_a_close_cleanup_with_a_failing_setter_still_releases_the_run() -> None:
     node = WritesOwnAttribute()
@@ -6730,6 +6761,8 @@ class EmptyAtStep(ScriptedStrategy):
                 generations=self.empty_generations,
             )
         return super()._propose(population, limit)
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def test_an_empty_proposal_counts_the_generations_it_reports() -> None:

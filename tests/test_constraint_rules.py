@@ -1194,7 +1194,7 @@ class _Fixed(ConstraintRule):
         self.values = values
 
     def apply(self, population):
-        del population
+        pass
         return self.tier, self.values
 
 

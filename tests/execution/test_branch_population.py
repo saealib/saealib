@@ -44,7 +44,7 @@ from saealib.execution.driving import (
 from saealib.execution.islands import Islands
 from saealib.feedback import TrueOnlyFeedback
 from saealib.initializers import GenomeInitializer, Initializer
-from saealib.population import PopulationAttribute
+from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.strategies import GenerationBasedStrategy, OptimizationStrategy
 from saealib.strategies.direct import DirectStrategy
@@ -106,8 +106,11 @@ class _ReevaluatePopulation(OptimizationStrategy):
             generations=1,
         )
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
-        del results, population, archive, comparator
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
+        del results, archive, comparator
+        return population
 
 
 class _EmptyStrategy(OptimizationStrategy):
@@ -117,8 +120,11 @@ class _EmptyStrategy(OptimizationStrategy):
         del archive, limit, comparator
         return Proposal(candidates=population.empty_like(), generations=0)
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
-        del results, population, archive, comparator
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
+        del results, archive, comparator
+        return population
 
 
 def _pso_template(initializer: Any = None) -> Optimizer:
@@ -200,6 +206,13 @@ def test_branch_population_keeps_values_columns_duplicates_and_identity() -> Non
                     : len(run.observation.archive)
                 ].tolist()
             return Proposal(candidates=population.empty_like())
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     caller = Seeded(lambda strategy, progress: None)
     caller.inner = inner
@@ -305,6 +318,13 @@ def test_branch_population_copies_a_permutation_population() -> None:
                 found.append(_rows(run.observation.population, "id", "f"))
             return Proposal(candidates=population.empty_like())
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     caller = Seeded(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
@@ -368,6 +388,13 @@ def test_branch_population_refuses_bad_rows_before_copying_the_template(
                 errors.append(raised.value)
             return Proposal(candidates=population.empty_like())
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     caller = Action(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
@@ -414,6 +441,13 @@ def test_branch_population_refuses_a_template_that_cannot_start_from_rows() -> N
                     )
                 errors.append(raised.value)
             return Proposal(candidates=population.empty_like())
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     caller = Action(lambda strategy, progress: None)
     caller.tmpl = template
@@ -468,6 +502,13 @@ def test_branch_population_refuses_a_shared_column_of_another_kind(
                 good.step_once()
                 second_ok.append(good.observation.step == 0)
             return Proposal(candidates=population.empty_like())
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     caller = Action(lambda strategy, progress: None)
     caller.inner = inner
@@ -756,6 +797,13 @@ def test_a_child_without_an_initializer_starts_from_the_rows_it_received() -> No
             self.child.step_once()
             return Proposal(candidates=population.empty_like())
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     root = Optimizer(
         strategy=Parent(child),
         initializer=RandomInitializer(1, 1),
@@ -808,6 +856,13 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit(
                     population=source,
                 )
             return Proposal(candidates=population.empty_like())
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     caller = Action(lambda strategy, progress: None)
     caller.inner = inner
@@ -863,6 +918,13 @@ def test_warm_start_local_search_does_not_count_start_rows_and_take_adds_new_one
                     }
                 )
             return Proposal(candidates=population.empty_like())
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     caller = Warm(lambda strategy, progress: None)
     caller.inner = inner
@@ -945,6 +1007,13 @@ def test_kept_ids_are_evaluated_again_for_the_copy_also_after_a_retry(
                     raise RuntimeError("retry the outer step")
             return Proposal(candidates=population.empty_like())
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     caller = Action(lambda strategy, progress: None)
     caller.inner = inner
     runtime = _runtime_configured(
@@ -1016,6 +1085,13 @@ def test_a_start_with_a_given_evaluator_retries_like_the_uninterrupted_run() -> 
                         state["fail"] = False
                         raise RuntimeError("retry")
                 return Proposal(candidates=population.empty_like())
+
+            reads = (
+                "progress.step",
+                "progress.fe",
+                "progress.gen",
+                "progress.decision_count",
+            )
 
         caller = Action(lambda strategy, progress: None)
         caller.inner = inner
@@ -1147,8 +1223,10 @@ class _GenerationBasedFlow(OptimizationStrategy):
             generations=result.gen + 1,
         )
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
-        _apply_completed_results(
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
+        _, next_population = _apply_completed_results(
             owner="GenerationBasedFlow",
             algorithm=self.algorithm,
             feedback_builder=self.feedback,
@@ -1156,6 +1234,7 @@ class _GenerationBasedFlow(OptimizationStrategy):
             population=population,
             comparator=comparator,
         )
+        return next_population
 
 
 def _run_evaluated_points(

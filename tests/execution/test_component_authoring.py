@@ -1,0 +1,1505 @@
+"""Acceptance checks for component authoring after evaluation identity."""
+
+from __future__ import annotations
+
+import tracemalloc
+import warnings
+from collections import OrderedDict, deque
+from typing import Any, ClassVar, cast
+
+import numpy as np
+import pytest
+from _support.composite_optimizers import RelayOptimizer
+from _support.driven_runtimes import open_relay_runtime
+from _support.problems import branch_sphere_problem, sphere_problem_bounded_by_five
+from _support.scripted_evaluators import ScriptedEvaluator
+from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
+
+from saealib import (
+    GA,
+    CrossoverSBX,
+    DirectStrategy,
+    LHSInitializer,
+    MutationPolynomial,
+    Optimizer,
+    Problem,
+    RandomInitializer,
+    ReplaceComponent,
+    ReplaceInPopulation,
+    RoleCallEvent,
+    SequentialSelection,
+    SetParameter,
+    TournamentSelection,
+    TruncationSelection,
+    max_fe,
+    max_gen,
+    standalone,
+)
+from saealib.acquisition import (
+    CompositeAcquisition,
+    PointwiseAcquisition,
+)
+from saealib.algorithms import PSO
+from saealib.comparators import SingleObjectiveComparator
+from saealib.component import Component, register_role, roles_of
+from saealib.component.roles import ParameterSpec, Role, RoleMethod
+from saealib.exceptions import ConfigurationError
+from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.preparation import preparation_diagnostics, validate_preparation
+from saealib.population import Population, PopulationAttribute
+from saealib.strategies import OptimizationStrategy
+from saealib.surrogate import (
+    PredictionChannel,
+    RegressionSurrogate,
+    SurrogatePrediction,
+)
+
+
+def _problem() -> Problem:
+    return Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    )
+
+
+class _Box:
+    def __init__(self, value: int = 0) -> None:
+        self.value = value
+
+
+class _CountingBox:
+    copies = 0
+
+    def __init__(self, value: int = 0) -> None:
+        self.value = value
+
+    def __deepcopy__(self, memo: Any) -> _CountingBox:
+        del memo
+        type(self).copies += 1
+        return type(self)(self.value)
+
+
+class _BadBox:
+    def __init__(self) -> None:
+        self.value = 0
+
+    def __deepcopy__(self, memo: Any) -> _BadBox:
+        del memo
+        raise TypeError("this attribute cannot be copied")
+
+
+class _MyList(list):
+    pass
+
+
+class _SnapStrategy(OptimizationStrategy):
+    reads = ()
+
+    def __init__(self, box: _Box) -> None:
+        self.box = box
+        self.boxes = [_Box()]
+        self.values = _MyList([1])
+        self.mapping = OrderedDict(a=1)
+        self.queue = deque([1])
+        self.array = np.array([1.0])
+        self.alias = self.values
+        self.array_alias = self.array
+
+    def propose(
+        self, population: Any, archive: Any, *, limit: Any, comparator: Any = None
+    ) -> Proposal:
+        del population, archive, comparator
+        self.box.value += 1
+        self.boxes[0].value += 1
+        self.values.append(2)
+        self.mapping["a"] = 2
+        self.queue.append(2)
+        self.array[0] = 3.0
+        raise RuntimeError("snapshot failed")
+
+    def apply_results(
+        self, results: Any, population: Any, archive: Any, *, comparator: Any = None
+    ) -> Any:
+        del results, archive, comparator
+        return population
+
+
+class _NestedChild(Component):
+    reads = ()
+
+    def __init__(self) -> None:
+        self.box = _Box()
+        self.items = _MyList()
+
+
+class _NestedStrategy(OptimizationStrategy):
+    reads = ()
+
+    def __init__(self) -> None:
+        self.child = _NestedChild()
+
+    def propose(
+        self, population: Any, archive: Any, *, limit: Any, comparator: Any = None
+    ) -> Proposal:
+        del population, archive, limit, comparator
+        self.child.box.value += 1
+        self.child.items.append(1)
+        raise RuntimeError("nested failed")
+
+    def apply_results(
+        self, results: Any, population: Any, archive: Any, *, comparator: Any = None
+    ) -> Any:
+        del results, archive, comparator
+        return population
+
+
+def test_failed_boundary_restores_objects_slots_collections_and_aliases() -> None:
+    strategy = _SnapStrategy(_Box())
+    with (
+        pytest.raises(RuntimeError, match="snapshot failed"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert strategy.box.value == 0
+    assert strategy.boxes[0].value == 0
+    assert list(strategy.values) == [1]
+    assert strategy.values is strategy.alias
+    assert strategy.mapping == {"a": 1}
+    assert list(strategy.queue) == [1]
+    assert strategy.array.tolist() == [1.0]
+    assert strategy.array is strategy.array_alias
+
+
+def test_failed_outer_boundary_restores_nested_component_state() -> None:
+    strategy = _NestedStrategy()
+    child = strategy.child
+    with (
+        pytest.raises(RuntimeError, match="nested failed"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert child.box.value == 0
+    assert list(child.items) == []
+
+
+def test_a_pure_call_does_not_copy_an_ordinary_attribute() -> None:
+    class Pure(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.box = _CountingBox(1)
+
+        def propose(
+            self, population: Any, archive: Any, *, limit: Any, comparator: Any = None
+        ) -> Proposal:
+            del population, archive, limit, comparator
+            assert self.box.value == 1
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(
+            self, results: Any, population: Any, archive: Any, *, comparator: Any = None
+        ) -> Any:
+            del results, archive, comparator
+            return population
+
+    _CountingBox.copies = 0
+    strategy = Pure()
+    with standalone(strategy, problem=_problem()):
+        strategy.propose(None, None, limit=None)
+    assert _CountingBox.copies == 0
+
+
+def test_an_uncopyable_attribute_is_named_when_a_failed_call_changes_it() -> None:
+    class Bad(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.bad = _BadBox()
+
+        def propose(
+            self, population: Any, archive: Any, *, limit: Any, comparator: Any = None
+        ) -> Proposal:
+            del population, archive, limit, comparator
+            self.bad.value += 1
+            raise RuntimeError("boom")
+
+        def apply_results(
+            self, results: Any, population: Any, archive: Any, *, comparator: Any = None
+        ) -> Any:
+            del results, archive, comparator
+            return population
+
+    strategy = Bad()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert raised.value.code == "uncopyable_attribute"
+    assert "bad" in str(raised.value)
+    assert strategy.bad.value == 0
+
+
+def test_progress_reads_are_enforced_inside_component_methods() -> None:
+    class Undeclared(OptimizationStrategy):
+        reads = ()
+
+        def propose(
+            self, population: Any, archive: Any, *, limit: Any, comparator: Any = None
+        ) -> Proposal:
+            del population, archive, limit, comparator
+            self.last = self.progress.step
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(
+            self, results: Any, population: Any, archive: Any, *, comparator: Any = None
+        ) -> Any:
+            del results, archive, comparator
+            return population
+
+    strategy = Undeclared()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert raised.value.code == "undeclared_access"
+    declared = type(
+        "Declared",
+        (Undeclared,),
+        {
+            "reads": (
+                "progress.step",
+                "progress.fe",
+                "progress.gen",
+                "progress.decision_count",
+                "progress.max_fe",
+                "progress.ratio",
+            ),
+            "propose": lambda self, population, archive, *, limit, comparator=None: (
+                (
+                    self.progress.step,
+                    self.progress.fe,
+                    self.progress.gen,
+                    self.progress.decision_count,
+                    self.progress.max_fe,
+                    self.progress.ratio,
+                ),
+                Proposal(candidates=cast(Population, object())),
+            )[1],
+        },
+    )()
+    with standalone(
+        declared, problem=_problem(), step=1, fe=2, gen=1, decision_count=1, max_fe=10
+    ):
+        declared.propose(None, None, limit=None)
+
+
+def test_dynamic_declaration_property_reads_self_problem_at_a_commit_point() -> None:
+    class DynamicMutation(MutationPolynomial):
+        requires_uncertainty = False
+
+        @property
+        def reads(self) -> tuple[str, ...]:
+            return ("progress.max_fe",) if self.problem.dim == 2 else ()
+
+    problem = _problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GA(
+                CrossoverSBX(prob=0.9, eta=15),
+                MutationPolynomial(eta=20),
+                TournamentSelection(2),
+                TruncationSelection(),
+            )
+        ),
+        initializer=RandomInitializer(4, 4),
+        termination=max_fe(10),
+    )
+    with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(
+            ReplaceComponent("strategy.algorithm.mutation", DynamicMutation(eta=20))
+        )
+        assert runtime.step() is StepStatus.ADVANCED
+        assert type(runtime.optimizer.strategy.algorithm.mutation) is DynamicMutation
+
+
+def test_rebuild_warning_names_reset_attributes_and_retained_state() -> None:
+    problem = _problem()
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GA(
+                CrossoverSBX(prob=0.9, eta=15),
+                MutationPolynomial(eta=20),
+                TournamentSelection(2),
+                TruncationSelection(),
+            )
+        ),
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(2),
+        shared={"kept": 5},
+    )
+    with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
+        runtime.step()
+        with pytest.warns(RuntimeWarning, match="rebuilt it and reset") as caught:
+            runtime.request(SetParameter("strategy", "n_offspring", 2))
+        runtime.step()
+    message = str(caught[0].message)
+    for name in ("n_offspring", "shared.kept", "archives.main", "archives.pareto"):
+        assert name in message
+
+
+def test_optional_role_parameters_are_dropped_for_positional_callers() -> None:
+    class Fitter(Component):
+        def fit(self, data: Any, mode: Any = None, scale: Any = None) -> Any:
+            return data, mode, scale
+
+    role = Role(
+        name="fitter",
+        methods=(
+            RoleMethod(
+                name="fit",
+                parameters=(
+                    ParameterSpec("data"),
+                    ParameterSpec("mode", default=None),
+                    ParameterSpec("scale", default=None),
+                ),
+                returns="data",
+            ),
+        ),
+    )
+    register_role(Fitter, role)
+
+    class Override(Fitter):
+        def fit(  # ty: ignore[incompatible-method-override]
+            self, data: Any, scale: Any = None
+        ) -> Any:
+            return data, scale
+
+    assert roles_of(Override) == (role,)
+    assert Override().fit(3, "mode", "scale") == (3, "scale")
+    assert Override().fit(3, mode="mode", scale="scale") == (3, "scale")
+    assert Override().fit(3, scale="scale") == (3, "scale")
+
+
+def test_unknown_role_arguments_are_refused() -> None:
+    class Fitter(Component):
+        def fit(self, data: Any, mode: Any = None) -> Any:
+            return data, mode
+
+    role = Role(
+        name="fitter",
+        methods=(
+            RoleMethod(
+                name="fit",
+                parameters=(
+                    ParameterSpec("data"),
+                    ParameterSpec("mode", default=None),
+                ),
+                returns="data",
+            ),
+        ),
+    )
+    register_role(Fitter, role)
+
+    with pytest.raises(ConfigurationError) as raised:
+
+        class Extra(Fitter):
+            def fit(self, data: Any, mode: Any = None, typo: Any = None) -> Any:
+                return data, mode, typo
+
+    assert raised.value.code == "role_signature_mismatch"
+
+
+def test_optional_role_argument_is_visible_to_role_call_events() -> None:
+    seen: list[RoleCallEvent] = []
+
+    class NoComparator(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.marker = 0
+
+        def propose(  # ty: ignore[incompatible-method-override]
+            self, population: Any, archive: Any, *, limit: Any
+        ) -> Proposal:
+            del archive, limit
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(  # ty: ignore[incompatible-method-override]
+            self, results: Any, population: Any, archive: Any
+        ) -> Any:
+            del results, archive
+            return population
+
+    problem = sphere_problem_bounded_by_five()
+    optimizer = Optimizer(
+        problem,
+        strategy=NoComparator(),
+        initializer=LHSInitializer(2, 2),
+        termination=max_gen(1),
+    )
+    with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
+        runtime.callbacks.register(RoleCallEvent, seen.append)
+        runtime.run()
+    propose = [
+        event
+        for event in seen
+        if event.role == "strategy"
+        and event.method == "propose"
+        and event.phase == "before"
+    ]
+    assert propose
+    assert "comparator" in propose[0].inputs
+
+
+def test_accepts_and_channels_validation_cover_class_and_instance_values() -> None:
+    class BaseAcq(PointwiseAcquisition):
+        accepts = ("objective",)
+        requires_uncertainty = False
+
+        def compute_reference(self, archive: Any, rng: Any = None) -> Any:
+            return None
+
+        def score(self, prediction: Any, reference: Any = None, rng: Any = None) -> Any:
+            return prediction.value[:, 0]
+
+    class Good(PointwiseAcquisition):
+        channels = ("objective",)
+        accepts = cast(Any, {"objective": ("objective",)})
+
+        requires_uncertainty = False
+
+        def compute_reference(self, archive: Any, rng: Any = None) -> Any:
+            return None
+
+        def score(self, prediction: Any, reference: Any = None, rng: Any = None) -> Any:
+            return prediction.value[:, 0]
+
+    with pytest.raises(ConfigurationError):
+
+        class EmptyTupleRequirement(PointwiseAcquisition):
+            accepts = ()
+            requires_uncertainty = ("objective",)
+
+            compute_reference = _method("compute_reference")
+            score = _method("score")
+
+    with pytest.raises(ConfigurationError):
+
+        class InheritedMappingMismatch(Good):
+            channels = ("objective", "constraint")
+
+    with pytest.raises(ConfigurationError):
+
+        class UnknownRequirementChannel(BaseAcq):
+            requires_uncertainty = cast(Any, {"typo": True})
+
+    with pytest.raises(ConfigurationError):
+        setattr(Good, "channels", "objective")
+
+    with pytest.raises(ConfigurationError):
+        Good().channels = ()
+
+    with pytest.raises(ConfigurationError):
+
+        class InstanceAssignedChannel(BaseAcq):
+            def __init__(self) -> None:
+                self.channel = "value"
+
+        InstanceAssignedChannel()
+
+    class MappingAcq(PointwiseAcquisition):
+        channels = ("objective", "constraint")
+        accepts = cast(
+            Any,
+            {
+                "objective": ("objective",),
+                "constraint": ("constraint",),
+            },
+        )
+        requires_uncertainty = cast(
+            Any,
+            {
+                "objective": True,
+                "constraint": False,
+            },
+        )
+
+        compute_reference = _method("compute_reference")
+        score = _method("score")
+
+    composite = CompositeAcquisition(
+        {"constraint": MappingAcq()}, lambda scores: scores[0]
+    )
+    assert composite.requires_uncertainty is True
+
+
+def _method(name: str) -> Any:
+    if name == "compute_reference":
+        return lambda self, archive, rng=None: None
+    return lambda self, prediction, reference=None, rng=None: prediction.value[:, 0]
+
+
+def test_population_change_declarations_are_validated_at_preparation() -> None:
+    problem = _problem()
+
+    class BadAccept(PSO):
+        accepts_population_change = "no"
+
+    class BadHook(PSO):
+        def on_population_change(self, population: Any) -> None:
+            del population
+
+    for algorithm in (BadAccept(), BadHook()):
+        optimizer = Optimizer(
+            problem,
+            strategy=DirectStrategy(algorithm=algorithm),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+        )
+        _, diagnostics = preparation_diagnostics(optimizer, problem)
+        codes = [
+            item.code
+            for item in diagnostics
+            if item.code == "invalid_population_change_declaration"
+        ]
+        assert codes
+        assert validate_preparation(optimizer, problem)
+
+
+def test_tell_and_apply_results_must_return_the_next_population() -> None:
+    problem = _problem()
+    attrs = [
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (0,), default=0.0),
+        PopulationAttribute("cv", np.float64, (), default=0.0),
+    ]
+    population = Population(attrs, init_capacity=4)
+    population.extend(
+        {
+            "x": np.array([[0.0, 0.0], [0.5, 0.5], [1.0, 1.0], [-0.5, -0.5]]),
+            "f": np.array([[0.0], [0.5], [2.0], [0.5]]),
+            "g": np.empty((4, 0)),
+            "cv": np.zeros(4),
+        }
+    )
+    population._data["id"][:4] = np.arange(4, dtype=np.int64)
+    offspring = population.empty_like(capacity=4)
+    offspring.extend(
+        {
+            "x": np.array([[0.2, 0.2], [0.4, 0.4], [0.6, 0.6], [0.8, 0.8]]),
+            "f": np.array([[0.1], [0.2], [0.3], [0.4]]),
+            "g": np.empty((4, 0)),
+            "cv": np.zeros(4),
+        }
+    )
+    offspring._data["id"][:4] = np.arange(4, 8, dtype=np.int64)
+    algorithm = GA(
+        CrossoverSBX(prob=0.9, eta=15),
+        MutationPolynomial(eta=20),
+        SequentialSelection(),
+        TruncationSelection(),
+    )
+    before = population.extract(slice(None))
+    comparator = SingleObjectiveComparator()
+    with standalone(algorithm, problem=problem):
+        next_population = algorithm.tell(
+            population, offspring, None, comparator=comparator
+        )
+    assert isinstance(next_population, Population)
+    assert len(next_population) == len(population)
+    for name in population.schema:
+        np.testing.assert_array_equal(
+            population.get_array(name)[: len(population)],
+            before.get_array(name)[: len(population)],
+        )
+
+    class ReturnsNone(OptimizationStrategy):
+        reads = ()
+
+        def propose(
+            self, population: Any, archive: Any, *, limit: Any, comparator: Any = None
+        ) -> Proposal:
+            del archive, limit, comparator
+            candidates = population.empty_like(capacity=1)
+            candidates.extend({"x": np.zeros((1, 2))})
+            return Proposal(candidates=candidates)
+
+        def apply_results(  # ty: ignore[incompatible-method-override]
+            self, results: Any, population: Any, archive: Any, *, comparator: Any = None
+        ) -> None:
+            del results, population, archive, comparator
+            return None
+
+    optimizer = Optimizer(
+        problem,
+        strategy=ReturnsNone(),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+    )
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        optimizer.create_runtime(seed=1, on_rejection="stop") as runtime,
+    ):
+        runtime.step()
+        runtime.step()
+    assert raised.value.code == "population_not_returned"
+
+
+def test_population_change_hook_runs_and_missing_hook_warns_with_attr_name() -> None:
+    problem = branch_sphere_problem()
+    base = baseline_ga(problem)
+    fields = {name: getattr(base, name) for name in GA_OPERATOR_FIELDS}
+
+    class HookGA(GA):
+        def __init__(self) -> None:
+            super().__init__(**fields)
+            self.changes: list[tuple[int, int]] = []
+            self.seen = 0
+
+        def ask(
+            self, population: Any, archive: Any, *, n_offspring: Any, comparator: Any
+        ) -> Any:
+            self.seen += 1
+            return super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+
+        def on_population_change(
+            self, population: Any, removed: Any, added: Any
+        ) -> None:
+            del population
+            self.changes.append((len(removed), len(added)))
+
+    class WarningGA(GA):
+        def __init__(self) -> None:
+            super().__init__(**fields)
+            self.accepts_population_change = True
+
+        def ask(
+            self, population: Any, archive: Any, *, n_offspring: Any, comparator: Any
+        ) -> Any:
+            self.seen = getattr(self, "seen", 0) + 1
+            return super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+
+    def run(algorithm: GA) -> tuple[Any, list[warnings.WarningMessage]]:
+        child = Optimizer(
+            problem.derive(),
+            strategy=DirectStrategy(1, algorithm=algorithm),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(4),
+        )
+
+        def action(target: Optimizer, step: int) -> None:
+            if step != 3:
+                return
+            population = target.observation.population
+            row = population.extract([0])
+            row.update_array("x", np.array([[0.55, 0.66]]))
+            row.update_array("f", np.array([[4.0]]))
+            row._data["id"][0] = 999
+            row._run_token = None
+            target_id = int(population.get_array("id")[1])
+            target.request(ReplaceInPopulation(ids=[target_id], rows=row))
+
+        root = RelayOptimizer(child, action=action)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with open_relay_runtime(
+                root, problem, ScriptedEvaluator(), seed=1
+            ) as runtime:
+                for _ in range(4):
+                    runtime.step()
+                algorithms = [
+                    opt.root.strategy.algorithm
+                    for opt in runtime._tables.optimizations.values()
+                    if getattr(getattr(opt.root, "strategy", None), "algorithm", None)
+                    is not None
+                ]
+        return algorithms[0], caught
+
+    hook = HookGA()
+    ran, _ = run(hook)
+    assert ran.changes == [(1, 1)]
+    warned, caught = run(WarningGA())
+    assert warned.seen == 2
+    messages = [str(item.message) for item in caught]
+    assert any("keeps running state 'seen'" in message for message in messages)
+
+
+def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds() -> None:
+    problem = _problem()
+
+    class Duplicate(OptimizationStrategy):
+        reads = ()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del archive, limit, comparator
+            candidates = population.empty_like(capacity=1)
+            candidates.extend({"x": np.zeros((1, 2))})
+            return Proposal(candidates=candidates)
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population.extract([0, 0])
+
+    optimizer = Optimizer(
+        problem,
+        strategy=Duplicate(),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+    )
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        optimizer.create_runtime(seed=1, on_rejection="stop") as runtime,
+    ):
+        runtime.step()
+        runtime.step()
+    assert raised.value.code == "duplicate_population_ids"
+
+    class StaleBounds(OptimizationStrategy):
+        reads = ()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del archive, limit, comparator
+            candidates = population.empty_like(capacity=1)
+            candidates.extend({"x": np.zeros((1, 2))})
+            return Proposal(candidates=candidates)
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            next_population = population.extract(
+                np.arange(len(population), dtype=np.intp)
+            )
+            flags = next_population.get_array("in_bounds").copy()
+            flags[:] = False
+            next_population.update_array("in_bounds", flags)
+            return next_population
+
+    optimizer = Optimizer(
+        problem,
+        strategy=StaleBounds(),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+    )
+    with optimizer.create_runtime(seed=1, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.step()
+        assert bool(runtime.result().population.get_array("in_bounds").all())
+
+
+def test_secondary_declared_channel_is_checked_and_missing_channel_refused() -> None:
+    class TwoChannels(PointwiseAcquisition):
+        channels = ("objective", "value")
+        accepts = cast(
+            Any,
+            {
+                "objective": ("objective",),
+                "value": ("objective",),
+            },
+        )
+        requires_uncertainty = False
+
+        def compute_reference(self, archive, rng=None):
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            return prediction.channels["value"].value[:, 0]
+
+    prediction = SurrogatePrediction(
+        {
+            "objective": PredictionChannel(np.array([[1.0], [2.0]]), kind="objective"),
+            "value": PredictionChannel(np.array([[99.0], [98.0]]), kind="score"),
+        }
+    )
+    archive = _ArchiveStub()
+    acquisition = TwoChannels()
+    with (
+        standalone(acquisition, decision_count=0),
+        pytest.raises(ConfigurationError) as raised,
+    ):
+        acquisition.evaluate(np.zeros((2, 1)), prediction, archive)
+    assert raised.value.code == "prediction_kind_mismatch"
+    missing = SurrogatePrediction.objective(np.array([[1.0], [2.0]]))
+    acquisition = TwoChannels()
+    with (
+        standalone(acquisition, decision_count=0),
+        pytest.raises(ConfigurationError) as raised,
+    ):
+        acquisition.evaluate(np.zeros((2, 1)), missing, archive)
+    assert raised.value.code == "missing_acquisition_channel"
+
+
+class _ArchiveStub:
+    def get_array(self, name: str) -> np.ndarray:
+        return np.zeros((1, 1))
+
+
+class _CountingArray(np.ndarray):
+    copies = 0
+
+    def copy(self, *args: Any, **kwargs: Any) -> Any:
+        type(self).copies += 1
+        return super().copy(*args, **kwargs)
+
+
+def test_snapshot_restores_order_generator_new_state_and_skips_pure_array_copy() -> (
+    None
+):
+    class Leak(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self, fail: bool = True) -> None:
+            self.fail = fail
+            self.mapping = OrderedDict(a=1, b=2)
+            self.box = _Box()
+            self.generator = np.random.default_rng(42)
+            self.array = np.asarray([1.0, 2.0]).view(_CountingArray)
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            if not self.fail:
+                return Proposal(candidates=cast(Population, object()))
+            self.mapping.move_to_end("a")
+            setattr(self.box, "extra", 3)
+            self.generator.random()
+            raise RuntimeError("leak")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = Leak()
+    with (
+        pytest.raises(RuntimeError, match="leak"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert list(strategy.mapping) == ["a", "b"]
+    assert not hasattr(strategy.box, "extra")
+    expected = np.random.default_rng(42).random()
+    assert strategy.generator.random() == expected
+
+    _CountingArray.copies = 0
+    pure = Leak(fail=False)
+    pure.array = np.asarray([1.0, 2.0]).view(_CountingArray)
+    with standalone(pure, problem=_problem()):
+        pure.propose(None, None, limit=None)
+    assert _CountingArray.copies == 0
+
+
+def test_caught_nested_role_failure_restores_only_the_inner_call() -> None:
+    class Child(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.x = 0
+            self.calls = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.x += 1
+            self.calls += 1
+            if self.calls == 2:
+                raise RuntimeError("child failed")
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    class Parent(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.child = Child()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.child.propose(None, None, limit=None)
+            with pytest.raises(RuntimeError, match="child failed"):
+                self.child.propose(None, None, limit=None)
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    parent = Parent()
+    with standalone(parent, problem=_problem()):
+        parent.propose(None, None, limit=None)
+    assert parent.child.x == 1
+    assert parent.child.calls == 1
+
+
+def test_progress_reads_through_helpers_are_enforced() -> None:
+    def read_fe(progress: Any) -> int:
+        return progress.fe
+
+    class Helper(OptimizationStrategy):
+        reads = ()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            self.value = read_fe(self.progress)
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = Helper()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        standalone(strategy, problem=_problem(), fe=9),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert raised.value.code == "undeclared_access"
+
+
+def test_missing_write_and_broken_dynamic_declaration_are_reported() -> None:
+    class WriteOnly(OptimizationStrategy):
+        reads = ("shared.x",)
+        writes = ()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            if False:
+                self.shared["x"] = 1
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=WriteOnly(),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        shared={"x": 0},
+    )
+    _, diagnostics = preparation_diagnostics(optimizer, _problem())
+    messages = [
+        item.message
+        for item in diagnostics
+        if item.code == "missing_access_declaration"
+    ]
+    assert any("assigns 'shared.x'" in message for message in messages)
+
+    class BrokenReads(OptimizationStrategy):
+        @property
+        def reads(self):
+            raise AttributeError("missing problem")
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=BrokenReads(),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    _, diagnostics = preparation_diagnostics(optimizer, _problem())
+    assert any(
+        item.code == "unknown_declared_value" and "cannot be read" in item.message
+        for item in diagnostics
+    )
+
+
+def test_standalone_refuses_missing_return_and_changed_input() -> None:
+    attrs = [
+        PopulationAttribute("id", np.int64, (), default=0),
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (0,), default=0.0),
+        PopulationAttribute("cv", np.float64, (), default=0.0),
+    ]
+
+    def population() -> Population:
+        result = Population(attrs, init_capacity=1)
+        result.extend(
+            {
+                "x": np.zeros((1, 2)),
+                "f": np.zeros((1, 1)),
+                "g": np.empty((1, 0)),
+                "cv": np.zeros(1),
+            }
+        )
+        return result
+
+    class ReturnsNone(OptimizationStrategy):
+        reads = ()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return None
+
+    class ClearsInput(OptimizationStrategy):
+        reads = ()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            population.clear()
+            return population
+
+    strategy = ReturnsNone()
+    with (
+        standalone(strategy, problem=_problem()),
+        pytest.raises(ConfigurationError) as raised,
+    ):
+        strategy.apply_results(None, population(), None)
+    assert raised.value.code == "population_not_returned"
+    assert "returned None instead" in str(raised.value)
+
+    input_population = population()
+    strategy = ClearsInput()
+    with standalone(strategy, problem=_problem()):
+        next_population = strategy.apply_results(None, input_population, None)
+    assert len(input_population) == 1
+    assert isinstance(next_population, Population)
+    assert len(next_population) == 0
+
+
+def test_a_lock_assigned_during_a_successful_call_is_refused() -> None:
+    import threading
+
+    class AddsLock(OptimizationStrategy):
+        reads = ()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.lock = threading.Lock()
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = AddsLock()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert raised.value.code == "uncopyable_attribute"
+    assert "lock" in str(raised.value)
+
+
+def test_a_failed_standalone_call_restores_a_changed_input_population() -> None:
+    attrs = [
+        PopulationAttribute("id", np.int64, (), default=0),
+        PopulationAttribute("x", np.float64, (2,)),
+    ]
+    population = Population(attrs, init_capacity=1)
+    population.extend({"x": np.zeros((1, 2))})
+
+    class MutatesThenFails(OptimizationStrategy):
+        reads = ()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            population.clear()
+            raise RuntimeError("failed after mutation")
+
+    strategy = MutatesThenFails()
+    with (
+        standalone(strategy, problem=_problem()),
+        pytest.raises(RuntimeError, match="failed after mutation"),
+    ):
+        strategy.apply_results(None, population, None)
+    assert len(population) == 1
+
+
+def test_a_dynamic_declaration_property_is_evaluated_once_per_component() -> None:
+    class Dynamic(OptimizationStrategy):
+        calls = 0
+
+        def __init__(self) -> None:
+            self.marker = 0
+
+        @property
+        def reads(self):
+            type(self).calls += 1
+            return ("progress.step",) if self.problem.dim == 2 else ()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.step_seen = self.progress.step
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = Dynamic()
+    problem = _problem()
+    for _ in range(3):
+        with standalone(strategy, problem=problem):
+            strategy.propose(None, None, limit=None)
+    assert Dynamic.calls == 1
+
+
+def test_island_migration_refuses_accepts_population_change_false_before_run() -> None:
+    class Closed(PSO):
+        accepts_population_change = False
+
+    base = _problem()
+    islands = [
+        Optimizer(
+            base.derive(),
+            strategy=DirectStrategy(algorithm=Closed()),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+        )
+        for _ in range(2)
+    ]
+    from saealib import Islands
+
+    root = Islands(islands, migration_interval=1, problem=base)
+    with pytest.raises(ConfigurationError) as raised:
+        root.create_runtime(seed=1)
+    assert raised.value.code == "optimization_takes_no_rows"
+
+
+def test_pure_predict_and_score_do_not_snapshot_or_copy_component_state() -> None:
+    class CountingList(list):
+        iterations = 0
+
+        def __iter__(self):
+            type(self).iterations += 1
+            return super().__iter__()
+
+    class PureSurrogate(RegressionSurrogate):
+        provides_uncertainty = False
+        default_transform: ClassVar = {"x": None}
+
+        def __init__(self) -> None:
+            self.box = _CountingBox(1)
+            self.items = CountingList([1, 2])
+
+        def fit(self, train_x, train_y) -> None:
+            raise AssertionError("fit is not part of this check")
+
+        def predict(self, test_x):
+            assert self.box.value == 1
+            assert list.copy(self.items) == [1, 2]
+            return SurrogatePrediction.objective(np.zeros((len(test_x), 1)))
+
+    class PureAcquisition(PointwiseAcquisition):
+        accepts = ("objective",)
+        requires_uncertainty = False
+
+        def __init__(self) -> None:
+            self.box = _CountingBox(1)
+            self.items = CountingList([1, 2])
+
+        def compute_reference(self, archive, rng=None):
+            del archive, rng
+            return None
+
+        def score(self, prediction, reference=None, rng=None):
+            del reference, rng
+            assert self.box.value == 1
+            assert list.copy(self.items) == [1, 2]
+            return prediction.value[:, 0]
+
+    surrogate = PureSurrogate()
+    _CountingBox.copies = 0
+    CountingList.iterations = 0
+    with standalone(surrogate, problem=_problem()):
+        prediction = surrogate.predict(np.zeros((2, 2)))
+    assert prediction.value.shape == (2, 1)
+    assert _CountingBox.copies == 0
+    assert CountingList.iterations == 0
+
+    acquisition = PureAcquisition()
+    _CountingBox.copies = 0
+    CountingList.iterations = 0
+    with standalone(acquisition, problem=_problem(), decision_count=0):
+        scores = acquisition.evaluate(
+            np.zeros((2, 2)),
+            SurrogatePrediction.objective(np.array([[1.0], [2.0]])),
+            _ArchiveStub(),
+        )
+    np.testing.assert_array_equal(scores.scores, [1.0, 2.0])
+    assert _CountingBox.copies == 0
+
+
+def test_failed_call_rolls_back_self_copying_namespace_and_array_attributes() -> None:
+    import array
+    import types
+
+    class SelfCopy:
+        def __init__(self) -> None:
+            self.value = 0
+
+        def __deepcopy__(self, memo):
+            del memo
+            return self
+
+    class Mutates(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.identity = SelfCopy()
+            self.space = types.SimpleNamespace(value=0)
+            self.values = array.array("d", [1.0, 2.0])
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.identity.value += 1
+            self.space.value += 1
+            self.values[0] = 9.0
+            raise RuntimeError("uncopyable state failed")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = Mutates()
+    identity = strategy.identity
+    space = strategy.space
+    values = strategy.values
+    with (
+        pytest.raises(RuntimeError, match="uncopyable state failed"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert strategy.identity is identity
+    assert identity.value == 0
+    assert strategy.space is space
+    assert space.value == 0
+    assert strategy.values is values
+    assert list(values) == [1.0, 2.0]
+
+
+def test_a_lock_assigned_before_a_failure_is_named_and_removed() -> None:
+    import threading
+
+    class AddsLockThenFails(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.changed = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.lock = threading.Lock()
+            self.changed = 1
+            raise RuntimeError("failed after lock")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = AddsLockThenFails()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    assert raised.value.code == "uncopyable_attribute"
+    assert "lock" in str(raised.value)
+    assert not hasattr(strategy, "lock")
+    assert strategy.changed == 0
+
+
+def test_caught_nested_uncopyable_failure_is_named_and_restored() -> None:
+    class BadChild(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.bad = _BadBox()
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.bad.value += 1
+            raise RuntimeError("child failed")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    class Parent(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.child = BadChild()
+            self.caught = None
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            try:
+                self.child.propose(None, None, limit=None)
+            except ConfigurationError as error:
+                self.caught = error
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = Parent()
+    with standalone(strategy, problem=_problem()):
+        strategy.propose(None, None, limit=None)
+    assert strategy.caught is not None
+    assert strategy.caught.code == "uncopyable_attribute"
+    assert "bad" in str(strategy.caught)
+    assert strategy.child.bad.value == 0
+
+
+def test_nested_boundaries_reuse_unchanged_state_backups() -> None:
+    child_values = np.arange(200_000, dtype=np.float64)
+    parent_values = np.arange(100_000, dtype=np.float64)
+    sizes: list[int] = []
+    was_tracing = tracemalloc.is_tracing()
+    if not was_tracing:
+        tracemalloc.start()
+    try:
+
+        class Child(OptimizationStrategy):
+            reads = ()
+
+            def __init__(self, values: np.ndarray, fail: bool = False) -> None:
+                self.fail = fail
+                self.values = values
+
+            def propose(self, population, archive, *, limit, comparator=None):
+                del population, archive, limit, comparator
+                sizes.append(tracemalloc.get_traced_memory()[0])
+                if self.fail:
+                    raise RuntimeError("child failed")
+                return Proposal(candidates=cast(Population, object()))
+
+            def apply_results(self, results, population, archive, *, comparator=None):
+                return population
+
+        class Parent(OptimizationStrategy):
+            reads = ()
+
+            def __init__(self, child: Any, values: np.ndarray) -> None:
+                self.child = child
+                self.values = values
+
+            def propose(self, population, archive, *, limit, comparator=None):
+                del population, archive, limit, comparator
+                sizes.append(tracemalloc.get_traced_memory()[0])
+                self.child.propose(None, None, limit=None)
+                return Proposal(candidates=cast(Population, object()))
+
+            def apply_results(self, results, population, archive, *, comparator=None):
+                return population
+
+        strategy = Parent(Child(child_values), parent_values)
+        before = tracemalloc.get_traced_memory()[0]
+        with standalone(strategy, problem=_problem()):
+            strategy.propose(None, None, limit=None)
+        outer_size, nested_size = sizes
+        total_bytes = child_values.nbytes + parent_values.nbytes
+        assert outer_size - before >= total_bytes // 2
+        assert nested_size - outer_size < child_values.nbytes // 2
+
+        sizes.clear()
+
+        class ChangingParent(Parent):
+            def propose(self, population, archive, *, limit, comparator=None):
+                del population, archive, limit, comparator
+                sizes.append(tracemalloc.get_traced_memory()[0])
+                self.child.values[0] = 5.0
+                self.child.fail = True
+                with pytest.raises(RuntimeError, match="child failed"):
+                    self.child.propose(None, None, limit=None)
+                assert self.child.values[0] == 5.0
+                return Proposal(candidates=cast(Population, object()))
+
+        changed = ChangingParent(Child(child_values.copy()), parent_values.copy())
+        with standalone(changed, problem=_problem()):
+            changed.propose(None, None, limit=None)
+        changed_outer, changed_nested = sizes
+        assert changed_nested - changed_outer >= child_values.nbytes // 2
+        assert changed.child.values[0] == 5.0
+    finally:
+        if not was_tracing:
+            tracemalloc.stop()
+
+
+def test_one_boundary_probes_a_shared_attribute_object_once() -> None:
+    class Aliased(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            box = _CountingBox(1)
+            self.box = box
+            self.alias = box
+            self.changed = 0
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            self.changed += 1
+            return Proposal(candidates=cast(Population, object()))
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            return population
+
+    strategy = Aliased()
+    _CountingBox.copies = 0
+    with standalone(strategy, problem=_problem()):
+        strategy.propose(None, None, limit=None)
+    assert strategy.changed == 1
+    assert _CountingBox.copies == 1
+
+
+def test_pure_boundary_skips_generator_probes_and_readonly_array_copies() -> None:
+    frozen_values = np.arange(200_000, dtype=np.float64)
+    frozen_values.setflags(write=False)
+    sizes: list[int] = []
+    was_tracing = tracemalloc.is_tracing()
+    if not was_tracing:
+        tracemalloc.start()
+    try:
+
+        class Pure(OptimizationStrategy):
+            reads = ()
+
+            def __init__(self, frozen: np.ndarray) -> None:
+                self.generator = np.random.default_rng(42)
+                self.frozen = frozen
+                self.box = _CountingBox(1)
+
+            def propose(self, population, archive, *, limit, comparator=None):
+                del population, archive, limit, comparator
+                sizes.append(tracemalloc.get_traced_memory()[0])
+                assert self.box.value == 1
+                return Proposal(candidates=cast(Population, object()))
+
+            def apply_results(self, results, population, archive, *, comparator=None):
+                return population
+
+        strategy = Pure(frozen_values)
+        _CountingBox.copies = 0
+        before = tracemalloc.get_traced_memory()[0]
+        with standalone(strategy, problem=_problem()):
+            strategy.propose(None, None, limit=None)
+        (during,) = sizes
+        assert during - before < frozen_values.nbytes // 2
+        assert _CountingBox.copies == 0
+    finally:
+        if not was_tracing:
+            tracemalloc.stop()

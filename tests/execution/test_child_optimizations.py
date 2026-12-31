@@ -9,6 +9,7 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from _support.run_copies import run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
+from _support.sticky import StickyDict
 from _support.strategy_nodes import ScriptedStrategy
 
 import saealib.execution._driver as driver_module
@@ -76,6 +77,7 @@ class _Parent(Optimizer):
 
     def apply_results(self, results, population, archive, pareto_archive):
         pass
+        return population
 
     def should_stop(self, observation: Any) -> bool:
         return (
@@ -197,8 +199,8 @@ def test_child_finished_step_once_does_nothing_inside_parent() -> None:
 
 
 def test_child_failure_caught_by_parent_fails_step_and_refuses_second_child() -> None:
-    fail = {"once": True}
-    calls = {"second": 0}
+    fail = StickyDict({"once": True})
+    calls = StickyDict({"second": 0})
 
     class Failing(ScriptedStrategy):
         def _propose(self, population, limit):
@@ -239,7 +241,7 @@ def test_child_failure_caught_by_parent_fails_step_and_refuses_second_child() ->
         termination=max_gen(2),
         problem=_problem(2),
     )
-    state: dict[str, Any] = {}
+    state: dict[str, Any] = StickyDict({})
     root = Catching(first, second, state)
     runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=3)
     try:
@@ -388,6 +390,7 @@ class _RetryParent(Optimizer):
 
     def apply_results(self, results, population, archive, pareto_archive):
         pass
+        return population
 
     def should_stop(self, observation: Any) -> bool:
         return (
@@ -406,7 +409,9 @@ class _RetryParent(Optimizer):
 
 
 def _retry_run(point: str | None, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, ...]:
-    fail: dict[str, Any] = {"armed": True, "ask": True, "update": True, "eval": True}
+    fail: dict[str, Any] = StickyDict(
+        {"armed": True, "ask": True, "update": True, "eval": True}
+    )
 
     class FailStrategy(ScriptedStrategy):
         def _propose(self, population, limit):
@@ -429,6 +434,7 @@ def _retry_run(point: str | None, monkeypatch: pytest.MonkeyPatch) -> tuple[Any,
     class FailParent(_RetryParent):
         def apply_results(self, results, population, archive, pareto_archive):
             pass
+            return population
 
     def objective(x: Any) -> np.ndarray:
         values = np.asarray(parent.block_values, dtype=float).copy()
@@ -541,6 +547,7 @@ class _ChildHolder(Optimizer):
 
     def apply_results(self, results, population, archive, pareto_archive):
         pass
+        return population
 
     def should_stop(self, observation: Any) -> bool:
         return self.grandchild.observation.finish_reason is not None

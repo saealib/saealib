@@ -59,6 +59,7 @@ from saealib.callback import (
     GenerationStartEvent,
 )
 from saealib.execution.driving import Proposal, StepStatus
+from saealib.population import Population
 from saealib.strategies import OptimizationStrategy
 from saealib.surrogate import Surrogate
 from saealib.surrogate.base import ComparisonSurrogate
@@ -600,8 +601,10 @@ class _InvokeStrategy(OptimizationStrategy):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
-        return None
+    ) -> Population:
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 class _Snapshots:

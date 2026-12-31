@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from _support.sticky import StickyList
 from saealib.acquisition import AcquisitionFunction, AcquisitionResult
 from saealib.surrogate import PredictionChannel, SurrogateManager, SurrogatePrediction
 
@@ -36,13 +37,13 @@ class FixedChannelManager(SurrogateManager):
 class FixedScoreAcquisition(AcquisitionFunction):
     """Return fixed scores and record every prediction value seen."""
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
     direction_sensitive = False
 
     def __init__(self, scores: list[float]) -> None:
         self.scores = np.asarray(scores, dtype=np.float64)
-        self.seen: list[np.ndarray | None] = []
+        self.seen: list[np.ndarray | None] = StickyList()
 
     def evaluate(  # ty: ignore[incompatible-method-override]
         self,
@@ -62,19 +63,19 @@ class FixedScoreAcquisition(AcquisitionFunction):
 class ConstraintScoreAcquisition(FixedScoreAcquisition):
     """Read a constraint-named channel and return fixed scores."""
 
-    reads = ("constraint",)
-    channel = "constraint"
+    accepts = ("constraint",)
+    channels = ("constraint",)
 
 
 class ObjectiveValueAcquisition(AcquisitionFunction):
     """Return the negated predicted objective values and record them."""
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = False
     direction_sensitive = False
 
     def __init__(self) -> None:
-        self.seen: list[np.ndarray] = []
+        self.seen: list[np.ndarray] = StickyList()
 
     def evaluate(  # ty: ignore[incompatible-method-override]
         self,

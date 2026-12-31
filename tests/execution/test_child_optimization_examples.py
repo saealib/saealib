@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 from _evaluator_limits import _runtime_configured
 from _support.scripted_evaluators import ScriptedEvaluator
+from _support.sticky import StickyDict
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import Problem, RandomInitializer, max_gen
@@ -37,6 +38,7 @@ class _Alternating(Optimizer):
 
     def apply_results(self, results, population, archive, pareto_archive):
         pass
+        return population
 
 
 def _problem(dim: int, func: Any | None = None) -> Problem:
@@ -93,7 +95,7 @@ class _Cooperative(Optimizer):
         self.block_values = np.zeros(4)
         self.first: Optimizer | None = None
         self.second: Optimizer | None = None
-        self.fail = fail
+        self.fail = None if fail is None else StickyDict(fail)
 
     def initialize(self, population, archive, pareto_archive, *, limit):
         return Proposal(candidates=population.empty_like())
@@ -116,6 +118,7 @@ class _Cooperative(Optimizer):
 
     def apply_results(self, results, population, archive, pareto_archive):
         pass
+        return population
 
     def should_stop(self, observation: Any) -> bool:
         assert self.first is not None

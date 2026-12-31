@@ -15,6 +15,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.population import Population
 
 
 def _run(runtime: Any, cap: int = 50) -> StepStatus:
@@ -109,8 +110,9 @@ class _Holder(Optimizer):
 
     def apply_results(
         self, results: Any, population: Any, archive: Any, pareto_archive: Any
-    ) -> None:
-        del results, population, archive, pareto_archive
+    ) -> Population:
+        del results, archive, pareto_archive
+        return population
 
 
 class _StrategyHolder(Optimizer):

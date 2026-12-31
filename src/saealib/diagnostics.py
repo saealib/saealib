@@ -1010,15 +1010,9 @@ for _shared_name, _shared_description, _shared_resolution in (
         "inside an island.",
     ),
     (
-        "shared_value_written_twice",
-        "Two components of one optimization declare that they write the same "
-        "shared value.",
-        "Let only one component write each shared value and have the others read it.",
-    ),
-    (
         "undeclared_shared_value",
         "A component reads or writes a shared value it does not declare.",
-        "Add the name to reads_shared or writes_shared on the component class.",
+        "Add the dotted name to reads or writes on the component class.",
     ),
     (
         "shared_write_outside_step",
@@ -1043,3 +1037,59 @@ for _shared_name, _shared_description, _shared_resolution in (
             resolution=_shared_resolution,
         ),
     )
+
+for _authoring_name, _authoring_description, _authoring_resolution in (
+    (
+        "invalid_assumption_value",
+        "A component's _assumptions mapping holds a value that is not a boolean.",
+        "Declare each assumption value as True or False.",
+    ),
+    (
+        "invalid_population_change_declaration",
+        "accepts_population_change is not a boolean or on_population_change "
+        "cannot be read, called, or bound to (population, removed, added).",
+        "Declare accepts_population_change = False, or define "
+        "on_population_change(self, population, removed, added).",
+    ),
+):
+    DIAGNOSTIC_CODES.register(
+        _authoring_name,
+        DiagnosticCodeDescriptor(
+            name=_authoring_name,
+            description=_authoring_description,
+            severity=Severity.ERROR,
+            resolution=_authoring_resolution,
+        ),
+    )
+
+
+DIAGNOSTIC_CODES.register(
+    "duplicate_population_ids",
+    DiagnosticCodeDescriptor(
+        name="duplicate_population_ids",
+        description=(
+            "A role method returned a population with missing or repeated "
+            "candidate IDs."
+        ),
+        severity=Severity.ERROR,
+        resolution=(
+            "Return rows with distinct assigned candidate IDs and keep repeated "
+            "seats in method state."
+        ),
+    ),
+)
+
+DIAGNOSTIC_CODES.register(
+    "input_population_changed",
+    DiagnosticCodeDescriptor(
+        name="input_population_changed",
+        description=(
+            "A tell or apply_results call changed a population or array it was "
+            "given instead of returning the next population."
+        ),
+        severity=Severity.ERROR,
+        resolution=(
+            "Leave the given population unchanged and return the next population."
+        ),
+    ),
+)

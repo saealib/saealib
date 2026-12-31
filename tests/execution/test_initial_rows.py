@@ -667,9 +667,12 @@ def test_a_strategy_writing_the_archive_cannot_make_an_outside_row_the_answer(
             )
 
         def apply_results(self, results, population, archive, *, comparator=None):
-            super().apply_results(results, population, archive, comparator=comparator)
+            population = super().apply_results(
+                results, population, archive, comparator=comparator
+            )
             if method == "apply_results":
                 write(archive)
+            return population
 
     optimizer = Optimizer(
         _problem(),

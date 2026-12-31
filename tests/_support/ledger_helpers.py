@@ -10,6 +10,7 @@ import numpy as np
 
 from _support.ledger_evaluators import LedgerScriptedEvaluator
 from _support.problems import constrained_sphere_problem
+from _support.sticky import StickyList
 from saealib.component.position import Position
 from saealib.evaluators import (
     EvaluationErrorInfo,
@@ -137,7 +138,7 @@ class RetryingAttemptEvaluator(LedgerScriptedEvaluator):
     def __init__(self) -> None:
         super().__init__()
         self.rounds = 0
-        self.attempts: list[tuple[int, tuple[tuple[int, int], ...]]] = []
+        self.attempts: list[tuple[int, tuple[tuple[int, int], ...]]] = StickyList()
 
     def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
         self.attempts.append(

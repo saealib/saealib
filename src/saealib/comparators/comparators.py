@@ -45,6 +45,7 @@ from saealib.component._direction import (
 from saealib.component.base import Component
 from saealib.component.parameters import updates
 from saealib.component.roles import (
+    ParameterKind,
     ParameterSpec,
     Role,
     RoleMethod,
@@ -881,7 +882,14 @@ register_role(
         methods=(
             RoleMethod(
                 name="rank_population",
-                parameters=(ParameterSpec("population"),),
+                parameters=(
+                    ParameterSpec("population"),
+                    ParameterSpec(
+                        "direction",
+                        kind=ParameterKind.KEYWORD_ONLY,
+                        default=None,
+                    ),
+                ),
                 returns="the row indices in ranked order",
             ),
             RoleMethod(
@@ -891,7 +899,14 @@ register_role(
             ),
             RoleMethod(
                 name="sort_population",
-                parameters=(ParameterSpec("population"),),
+                parameters=(
+                    ParameterSpec("population"),
+                    ParameterSpec(
+                        "direction",
+                        kind=ParameterKind.KEYWORD_ONLY,
+                        default=None,
+                    ),
+                ),
                 returns="the row indices in ranked order",
             ),
             RoleMethod(
@@ -900,6 +915,11 @@ register_role(
                     ParameterSpec("population"),
                     ParameterSpec("idx_a"),
                     ParameterSpec("idx_b"),
+                    ParameterSpec(
+                        "direction",
+                        kind=ParameterKind.KEYWORD_ONLY,
+                        default=None,
+                    ),
                 ),
                 returns="the sign of the comparison",
             ),

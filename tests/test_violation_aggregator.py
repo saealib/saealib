@@ -939,6 +939,13 @@ def test_taken_rows_get_the_aggregate_of_the_taking_optimization() -> None:
                 comparator=comparator,
             )
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     inner = Optimizer(
         strategy=DirectStrategy(),
         initializer=LHSInitializer(8, 8),

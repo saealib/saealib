@@ -149,11 +149,11 @@ class _Undictable(Component):
 
 
 class _Counting(Component):
-    reads: int = 0
+    read_count: int = 0
 
     def __getattribute__(self, name: str) -> Any:
         if name == "__dict__":
-            type(self).reads += 1
+            type(self).read_count += 1
         return object.__getattribute__(self, name)
 
 
@@ -295,14 +295,14 @@ def test_standalone_unbinds_every_component_when_binding_fails_halfway() -> None
     first = _Counting()
     second = _Undictable()
     root = _Holder(first, second)
-    _Counting.reads = 0
+    _Counting.read_count = 0
     with (
         pytest.raises(RuntimeError, match="binding failed") as raised,
         standalone(root, rng=np.random.default_rng(0)),
     ):
         pass
     assert raised.value is not None
-    assert _Counting.reads > 0
+    assert _Counting.read_count > 0
     for part in (root, first, second):
         with pytest.raises(ConfigurationError) as refused:
             part.rng
@@ -436,6 +436,13 @@ def test_a_mutation_reads_its_progress_inside_a_problem_free_standalone_block() 
                 )
             )
             return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     ga = GA(
         CrossoverSBX(prob=0.9, eta=15),
@@ -821,7 +828,10 @@ def test_problem_free_standalone_call_warns_for_with_transform_like_direct() -> 
 
 
 def test_progress_ratio_is_capped_at_one_and_is_one_without_budget() -> None:
-    mutation = MutationPolynomial(eta=20)
+    class RatioMutation(MutationPolynomial):
+        reads = ("progress.max_fe", "progress.ratio")
+
+    mutation = RatioMutation(eta=20)
     for fe, max_fe_value, expected in (
         (25, 100, 0.25),
         (100, 100, 1.0),
@@ -839,9 +849,12 @@ def test_progress_ratio_is_capped_at_one_and_is_one_without_budget() -> None:
 
 
 def test_unknown_progress_refuses_reads_but_repr_equality_and_copies_work() -> None:
-    ga = _ga()
-    with standalone(ga, rng=np.random.default_rng(0), fe=50):
-        progress = ga.mutation.progress
+    class ProgressReading(MutationPolynomial):
+        reads = ("progress.max_fe", "progress.ratio")
+
+    mutation = ProgressReading(eta=20)
+    with standalone(mutation, rng=np.random.default_rng(0), fe=50):
+        progress = mutation.progress
     assert "Progress" in repr(progress)
     assert copy.copy(progress) == progress
     assert copy.deepcopy(progress) == progress
@@ -853,42 +866,38 @@ def test_unknown_progress_refuses_reads_but_repr_equality_and_copies_work() -> N
         message = str(refused.value)
         assert "add max_fe(...) to the termination" in message
         assert "hard_max_fe" in message
-        assert "reads_max_fe = True" in message
-        assert "reads_max_fe = False" not in message
+        assert "reads = ('progress.max_fe',)" in message
 
 
-def test_reads_max_fe_must_be_bool_or_property_on_the_component_class() -> None:
-    assert Component.reads_max_fe is False
-    for value in (1, None, "True", ()):
+def test_retired_reads_max_fe_is_refused_with_its_replacement() -> None:
+    assert not hasattr(Component, "reads_max_fe")
+    for value in (True, False, 1, None):
         with pytest.raises(ConfigurationError) as refused:
             type("InvalidReadsMaxFe", (Component,), {"reads_max_fe": value})
         assert refused.value.code == "unknown_declared_value"
+        assert "progress.max_fe" in str(refused.value)
 
-    class PropertyReads(Component):
-        @property
-        def reads_max_fe(self) -> bool:
-            return True
+    class Retired(Component):
+        pass
 
-    assert PropertyReads().reads_max_fe is True
-    class_allowed = type("AllowedReadsMaxFe", (Component,), {"reads_max_fe": True})
     with pytest.raises(ConfigurationError) as refused_assignment:
-        setattr(class_allowed, "reads_max_fe", 1)
+        setattr(Retired, "reads_max_fe", 1)
     assert refused_assignment.value.code == "unknown_declared_value"
 
 
-def test_reads_max_fe_property_is_checked_before_the_run(
+def test_reads_property_is_checked_before_the_run(
     checked_runtime: Any,
 ) -> None:
     class PropertyReads(MutationPolynomial):
         enabled = True
 
         @property
-        def reads_max_fe(self) -> bool:
-            return self.enabled
+        def reads(self) -> tuple[str, ...]:
+            return ("progress.max_fe",) if self.enabled else ()
 
-    class NonBoolPropertyReads(MutationPolynomial):
+    class NonTuplePropertyReads(MutationPolynomial):
         @property
-        def reads_max_fe(self) -> Any:
+        def reads(self) -> Any:
             return 1
 
     def optimizer(mutation: Any, termination: Any) -> Optimizer:
@@ -912,11 +921,11 @@ def test_reads_max_fe_property_is_checked_before_the_run(
         assert runtime.optimizer.strategy.algorithm.mutation.progress.max_fe == 10
 
     with (
-        pytest.raises(ConfigurationError) as refused_non_bool,
-        checked_runtime(optimizer(NonBoolPropertyReads(eta=20), max_fe(10)), seed=0),
+        pytest.raises(ConfigurationError) as refused_non_tuple,
+        checked_runtime(optimizer(NonTuplePropertyReads(eta=20), max_fe(10)), seed=0),
     ):
         pass
-    assert refused_non_bool.value.code == "unknown_declared_value"
+    assert refused_non_tuple.value.code == "unknown_declared_value"
 
     with checked_runtime(optimizer(MutationPolynomial(eta=20), max_steps(1)), seed=0):
         pass
@@ -924,7 +933,7 @@ def test_reads_max_fe_property_is_checked_before_the_run(
 
 def test_standalone_max_fe_sets_the_bound_and_omitted_refuses_with_hint() -> None:
     class ReadsMaxFe(MutationPolynomial):
-        reads_max_fe = True
+        reads = ("progress.max_fe", "progress.ratio")
 
     mutation = ReadsMaxFe(eta=20)
     with standalone(
@@ -945,11 +954,13 @@ def test_standalone_max_fe_sets_the_bound_and_omitted_refuses_with_hint() -> Non
             assert "max_fe=" in message
             assert "standalone" in message
             assert "hard_max_fe" in message
-            assert "reads_max_fe = False" not in message
 
 
 def test_standalone_validates_max_fe_like_a_problem_budget() -> None:
-    mutation = MutationPolynomial(eta=20)
+    class BudgetMutation(MutationPolynomial):
+        reads = ("progress.max_fe",)
+
+    mutation = BudgetMutation(eta=20)
     for bad_value in (-1, 2.5, True, "40", np.float32(3)):
         value: Any = bad_value
         with (

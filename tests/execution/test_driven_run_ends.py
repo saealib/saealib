@@ -32,6 +32,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.islands import Islands
 from saealib.initializers import Initializer
+from saealib.population import Population
 from saealib.problem import Problem
 
 
@@ -127,7 +128,8 @@ def test_a_strategy_that_proposes_candidates_from_an_empty_population_runs(
             )
 
         def apply_results(self, results, population, archive, *, comparator=None):
-            del results, population, archive, comparator
+            del results, archive, comparator
+            return population
 
     problem = sphere_problem_bounded_by_five()
     optimizer = Optimizer(
@@ -285,7 +287,8 @@ def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
             return population.empty_like(capacity=0)
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     class EmptyInitializer(Initializer):
         def initial_candidates(self, population, archive, *, limit):
@@ -307,7 +310,8 @@ def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
             return candidates
 
         def tell(self, population, offspring, feedback, *, comparator):
-            del population, offspring, feedback, comparator
+            del offspring, feedback, comparator
+            return population
 
     class Outer(OptimizationStrategy):
         _required_children = ("algorithm",)
@@ -347,8 +351,9 @@ def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
-            del results, population, archive, comparator
+        ) -> Population:
+            del results, archive, comparator
+            return population
 
     problem = Problem(
         lambda x: np.array([float(np.asarray(x)[0])]),
@@ -423,6 +428,13 @@ def test_an_empty_refill_proposal_ignores_an_unused_template() -> None:
                     comparator=comparator,
                 )
             return Proposal(candidates=population.empty_like())
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     outcomes: list[tuple[str | None, int]] = []
     for with_template in (False, True):
@@ -598,6 +610,7 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
 
             def apply_results(self, results, population, archive, pareto_archive):
                 pass
+                return population
 
         inner = Optimizer(
             strategy=ScriptedStrategy(n=2),
@@ -807,6 +820,13 @@ def test_a_refill_propose_delivers_its_initial_evaluation_start(fails: bool) -> 
                 comparator=comparator,
             )
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     root = Optimizer(
         strategy=CallingInitial(),
         initializer=RandomInitializer(1, 1, seed=2),
@@ -852,8 +872,18 @@ def test_a_child_waiting_for_results_finishes_its_step_in_the_parent() -> None:
                 self.child.step_once()
             return Proposal(candidates=population.empty_like())
 
-        def apply_results(self, results, population, archive, pareto_archive) -> None:
+        def apply_results(
+            self, results, population, archive, pareto_archive
+        ) -> Population:
             pass
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     child = Optimizer(
         strategy=ScriptedStrategy(n=1),
@@ -1100,6 +1130,13 @@ def test_committed_steps_while_an_evaluation_is_outstanding_do_not_warn(
             offspring.append({})
             self.generator.fill(offspring)
             return Proposal(candidates=offspring, plan=EvaluationPlan(), generations=1)
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     problem = sphere_problem_bounded_by_five()
     optimizer = Optimizer(

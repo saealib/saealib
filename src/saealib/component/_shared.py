@@ -8,10 +8,11 @@ from typing import Any
 
 import numpy as np
 
+from saealib.component._access import effective_reads, resolved_names
 from saealib.exceptions import ConfigurationError, ValidationError
 
-_DECLARED_NAMES = "reads_shared"
-_WRITTEN_NAMES = "writes_shared"
+_DECLARED_NAMES = "reads"
+_WRITTEN_NAMES = "writes"
 _MISSING = object()
 
 
@@ -128,19 +129,23 @@ def _handed(value: Any) -> Any:
     return value
 
 
+def _shared_names(component: Any, attribute: str) -> tuple[str, ...]:
+    """Return the shared entries of one resolved read or write declaration."""
+    names = resolved_names(component, attribute)
+    return tuple(name[7:] for name in names if name.startswith("shared."))
+
+
 def _declared(component: Any, attribute: str) -> tuple[str, ...]:
     """Return one validated shared-value declaration of ``component``."""
-    value = getattr(component, attribute)
-    if not _is_shared_names(value):
-        raise _refuse_declaration(f"{type(component).__name__}.{attribute}", value)
-    return value
+    return _shared_names(component, attribute)
 
 
 def _declared_names(component: Any) -> tuple[str, ...]:
     """Return the shared names a component declared, once and in order."""
-    reads = _declared(component, _DECLARED_NAMES)
-    writes = _declared(component, _WRITTEN_NAMES)
-    return tuple(dict.fromkeys((*reads, *writes)))
+    reads = tuple(
+        name[7:] for name in effective_reads(component) if name.startswith("shared.")
+    )
+    return tuple(dict.fromkeys(reads))
 
 
 class _SharedView:
@@ -162,10 +167,10 @@ class _SharedView:
         """Return the shared value ``name``, read-only for arrays."""
         component = self._component
         if name not in _declared_names(component):
-            reads = _declared(component, _DECLARED_NAMES)
+            reads = resolved_names(component, _DECLARED_NAMES)
             raise self._refuse(
                 f"reads the shared value {name!r} without declaring it; add "
-                f"{_DECLARED_NAMES} = {(*reads, name)!r} to the class",
+                f"{_DECLARED_NAMES} = {(*reads, f'shared.{name}')!r} to the class",
                 "undeclared_shared_value",
             )
         if name not in self._values:
@@ -196,10 +201,10 @@ class _SharedView:
 
         component = self._component
         if name not in _declared(component, _WRITTEN_NAMES):
-            writes = _declared(component, _WRITTEN_NAMES)
+            writes = resolved_names(component, _WRITTEN_NAMES)
             raise self._refuse(
                 f"writes the shared value {name!r} without declaring it; add "
-                f"{_WRITTEN_NAMES} = {(*writes, name)!r} to the class",
+                f"{_WRITTEN_NAMES} = {(*writes, f'shared.{name}')!r} to the class",
                 "undeclared_shared_value",
             )
         journal = self._journal()

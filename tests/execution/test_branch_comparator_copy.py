@@ -19,6 +19,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.population import Population
 from saealib.strategies import OptimizationStrategy
 
 
@@ -35,6 +36,8 @@ class _Branching(Caller):
                 self.branch(self.inner, key="copy", problem=self.branch_problem)
             )
         return super().propose(population, archive, limit=limit, comparator=comparator)
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 class _BranchingStrategy(ScriptedStrategy):
@@ -53,6 +56,8 @@ class _BranchingStrategy(ScriptedStrategy):
                 self.branch(self.inner, key="copy", problem=self.branch_problem)
             )
         return super().propose(population, archive, limit=limit, comparator=comparator)
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def _branching_runtime(
@@ -168,8 +173,9 @@ def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
 
     outer_template = Optimizer(
         strategy=Nesting(inner),
@@ -303,8 +309,16 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
 
         def apply_results(
             self, results, population, archive, *, comparator=None
-        ) -> None:
+        ) -> Population:
             pass
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     inner = branch_template(1, 1)
     outer_template = Optimizer(
@@ -333,6 +347,13 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
                 limit=limit,
                 comparator=comparator,
             )
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     caller = Outer(outer_template)
     root = Optimizer(

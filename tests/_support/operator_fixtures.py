@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from _support.sticky import StickyList
 from saealib.comparators import SingleObjectiveComparator
 from saealib.crossover import OrderCrossover
 from saealib.crossover.crossover import Crossover
@@ -101,7 +102,7 @@ class WatchingParentSelection(SequentialSelection):
 
     def __init__(self) -> None:
         super().__init__()
-        self.comparators: list[Any] = []
+        self.comparators: list[Any] = StickyList()
 
     def select(self, population, n_pair, n_parents, rng=None, *, comparator):
         self.comparators.append(comparator)
@@ -115,7 +116,7 @@ class WatchingSurvivorSelection(TruncationSelection):
 
     def __init__(self) -> None:
         super().__init__()
-        self.comparators: list[Any] = []
+        self.comparators: list[Any] = StickyList()
 
     def select(self, pool, n_survivors, rng=None, *, comparator):
         self.comparators.append(comparator)

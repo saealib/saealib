@@ -52,7 +52,7 @@ class ExpectedImprovement(PointwiseAcquisition):
     of Global Optimization*, 13(4), 455-492.
     """
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = True
     _compares_with_objectives: bool = True
 

@@ -450,6 +450,12 @@ class SurrogateManager(Component):
         ``"unknown"``, or a mapping from channel names. Stated like ``predicts``.
     """
 
+    reads = (
+        "progress.step",
+        "progress.fe",
+        "progress.gen",
+        "progress.decision_count",
+    )
     reports_surrogate_accuracy: ClassVar[bool] = True
     last_accuracy: SurrogateAccuracy | None = None
     surrogate: Any
@@ -916,6 +922,13 @@ class _SingleSurrogateManagerComponent(SurrogateManager):
         "rows": "row_selector",
         "fit_scope": "fit_scope",
     }
+
+    reads = (
+        "progress.step",
+        "progress.fe",
+        "progress.gen",
+        "progress.decision_count",
+    )
 
     def __init__(
         self,

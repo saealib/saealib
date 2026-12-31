@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -240,44 +240,44 @@ def _methods() -> dict[str, Any]:
     }
 
 
-def test_reads_targets_allows_omitting_reads_and_sets_channel() -> None:
-    class TwoTargets(PointwiseAcquisition):
-        reads_targets = ("objective", "constraint")
+def test_accepts_and_channels_declare_the_prediction_contract() -> None:
+    class TwoChannels(PointwiseAcquisition):
+        channels = ("objective", "constraint")
+        accepts = cast(
+            Any,
+            {
+                "objective": ("objective",),
+                "constraint": ("constraint",),
+            },
+        )
         requires_uncertainty = ("objective",)
         compute_reference = _methods()["compute_reference"]
         score = _methods()["score"]
 
-    two = TwoTargets()
-    assert two.reads == ("objective", "constraint")
-    assert two.reads_targets == ("objective", "constraint")
+    two = TwoChannels()
+    assert two.accepts == {
+        "objective": ("objective",),
+        "constraint": ("constraint",),
+    }
+    assert two.channels == ("objective", "constraint")
     assert two.requires_uncertainty == ("objective",)
-    assert two.channel == "objective"
 
     class ConstraintOnly(PointwiseAcquisition):
-        reads_targets = ("constraint",)
+        channels = ("constraint",)
+        accepts = ("constraint",)
         requires_uncertainty = True
         compute_reference = _methods()["compute_reference"]
         score = _methods()["score"]
 
     constraint = ConstraintOnly()
-    assert constraint.reads == ("constraint",)
-    assert constraint.reads_targets == ("constraint",)
+    assert constraint.accepts == ("constraint",)
+    assert constraint.channels == ("constraint",)
     assert constraint.requires_uncertainty is True
-    assert constraint.channel == "constraint"
-
-    class ExplicitChannel(PointwiseAcquisition):
-        reads_targets = ("objective", "constraint")
-        requires_uncertainty = False
-        channel = "constraint"
-        compute_reference = _methods()["compute_reference"]
-        score = _methods()["score"]
-
-    assert ExplicitChannel().channel == "constraint"
 
 
-def test_reads_targets_is_not_inherited_when_scoring_is_replaced() -> None:
+def test_accepts_is_not_inherited_when_scoring_is_replaced() -> None:
     class Base(PointwiseAcquisition):
-        reads_targets = ("objective", "constraint")
+        accepts = ("objective",)
         requires_uncertainty = False
         compute_reference = _methods()["compute_reference"]
         score = _methods()["score"]
@@ -286,37 +286,54 @@ def test_reads_targets_is_not_inherited_when_scoring_is_replaced() -> None:
         pass
 
     class ReplacesScore(Base):
-        reads = ("objective",)
+        accepts = ("score",)
         requires_uncertainty = False
 
         def score(self, prediction: Any, reference: Any = None, rng: Any = None) -> Any:
             del reference, rng
             return prediction.value[:, 0]
 
-    assert Inherits.reads_targets == ("objective", "constraint")
-    assert Inherits().reads == ("objective", "constraint")
-    assert ReplacesScore.reads_targets is None
-    assert ReplacesScore().reads == ("objective",)
+    assert Inherits().accepts == ("objective",)
+    assert ReplacesScore().accepts == ("score",)
 
 
-def test_an_acquisition_with_explicit_reads_keeps_them() -> None:
+def test_an_acquisition_with_explicit_accepts_keeps_it() -> None:
     class ExplicitReads(PointwiseAcquisition):
-        reads = ("objective",)
+        accepts = ("objective",)
         requires_uncertainty = False
         compute_reference = _methods()["compute_reference"]
         score = _methods()["score"]
 
     acquisition = ExplicitReads()
-    assert acquisition.reads == ("objective",)
+    assert acquisition.accepts == ("objective",)
     assert acquisition.requires_uncertainty is False
-    assert acquisition.reads_targets is None
 
 
-def test_reads_targets_requires_uncertainty_and_scoring_definition() -> None:
+def test_retired_acquisition_attributes_are_refused() -> None:
+    for name, value in (
+        ("reads", ("objective",)),
+        ("reads_targets", ("objective",)),
+        ("channel", "objective"),
+    ):
+        with pytest.raises(ConfigurationError, match=name) as refusal:
+            type(
+                "Retired",
+                (PointwiseAcquisition,),
+                {
+                    name: value,
+                    "accepts": ("objective",),
+                    "requires_uncertainty": False,
+                    **_methods(),
+                },
+            )
+        assert refusal.value.code == "unknown_declared_value"
+
+
+def test_accepts_requires_uncertainty_and_scoring_definition() -> None:
     with pytest.raises(ConfigurationError, match="requires_uncertainty"):
 
         class MissingRequirement(PointwiseAcquisition):
-            reads_targets = ("objective",)
+            accepts = ("objective",)
             compute_reference = _methods()["compute_reference"]
             score = _methods()["score"]
 
@@ -324,21 +341,21 @@ def test_reads_targets_requires_uncertainty_and_scoring_definition() -> None:
 @pytest.mark.parametrize(
     "value",
     [
-        (),
         ("objective", "objective"),
         ("missing",),
         ("objective", 1),
         "objective",
         ["objective"],
+        {},
     ],
 )
-def test_invalid_reads_targets_are_refused(value: Any) -> None:
-    with pytest.raises(ConfigurationError, match="reads_targets"):
+def test_invalid_accepts_are_refused(value: Any) -> None:
+    with pytest.raises(ConfigurationError, match="accepts"):
         type(
             "BadReads",
             (PointwiseAcquisition,),
             {
-                "reads_targets": value,
+                "accepts": value,
                 "requires_uncertainty": False,
                 **_methods(),
             },
@@ -346,7 +363,55 @@ def test_invalid_reads_targets_are_refused(value: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    ("reads_targets", "requires"),
+    ("channels", "accepts"),
+    [
+        (("objective",), {"objective": ("objective",), "other": ("score",)}),
+        (("objective", "constraint"), {"objective": ("objective",)}),
+    ],
+)
+def test_accepts_mapping_must_match_channels(
+    channels: tuple[str, ...], accepts: dict[str, tuple[str, ...]]
+) -> None:
+    with pytest.raises(ConfigurationError, match="accepts"):
+        type(
+            "Mismatched",
+            (PointwiseAcquisition,),
+            {
+                "channels": channels,
+                "accepts": accepts,
+                "requires_uncertainty": False,
+                **_methods(),
+            },
+        )
+
+
+@pytest.mark.parametrize(
+    "channels",
+    [
+        (),
+        ("objective", "objective"),
+        ("",),
+        ("objective", 1),
+        "objective",
+        ["objective"],
+    ],
+)
+def test_invalid_channels_are_refused(channels: Any) -> None:
+    with pytest.raises(ConfigurationError, match="channels"):
+        type(
+            "BadChannels",
+            (PointwiseAcquisition,),
+            {
+                "channels": channels,
+                "accepts": ("objective",),
+                "requires_uncertainty": False,
+                **_methods(),
+            },
+        )
+
+
+@pytest.mark.parametrize(
+    ("accepts", "requires"),
     [
         (("objective", "constraint"), ()),
         (("objective", "constraint"), ("objective", "objective")),
@@ -358,23 +423,23 @@ def test_invalid_reads_targets_are_refused(value: Any) -> None:
     ],
 )
 def test_invalid_uncertainty_name_lists_are_refused(
-    reads_targets: tuple[str, ...], requires: Any
+    accepts: tuple[str, ...], requires: Any
 ) -> None:
     with pytest.raises(ConfigurationError, match="requires_uncertainty"):
         type(
             "BadRequirement",
             (PointwiseAcquisition,),
             {
-                "reads_targets": reads_targets,
+                "accepts": accepts,
                 "requires_uncertainty": requires,
                 **_methods(),
             },
         )
 
 
-def test_uncertainty_names_can_use_names_declared_by_reads() -> None:
+def test_uncertainty_names_can_use_names_declared_by_accepts() -> None:
     class ReadsObjective(PointwiseAcquisition):
-        reads = ("objective",)
+        accepts = ("objective",)
         requires_uncertainty = ("objective",)
         compute_reference = _methods()["compute_reference"]
         score = _methods()["score"]

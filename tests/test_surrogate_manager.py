@@ -1644,7 +1644,7 @@ class _UserRowsSet(TrainingSet):
     target_kind = "objective"
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        del population, candidate_x, comparator, feature_encoder
+        del candidate_x, comparator, feature_encoder
         return TrainingData(archive.x.copy(), archive.f.copy())
 
 
@@ -1691,7 +1691,7 @@ class _NanObjectiveRows(TrainingSet):
     target_kind = "objective"
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        del population, candidate_x, comparator, feature_encoder
+        del candidate_x, comparator, feature_encoder
         y = np.array(
             [[1.0, np.nan], [np.nan, 2.0], [3.0, 3.0], [4.0, 4.0]], dtype=float
         )
@@ -1702,7 +1702,7 @@ class _EmptyObjectiveRows(TrainingSet):
     target_kind = "objective"
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        del population, candidate_x, comparator, feature_encoder
+        del candidate_x, comparator, feature_encoder
         return TrainingData(archive.x[:0].copy(), archive.f[:0].copy())
 
 
@@ -1710,7 +1710,7 @@ class _EmptyConstraintRows(TrainingSet):
     target_kind = "constraint"
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        del population, candidate_x, comparator, feature_encoder
+        del candidate_x, comparator, feature_encoder
         return TrainingData(archive.x[:0].copy(), archive.f[:0].copy())
 
 
@@ -1718,7 +1718,7 @@ class _PartialInfiniteObjectiveRows(TrainingSet):
     target_kind = "objective"
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        del population, candidate_x, comparator, feature_encoder
+        del candidate_x, comparator, feature_encoder
         y = np.array([[np.inf, 1.0], [2.0, np.inf]], dtype=float)
         return TrainingData(archive.x[:2].copy(), y)
 

@@ -24,8 +24,8 @@ name of the construction record described further down.
     declaring ``progress`` is rejected like the other reserved names.
 ``shared``
     The shared values of the optimization the component belongs to.  A
-    component reads and writes only the names it declares in ``reads_shared``
-    and ``writes_shared``; arrays are handed out read-only.  Writes are kept
+    component reads and writes only the names it declares as dotted entries in
+    ``reads`` and ``writes``; arrays are handed out read-only.  Writes are kept
     for the trial and restored when it fails, and they are refused outside the
     component's own methods or outside a step.  Assigning, deleting, or
     declaring ``shared`` is rejected like the other reserved names.
@@ -85,6 +85,11 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, cast
 
 from typing_extensions import Self
 
+from saealib.component._access import (
+    clear_access_cache,
+    declaration_problem_value,
+    validate_access_names,
+)
 from saealib.component._bindings import (
     _APPLYING,
     MISSING,
@@ -95,7 +100,6 @@ from saealib.component._bindings import (
 from saealib.component._declared import _check_class_declarations
 from saealib.component._direction import _drop_unset_direction
 from saealib.component._pending import _PendingView
-from saealib.component._shared import _is_shared_names
 from saealib.component._transforms import (
     _UNSET,
     _check_default,
@@ -112,6 +116,7 @@ from saealib.component.config import (
 from saealib.component.roles import (
     _bind_component_base,
     _check_class_roles,
+    _class_name,
     _mark_class_created,
 )
 from saealib.exceptions import ConfigurationError
@@ -150,26 +155,29 @@ def _refuse_construction_declaration(message: str) -> NoReturn:
     )
 
 
-def _check_reads_max_fe(cls: type, value: Any = _MISSING) -> None:
-    """Refuse a ``reads_max_fe`` value that is neither a bool nor a property."""
-    if value is _MISSING:
+_RETIRED_ACCESS_NAMES = {
+    "reads_max_fe": "reads = ('progress.max_fe',)",
+    "reads_shared": "reads = ('shared.<name>',)",
+    "writes_shared": "writes = ('shared.<name>',)",
+}
+
+
+def _check_retired_declarations(cls: type) -> None:
+    """Refuse the retired shared and max_fe declarations with a replacement."""
+    for name, replacement in _RETIRED_ACCESS_NAMES.items():
         for base in cls.__mro__:
-            if "reads_max_fe" in vars(base):
-                value = vars(base)["reads_max_fe"]
-                break
-        else:
-            return
-    if isinstance(value, property) or type(value) is bool:
-        return
-    raise ConfigurationError(
-        f"{cls.__name__}.reads_max_fe must be True or False, or a property, "
-        f"not {value!r}",
-        code="unknown_declared_value",
-    )
+            if name not in vars(base) or base is Component:
+                continue
+            raise ConfigurationError(
+                f"{_class_name(cls)} declares the retired attribute {name!r}; use "
+                f"reads and writes with dotted names, for example {replacement}, "
+                "on the class",
+                code="unknown_declared_value",
+            )
 
 
-def _check_shared_declaration(cls: type, name: str, value: Any = _MISSING) -> None:
-    """Refuse a shared-value declaration that is not a tuple of names."""
+def _check_access_declaration(cls: type, name: str, value: Any = _MISSING) -> None:
+    """Refuse a ``reads`` or ``writes`` value that is not dotted names."""
     if value is _MISSING:
         for base in cls.__mro__:
             if name in vars(base):
@@ -177,19 +185,15 @@ def _check_shared_declaration(cls: type, name: str, value: Any = _MISSING) -> No
                 break
         else:
             return
-    if isinstance(value, property) or _is_shared_names(value):
+    if isinstance(value, property):
         return
-    raise ConfigurationError(
-        f"{cls.__name__}.{name} must be a tuple of non-empty strings, or a "
-        f"property, not {value!r}",
-        code="unknown_declared_value",
-    )
+    validate_access_names(value, f"{_class_name(cls)}.{name}")
 
 
-def _check_shared_declarations(cls: type) -> None:
-    """Check both shared-value declarations of a completed class."""
-    _check_shared_declaration(cls, "reads_shared")
-    _check_shared_declaration(cls, "writes_shared")
+def _check_access_declarations(cls: type) -> None:
+    """Check both dotted access declarations of a completed class."""
+    _check_access_declaration(cls, "reads")
+    _check_access_declaration(cls, "writes")
 
 
 _DECLARING: Final[contextvars.ContextVar[Any]] = contextvars.ContextVar(
@@ -234,7 +238,13 @@ def _bound_component(component: Component, name: str) -> Any:
 
 def _reserved_value(component: Component, name: str) -> Any:
     _declared_read(component, name)
-    binding = _bound_component(component, name)
+    binding = _binding_of(component)
+    if binding is None and name == "problem":
+        problem = declaration_problem_value()
+        if problem is not None:
+            return problem
+    if binding is None:
+        _bound_component(component, name)
     value = getattr(binding, name)
     if name == "problem" and value is None:
         raise ConfigurationError(
@@ -280,7 +290,13 @@ def _progress_property() -> property:
                 "standalone(component, ...)",
                 code="component_unbound",
             )
-        return read(binding.position)
+        progress = read(binding.position)
+        try:
+            from dataclasses import replace
+
+            return replace(progress, _access_component=component)
+        except Exception:
+            return progress
 
     def set_(component: Component, value: Any) -> NoReturn:
         _refuse_reserved("assign", component, "progress")
@@ -536,8 +552,8 @@ class ComponentMeta(ABCMeta):
             namespace[declared_name] = declared.function
         cls = super().__new__(mcls, name, bases, namespace, **kwargs)
         _refuse_reserved_in_mro(cls, base=base)
-        _check_reads_max_fe(cls)
-        _check_shared_declarations(cls)
+        _check_retired_declarations(cls)
+        _check_access_declarations(cls)
         _check_class_roles(cls)
         _check_class_declarations(cls)
         _check_default(cls)
@@ -559,10 +575,29 @@ class ComponentMeta(ABCMeta):
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
-        if name == "reads_max_fe":
-            _check_reads_max_fe(cls, value)
-        if name in ("reads_shared", "writes_shared"):
-            _check_shared_declaration(cls, name, value)
+        if name in ("reads_max_fe", "reads_shared", "writes_shared"):
+            raise ConfigurationError(
+                f"{_class_name(cls)} cannot assign the retired attribute {name!r}; "
+                "use reads and writes with dotted names on the class",
+                code="unknown_declared_value",
+            )
+        if name in ("reads", "writes"):
+            _check_access_declaration(cls, name, value)
+            clear_access_cache(cls)
+        if name in (
+            "channels",
+            "accepts",
+            "requires_uncertainty",
+            "reads_targets",
+            "channel",
+        ):
+            from saealib.acquisition.base import (
+                AcquisitionFunction,
+                _validate_declaration_assignment,
+            )
+
+            if isinstance(cls, type) and issubclass(cls, AcquisitionFunction):
+                _validate_declaration_assignment(cls, name, value)
         if name == _CONSTRUCTION_KEY:
             _refuse_construction_declaration(
                 f"{cls.__name__} cannot assign the reserved name {name!r}"
@@ -580,6 +615,8 @@ class ComponentMeta(ABCMeta):
             _refuse_construction_declaration(
                 f"{cls.__name__} cannot delete the reserved name {name!r}"
             )
+        if name in ("reads", "writes"):
+            clear_access_cache(cls)
         super().__delattr__(name)
 
 
@@ -595,17 +632,14 @@ class Component(metaclass=ComponentMeta):
     ----------
     seed : int or None
         Explicit seed of the component, ``None`` until the author sets one.
-    reads_max_fe : bool
-        Whether the component reads ``self.progress.max_fe`` or ``ratio``;
-        ``False`` by default.  A property may compute it, and it is checked
-        before the run.
-    reads_shared : tuple of str
-        Shared value names the component reads; empty by default.  A property
-        may compute it, and it is checked before the run.
-    writes_shared : tuple of str
-        Shared value names the component writes, which also lets it read them;
-        empty by default.  A property may compute it, and it is checked before
-        the run.
+    reads : tuple of str
+        Dotted names of outside values the component reads, such as
+        ``"progress.max_fe"``, ``"shared.stall"``, or ``"archives.main"``;
+        empty by default.  A property may compute it, and it may read
+        ``self.problem``; its names are fixed once before the run.
+    writes : tuple of str
+        Dotted names the component writes, which also lets it read them;
+        empty by default.  A property may compute it.
     default_transform : dict
         What :meth:`with_transform` is taken to say when neither the component nor
         anything above it says something, such as ``{"f": StandardScaling()}``.
@@ -618,9 +652,8 @@ class Component(metaclass=ComponentMeta):
     pending: Any = _RESERVED_DESCRIPTORS["pending"]
     progress: Any = _RESERVED_DESCRIPTORS["progress"]
     shared: Any = _RESERVED_DESCRIPTORS["shared"]
-    reads_max_fe: bool | property = False
-    reads_shared: tuple[str, ...] | property = ()
-    writes_shared: tuple[str, ...] | property = ()
+    reads: tuple[str, ...] | property = ()
+    writes: tuple[str, ...] | property = ()
 
     default_transform: ClassVar[Mapping[str, Any]] = {}
 
@@ -628,6 +661,14 @@ class Component(metaclass=ComponentMeta):
         if name in _RESERVED_NAMES:
             _refuse_reserved("assign", self, name)
         _invalidate_default_owner(self, name)
+        if name in ("reads_targets", "channel", "channels"):
+            from saealib.acquisition.base import (
+                AcquisitionFunction,
+                _validate_declaration_assignment,
+            )
+
+            if isinstance(self, AcquisitionFunction):
+                _validate_declaration_assignment(type(self), name, value)
         if name == _CONSTRUCTION_KEY:
             if type(value) is not _ConstructionRecord:
                 _refuse_construction("assign", self)

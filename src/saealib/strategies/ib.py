@@ -151,15 +151,15 @@ def _apply_completed_results(
     results: Any,
     population: Any,
     comparator: Any,
-) -> bool:
-    """Apply a final delivery's feedback to ``population``; return ``results.final``."""
+) -> tuple[bool, Any]:
+    """Return whether results were applied and the next population."""
     if comparator is None:
         raise ConfigurationError(
             f"{owner} selects its survivors with the root's comparator, "
             "and the run holds none"
         )
     if not results.final:
-        return False
+        return False, population
     candidates = results.candidates
     ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
     rows = np.flatnonzero(np.asarray(results.evaluated, dtype=bool))
@@ -194,7 +194,7 @@ def _apply_completed_results(
         population=population,
     )
     feedback = _with_candidate_cv(feedback, candidates)
-    _tell_algorithm(
+    next_population = _tell_algorithm(
         algorithm,
         population,
         candidates,
@@ -202,7 +202,7 @@ def _apply_completed_results(
         feedback,
         comparator=comparator,
     )
-    return True
+    return True, next_population
 
 
 class _ScoredStrategyComponent(OptimizationStrategy):
@@ -348,16 +348,18 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         archive: Any,
         *,
         comparator: Any = None,
-    ) -> None:
-        if _apply_completed_results(
+    ) -> Any:
+        applied, next_population = _apply_completed_results(
             owner=self._owner,
             algorithm=self.algorithm,
             feedback_builder=self.feedback_builder,
             results=results,
             population=population,
             comparator=comparator,
-        ):
+        )
+        if applied:
             self.surrogate_manager.on_generation_end(self.progress.gen + 1, archive)
+        return next_population
 
 
 @register()
@@ -383,6 +385,7 @@ class IndividualBasedStrategy(_ScoredStrategyComponent):
     _owner = _OWNER
     requires_surrogate: bool = True
     _node_namespace = ""
+    reads = ("progress.gen",)
 
     def __init__(
         self,

@@ -183,12 +183,22 @@ def test_retry_sees_first_attempt_counts_at_initializer_and_role_event() -> None
             attempts.append((self.progress.step, self.progress.fe, limit))
             return super().initial_candidates(population, archive, limit=limit)
 
+        reads = (
+            "progress.fe",
+            "progress.step",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     class FailingApply(Optimizer):
         def apply_results(self, results, population, archive, pareto_archive):
-            super().apply_results(results, population, archive, pareto_archive)
+            population = super().apply_results(
+                results, population, archive, pareto_archive
+            )
             if state["fail"]:
                 state["fail"] = False
                 raise RuntimeError("the application failed")
+            return population
 
     root = FailingApply(
         strategy=ScriptedStrategy(n=2),
@@ -235,6 +245,13 @@ def test_retry_that_proposes_other_rows_still_sees_the_first_attempt_limit() -> 
             calls.append((self.progress.fe, limit))
             return super()._propose(population, limit)
 
+        reads = (
+            "progress.fe",
+            "progress.step",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     evaluator = ScriptedEvaluator()
     node = RecordingStrategy(n=2, plan_factory=plan_factory)
     node.fail_apply_on[1] = RuntimeError("the application failed")
@@ -260,12 +277,22 @@ def test_retry_that_fails_again_keeps_the_records_adoptable_and_unpaid() -> None
             attempts.append((self.progress.step, self.progress.fe, limit))
             return super().initial_candidates(population, archive, limit=limit)
 
+        reads = (
+            "progress.fe",
+            "progress.step",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     class FailingApply(Optimizer):
         def apply_results(self, results, population, archive, pareto_archive):
-            super().apply_results(results, population, archive, pareto_archive)
+            population = super().apply_results(
+                results, population, archive, pareto_archive
+            )
             if state["fails"]:
                 state["fails"] -= 1
                 raise RuntimeError("the application failed")
+            return population
 
     evaluator = ScriptedEvaluator()
     problem = sphere_problem_bounded_by_five().derive(hard_max_fe=4)

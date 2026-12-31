@@ -691,6 +691,13 @@ class _Slotted(SlotComponent):
         self.limit = limit
 
 
+class _Marker:
+    """A copyable marker whose copies keep their identity."""
+
+    def __deepcopy__(self, memo: Any) -> Any:
+        return self
+
+
 class _Shared(_Counter):
     """Hold an object that every copy shares."""
 
@@ -703,7 +710,7 @@ def test_an_edit_outside_the_instance_dictionary_is_noticed(held: str) -> None:
     def value(number: int) -> Any:
         if held == "slot":
             return number
-        return [threading.Event()] if held == "object in a list" else print
+        return [_Marker()] if held == "object in a list" else print
 
     component = _Slotted(1) if held == "slot" else _Shared(value(1))
     command = ReplaceComponent("strategy.second", component)
@@ -712,7 +719,7 @@ def test_an_edit_outside_the_instance_dictionary_is_noticed(held: str) -> None:
     ) as runtime:
         for _ in range(2):
             _requesting(runtime, command)
-        component.limit = 5 if held == "slot" else [threading.Event()]
+        component.limit = 5 if held == "slot" else [_Marker()]
         _refuse_edited(runtime, "strategy.second", command)
 
 
@@ -750,7 +757,7 @@ def _object_array(case: str) -> Any:
         array["name"] = ["a", "b"]
         return array
     array = np.empty(2, dtype=object)
-    array[:] = ["a", threading.Event()]
+    array[:] = ["a", _Marker()]
     if case == "inside itself":
         array[1] = [array]
     return array

@@ -1970,14 +1970,18 @@ class _CommitPoint:
                 if owner is not None:
                     by_part.setdefault(owner, set()).add(node)
                 node = self.applied_tree.parent_of(node)
+        from saealib.component._access import declaration_problem
         from saealib.execution.preparation._components import _component_checks
 
         self._changed_parts = by_part
         misfit: set[Position] = set()
         for root_position in sorted(by_part):
-            found = self._error_refusals(
-                _component_checks(parts[root_position]), root_position
-            )
+            problem = self.position_problems[root_position]
+            view = self.tables.store.problem_view(problem)
+            with declaration_problem(view):
+                found = self._error_refusals(
+                    _component_checks(parts[root_position]), root_position
+                )
             if found:
                 misfit.add(root_position)
                 refusals.extend(found)
@@ -2001,6 +2005,7 @@ class _CommitPoint:
         the parameters of a component, so a commit point that writes values calls
         this after they are in effect.  The parts in ``misfit`` are left out.
         """
+        from saealib.component._access import declaration_problem
         from saealib.execution.preparation._components import (
             _max_fe_diagnostics,
             _problem_component_checks,
@@ -2015,13 +2020,15 @@ class _CommitPoint:
                 continue
             part = self._applied_parts[root_position]
             problem = self.position_problems[root_position]
-            found = self._error_refusals(
-                (
-                    *_problem_component_checks(part, problem),
-                    *_check_representation(part, problem),
-                ),
-                root_position,
-            )
+            view = self.tables.store.problem_view(problem)
+            with declaration_problem(view):
+                found = self._error_refusals(
+                    (
+                        *_problem_component_checks(part, problem),
+                        *_check_representation(part, problem),
+                    ),
+                    root_position,
+                )
             if found:
                 refusals.extend(found)
                 continue
@@ -2033,9 +2040,10 @@ class _CommitPoint:
                 existing = None
             if not (_problem_decided(part) or existing is not None):
                 continue
-            found = self._error_refusals(
-                _max_fe_diagnostics(part, problem), root_position
-            )
+            with declaration_problem(view):
+                found = self._error_refusals(
+                    _max_fe_diagnostics(part, problem), root_position
+                )
             if found:
                 refusals.extend(found)
                 continue
@@ -3192,6 +3200,103 @@ def _refuse_strategy_owned_constructor_argument(
         )
 
 
+def _warn_rebuilt_reset(
+    runtime: Any, position: Position, old: Any, rebuilt: Any, name: str
+) -> None:
+    """Warn that rebuilding reset running attributes and retained shared state."""
+    before = dict(vars(old))
+    after = dict(vars(rebuilt))
+
+    def same(left: Any, right: Any) -> bool:
+        if left is right:
+            return True
+        try:
+            result = left == right
+            if isinstance(result, np.ndarray):
+                return bool(result.all())
+            return bool(result)
+        except Exception:
+            return False
+
+    reset: list[str] = []
+    for key in sorted(set(before) | set(after)):
+        if key == "__saealib_construction__":
+            continue
+        if key not in before or key not in after or not same(before[key], after[key]):
+            reset.append(key)
+    from saealib.component._access import declaration_problem, resolved_names
+
+    retained: list[str] = []
+
+    def add(path: str) -> None:
+        if path not in retained:
+            retained.append(path)
+
+    optimization = None
+    try:
+        tables = runtime._tables
+        owner = getattr(tables, "position_owners", {}).get(position)
+        optimizations = getattr(tables, "optimizations", {})
+        optimization = None if owner is None else optimizations.get(owner)
+    except Exception:
+        optimization = None
+    if optimization is not None:
+        shared = getattr(optimization, "_shared", None)
+        if isinstance(shared, dict):
+            for shared_name in shared:
+                add(f"shared.{shared_name}")
+        published = getattr(optimization, "published", None)
+        if published is not None:
+            add("archives.main")
+            if getattr(published, "pareto_archive", None) is not None:
+                add("archives.pareto")
+    view = None
+    try:
+        problems = getattr(runtime._tables, "position_problems", None)
+        if isinstance(problems, dict):
+            problem = problems.get(position)
+            if problem is not None:
+                view = runtime._tables.store.problem_view(problem)
+    except Exception:
+        view = None
+    context = declaration_problem(view) if view is not None else None
+    if context is not None:
+        context.__enter__()
+    try:
+        for attribute in ("writes", "reads"):
+            try:
+                names = resolved_names(old, attribute)
+            except Exception:
+                names = ()
+            for path in names:
+                if path.startswith(("shared.", "archives.")):
+                    add(path)
+    finally:
+        if context is not None:
+            context.__exit__(None, None, None)
+    reset_text = ", ".join(reset) if reset else "no attributes"
+    retained_text = ", ".join(retained) if retained else "none"
+    import inspect
+
+    frame = inspect.currentframe()
+    stacklevel = 1
+    while frame is not None:
+        module = frame.f_globals.get("__name__", "")
+        if not module.startswith("saealib."):
+            break
+        stacklevel += 1
+        frame = frame.f_back
+    warnings.warn(
+        f"{position}: changing undeclared configuration {name!r} of "
+        f"{type(old).__name__} rebuilt it and reset attributes {reset_text} to "
+        f"their initial values; retained shared data and archives: {retained_text}. "
+        "Declare runtime parameters with @runtime_parameters or @updates to keep "
+        "their state, and expect undeclared changes to reset state.",
+        RuntimeWarning,
+        stacklevel=stacklevel,
+    )
+
+
 def _rebuild_parameter_record(
     runtime: Any,
     position: Position,
@@ -3211,6 +3316,7 @@ def _rebuild_parameter_record(
     record = _accept_command(
         runtime, ReplaceComponent(position, rebuilt), source, earlier
     )
+    _warn_rebuilt_reset(runtime, position, component, rebuilt, name)
     return replace(record, arguments=(name,))
 
 
@@ -4108,7 +4214,26 @@ def _first_diagnostic(error: Any, fallback: Position) -> Diagnostic:
 def _declares_assumption_false(component: Any, name: str) -> bool:
     """Return whether one component explicitly declares an assumption false."""
     assumptions = getattr(component, "_assumptions", None)
-    return isinstance(assumptions, Mapping) and assumptions.get(name, True) is False
+    if isinstance(assumptions, Mapping):
+        value = assumptions.get(name, True)
+        if type(value) is not bool:
+            raise ConfigurationError(
+                f"{type(component).__name__}._assumptions[{name!r}] must be a "
+                f"boolean, not {type(value).__name__}",
+                code="invalid_assumption_value",
+            )
+        if value is False:
+            return True
+    if name == "population.accepts_injected_rows":
+        value = getattr(component, "accepts_population_change", True)
+        if type(value) is not bool:
+            raise ConfigurationError(
+                f"{type(component).__name__}.accepts_population_change must be a "
+                f"boolean, not {type(value).__name__}",
+                code="invalid_population_change_declaration",
+            )
+        return value is False
+    return False
 
 
 def _portable_checkpointing_refusal(
@@ -4160,9 +4285,14 @@ def _injected_rows_refusal(
             "the holder's own method (for example receive())"
         )
     else:
+        opt_out = (
+            "population.accepts_injected_rows=False or accepts_population_change=False"
+            if assumption == "population.accepts_injected_rows"
+            else f"{assumption}=False"
+        )
         message = (
             f"{component_name} at {position_label} declares "
-            f"{assumption}=False, so the optimization at {root_label} cannot "
+            f"{opt_out}, so the optimization at {root_label} cannot "
             "take rows from outside"
         )
     return position, _config_error(position, message, "optimization_takes_no_rows")

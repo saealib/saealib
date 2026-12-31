@@ -31,7 +31,7 @@ class NoveltyAcquisition(AcquisitionFunction):
         Number of nearest neighbors to average. Clamped to archive size.
     """
 
-    reads = ()
+    accepts = ()
     requires_uncertainty = False
 
     # Pure x-space distance; no objective-space semantics to auto-inject.
@@ -72,7 +72,7 @@ class InverseDensityAcquisition(AcquisitionFunction):
         Radius for counting archive neighbors.
     """
 
-    reads = ()
+    accepts = ()
     requires_uncertainty = False
     direction_sensitive: bool = False
 
@@ -110,7 +110,7 @@ class MaximinDistanceAcquisition(AcquisitionFunction):
     variance among candidates will be low -- this is expected behavior.
     """
 
-    reads = ()
+    accepts = ()
     requires_uncertainty = False
     direction_sensitive: bool = False
 

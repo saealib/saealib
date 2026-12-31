@@ -1162,6 +1162,13 @@ def test_a_retry_that_ends_the_run_takes_the_rows_requested_after_the_failure() 
                 raise RuntimeError("first attempt")
             return Proposal(candidates=population.empty_like())
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     runtime = scripted_runtime(FailsThenProposesNothing(n=2))
     try:
         assert settle_runtime(runtime) is StepStatus.ADVANCED

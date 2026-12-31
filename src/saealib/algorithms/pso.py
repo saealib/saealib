@@ -332,8 +332,8 @@ class PSO(Algorithm):
         feedback: FeedbackResult,
         *,
         comparator: Comparator,
-    ) -> None:
-        """Write the next particle state in particle order into the population.
+    ) -> Population:
+        """Return the next particle state, leaving the given population unchanged.
 
         A particle without a value takes its new position and velocity and keeps
         its personal best.
@@ -373,8 +373,9 @@ class PSO(Algorithm):
         if "pbest_source" in particles.schema:
             updated["pbest_source"] = pbest_source
         particles.update_rows(np.arange(len(particles)), updated)
-        population.clear()
-        population._extend_internal(particles, preserve_ids=True)
+        next_population = population.empty_like(capacity=len(particles))
+        next_population._extend_internal(particles, preserve_ids=True)
+        return next_population
 
     def _leader(
         self,

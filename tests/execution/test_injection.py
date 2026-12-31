@@ -25,6 +25,7 @@ from _support.polling_evaluators import HeldSerialEvaluator as Holding
 from _support.polling_evaluators import PollEvaluator
 from _support.problems import constrained_sphere_problem, sphere_problem_bounded_by_five
 from _support.runtime_control import settle_runtime as _settle
+from _support.sticky import StickyList
 from _support.strategy_nodes import CapturingStrategy, RefillingStrategy
 
 import saealib.execution._driver as driver
@@ -71,7 +72,7 @@ class FailOnce(CapturingStrategy):
 
     def __init__(self, size: int = 2) -> None:
         super().__init__(size)
-        self.failures: list[bool] = []
+        self.failures: list[bool] = StickyList()
 
     def apply_results(
         self, results: Any, population: Any, archive: Any, *, comparator=None
@@ -79,7 +80,10 @@ class FailOnce(CapturingStrategy):
         if self.failures:
             self.failures.pop()
             raise RuntimeError("the node failed after charging")
-        super().apply_results(results, population, archive, comparator=comparator)
+        population = super().apply_results(
+            results, population, archive, comparator=comparator
+        )
+        return population
 
 
 class Scripted:
@@ -98,7 +102,7 @@ class Recording(SerialEvaluator):
     """Record every submitted request."""
 
     def __init__(self) -> None:
-        self.submitted: list[tuple[int, list[int]]] = []
+        self.submitted: list[tuple[int, list[int]]] = StickyList()
 
     def submit(self, request: Any, problem: Problem) -> Any:
         self.submitted.append((int(request.request_id), request.candidate_ids.tolist()))
@@ -369,7 +373,7 @@ def _two_steps_with_a_row_request(rows: int | None) -> dict[str, Any]:
                     target="population",
                 )
             )
-        sizes: list[int] = []
+        sizes: list[int] = StickyList([])
         intake = driver._intake
 
         def record(owner: Any, chosen: Any, *args: Any, **kwargs: Any) -> None:
@@ -418,7 +422,7 @@ def _initializer_row(problem: Problem) -> _Runtime:
 
     class Strategy(OptimizationStrategy):
         def apply_results(self, results, population, archive, *, comparator=None):
-            return None
+            return population
 
     return _runtime_configured(
         Optimizer(strategy=Strategy(), initializer=InitialRows()),
@@ -783,6 +787,8 @@ class EmptyAtTwo(RefillingStrategy):
             return Proposal(candidates=population.empty_like())
         return super().propose(population, archive, limit=limit, comparator=comparator)
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 def test_a_request_queued_after_a_refill_publication_lands_in_the_next_trial() -> None:
     evaluator = PollEvaluator(delay=0)
@@ -845,7 +851,7 @@ def test_a_trial_failing_before_its_registration_leaves_no_row_range() -> None:
 
 
 def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
-    calls: list[str] = []
+    calls: list[str] = StickyList([])
     problem = sphere_problem_bounded_by_five()
     delegate = problem.space.services.require("GenomeCodec")
     assert isinstance(delegate, GenomeCodec)
@@ -860,7 +866,7 @@ def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
 
     problem.space.services.register("GenomeCodec", TracedCodec())
     node = FailOnce()
-    node_calls: list[str] = []
+    node_calls: list[str] = StickyList([])
     propose = CapturingStrategy.propose
 
     def traced(self: Any, population: Any, archive: Any, *, limit: Any):
@@ -921,6 +927,13 @@ def test_a_fatal_ledger_left_by_the_intake_rolls_the_trial_back() -> None:
                 limit=limit,
                 comparator=comparator,
             )
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     runtime = _runtime_configured(
         ProposingScriptedOptimizer(strategy=Empty()),

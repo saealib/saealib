@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from _support.sticky import StickyList
 from saealib import (
     CategoricalVariable,
     ContinuousVariable,
@@ -99,7 +100,7 @@ class DelayedSerialEvaluator(SerialEvaluator):
         self.delays = list(delays)
         self.lock = threading.Lock()
         self.submissions = 0
-        self.completion_order: list[int] = []
+        self.completion_order: list[int] = StickyList()
 
     def evaluate_batch(self, x: Any, problem: Problem) -> Any:
         with self.lock:
@@ -122,7 +123,7 @@ class OutOfOrderSerialEvaluator(SerialEvaluator):
         self.lock = threading.Lock()
         self.condition = threading.Condition(self.lock)
         self.submissions = 0
-        self.completion_order: list[int] = []
+        self.completion_order: list[int] = StickyList()
         self.released = False
 
     def evaluate_batch(self, x: Any, problem: Problem) -> Any:

@@ -812,6 +812,11 @@ def test_a_warning_turned_into_an_error_keeps_the_other_controllers_changes() ->
         runtime.step()
         with warnings.catch_warnings():
             warnings.simplefilter("error")
+            warnings.filterwarnings(
+                "ignore",
+                message="strategy: changing undeclared configuration",
+                category=RuntimeWarning,
+            )
             with pytest.raises(RuntimeWarning, match="refused a command"):
                 runtime.step()
             runtime.step()

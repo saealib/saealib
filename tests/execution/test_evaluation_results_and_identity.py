@@ -18,6 +18,7 @@ from _support.composite_optimizers import (
 from _support.driven_runtimes import open_relay_runtime
 from _support.problems import islands_sphere_problem, long_sequence_problem
 from _support.scripted_evaluators import ScriptedEvaluator
+from _support.sticky import StickyList
 from _support.strategy_builders import baseline_ga, sequence_genome_algorithm
 from _support.strategy_nodes import FixedStrategy
 from _support.warnings import allows_skipped_evaluation
@@ -107,8 +108,8 @@ def _alternating_optimizer(
             feedback: Any,
             *,
             comparator: Any,
-        ) -> None:
-            del population, feedback, comparator
+        ) -> Population:
+            del feedback, comparator
             tells.append(
                 {
                     "ids": np.asarray(
@@ -122,15 +123,19 @@ def _alternating_optimizer(
                     .tolist(),
                 }
             )
+            return population
 
     class FailingApply(DirectStrategy):
         def apply_results(
             self, results: Any, population: Any, archive: Any, *, comparator: Any = None
-        ) -> None:
+        ) -> Population:
             if fail[0]:
                 fail[0] = False
                 raise RuntimeError("the application failed")
-            super().apply_results(results, population, archive, comparator=comparator)
+            population = super().apply_results(
+                results, population, archive, comparator=comparator
+            )
+            return population
 
     optimizer = Optimizer(
         Problem(
@@ -277,8 +282,8 @@ def test_failed_evaluation_is_retained_only_in_evaluation_history(
 class _FixedCountAlgorithm(Algorithm):
     def __init__(self, count: int) -> None:
         self.count = count
-        self.asks: list[int] = []
-        self.tells: list[int] = []
+        self.asks: list[int] = StickyList()
+        self.tells: list[int] = StickyList()
 
     def ask(
         self, population: Any, archive: Any, *, n_offspring: int | None, comparator: Any
@@ -295,9 +300,10 @@ class _FixedCountAlgorithm(Algorithm):
 
     def tell(
         self, population: Any, offspring: Any, feedback: Any, *, comparator: Any
-    ) -> None:
-        del population, feedback, comparator
+    ) -> Population:
+        del feedback, comparator
         self.tells.append(len(offspring))
+        return population
 
 
 def test_exact_budget_evaluates_the_whole_plan(checked_runtime: Any) -> None:
@@ -1667,8 +1673,9 @@ def test_merged_result_compares_object_genomes_and_tolerates_stale_aliases(
             archive: Any,
             *,
             comparator: Any = None,
-        ) -> None:
-            del results, population, archive, comparator
+        ) -> Population:
+            del results, archive, comparator
+            return population
 
     problem = Problem(
         func=lambda x: np.asarray([float(x)]),

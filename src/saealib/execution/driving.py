@@ -192,27 +192,65 @@ class Progress:
     decision_count: int
     gen: int
     _max_fe: int | None = None
+    _access_component: Any = field(default=None, compare=False, repr=False)
+
+    def __getstate__(self) -> dict[str, Any]:
+        state = dict(self.__dict__)
+        state["_access_component"] = None
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+
+    def __getattribute__(self, name: str) -> Any:
+        if name in (
+            "step",
+            "fe",
+            "gen",
+            "decision_count",
+            "max_fe",
+            "ratio",
+        ):
+            component = object.__getattribute__(self, "_access_component")
+            if component is not None:
+                from saealib.component.base import _ACTIVE_ROLE
+
+                frame = _ACTIVE_ROLE.get()
+                if frame is not None and frame.owns(component):
+                    from saealib.component._access import require_read
+
+                    require_read(component, f"progress.{name}")
+        return object.__getattribute__(self, name)
 
     @property
     def max_fe(self) -> int:
         """Return the known evaluation bound, or refuse an unknown one."""
-        if self._max_fe is None:
+        value = object.__getattribute__(self, "_max_fe")
+        if value is None:
             raise ConfigurationError(
                 "max_fe is unknown: add max_fe(...) to the termination, set "
                 "hard_max_fe on the problem, or pass max_fe= to standalone(...); "
-                "set reads_max_fe = True on the component to have this checked "
-                "before the run",
+                "declare reads = ('progress.max_fe',) on the component to have "
+                "this checked before the run",
                 code="unknown_max_fe",
             )
-        return self._max_fe
+        return value
 
     @property
     def ratio(self) -> float:
         """Return the share of the evaluation bound already charged."""
-        total = self.max_fe
+        total = object.__getattribute__(self, "_max_fe")
+        if total is None:
+            raise ConfigurationError(
+                "max_fe is unknown: add max_fe(...) to the termination, set "
+                "hard_max_fe on the problem, or pass max_fe= to standalone(...); "
+                "declare reads = ('progress.max_fe',) on the component to have "
+                "this checked before the run",
+                code="unknown_max_fe",
+            )
         if total == 0:
             return 1.0
-        return min(1.0, self.fe / total)
+        return min(1.0, object.__getattribute__(self, "fe") / total)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -404,6 +442,7 @@ class Optimizer(Component):
     """
 
     _required_children: ClassVar[tuple[str, ...]] = ("strategy",)
+    reads = ("progress.step",)
     #: The slots that take one component and no container of components.
     _single_children: ClassVar[tuple[str, ...]] = (
         "strategy",
@@ -974,8 +1013,8 @@ class Optimizer(Component):
         population: Population,
         archive: Any,
         pareto_archive: Any,
-    ) -> None:
-        """Consume the delivery of one step of the run.
+    ) -> Population:
+        """Consume the delivery of one step and return the next population.
 
         A delivery of step 0 belongs to this node: its final delivery ranks the
         working archive and adopts the head of that order, while a partial one
@@ -984,28 +1023,31 @@ class Optimizer(Component):
         population would otherwise lack.  Without an initializer the rows the
         population already holds stay.  Every later step hands the results to the
         strategy; the Pareto archive belongs to this node and is not passed on.
+        The population given is not changed.
         """
         if self.progress.step >= 1:
             if self.strategy is None:
                 raise ConfigurationError(
                     "the optimizer has no strategy to apply results with"
                 )
-            self.strategy.apply_results(
+            from saealib.strategies.direct import _require_next_population
+
+            result = self.strategy.apply_results(
                 results,
                 population,
                 archive,
                 comparator=self.comparator,
             )
-            return
+            return _require_next_population(self.strategy, result, population)
         if not results.final or not len(archive):
-            return
+            return population
         if self.initializer is None and len(population):
-            return
+            return population
         _refuse_unrankable(archive)
         _copy_declared_columns(results.candidates, archive)
         inside = np.flatnonzero(_in_bounds_rows(archive))
         if not len(inside):
-            return
+            return population
         known = np.concatenate(
             [results.candidates.get_array("id"), pareto_archive.get_array("id")]
         )
@@ -1019,9 +1061,9 @@ class Optimizer(Component):
             order = self.comparator.rank_population(archive)
             _refuse_incomplete_order(order, len(archive))
             archive.reorder(order)
-            population.clear()
-            population._extend_internal(archive[:count], preserve_ids=True)
-            return
+            next_population = population.empty_like(capacity=count)
+            next_population._extend_internal(archive[:count], preserve_ids=True)
+            return next_population
         pool = population.empty_like(capacity=len(inside) + len(duplicates))
         pool._extend_internal(archive.extract(inside), preserve_ids=True)
         if short:
@@ -1032,10 +1074,11 @@ class Optimizer(Component):
         outside = np.setdiff1d(np.arange(len(archive)), inside)
         archive.reorder(np.concatenate([inside[order[archived]], outside]))
         filling = ~archived & (np.cumsum(~archived) <= count - len(inside))
-        population.clear()
-        population._extend_internal(
+        next_population = population.empty_like(capacity=count)
+        next_population._extend_internal(
             pool.extract(order[archived | filling][:count]), preserve_ids=True
         )
+        return next_population
 
     def should_stop(self, observation: OptimizationState) -> bool:
         """Return whether the termination condition holds on the observation.
@@ -1098,7 +1141,7 @@ OPTIMIZATION_ROLE = Role(
                 ParameterSpec("archive"),
                 ParameterSpec("pareto_archive"),
             ),
-            returns="nothing",
+            returns="the next population, leaving the given one unchanged",
         ),
         RoleMethod(
             name="should_stop",

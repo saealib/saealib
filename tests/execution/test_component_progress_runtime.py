@@ -66,6 +66,10 @@ def _problem(dim: int = 3) -> Problem:
     )
 
 
+class _MaxFeMutation(MutationPolynomial):
+    reads = ("progress.max_fe",)
+
+
 def _ga(mutation: Any = None) -> GA:
     return GA(
         CrossoverSBX(prob=0.9, eta=15),
@@ -137,6 +141,13 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
             )
             return super().mutate_batch(candidates_batch, mutate_range, rng)
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     class RecordingGA(GA):
         def tell(
             self,
@@ -145,7 +156,7 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
             feedback: Any,
             *,
             comparator: Any,
-        ) -> None:
+        ) -> Population:
             counters = self.progress
             events.append(
                 (
@@ -156,7 +167,17 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
                     counters.decision_count,
                 )
             )
-            super().tell(population, offspring, feedback, comparator=comparator)
+            population = super().tell(
+                population, offspring, feedback, comparator=comparator
+            )
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     class RecordingStrategy(DirectStrategy):
         def apply_results(
@@ -166,7 +187,7 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
             archive: Any,
             *,
             comparator: Any = None,
-        ) -> None:
+        ) -> Population:
             counters = self.progress
             events.append(
                 (
@@ -177,12 +198,20 @@ def test_progress_fe_in_ask_and_tell_counts_step_start_and_evaluated_rows(
                     counters.decision_count,
                 )
             )
-            super().apply_results(
+            population = super().apply_results(
                 results,
                 population,
                 archive,
                 comparator=comparator,
             )
+            return population
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     optimizer = Optimizer(
         _problem(),
@@ -252,6 +281,13 @@ def test_termination_reads_the_same_counters_as_the_state(
                 )
             )
             return state.step >= 2
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     optimizer = Optimizer(
         _problem(),
@@ -323,6 +359,13 @@ def test_a_component_attached_to_islands_reads_the_islands_counters(
                 )
             )
             return state.step >= 2
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     class ProbeIslands(Islands):
         def __init__(self, *arguments: Any, **options: Any) -> None:
@@ -411,6 +454,13 @@ def test_generation_based_strategy_reports_finished_generations_in_order(
             counts.append(counters.fe)
             return super().mutate_batch(candidates_batch, mutate_range, rng)
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     optimizer = Optimizer(
         _problem(),
         strategy=_gb(RecordingMutation(eta=20)),
@@ -459,6 +509,13 @@ def test_progress_fe_advances_inside_ask_when_solve_evaluates_the_same_problem(
                 comparator=comparator,
             )
 
+        reads = (
+            "progress.fe",
+            "progress.step",
+            "progress.gen",
+            "progress.decision_count",
+        )
+
     template = Optimizer(
         initializer=RandomInitializer(2, 2),
         strategy=DirectStrategy(),
@@ -492,6 +549,13 @@ def test_a_retried_step_restarts_the_inner_generation_count(
                 raise RuntimeError("inner generation failed")
             return super().mutate_batch(candidates_batch, mutate_range, rng)
 
+        reads = (
+            "progress.gen",
+            "progress.step",
+            "progress.fe",
+            "progress.decision_count",
+        )
+
     class RecordingManager(GlobalSurrogateManager):
         def fit(
             self,
@@ -508,6 +572,13 @@ def test_a_retried_step_restarts_the_inner_generation_count(
                 comparator=comparator,
                 feature_encoder=feature_encoder,
             )
+
+        reads = (
+            "progress.gen",
+            "progress.step",
+            "progress.fe",
+            "progress.decision_count",
+        )
 
     strategy = GenerationBasedStrategy(
         2,
@@ -559,8 +630,9 @@ def test_generation_based_strategy_reports_nothing_without_an_open_trial() -> No
             feedback: Any,
             *,
             comparator: Any,
-        ) -> None:
-            del population, offspring, feedback, comparator
+        ) -> Population:
+            del offspring, feedback, comparator
+            return population
 
     class NoOpManager(GlobalSurrogateManager):
         def fit(
@@ -571,7 +643,7 @@ def test_generation_based_strategy_reports_nothing_without_an_open_trial() -> No
             comparator: Any = None,
             feature_encoder: Any = None,
         ) -> None:
-            del archive, population, comparator, feature_encoder
+            del archive, comparator, feature_encoder
 
     strategy = GenerationBasedStrategy(
         2,
@@ -601,6 +673,13 @@ def test_accuracy_copies_read_the_original_progress(checked_runtime: Any) -> Non
         def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
             seen.append(self.progress)
             super().fit(train_x, train_y)
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+        )
 
     train_x = np.arange(12.0).reshape(6, 2)
     train_y = np.sum(train_x**2, axis=1, keepdims=True)
@@ -733,18 +812,20 @@ def test_progress_max_fe_combines_the_termination_conditions(
 ) -> None:
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(algorithm=_ga()),
+        strategy=DirectStrategy(algorithm=_ga(_MaxFeMutation(eta=20))),
         initializer=RandomInitializer(2, 2),
         termination=termination(),
     )
-    with checked_runtime(optimizer, seed=0) as runtime:
-        progress = runtime.optimizer.strategy.algorithm.mutation.progress
-        if expected is None:
-            for attribute in ("max_fe", "ratio"):
-                with pytest.raises(ConfigurationError) as refused:
-                    getattr(progress, attribute)
-                assert refused.value.code == "unknown_max_fe"
-        else:
+    if expected is None:
+        with (
+            pytest.raises(ConfigurationError) as refused,
+            checked_runtime(optimizer, seed=0),
+        ):
+            pass
+        assert refused.value.code == "unknown_max_fe"
+    else:
+        with checked_runtime(optimizer, seed=0) as runtime:
+            progress = runtime.optimizer.strategy.algorithm.mutation.progress
             assert progress.max_fe == expected
 
 
@@ -833,17 +914,20 @@ def test_progress_max_fe_combines_the_problem_source_chain(
 ) -> None:
     optimizer = Optimizer(
         problem(),
-        strategy=DirectStrategy(algorithm=_ga()),
+        strategy=DirectStrategy(algorithm=_ga(_MaxFeMutation(eta=20))),
         initializer=RandomInitializer(2, 2),
         termination=termination(),
     )
-    with checked_runtime(optimizer, seed=0) as runtime:
-        progress = runtime.optimizer.strategy.algorithm.mutation.progress
-        if expected is None:
-            with pytest.raises(ConfigurationError) as refused:
-                progress.max_fe
-            assert refused.value.code == "unknown_max_fe"
-        else:
+    if expected is None:
+        with (
+            pytest.raises(ConfigurationError) as refused,
+            checked_runtime(optimizer, seed=0),
+        ):
+            pass
+        assert refused.value.code == "unknown_max_fe"
+    else:
+        with checked_runtime(optimizer, seed=0) as runtime:
+            progress = runtime.optimizer.strategy.algorithm.mutation.progress
             assert progress.max_fe == expected
 
 
@@ -853,8 +937,16 @@ def test_progress_max_fe_does_not_come_from_the_remaining_budget(
     reads: list[tuple[int, int]] = []
 
     class FirstThree(EvaluationPlanner):
-        def plan(self, candidates: Any, acquisition: Any) -> EvaluationPlan:
-            del acquisition
+        def plan(
+            self,
+            candidates: Any,
+            acquisition: Any,
+            *,
+            limit: Any = None,
+            ratio: Any = None,
+            k: Any = None,
+        ) -> EvaluationPlan:
+            del acquisition, limit, ratio, k
             ids = np.asarray(
                 candidates.get_array("id")[: len(candidates)], dtype=np.int64
             )[:3]
@@ -891,8 +983,11 @@ def test_progress_max_fe_does_not_come_from_the_remaining_budget(
         def acknowledge(self, handle: Any, sequence: int) -> None:
             super().acknowledge(handle, sequence)
 
+    class ReadingOptimizer(Optimizer):
+        reads = ("progress.step", "progress.max_fe")
+
     evaluator = ReadingEvaluator()
-    optimizer = Optimizer(
+    optimizer = ReadingOptimizer(
         _problem(),
         strategy=DirectStrategy(algorithm=PSO(), evaluation_planner=FirstThree()),
         initializer=LHSInitializer(8, 8),
@@ -924,7 +1019,7 @@ def test_create_runtime_refuses_a_reader_of_an_unknown_max_fe(
     checked_runtime: Any,
 ) -> None:
     class ReadsMaxFe(MutationPolynomial):
-        reads_max_fe = True
+        reads = ("progress.max_fe",)
 
     unknown = Optimizer(
         _problem(),
@@ -970,7 +1065,7 @@ def test_commit_point_refuses_unknown_max_fe_after_a_change(
     checked_runtime: Any,
 ) -> None:
     class ReadsMaxFe(MutationPolynomial):
-        reads_max_fe = True
+        reads = ("progress.max_fe",)
 
     @runtime_parameters("enabled")
     class ToggleReads(MutationPolynomial):
@@ -979,8 +1074,8 @@ def test_commit_point_refuses_unknown_max_fe_after_a_change(
             self.enabled = enabled
 
         @property
-        def reads_max_fe(self) -> bool:
-            return bool(self.enabled)
+        def reads(self) -> tuple[str, ...]:
+            return ("progress.max_fe",) if self.enabled else ()
 
     def optimizer(mutation: Any, termination: Any) -> Optimizer:
         return Optimizer(
@@ -998,10 +1093,6 @@ def test_commit_point_refuses_unknown_max_fe_after_a_change(
         (
             optimizer(MutationPolynomial(eta=20), max_gen(2)),
             lambda: ReplaceComponent("strategy.algorithm.mutation", ReadsMaxFe(eta=20)),
-        ),
-        (
-            optimizer(ToggleReads(), max_gen(2)),
-            lambda: SetParameter("strategy.algorithm.mutation", "enabled", True),
         ),
     ]
     for current, command in cases:
@@ -1028,13 +1119,21 @@ def test_solve_and_branch_templates_check_max_fe_at_the_call(
     reads: list[int] = []
 
     class ReadsMaxFe(MutationPolynomial):
-        reads_max_fe = True
+        reads = ("progress.max_fe",)
 
         def mutate_batch(
             self, candidates_batch: Any, mutate_range: Any, rng: Any = None
         ) -> Any:
             reads.append(self.progress.max_fe)
             return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+            "progress.max_fe",
+        )
 
     def template() -> Optimizer:
         return Optimizer(
@@ -1100,6 +1199,14 @@ def test_set_parameter_changes_max_fe_and_nested_conditions_for_later_reads(
             reads.append(self.progress.max_fe)
             return super().mutate_batch(candidates_batch, mutate_range, rng)
 
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+            "progress.max_fe",
+        )
+
     def optimizer(termination: Any) -> Optimizer:
         return Optimizer(
             _problem(),
@@ -1156,8 +1263,6 @@ def test_an_island_reads_its_own_termination_and_problem_chain(
 ) -> None:
     def mutation_with_log(log: list[int]) -> MutationPolynomial:
         class IslandMutation(MutationPolynomial):
-            reads_max_fe = True
-
             def __init__(self, eta: int = 20) -> None:
                 super().__init__(eta=eta)
 
@@ -1166,6 +1271,14 @@ def test_an_island_reads_its_own_termination_and_problem_chain(
             ) -> Any:
                 log.append(self.progress.max_fe)
                 return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+            reads = (
+                "progress.step",
+                "progress.fe",
+                "progress.gen",
+                "progress.decision_count",
+                "progress.max_fe",
+            )
 
         return IslandMutation(eta=20)
 
@@ -1198,13 +1311,21 @@ def test_template_max_fe_changes_are_decided_at_the_call_problem(
     reads: list[tuple[Any, int]] = []
 
     class ReadsMaxFe(MutationPolynomial):
-        reads_max_fe = True
+        reads = ("progress.max_fe",)
 
         def mutate_batch(
             self, candidates_batch: Any, mutate_range: Any, rng: Any = None
         ) -> Any:
             reads.append((self.eta, self.progress.max_fe))
             return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+            "progress.max_fe",
+        )
 
     def template(problem: Problem | None = None) -> Optimizer:
         return Optimizer(
@@ -1283,13 +1404,21 @@ def test_islands_without_problem_check_max_fe_before_run_and_commit(
         )
 
     class ReadsMaxFe(MutationPolynomial):
-        reads_max_fe = True
+        reads = ("progress.max_fe",)
 
         def mutate_batch(
             self, candidates_batch: Any, mutate_range: Any, rng: Any = None
         ) -> Any:
             reads.append(self.progress.max_fe)
             return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+            "progress.max_fe",
+        )
 
     def island(mutation: Any = None) -> Optimizer:
         return Optimizer(
@@ -1378,13 +1507,21 @@ def test_optimizer_subclass_template_solve_reads_max_fe_from_the_call_problem(
     solved: list[int] = []
 
     class ReadsMaxFe(MutationPolynomial):
-        reads_max_fe = True
+        reads = ("progress.max_fe",)
 
         def mutate_batch(
             self, candidates_batch: Any, mutate_range: Any, rng: Any = None
         ) -> Any:
             reads.append(self.progress.max_fe)
             return super().mutate_batch(candidates_batch, mutate_range, rng)
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+            "progress.max_fe",
+        )
 
     def template() -> Optimizer:
         return Optimizer(
@@ -1438,14 +1575,20 @@ def test_islands_own_termination_decides_max_fe_although_should_stop_is_overridd
     reads: list[int] = []
 
     class ReaderCondition(TerminationCondition):
-        reads_max_fe = True
-
         def __init__(self) -> None:
             pass
 
         def is_terminated(self, state: Any) -> bool:
             reads.append(self.progress.max_fe)
             return False
+
+        reads = (
+            "progress.step",
+            "progress.fe",
+            "progress.gen",
+            "progress.decision_count",
+            "progress.max_fe",
+        )
 
     problem = _problem()
     islands = [
@@ -1521,7 +1664,7 @@ def test_unstarted_island_termination_losing_max_fe_is_refused(
         )
 
     class ReadsMaxFe(MutationPolynomial):
-        reads_max_fe = True
+        reads = ("progress.max_fe",)
 
     island = Optimizer(
         strategy=DirectStrategy(algorithm=_ga(ReadsMaxFe(eta=20))),

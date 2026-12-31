@@ -15,7 +15,7 @@ It implements two role methods:
 
 **`propose(population, archive, *, limit, comparator=None) -> Proposal`**: Builds the candidates, evaluation plan, predictions, and number of generations advanced by one step. The strategy receives the working population and archive for reading and does not modify them here.
 
-**`apply_results(results, population, archive, *, comparator=None) -> None`**: Consumes the delivered `ProposalResults`, including the candidates with true values written, the evaluated/arrived masks, and the final flag, and updates the working population in place.
+**`apply_results(results, population, archive, *, comparator=None) -> Population`**: Consumes the delivered `ProposalResults`, including the candidates with true values written, the evaluated/arrived masks, and the final flag, and returns the next population. It leaves the given populations and arrays unchanged and refuses returning `None`; repeated seats belong in the strategy's state.
 
 A strategy reads the counters of the step through `self.progress`.
 
@@ -125,7 +125,7 @@ class MyDirectStrategy(OptimizationStrategy):
 
     def apply_results(self, results: ProposalResults, population, archive, *, comparator=None):
         if not results.final:
-            return
+            return population
         candidates = results.candidates
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         rows = np.flatnonzero(np.asarray(results.evaluated, dtype=bool))
@@ -141,9 +141,10 @@ class MyDirectStrategy(OptimizationStrategy):
             population=population, comparator=comparator,
         )
         if len(feedback.candidate_ids):
-            self.algorithm.tell(
+            return self.algorithm.tell(
                 population, candidates.extract(rows), feedback, comparator=comparator
             )
+        return population
 
 
 problem = Problem(

@@ -25,11 +25,19 @@ if TYPE_CHECKING:
     from saealib.feedback import FeedbackResult
 
 
+def _copy_population_rows(population: Any, *, preserve_ids: bool = True) -> Any:
+    """Return an independent copy of ``population`` without asking it to extract."""
+    copied = population.empty_like(capacity=len(population))
+    copied._extend_internal(population, preserve_ids=preserve_ids)
+    return copied
+
+
 class Algorithm(Component):
     """The candidate generation and survivor selection of a driven run.
 
     ``ask`` borrows the parent population and the archive for reading and
-    returns new candidates; ``tell`` rewrites the working population in place.
+    returns new candidates; ``tell`` returns the next population and leaves the
+    population it receives unchanged.
     ``_allows_concurrent_asks`` says whether a second ``ask`` may run while an
     earlier proposal is still in flight.
     """
@@ -61,14 +69,15 @@ class Algorithm(Component):
         feedback: FeedbackResult,
         *,
         comparator: Comparator,
-    ) -> None:
-        """Write the next population into the working population.
+    ) -> Population:
+        """Return the next population without changing the given one.
 
         ``offspring`` holds the evaluated rows in the order the feedback
         builder returned them, and ``feedback`` the values fed back with the
         same candidate IDs.  Most algorithms receive only rows that have a
         value.  `PSO` receives every candidate; one without a value holds NaN in
         ``f`` and ``g`` and an infinite ``cv``, and is not marked as evaluated.
+        Returning ``None`` is refused.
         """
         raise NotImplementedError
 
@@ -112,7 +121,7 @@ register_role(
                     ParameterSpec("feedback"),
                     ParameterSpec("comparator", kind=ParameterKind.KEYWORD_ONLY),
                 ),
-                returns="nothing; the working population holds the survivors",
+                returns="the next population, leaving the given one unchanged",
             ),
         ),
     ),

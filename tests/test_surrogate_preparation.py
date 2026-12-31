@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import numpy as np
 import pytest
@@ -115,7 +115,16 @@ def _unknown_message(manager: Any, problem: Any, acquisition: Any = None) -> lis
 
 def _acquisition(names: tuple[str, ...], requirement: Any) -> PointwiseAcquisition:
     class Reader(PointwiseAcquisition):
-        reads_targets = names
+        channels = names
+        accepts = cast(
+            Any,
+            {
+                name: (
+                    ("constraint",) if name == "constraint" else ("objective", "score")
+                )
+                for name in names
+            },
+        )
         requires_uncertainty = requirement
 
         def compute_reference(self, archive: Any, rng: Any = None) -> Any:

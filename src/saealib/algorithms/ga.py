@@ -13,6 +13,7 @@ from saealib._argument_checks import _probability, _variable_probability
 from saealib._rng import _operator_rng
 from saealib.algorithms.base import (
     Algorithm,
+    _copy_population_rows,
     _driver_bounds,
 )
 from saealib.callback import PostCrossoverEvent, PostMutationEvent
@@ -774,13 +775,15 @@ class GA(Algorithm):
         feedback: Any,
         *,
         comparator: Comparator,
-    ) -> None:
-        """Select the (mu+lambda) survivors of the working population."""
+    ) -> Population:
+        """Return the (mu+lambda) survivors, leaving the given population unchanged."""
         del feedback
+        next_population = _copy_population_rows(population)
         _select_survivors(
-            population,
+            next_population,
             offspring,
             self.survivor_selection,
             rng=None,
             comparator=comparator,
         )
+        return next_population

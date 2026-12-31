@@ -61,7 +61,7 @@ class EHVIAcquisition(PointwiseAcquisition):
         ``rng`` argument it uses the generator the run bound to the component.
     """
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = True
     _compares_with_objectives: bool = True
 

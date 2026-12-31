@@ -15,6 +15,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.population import Population
 
 
 def test_two_islands_on_one_problem_share_their_stop_count() -> None:
@@ -121,8 +122,9 @@ class _SiblingHolder(Optimizer):
 
     def apply_results(
         self, results: Any, population: Any, archive: Any, pareto_archive: Any
-    ) -> None:
-        del results, population, archive, pareto_archive
+    ) -> Population:
+        del results, archive, pareto_archive
+        return population
 
 
 def test_a_stop_decision_is_reused_only_while_observation_and_count_are_unchanged() -> (

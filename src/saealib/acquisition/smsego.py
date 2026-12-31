@@ -59,7 +59,7 @@ class SMSEGOAcquisition(PointwiseAcquisition):
         a 10 % margin.
     """
 
-    reads = ("objective",)
+    accepts = ("objective",)
     requires_uncertainty = True
     _compares_with_objectives: bool = True
 

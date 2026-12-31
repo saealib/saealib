@@ -52,6 +52,7 @@ from saealib.planning import (
     RatioEvaluation,
     TopKEvaluation,
 )
+from saealib.population import Population
 from saealib.strategies import OptimizationStrategy
 from saealib.surrogate.training_set import (
     LevelBasedSet,
@@ -68,15 +69,26 @@ class _FirstRows(EvaluationPlanner):
     def __init__(self, count: int = 3) -> None:
         self.count = count
 
-    def plan(self, candidates: Any, acquisition: Any) -> EvaluationPlan:
-        del acquisition
+    def plan(
+        self,
+        candidates: Any,
+        acquisition: Any,
+        *,
+        limit: Any = None,
+        ratio: Any = None,
+        k: Any = None,
+    ) -> EvaluationPlan:
+        del acquisition, limit, ratio, k
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)[: self.count]
         return EvaluationPlan.of(ids) if len(ids) else EvaluationPlan()
 
 
 class _OwnTell(PSO):
     def tell(self, population, offspring, feedback, *, comparator):
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
+        return population
 
 
 class _CallsSuperAsk(PSO):
@@ -435,7 +447,10 @@ def test_only_rows_with_a_value_are_marked_as_evaluated(checked_runtime: Any) ->
 
         def tell(self, population, offspring, feedback, *, comparator):
             marks.append((feedback.evaluated_mask, ~_without_value(offspring)))
-            super().tell(population, offspring, feedback, comparator=comparator)
+            population = super().tell(
+                population, offspring, feedback, comparator=comparator
+            )
+            return population
 
     with checked_runtime(_optimizer(_swarm(algorithm=Recording())), seed=1) as runtime:
         runtime.run()
@@ -479,6 +494,7 @@ def test_a_swarm_is_told_once_with_the_rows_of_every_delivery(
 
         def tell(self, population, offspring, feedback, *, comparator):
             told.append(_column(offspring, "f")[:, 0])
+            return population
 
     class Values(TrueOnlyFeedback):
         def build(
@@ -533,11 +549,14 @@ class _Forgetful(PSO):
         self.known = known
 
     def tell(self, population, offspring, feedback, *, comparator):
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
         for name in ("f", "pbest_x", "pbest_f", "pbest_cv", "pbest_g"):
             values = _column(population, name)
             values[self.known :] = np.nan
             population.update_array(name, values)
+        return population
 
 
 @pytest.mark.parametrize("known", [0, 1])
@@ -778,8 +797,12 @@ class _Caller(OptimizationStrategy):
             self.found.append(child.observation.population)
         return Proposal(candidates=population.empty_like())
 
-    def apply_results(self, results, population, archive, *, comparator=None) -> None:
-        return None
+    def apply_results(
+        self, results, population, archive, *, comparator=None
+    ) -> Population:
+        return population
+
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
 
 
 def _branch_from(
@@ -834,9 +857,12 @@ class _PredictedBests(PSO):
     _takes_rows_without_value = True
 
     def tell(self, population, offspring, feedback, *, comparator):
-        super().tell(population, offspring, feedback, comparator=comparator)
+        population = super().tell(
+            population, offspring, feedback, comparator=comparator
+        )
         codes = np.full(len(population), SURROGATE_SOURCE_CODE, dtype=np.uint8)
         population.update_array("pbest_source", codes)
+        return population
 
 
 def test_a_handed_over_prediction_stays_marked_as_a_prediction(

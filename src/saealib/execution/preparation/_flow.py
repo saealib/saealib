@@ -14,7 +14,7 @@ from saealib.execution._optimization_parts import _carries_role, _OptimizationPa
 from saealib.execution.preparation._common import (
     _read_declaration,
 )
-from saealib.surrogate._prediction_meaning import _channel_read, _reads
+from saealib.surrogate._prediction_meaning import _channel_read, _channels, _reads
 from saealib.surrogate.manager import (
     _PREDICTS,
     _channel_walk,
@@ -151,28 +151,16 @@ def _readings(
     """Yield every channel ``acquisition`` or a part of it reads from ``manager``."""
     parts = _named(acquisition, "acquisitions")
     if parts is None:
-        targets = getattr(acquisition, "reads_targets", None)
-        if isinstance(targets, tuple) and targets:
-            for channel in targets:
-                reading = _reading(
-                    channel,
-                    acquisition,
-                    manager,
-                    kind_known=kind_known,
-                    problem=problem,
-                )
-                if reading.present is not None or _reads(acquisition) != ():
-                    yield reading
-            return
-        reading = _reading(
-            _channel_read(acquisition),
-            acquisition,
-            manager,
-            kind_known=kind_known,
-            problem=problem,
-        )
-        if reading.present is not None or _reads(acquisition) != ():
-            yield reading
+        for channel in _channels(acquisition):
+            reading = _reading(
+                channel,
+                acquisition,
+                manager,
+                kind_known=kind_known,
+                problem=problem,
+            )
+            if reading.present is not None or _reads(acquisition, channel) != ():
+                yield reading
         return
     if _hands_on_channels(acquisition):
         for name, part in parts.items():

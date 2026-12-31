@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from _support.sticky import StickyList
 from _support.strategy_nodes import ScriptedStrategy
 from saealib import GA
 from saealib.acquisition.base import CompositeAcquisition
@@ -31,7 +32,8 @@ class EmptyGA(GA):
         return population.empty_like(capacity=0)
 
     def tell(self, population, offspring, feedback, *, comparator):
-        del population, offspring, feedback, comparator
+        del offspring, feedback, comparator
+        return population
 
 
 class FaultyRBF(RBFSurrogate):
@@ -46,8 +48,8 @@ class FaultyRBF(RBFSurrogate):
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, **kwargs)
-        self.predict_failures = list(predict_failures)
-        self.post_fit_failures = list(post_fit_failures)
+        self.predict_failures = StickyList(predict_failures)
+        self.post_fit_failures = StickyList(post_fit_failures)
         self.post_fit_count = 0
         self.log = log
         self.outputs = outputs
@@ -74,11 +76,13 @@ class FaultyRBF(RBFSurrogate):
             self.outputs.append(np.array(result.value, dtype=float, copy=True))
         return result
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 class FaultyGlobalManager(GlobalSurrogateManager):
     def __init__(self, *, end_failures: Any = (), **options: Any) -> None:
         super().__init__(**options)
-        self.end_failures = list(end_failures)
+        self.end_failures = StickyList(end_failures)
         self.ends: list[tuple[int, int]] = []
 
     def on_generation_end(self, gen: int, archive: Any) -> None:
@@ -109,7 +113,7 @@ class ScalingEncoder:
     def __init__(self, scale: Any) -> None:
         self.scale = np.asarray(scale, dtype=float)
         self.calls = 0
-        self.inputs: list[np.ndarray] = []
+        self.inputs: list[np.ndarray] = StickyList()
 
     def encode(self, genomes: Any) -> np.ndarray:
         self.calls += 1
@@ -143,8 +147,9 @@ class TwoCandidatesAlgorithm(Algorithm):
         return candidates
 
     def tell(self, population, offspring, feedback, *, comparator):
-        del population, offspring, feedback, comparator
+        del offspring, feedback, comparator
         self.tells += 1
+        return population
 
 
 class RecordingComparison(ComparisonSurrogate):

@@ -12,6 +12,7 @@ from _support.branch_templates import Caller, branch_template, run_branch_templa
 from _support.problems import branch_sphere_problem
 from _support.runtime_control import drive_to_finish
 from _support.scripted_evaluators import ScriptedEvaluator
+from _support.sticky import StickyDict
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, max_gen
@@ -150,9 +151,11 @@ class _RetryStrategy(ScriptedStrategy):
             raise RuntimeError("retry")
         return super()._propose(population, limit)
 
+    reads = ("progress.step", "progress.fe", "progress.gen", "progress.decision_count")
+
 
 def test_a_component_holding_its_view_survives_a_retry() -> None:
-    state = {"failed": False}
+    state = StickyDict({"failed": False})
     strategy = _RetryStrategy(state)
     problem = Problem(
         func=lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),

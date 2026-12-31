@@ -480,7 +480,7 @@ class _PopulationBackup:
         except Exception:
             with suppress(Exception):
                 population._extend_internal(
-                    data, preserve_ids=False, allow_duplicate_ids=True
+                    data, preserve_ids=True, allow_duplicate_ids=True
                 )
 
     def copy_current(self) -> Any:
@@ -491,7 +491,7 @@ class _PopulationBackup:
                 copied._extend_internal(population, preserve_ids=True)
             except Exception:
                 copied._extend_internal(
-                    population, preserve_ids=False, allow_duplicate_ids=True
+                    population, preserve_ids=True, allow_duplicate_ids=True
                 )
         copied._aliases = dict(getattr(population, "_aliases", {}))
         return copied
@@ -585,7 +585,10 @@ def _guard_inputs(
         result = state.result
         if isinstance(result, Population):
             for backup in changed:
-                if result is backup.population:
+                if (
+                    isinstance(backup, _PopulationBackup)
+                    and result is backup.population
+                ):
                     replacement = backup.copy_current()
                     break
         for backup in changed:

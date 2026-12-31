@@ -43,13 +43,13 @@ _ProblemCheck = Callable[[_OptimizationPart, Any], Iterable[Diagnostic]]
 
 _CHECKS: tuple[_Check, ...] = (
     _component_checks,
-    _check_predictions,
     _check_default_component_provenance,
     _requirement_checks,
     _delivery_checks,
 )
 
 _PROBLEM_CHECKS: tuple[_ProblemCheck, ...] = (
+    _check_predictions,
     _problem_component_checks,
     _max_fe_diagnostics,
     _check_representation,

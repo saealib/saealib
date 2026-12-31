@@ -53,7 +53,12 @@ def _default_acquisition_spec(manager_type: str | type | None) -> dict:
 
 
 def _build_components_from_spec_static(
-    spec: dict, dim: int, *, surrogate: object | None = None
+    spec: dict,
+    dim: int,
+    *,
+    surrogate: object | None = None,
+    problem: object | None = None,
+    default: bool = False,
 ) -> tuple[Any, Any]:
     """Build a surrogate manager and its paired acquisition from a spec."""
     from saealib.registry import _inject_params, build
@@ -61,6 +66,14 @@ def _build_components_from_spec_static(
 
     manager_spec = deepcopy(spec)
     params = manager_spec.setdefault("params", {})
+    if (
+        default
+        and problem is not None
+        and getattr(problem, "constraints", None)
+        and "targets" not in params
+    ):
+        params.pop("training_set", None)
+        params["targets"] = ["f", "g"]
     if surrogate is None:
         params.setdefault(
             "surrogate",
@@ -205,7 +218,9 @@ def _spec_builder(
         from saealib.registry import _inject_params, build
 
         if slot == "surrogate_manager":
-            return _build_components_from_spec_static(spec, problem.dim)
+            return _build_components_from_spec_static(
+                spec, problem.dim, problem=problem, default=True
+            )
         if slot in {"algorithm", "strategy", "termination"}:
             spec = _inject_params(spec, dim=problem.dim)
         return build(spec), None
@@ -390,6 +405,8 @@ def _wrap_surrogate_argument(surrogate: object, problem: object) -> Any:
         preset["surrogate_manager"],
         int(getattr(problem, "dim")),
         surrogate=surrogate,
+        problem=problem,
+        default=True,
     )
     return manager
 
@@ -482,6 +499,15 @@ def _fill_optimization_defaults(
 
         component.violation_aggregator = ViolationAggregator()
     strategy = getattr(component, "strategy", None)
+    if strategy is not None and problem is not None:
+        manager = getattr(strategy, "surrogate_manager", None)
+        if getattr(manager, "_deferred_default_surrogate", False):
+            surrogate = getattr(manager, "surrogate", None)
+            if surrogate is not None:
+                copied = copy(strategy)
+                copied.surrogate_manager = _wrap_surrogate_argument(surrogate, problem)
+                component.strategy = copied
+                strategy = copied
     strategy_omitted = strategy is None and "strategy" in omitted
     build_spec = _spec_builder(problem)
     composition: dict[str, _Candidate] | None = None

@@ -10,6 +10,8 @@ Where [Surrogate](surrogate.md) handles only fit/predict, `SurrogateManager` coo
 Pass a manager with `Optimizer(problem, surrogate=manager)` or replace it at runtime with `ReplaceComponent("strategy.surrogate_manager", manager)`.
 Passing a bare `Surrogate` as `surrogate=` wraps it in the default manager for the problem; pass a manager to choose its training data or accuracy evaluator.
 
+On a constrained problem, the default manager learns the objective and all constraints on the main archive rows, whether the surrogate is omitted or a bare model is given, across `minimize`, `maximize`, `Optimizer`, and runtime assembly; a bare model saved in a problem-less preset keeps this default when the preset is loaded with a problem. An explicit manager is honored as configured; when it does not learn the constraints, preparation reports a `constraints_not_learned` warning. When a model's `check_fit` refuses the constraint columns but accepts the objective columns, the manager learns only the objective values and warns with `constraint_learning_fallback`; a surrogate `fit` exception is propagated rather than swallowed. When objective-only fallback drops learned constraints, no partial constraint channel is exposed, including computed columns, and preparation reports a missing constraint channel when an acquisition reads it. Constraints marked `computed=True` are not learned and are evaluated directly for candidates without counting toward evaluation requests, using the evaluator payload including any `evaluation_adapter`; when every constraint is computed the complete exact constraint channel is supplied even by a manager that learns only the objective. See [Constraints and violation aggregation](../problem_and_ranking/constraints.md).
+
 ## SurrogateManager's role
 
 `SurrogateManager` coordinates training data, fitting, prediction, and accuracy reporting.
@@ -66,7 +68,7 @@ These acquisitions score candidate geometry directly against the archive and do 
 ## Targets, rows, and fit scopes
 
 `SingleSurrogateManager` chooses what to predict with `targets` and which rows to learn from with `rows`. `GlobalSurrogateManager` and `LocalSurrogateManager` are shortcuts for two common pairs. When `targets` is omitted, they use `training_set` to choose the training data; in that path, constraint values, labels, ranks, and win rates are not transformed, and a transform set on a child surrogate numbers columns among that child's own outputs, so its only objective is column 0.
-`targets` accepts `"f"` and `"g"` and expands each to all columns of the problem. The example below predicts the objective and the constraint in one model.
+`targets` accepts `"f"` and `"g"` and expands each to all columns of the problem; constraints marked `computed=True` are omitted from the learned constraint columns and filled by direct evaluation. The example below predicts the objective and the constraint in one model.
 
 ```python
 import numpy as np
@@ -106,7 +108,7 @@ result = runtime.result()
 print(result.archive.get_array("f").shape[1], result.archive.get_array("g").shape[1])
 ```
 
-`rows` decides the source and the rows used for learning. `AllRows()` takes every archive row, `PopulationRows()` takes the population, `NearestRows(k)` takes the `k` rows nearest to each candidate, and `NearestRows(k, around="population")` takes the rows nearest to the population; this last form can also be shared. A custom `RowSelector` returns row numbers into `data.x` from `select(data)`.
+`rows` decides the source and the rows used for learning. `AllRows()` takes every archive row, `PopulationRows()` takes the population, `NearestRows(k)` takes the `k` rows nearest to each candidate, and `NearestRows(k, around="population")` takes the rows nearest to the population; this last form can also be shared. A custom `RowSelector` returns row numbers into `data.x` from `select(data)`; `data.f` holds the matching objective columns, transformed by the selector's `f` setting. Distances use the row selector's own `x` transform, and a row selector nested in another row selector uses its own transform for its distances too.
 `fit_scope` decides the learning unit: `"shared"` learns once and reuses the model for every candidate, while `"candidate"` learns for each candidate or candidate group. A custom `FitScope` returns one group label per candidate; the labels must place every candidate in exactly one group and NaN is refused for every dtype. `one_fit = True` marks a scope that learns once. `NearestRows(k)` without `around="population"` needs candidate scope and is refused with `"shared"` at preparation; `AllRows()` with candidate scope warns.
 `accuracy_evaluator` requires a scope with `one_fit=True` and evaluates objective (`"f"`) targets alone. Preparation checks `check_fit` for that objective subset before a run. With `targets`, accuracy is computed once on the rows the row selector chooses from the common rows where every objective target column is finite. If the last fit covered other columns or rows, the manager first refits on those objective columns and common rows, including `post_fit`. When that selection is empty, `last_accuracy` is an empty `SurrogateAccuracy` instead of the previous value. A target list with no objective column, such as `targets=["g"]`, is refused at construction when `accuracy_evaluator` is given.
 
@@ -243,7 +245,7 @@ class ConstantAcquisition(AcquisitionFunction):
         return AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```
 
-With managers that use `targets`, the same extension points cover rows, models, and acquisitions. A custom `RowSelector` returns row numbers into `data.x` from `select(data)` and may override `source(data)` to use the population instead of the archive.
+With managers that use `targets`, the same extension points cover rows, models, and acquisitions. A custom `RowSelector` returns row numbers into `data.x` from `select(data)`, can read the matching objective columns in `data.f`, and may override `source(data)` to use the population instead of the archive.
 
 ```python
 import numpy as np

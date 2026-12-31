@@ -379,24 +379,32 @@ class TestGADefaults:
         assert ga.categorical_mutation is custom
 
     def test_integer_crossover_n_children_mismatch_raises(self):
+        ga = _make_ga(integer_crossover=_CrossoverN1C())
+        ctx = _make_ctx_for(_make_problem_mixed())
         with pytest.raises(ConfigurationError, match=r"integer_crossover\.n_children"):
-            _make_ga(integer_crossover=_CrossoverN1C())
+            algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=4)
 
     def test_categorical_crossover_n_children_mismatch_raises(self):
+        ga = _make_ga(categorical_crossover=_CrossoverN1C())
+        ctx = _make_ctx_for(_make_problem_mixed())
         with pytest.raises(
             ConfigurationError, match=r"categorical_crossover\.n_children"
         ):
-            _make_ga(categorical_crossover=_CrossoverN1C())
+            algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=4)
 
     def test_integer_crossover_n_parents_mismatch_raises(self):
+        ga = _make_ga(integer_crossover=_CrossoverP3())
+        ctx = _make_ctx_for(_make_problem_mixed())
         with pytest.raises(ConfigurationError, match=r"integer_crossover\.n_parents"):
-            _make_ga(integer_crossover=_CrossoverP3())
+            algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=4)
 
     def test_categorical_crossover_n_parents_mismatch_raises(self):
+        ga = _make_ga(categorical_crossover=_CrossoverP3())
+        ctx = _make_ctx_for(_make_problem_mixed())
         with pytest.raises(
             ConfigurationError, match=r"categorical_crossover\.n_parents"
         ):
-            _make_ga(categorical_crossover=_CrossoverP3())
+            algorithm_ask(ga, ctx, DiscardingProvider(), n_offspring=4)
 
 
 # ---------------------------------------------------------------------------

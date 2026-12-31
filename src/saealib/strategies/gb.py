@@ -37,7 +37,7 @@ from saealib.strategies.ib import (
     _select_feature_encoder,
 )
 from saealib.surrogate._prediction_meaning import _channel_read
-from saealib.surrogate.manager import _predicted
+from saealib.surrogate.manager import _predicted_for_candidates
 from saealib.surrogate.prediction import _objective_values_only, _reading_channel
 from saealib.surrogate.training_set import _archive_like_candidates
 
@@ -276,8 +276,10 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 inner_x = _encode_features(
                     self.problem.space, inner_candidates.genomes, feature_encoder
                 )
-                inner_pred = _predicted(
+                inner_pred = _predicted_for_candidates(
                     self.surrogate_manager,
+                    self.problem,
+                    inner_candidates,
                     inner_x,
                     archive,
                     refit=False,
@@ -329,8 +331,10 @@ class GenerationBasedStrategy(OptimizationStrategy):
             final_x = _encode_features(
                 self.problem.space, candidates.genomes, feature_encoder
             )
-            prediction = _predicted(
+            prediction = _predicted_for_candidates(
                 self.surrogate_manager,
+                self.problem,
+                candidates,
                 final_x,
                 archive,
                 refit=False,

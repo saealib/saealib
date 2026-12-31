@@ -85,9 +85,9 @@ A custom surrogate manager with its own `predict()` declares what it returns wit
 | `PairwiseComparisonSet` | `source="archive", n_pairs=None` | Pairs up two points and labels the win/loss of their comparison |
 | `ReferencePointComparisonSet` | `ref_source="population_best"` | A binary label for whether an archive point dominates a reference point |
 
-`ConstraintObjectiveSet`/`KNNConstraintObjectiveSet` raise `ValidationError` if the problem has no constraints (`archive.g` has 0 columns).
+`ConstraintObjectiveSet`/`KNNConstraintObjectiveSet` raise `ValidationError` if the problem has no constraints (`archive.g` has 0 columns). They leave out constraints marked `computed=True`, since those are evaluated directly for candidates; local leave-one-out accuracy fits also use only the remaining constraint columns. When every constraint is computed they raise because no constraint column remains to learn.
 
-`FeasibilityClassificationSet` labels a sample feasible when every per-constraint violation in `g` is zero after its own tolerance, the same decision `Result` and the summary history use. When the bound problem exposes no constraints, it falls back to `cv <= 0`.
+`FeasibilityClassificationSet` labels a sample feasible when every per-constraint violation in `g` is zero after its own tolerance, the same decision `Result` and the summary history use; this includes constraints marked `computed=True`. When the bound problem exposes no constraints, it falls back to `cv <= 0`.
 
 Classes with a `source` argument (`FeasibilityClassificationSet`/`TopKBipartitionSet`/`LevelBasedSet`/`PairwiseComparisonSet`) all raise `ValidationError` if `source="population"` is specified while `population=None`.
 Ranking-based sets also raise `ValidationError` when no comparator is available.

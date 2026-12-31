@@ -40,11 +40,30 @@ class InequalityConstraint:
         Constraint function g(x). Should return a scalar float.
     threshold : float, optional
         Right-hand side of the constraint g(x) <= threshold. Default: 0.0.
+    computed : bool, optional
+        When ``True``, a surrogate does not learn this constraint; it is
+        evaluated directly for candidates instead. It still needs its own
+        ``func`` and does not count toward evaluation requests. Default:
+        ``False``.
     """
 
-    def __init__(self, func: Callable[..., Any], threshold: float = 0.0):
+    def __init__(
+        self,
+        func: Callable[..., Any],
+        threshold: float = 0.0,
+        *,
+        computed: bool = False,
+    ):
+        if not isinstance(computed, bool):
+            raise ValidationError(f"computed must be True or False, not {computed!r}")
+        if computed and not callable(func):
+            raise ValidationError(
+                "computed=True requires a constraint function; constraints "
+                "without their own function cannot be marked computed"
+            )
         self.func = func
         self.threshold: float = _copy_bound(threshold)
+        self.computed = computed
 
     def evaluate(self, x: np.ndarray) -> float:
         """Return the raw constraint value g(x)."""
@@ -155,8 +174,14 @@ class EqualityConstraint(InequalityConstraint):
     ``∇h(x)``; this enables gradient-based repair.
     """
 
-    def __init__(self, func: Callable[..., Any], tolerance: float = 1e-4):
-        super().__init__(func, threshold=0.0)
+    def __init__(
+        self,
+        func: Callable[..., Any],
+        tolerance: float = 1e-4,
+        *,
+        computed: bool = False,
+    ):
+        super().__init__(func, threshold=0.0, computed=computed)
         self.tolerance: float = _copy_bound(tolerance)
 
     def feasible_intervals(self) -> tuple[tuple[float, float], ...]:

@@ -155,12 +155,17 @@ def _require_typed_crossover(
     crossover: Crossover,
     integer_crossover: Crossover,
     categorical_crossover: Crossover,
+    *,
+    integer: bool = True,
+    categorical: bool = True,
 ) -> None:
-    """Refuse typed crossovers that cannot route the configured parent groups."""
-    for _name, _op in (
-        ("integer_crossover", integer_crossover),
-        ("categorical_crossover", categorical_crossover),
+    """Refuse typed crossovers that cannot route the active parent groups."""
+    for _name, _op, _used in (
+        ("integer_crossover", integer_crossover, integer),
+        ("categorical_crossover", categorical_crossover, categorical),
     ):
+        if not _used:
+            continue
         if _op.n_children != crossover.n_children:
             raise ConfigurationError(
                 f"{_name}.n_children={_op.n_children} must equal "
@@ -407,7 +412,13 @@ def _offspring_genomes(
     popsize = len(pop)
     mixed = bool(problem.integer_mask.any() or problem.categorical_mask.any())
     if mixed:
-        _require_typed_crossover(crossover, integer_crossover, categorical_crossover)
+        _require_typed_crossover(
+            crossover,
+            integer_crossover,
+            categorical_crossover,
+            integer=bool(problem.integer_mask.any()),
+            categorical=bool(problem.categorical_mask.any()),
+        )
 
     def generate(count: int) -> np.ndarray:
         n_pair = math.ceil(count / crossover.n_children)
@@ -660,18 +671,21 @@ class GA(Algorithm):
             else MutationCategorical(prob_var=typed_prob_var)
         )
 
-        _require_typed_crossover(
-            self.crossover, self.integer_crossover, self.categorical_crossover
-        )
-
     _representation_requirement = RepresentationSpec(kind="vector")
 
     def check_problem(
         self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
-        """Check the bound problem's bounds before the component enters."""
+        """Check the bound problem's bounds and active typed crossovers."""
         del population_size
         _driver_bounds(cast(Any, problem))
+        _require_typed_crossover(
+            self.crossover,
+            self.integer_crossover,
+            self.categorical_crossover,
+            integer=bool(problem.integer_mask.any()),
+            categorical=bool(problem.categorical_mask.any()),
+        )
         for prefix, mask in (
             ("", problem.continuous_mask),
             ("integer_", problem.integer_mask),

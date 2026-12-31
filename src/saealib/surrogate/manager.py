@@ -26,10 +26,13 @@ rank_weighted_combine
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from inspect import getattr_static
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 
 import numpy as np
 
@@ -74,6 +77,7 @@ from saealib.surrogate.training_set import (
     TrainingSet,
     _collection_features,
     _finite_training_data,
+    _learned_constraint_columns,
     _require_archive_rows,
     _require_finite_training_rows,
     _target_kind_of,
@@ -423,7 +427,7 @@ class SurrogateManager(Component):
         feature_encoder: Any = None,
     ) -> SurrogatePrediction:
         """Predict the candidates from the archive."""
-        return self._predict(
+        prediction = self._predict(
             candidates_x,
             archive,
             refit,
@@ -431,6 +435,15 @@ class SurrogateManager(Component):
             comparator,
             feature_encoder,
         )
+        from saealib.component._bindings import _binding_of
+
+        binding = _binding_of(self)
+        problem = None if binding is None else binding.problem
+        if problem is not None and not _DEFER_COMPUTED_CONSTRAINTS.get():
+            prediction = _with_computed_constraints(
+                problem, candidates_x, prediction, feature_encoder=feature_encoder
+            )
+        return prediction
 
     def _predict(self, xs, archive, refit, population, comparator, encoder):
         raise NotImplementedError
@@ -477,9 +490,229 @@ class SurrogateManager(Component):
         return _target_kind_of(training_set)
 
 
+_DEFER_COMPUTED_CONSTRAINTS: Final[ContextVar[bool]] = ContextVar(
+    "saealib_defer_computed_constraints", default=False
+)
+
+
+@contextmanager
+def _defer_computed_constraints():
+    token = _DEFER_COMPUTED_CONSTRAINTS.set(True)
+    try:
+        yield
+    finally:
+        _DEFER_COMPUTED_CONSTRAINTS.reset(token)
+
+
+def _evaluation_payload_rows(
+    problem: Any,
+    candidates_x: Any,
+    *,
+    genomes: Any = None,
+    feature_encoder: Any = None,
+    candidate_ids: Any = None,
+) -> list[Any] | None:
+    """Return the rows the evaluator gives to constraint functions."""
+    from saealib.population.genome import DenseVectorBatch, GenomeBatch
+    from saealib.problem.problem import _function_x
+
+    if genomes is None:
+        from saealib.surrogate.training_set import (
+            _dense_feature_path,
+            _effective_feature_encoder,
+        )
+
+        space = getattr(problem, "space", None)
+        if space is None or not _dense_feature_path(
+            space, _effective_feature_encoder(space, feature_encoder)
+        ):
+            return None
+        points = np.atleast_2d(np.asarray(candidates_x, dtype=float))
+        genomes = DenseVectorBatch(points)
+    if not isinstance(genomes, GenomeBatch):
+        return None
+    from saealib.evaluators import EvaluationQuery, _payload_value
+
+    if candidate_ids is None:
+        ids = np.arange(len(genomes), dtype=np.int64)
+    else:
+        ids = np.asarray(candidate_ids, dtype=np.int64)
+        if ids.shape != (len(genomes),):
+            ids = np.arange(len(genomes), dtype=np.int64)
+    query = EvaluationQuery(request_id=np.int64(0), candidate_ids=ids)
+    adapter = getattr(problem, "evaluation_adapter", None)
+    if adapter is not None:
+        payload = adapter.transform(genomes, query)
+    elif isinstance(genomes, DenseVectorBatch):
+        payload = genomes.array
+    else:
+        payload = genomes
+    if isinstance(payload, np.ndarray):
+        payload = _function_x(problem, payload)
+    rows = []
+    for index in range(len(genomes)):
+        row = _payload_value(payload, index)
+        rows.append(_function_x(problem, row))
+    return rows
+
+
+def _with_computed_constraints(
+    problem: Any,
+    candidates_x: Any,
+    prediction: SurrogatePrediction,
+    *,
+    genomes: Any = None,
+    feature_encoder: Any = None,
+    candidate_ids: Any = None,
+) -> SurrogatePrediction:
+    """Fill the constraints marked ``computed=True`` with direct values."""
+    if getattr(prediction, "_computed_constraints_filled", False):
+        return prediction
+    constraints = tuple(getattr(problem, "constraints", None) or ())
+    computed = [
+        (index, constraint)
+        for index, constraint in enumerate(constraints)
+        if getattr(constraint, "computed", False)
+    ]
+    if not computed:
+        return prediction
+    learned = [
+        index
+        for index, constraint in enumerate(constraints)
+        if not getattr(constraint, "computed", False)
+    ]
+    all_computed = len(computed) == len(constraints)
+    channels = [
+        (name, channel)
+        for name, channel in prediction.channels.items()
+        if _stored_kind(channel) == _CONSTRAINT_TARGET
+        and channel.value.ndim == 2
+        and channel.value.shape[1] in (len(constraints), len(learned))
+    ]
+    if not channels and not all_computed:
+        return prediction
+    rows = _evaluation_payload_rows(
+        problem,
+        candidates_x,
+        genomes=genomes,
+        feature_encoder=feature_encoder,
+        candidate_ids=candidate_ids,
+    )
+    if rows is None:
+        if _DEFER_COMPUTED_CONSTRAINTS.get():
+            return prediction
+        raise ConfigurationError(
+            "computed constraints cannot be evaluated from encoded feature "
+            "coordinates; use the optimizer runtime or pass the candidate genomes"
+        )
+    if not rows:
+        return prediction
+    values = np.empty((len(rows), len(computed)), dtype=float)
+    for row_index, evaluated in enumerate(rows):
+        for column, (_index, constraint) in enumerate(computed):
+            values[row_index, column] = float(constraint.evaluate(evaluated))
+    updated = dict(prediction.channels)
+    if all_computed and not channels:
+        updated["constraint"] = PredictionChannel(
+            value=values.copy(),
+            std=None,
+            kind=_CONSTRAINT_TARGET,
+        )
+    for name, channel in channels:
+        if channel.value.shape[0] != len(rows):
+            continue
+        if channel.value.shape[1] == len(constraints):
+            value = np.array(channel.value, dtype=float, copy=True)
+            std = (
+                None
+                if channel.std is None
+                else np.array(channel.std, dtype=float, copy=True)
+            )
+            for column, (index, _constraint) in enumerate(computed):
+                value[:, index] = values[:, column]
+                if std is not None:
+                    std[:, index] = 0.0
+        else:
+            value = np.full((len(rows), len(constraints)), np.nan, dtype=float)
+            for position, target in enumerate(learned):
+                value[:, target] = channel.value[:, position]
+            std = None
+            if channel.std is not None:
+                std = np.full((len(rows), len(constraints)), np.nan, dtype=float)
+                for position, target in enumerate(learned):
+                    std[:, target] = channel.std[:, position]
+            for column, (index, _constraint) in enumerate(computed):
+                value[:, index] = values[:, column]
+                if std is not None:
+                    std[:, index] = 0.0
+        covariance = channel.covariance
+        samples = channel.samples
+        if channel.value.shape[1] != len(constraints):
+            covariance = samples = None
+        updated[name] = PredictionChannel(
+            value=value,
+            std=std,
+            covariance=covariance,
+            samples=samples,
+            metadata=channel.metadata,
+            kind=_stored_kind(channel),
+        )
+    changed = copy.copy(prediction)
+    changed.channels = updated
+    setattr(changed, "_computed_constraints_filled", True)
+    return changed
+
+
 def _predicted(manager: Any, *arguments: Any, **options: Any) -> SurrogatePrediction:
     """Return what ``manager`` predicts, with the kinds it declares recorded."""
     return _recorded(manager, manager.predict(*arguments, **options))
+
+
+def _predicted_for_candidates(
+    manager: Any,
+    problem: Any,
+    candidates: Any,
+    candidates_x: Any,
+    *arguments: Any,
+    **options: Any,
+) -> SurrogatePrediction:
+    """Predict candidates and fill computed constraints from their genomes."""
+    with _defer_computed_constraints():
+        prediction = _predicted(manager, candidates_x, *arguments, **options)
+    candidate_ids = None
+    if "id" in getattr(candidates, "schema", {}):
+        ids = np.asarray(candidates.get_array("id")[: len(candidates)], dtype=np.int64)
+        if (
+            ids.shape == (len(candidates),)
+            and np.all(ids >= 0)
+            and len(np.unique(ids)) == len(ids)
+        ):
+            candidate_ids = ids
+    return _with_computed_constraints(
+        problem,
+        candidates_x,
+        prediction,
+        genomes=candidates.genomes,
+        feature_encoder=options.get("feature_encoder"),
+        candidate_ids=candidate_ids,
+    )
+
+
+def _is_exact_computed_constraint_channel(
+    manager: Any, name: str, channel: PredictionChannel
+) -> bool:
+    if name != "constraint" or _stored_kind(channel) != _CONSTRAINT_TARGET:
+        return False
+    from saealib.component._bindings import _binding_of
+
+    binding = _binding_of(manager) if isinstance(manager, SurrogateManager) else None
+    problem = None if binding is None else binding.problem
+    constraints = tuple(getattr(problem, "constraints", None) or ())
+    if not constraints or not all(
+        getattr(constraint, "computed", False) for constraint in constraints
+    ):
+        return False
+    return channel.value.ndim == 2 and channel.value.shape[1] == len(constraints)
 
 
 def _recorded(manager: Any, prediction: Any) -> Any:
@@ -493,6 +726,8 @@ def _recorded(manager: Any, prediction: Any) -> Any:
         return prediction
     kinds: dict[str, str] = {}
     for name, channel in prediction.channels.items():
+        if _is_exact_computed_constraint_channel(manager, name, channel):
+            continue
         channel_kind = _stored_kind(channel)
         statement = _stated_kind(stated, name, channel_kind)
         if statement.named is False:
@@ -762,6 +997,11 @@ class LocalSurrogateManager(_SingleSurrogateManagerComponent):
             return data.train_x, data.train_y, len(data.train_x)
         rows_x = _collection_features(archive, self.problem.space, feature_encoder)
         rows_y = archive.f if kind == _OBJECTIVE_TARGET else archive.g
+        if kind == _CONSTRAINT_TARGET:
+            columns = _learned_constraint_columns(
+                self.problem, rows_y.shape[1], type(self.training_set).__name__
+            )
+            rows_y = rows_y[:, columns]
         data = _finite_training_data(TrainingData(train_x=rows_x, train_y=rows_y))
         return (
             data.train_x,

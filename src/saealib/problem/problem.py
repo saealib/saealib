@@ -48,6 +48,32 @@ def _hard_max_fe_value(value: Any) -> int | None:
     return int(value)
 
 
+def _integer_only_problem(problem: Any) -> bool:
+    """Return whether every design variable of ``problem`` is integer."""
+    variables = getattr(problem, "variables", None)
+    if not variables:
+        return False
+    mask = getattr(problem, "integer_mask", None)
+    if mask is None or not len(mask) or not bool(np.all(mask)):
+        return False
+    categorical = getattr(problem, "categorical_mask", None)
+    return categorical is None or not bool(np.any(categorical))
+
+
+def _function_x(problem: Any, x: Any) -> Any:
+    """Return ``x`` in the dtype user functions receive for ``problem``.
+
+    Integer-only problems pass an integer array; continuous and mixed
+    problems keep their representation unchanged.
+    """
+    if not _integer_only_problem(problem):
+        return x
+    values = np.asarray(x)
+    if np.issubdtype(values.dtype, np.integer):
+        return values
+    return np.rint(np.asarray(values, dtype=float)).astype(np.int64)
+
+
 def _normalize_bounds(
     dim: int, lb: npt.ArrayLike, ub: npt.ArrayLike
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -440,9 +466,10 @@ class Problem:
         """
         if not self.constraints:
             return np.empty(0, dtype=float)
+        evaluated_x = _function_x(self, x)
         g = np.empty(len(self.constraints), dtype=float)
         for i, c in enumerate(self.constraints):
-            g[i] = c.evaluate(x)
+            g[i] = c.evaluate(evaluated_x)
         return g
 
     def evaluate_batch(self, x: Any) -> tuple[np.ndarray, np.ndarray] | None:
@@ -492,5 +519,5 @@ class Problem:
         np.ndarray
             The raw objective value(s) at solution x. shape = (n_obj, )
         """
-        result = self.func(x)
+        result = self.func(_function_x(self, x))
         return np.atleast_1d(np.asarray(result, dtype=float))

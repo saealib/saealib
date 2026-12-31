@@ -1189,6 +1189,10 @@ class SerialEvaluator(_BundledEvaluator):
             payload = problem.evaluation_adapter.transform(genomes, request)
         elif isinstance(genomes, DenseVectorBatch):
             payload = genomes.array
+        if isinstance(payload, np.ndarray):
+            from saealib.problem.problem import _function_x
+
+            payload = _function_x(problem, payload)
         n = len(genomes)
         n_constraints = problem.n_constraints
 

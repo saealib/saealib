@@ -22,6 +22,7 @@ from saealib import (
     GenerationBasedStrategy,
     GradientRepair,
     IndividualBasedStrategy,
+    InequalityConstraint,
     Islands,
     LocalSurrogateManager,
     MutationUniform,
@@ -1465,6 +1466,47 @@ def test_saved_preset_keeps_given_children_for_omitted_or_deferred_strategy(
             assert placed.evaluation_ratio == pytest.approx(0.5)
     finally:
         runtime.close()
+
+
+def test_deferred_surrogate_preset_keeps_constrained_defaults(
+    tmp_path: Path,
+) -> None:
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    optimizer = driving.Optimizer(
+        None,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+    )
+    path = save_preset(optimizer, tmp_path / "deferred_constrained.yaml")
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    runtime = reloaded.create_runtime(seed=1)
+    try:
+        manager = runtime.optimizer.strategy.surrogate_manager
+        assert isinstance(manager, LocalSurrogateManager)
+        assert manager.targets == ["f", "g"]
+        assert isinstance(manager.surrogate, RBFSurrogate)
+        assert manager.surrogate.alpha == pytest.approx(0.123)
+    finally:
+        runtime.close()
+    again_path = save_preset(reloaded, tmp_path / "deferred_constrained_again.yaml")
+    reloaded_again = driving.Optimizer(problem, **load_preset(again_path))
+    runtime_again = reloaded_again.create_runtime(seed=1)
+    try:
+        manager_again = runtime_again.optimizer.strategy.surrogate_manager
+        assert isinstance(manager_again, LocalSurrogateManager)
+        assert manager_again.targets == ["f", "g"]
+        assert isinstance(manager_again.surrogate, RBFSurrogate)
+        assert manager_again.surrogate.alpha == pytest.approx(0.123)
+    finally:
+        runtime_again.close()
 
 
 def test_saved_preset_keeps_pending_children_of_nested_optimizer(

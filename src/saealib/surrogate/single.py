@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, ClassVar, NamedTuple, cast
 
@@ -51,8 +52,38 @@ class _TargetSpec(NamedTuple):
     kind: str
     quantity: Callable[[int], Any]
     count: Callable[[Any], int]
+    indices: Callable[[Any], tuple[int, ...]]
     column: str
     objective: bool
+
+
+class _Column(NamedTuple):
+    name: str
+    channel: str
+    kind: str
+    quantity: Any
+    objective: int | None
+    constraint: int | None
+
+
+class _TargetInfo(NamedTuple):
+    name: str
+    levels: Any = None
+
+
+class _Table(NamedTuple):
+    specs: tuple[_TargetSpec, ...]
+    columns: tuple[_Column, ...]
+    names: list[str]
+    kinds: list[str]
+    accuracy: list[bool]
+    column_objectives: tuple[int | None, ...]
+    constraint_indices: tuple[int | None, ...]
+    x: np.ndarray
+    f: np.ndarray
+    y: np.ndarray
+    in_bounds: np.ndarray
+    population_x: np.ndarray | None
 
 
 def _objective_count(problem: Any) -> int:
@@ -63,10 +94,37 @@ def _constraint_count(problem: Any) -> int:
     return len(problem.constraints or ())
 
 
+def _objective_indices(problem: Any) -> tuple[int, ...]:
+    return tuple(range(int(problem.n_obj)))
+
+
+def _learned_constraint_indices(problem: Any) -> tuple[int, ...]:
+    constraints = tuple(problem.constraints or ())
+    return tuple(
+        index
+        for index, constraint in enumerate(constraints)
+        if not getattr(constraint, "computed", False)
+    )
+
+
 _TARGETS: Mapping[str, _TargetSpec] = {
-    "f": _TargetSpec("objective", _OBJECTIVE_TARGET, F, _objective_count, "f", True),
+    "f": _TargetSpec(
+        "objective",
+        _OBJECTIVE_TARGET,
+        F,
+        _objective_count,
+        _objective_indices,
+        "f",
+        True,
+    ),
     "g": _TargetSpec(
-        "constraint", _CONSTRAINT_TARGET, G, _constraint_count, "g", False
+        "constraint",
+        _CONSTRAINT_TARGET,
+        G,
+        _constraint_count,
+        _learned_constraint_indices,
+        "g",
+        False,
     ),
 }
 
@@ -147,19 +205,20 @@ def _channel_kind_of(manager: Any, name: str) -> str | None:
     return None
 
 
-def _columns_of(manager: Any) -> list[tuple[str, str, Any, int | None]]:
-    problem = manager.problem
-    columns: list[tuple[str, str, Any, int | None]] = []
-    for spec in manager._target_declarations:
-        columns.extend(
-            (
-                spec.channel,
-                spec.kind,
-                spec.quantity(index),
-                index if spec.objective else None,
+def _columns_for_specs(specs: Sequence[_TargetSpec], problem: Any) -> list[_Column]:
+    columns: list[_Column] = []
+    for spec in specs:
+        for index in spec.indices(problem):
+            columns.append(
+                _Column(
+                    f"{spec.column}[{index}]",
+                    spec.channel,
+                    spec.kind,
+                    spec.quantity(index),
+                    index if spec.objective else None,
+                    None if spec.objective else index,
+                )
             )
-            for index in range(spec.count(problem))
-        )
     return columns
 
 
@@ -168,15 +227,15 @@ def _target_columns(
 ) -> tuple[tuple[str, str, str, bool], ...]:
     columns: list[tuple[str, str, str, bool]] = []
     for spec in manager._target_declarations:
-        columns.extend(
-            (
-                f"{spec.column}[{index}]",
-                spec.channel,
-                spec.kind,
-                bool(spec.quantity(index).accuracy_target),
+        for index in spec.indices(problem):
+            columns.append(
+                (
+                    f"{spec.column}[{index}]",
+                    spec.channel,
+                    spec.kind,
+                    bool(spec.quantity(index).accuracy_target),
+                )
             )
-            for index in range(spec.count(problem))
-        )
     return tuple(columns)
 
 
@@ -187,38 +246,152 @@ def _target_channel_counts(manager: Any, problem: Any) -> dict[str, int]:
     return counts
 
 
-def _table_of(manager: Any, archive, population, encoder):
-    space = manager.problem.space
-    columns = _columns_of(manager)
+def _target_data(columns: Sequence[_Column], n_features: int | None) -> Data:
+    return Data(
+        n_features=n_features,
+        targets=tuple(_TargetInfo(column.name) for column in columns),
+    )
+
+
+def _accepted_fit_answer(answer: Any) -> bool:
+    return answer is True or answer is None
+
+
+def _refused_fit_answer(answer: Any) -> bool:
+    return isinstance(answer, str) and bool(answer)
+
+
+def _effective_targets(
+    manager: Any, problem: Any, n_features: int | None
+) -> tuple[tuple[_TargetSpec, ...], str | None]:
+    declarations = tuple(manager._target_declarations)
+    if not any(spec.channel == _CONSTRAINT_TARGET for spec in declarations):
+        return declarations, None
+    if not _learned_constraint_indices(problem):
+        return declarations, None
+    columns = _columns_for_specs(declarations, problem)
+    constraint_columns = [
+        column for column in columns if column.channel == _CONSTRAINT_TARGET
+    ]
+    objective_columns = [
+        column for column in columns if column.channel == _OBJECTIVE_TARGET
+    ]
+    if not constraint_columns or not objective_columns:
+        return declarations, None
+    answer = manager.surrogate.check_fit(_target_data(columns, n_features))
+    if _accepted_fit_answer(answer) or not _refused_fit_answer(answer):
+        return declarations, None
+    objective_answer = manager.surrogate.check_fit(
+        _target_data(objective_columns, n_features)
+    )
+    if not _accepted_fit_answer(objective_answer):
+        return declarations, None
+    fallback = tuple(
+        spec for spec in declarations if spec.channel != _CONSTRAINT_TARGET
+    )
+    return fallback, str(answer)
+
+
+def _warn_constraint_fallback(manager: Any, reason: str) -> None:
+    if getattr(manager, "_constraint_fallback_warned", False):
+        return
+    manager._constraint_fallback_warned = True
+    warnings.warn(
+        f"{type(manager).__name__} cannot learn the problem's constraints with "
+        f"{type(manager.surrogate).__name__}: {reason}; learning objective values "
+        "only. Use a surrogate that can fit the objective and constraint columns "
+        "to learn constraints.",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
+def _rows_objectives(rows: Any, n_rows: int) -> np.ndarray:
+    getter = getattr(rows, "get_array", None)
+    if callable(getter):
+        schema = getattr(rows, "schema", None)
+        if schema is None or "f" in schema:
+            try:
+                values = np.asarray(getter("f"), dtype=float)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                values = None
+            if values is not None:
+                if values.ndim == 1:
+                    values = values[:, None]
+                return values
+    return np.empty((n_rows, 0), dtype=float)
+
+
+def _table_of(manager: Any, archive, population, encoder) -> _Table:
+    problem = manager.problem
+    space = problem.space
     rows = manager.rows.source(Data(archive=archive, population=population))
     x = np.asarray(_collection_features(rows, space, encoder), dtype=float)
+    specs, fallback = _effective_targets(
+        manager, problem, x.shape[1] if x.ndim == 2 else None
+    )
+    if fallback is not None:
+        _warn_constraint_fallback(manager, fallback)
+    columns = _columns_for_specs(specs, problem)
     if columns:
         y = np.column_stack(
             [
-                np.asarray(quantity.values(Data(rows=rows)), dtype=float)
-                for _, _, quantity, _ in columns
+                np.asarray(column.quantity.values(Data(rows=rows)), dtype=float)
+                for column in columns
             ]
         )
     else:
         y = np.empty((len(rows), 0), dtype=float)
-    names = [name for name, _, _, _ in columns]
-    kinds = [kind for _, kind, _, _ in columns]
-    accuracy = [bool(quantity.accuracy_target) for _, _, quantity, _ in columns]
-    column_objectives = tuple(objective for _, _, _, objective in columns)
+    f = _rows_objectives(rows, len(rows))
+    names = [column.channel for column in columns]
+    kinds = [column.kind for column in columns]
+    accuracy = [bool(column.quantity.accuracy_target) for column in columns]
+    column_objectives = tuple(column.objective for column in columns)
+    constraint_indices = tuple(column.constraint for column in columns)
     in_bounds = _in_bounds_rows(rows)
     population_x = (
         None
         if population is None
         else np.asarray(_collection_features(population, space, encoder), dtype=float)
     )
-    return names, kinds, accuracy, column_objectives, x, y, in_bounds, population_x
+    return _Table(
+        specs,
+        tuple(columns),
+        names,
+        kinds,
+        accuracy,
+        column_objectives,
+        constraint_indices,
+        x,
+        f,
+        y,
+        in_bounds,
+        population_x,
+    )
 
 
 def _learn_with(
-    manager: Any, table, candidates, *, keep: bool, query: np.ndarray | None = None
+    manager: Any,
+    table: _Table,
+    candidates,
+    *,
+    keep: bool,
+    query: np.ndarray | None = None,
 ):
-    _names, _kinds, accuracy, column_objectives, x, y, in_bounds, population_x = table
-    ok = np.isfinite(y) & np.isfinite(x).all(axis=1)[:, None]
+    accuracy = table.accuracy
+    column_objectives = table.column_objectives
+    x = np.asarray(table.x, dtype=float)
+    f, y = table.f, table.y
+    in_bounds, population_x = table.in_bounds, table.population_x
+    if y.shape[1] == 0:
+        if keep:
+            if manager.accuracy_evaluator is not None:
+                manager.last_accuracy = SurrogateAccuracy()
+            return _Learned(manager.surrogate, [], 0)
+        if query is None:
+            raise ValidationError("candidate learning needs rows to predict")
+        return np.empty((len(query), 0), dtype=float), None, {}
+    ok = np.isfinite(y) & np.all(np.isfinite(x), axis=1)[:, None]
     parts: list[tuple[Any, Any]] = []
     value = std = None
     joints: dict[tuple[int, ...], tuple[Any, Any]] = {}
@@ -226,21 +399,17 @@ def _learn_with(
         if query is None:
             raise ValidationError("candidate learning needs rows to predict")
         value = np.full((len(query), y.shape[1]), np.nan, dtype=float)
-    source, scale = _search_transform(manager.rows, x.shape[1])
-    unit = (
-        (lambda values: np.asarray(values, dtype=float))
-        if scale is None
-        else scale.forward
-    )
+    source, _scale = _search_transform(manager.rows, x.shape[1])
 
     def data_at(indexes: np.ndarray) -> Data:
-        here = unit(x[indexes])
+        here = x[indexes]
 
         def distances_to(points: Any) -> np.ndarray:
-            return _array_distances(here, unit(points))
+            return _array_distances(here, points)
 
         return Data(
-            x=x[indexes],
+            x=here,
+            f=f[indexes],
             distances=distances_to,
             candidates=candidates,
             population_x=population_x,
@@ -322,8 +491,71 @@ def _fit_targeted(manager: Any, archive, population, comparator, feature_encoder
             'fit_scope="candidate"'
         )
     table = _table_of(manager, archive, population, feature_encoder)
-    manager._names, manager._kinds = table[0], table[1]
+    manager._names, manager._kinds = table.names, table.kinds
+    manager._fit_specs = table.specs
+    manager._fit_constraint_indices = table.constraint_indices
     manager._learned = _learn_with(manager, table, None, keep=True)
+
+
+def _prediction_channels(
+    manager: Any,
+    specs: Sequence[_TargetSpec],
+    names: list[str],
+    constraint_indices: tuple[int | None, ...],
+    value: np.ndarray,
+    std: np.ndarray | None,
+    joints: dict[str, tuple[Any, Any]],
+    n_rows: int,
+) -> dict[str, PredictionChannel]:
+    channels: dict[str, PredictionChannel] = {}
+    problem = manager.problem
+    constraint_width = len(problem.constraints or ())
+    order = list(dict.fromkeys(spec.channel for spec in specs))
+    kinds = {spec.channel: spec.kind for spec in specs}
+    for channel_name in order:
+        positions = [index for index, name in enumerate(names) if name == channel_name]
+        covariance, samples = joints.get(channel_name, (None, None))
+        if channel_name == _CONSTRAINT_TARGET:
+            if constraint_width == 0:
+                continue
+            channel_value = np.full((n_rows, constraint_width), np.nan, dtype=float)
+            for position in positions:
+                target = constraint_indices[position]
+                if target is not None:
+                    channel_value[:, target] = value[:, position]
+            channel_std = None
+            if std is not None:
+                channel_std = np.full((n_rows, constraint_width), np.nan, dtype=float)
+                for position in positions:
+                    target = constraint_indices[position]
+                    if target is not None:
+                        channel_std[:, target] = std[:, position]
+            if len(positions) != constraint_width:
+                covariance = samples = None
+            if channel_std is not None:
+                for target, constraint in enumerate(problem.constraints or ()):
+                    if getattr(constraint, "computed", False):
+                        channel_std[:, target] = 0.0
+            channels[channel_name] = PredictionChannel(
+                value=channel_value,
+                std=channel_std,
+                covariance=covariance,
+                samples=samples,
+                kind=kinds[channel_name],
+            )
+            continue
+        if not positions:
+            continue
+        channel_value = value[:, positions]
+        channel_std = None if std is None else std[:, positions]
+        channels[channel_name] = PredictionChannel(
+            value=channel_value,
+            std=channel_std,
+            covariance=covariance,
+            samples=samples,
+            kind=kinds[channel_name],
+        )
+    return channels
 
 
 def _predict_targeted(
@@ -333,17 +565,19 @@ def _predict_targeted(
     if manager.fit_scope.one_fit:
         if refit or getattr(manager, "_learned", None) is None:
             _fit_targeted(manager, archive, population, comparator, encoder)
-        names, kinds = manager._names, manager._kinds
-        channel_names = list(dict.fromkeys(names))
+        specs = manager._fit_specs
+        names = manager._names
+        constraint_indices = manager._fit_constraint_indices
         value, std, found = manager._learned(q)
         joints = _channel_joints(manager.surrogate, names, found)
     else:
         table = _table_of(manager, archive, population, encoder)
-        names, kinds = table[0], table[1]
-        channel_names = list(dict.fromkeys(names))
+        specs = table.specs
+        names = table.names
+        constraint_indices = table.constraint_indices
         value = np.full((len(q), len(names)), np.nan, dtype=float)
         std = None
-        joints = {}
+        joints: dict[str, tuple[Any, Any]] = {}
         groups = _checked_groups(manager.fit_scope.groups(Data(candidates=q)), len(q))
         for group in groups:
             values, deviations, found = _learn_with(
@@ -357,17 +591,9 @@ def _predict_targeted(
                 std[group] = deviations
             if len(group) == len(q):
                 joints = channel_joints
-    channels: dict[str, PredictionChannel] = {}
-    for name in channel_names:
-        positions = [index for index, item in enumerate(names) if item == name]
-        covariance, samples = joints.get(name, (None, None))
-        channels[name] = PredictionChannel(
-            value=value[:, positions],
-            std=None if std is None else std[:, positions],
-            covariance=covariance,
-            samples=samples,
-            kind=kinds[positions[0]],
-        )
+    channels = _prediction_channels(
+        manager, specs, names, constraint_indices, value, std, joints, len(q)
+    )
     return SurrogatePrediction(channels=channels)
 
 

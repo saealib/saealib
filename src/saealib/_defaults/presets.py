@@ -210,8 +210,29 @@ def _add_deferred_surrogate(
     params["surrogate_manager"] = {
         "type": default["type"],
         "params": {"surrogate": surrogate_spec},
+        "_registry_stage_metadata": {"_deferred_default_surrogate": True},
     }
     return {**spec, "params": params}
+
+
+def _carry_deferred_surrogate_marker(spec: Any, strategy: Any) -> Any:
+    """Keep the deferred default manager marker when saving a loaded preset."""
+    manager = getattr(strategy, "surrogate_manager", None)
+    if not getattr(manager, "_deferred_default_surrogate", False):
+        return spec
+    if not isinstance(spec, Mapping):
+        return spec
+    params = spec.get("params")
+    if not isinstance(params, Mapping):
+        return spec
+    manager_spec = params.get("surrogate_manager")
+    if not isinstance(manager_spec, Mapping):
+        return spec
+    marked = {
+        **manager_spec,
+        "_registry_stage_metadata": {"_deferred_default_surrogate": True},
+    }
+    return {**spec, "params": {**params, "surrogate_manager": marked}}
 
 
 def _placed_strategy_children(
@@ -365,6 +386,7 @@ def _optimizer_params(
                     strategy, position=strategy_position, policy=policy
                 )
                 _require_saved_strategy_children(strategy, {}, spec, strategy_position)
+            spec = _carry_deferred_surrogate_marker(spec, strategy)
             params[name] = _strip_params(spec, *_STRIPPED_PARAMS)
             continue
         value = getattr(opt, name, None)

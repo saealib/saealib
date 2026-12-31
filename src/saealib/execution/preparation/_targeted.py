@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -76,6 +77,7 @@ def _missing_channel_diagnostics(
     position: Any,
     component: Any,
     missing: set[str],
+    problem: Any = None,
 ) -> list[Diagnostic]:
     from saealib.execution.preparation._flow import _facts_of
 
@@ -83,7 +85,7 @@ def _missing_channel_diagnostics(
         return []
     found: list[Diagnostic] = []
     seen: set[tuple[Any, str]] = set()
-    for flow in _facts_of(part).flows:
+    for flow in _facts_of(part, problem).flows:
         if flow.manager_position != position:
             continue
         for path, readings in flow.readings:
@@ -186,28 +188,106 @@ def _fit_diagnostic(
     )
 
 
+def _learnable_constraints(problem: Any) -> list[Any]:
+    return [
+        constraint
+        for constraint in (getattr(problem, "constraints", None) or ())
+        if not getattr(constraint, "computed", False)
+    ]
+
+
+def _manager_learns_constraints(component: Any, problem: Any) -> bool | None:
+    declarations = _declarations_of(component)
+    if declarations is not None:
+        return any(spec.channel == "constraint" for spec in declarations)
+    from saealib.surrogate.manager import (
+        _FROM_TRAINING_SET,
+        _PREDICTS,
+        CompositeSurrogateManager,
+    )
+    from saealib.surrogate.training_set import _target_kind_of
+
+    if isinstance(component, CompositeSurrogateManager):
+        results = [
+            _manager_learns_constraints(child, problem)
+            for child in component.managers.values()
+        ]
+        if any(result is True for result in results):
+            return True
+        if any(result is None for result in results):
+            return None
+        return False
+    training_set = getattr(component, "training_set", None)
+    if training_set is not None:
+        try:
+            kind = _target_kind_of(training_set)
+        except Exception:
+            return None
+        return kind == "constraint"
+    try:
+        stated = _PREDICTS.read(component)
+    except Exception:
+        return None
+    if isinstance(stated, str):
+        if stated == _FROM_TRAINING_SET:
+            return None
+        if stated == "constraint":
+            return True
+        if stated == "unknown":
+            return None
+        return False
+    if isinstance(stated, Mapping):
+        kinds = list(stated.values())
+        if any(kind == "constraint" for kind in kinds):
+            return True
+        if any(kind == _FROM_TRAINING_SET for kind in kinds):
+            return None
+        if all(kind in ("objective", "score") for kind in kinds):
+            return False
+        return None
+    return None
+
+
 def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic, ...]:
     found: list[Diagnostic] = []
     for position in part.positions:
         component = part.tree[position]
         if not _carries_role(component, "surrogate_manager"):
             continue
-        if _declarations_of(component) is None:
-            continue
         parent = part.tree.parent_of(position)
         if parent is not None and _carries_role(part.tree[parent], "surrogate_manager"):
+            if _declarations_of(component) is not None:
+                found.append(
+                    _diagnostic(
+                        "unsupported_surrogate_targets",
+                        f"{type(component).__name__} with targets is not supported "
+                        f"inside {type(part.tree[parent]).__name__} yet.",
+                        position,
+                        resolutions=(
+                            "Use the manager with targets directly, or keep "
+                            "training_set for a composite child.",
+                        ),
+                    )
+                )
+            continue
+        if _learnable_constraints(problem) and (
+            _manager_learns_constraints(component, problem) is False
+        ):
             found.append(
                 _diagnostic(
-                    "unsupported_surrogate_targets",
-                    f"{type(component).__name__} with targets is not supported "
-                    f"inside {type(part.tree[parent]).__name__} yet.",
+                    "constraints_not_learned",
+                    f"{type(component).__name__} does not learn the problem's "
+                    "constraints; an explicit manager is used as configured. The "
+                    "default manager learns the objective and all constraints.",
                     position,
+                    severity=Severity.WARNING,
                     resolutions=(
-                        "Use the manager with targets directly, or keep training_set "
-                        "for a composite child.",
+                        "Add 'g' to targets, use a constraint training set, or omit "
+                        "surrogate to use the default manager.",
                     ),
                 )
             )
+        if _declarations_of(component) is None:
             continue
         from saealib.surrogate.single import (
             _target_channel_counts,
@@ -215,7 +295,8 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         )
 
         columns = _target_columns(component, problem)
-        if not columns:
+        counts = _target_channel_counts(component, problem)
+        if not columns and not any(count > 0 for count in counts.values()):
             found.append(
                 _diagnostic(
                     "empty_targets",
@@ -230,12 +311,15 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
                 )
             )
             continue
-        counts = _target_channel_counts(component, problem)
         missing_channels = {name for name, count in counts.items() if count == 0}
         found.extend(
-            _missing_channel_diagnostics(part, position, component, missing_channels)
+            _missing_channel_diagnostics(
+                part, position, component, missing_channels, problem
+            )
         )
         found.extend(_selection_diagnostics(component, position))
+        if not columns:
+            continue
         items = tuple(_TargetInfo(name) for name, _, _, _ in columns)
         surrogate = getattr(component, "surrogate", None)
         if surrogate is None:
@@ -243,6 +327,45 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         n_features = _feature_width(part, problem)
         diagnostic = _fit_diagnostic(surrogate, items, n_features, position)
         if diagnostic is not None:
+            objective_items = tuple(
+                _TargetInfo(name)
+                for name, channel, _, _ in columns
+                if channel == "objective"
+            )
+            constraint_items = tuple(
+                _TargetInfo(name)
+                for name, channel, _, _ in columns
+                if channel == "constraint"
+            )
+            if (
+                diagnostic.code == "check_fit_refused"
+                and objective_items
+                and constraint_items
+            ):
+                objective_diagnostic = _fit_diagnostic(
+                    surrogate, objective_items, n_features, position
+                )
+                if objective_diagnostic is None:
+                    found.append(
+                        _diagnostic(
+                            "constraint_learning_fallback",
+                            f"{type(component).__name__} cannot learn the problem's "
+                            f"constraints with {type(surrogate).__name__}: "
+                            f"{diagnostic.message}. Learning objective values only.",
+                            position,
+                            severity=Severity.WARNING,
+                            resolutions=(
+                                "Use a surrogate that can fit the objective and "
+                                "constraint columns to learn constraints.",
+                            ),
+                        )
+                    )
+                    found.extend(
+                        _missing_channel_diagnostics(
+                            part, position, component, {"constraint"}, problem
+                        )
+                    )
+                    continue
             found.append(diagnostic)
             continue
         objective_items = tuple(

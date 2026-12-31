@@ -247,7 +247,9 @@ class _RecordingScaled(ViolationAggregator):
 
 
 def test_aggregator_receives_matching_x_and_raw_g_without_evaluations() -> None:
-    constraints = [InequalityConstraint(lambda x: float(x[0] + x[1]), threshold=0.4)]
+    constraints = [
+        InequalityConstraint(lambda x: float(x[0] + x[1]), threshold=0.4, computed=True)
+    ]
     problem = Problem(
         func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         dim=2,

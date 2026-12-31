@@ -140,7 +140,10 @@ def _resolve_surrogate(
     if isinstance(surrogate, str):
         if surrogate.lower() == "rbf":
             return _build_components_from_spec_static(
-                preset["surrogate_manager"], problem.dim
+                preset["surrogate_manager"],
+                problem.dim,
+                problem=problem,
+                default=True,
             )
         raise ValidationError(
             f"Unknown surrogate: {surrogate!r}. "
@@ -150,6 +153,8 @@ def _resolve_surrogate(
         preset["surrogate_manager"],
         problem.dim,
         surrogate=surrogate,
+        problem=problem,
+        default=True,
     )
 
 

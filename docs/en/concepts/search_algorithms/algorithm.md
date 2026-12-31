@@ -66,9 +66,9 @@ At construction, `GA` copies `crossover.prob` and `mutation.prob_var` into the d
 
 For each parent pair, `GA` uses the current `crossover.prob` to make one crossover decision for all variable types. Changing `prob` on a built-in integer or categorical crossover has no effect on that decision. Pass explicit operators to set per-type mutation rates or the integer crossover’s `prob_var`.
 
-Even for operators supplied per type, `n_children`/`n_parents` must match the continuous-variable `crossover`.
-A mismatch raises `ConfigurationError`.
-This is because `GA` splits parent individuals into columns by variable type, applies each operator only to its corresponding columns, and then reassembles the results into a single individual — an implementation under which the number of children and parents must not diverge between types.
+For each variable type present in the problem, the corresponding crossover's `n_children`/`n_parents` must match the continuous-variable `crossover`; a mismatch raises `ConfigurationError` when the problem is checked or asked.
+Operators for variable types the problem does not contain are ignored, so a continuous-only problem accepts a 3-parent, 1-child crossover such as `PymooCrossover(PCX())` without matching the unused integer and categorical defaults.
+This is because `GA` splits parent individuals into columns by variable type, applies each operator only to its corresponding columns, and then reassembles the results into a single individual — an implementation under which active types must not diverge in child and parent counts.
 The default batch mode calls each type-specific operator's batch method on its columns.
 `variation_execution="sequential"` uses the per-pair/per-individual routing and preserves its random-number sequence.
 

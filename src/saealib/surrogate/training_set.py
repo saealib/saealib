@@ -203,15 +203,20 @@ def _archive_like_candidates(archive: Any, space: Any, feature_encoder: Any) -> 
 
 
 def _rows_for_indices(
-    archive: Archive, indices: np.ndarray, target: str
+    archive: Archive,
+    indices: np.ndarray,
+    target: str,
+    columns: np.ndarray | None = None,
 ) -> TrainingData:
     """Return the selected archive rows, using dense storage when available."""
     rows = _dense_archive_rows(archive, indices, target)
     if rows is not None:
-        return TrainingData(train_x=rows[0], train_y=rows[1])
-    return TrainingData(
-        train_x=archive.x[indices], train_y=getattr(archive, target)[indices]
-    )
+        train_y = rows[1] if columns is None else rows[1][:, columns]
+        return TrainingData(train_x=rows[0], train_y=train_y)
+    train_y = getattr(archive, target)[indices]
+    if columns is not None:
+        train_y = train_y[:, columns]
+    return TrainingData(train_x=archive.x[indices], train_y=train_y)
 
 
 def _finite_target_mask(values: Any) -> np.ndarray:
@@ -281,6 +286,24 @@ def _finite_training_data(data: TrainingData) -> TrainingData:
     )
 
 
+def _learned_constraint_columns(problem: Any, width: int, owner: str) -> np.ndarray:
+    """Return the columns of constraints that the surrogate learns."""
+    constraints = tuple(getattr(problem, "constraints", None) or ())
+    if len(constraints) != width:
+        return np.arange(width, dtype=np.intp)
+    columns = [
+        index
+        for index in range(width)
+        if not getattr(constraints[index], "computed", False)
+    ]
+    if not columns:
+        raise ValidationError(
+            f"{owner} has no constraint columns to learn: every constraint is "
+            "computed=True and evaluated directly"
+        )
+    return np.asarray(columns, dtype=np.intp)
+
+
 def _knn_data(
     collection: Archive,
     target: str,
@@ -297,10 +320,17 @@ def _knn_data(
     if candidate_x is None:
         raise ValidationError(f"{owner} requires candidate_x.")
     if target == "g":
-        _constraint_values(collection, owner)
+        raw_values = _constraint_values(collection, owner)
+        columns: np.ndarray | None = _learned_constraint_columns(
+            component.problem, raw_values.shape[1], owner
+        )
+        values = raw_values[:, columns]
+    else:
+        columns = None
+        values = collection.get_array(target)
     mask: np.ndarray | None = None
     if exclude_nonfinite:
-        mask = _finite_target_mask(collection.get_array(target))
+        mask = _finite_target_mask(values)
         if not mask.all() and mask.any():
             _warn_excluded_training_rows(len(mask) - int(np.count_nonzero(mask)))
         usable = np.flatnonzero(mask)
@@ -310,7 +340,7 @@ def _knn_data(
     dense = _dense_feature_path(space, effective)
     if not len(collection):
         features = _collection_features(collection, space, effective)
-        return TrainingData(train_x=features, train_y=collection.get_array(target))
+        return TrainingData(train_x=features, train_y=values)
     rows = _Source(collection, component.problem, effective)
     source, search = _search_transform(component, np.shape(candidate_x)[-1], rows)
     if (
@@ -321,11 +351,9 @@ def _knn_data(
         rows = source
     if dense and search is None and (mask is None or mask.all()):
         idx, _ = collection.get_knn(candidate_x, n_neighbors)
-        return _rows_for_indices(collection, idx, target)
+        return _rows_for_indices(collection, idx, target, columns)
     if not len(usable):
-        return TrainingData(
-            train_x=rows.features[usable], train_y=collection.get_array(target)[usable]
-        )
+        return TrainingData(train_x=rows.features[usable], train_y=values[usable])
     if search is not None:
         coordinates = rows.searched(search)[usable]
         point = search.forward(candidate_x)
@@ -334,9 +362,7 @@ def _knn_data(
         point = np.asarray(candidate_x, dtype=float).reshape(-1)
     local, _ = _nearest_rows(coordinates, point, n_neighbors)
     idx = usable[local]
-    return TrainingData(
-        train_x=rows.features[idx], train_y=collection.get_array(target)[idx]
-    )
+    return TrainingData(train_x=rows.features[idx], train_y=values[idx])
 
 
 def _require_archive_rows(archive: Any, owner: str) -> None:
@@ -693,7 +719,11 @@ class ConstraintObjectiveSet(TrainingSet):
     target_kind = _CONSTRAINT_TARGET
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        g = _constraint_values(archive, "ConstraintObjectiveSet")
+        g_full = _constraint_values(archive, "ConstraintObjectiveSet")
+        columns = _learned_constraint_columns(
+            self.problem, g_full.shape[1], "ConstraintObjectiveSet"
+        )
+        g = g_full[:, columns]
         mask = (
             _usable_target_mask(g)
             if _target_kind_of(self) in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET)

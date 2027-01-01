@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 
@@ -69,3 +72,15 @@ def test_error_messages_use_public_component_paths() -> None:
         match=r"^surrogate\.rbf_kernel\.Gaussian\.length_scale is unresolved",
     ):
         sl.surrogate.rbf_kernel.Gaussian().evaluate(np.zeros((1, 1)))
+
+
+def test_importing_saealib_does_not_compute_public_class_names() -> None:
+    script = (
+        "import sys\n"
+        "import saealib\n"
+        "names = sys.modules['saealib._component_names']\n"
+        "assert 'saealib.core' not in sys.modules\n"
+        "assert not names._MODULE_NAMES\n"
+        "assert not names._NAMES\n"
+    )
+    subprocess.run([sys.executable, "-B", "-c", script], check=True, timeout=60)

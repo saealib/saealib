@@ -162,16 +162,10 @@ def _origin(target: Any) -> tuple[str, str]:
     """Return where a class or function is defined."""
     qualname = str(getattr(target, "__qualname__", target.__name__))
     if isinstance(target, type):
-        path = _class_path(target)
-        suffix = f".{qualname}"
-        if path.endswith(suffix):
-            return path[: -len(suffix)], qualname
-        module, separator, name = path.rpartition(".")
-        return (module if separator else "", name or qualname)
-    return (
-        str(getattr(target, "__module__", "")),
-        qualname,
-    )
+        module = type.__dict__["__module__"].__get__(target, type)
+    else:
+        module = getattr(target, "__module__", "")
+    return (module if isinstance(module, str) else ""), qualname
 
 
 def register(name: str | None = None) -> Callable[[T], T]:

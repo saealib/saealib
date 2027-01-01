@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib
+import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -50,6 +52,7 @@ def test_old_registered_names_cover_the_current_builtin_registry() -> None:
     pairs = _old_registered_names()
     assert len(pairs) == 62
     assert set(pairs.values()) == set(_registry._BUILTIN_REGISTRY)
+    assert frozenset(pairs) == _migration._OLD_REGISTERED_NAMES
 
 
 @pytest.mark.parametrize("version", [None, 1, 2, 3])
@@ -119,12 +122,13 @@ def test_current_preset_keeps_user_registered_component_name() -> None:
         def __init__(self, k: int = 5) -> None:
             self.k = k
 
+    name = "PresetUserComponent"
     missing = object()
-    previous = _registry._REGISTRY.get("GA", missing)
+    previous = _registry._REGISTRY.get(name, missing)
     try:
-        _registry.register("GA")(User)
+        _registry.register(name)(User)
         spec = to_spec(User())
-        assert spec == {"type": "GA", "params": {"k": 5}}
+        assert spec == {"type": name, "params": {"k": 5}}
 
         loaded = load_preset({"schema_version": 4, "strategy": spec})
 
@@ -132,9 +136,81 @@ def test_current_preset_keeps_user_registered_component_name() -> None:
         assert loaded["strategy"].k == 5
     finally:
         if previous is missing:
-            _registry._REGISTRY.pop("GA", None)
+            _registry._REGISTRY.pop(name, None)
         else:
-            _registry._REGISTRY["GA"] = previous
+            _registry._REGISTRY[name] = previous
+
+
+def test_registering_an_earlier_registered_short_name_is_refused() -> None:
+    class Custom(Component):
+        pass
+
+    for old_name, new_name in _old_registered_names().items():
+        with pytest.raises(ValidationError) as raised:
+            _registry.register(old_name)(Custom)
+        message = str(raised.value)
+        assert old_name in message
+        assert new_name in message
+        assert old_name not in _registry._REGISTRY
+
+
+def test_earlier_preset_keeps_custom_registered_name_matching_renamed() -> None:
+    class MutationPolynomial(Component):
+        def __init__(self, prob_var: float = 0.3, eta: float = 20.0) -> None:
+            self.prob_var = prob_var
+            self.eta = eta
+
+    name = "MutationPolynomial"
+    missing = object()
+    previous = _registry._REGISTRY.get(name, missing)
+    try:
+        _registry.register()(MutationPolynomial)
+        document = {
+            "schema_version": 3,
+            "strategy": {
+                "type": name,
+                "params": {"prob_var": 0.25, "eta": 15.0},
+            },
+        }
+
+        converted = _migration._converted_preset_document(document)
+        assert converted["strategy"]["type"] == name
+        loaded = load_preset(document)
+        assert type(loaded["strategy"]) is MutationPolynomial
+        assert loaded["strategy"].prob_var == pytest.approx(0.25)
+        assert loaded["strategy"].eta == pytest.approx(15.0)
+    finally:
+        if previous is missing:
+            _registry._REGISTRY.pop(name, None)
+        else:
+            _registry._REGISTRY[name] = previous
+
+
+def test_earlier_preset_keeps_custom_module_dotted_path_matching_a_renamed_module(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = ModuleType("algorithms")
+
+    class PSO(Component):
+        def __init__(self, size: int = 5) -> None:
+            self.size = size
+
+    PSO.__module__ = module.__name__
+    setattr(module, "PSO", PSO)
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    document = {
+        "schema_version": 3,
+        "strategy": {
+            "type": "algorithms.PSO",
+            "params": {"size": 7},
+        },
+    }
+
+    converted = _migration._converted_preset_document(document)
+    assert converted["strategy"]["type"] == "algorithms.PSO"
+    loaded = load_preset(document)
+    assert type(loaded["strategy"]) is PSO
+    assert loaded["strategy"].size == 7
 
 
 @pytest.mark.parametrize("version", [1, 3, 4])
@@ -278,10 +354,21 @@ def test_old_public_driving_paths_convert_to_the_split_modules() -> None:
     )
     old = {
         "schema_version": 3,
-        "optimizer": {"type": "execution.driving.Optimizer", "params": {}},
+        "optimizer": {
+            "type": "saealib.execution.driving.Optimizer",
+            "params": {},
+        },
     }
     converted = _migration._converted_preset_document(old)
     assert converted["optimizer"]["type"] == "execution.optimizer.Optimizer"
+    unprefixed = {
+        "schema_version": 3,
+        "optimizer": {"type": "execution.driving.Optimizer", "params": {}},
+    }
+    assert (
+        _migration._converted_preset_document(unprefixed)["optimizer"]["type"]
+        == "execution.driving.Optimizer"
+    )
 
 
 def test_literal_user_data_and_shared_values_are_not_rewritten() -> None:
@@ -587,7 +674,7 @@ def test_literal_payload_keeps_keys_and_strings_but_migrates_nested_specs() -> N
     assert payload == {
         "type": "opaque",
         "feedback_builder": "CrossoverSBX",
-        "meta": {"type": "saealib.crossover.SBX", "params": {"prob": 0.5}},
+        "meta": {"type": "CrossoverSBX", "params": {"prob": 0.5}},
         "steps": [{"type": "transform.Log"}],
     }
     assert payload is not literal

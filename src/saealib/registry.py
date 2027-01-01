@@ -61,6 +61,7 @@ from typing import Any, Protocol, TypeVar, cast
 import numpy as np
 
 from saealib._component_names import _class_path, _component_name
+from saealib._migration import _old_registered_replacement
 from saealib.component._direction import _Directed
 from saealib.component._transforms import _given_steps, _own_setting
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
@@ -200,6 +201,14 @@ def register(name: str | None = None) -> Callable[[T], T]:
 
     def _decorator(cls: T) -> T:
         key = name or cls.__name__
+        old_replacement = _old_registered_replacement(key)
+        if old_replacement is not None:
+            raise ValidationError(
+                f"the name {key!r} is already registered for "
+                f"{old_replacement.removeprefix('saealib.')}; register "
+                f"{_component_name(cls)} under another name with "
+                "register(name=...)"
+            )
         held = _REGISTRY.get(key)
         if held is not None and held is not cls and _origin(held) != _origin(cls):
             raise ValidationError(

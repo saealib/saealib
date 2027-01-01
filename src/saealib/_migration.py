@@ -1215,28 +1215,100 @@ _OLD_TO_NEW: dict[str, str] = {
     ),
 }
 
+_OLD_REGISTERED_NAMES = frozenset(
+    {
+        "AllRows",
+        "BatchExpectedImprovement",
+        "BoundReflect",
+        "BoundReinit",
+        "BoundsScaling",
+        "CORSDistance",
+        "ComparatorWorstFallback",
+        "CrossoverBLXAlpha",
+        "CubicKernel",
+        "DirectStrategy",
+        "EvaluateAll",
+        "F",
+        "FidelityEvaluation",
+        "FidelityPromotion",
+        "G",
+        "GA",
+        "GaussianKernel",
+        "GenerationBasedStrategy",
+        "GradientRepair",
+        "IndividualBasedStrategy",
+        "Islands",
+        "KNNObjectiveSet",
+        "LinearKernel",
+        "LocalSurrogateManager",
+        "LogTransform",
+        "MaternKernel",
+        "MeanPrediction",
+        "MixedFeedback",
+        "MultiquadricKernel",
+        "MutationUniform",
+        "NearestRows",
+        "NoFeedback",
+        "Optimizer",
+        "OrderCrossover",
+        "PSO",
+        "PerCandidate",
+        "PopulationRows",
+        "PreSelectionStrategy",
+        "PredictedFeedback",
+        "RBFSurrogate",
+        "RangeScaling",
+        "RatioEvaluation",
+        "RepeatedEvaluation",
+        "SequenceMutation",
+        "SequentialSelection",
+        "Shared",
+        "SingleSurrogateManager",
+        "StandardScaling",
+        "SteadyStateStrategy",
+        "SwapMutation",
+        "Termination",
+        "ThinPlateSplineKernel",
+        "TopKEvaluation",
+        "TrueOnlyFeedback",
+        "TruncationSelection",
+        "ViolationAggregator",
+        "WinRateAcquisition",
+        "f_target",
+        "max_fe",
+        "max_gen",
+        "max_steps",
+        "stalled",
+    }
+)
 
 _LITERAL_PREFIX = "literal:"
 _IMPORT_FINDER_MARK = "_saealib_name_migration_finder"
 
 
+def _old_registered_replacement(name: str) -> str | None:
+    if name not in _OLD_REGISTERED_NAMES:
+        return None
+    return _OLD_TO_NEW.get(f"saealib.{name}")
+
+
 def _replacement_for(name: str) -> str | None:
     if not name:
         return None
-    key = name if name.startswith("saealib.") else f"saealib.{name}"
-    mapped = _OLD_TO_NEW.get(key)
+    if not name.startswith("saealib."):
+        return _old_registered_replacement(name)
+    mapped = _OLD_TO_NEW.get(name)
     if mapped is not None:
         return mapped
-    if name.startswith("saealib."):
-        parts = name.split(".")
-        for split in range(len(parts) - 1, 1, -1):
-            prefix = ".".join(parts[:split])
-            mapped_prefix = _OLD_TO_NEW.get(prefix)
-            if mapped_prefix is None or mapped_prefix.startswith(_LITERAL_PREFIX):
-                continue
-            suffix = ".".join(parts[split:])
-            if suffix and suffix.split(".")[0].startswith("_"):
-                return f"{mapped_prefix}.{suffix}"
+    parts = name.split(".")
+    for split in range(len(parts) - 1, 1, -1):
+        prefix = ".".join(parts[:split])
+        mapped_prefix = _OLD_TO_NEW.get(prefix)
+        if mapped_prefix is None or mapped_prefix.startswith(_LITERAL_PREFIX):
+            continue
+        suffix = ".".join(parts[split:])
+        if suffix and suffix.split(".")[0].startswith("_"):
+            return f"{mapped_prefix}.{suffix}"
     return None
 
 

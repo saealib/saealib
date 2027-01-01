@@ -2107,6 +2107,147 @@ def test_object_custom_columns_keep_container_cells_through_evaluation(
                     assert cell == value
 
 
+def test_string_bytes_and_byte_swapped_columns_flow_through_archives_and_extract(
+    checked_runtime: Any,
+) -> None:
+    class NamedColumns(Algorithm):
+        reads = ("archives.main",)
+        writes = ("archives.snapshot",)
+
+        def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+            del problem
+            return [
+                PopulationAttribute("operator", np.dtype("U8"), (), default=""),
+                PopulationAttribute("raw", np.dtype("S8"), (), default=b""),
+                PopulationAttribute("swapped", np.dtype(">f8"), (), default=0.0),
+                PopulationAttribute("pair", np.dtype("U4"), (2,), default=""),
+            ]
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = _candidate(population, [[0.4, 0.5]])
+            candidates.update_array("operator", np.array(["c"], dtype="U8"))
+            candidates.update_array("raw", np.array([b"z"], dtype="S8"))
+            candidates.update_array("swapped", np.array([3.5], dtype=">f8"))
+            candidates.update_array("pair", np.array([["cc", "dd"]], dtype="U4"))
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del offspring, feedback, comparator
+            if len(self.archives["main"]):
+                self.archives["snapshot"] = self.archives["main"]
+            return population
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=_direct(NamedColumns()),
+        initializer=_RowsInitializer(
+            [[0.2, 0.3], [0.7, 0.8]],
+            operator=np.array(["ab", ""], dtype="U8"),
+            raw=np.array([b"xy", b""], dtype="S8"),
+            swapped=np.array([1.5, 2.5], dtype=">f8"),
+            pair=np.array([["aa", "bb"], ["", ""]], dtype="U4"),
+        ),
+        termination=max_gen(1),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        main = observation.archives["main"]
+        pareto = observation.archives["pareto"]
+        evaluations = observation.archives["evaluations"]
+        snapshot = observation.archives["snapshot"]
+        population = observation.population
+        assert main.get_array("operator").dtype == np.dtype("U8")
+        assert main.get_array("operator").tolist() == ["ab", "", "c"]
+        assert main.get_array("raw").dtype == np.dtype("S8")
+        assert main.get_array("raw").tolist() == [b"xy", b"", b"z"]
+        assert main.get_array("swapped").dtype == np.dtype(">f8")
+        np.testing.assert_array_equal(main.get_array("swapped"), [1.5, 2.5, 3.5])
+        assert main.get_array("pair").tolist() == [
+            ["aa", "bb"],
+            ["", ""],
+            ["cc", "dd"],
+        ]
+        for archive in (pareto, snapshot, population):
+            assert archive.get_array("operator").dtype == np.dtype("U8")
+            assert archive.get_array("raw").dtype == np.dtype("S8")
+            assert archive.get_array("swapped").dtype == np.dtype(">f8")
+            assert archive.get_array("pair").dtype == np.dtype("U4")
+            assert len(archive) > 0
+            for row in range(len(archive)):
+                matches = np.flatnonzero(
+                    np.all(
+                        np.isclose(
+                            main.get_array("x"),
+                            archive.get_array("x")[row],
+                        ),
+                        axis=1,
+                    )
+                )
+                assert len(matches) == 1
+                main_row = int(matches[0])
+                assert (
+                    archive.get_array("operator")[row]
+                    == main.get_array("operator")[main_row]
+                )
+                assert archive.get_array("raw")[row] == main.get_array("raw")[main_row]
+                assert (
+                    archive.get_array("swapped")[row]
+                    == main.get_array("swapped")[main_row]
+                )
+                np.testing.assert_array_equal(
+                    archive.get_array("pair")[row],
+                    main.get_array("pair")[main_row],
+                )
+        assert evaluations.get_array("operator").dtype == np.dtype("U8")
+        assert set(evaluations.get_array("operator").tolist()) == {"ab", "", "c"}
+        assert evaluations.get_array("raw").dtype == np.dtype("S8")
+        assert set(evaluations.get_array("raw").tolist()) == {b"xy", b"", b"z"}
+        assert evaluations.get_array("swapped").dtype == np.dtype(">f8")
+        assert set(evaluations.get_array("swapped").tolist()) == {1.5, 2.5, 3.5}
+        assert {tuple(row) for row in evaluations.get_array("pair").tolist()} == {
+            ("aa", "bb"),
+            ("", ""),
+            ("cc", "dd"),
+        }
+        for archive in (main, pareto, evaluations, snapshot):
+            extracted = archive.extract(np.arange(len(archive), dtype=np.intp))
+            assert extracted.get_array("operator").dtype == np.dtype("U8")
+            assert extracted.get_array("raw").dtype == np.dtype("S8")
+            assert extracted.get_array("swapped").dtype == np.dtype(">f8")
+            assert extracted.get_array("pair").dtype == np.dtype("U4")
+            assert (
+                extracted.get_array("operator").tolist()
+                == archive.get_array("operator").tolist()
+            )
+            assert (
+                extracted.get_array("raw").tolist() == archive.get_array("raw").tolist()
+            )
+            np.testing.assert_array_equal(
+                extracted.get_array("swapped"),
+                archive.get_array("swapped"),
+            )
+            assert (
+                extracted.get_array("pair").tolist()
+                == archive.get_array("pair").tolist()
+            )
+        extracted_population = population.extract(
+            np.arange(len(population), dtype=np.intp)
+        )
+        assert extracted_population.get_array("operator").dtype == np.dtype("U8")
+        assert extracted_population.get_array("raw").dtype == np.dtype("S8")
+        assert extracted_population.get_array("swapped").dtype == np.dtype(">f8")
+        assert (
+            extracted_population.get_array("operator").tolist()
+            == population.get_array("operator").tolist()
+        )
+        assert (
+            extracted_population.get_array("raw").tolist()
+            == population.get_array("raw").tolist()
+        )
+
+
 def test_mutable_object_cells_are_isolated_on_assignment_and_reads(
     checked_runtime: Any,
 ) -> None:

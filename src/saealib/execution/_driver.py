@@ -233,6 +233,7 @@ from saealib.planning import (
     _combine_plan_updates,
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
+from saealib.population.archive import _validate_column_data
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.population.population import (
     _CONSTRAINT_SOURCE_CODES,
@@ -6684,6 +6685,7 @@ def _archive_from_rows(base: Any, rows: Any, *, optimization: Any = None) -> Any
         for name in result.schema
         if name in getattr(source, "schema", {})
     }
+    _validate_column_data(result.schema, columns)
     if getattr(result, "duplicate_policy", None) == "keep_first":
         plan = _assignment_first_rows(result, source)
         if plan is not None:

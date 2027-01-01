@@ -25,6 +25,7 @@ from saealib.acquisition import (
     BatchExpectedImprovement,
     ExpectedImprovement,
     InverseDensity,
+    LowerConfidenceBound,
     MaximinDistance,
     Novelty,
 )
@@ -33,7 +34,6 @@ from saealib.acquisition.base import (
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.lcb import LowerConfidenceBound
 from saealib.acquisition.mean import CORSDistance, MeanPrediction
 from saealib.acquisition.parego import ParEGO
 from saealib.acquisition.pof import ProbabilityOfFeasibility, ProductOfFeasibility

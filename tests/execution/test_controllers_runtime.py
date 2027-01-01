@@ -29,6 +29,7 @@ from saealib import (
     MixedFeedback,
     MutationUniform,
     Optimizer,
+    ParameterSchedule,
     Problem,
     RatioEvaluation,
     RBFSurrogate,
@@ -574,3 +575,36 @@ def test_a_plain_controller_without_the_base_class_keeps_working(
 
     assert "rng" not in vars(controller)
     assert controller.calls > 0
+
+
+def test_parameter_schedule_resizes_the_population_during_a_run(
+    checked_runtime,
+) -> None:
+    algorithm = GA(
+        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        MutationUniform(prob_var=0.3),
+        SequentialSelection(),
+        TruncationSelection(),
+        population_size=4,
+    )
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(algorithm=algorithm),
+        initializer=LHSInitializer(5, 4),
+        termination=max_gen(5),
+    )
+    sizes: list[int] = []
+    with checked_runtime(optimizer, seed=23) as runtime:
+        runtime.add_controller(
+            ParameterSchedule(
+                "strategy.algorithm",
+                "population_size",
+                lambda ratio: 4 if ratio < 0.5 else 2,
+                max_fe=16,
+            )
+        )
+        for _ in range(4):
+            runtime.step()
+            sizes.append(len(runtime.optimizer.observation.population))
+    assert sizes[-1] == 2
+    assert 2 in sizes

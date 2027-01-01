@@ -8,7 +8,7 @@ import numpy as np
 
 from saealib._argument_checks import _non_negative_int
 from saealib.acquisition.base import _reading
-from saealib.algorithms.base import _require_role
+from saealib.algorithms.base import _population_size_of, _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -229,8 +229,8 @@ class GenerationBasedStrategy(OptimizationStrategy):
             )
         _finished_inner_generations(self, 0)
         full = _requires_full_population(self.algorithm)
-        target = len(population)
-        if target == 0:
+        target = _population_size_of(self.algorithm) or len(population)
+        if not len(population):
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
 
         predicts = self._needs_predictions()
@@ -264,7 +264,7 @@ class GenerationBasedStrategy(OptimizationStrategy):
                 inner_candidates = self.algorithm.ask(
                     working,
                     archive,
-                    n_offspring=len(working),
+                    n_offspring=_population_size_of(self.algorithm) or len(working),
                     comparator=comparator,
                 )
                 if not len(inner_candidates):
@@ -321,7 +321,10 @@ class GenerationBasedStrategy(OptimizationStrategy):
 
         _finished_inner_generations(self, self.gen_ctrl)
         candidates = self.algorithm.ask(
-            working, archive, n_offspring=target, comparator=comparator
+            working,
+            archive,
+            n_offspring=target,
+            comparator=comparator,
         )
         if not len(candidates):
             return Proposal(candidates=candidates, generations=0)

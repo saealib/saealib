@@ -164,6 +164,7 @@ __all__ = [
     "PairwiseComparisonSet",
     "PairwiseSurrogateManager",
     "ParEGOAcquisition",
+    "ParameterSchedule",
     "ParentSelection",
     "ParetoArchive",
     "ParetoComparator",
@@ -707,6 +708,9 @@ from saealib.controllers import (
 )
 from saealib.controllers import (
     FixedSchedule as FixedSchedule,
+)
+from saealib.controllers import (
+    ParameterSchedule as ParameterSchedule,
 )
 from saealib.controllers import (
     SmoothedController as SmoothedController,

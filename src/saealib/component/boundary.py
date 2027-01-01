@@ -653,6 +653,93 @@ def _guard_inputs(
             state.result = replacement
 
 
+def _outer_algorithm_ask_active() -> bool:
+    """Return whether an enclosing algorithm ``ask`` of this optimization is running."""
+    from saealib.execution._active import _current_optimization
+
+    optimization = _current_optimization()
+    frame = _ACTIVE_ROLE.get()
+    while frame is not None and frame._open:
+        if (
+            frame.optimization is optimization
+            and frame.role == "algorithm"
+            and frame.method == "ask"
+        ):
+            return True
+        frame = frame.parent
+    return False
+
+
+def _rows_without_objective(candidates: Any) -> np.ndarray:
+    """Return the row indices of ``candidates`` that do not carry ``f``."""
+    from saealib.population import Population
+
+    if "f" not in candidates.schema:
+        return np.arange(len(candidates), dtype=np.intp)
+    values = np.asarray(candidates.get_array("f"), dtype=float)
+    if values.ndim == 1:
+        stored = ~np.isnan(values)
+    else:
+        stored = ~np.isnan(values).any(axis=tuple(range(1, values.ndim)))
+    assert isinstance(candidates, Population)
+    return np.flatnonzero(~stored).astype(np.intp)
+
+
+def _project_candidate_rows(candidates: Any, rows: Any, problem: Any) -> Any:
+    """Project selected candidate rows when no optimizer owns the call."""
+    from saealib.population import Population
+    from saealib.population.genome import DenseVectorBatch
+    from saealib.repair import repair_candidates
+
+    if not len(rows) or not isinstance(candidates, Population):
+        return candidates
+    genomes = candidates.genomes
+    if not isinstance(genomes, DenseVectorBatch):
+        return candidates
+    x = np.array(genomes.array[rows], dtype=float)
+    projected = repair_candidates(x, problem=problem, repair=None)
+    if np.array_equal(x, projected, equal_nan=True):
+        return candidates
+    updated = candidates.extract(np.arange(len(candidates), dtype=np.intp))
+    if "x" in updated.schema:
+        updated.update_rows(rows, {"x": projected})
+    else:
+        updated.update_rows(rows, {}, genome=DenseVectorBatch(projected))
+    return updated
+
+
+def _finish_ask_call(
+    contract: _Contract,
+    component: Any,
+    result: Any,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> Any:
+    """Repair an algorithm's ask result once at the outermost ask exit."""
+    del args, kwargs
+    if contract.role != "algorithm" or contract.method != "ask":
+        return result
+    from saealib.population import Population
+
+    if not isinstance(result, Population) or not len(result):
+        return result
+    if _outer_algorithm_ask_active():
+        return result
+    rows = _rows_without_objective(result)
+    if not len(rows):
+        return result
+    from saealib.execution._active import _current_optimization
+
+    optimization = _current_optimization()
+    root = None if optimization is None else getattr(optimization, "root", None)
+    if root is not None and hasattr(root, "_repaired_candidates"):
+        return root._repaired_candidates(result, rows)
+    binding = _binding_of(component)
+    if binding is None or binding.problem is None:
+        return result
+    return _project_candidate_rows(result, rows, binding.problem)
+
+
 def _checked_result(contract: _Contract, component: Any, result: Any) -> Any:
     if contract.method not in ("tell", "apply_results"):
         return result
@@ -698,7 +785,8 @@ def _call(
         actual_args, actual_kwargs = _actual_call_arguments(contract, args, kwargs)
         with _guard_inputs(contract, component, args, kwargs) as guard:
             guard.result = contract.function(component, *actual_args, **actual_kwargs)
-        result = _checked_result(contract, component, guard.result)
+        result = _finish_ask_call(contract, component, guard.result, args, kwargs)
+        result = _checked_result(contract, component, result)
         return result
     if binding.problem is None:
         _warn_unbound(component, contract.role, contract.method)
@@ -870,7 +958,8 @@ def _invoke(
         with state_snapshot(component, contract.method):
             with _guard_inputs(contract, component, args, kwargs) as guard:
                 guard.result = _run_body(contract, component, binding, args, kwargs)
-            result = _checked_result(contract, component, guard.result)
+            result = _finish_ask_call(contract, component, guard.result, args, kwargs)
+            result = _checked_result(contract, component, result)
             _finished = component._finished_call(contract.method, result)
             _checked_result_ids(contract, component, _finished)
             return _finished
@@ -889,7 +978,10 @@ def _run_body(
     outer = _ACTIVE_ROLE.get()
     actual_args, actual_kwargs = _actual_call_arguments(contract, args, kwargs)
     call = _Arguments(contract.places, actual_args, actual_kwargs)
-    with _RoleFrame(component, contract.method, contract.role, call):
+    with _RoleFrame(component, contract.method, contract.role, call) as frame:
+        from saealib.execution._active import _current_optimization
+
+        frame.optimization = _current_optimization()
         adapter = _ADAPTERS.get((contract.role, contract.method))
         if adapter is None or (outer is not None and outer.owns(component)):
             return contract.function(component, *actual_args, **actual_kwargs)
@@ -1008,6 +1100,7 @@ def _invoke_with_hooks(
                 if invocation is not None:
                     _ACTIVE_INVOCATION.reset(token)
                     invocation.end()
+            result = _finish_ask_call(contract, component, result, args, kwargs)
             result = _checked_result(contract, component, result)
             result = component._finished_call(contract.method, result)
             output_ids = _assign_output_ids(hooks, where, result, trace is not None)

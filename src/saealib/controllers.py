@@ -65,6 +65,7 @@ __all__ = [
     "Controller",
     "EpsilonSchedule",
     "FixedSchedule",
+    "ParameterSchedule",
     "SmoothedController",
     "StagnationController",
     "ThresholdController",
@@ -247,6 +248,71 @@ class EpsilonSchedule(Controller):
                 value=float(self.schedule(state.gen)),
             ),
         )
+
+
+class ParameterSchedule(Controller):
+    """Write a scheduled value to one runtime parameter at every commit point.
+
+    Parameters
+    ----------
+    position : str or Position
+        Position of the component that holds the parameter.
+    name : str
+        Runtime parameter name the command writes.
+    schedule : callable
+        Value rule.  When ``max_fe`` is given, it receives the used share of
+        that evaluation limit in ``[0, 1]`` (``state.fe / max_fe``).  Without
+        ``max_fe`` it receives the published observation ``state`` directly.
+    max_fe : int or float or None, optional
+        Evaluation limit the schedule ratio is measured against.  ``None``
+        passes the state itself to ``schedule``.
+    value : callable or None, optional
+        Alias for ``schedule`` when it is passed by keyword.
+    """
+
+    def __init__(
+        self,
+        position: Any,
+        name: str,
+        schedule: Callable[..., Any] | None = None,
+        max_fe: int | float | None = None,
+        *,
+        value: Callable[..., Any] | None = None,
+    ) -> None:
+        if schedule is None:
+            schedule = value
+        elif value is not None:
+            raise ValidationError(
+                "ParameterSchedule takes one callable, not both schedule and value"
+            )
+        if not callable(schedule):
+            raise ValidationError("ParameterSchedule requires a callable schedule")
+        if not isinstance(name, str) or not name:
+            raise ValidationError("ParameterSchedule requires a non-empty name")
+        if max_fe is not None:
+            if isinstance(max_fe, bool) or not isinstance(max_fe, (int, float)):
+                raise ValidationError(
+                    "ParameterSchedule max_fe must be a positive finite number"
+                )
+            if not math.isfinite(float(max_fe)) or float(max_fe) <= 0.0:
+                raise ValidationError(
+                    "ParameterSchedule max_fe must be a positive finite number"
+                )
+        self.position = position
+        self.name = name
+        self.schedule = schedule
+        self.max_fe = max_fe
+
+    def decide(
+        self, state: OptimizationState
+    ) -> Sequence[SetParameter | ReplaceComponent]:
+        """Return the scheduled write for the current observation."""
+        if self.max_fe is None:
+            written = self.schedule(state)
+        else:
+            ratio = min(1.0, float(state.fe) / float(self.max_fe))
+            written = self.schedule(ratio)
+        return (SetParameter(self.position, self.name, written),)
 
 
 class FixedSchedule(Controller):

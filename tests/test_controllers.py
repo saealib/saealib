@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -13,6 +14,7 @@ from saealib import (
     FixedSchedule,
     LHSInitializer,
     Optimizer,
+    ParameterSchedule,
     ParetoArchive,
     Population,
     PopulationAttribute,
@@ -354,3 +356,54 @@ def test_smoothed_controller_update_rate_message_names_its_range(bad) -> None:
     assert "update_rate" in message
     assert "(0, 1]" in message
     assert repr(bad) in message
+
+
+def test_parameter_schedule_writes_ratio_and_state_values() -> None:
+    ratios: list[float] = []
+
+    def by_ratio(ratio: float) -> int:
+        ratios.append(ratio)
+        return max(1, round(4 * (1.0 - ratio)))
+
+    controller = ParameterSchedule(
+        "strategy.algorithm", "population_size", by_ratio, max_fe=10
+    )
+    first = controller.decide(cast(Any, SimpleNamespace(fe=2)))
+    second = controller.decide(cast(Any, SimpleNamespace(fe=20)))
+    assert [cast(SetParameter, command).value for command in first] == [3]
+    assert [cast(SetParameter, command).value for command in second] == [1]
+    assert ratios == [0.2, 1.0]
+
+    by_state = ParameterSchedule(
+        "strategy.algorithm", "population_size", lambda state: state.fe + 1
+    )
+    command = cast(Any, by_state.decide(cast(Any, SimpleNamespace(fe=7))))[0]
+    assert isinstance(command, SetParameter)
+    assert (command.position, command.name, command.value) == (
+        "strategy.algorithm",
+        "population_size",
+        8,
+    )
+
+    alias = ParameterSchedule(
+        "strategy.algorithm", "population_size", value=lambda ratio: ratio, max_fe=4
+    )
+    assert cast(Any, alias.decide(cast(Any, SimpleNamespace(fe=1))))[
+        0
+    ].value == pytest.approx(0.25)
+
+
+@pytest.mark.parametrize(
+    ("kwargs"),
+    [
+        {"schedule": None},
+        {"schedule": 3},
+        {"schedule": lambda value: value, "max_fe": 0},
+        {"schedule": lambda value: value, "max_fe": -2},
+        {"schedule": lambda value: value, "max_fe": float("nan")},
+        {"schedule": lambda value: value, "max_fe": True},
+    ],
+)
+def test_parameter_schedule_rejects_invalid_arguments(kwargs: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError, match="ParameterSchedule"):
+        ParameterSchedule("strategy.algorithm", "population_size", **kwargs)

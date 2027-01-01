@@ -1066,6 +1066,7 @@ class _RoleFrame:
         "arguments",
         "component",
         "method",
+        "optimization",
         "parent",
         "role",
         "source",
@@ -1083,6 +1084,7 @@ class _RoleFrame:
         self.source: Any = None
         self.component: Component | None = component
         self.method = method
+        self.optimization: Any = None
         self.role = role
         self.parent: _RoleFrame | None = None
         self.token: contextvars.Token[Any] | None = None
@@ -1111,6 +1113,7 @@ class _RoleFrame:
         self.arguments = None
         self.source = None
         self.component = None
+        self.optimization = None
         self.parent = None
 
 

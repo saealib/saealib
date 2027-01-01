@@ -8,6 +8,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from saealib._argument_checks import _probability
+from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng, seeded_global_random
 from saealib.exceptions import ValidationError
@@ -36,9 +37,12 @@ class DeapMutation(Mutation):
     The adapter supports fixed-length numeric mutable sequences only. GP
     trees, variable-length and permutation genomes, and custom DEAP creator
     classes are outside its scope. The callable owns its hyperparameters and
-    bounds; ``mutate_range`` is accepted only for the base interface. DEAP
-    mutates its arguments in place, so the adapter passes fresh list copies
-    and uses one Python ``random`` bridge for all gated rows.
+    bounds. ``mutate_range`` supplies finite bounds for clipping gated inputs
+    before the callable; returned children are left as produced for the
+    optimizer repair and final projection at the ask exit. Ungated rows keep
+    their original values. DEAP mutates its arguments in place, so the adapter
+    passes fresh list copies and uses one Python ``random`` bridge for all
+    gated rows.
     """
 
     def __init__(self, operator: _DeapMutationLike, *, prob: float = 1.0) -> None:
@@ -74,7 +78,9 @@ class DeapMutation(Mutation):
         candidates_batch : numpy.ndarray
             Candidate individuals with shape ``(n, dim)``.
         mutate_range : tuple
-            Accepted for the base interface and intentionally unused.
+            Tuple of (lower_bound, upper_bound) used to clip gated inputs to
+            finite bounds. Returned children are not clipped and ungated rows
+            are left unchanged.
         rng : numpy.random.Generator or None, optional
             Source of gate draws and the bridged DEAP seed. ``None`` uses the
             generator the run bound to the operator.
@@ -96,10 +102,11 @@ class DeapMutation(Mutation):
         gated = rng.random(n) < self.prob
         if not np.any(gated):
             return result
+        selected = _clip_finite(candidates[gated], mutate_range)
         with seeded_global_random(rng):
-            for i in np.flatnonzero(gated):
+            for row, i in enumerate(np.flatnonzero(gated)):
                 result[i] = self._validate_result(
-                    self.operator(candidates[i].tolist()), dim
+                    self.operator(selected[row].tolist()), dim
                 )
         return result
 

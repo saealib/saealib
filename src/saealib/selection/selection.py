@@ -10,6 +10,7 @@ import numpy as np
 from saealib._argument_checks import _positive_int
 from saealib._rng import _operator_rng
 from saealib.component.base import Component
+from saealib.component.parameters import updates
 from saealib.component.roles import (
     ParameterKind,
     ParameterSpec,
@@ -17,6 +18,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.exceptions import ValidationError
 from saealib.population import Population
 from saealib.registry import register
 
@@ -103,6 +105,10 @@ class TournamentSelection(ParentSelection):
         super().__init__()
         self.tournament_size = _positive_int("tournament_size", tournament_size)
 
+    @updates("tournament_size")
+    def _change_tournament_size(self, tournament_size: int) -> None:
+        self.tournament_size = _positive_int("tournament_size", tournament_size)
+
     def select(
         self,
         population: Population,
@@ -136,6 +142,12 @@ class TournamentSelection(ParentSelection):
         """
         rng = _operator_rng(self, rng)
         n_pop = len(population)
+        if n_pop < self.tournament_size:
+            raise ValidationError(
+                f"TournamentSelection(tournament_size={self.tournament_size}) "
+                f"needs at least {self.tournament_size} candidates, but the "
+                f"population has {n_pop}; lower tournament_size to at most {n_pop}"
+            )
         cmp = comparator
         selected_idx = np.zeros((n_pair, n_parents), dtype=int)
         for i in range(n_pair):
@@ -272,6 +284,7 @@ class SurvivorSelection(Component):
         n_survivors: int,
         rng: np.random.Generator | None = None,
         *,
+        first_child: int | None = None,
         comparator: Comparator,
     ) -> np.ndarray:
         """
@@ -290,6 +303,10 @@ class SurvivorSelection(Component):
         rng : np.random.Generator or None, optional
             Random number generator. ``None`` draws from the generator the
             run bound to the operator.
+        first_child : int or None, optional
+            Row index in ``pool`` where offspring begin, when the pool orders
+            parents before offspring. ``None`` when the algorithm does not
+            distinguish them.
         comparator : Comparator
             Comparator the selection ranks candidates with.
 
@@ -312,6 +329,9 @@ register_role(
                     ParameterSpec("pool"),
                     ParameterSpec("n_survivors"),
                     ParameterSpec("rng", default=None),
+                    ParameterSpec(
+                        "first_child", kind=ParameterKind.KEYWORD_ONLY, default=None
+                    ),
                     ParameterSpec("comparator", kind=ParameterKind.KEYWORD_ONLY),
                 ),
                 returns="the indices of the selected survivors",
@@ -354,6 +374,7 @@ class TruncationSelection(SurvivorSelection):
         n_survivors: int,
         rng: np.random.Generator | None = None,
         *,
+        first_child: int | None = None,
         comparator: Comparator,
     ) -> np.ndarray:
         """
@@ -368,6 +389,9 @@ class TruncationSelection(SurvivorSelection):
         rng : np.random.Generator or None, optional
             Random number generator, read only when the order of individuals
             tied at the truncation boundary is randomized.
+        first_child : int or None, optional
+            Row index where offspring begin. Truncation ranks the whole pool,
+            so the value does not change its selection.
         comparator : Comparator
             Comparator the selection ranks candidates with.
 

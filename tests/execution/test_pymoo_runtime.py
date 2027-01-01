@@ -1974,3 +1974,89 @@ def test_pymoo_refuses_a_constraint_rule_subclass() -> None:
         if item.code == "pymoo_unsupported_constraint_rule"
         and "Derived" in item.message
     ]
+
+
+def test_pymoo_full_and_partial_tell_receive_repaired_variables(
+    checked_runtime,
+) -> None:
+    from _support.problems import sphere_problem_bounded_by_five
+
+    from saealib import (
+        GlobalSurrogateManager,
+        PreSelectionStrategy,
+        Repair,
+        max_gen,
+    )
+    from saealib.acquisition import MeanPrediction
+    from saealib.initializers import RandomInitializer
+    from saealib.surrogate import ArchiveObjectiveSet, RBFSurrogate
+    from saealib.surrogate.rbf_kernels import GaussianKernel
+
+    class RecordingEngine(PymooGA):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.told_x = []
+
+        def tell(self, infills=None, **kwargs):
+            if infills is not None:
+                self.told_x.append(np.asarray(infills.get("X"), dtype=float).copy())
+            return super().tell(infills=infills, **kwargs)
+
+    inputs: list[np.ndarray] = []
+
+    class HalfRepair(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            values = np.asarray(x, dtype=float)
+            inputs.append(values.copy())
+            return 0.5 * values
+
+    problem = sphere_problem_bounded_by_five()
+    full = DrivenOptimizer(
+        problem,
+        strategy=DirectStrategy(
+            n_offspring=4,
+            algorithm=PymooAlgorithm(RecordingEngine(pop_size=4)),
+        ),
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(2),
+        repair=HalfRepair(),
+    )
+    with checked_runtime(full, seed=43) as runtime:
+        runtime.step()
+        inputs.clear()
+        runtime.step()
+        component = runtime.optimizer.strategy.algorithm
+        engine = component._working_engine
+        assert engine.told_x
+        assert engine.told_x[-1].shape == (4, 2)
+        for row in engine.told_x[-1]:
+            assert any(np.array_equal(2.0 * row, source) for source in inputs)
+
+    partial = DrivenOptimizer(
+        problem,
+        strategy=PreSelectionStrategy(
+            4,
+            2,
+            algorithm=PymooAlgorithm(
+                RecordingEngine(pop_size=4), allow_partial_tell=True
+            ),
+            surrogate_manager=GlobalSurrogateManager(
+                RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
+            ),
+            acquisition=MeanPrediction(),
+        ),
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(2),
+        repair=HalfRepair(),
+    )
+    with checked_runtime(partial, seed=45) as runtime:
+        runtime.step()
+        inputs.clear()
+        runtime.step()
+        component = runtime.optimizer.strategy.algorithm
+        engine = component._working_engine
+        assert engine.told_x
+        assert engine.told_x[-1].shape == (2, 2)
+        for row in engine.told_x[-1]:
+            assert any(np.array_equal(2.0 * row, source) for source in inputs)

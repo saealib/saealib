@@ -549,19 +549,21 @@ def test_the_archive_table_of_an_experiment_names_the_outside_rows(
 
 
 def test_a_row_entering_outside_during_the_run_warns_once() -> None:
-    class Leaving(GA):
-        def ask(self, population, archive, *, n_offspring, comparator):
-            offspring = super().ask(
-                population, archive, n_offspring=n_offspring, comparator=comparator
+    class Leaving(DirectStrategy):
+        def propose(self, population, archive, *, limit, comparator=None):
+            proposal = super().propose(
+                population, archive, limit=limit, comparator=comparator
             )
-            x = np.array(offspring.get_array("x"))
-            x[0] = [2.0, 2.0 - 0.01 * len(calls)]
-            calls.append(1)
-            offspring.update_array("x", x)
-            return offspring
+            candidates = proposal.candidates
+            if len(candidates):
+                x = np.array(candidates.get_array("x"))
+                x[0] = [2.0, 2.0 - 0.01 * len(calls)]
+                calls.append(1)
+                candidates.update_array("x", x)
+            return proposal
 
     calls: list[int] = []
-    algorithm = Leaving(
+    algorithm = GA(
         CrossoverBLXAlpha(prob=0.7, alpha=0.4),
         MutationUniform(prob_var=0.3),
         SequentialSelection(),
@@ -569,7 +571,7 @@ def test_a_row_entering_outside_during_the_run_warns_once() -> None:
     )
     optimizer = Optimizer(
         _problem(),
-        strategy=DirectStrategy(4, algorithm=algorithm),
+        strategy=Leaving(4, algorithm=algorithm),
         initializer=LHSInitializer(6, 6),
         termination=max_gen(3),
     )

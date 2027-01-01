@@ -10,9 +10,10 @@ To change the generational-replacement scheme, you only need to swap out this `S
 
 ## SurvivorSelection's role
 
-`SurvivorSelection` requires only one method, `select(pool, n_survivors, rng=None, *, comparator) -> np.ndarray`, to be implemented.
+`SurvivorSelection` requires only one method, `select(pool, n_survivors, rng=None, *, first_child=None, comparator) -> np.ndarray`, to be implemented.
 As with [ParentSelection](parent_selection.md), `comparator` is a trailing, keyword-only, required argument the selection borrows, and `rng` defaults to the generator the run bound to the selection.
 `pool` is a combined `Population` built by `Algorithm` — for example, the parent and offspring populations together — and it returns the indices of the `n_survivors` individuals that survive from it.
+`first_child` is the row index in `pool` where the offspring begin, so a selection can tell offspring from parents without inferring the boundary. `GA` places parents first and passes the number of parent rows; the parameter has a default of `None` so a selection written without it keeps working and receives no value.
 
 Whether it's a $(\mu+\lambda)$ scheme (selecting from a pool of parents and offspring combined) or a $(\mu,\lambda)$ scheme (selecting from a pool of offspring only) is determined by how `Algorithm` builds `pool` — that is, what it includes.
 `SurvivorSelection`'s interface itself doesn't distinguish between the two schemes.
@@ -48,8 +49,10 @@ class ElitistSurvivorSelection(SurvivorSelection):
         n_survivors,
         rng: np.random.Generator | None = None,
         *,
+        first_child: int | None = None,
         comparator: Comparator,
     ):
+        del first_child
         rng = self.rng if rng is None else rng
         sorted_idx = comparator.rank_population(pool)
         best = sorted_idx[:1]

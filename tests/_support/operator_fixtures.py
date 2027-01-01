@@ -118,7 +118,9 @@ class WatchingSurvivorSelection(TruncationSelection):
         super().__init__()
         self.comparators: list[Any] = StickyList()
 
-    def select(self, pool, n_survivors, rng=None, *, comparator):
+    def select(  # ty: ignore[incompatible-method-override]
+        self, pool, n_survivors, rng=None, *, comparator
+    ):
         self.comparators.append(comparator)
         return super().select(pool, n_survivors, rng=rng, comparator=comparator)
 

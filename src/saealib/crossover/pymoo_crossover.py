@@ -7,6 +7,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from saealib._argument_checks import _probability
+from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng
 from saealib.crossover.crossover import _CheckedProbabilityCrossover
@@ -152,6 +153,13 @@ class PymooCrossover(_CheckedProbabilityCrossover):
             Forwarded to the wrapped operator as ``random_state``. ``None``
             forwards the generator the run bound to the operator.
 
+        Notes
+        -----
+        With finite bounds, parents are clipped to those bounds before the
+        wrapped operator runs. Children are returned as the operator produces
+        them and left for the optimizer repair and final projection at the ask
+        exit.
+
         Returns
         -------
         np.ndarray
@@ -168,9 +176,10 @@ class PymooCrossover(_CheckedProbabilityCrossover):
         """
         rng = _operator_rng(self, rng)
         problem = self._pymoo_problem(parents_batch.shape[-1], bounds)
+        parents = _clip_finite(np.asarray(parents_batch, dtype=float), bounds)
         # saealib's (n_pair, n_parents, dim) vs. pymoo's own
         # (n_parents, n_matings, dim) convention: swap the first two axes
         # (a view, no copy) rather than reshaping.
-        x_pymoo_layout = np.swapaxes(np.asarray(parents_batch, dtype=float), 0, 1)
+        x_pymoo_layout = np.swapaxes(parents, 0, 1)
         q_pymoo_layout = self.operator._do(problem, x_pymoo_layout, random_state=rng)
         return np.asarray(np.swapaxes(q_pymoo_layout, 0, 1), dtype=float)

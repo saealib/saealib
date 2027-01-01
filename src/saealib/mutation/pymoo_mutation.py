@@ -7,6 +7,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from saealib._argument_checks import _probability
+from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng
 from saealib.mutation.mutation import Mutation
@@ -117,6 +118,13 @@ class PymooMutation(Mutation):
             Forwarded to the wrapped operator as ``random_state``. ``None``
             forwards the generator the run bound to the operator.
 
+        Notes
+        -----
+        Finite bounds clip selected inputs before the wrapped operator, so
+        out-of-bounds inputs and fractional indices stay finite. Returned
+        children are left as produced for the optimizer repair and final
+        projection at the ask exit.
+
         Returns
         -------
         np.ndarray
@@ -139,6 +147,7 @@ class PymooMutation(Mutation):
         if not np.any(gate):
             return result
         problem = self._pymoo_problem(candidates_batch.shape[-1], mutate_range)
-        mutated = self.operator._do(problem, candidates_batch[gate], random_state=rng)
+        selected = _clip_finite(candidates_batch[gate], mutate_range)
+        mutated = self.operator._do(problem, selected, random_state=rng)
         result[gate] = np.asarray(mutated, dtype=float)
         return result

@@ -9,7 +9,8 @@ page_type: concept
 
 ## SurvivorSelectionの役割
 
-`SurvivorSelection`が実装を要求するメソッドは`select(pool, n_survivors, rng=None, *, comparator) -> np.ndarray`の1つだけです。 [ParentSelection](parent_selection.md)と同様に、`comparator`は末尾のキーワード専用・必須引数で選択が借用するだけの値であり、`rng`の既定値`None`はrunがその選択に束縛した生成器を使います。 `pool`は、親個体群と子個体群など`Algorithm`側が構築した統合済みの`Population`で、その中から生き残る`n_survivors`件のインデックスを返します。
+`SurvivorSelection`が実装を要求するメソッドは`select(pool, n_survivors, rng=None, *, first_child=None, comparator) -> np.ndarray`の1つだけです。 [ParentSelection](parent_selection.md)と同様に、`comparator`は末尾のキーワード専用・必須引数で選択が借用するだけの値であり、`rng`の既定値`None`はrunがその選択に束縛した生成器を使います。 `pool`は、親個体群と子個体群など`Algorithm`側が構築した統合済みの`Population`で、その中から生き残る`n_survivors`件のインデックスを返します。
+`first_child`は`pool`で子個体が始まる行の番号で、選択が境界を推測せずに親と子を見分けられます。`GA`は親を先に置き、親の行数を渡します。引数の既定値は`None`なので、この引数を書いていない選択もそのまま動き、値は渡されません。
 
 $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu,\lambda)$方式（子だけのプールから選ぶ）かは、`pool`に何を含めるかという`Algorithm`側の構築方法で決まります。 `SurvivorSelection`のインターフェース自体はどちらの方式かを区別しません。
 
@@ -41,8 +42,10 @@ class ElitistSurvivorSelection(SurvivorSelection):
         n_survivors,
         rng: np.random.Generator | None = None,
         *,
+        first_child: int | None = None,
         comparator: Comparator,
     ):
+        del first_child
         rng = self.rng if rng is None else rng
         sorted_idx = comparator.rank_population(pool)
         best = sorted_idx[:1]

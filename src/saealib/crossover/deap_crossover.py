@@ -8,6 +8,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from saealib._argument_checks import _probability
+from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng, seeded_global_random
 from saealib.crossover.crossover import _CheckedProbabilityCrossover
@@ -38,9 +39,11 @@ class DeapCrossover(_CheckedProbabilityCrossover):
     The adapter supports fixed-length numeric mutable sequences only. GP
     trees, variable-length and permutation genomes, and custom DEAP creator
     classes are outside its scope. The callable owns its hyperparameters and
-    bounds; ``bounds`` is accepted only for the base interface. DEAP mutates
-    its arguments in place, so the adapter passes fresh list copies and uses
-    one Python ``random`` bridge for the whole batch.
+    bounds; finite ``bounds`` clip parent inputs before the callable, while
+    children are returned as the callable produces them and are left for the
+    optimizer repair and final projection at the ask exit. DEAP mutates its
+    arguments in place, so the adapter passes fresh list copies and uses one
+    Python ``random`` bridge for the whole batch.
     """
 
     def __init__(self, operator: _DeapCrossoverLike, *, prob: float = 1.0) -> None:
@@ -75,7 +78,8 @@ class DeapCrossover(_CheckedProbabilityCrossover):
         parents_batch : numpy.ndarray
             Parent pairs with shape ``(n_pair, 2, dim)``.
         bounds : tuple of numpy.ndarray or None, optional
-            Accepted for the base interface and intentionally unused.
+            Finite bounds used to clip parent values before the callable.
+            Children are not clipped here.
         rng : numpy.random.Generator or None, optional
             Source of the bridged DEAP seed. ``None`` uses the generator the
             run bound to the operator.
@@ -96,6 +100,7 @@ class DeapCrossover(_CheckedProbabilityCrossover):
         offspring = np.empty((n_pair, 2, dim), dtype=float)
         if n_pair == 0:
             return offspring
+        parents = _clip_finite(parents, bounds)
         with seeded_global_random(rng):
             for i in range(n_pair):
                 result = self.operator(parents[i, 0].tolist(), parents[i, 1].tolist())

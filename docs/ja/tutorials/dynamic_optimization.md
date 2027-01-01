@@ -154,6 +154,7 @@ print(result.fe)
 | `ThresholdController(position="strategy", levels=[(0.0, ib_strategy), (0.56, ps_strategy)])` | 精度が閾値を超えたときに戦略を置き換える |
 | `SmoothedController(position="strategy", name="gen_ctrl", gm_max=5, gm_min=0)` | 精度を平滑化して`GenerationBasedStrategy.gen_ctrl`のような整数パラメータへ書き込む |
 | `StagnationController(patience, commands, measure)` | 改善のないステップ後にコマンド列を発火する |
+| `ParameterSchedule(position, name, schedule, max_fe=None)` | 縮小する`population_size`のような予定値をコミットポイントごとに書き込む |
 
 `SmoothedController`では、`GenerationBasedStrategy`のように対象の戦略が`gen_ctrl`をruntime parameterとして宣言している必要があります。
 `SmoothedController`は平滑化済みの誤差をコントローラーインスタンスに保持するため、1回の実行につき1つのインスタンスを使います。

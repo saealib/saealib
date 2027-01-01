@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 
 from saealib._argument_checks import _positive_int
-from saealib.algorithms.base import _require_role
+from saealib.algorithms.base import _population_size_of, _require_role
 from saealib.evaluators import EvaluationResult
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._active import _current_optimization
@@ -147,10 +147,15 @@ class DirectStrategy(OptimizationStrategy):
             target = len(population)
         else:
             target = (
-                self.n_offspring if self.n_offspring is not None else len(population)
+                self.n_offspring
+                if self.n_offspring is not None
+                else (_population_size_of(self.algorithm) or len(population))
             )
         candidates = self.algorithm.ask(
-            population, archive, n_offspring=target, comparator=comparator
+            population,
+            archive,
+            n_offspring=target,
+            comparator=comparator,
         )
         if not len(candidates):
             return Proposal(candidates=candidates, generations=0)

@@ -6,7 +6,7 @@ import copy
 from abc import abstractmethod
 from collections.abc import Callable, Sequence
 from functools import wraps
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from typing_extensions import Self
@@ -323,6 +323,10 @@ class MutationUniform(Mutation):
         """
         Execute uniform mutation on a batch of candidates at once.
 
+        Out-of-bounds candidates are safe: replaced dimensions are drawn
+        inside the bounds, and dimensions that fail the gate keep their
+        original values.
+
         This is the primary uniform mutation implementation. An
         individual-level ``prob`` gate (one Bernoulli draw per row via
         ``rng.random(n) < self.prob``) selects which rows are touched at all;
@@ -469,6 +473,12 @@ class MutationPolynomial(Mutation):
         """
         Execute polynomial mutation on a batch of candidates at once.
 
+        Out-of-bounds inputs and fractional ``eta`` stay finite: the formula
+        computes from the inputs clipped to the bounds, changed dimensions
+        are clipped to the bounds, and dimensions that fail the variable gate
+        keep their original values. Dimensions whose bounds have no finite
+        positive width are left unchanged.
+
         This is the primary polynomial mutation implementation. An
         individual-level ``prob`` gate (one Bernoulli draw per row via
         ``rng.random(n) < self.prob``) selects which rows are touched at all;
@@ -536,17 +546,28 @@ class MutationPolynomial(Mutation):
         sub = candidates_batch[gate]
         k = sub.shape[0]
         var_gate = rng.random((k, dim)) < p_var
-        delta1 = (sub - lb) / (ub - lb)
-        delta2 = (ub - sub) / (ub - lb)
+        lb_b = np.broadcast_to(np.asarray(lb, dtype=float), sub.shape)
+        ub_b = np.broadcast_to(np.asarray(ub, dtype=float), sub.shape)
+        width = ub_b - lb_b
+        bounded = np.isfinite(width) & (width > 0.0)
+        safe_width = np.where(bounded, width, 1.0)
+        base = np.clip(sub, lb_b, ub_b)
+        delta1 = np.where(bounded, (base - lb_b) / safe_width, 0.0)
+        delta2 = np.where(bounded, (ub_b - base) / safe_width, 0.0)
         u = rng.random((k, dim))
-        delta_q_lo = (2.0 * u + (1.0 - 2.0 * u) * (1.0 - delta1) ** (self.eta + 1)) ** (
-            1.0 / (self.eta + 1)
-        ) - 1.0
-        delta_q_hi = 1.0 - (
-            2.0 * (1.0 - u) + 2.0 * (u - 0.5) * (1.0 - delta2) ** (self.eta + 1)
-        ) ** (1.0 / (self.eta + 1))
-        delta_q = np.where(u <= 0.5, delta_q_lo, delta_q_hi)
-        mutated = np.clip(sub + delta_q * (ub - lb), lb, ub)
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            delta_q_lo = (
+                2.0 * u + (1.0 - 2.0 * u) * (1.0 - delta1) ** (self.eta + 1)
+            ) ** (1.0 / (self.eta + 1)) - 1.0
+            delta_q_hi = 1.0 - (
+                2.0 * (1.0 - u) + 2.0 * (u - 0.5) * (1.0 - delta2) ** (self.eta + 1)
+            ) ** (1.0 / (self.eta + 1))
+            delta_q = np.where(u <= 0.5, delta_q_lo, delta_q_hi)
+            mutated = np.where(
+                bounded,
+                np.clip(base + delta_q * width, lb_b, ub_b),
+                sub,
+            )
         result_sub = np.where(var_gate, mutated, sub)
         result[gate] = result_sub
         return result
@@ -618,6 +639,10 @@ class MutationGaussian(Mutation):
     ) -> np.ndarray:
         """
         Execute Gaussian mutation on a batch of candidates at once.
+
+        Out-of-bounds inputs stay finite: noise is added to the value as
+        given and children may leave the bounds for the optimizer repair and
+        final clipping at the ask exit.
 
         This is the primary Gaussian mutation implementation. An
         individual-level ``prob`` gate (one Bernoulli draw per row via
@@ -714,6 +739,9 @@ class _MutationDiscreteUniform(Mutation):
     ) -> np.ndarray:
         """
         Execute discrete uniform mutation on a batch of candidates at once.
+
+        Replacements are drawn inside the integer or categorical range, and
+        dimensions that fail the gate keep their original values.
 
         This is the primary discrete uniform mutation implementation. An
         individual-level ``prob`` gate (one Bernoulli draw per row via
@@ -877,6 +905,8 @@ class PostMutation(Mutation):
         inner: Mutation,
         hooks: Sequence[_MutationHook] = (),
     ) -> None:
+        from saealib.algorithms.base import _require_role
+
         if "post_mutation" in vars(inner):
             from saealib.exceptions import ConfigurationError
 
@@ -884,7 +914,10 @@ class PostMutation(Mutation):
                 "Apply with_post to the wrapper, since the inner mutation "
                 "does not receive lifecycle hooks"
             )
-        self.inner = inner
+        self.inner = cast(
+            Mutation,
+            _require_role(inner, "mutation", owner=f"a {type(self).__name__}"),
+        )
         self.hooks = tuple(hooks)
         _copy_declarations(self, inner)
 

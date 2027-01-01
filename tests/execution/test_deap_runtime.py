@@ -1319,3 +1319,53 @@ def test_portable_saving_refuses_a_deap_replacement() -> None:
         assert len(run.optimization.published.archive) == archive_rows
         assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged
+
+
+def test_deap_tell_updates_strategy_with_repaired_variables(checked_runtime) -> None:
+    from saealib import DirectStrategy, Repair, max_gen
+    from saealib.initializers import RandomInitializer
+
+    class ZeroRepair(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            return np.zeros_like(np.asarray(x, dtype=float))
+
+    class Strategy:
+        def __init__(self) -> None:
+            self.updated = []
+
+        def generate(self, ind_init):
+            return [ind_init([5.0, -5.0]), ind_init([6.0, -6.0])]
+
+        def update(self, population):
+            self.updated.append(
+                [
+                    np.asarray(individual, dtype=float).copy()
+                    for individual in population
+                ]
+            )
+
+    problem = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    )
+    optimizer = DrivenOptimizer(
+        problem,
+        strategy=DirectStrategy(
+            n_offspring=2,
+            algorithm=DeapGenerateUpdateAlgorithm(Strategy()),
+        ),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+        repair=ZeroRepair(),
+    )
+    with checked_runtime(optimizer, seed=47) as runtime:
+        runtime.step()
+        runtime.step()
+        component = runtime.optimizer.strategy.algorithm
+        working = component._working_strategy
+        np.testing.assert_array_equal(working.updated[-1], np.zeros((2, 2)))

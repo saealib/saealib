@@ -389,7 +389,7 @@ def test_integer_only_fractional_original_values_are_refused() -> None:
     assert calls and np.issubdtype(calls[-1].dtype, np.integer)
 
 
-def test_integer_only_fractional_candidates_fail_in_a_runtime(
+def test_integer_only_fractional_candidates_are_rounded_before_evaluation(
     checked_runtime: Any,
 ) -> None:
     class FractionalCandidates(Algorithm):
@@ -403,7 +403,7 @@ def test_integer_only_fractional_candidates_fail_in_a_runtime(
         ) -> Any:
             del archive, n_offspring, comparator
             candidates = population.empty_like(capacity=1)
-            candidates.extend({"x": np.array([[1.4, 0.6]])})
+            candidates.extend({"x": np.array([[1.6, -1.4]])})
             return candidates
 
         def tell(
@@ -417,8 +417,15 @@ def test_integer_only_fractional_candidates_fail_in_a_runtime(
             del offspring, feedback, comparator
             return population
 
+    evaluated: list[tuple[np.ndarray, np.dtype[Any]]] = []
+
+    def objective(x: Any) -> float:
+        values = np.asarray(x)
+        evaluated.append((values.copy(), values.dtype))
+        return float(np.sum(values.astype(float) ** 2))
+
     problem = Problem(
-        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        objective,
         dim=2,
         n_obj=1,
         direction=np.array([-1.0]),
@@ -430,11 +437,14 @@ def test_integer_only_fractional_candidates_fail_in_a_runtime(
         initializer=LHSInitializer(2, 2),
         termination=max_fe(4),
     )
-    with (
-        pytest.raises(ValidationError, match="integer"),
-        checked_runtime(optimizer, seed=0) as runtime,
-    ):
-        runtime.run()
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.step()
+        evaluated.clear()
+        runtime.step()
+    assert evaluated
+    for _, dtype in evaluated:
+        assert np.issubdtype(dtype, np.integer)
+    np.testing.assert_array_equal([values for values, _ in evaluated], [[2.0, -1.0]])
 
 
 def test_nested_integer_only_problem_receives_integer_array(

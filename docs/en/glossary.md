@@ -82,7 +82,13 @@ donor
     The trial vector before crossover in differential evolution, built from a base vector and weighted difference pairs. `sl.algorithm.DE` combines each target with its donor through `sl.crossover.Binomial` or `sl.crossover.Exponential`.
 
 replaced archive
-    The design vectors of parents replaced by trial children in differential evolution, kept up to the fraction set by `replaced_archive` on `sl.algorithm.DE` and available to its base policy.
+    The design vectors of parents replaced by strictly better trial children in differential evolution, kept up to the fraction set by `replaced_archive` on `sl.algorithm.DE` and available to its base policy.
+
+variant
+    One trial-generation recipe in a differential-evolution ensemble: its base donor policy, number of difference pairs, crossover, and fixed or adaptive scale and crossover rate. `sl.algorithm.de.Variant` is passed in the `variants` list of `sl.algorithm.EnsembleDE`.
+
+allocation
+    The part of a differential-evolution ensemble that assigns parent rows and variants to the children of one generation and learns from their acceptance. `sl.algorithm.de.CoDEAllocation` tries every variant for every parent, and `sl.algorithm.de.SaDEAllocation` follows recent variant success rates.
 
 history channel
     Renamed to {term}`history table`.

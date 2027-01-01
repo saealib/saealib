@@ -1,12 +1,13 @@
-"""Parameter-control role for differential evolution."""
+"""Parameter-control parts and roles for differential evolution."""
 
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._argument_checks import _positive_int, _positive_probability, _probability
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -15,10 +16,122 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.exceptions import ValidationError
+from saealib.registry import register
 
 if TYPE_CHECKING:
     from saealib.comparator import Comparator
     from saealib.population import Population
+
+_F_COLUMN = "F"
+_CR_COLUMN = "CR"
+_INITIAL_F = 0.5
+_INITIAL_CR = 0.9
+_JDE_LOWER_F = 0.1
+_JDE_SPAN_F = 0.9
+
+
+def _checked_target_indices(population: Population, parent_indices: Any) -> np.ndarray:
+    indices = np.asarray(parent_indices)
+    if indices.ndim != 1 or indices.dtype.kind not in "iu":
+        raise ValidationError(
+            "parent_indices must be a one-dimensional integer array with one "
+            "entry per child"
+        )
+    targets = indices.astype(np.intp, copy=False)
+    if len(targets) and (targets.min() < 0 or targets.max() >= len(population)):
+        raise ValidationError(f"parent_indices must lie in [0, {len(population)})")
+    return targets
+
+
+def _checked_learning_arrays(
+    population: Population,
+    offspring: Population,
+    parent_indices: Any,
+    F: Any,  # noqa: N803
+    CR: Any,  # noqa: N803
+    accepted: Any,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    count = len(offspring)
+    targets = _checked_target_indices(population, parent_indices)
+    if targets.shape != (count,):
+        raise ValidationError(
+            "parent_indices must hold one target index per offspring row; got "
+            f"{len(targets)} for {count} offspring"
+        )
+    f_values = np.asarray(F, dtype=float)
+    cr_values = np.asarray(CR, dtype=float)
+    accepted_values = np.asarray(accepted)
+    if f_values.shape != (count,):
+        raise ValidationError("F must hold one value per offspring row")
+    if cr_values.shape != (count,):
+        raise ValidationError("CR must hold one value per offspring row")
+    if accepted_values.shape != (count,):
+        raise ValidationError("accepted must hold one value per offspring row")
+    if not np.all(np.isfinite(f_values)) or np.any(f_values < 0.0):
+        raise ValidationError("F values must be finite and non-negative")
+    if (
+        not np.all(np.isfinite(cr_values))
+        or np.any(cr_values < 0.0)
+        or np.any(cr_values > 1.0)
+    ):
+        raise ValidationError("CR values must be finite and in [0, 1]")
+    if accepted_values.dtype.kind != "b":
+        values = accepted_values.astype(bool)
+    else:
+        values = accepted_values.astype(bool, copy=False)
+    return targets, f_values, cr_values, values
+
+
+def _success_mask_and_gains(
+    component: Component,
+    population: Population,
+    offspring: Population,
+    targets: np.ndarray,
+    accepted: np.ndarray,
+    comparator: Comparator,
+) -> tuple[np.ndarray, np.ndarray]:
+    from saealib.algorithm.de._replacement import _compare_rows, _direction_of
+
+    count = len(offspring)
+    if count == 0:
+        return np.zeros(0, dtype=bool), np.zeros(0, dtype=float)
+    direction = _direction_of(component, comparator)
+    better = np.zeros(count, dtype=bool)
+    for row in range(count):
+        sign = _compare_rows(
+            offspring,
+            row,
+            population,
+            int(targets[row]),
+            comparator,
+            direction,
+        )
+        better[row] = sign < 0
+    success = accepted & better
+    gains = np.zeros(count, dtype=float)
+    if "f" not in offspring.schema or "f" not in population.schema:
+        return success, gains
+    off_values = np.asarray(offspring.get_array("f"), dtype=float)
+    pop_values = np.asarray(population.get_array("f"), dtype=float)
+    if (
+        off_values.ndim != 2
+        or pop_values.ndim != 2
+        or off_values.shape[1] != pop_values.shape[1]
+        or off_values.shape[1] == 0
+    ):
+        return success, gains
+    n_obj = off_values.shape[1]
+    if direction is None:
+        factor = np.ones(n_obj, dtype=float)
+    else:
+        raw = np.asarray(direction, dtype=float)
+        factor = -raw if len(raw) == n_obj else np.ones(n_obj, dtype=float)
+    delta = factor * (pop_values[targets] - off_values)
+    positive = np.maximum(delta, 0.0)
+    gains = positive[:, 0] if n_obj == 1 else positive.sum(axis=1)
+    gains = np.where(np.isfinite(gains) & success, gains, 0.0)
+    return success, gains
 
 
 class Control(Component):
@@ -120,4 +233,333 @@ register_role(
 )
 
 
-__all__ = ["Control"]
+@register("algorithm.de.JDEControl")
+class JDEControl(Control):
+    """Per-solution self-adaptation of ``F`` and ``CR`` from jDE.
+
+    Each target row inherits the ``F`` and ``CR`` values carried by its
+    population row, using ``0.5`` and ``0.9`` when the columns hold no value.
+    With probability ``tau_f`` the scale is redrawn uniformly from
+    ``[0.1, 1.0]``; with probability ``tau_cr`` the crossover rate is redrawn
+    uniformly from ``[0, 1]``.
+
+    Parameters
+    ----------
+    tau_f : float, optional
+        Probability of redrawing a target row's scale factor. Default is
+        ``0.1``.
+    tau_cr : float, optional
+        Probability of redrawing a target row's crossover rate. Default is
+        ``0.1``.
+
+    Notes
+    -----
+    The sampled values travel in the candidate rows, so an accepted child
+    keeps them as its population row values and a rejected child leaves the
+    parent's values in place.  The controller keeps no mutable state.
+    """
+
+    def __init__(self, tau_f: float = 0.1, tau_cr: float = 0.1) -> None:
+        self.tau_f = _probability("tau_f", tau_f)
+        self.tau_cr = _probability("tau_cr", tau_cr)
+
+    def sample(
+        self,
+        population: Population,
+        parent_indices: np.ndarray,
+        *,
+        rng: np.random.Generator,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return updated per-target scales and crossover rates for jDE."""
+        targets = _checked_target_indices(population, parent_indices)
+        count = len(targets)
+        if count == 0:
+            return np.zeros(0, dtype=float), np.zeros(0, dtype=float)
+        if _F_COLUMN in population.schema:
+            inherited_f = np.asarray(population.get_array(_F_COLUMN), dtype=float)
+            if inherited_f.shape != (len(population),):
+                raise ValidationError("F must hold one value per population row")
+            current_f = inherited_f[targets]
+        else:
+            current_f = np.full(count, _INITIAL_F, dtype=float)
+        if _CR_COLUMN in population.schema:
+            inherited_cr = np.asarray(population.get_array(_CR_COLUMN), dtype=float)
+            if inherited_cr.shape != (len(population),):
+                raise ValidationError("CR must hold one value per population row")
+            current_cr = inherited_cr[targets]
+        else:
+            current_cr = np.full(count, _INITIAL_CR, dtype=float)
+        current_f = np.where(np.isnan(current_f), _INITIAL_F, current_f)
+        current_cr = np.where(np.isnan(current_cr), _INITIAL_CR, current_cr)
+        draws = np.asarray(rng.random((4, count)), dtype=float)
+        if draws.shape != (4, count):
+            raise ValidationError(
+                "the random generator returned an unexpected number of uniforms"
+            )
+        resample_f = draws[0] < self.tau_f
+        new_f = _JDE_LOWER_F + _JDE_SPAN_F * draws[1]
+        f_values = np.where(resample_f, new_f, current_f)
+        resample_cr = draws[2] < self.tau_cr
+        cr_values = np.where(resample_cr, draws[3], current_cr)
+        if not np.all(np.isfinite(f_values)) or np.any(f_values < 0.0):
+            raise ValidationError("sampled F must be finite and non-negative")
+        cr_values = np.clip(cr_values, 0.0, 1.0)
+        return np.array(f_values, dtype=float), np.array(cr_values, dtype=float)
+
+    def learn(
+        self,
+        population: Population,
+        offspring: Population,
+        *,
+        parent_indices: np.ndarray,
+        F: np.ndarray,  # noqa: N803
+        CR: np.ndarray,  # noqa: N803
+        accepted: np.ndarray,
+        comparator: Comparator,
+    ) -> None:
+        """Validate the learning input; jDE inherits values through the rows."""
+        del comparator
+        _checked_learning_arrays(population, offspring, parent_indices, F, CR, accepted)
+
+
+@register("algorithm.de.JADEControl")
+class JADEControl(Control):
+    """Adaptive parameter control for JADE.
+
+    The controller keeps one crossover mean ``mu_cr`` and one scale location
+    ``mu_f``, both initialized to ``0.5``.  Candidate crossover rates are drawn
+    from a normal distribution with standard deviation ``0.1`` and clipped to
+    ``[0, 1]``.  Candidate scales are drawn from a Cauchy distribution with
+    scale ``0.1``, truncated above at ``1``, and redrawn until positive.
+
+    Parameters
+    ----------
+    c : float, optional
+        Adaptation rate in ``(0, 1]``. Default is ``0.1``.
+
+    Notes
+    -----
+    A successful child is an accepted child that is strictly better than its
+    target under the run comparator.  Updates use the arithmetic mean of
+    successful crossover rates and the Lehmer mean of successful scales.
+    """
+
+    def __init__(self, c: float = 0.1) -> None:
+        self.c = _positive_probability("c", c)
+        self.mu_f = _INITIAL_F
+        self.mu_cr = _INITIAL_F
+
+    def sample(
+        self,
+        population: Population,
+        parent_indices: np.ndarray,
+        *,
+        rng: np.random.Generator,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Draw per-child scales and crossover rates around the current means."""
+        targets = _checked_target_indices(population, parent_indices)
+        count = len(targets)
+        if count == 0:
+            return np.zeros(0, dtype=float), np.zeros(0, dtype=float)
+        cr_values = np.clip(
+            self.mu_cr + 0.1 * np.asarray(rng.standard_normal(count), dtype=float),
+            0.0,
+            1.0,
+        )
+        f_values = np.zeros(count, dtype=float)
+        pending = np.arange(count, dtype=np.intp)
+        for _ in range(10000):
+            draws = np.asarray(
+                self.mu_f + 0.1 * rng.standard_cauchy(size=len(pending)),
+                dtype=float,
+            )
+            if draws.shape != (len(pending),):
+                raise ValidationError(
+                    "the random generator returned an unexpected number of draws"
+                )
+            invalid = draws <= 0.0
+            f_values[pending[~invalid]] = draws[~invalid]
+            pending = pending[invalid]
+            if len(pending) == 0:
+                break
+        else:
+            raise ValidationError(
+                "JADE scale sampling did not produce a positive value"
+            )
+        f_values = np.minimum(f_values, 1.0)
+        if f_values.shape != (count,) or cr_values.shape != (count,):
+            raise ValidationError(
+                "the random generator returned an unexpected number of values"
+            )
+        return np.array(f_values, dtype=float), np.array(cr_values, dtype=float)
+
+    def learn(
+        self,
+        population: Population,
+        offspring: Population,
+        *,
+        parent_indices: np.ndarray,
+        F: np.ndarray,  # noqa: N803
+        CR: np.ndarray,  # noqa: N803
+        accepted: np.ndarray,
+        comparator: Comparator,
+    ) -> None:
+        """Update the two parameter means from strictly improved children."""
+        targets, f_values, cr_values, accepted_values = _checked_learning_arrays(
+            population, offspring, parent_indices, F, CR, accepted
+        )
+        success, _ = _success_mask_and_gains(
+            self,
+            population,
+            offspring,
+            targets,
+            accepted_values,
+            comparator,
+        )
+        if not np.any(success):
+            return
+        successful_cr = cr_values[success]
+        successful_f = f_values[success]
+        self.mu_cr = (1.0 - self.c) * self.mu_cr + self.c * float(
+            np.mean(successful_cr)
+        )
+        denominator = float(np.sum(successful_f))
+        if denominator > 0.0:
+            lehmer = float(np.sum(successful_f**2) / denominator)
+            self.mu_f = (1.0 - self.c) * self.mu_f + self.c * lehmer
+
+
+@register("algorithm.de.SHADEControl")
+class SHADEControl(Control):
+    """Success-history adaptive parameter control for SHADE.
+
+    The controller keeps ``memory_size`` remembered pairs of successful
+    crossover rates and scales, initialized to ``0.5``.  Each child chooses one
+    memory slot uniformly and draws its crossover rate from a normal
+    distribution around that slot with standard deviation ``0.1`` (clipped to
+    ``[0, 1]``) and its scale from a Cauchy distribution with location equal to
+    that slot and scale ``0.1`` (truncated at ``1`` and redrawn when not
+    positive).
+
+    Parameters
+    ----------
+    memory_size : int, optional
+        Positive number of historical memory slots. Default is ``100``.
+
+    Notes
+    -----
+    A generation with successful children updates the next slot in cyclic
+    order: the crossover memory receives the improvement-weighted arithmetic
+    mean and the scale memory receives the improvement-weighted Lehmer mean.
+    A generation without a strictly improved accepted child leaves both
+    memories and the slot counter unchanged.
+    """
+
+    def __init__(self, memory_size: int = 100) -> None:
+        self.memory_size = _positive_int("memory_size", memory_size)
+        self.memory_f = np.full(self.memory_size, _INITIAL_F, dtype=float)
+        self.memory_cr = np.full(self.memory_size, _INITIAL_F, dtype=float)
+        self.memory_index = 0
+
+    def sample(
+        self,
+        population: Population,
+        parent_indices: np.ndarray,
+        *,
+        rng: np.random.Generator,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Draw scales and crossover rates from randomly chosen memory slots."""
+        targets = _checked_target_indices(population, parent_indices)
+        count = len(targets)
+        if count == 0:
+            return np.zeros(0, dtype=float), np.zeros(0, dtype=float)
+        slots = np.asarray(rng.integers(0, self.memory_size, size=count), dtype=np.intp)
+        if slots.shape != (count,):
+            raise ValidationError(
+                "the random generator returned an unexpected number of memory slots"
+            )
+        if len(slots) and (slots.min() < 0 or slots.max() >= self.memory_size):
+            raise ValidationError(
+                "the random generator returned an invalid memory slot"
+            )
+        means_cr = self.memory_cr[slots]
+        means_f = self.memory_f[slots]
+        cr_values = np.clip(
+            means_cr + 0.1 * np.asarray(rng.standard_normal(count), dtype=float),
+            0.0,
+            1.0,
+        )
+        f_values = np.zeros(count, dtype=float)
+        pending = np.arange(count, dtype=np.intp)
+        for _ in range(10000):
+            draws = np.asarray(
+                means_f[pending] + 0.1 * rng.standard_cauchy(size=len(pending)),
+                dtype=float,
+            )
+            if draws.shape != (len(pending),):
+                raise ValidationError(
+                    "the random generator returned an unexpected number of draws"
+                )
+            invalid = draws <= 0.0
+            f_values[pending[~invalid]] = draws[~invalid]
+            pending = pending[invalid]
+            if len(pending) == 0:
+                break
+        else:
+            raise ValidationError(
+                "SHADE scale sampling did not produce a positive value"
+            )
+        f_values = np.minimum(f_values, 1.0)
+        return np.array(f_values, dtype=float), np.array(cr_values, dtype=float)
+
+    def learn(
+        self,
+        population: Population,
+        offspring: Population,
+        *,
+        parent_indices: np.ndarray,
+        F: np.ndarray,  # noqa: N803
+        CR: np.ndarray,  # noqa: N803
+        accepted: np.ndarray,
+        comparator: Comparator,
+    ) -> None:
+        """Update the next memory slot from strictly improved children."""
+        targets, f_values, cr_values, accepted_values = _checked_learning_arrays(
+            population, offspring, parent_indices, F, CR, accepted
+        )
+        success, gains = _success_mask_and_gains(
+            self,
+            population,
+            offspring,
+            targets,
+            accepted_values,
+            comparator,
+        )
+        if not np.any(success):
+            return
+        successful_f = f_values[success]
+        successful_cr = cr_values[success]
+        success_gains = gains[success]
+        total = float(np.sum(success_gains))
+        if total > 0.0:
+            weights = success_gains / total
+        else:
+            weights = np.full(len(successful_f), 1.0 / len(successful_f))
+        mean_cr = float(np.sum(weights * successful_cr))
+        denominator = float(np.sum(weights * successful_f))
+        if denominator > 0.0:
+            mean_f = float(np.sum(weights * successful_f**2) / denominator)
+        else:
+            mean_f = float(np.mean(successful_f))
+        slot = self.memory_index
+        self.memory_cr[slot] = mean_cr
+        self.memory_f[slot] = mean_f
+        self.memory_index = (slot + 1) % self.memory_size
+
+
+__all__ = [
+    "Control",
+    "JADEControl",
+    "JDEControl",
+    "SHADEControl",
+]

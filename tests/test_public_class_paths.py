@@ -303,6 +303,19 @@ def _registered_component(name: str, target: type) -> object:
         from saealib.crossover import Binomial
 
         return target(RandomBase(), 1, Binomial(rate=0.9), F=0.5)
+    if name == "algorithm.EnsembleDE":
+        from saealib.algorithm.de import CoDEAllocation, RandomBase, Variant
+        from saealib.crossover import Binomial
+
+        return target(
+            [Variant(RandomBase(), 1, Binomial(), F=0.5)],
+            CoDEAllocation(),
+        )
+    if name == "algorithm.de.Variant":
+        from saealib.algorithm.de import RandomBase
+        from saealib.crossover import Binomial
+
+        return target(RandomBase(), 1, Binomial(), F=0.5)
     if name == "crossover.BLXAlpha":
         return target(prob=0.5, alpha=0.5)
     if name == "evaluation_planner.Ratio":

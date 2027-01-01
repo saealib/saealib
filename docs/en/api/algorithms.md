@@ -34,6 +34,7 @@ related_layers: [layer3]
 
    saealib.algorithm.DE
    saealib.algorithm.GDE3
+   saealib.algorithm.EnsembleDE
    saealib.algorithm.de.Base
    saealib.algorithm.de.RandomBase
    saealib.algorithm.de.BestBase
@@ -45,6 +46,13 @@ related_layers: [layer3]
    saealib.algorithm.de.MutantRepair
    saealib.algorithm.de.MidpointToParentMutantRepair
    saealib.algorithm.de.Control
+   saealib.algorithm.de.JDEControl
+   saealib.algorithm.de.JADEControl
+   saealib.algorithm.de.SHADEControl
+   saealib.algorithm.de.Allocation
+   saealib.algorithm.de.CoDEAllocation
+   saealib.algorithm.de.SaDEAllocation
+   saealib.algorithm.de.Variant
 ```
 
 ## Genome-native Genetic Algorithm

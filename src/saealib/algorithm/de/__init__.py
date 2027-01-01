@@ -1,5 +1,10 @@
-"""Differential-evolution base vectors, replacement, repair, and control."""
+"""Differential-evolution base vectors, replacement, repair, control, and allocation."""
 
+from saealib.algorithm.de._allocation import (
+    Allocation,
+    CoDEAllocation,
+    SaDEAllocation,
+)
 from saealib.algorithm.de._base import (
     Base,
     BestBase,
@@ -7,7 +12,12 @@ from saealib.algorithm.de._base import (
     CurrentToPBestBase,
     RandomBase,
 )
-from saealib.algorithm.de._control import Control
+from saealib.algorithm.de._control import (
+    Control,
+    JADEControl,
+    JDEControl,
+    SHADEControl,
+)
 from saealib.algorithm.de._mutant_repair import (
     MidpointToParentMutantRepair,
     MutantRepair,
@@ -17,19 +27,27 @@ from saealib.algorithm.de._replacement import (
     OneToOneReplacement,
     Replacement,
 )
+from saealib.algorithm.de._variant import Variant
 
 __all__ = [
+    "Allocation",
     "Base",
     "BestBase",
+    "CoDEAllocation",
     "Control",
     "CurrentToBestBase",
     "CurrentToPBestBase",
     "DominanceReplacement",
+    "JADEControl",
+    "JDEControl",
     "MidpointToParentMutantRepair",
     "MutantRepair",
     "OneToOneReplacement",
     "RandomBase",
     "Replacement",
+    "SHADEControl",
+    "SaDEAllocation",
+    "Variant",
 ]
 
 

@@ -82,7 +82,13 @@ donor
     差分進化で交叉の前にある試料ベクトルです。基底ベクトルと重み付きの差分対から作り、`sl.algorithm.DE`が各ターゲットと `sl.crossover.Binomial` または `sl.crossover.Exponential` で組み合わせます。
 
 replaced archive
-    差分進化で試料の子に置き換えられた親の設計ベクトルです。`sl.algorithm.DE`の `replaced_archive` が定める割合まで保持し、基底の方針から参照できます。
+    差分進化でより良い試料の子に置き換えられた親の設計ベクトルです。`sl.algorithm.DE`の `replaced_archive` が定める割合まで保持し、基底の方針から参照できます。
+
+variant
+    差分進化の混成で使う1つの試料生成の組み合わせです。基底の方針、差分の数、交叉、固定または適応の倍率と交叉率を持ちます。`sl.algorithm.EnsembleDE`の `variants` に `sl.algorithm.de.Variant` を渡します。
+
+allocation
+    差分進化の混成で、1世代の子に親の行と変種を割り当て、受け入れ結果から学習する部品です。`sl.algorithm.de.CoDEAllocation`はすべての親に全変種を試し、`sl.algorithm.de.SaDEAllocation`は最近の変種ごとの成功率に従います。
 
 history channel
     {term}`history table`に改名されました。

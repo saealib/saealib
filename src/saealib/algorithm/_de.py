@@ -142,8 +142,9 @@ class DE(Algorithm):
         Local repair applied to donor vectors before crossover.  A repair part
         without a parent uses the optimizer problem's constraints.
     replaced_archive : float, optional
-        Non-negative fraction of the target population kept as replaced parents
-        in the archive available to donor policies.  Default is ``0``.
+        Non-negative fraction of the target population kept as parents replaced
+        by strictly better accepted children in the archive available to donor
+        policies.  Default is ``0``.
     population_size : int or None, optional
         Optional positive runtime population size.  It sets the number of
         children requested and the survivor count; it cannot exceed the current
@@ -518,7 +519,35 @@ class DE(Algorithm):
         offspring: Population,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         count = len(offspring)
-        if _TARGET_COLUMN in offspring.schema:
+        from_columns = _TARGET_COLUMN in offspring.schema
+        if from_columns and count:
+            raw_targets = np.asarray(
+                offspring.get_array(_TARGET_COLUMN), dtype=np.int64
+            )
+            sentinel_parameters = True
+            if _F_COLUMN in offspring.schema:
+                sentinel_parameters = sentinel_parameters and bool(
+                    np.all(
+                        np.isnan(
+                            np.asarray(offspring.get_array(_F_COLUMN), dtype=float)
+                        )
+                    )
+                )
+            if _CR_COLUMN in offspring.schema:
+                sentinel_parameters = sentinel_parameters and bool(
+                    np.all(
+                        np.isnan(
+                            np.asarray(offspring.get_array(_CR_COLUMN), dtype=float)
+                        )
+                    )
+                )
+            if (
+                np.all(raw_targets == -1)
+                and sentinel_parameters
+                and self._pending_targets is not None
+            ):
+                from_columns = False
+        if from_columns:
             targets = np.asarray(offspring.get_array(_TARGET_COLUMN), dtype=np.int64)
             if _F_COLUMN in offspring.schema:
                 f_values = np.asarray(offspring.get_array(_F_COLUMN), dtype=float)
@@ -619,10 +648,22 @@ class DE(Algorithm):
         population: Population,
         replacement_result: Population,
         target_size: int,
+        *,
+        offspring: Population | None = None,
+        parent_indices: np.ndarray | None = None,
+        comparator: Comparator | None = None,
     ) -> None:
-        if self.replaced_archive <= 0.0 or not len(population):
+        if not len(population):
             return
         dim = population.get_array("x").shape[1]
+        capacity = int(np.floor(float(self.replaced_archive) * target_size))
+        if self.replaced_archive <= 0.0 or capacity <= 0:
+            self._archive_x = np.empty((0, dim), dtype=float)
+            return
+        archive = self._archive_view(dim)
+        while len(archive) > capacity:
+            drop = int(self.rng.integers(0, len(archive)))
+            archive = np.delete(archive, drop, axis=0)
         removed: list[int] = []
         if "id" in population.schema and "id" in replacement_result.schema:
             old_ids = np.asarray(population.get_array("id"), dtype=np.int64)
@@ -644,13 +685,43 @@ class DE(Algorithm):
                 if not _rows_equal(population, row, replacement_result, row):
                     removed.append(row)
         if not removed:
+            self._archive_x = archive
             return
-        capacity = int(np.floor(float(self.replaced_archive) * target_size))
-        archive = self._archive_view(dim)
-        if capacity <= 0:
-            self._archive_x = np.empty((0, dim), dtype=float)
-            return
-        added = np.array(population.get_array("x")[removed], dtype=float, copy=True)
+        improved = set(removed)
+        if (
+            offspring is not None
+            and parent_indices is not None
+            and comparator is not None
+        ):
+            from saealib.algorithm.de._replacement import (
+                _compare_rows,
+                _direction_of,
+            )
+
+            targets = np.asarray(parent_indices, dtype=np.intp)
+            accepted = self._accepted_mask(offspring, replacement_result)
+            direction = _direction_of(self, comparator)
+            improved = set()
+            for target in removed:
+                for child_row in np.flatnonzero(targets == int(target)):
+                    if not accepted[child_row]:
+                        continue
+                    sign = _compare_rows(
+                        offspring,
+                        int(child_row),
+                        population,
+                        int(target),
+                        comparator,
+                        direction,
+                    )
+                    if sign < 0:
+                        improved.add(int(target))
+                        break
+        added = np.array(
+            population.get_array("x")[sorted(improved)],
+            dtype=float,
+            copy=True,
+        )
         for row in added:
             if len(archive) < capacity:
                 archive = np.vstack([archive, row[np.newaxis, :]])
@@ -724,7 +795,14 @@ class DE(Algorithm):
                 f"{_component_name(self)} cannot grow from {len(population)} to "
                 f"{target_size}: population_size cannot exceed the current row count"
             )
-        self._update_archive(population, replacement, target_size)
+        self._update_archive(
+            population,
+            replacement,
+            target_size,
+            offspring=offspring,
+            parent_indices=targets,
+            comparator=comparator,
+        )
         if len(replacement) > target_size:
             selected = self.survivor_selection.select(
                 replacement,

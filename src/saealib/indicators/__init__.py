@@ -6,7 +6,7 @@ import numpy as np
 
 from saealib.comparator.dominator import Pareto
 from saealib.exceptions import ValidationError
-from saealib.indicators.weight_vectors import uniform_weight_vectors
+from saealib.indicators._weight_vectors import uniform_weight_vectors
 
 
 def _objective_array(values: np.ndarray, n_obj: int | None = None) -> np.ndarray:

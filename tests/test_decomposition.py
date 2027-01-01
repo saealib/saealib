@@ -24,7 +24,7 @@ from saealib.decomposition import (
     Tchebycheff,
     WeightedSum,
 )
-from saealib.indicators.weight_vectors import uniform_weight_vectors
+from saealib.indicators import uniform_weight_vectors
 from saealib.population import Population, PopulationAttribute
 
 # ---------------------------------------------------------------------------

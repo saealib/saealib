@@ -141,17 +141,17 @@ from saealib.execution._archive_rows import (
     rows_for,
 )
 from saealib.execution._component_streams import _bind_tree
+from saealib.execution._event_delivery import (
+    CollectionView,
+    borrow_array,
+    role_event_builder,
+    role_event_roles,
+)
 from saealib.execution._event_translation import (
     _ACTIVE_TRANSLATOR,
     _EventTranslator,
     _translation_entry,
     _translation_roles,
-)
-from saealib.execution._events import (
-    CollectionView,
-    borrow_array,
-    role_event_builder,
-    role_event_roles,
 )
 from saealib.execution._fidelity_continuation import fidelity_continuation
 from saealib.execution._history_recording import record_publication

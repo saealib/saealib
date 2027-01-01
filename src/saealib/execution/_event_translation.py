@@ -26,7 +26,7 @@ from saealib.callback import (
     SurrogateEndEvent,
     SurrogateStartEvent,
 )
-from saealib.execution._events import borrow_array
+from saealib.execution._event_delivery import borrow_array
 from saealib.execution.observation import OptimizationState
 from saealib.population import Population
 

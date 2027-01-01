@@ -56,7 +56,7 @@ from saealib.evaluator import (
     EvaluationUpdate,
 )
 from saealib.exceptions import ConfigurationError, EvaluationFatalError
-from saealib.execution._events import (
+from saealib.execution._event_delivery import (
     CollectionView,
     borrow_array,
     register_role_event,

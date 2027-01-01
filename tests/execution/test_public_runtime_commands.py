@@ -8,9 +8,6 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GA,
-    Controller,
-    EvaluateAll,
     Optimizer,
     Problem,
     ReplaceComponent,
@@ -18,10 +15,13 @@ from saealib import (
     execution,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.comparator import SingleObjective
 from saealib.component.position import Position
+from saealib.controller import Controller
 from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import EvaluateAll
 from saealib.exceptions import ReplacementRejectedError
 from saealib.feedback import TrueOnly
 from saealib.initializer import LHS

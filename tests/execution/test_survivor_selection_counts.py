@@ -55,7 +55,7 @@ def test_a_survivor_selection_must_return_the_asked_count(drop: int) -> None:
 
 
 def _selection_ga(*, survivor_selection, population_size=None):
-    from saealib import GA
+    from saealib.algorithm import GA
     from saealib.crossover import BLXAlpha
     from saealib.mutation import Polynomial
     from saealib.parent_selection import Tournament

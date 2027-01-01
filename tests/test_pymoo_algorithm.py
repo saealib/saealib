@@ -15,8 +15,6 @@ from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 
 from saealib import (
     Optimizer,
-    Penalty,
-    StochasticRanking,
     max_fe,
     minimize,
 )
@@ -28,7 +26,11 @@ from saealib.algorithm.pymoo_algorithm import (
     _mirror_engine_population,
 )
 from saealib.comparator import SingleObjective
-from saealib.comparator.constraint_rule import FeasibilityFirst
+from saealib.comparator.constraint_rule import (
+    FeasibilityFirst,
+    Penalty,
+    StochasticRanking,
+)
 from saealib.exceptions import ConfigurationError
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.initializer import LHS
@@ -751,7 +753,7 @@ class TestPymooConstraintRulesAndChannels:
 
 
 def test_repaired_candidates_survive_in_the_population_with_their_values() -> None:
-    from saealib import Repair
+    from saealib.repair import Repair
 
     class HalfGrid(Repair):
         def repair(self, x, *, constraints, lb, ub):

@@ -10,16 +10,16 @@ from _support.narrowing import require
 from _support.run_copies import run_copy
 
 from saealib import (
-    GA,
-    Controller,
     Optimizer,
     Problem,
     ReplaceComponent,
     SetParameter,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
+from saealib.controller import Controller
 from saealib.crossover import BLXAlpha
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus

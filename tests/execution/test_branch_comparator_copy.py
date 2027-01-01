@@ -367,7 +367,7 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
 
 
 def test_a_branch_copy_keeps_a_replaced_rule_when_rechoosing_default() -> None:
-    from saealib import Penalty
+    from saealib.comparator.constraint_rule import Penalty
 
     outer = branch_sphere_problem(2)
     runtime, caller = _branching_runtime(

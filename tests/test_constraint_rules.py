@@ -9,16 +9,12 @@ import numpy as np
 import pytest
 
 from saealib import (
-    FeasibilityFirst,
-    FixedSchedule,
     InequalityConstraint,
     Optimizer,
-    Penalty,
     Population,
     PopulationAttribute,
     Problem,
     SetParameter,
-    StochasticRanking,
     max_gen,
 )
 from saealib.comparator import (
@@ -34,8 +30,14 @@ from saealib.comparator import (
     SingleObjective,
     WeightedSum,
 )
-from saealib.comparator.constraint_rule import ConstraintRule
+from saealib.comparator.constraint_rule import (
+    ConstraintRule,
+    FeasibilityFirst,
+    Penalty,
+    StochasticRanking,
+)
 from saealib.component import Component, standalone
+from saealib.controller import FixedSchedule
 from saealib.decomposition import Tchebycheff
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
@@ -735,7 +737,7 @@ class TestPSOAndPairwiseBatchedRules:
         assert calls == [5]
 
     def test_pso_applies_rule_once_per_set_and_keeps_pbest_g(self) -> None:
-        from saealib import PSO
+        from saealib.algorithm import PSO
 
         sizes: list[int] = []
         mismatches: list[float] = []

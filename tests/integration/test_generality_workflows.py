@@ -5,8 +5,6 @@ import numpy as np
 from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib import (
-    BatchExpectedImprovement,
-    Evaluator,
     Optimizer,
     PredictionChannel,
     Problem,
@@ -15,13 +13,14 @@ from saealib import (
     aggregate_replicates,
     max_fe,
 )
-from saealib.acquisition import EHVI
+from saealib.acquisition import EHVI, BatchExpectedImprovement
 from saealib.callback import PostEvaluationRequestEvent
 from saealib.comparator import Pareto
 from saealib.evaluator import (
     Async,
     EvaluationRequest,
     EvaluationResult,
+    Evaluator,
     Serial,
 )
 from saealib.initializer import LHS

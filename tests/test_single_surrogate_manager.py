@@ -102,7 +102,7 @@ def test_manager_imports_from_its_public_module_and_declares_models() -> None:
     assert "G" not in surrogate.__all__ and not hasattr(surrogate, "G")
     assert not hasattr(sl, "Single")
     assert sl.surrogate.rows.Nearest is Nearest
-    assert sl.PerCandidate is PerCandidate
+    assert sl.surrogate.fit_scope.PerCandidate is PerCandidate
     assert RBF.independent_outputs is True
     assert SklearnGPR.independent_outputs is True
     model = _model()

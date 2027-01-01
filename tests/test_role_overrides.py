@@ -5,14 +5,16 @@ from __future__ import annotations
 import numpy as np
 
 from saealib import (
-    GA,
-    PSO,
-    GenomeGA,
     Optimizer,
     Problem,
     max_fe,
 )
 from saealib.acquisition import MeanPrediction
+from saealib.algorithm import (
+    GA,
+    PSO,
+    GenomeGA,
+)
 from saealib.crossover import BLXAlpha, Order
 from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import Serial

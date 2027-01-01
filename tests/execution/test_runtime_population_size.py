@@ -9,15 +9,16 @@ import pytest
 from _support.problems import sphere_problem_bounded_by_five
 
 from saealib import (
-    GA,
-    Algorithm,
-    MeanPrediction,
     Optimizer,
     Problem,
-    Repair,
     SetParameter,
     max_gen,
     runtime_parameters,
+)
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import (
+    GA,
+    Algorithm,
 )
 from saealib.crossover import BLXAlpha
 from saealib.exceptions import ReplacementRejectedError, ValidationError
@@ -27,6 +28,7 @@ from saealib.initializer import (
 )
 from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament
+from saealib.repair import Repair
 from saealib.strategy import (
     Direct,
     GenerationBased,

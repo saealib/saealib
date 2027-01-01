@@ -26,7 +26,7 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
-from saealib import GA
+from saealib.algorithm import GA
 from saealib.callback import PostEvaluationRequestEvent
 from saealib.evaluation_planner import Repeated
 from saealib.evaluator import (

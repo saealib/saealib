@@ -33,12 +33,9 @@ from _support.strategy_builders import (
 )
 from deap import base, cma, tools
 
-from saealib import (
-    GA,
-    max_gen,
-)
+from saealib import max_gen
 from saealib._rng import seeded_global_numpy_random, seeded_global_random
-from saealib.algorithm import DeapGenerateUpdate
+from saealib.algorithm import GA, DeapGenerateUpdate
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.diagnostics import Severity
@@ -1315,11 +1312,9 @@ def test_portable_saving_refuses_a_deap_replacement() -> None:
 
 
 def test_deap_tell_updates_strategy_with_repaired_variables(checked_runtime) -> None:
-    from saealib import (
-        Repair,
-        max_gen,
-    )
+    from saealib import max_gen
     from saealib.initializer import Random
+    from saealib.repair import Repair
     from saealib.strategy import Direct
 
     class ZeroRepair(Repair):

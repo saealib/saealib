@@ -2527,7 +2527,7 @@ def test_a_reevaluated_candidate_keeps_the_archived_value() -> None:
 
 
 def _reevaluated_point_run(checked_runtime, mode: str):
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.initializer import Random
     from saealib.problem import InequalityConstraint
     from saealib.strategy import Direct
@@ -2621,7 +2621,7 @@ def test_a_reevaluated_point_with_different_values_warns_once(
 def test_a_reevaluated_point_with_equal_values_does_not_warn(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.initializer import Random
     from saealib.strategy import Direct
 
@@ -2662,7 +2662,7 @@ def test_a_reevaluated_point_with_equal_values_does_not_warn(
 def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.initializer import Random
     from saealib.strategy import Direct
 
@@ -2720,7 +2720,7 @@ def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
 def test_a_reevaluated_near_point_with_rounding_values_does_not_warn(
     checked_runtime, without_fingerprint: bool
 ) -> None:
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.problem import InequalityConstraint
     from saealib.strategy import Direct
 
@@ -2779,7 +2779,7 @@ def test_a_reevaluated_near_point_with_rounding_values_does_not_warn(
 def test_a_reevaluated_identical_point_with_noisy_values_warns(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.problem import InequalityConstraint
     from saealib.strategy import Direct
 
@@ -2837,7 +2837,7 @@ def test_a_reevaluated_identical_point_with_noisy_values_warns(
 def test_a_reevaluated_identical_permutation_point_with_noisy_value_warns(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.initializer import Genome
     from saealib.space import PermutationSpace
     from saealib.strategy import Direct
@@ -2896,7 +2896,7 @@ def test_a_reevaluated_point_with_unusable_fingerprints_does_not_warn(
 ) -> None:
     import warnings
 
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.space import VectorSpace
     from saealib.strategy import Direct
 
@@ -2962,7 +2962,7 @@ def test_a_reevaluated_point_with_unusable_fingerprints_does_not_warn(
 def test_a_reevaluated_identical_point_without_fingerprint_service_warns(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.strategy import Direct
 
     class Again(Algorithm):
@@ -3054,7 +3054,7 @@ def _object_space_identifying_weight_arrays():
 def test_a_reevaluated_object_genome_with_array_values_finishes(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.population.genome import ObjectBatch
     from saealib.strategy import Direct
 
@@ -3105,7 +3105,7 @@ def test_a_reevaluated_object_genome_with_array_values_finishes(
 def test_a_reevaluated_noisy_object_genome_with_array_values_warns(
     checked_runtime,
 ) -> None:
-    from saealib import Algorithm
+    from saealib.algorithm import Algorithm
     from saealib.population.genome import ObjectBatch
     from saealib.strategy import Direct
 

@@ -14,12 +14,12 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import CallbackStrategy
 
 from saealib import (
-    GA,
     Optimizer,
     Problem,
     max_fe,
     standalone,
 )
+from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.exceptions import ConfigurationError
 from saealib.initializer import LHS

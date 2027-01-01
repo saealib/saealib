@@ -23,7 +23,7 @@ from _support.scripted_evaluators import HeldEvaluator, ScriptedEvaluator
 from _support.strategy_builders import GA_OPERATOR_FIELDS, plain_ga
 from _support.warnings import allows_skipped_evaluation
 
-from saealib import GA
+from saealib.algorithm import GA
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import PSO
 from saealib.component.config import capture_configuration

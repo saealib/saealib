@@ -17,13 +17,10 @@ from _support.transform_probes import ProbeSurrogate
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
-    Algorithm,
     ConfigurationError,
     EqualityConstraint,
-    GenomeGA,
     InequalityConstraint,
     Optimizer,
-    PointwiseAcquisition,
     Problem,
     ReplaceComponent,
     SetParameter,
@@ -37,7 +34,12 @@ from saealib import (
 from saealib.acquisition import (
     ExpectedImprovement,
     MeanPrediction,
+    PointwiseAcquisition,
     ProductOfFeasibility,
+)
+from saealib.algorithm import (
+    Algorithm,
+    GenomeGA,
 )
 from saealib.crossover import Order
 from saealib.diagnostics import Severity

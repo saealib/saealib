@@ -74,12 +74,9 @@ from _support.warnings import allows_skipped_evaluation
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
-    PSO,
-    Algorithm,
     InequalityConstraint,
     Optimizer,
     Problem,
-    ViolationAggregator,
     max_gen,
 )
 from saealib.acquisition import (
@@ -89,6 +86,10 @@ from saealib.acquisition import (
     ProductOfFeasibility,
     WinRate,
     gp_ucb_beta_schedule,
+)
+from saealib.algorithm import (
+    PSO,
+    Algorithm,
 )
 from saealib.comparator import SingleObjective
 from saealib.comparator.constraint_rule import (
@@ -124,6 +125,7 @@ from saealib.feedback import (
 from saealib.initializer import Genome
 from saealib.initializer import Random as DrivenRandom
 from saealib.population import Population, PopulationAttribute
+from saealib.problem import ViolationAggregator
 from saealib.space import ObjectSpace
 from saealib.space.space import RepresentationSpec
 from saealib.strategy import IndividualBased

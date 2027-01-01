@@ -16,7 +16,6 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
-    Initializer,
     Optimizer,
     Problem,
     ReplaceComponent,
@@ -27,6 +26,7 @@ from saealib.component import Component
 from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution.driving import StepStatus
+from saealib.initializer import Initializer
 from saealib.population import Population, PopulationAttribute
 from saealib.strategy import Direct
 

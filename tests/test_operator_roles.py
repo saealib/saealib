@@ -381,7 +381,10 @@ def test_post_crossover_prob_is_read_only_for_valid_and_invalid_values() -> None
     ],
 )
 def test_ga_rejects_wrong_operator_roles_at_assembly(field: str) -> None:
-    from saealib import GA, PSO
+    from saealib.algorithm import (
+        GA,
+        PSO,
+    )
     from saealib.crossover import IntegerSBX
 
     settings: dict[str, Any] = {

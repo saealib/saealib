@@ -19,16 +19,16 @@ from _support.surrogate_fixtures import acquisition_call_arguments
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
-    AcquisitionFunction,
     AcquisitionResult,
-    ExpectedImprovement,
-    MeanPrediction,
-    PointwiseAcquisition,
-    ProbabilityOfFeasibility,
     product_combine,
 )
 from saealib.acquisition import (
+    AcquisitionFunction,
+    ExpectedImprovement,
+    MeanPrediction,
     Novelty,
+    PointwiseAcquisition,
+    ProbabilityOfFeasibility,
     WinRate,
 )
 from saealib.diagnostics import Severity
@@ -365,11 +365,11 @@ def test_a_composite_subclass_with_its_own_evaluate_uses_its_parts(
             return super().evaluate(candidates_x, prediction, archive, rng)
 
     from saealib import (
-        GA,
         Optimizer,
         Termination,
         max_gen,
     )
+    from saealib.algorithm import GA
     from saealib.crossover import BLXAlpha
     from saealib.initializer import LHS
     from saealib.mutation import Uniform

@@ -10,14 +10,14 @@ import numpy as np
 import pytest
 
 from saealib import (
-    Crossover,
-    GenomeGA,
-    Mutation,
     Optimizer,
     Problem,
     max_fe,
 )
+from saealib.algorithm import GenomeGA
+from saealib.crossover import Crossover
 from saealib.initializer import Genome
+from saealib.mutation import Mutation
 from saealib.parent_selection import Sequential
 from saealib.space import PermutationSpace
 from saealib.strategy import Direct

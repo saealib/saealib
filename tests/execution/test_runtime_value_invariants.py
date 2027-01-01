@@ -16,21 +16,20 @@ from _support.values import (
 )
 
 from saealib import (
-    GA,
-    PSO,
-    EvaluateAll,
     InequalityConstraint,
-    Initializer,
-    MeanPrediction,
     Optimizer,
     Problem,
     SetParameter,
-    ViolationAggregator,
     max_gen,
     runtime_parameters,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import (
+    GA,
+    PSO,
+)
 from saealib.crossover import BLXAlpha
-from saealib.evaluation_planner import Repeated
+from saealib.evaluation_planner import EvaluateAll, Repeated
 from saealib.evaluator import (
     Async,
     EvaluationResult,
@@ -39,9 +38,10 @@ from saealib.evaluator import (
 )
 from saealib.execution.driving import StepStatus
 from saealib.feedback import OBJECTIVE_SOURCE_CODES, TrueOnly
-from saealib.initializer import LHS
+from saealib.initializer import LHS, Initializer
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
+from saealib.problem import ViolationAggregator
 from saealib.space import VectorSpace
 from saealib.strategy import (
     Direct,

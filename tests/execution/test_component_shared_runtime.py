@@ -17,7 +17,6 @@ from _support.shared_accuracy import (
 from _support.strategy_nodes import RefillingStrategy, ScriptedStrategy
 
 from saealib import (
-    GA,
     Islands,
     Optimizer,
     Problem,
@@ -25,6 +24,7 @@ from saealib import (
     max_gen,
     max_steps,
 )
+from saealib.algorithm import GA
 from saealib.component import Component
 from saealib.crossover import SBX
 from saealib.evaluator import EvaluationLimits, Serial

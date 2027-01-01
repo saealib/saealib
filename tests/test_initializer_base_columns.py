@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GA,
     Problem,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import PSO
 from saealib.crossover import BLXAlpha, Order
@@ -116,7 +116,7 @@ def test_genome_initializer_uses_genome_storage(
 
 
 def test_public_initializer_supplies_the_initial_rows(checked_runtime):
-    from saealib import Initializer
+    from saealib.initializer import Initializer
     from saealib.initializer import Initializer as ExecutionInitializer
 
     assert Initializer is ExecutionInitializer

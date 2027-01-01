@@ -9,7 +9,7 @@ page_type: reference
 
 ## 1. ルートパッケージ
 
-`import saealib as sl`で、一般的な入口、イベント、コマンド、コントローラー、共有データ型を利用できます。コンポーネントは種類のモジュールから参照します（例：`sl.crossover.SBX`）。
+`import saealib as sl`で、一般的な入口、イベント、コマンド、共有データ型を利用できます。コンポーネント、その基底クラス、コントローラーは種類のモジュールから参照します（例：`sl.crossover.SBX`）。
 
 ```python
 import saealib as sl

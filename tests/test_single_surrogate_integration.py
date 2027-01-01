@@ -28,7 +28,6 @@ from _support.surrogate_integration import (
 from saealib import (
     ConfigurationError,
     Optimizer,
-    PostFitSurrogate,
     ReplaceComponent,
     load_preset,
     max_fe,
@@ -47,7 +46,7 @@ from saealib.strategy import (
     IndividualBased,
     PreSelection,
 )
-from saealib.surrogate import RBF, PerObjective
+from saealib.surrogate import RBF, PerObjective, PostFitSurrogate
 from saealib.surrogate.fit_scope import (
     PerCandidate,
     Shared,

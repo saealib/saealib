@@ -9,15 +9,17 @@ import pytest
 from _support.problems import sphere_problem_bounded_by_five
 
 from saealib import (
-    GA,
-    PSO,
     ConfigurationCommittedEvent,
     Optimizer,
-    ParameterSchedule,
     ReplaceComponent,
     SetParameter,
     max_gen,
 )
+from saealib.algorithm import (
+    GA,
+    PSO,
+)
+from saealib.controller import ParameterSchedule
 from saealib.crossover import BLXAlpha
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.initializer import LHS

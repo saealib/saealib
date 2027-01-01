@@ -15,13 +15,13 @@ from _support.runtime_control import drive_to_finish
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
-    EvaluateAll,
     Problem,
     max_fe,
     max_gen,
 )
 from saealib.component import Component
 from saealib.component.position import Position
+from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._ledger import (

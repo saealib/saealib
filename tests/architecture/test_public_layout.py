@@ -288,14 +288,15 @@ def test_base_classes_live_beside_their_concrete_components():
     import saealib.initializer.base as initializer_base
     import saealib.strategy.base as strategy_base
 
-    assert saealib.Algorithm is algorithm_base.Algorithm
     assert saealib.algorithm.Algorithm is algorithm_base.Algorithm
-    assert saealib.OptimizationStrategy is strategy_base.OptimizationStrategy
     assert saealib.strategy.OptimizationStrategy is strategy_base.OptimizationStrategy
-    assert saealib.Initializer is initializer_base.Initializer
     assert saealib.initializer.Initializer is initializer_base.Initializer
-    assert issubclass(saealib.GA, saealib.Algorithm)
-    assert issubclass(saealib.strategy.Direct, saealib.OptimizationStrategy)
+    for name in ("Algorithm", "OptimizationStrategy", "Initializer", "GA"):
+        assert name not in saealib.__all__
+        assert name not in saealib._LAZY_EXPORTS
+        assert not hasattr(saealib, name)
+    assert issubclass(saealib.algorithm.GA, saealib.algorithm.Algorithm)
+    assert issubclass(saealib.strategy.Direct, saealib.strategy.OptimizationStrategy)
     for name in (
         "IndividualBased",
         "GenerationBased",

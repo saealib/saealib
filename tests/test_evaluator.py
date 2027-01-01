@@ -19,13 +19,13 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib import Evaluator
 from saealib.evaluator import (
     EvaluationQuery,
     EvaluationRequest,
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
+    Evaluator,
     Joblib,
     PendingEvaluation,
     Serial,
@@ -470,10 +470,10 @@ def test_joblib_adapter_evaluates_object_batch_rows() -> None:
 
 def test_joblib_adapter_retries_and_async_match_serial(checked_runtime) -> None:
     from saealib import (
-        GA,
         Optimizer,
         max_gen,
     )
+    from saealib.algorithm import GA
     from saealib.crossover import BLXAlpha
     from saealib.evaluator import Async
     from saealib.initializer import Random

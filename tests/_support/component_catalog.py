@@ -16,26 +16,26 @@ import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 import saealib.surrogate.rbf_kernel as _sl_surrogate_rbf_kernel
 from saealib import (
-    GA,
-    PSO,
     CategoricalVariable,
-    ComparatorWorstFallback,
     ContinuousVariable,
-    DuplicateElimination,
     EqualityConstraint,
-    EvaluateAll,
-    ExpectedImprovement,
     InequalityConstraint,
     IntegerVariable,
-    LowerConfidenceBound,
-    MaxUncertainty,
-    MeanPrediction,
 )
 from saealib.acquisition import (
     EHVI,
     SMSEGO,
+    ExpectedImprovement,
+    LowerConfidenceBound,
+    MaxUncertainty,
+    MeanPrediction,
     ParEGO,
     WinRate,
+)
+from saealib.algorithm import (
+    GA,
+    PSO,
+    DuplicateElimination,
 )
 from saealib.algorithm.deap_algorithm import DeapGenerateUpdate
 from saealib.comparator import (
@@ -56,6 +56,7 @@ from saealib.crossover import (
 )
 from saealib.decomposition import Tchebycheff
 from saealib.evaluation_planner import (
+    EvaluateAll,
     Ratio,
     TopK,
 )
@@ -65,6 +66,7 @@ from saealib.evaluator import (
     Serial,
 )
 from saealib.feedback import (
+    ComparatorWorstFallback,
     Mixed,
     Predicted,
     TrueOnly,

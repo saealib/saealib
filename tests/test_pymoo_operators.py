@@ -17,13 +17,13 @@ from pymoo.operators.mutation.pm import PM
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 from saealib import (
-    GA,
     CategoricalVariable,
     ConfigurationError,
     ContinuousVariable,
     IntegerVariable,
     minimize,
 )
+from saealib.algorithm import GA
 from saealib.algorithm.duplicate_elimination import DuplicateElimination
 from saealib.parent_selection import Tournament
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute

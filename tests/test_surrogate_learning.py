@@ -31,7 +31,6 @@ from saealib import (
     InequalityConstraint,
     Optimizer,
     Problem,
-    RegressionSurrogate,
     SurrogatePrediction,
     ValidationError,
     max_fe,
@@ -41,6 +40,7 @@ from saealib.component import roles_of
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.initializer import LHS
 from saealib.strategy import IndividualBased
+from saealib.surrogate import RegressionSurrogate
 from saealib.surrogate.fit_scope import (
     FitScope,
     PerCandidate,

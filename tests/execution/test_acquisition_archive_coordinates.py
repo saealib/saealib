@@ -9,12 +9,12 @@ import pytest
 from _support.component_fakes import ScalingEncoder
 
 from saealib import (
-    AcquisitionFunction,
     AcquisitionResult,
     Optimizer,
     Problem,
     max_gen,
 )
+from saealib.acquisition import AcquisitionFunction
 from saealib.initializer import LHS
 from saealib.strategy import (
     GenerationBased,

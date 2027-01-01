@@ -8,20 +8,21 @@ import numpy as np
 from _support.problems import sphere_problem_bounded_by_five
 
 from saealib import (
-    GA,
-    DuplicateElimination,
-    EvaluateAll,
-    Initializer,
-    Mutation,
     Optimizer,
     Problem,
-    Repair,
     max_gen,
 )
+from saealib.algorithm import (
+    GA,
+    DuplicateElimination,
+)
 from saealib.crossover import BLXAlpha
-from saealib.mutation import Polynomial
+from saealib.evaluation_planner import EvaluateAll
+from saealib.initializer import Initializer
+from saealib.mutation import Mutation, Polynomial
 from saealib.parent_selection import Tournament
 from saealib.population import PopulationAttribute
+from saealib.repair import Repair
 from saealib.strategy import Direct
 from saealib.survivor_selection import Truncation
 from saealib.variables import CategoricalVariable, IntegerVariable

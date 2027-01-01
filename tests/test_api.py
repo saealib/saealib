@@ -8,8 +8,6 @@ import pytest
 
 import saealib.api as api
 from saealib import (
-    BoundReflect,
-    ViolationAggregator,
     maximize,
     minimize,
 )
@@ -18,7 +16,8 @@ from saealib.algorithm.pso import PSO
 from saealib.api import _UNSET, _UnsetType
 from saealib.comparator import SingleObjective
 from saealib.exceptions import ValidationError
-from saealib.problem import Problem
+from saealib.problem import Problem, ViolationAggregator
+from saealib.repair import BoundReflect
 from saealib.surrogate.manager import (
     Local,
     Pairwise,

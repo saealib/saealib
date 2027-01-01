@@ -13,18 +13,20 @@ from _support.strategy_builders import diagnostics_root, individual_strategy
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
-    GA,
     AcquisitionResult,
-    ExpectedImprovement,
-    MeanPrediction,
     Optimizer,
-    PointwiseAcquisition,
     Problem,
     Termination,
     max_gen,
     product_combine,
 )
-from saealib.acquisition import Novelty
+from saealib.acquisition import (
+    ExpectedImprovement,
+    MeanPrediction,
+    Novelty,
+    PointwiseAcquisition,
+)
+from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError

@@ -3,12 +3,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from saealib import (
-    EvaluateAll,
-    EvaluationPlan,
-    FidelityPromotion,
-)
+from saealib import EvaluationPlan
 from saealib.evaluation_planner import (
+    EvaluateAll,
+    FidelityPromotion,
     Repeated,
     TopK,
 )

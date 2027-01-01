@@ -9,11 +9,11 @@ import pytest
 from _support.problems import sphere_problem_bounded_by_five
 
 from saealib import (
-    GA,
     Optimizer,
     SetParameter,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.component import Component
 from saealib.crossover import SBX
 from saealib.initializer import LHS

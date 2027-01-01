@@ -31,7 +31,6 @@ from _support.strategy_builders import (
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 
 from saealib import (
-    PSO,
     EqualityConstraint,
     InequalityConstraint,
     Problem,
@@ -43,6 +42,7 @@ from saealib.acquisition import (
     ProbabilityOfFeasibility,
     ProductOfFeasibility,
 )
+from saealib.algorithm import PSO
 from saealib.algorithm.pymoo_algorithm import Pymoo
 from saealib.component._bindings import _observe
 from saealib.component.base import Component

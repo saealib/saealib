@@ -9,12 +9,12 @@ import numpy as np
 from _support.component_fakes import FaultyGlobalManager
 from _support.operator_fixtures import MeanCrossover, PairSwapCrossover, ShiftMutation
 from _support.problems import Problem
-from saealib import (
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import (
     GA,
     PSO,
     GenomeGA,
 )
-from saealib.acquisition import MeanPrediction
 from saealib.component.position import Position
 from saealib.crossover import BLXAlpha, Order
 from saealib.crossover.crossover import Crossover

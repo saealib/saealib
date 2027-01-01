@@ -591,7 +591,7 @@ def test_equal_returning_an_array_counts_as_not_equal() -> None:
 
 
 def test_islands_with_different_violation_aggregators_migrate_raw_rows() -> None:
-    from saealib import ViolationAggregator
+    from saealib.problem import ViolationAggregator
     from saealib.problem.constraint import InequalityConstraint
 
     constraint = InequalityConstraint(lambda x: float(np.sum(x) - 0.5))

@@ -30,10 +30,10 @@ from _support.strategy_builders import (
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib import (
-    MeanPrediction,
     Optimizer,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.comparator import NSGA2
 from saealib.comparator.dominator import Epsilon
@@ -438,7 +438,7 @@ def test_a_declared_optional_place_can_be_emptied() -> None:
 
 
 def test_the_duplicate_elimination_of_a_ga_can_be_removed() -> None:
-    from saealib import DuplicateElimination
+    from saealib.algorithm import DuplicateElimination
 
     algorithm = baseline_ga()
     algorithm.duplicate_elimination = DuplicateElimination()

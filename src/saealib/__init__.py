@@ -6,23 +6,10 @@ from importlib.metadata import version
 __version__ = version("saealib")
 
 # Root exports are curated independently from each subpackage's namespace.
-# Names in ``_LAZY_EXPORTS`` are root conveniences, not an automatic mirror;
+# Components and their base classes live in their kind modules, not here;
 # subpackage ``__all__`` entries remain valid public APIs at their own path.
 
-from saealib.acquisition import (
-    AcquisitionFunction,
-    AcquisitionResult,
-    BatchExpectedImprovement,
-    ExpectedImprovement,
-    PointwiseAcquisition,
-)
-from saealib.algorithm import (
-    GA,
-    PSO,
-    Algorithm,
-    DuplicateElimination,
-    GenomeGA,
-)
+from saealib.acquisition import AcquisitionResult
 from saealib.api import maximize, minimize
 from saealib.callback import (
     CallbackManager,
@@ -39,24 +26,14 @@ from saealib.callback import (
     RunStartEvent,
 )
 from saealib.checkpoint import CheckpointCallback
-from saealib.comparator.constraint_rule import (
-    FeasibilityFirst,
-    Penalty,
-    StochasticRanking,
-)
 from saealib.component import runtime_parameters, standalone
 from saealib.component.boundary import RoleCallEvent
-from saealib.crossover import Crossover
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.evaluation_planner import (
-    EvaluateAll,
     EvaluationPlan,
-    EvaluationPlanner,
-    FidelityPromotion,
     ReplicateSummary,
     aggregate_replicates,
 )
-from saealib.evaluator import Evaluator
 from saealib.exceptions import (
     CheckpointError,
     ConfigurationError,
@@ -72,16 +49,8 @@ from saealib.exceptions import (
 from saealib.execution.driving import Optimizer
 from saealib.execution.islands import Islands
 from saealib.execution.runtime import Runtime
-from saealib.feedback import (
-    ComparatorWorstFallback,
-    FeedbackBuilder,
-    FeedbackResult,
-    NoFeedback,
-)
+from saealib.feedback import FeedbackResult
 from saealib.indicators import hypervolume, hypervolume_contributions
-from saealib.initializer import Initializer
-from saealib.mutation import Mutation
-from saealib.parent_selection import ParentSelection
 from saealib.population import (
     Archive,
     Individual,
@@ -94,22 +63,9 @@ from saealib.problem import (
     InequalityConstraint,
     Problem,
     ProblemView,
-    ViolationAggregator,
 )
 from saealib.registry import register
-from saealib.repair import (
-    BoundReflect,
-    BoundReinit,
-    Repair,
-)
 from saealib.result import Result
-from saealib.strategy import OptimizationStrategy
-from saealib.surrogate import (
-    PostFitSurrogate,
-    Surrogate,
-)
-from saealib.surrogate.manager import SurrogateManager
-from saealib.survivor_selection import SurvivorSelection
 from saealib.termination import (
     Termination,
     TerminationCondition,
@@ -118,11 +74,6 @@ from saealib.termination import (
     max_gen,
     max_steps,
     stalled,
-)
-from saealib.transform import (
-    BoundsScaling,
-    RangeScaling,
-    StandardScaling,
 )
 from saealib.variables import (
     CategoricalVariable,
@@ -135,101 +86,54 @@ _logger = logging.getLogger(__name__)
 _logger.addHandler(logging.NullHandler())
 
 __all__ = [
-    "GA",
-    "PSO",
-    "RMSE",
-    "AccuracyBasedSurrogateSwitcher",
-    "AccuracyEvaluator",
     "AcquisitionEndEvent",
-    "AcquisitionFunction",
     "AcquisitionResult",
     "AcquisitionStartEvent",
-    "Algorithm",
     "Archive",
     "ArchiveMixin",
-    "BatchExpectedImprovement",
-    "BoundReflect",
-    "BoundReinit",
-    "BoundsScaling",
-    "CORSDistance",
     "CallbackManager",
     "CategoricalVariable",
     "CheckpointCallback",
     "CheckpointError",
-    "ComparatorWorstFallback",
-    "ComparisonSurrogate",
     "ConfigurationChange",
     "ConfigurationCommittedEvent",
     "ConfigurationError",
     "ContinuousVariable",
-    "Controller",
-    "Crossover",
     "Diagnostic",
-    "DuplicateElimination",
-    "EpsilonSchedule",
     "EqualityConstraint",
-    "EvaluateAll",
     "EvaluationError",
     "EvaluationFatalError",
     "EvaluationPlan",
-    "EvaluationPlanner",
     "EvaluationProtocolError",
     "EvaluationSubmissionError",
-    "Evaluator",
     "Event",
-    "ExpectedImprovement",
-    "FeasibilityFirst",
-    "FeedbackBuilder",
     "FeedbackResult",
-    "FidelityPromotion",
-    "FixedSchedule",
     "GenerationEndEvent",
     "GenerationStartEvent",
-    "GenomeGA",
     "Individual",
     "InequalityConstraint",
     "InitialEvaluationEndEvent",
     "InitialEvaluationStartEvent",
-    "Initializer",
     "IntegerVariable",
     "Islands",
-    "LowerConfidenceBound",
-    "MaxUncertainty",
-    "MeanPrediction",
-    "Mutation",
-    "NoFeedback",
     "NonDominatedSorter",
     "OptimizationState",
-    "OptimizationStrategy",
     "Optimizer",
-    "ParameterSchedule",
-    "ParentSelection",
     "ParetoArchive",
     "ParetoMixin",
-    "Penalty",
-    "PerCandidate",
-    "PointwiseAcquisition",
     "Population",
     "PopulationAttribute",
     "PostAskEvent",
     "PostCrossoverEvent",
     "PostEvaluationEvent",
     "PostEvaluationRequestEvent",
-    "PostFitSurrogate",
     "PostMutationEvent",
     "PostSurrogateFitEvent",
     "PredictionChannel",
-    "ProbabilityOfFeasibility",
     "Problem",
     "ProblemView",
-    "ProductOfFeasibility",
     "PymooProblem",
-    "R2Score",
-    "RBFKernel",
-    "RangeScaling",
-    "RegressionSurrogate",
     "RejectedChange",
-    "Repair",
     "ReplaceComponent",
     "ReplaceInPopulation",
     "ReplacementRejectedError",
@@ -242,26 +146,15 @@ __all__ = [
     "SaealibError",
     "SetParameter",
     "Severity",
-    "SklearnClassificationSurrogate",
-    "SklearnSurrogate",
-    "SpearmanCorrelation",
-    "StandardScaling",
-    "StochasticRanking",
-    "Surrogate",
     "SurrogateAccuracy",
-    "SurrogateAccuracyMetric",
     "SurrogateEndEvent",
-    "SurrogateManager",
     "SurrogatePrediction",
     "SurrogateStartEvent",
-    "SurvivorSelection",
     "Termination",
     "TerminationCondition",
     "TrainingData",
-    "TrainingSet",
     "ValidationError",
     "Variable",
-    "ViolationAggregator",
     "acquisition",
     "aggregate_replicates",
     "algorithm",
@@ -334,52 +227,26 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 _LAZY_EXPORTS: dict[str, str] = {
-    "AccuracyBasedSurrogateSwitcher": "saealib.surrogate.switcher",
-    "AccuracyEvaluator": "saealib.surrogate.accuracy_evaluator",
     "AcquisitionEndEvent": "saealib.callback",
     "AcquisitionStartEvent": "saealib.callback",
     "ArchiveMixin": "saealib.population",
-    "CORSDistance": "saealib.acquisition",
-    "ComparisonSurrogate": "saealib.surrogate",
-    "Controller": "saealib.controller",
-    "EpsilonSchedule": "saealib.controller",
-    "FeasibilityFirst": "saealib.comparator.constraint_rule",
-    "FixedSchedule": "saealib.controller",
-    "LowerConfidenceBound": "saealib.acquisition",
-    "MaxUncertainty": "saealib.acquisition",
-    "MeanPrediction": "saealib.acquisition",
     "NonDominatedSorter": "saealib.comparator",
     "OptimizationState": "saealib.execution.observation",
-    "ParameterSchedule": "saealib.controller",
-    "Penalty": "saealib.comparator.constraint_rule",
     "ParetoMixin": "saealib.population",
-    "PerCandidate": "saealib.surrogate.fit_scope",
     "PostAskEvent": "saealib.callback",
     "PostCrossoverEvent": "saealib.callback",
     "PostMutationEvent": "saealib.callback",
     "PostSurrogateFitEvent": "saealib.callback",
     "PredictionChannel": "saealib.surrogate",
-    "ProbabilityOfFeasibility": "saealib.acquisition",
-    "ProductOfFeasibility": "saealib.acquisition",
     "PymooProblem": "saealib.problem",
-    "R2Score": "saealib.surrogate.metric",
-    "RBFKernel": "saealib.surrogate.rbf_kernel",
-    "RMSE": "saealib.surrogate.metric",
-    "RegressionSurrogate": "saealib.surrogate",
     "ReplaceComponent": "saealib.execution.commit",
     "ReplaceInPopulation": "saealib.execution.commit",
     "SetParameter": "saealib.execution.commit",
-    "SklearnClassificationSurrogate": "saealib.surrogate",
-    "SklearnSurrogate": "saealib.surrogate",
-    "SpearmanCorrelation": "saealib.surrogate.metric",
-    "StochasticRanking": "saealib.comparator.constraint_rule",
     "SurrogateAccuracy": "saealib.surrogate.accuracy_evaluator",
-    "SurrogateAccuracyMetric": "saealib.surrogate.metric",
     "SurrogateEndEvent": "saealib.callback",
     "SurrogatePrediction": "saealib.surrogate",
     "SurrogateStartEvent": "saealib.callback",
     "TrainingData": "saealib.surrogate.training_set",
-    "TrainingSet": "saealib.surrogate.training_set",
     "crowding_distance": "saealib.comparator",
     "crowding_distance_all_fronts": "saealib.comparator",
     "dda_non_dominated_sort": "saealib.comparator",

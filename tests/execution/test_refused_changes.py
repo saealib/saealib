@@ -20,10 +20,10 @@ from _support.strategy_builders import baseline_ga, individual_strategy
 from _support.strategy_nodes import RefillingStrategy, ScaledStrategy
 
 from saealib import (
-    MeanPrediction,
     Optimizer,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
 from saealib.callback import (
     ConfigurationCommittedEvent,
     GenerationEndEvent,

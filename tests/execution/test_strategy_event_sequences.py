@@ -14,10 +14,8 @@ from _support.runtime_control import drive_limited
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import baseline_ga
 
-from saealib import (
-    MeanPrediction,
-    max_gen,
-)
+from saealib import max_gen
+from saealib.acquisition import MeanPrediction
 from saealib.callback import (
     AcquisitionEndEvent,
     AcquisitionStartEvent,

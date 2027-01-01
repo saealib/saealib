@@ -159,21 +159,27 @@ def test_component_modules_reach_every_nested_module_without_optional_extras():
     script = (
         "import sys\n"
         "import saealib as sl\n"
-        "from saealib.surrogate.rbf_kernel import Gaussian\n"
+        "from saealib.algorithm import DuplicateElimination\n"
+        "from saealib.comparator.constraint_rule import FeasibilityFirst\n"
         "from saealib.comparator.dominator import Pareto\n"
         "from saealib.parent_selection import Tournament\n"
+        "from saealib.surrogate.manager import SurrogateManager\n"
+        "from saealib.surrogate.rbf_kernel import Gaussian\n"
         "from saealib.survivor_selection import Truncation\n"
-        "assert sl.surrogate.manager.SurrogateManager is sl.SurrogateManager\n"
+        "assert sl.surrogate.manager.SurrogateManager is SurrogateManager\n"
+        "assert not hasattr(sl, 'SurrogateManager')\n"
         "assert sl.surrogate.rbf_kernel.Gaussian is Gaussian\n"
         "assert not hasattr(sl, 'Gaussian')\n"
-        "assert sl.comparator.constraint_rule.FeasibilityFirst is sl.FeasibilityFirst\n"
+        "assert sl.comparator.constraint_rule.FeasibilityFirst is FeasibilityFirst\n"
+        "assert not hasattr(sl, 'FeasibilityFirst')\n"
         "assert sl.comparator.dominator.Pareto is Pareto\n"
         "assert not hasattr(sl, 'Pareto')\n"
         "assert sl.parent_selection.Tournament is Tournament\n"
         "assert not hasattr(sl, 'Tournament')\n"
         "assert sl.survivor_selection.Truncation is Truncation\n"
         "assert not hasattr(sl, 'Truncation')\n"
-        "assert sl.algorithm.DuplicateElimination is sl.DuplicateElimination\n"
+        "assert sl.algorithm.DuplicateElimination is DuplicateElimination\n"
+        "assert not hasattr(sl, 'DuplicateElimination')\n"
         "optional = ('sklearn', 'pymoo', 'deap', 'torch', 'h5py', "
         "'matplotlib', 'joblib', 'rich', 'tqdm')\n"
         "loaded = [name for name in optional if any(\n"
@@ -201,6 +207,114 @@ def test_short_component_names_are_not_exported_from_root():
     ):
         assert name not in saealib.__all__
         assert not hasattr(saealib, name)
+
+
+REMOVED_ROOT_COMPONENTS = {
+    "saealib.acquisition": (
+        "AcquisitionFunction",
+        "BatchExpectedImprovement",
+        "CORSDistance",
+        "ExpectedImprovement",
+        "LowerConfidenceBound",
+        "MaxUncertainty",
+        "MeanPrediction",
+        "PointwiseAcquisition",
+        "ProbabilityOfFeasibility",
+        "ProductOfFeasibility",
+    ),
+    "saealib.algorithm": (
+        "Algorithm",
+        "DuplicateElimination",
+        "GA",
+        "GenomeGA",
+        "PSO",
+    ),
+    "saealib.comparator.constraint_rule": (
+        "FeasibilityFirst",
+        "Penalty",
+        "StochasticRanking",
+    ),
+    "saealib.controller": (
+        "Controller",
+        "EpsilonSchedule",
+        "FixedSchedule",
+        "ParameterSchedule",
+    ),
+    "saealib.crossover": ("Crossover",),
+    "saealib.evaluation_planner": (
+        "EvaluateAll",
+        "EvaluationPlanner",
+        "FidelityPromotion",
+    ),
+    "saealib.evaluator": ("Evaluator",),
+    "saealib.feedback": (
+        "ComparatorWorstFallback",
+        "FeedbackBuilder",
+        "NoFeedback",
+    ),
+    "saealib.initializer": ("Initializer",),
+    "saealib.mutation": ("Mutation",),
+    "saealib.parent_selection": ("ParentSelection",),
+    "saealib.problem": ("ViolationAggregator",),
+    "saealib.repair": (
+        "BoundReflect",
+        "BoundReinit",
+        "Repair",
+    ),
+    "saealib.strategy": ("OptimizationStrategy",),
+    "saealib.surrogate": (
+        "ComparisonSurrogate",
+        "PostFitSurrogate",
+        "RegressionSurrogate",
+        "SklearnClassificationSurrogate",
+        "SklearnSurrogate",
+        "Surrogate",
+    ),
+    "saealib.surrogate.accuracy_evaluator": ("AccuracyEvaluator",),
+    "saealib.surrogate.fit_scope": ("PerCandidate",),
+    "saealib.surrogate.manager": ("SurrogateManager",),
+    "saealib.surrogate.metric": (
+        "R2Score",
+        "RMSE",
+        "SpearmanCorrelation",
+        "SurrogateAccuracyMetric",
+    ),
+    "saealib.surrogate.rbf_kernel": ("RBFKernel",),
+    "saealib.surrogate.switcher": ("AccuracyBasedSurrogateSwitcher",),
+    "saealib.surrogate.training_set": ("TrainingSet",),
+    "saealib.survivor_selection": ("SurvivorSelection",),
+    "saealib.transform": (
+        "BoundsScaling",
+        "RangeScaling",
+        "StandardScaling",
+    ),
+}
+
+
+def test_component_and_base_exports_are_only_in_their_kind_modules():
+    import saealib
+
+    for module_path, names in REMOVED_ROOT_COMPONENTS.items():
+        module = importlib.import_module(module_path)
+        for name in names:
+            assert name in module.__all__, f"{name} missing from {module_path}"
+            assert getattr(module, name) is not None
+            assert name not in saealib.__all__
+            assert name not in saealib._LAZY_EXPORTS
+            assert not hasattr(saealib, name)
+    for name in (
+        "Optimizer",
+        "Problem",
+        "Runtime",
+        "Result",
+        "Population",
+        "Islands",
+        "Termination",
+        "TerminationCondition",
+        "max_fe",
+    ):
+        assert name in saealib.__all__
+        assert hasattr(saealib, name)
 
 
 def test_evaluator_types_are_public_only_from_the_evaluator_module():

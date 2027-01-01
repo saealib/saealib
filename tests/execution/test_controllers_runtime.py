@@ -11,32 +11,31 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.surrogate_fixtures import FixedAccuracyEvaluator
 
 from saealib import (
-    GA,
-    ComparatorWorstFallback,
-    Controller,
-    EpsilonSchedule,
-    EvaluateAll,
-    FixedSchedule,
-    MeanPrediction,
     Optimizer,
-    ParameterSchedule,
     Problem,
     ReplaceComponent,
     SetParameter,
     linear_epsilon_schedule,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.callback import GenerationStartEvent
 from saealib.controller import (
+    Controller,
+    EpsilonSchedule,
+    FixedSchedule,
+    ParameterSchedule,
     Smoothed,
     Stagnation,
     Threshold,
 )
 from saealib.crossover import BLXAlpha
-from saealib.evaluation_planner import Ratio
+from saealib.evaluation_planner import EvaluateAll, Ratio
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
 from saealib.feedback import (
+    ComparatorWorstFallback,
     Mixed,
     TrueOnly,
 )

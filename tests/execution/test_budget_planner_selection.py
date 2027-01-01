@@ -11,12 +11,12 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import baseline_ga, rbf_surrogate_manager
 
 from saealib import (
-    GA,
     AcquisitionResult,
-    MeanPrediction,
     Optimizer,
     max_fe,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.evaluation_planner import (
     EvaluateAll,
     Ratio,

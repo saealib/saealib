@@ -13,9 +13,9 @@ from _support.strategy_builders import (
     rbf_surrogate_manager,
 )
 
-from saealib import (
+from saealib import AcquisitionResult
+from saealib.acquisition import (
     AcquisitionFunction,
-    AcquisitionResult,
     PointwiseAcquisition,
 )
 from saealib.diagnostics import Severity

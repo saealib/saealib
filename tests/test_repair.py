@@ -8,14 +8,11 @@ import numpy as np
 import pytest
 
 from saealib import (
-    BoundReflect,
-    BoundReinit,
     ConfigurationError,
     EqualityConstraint,
     InequalityConstraint,
     Optimizer,
     Problem,
-    Repair,
     max_fe,
     max_gen,
     standalone,
@@ -23,7 +20,13 @@ from saealib import (
 from saealib.exceptions import ValidationError
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.initializer import LHS
-from saealib.repair import Gradient, repair_candidates
+from saealib.repair import (
+    BoundReflect,
+    BoundReinit,
+    Gradient,
+    Repair,
+    repair_candidates,
+)
 from saealib.space import PermutationSpace
 from saealib.variables import ContinuousVariable, IntegerVariable
 

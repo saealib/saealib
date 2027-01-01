@@ -12,10 +12,10 @@ from _support.recording_strategies import RecordingStepStrategy
 from _support.scripted_evaluators import ScriptedEvaluator
 
 from saealib import (
-    GenomeGA,
     Problem,
     max_gen,
 )
+from saealib.algorithm import GenomeGA
 from saealib.crossover.crossover import Crossover
 from saealib.evaluator import EvaluationQuery
 from saealib.exceptions import ValidationError

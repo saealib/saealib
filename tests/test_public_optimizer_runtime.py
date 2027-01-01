@@ -12,8 +12,6 @@ import pytest
 import saealib
 import saealib._defaults
 from saealib import (
-    GA,
-    PSO,
     Optimizer,
     Problem,
     Result,
@@ -22,6 +20,10 @@ from saealib import (
     minimize,
 )
 from saealib.acquisition.mean import MeanPrediction
+from saealib.algorithm import (
+    GA,
+    PSO,
+)
 from saealib.crossover import BLXAlpha
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError

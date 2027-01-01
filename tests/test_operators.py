@@ -23,10 +23,8 @@ from _support.operator_fixtures import two_parent_rows
 
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
-from saealib import (
-    GA,
-    minimize,
-)
+from saealib import minimize
+from saealib.algorithm import GA
 from saealib.comparator import NSGA2
 from saealib.crossover import Order
 from saealib.crossover.crossover import (
@@ -2390,10 +2388,8 @@ def test_crossover_probability_runtime_update_is_checked() -> None:
     from _support.problems import sphere_problem_bounded_by_five
     from _support.scripted_evaluators import ScriptedEvaluator
 
-    from saealib import (
-        GA,
-        SetParameter,
-    )
+    from saealib import SetParameter
+    from saealib.algorithm import GA
     from saealib.strategy import Direct
     from saealib.survivor_selection import Truncation
 

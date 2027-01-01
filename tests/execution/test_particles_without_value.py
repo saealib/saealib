@@ -19,15 +19,15 @@ from _support.collection_helpers import (
 from _support.strategy_builders import baseline_ga, rbf_surrogate_manager
 
 from saealib import (
-    PSO,
     InequalityConstraint,
-    MeanPrediction,
     Optimizer,
     PostAskEvent,
     Problem,
     ReplaceComponent,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import PSO
 from saealib.evaluation_planner import (
     EvaluationPlan,
     EvaluationPlanner,

@@ -32,7 +32,7 @@ def test_vocabulary_modules_import_in_either_order(order: tuple[str, str]) -> No
         ("ProblemView", "saealib.problem", True),
         ("Post", "saealib.crossover", False),
         ("Post", "saealib.mutation", False),
-        ("PostFitSurrogate", "saealib.surrogate", True),
+        ("PostFitSurrogate", "saealib.surrogate", False),
         ("PostFitComparison", "saealib.surrogate", False),
     ],
 )

@@ -14,12 +14,12 @@ from _support.strategy_nodes import ScriptedStrategy
 from _support.surrogate_fixtures import FixedAccuracyEvaluator
 
 from saealib import (
-    GA,
-    MeanPrediction,
     Optimizer,
     Problem,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.component import Component
 from saealib.crossover import BLXAlpha
 from saealib.evaluation_planner import Ratio

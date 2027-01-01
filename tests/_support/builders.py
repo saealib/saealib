@@ -5,14 +5,14 @@ from __future__ import annotations
 import numpy as np
 
 from saealib import (
-    GA,
-    EvaluateAll,
     Optimizer,
     Problem,
     max_fe,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import EvaluateAll
 from saealib.feedback import TrueOnly
 from saealib.initializer import LHS
 from saealib.mutation import Uniform

@@ -25,11 +25,9 @@ from _support.strategy_builders import (
     sequence_genome_algorithm,
 )
 
-from saealib import (
-    GA,
-    max_gen,
-)
+from saealib import max_gen
 from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.algorithm.base import Algorithm
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.component.parameters import runtime_parameters

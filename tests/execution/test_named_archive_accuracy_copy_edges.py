@@ -9,11 +9,11 @@ import pytest
 from _support.shared_accuracy import shared_accuracy_problem
 
 from saealib import (
-    GA,
     Islands,
     Optimizer,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.component import Component
 from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError

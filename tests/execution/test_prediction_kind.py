@@ -15,8 +15,6 @@ from _support.surrogate_fixtures import acquisition_call_arguments
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
-    GA,
-    PSO,
     EvaluationPlan,
     InequalityConstraint,
     Optimizer,
@@ -44,6 +42,10 @@ from saealib.acquisition import (
     ProbabilityOfFeasibility,
     ProductOfFeasibility,
     WinRate,
+)
+from saealib.algorithm import (
+    GA,
+    PSO,
 )
 from saealib.evaluation_planner import (
     EvaluateAll,

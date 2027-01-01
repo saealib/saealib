@@ -22,7 +22,6 @@ from hypothesis.stateful import (
 
 from saealib import (
     EvaluationProtocolError,
-    Evaluator,
     Problem,
 )
 from saealib.evaluator import (
@@ -30,6 +29,7 @@ from saealib.evaluator import (
     EvaluationRequest,
     EvaluationResult,
     EvaluationStatus,
+    Evaluator,
     Serial,
 )
 

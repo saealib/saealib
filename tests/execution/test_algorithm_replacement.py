@@ -8,10 +8,10 @@ from _support.narrowing import root_strategy
 from _support.run_copies import run_copy
 
 from saealib import (
-    GA,
     Problem,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError

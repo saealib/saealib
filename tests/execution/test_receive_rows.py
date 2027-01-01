@@ -20,10 +20,8 @@ from _support.strategy_builders import (
 from _support.strategy_nodes import ScriptedStrategy
 
 import saealib.execution._driver as driver_module
-from saealib import (
-    PSO,
-    max_gen,
-)
+from saealib import max_gen
+from saealib.algorithm import PSO
 from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationEvent,

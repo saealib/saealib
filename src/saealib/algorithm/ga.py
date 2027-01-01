@@ -519,7 +519,7 @@ class GA(Algorithm):
         the strategy requests another offspring count. ``None`` follows the
         current population size. It is separate from the initializer's
         ``n_init_population`` and can be changed with ``SetParameter`` or
-        :class:`~saealib.ParameterSchedule`.
+        :class:`~saealib.controller.ParameterSchedule`.
     variation_execution : {"batch", "sequential"} or dict
         Execution mode for crossover and mutation. A string applies to both;
         a dict may set ``"crossover"`` and ``"mutation"`` independently, with

@@ -10,11 +10,8 @@ from _support.branch_templates import Caller
 from _support.scripted_evaluators import HeldEvaluator
 
 from saealib import (
-    GA,
-    PSO,
     ConfigurationError,
     Islands,
-    MeanPrediction,
     Optimizer,
     Population,
     PopulationAttribute,
@@ -29,7 +26,12 @@ from saealib import (
     stalled,
     standalone,
 )
-from saealib.algorithm import Algorithm
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import (
+    GA,
+    PSO,
+    Algorithm,
+)
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.comparator import (
     NSGA3,

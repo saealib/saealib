@@ -9,10 +9,10 @@ import pytest
 from _support.invariants import assert_same_publication
 
 from saealib import (
-    GA,
     Problem,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.callback import GenerationEndEvent
 from saealib.controller import EpsilonSchedule
 from saealib.crossover import BLXAlpha

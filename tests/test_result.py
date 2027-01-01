@@ -6,13 +6,13 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GenomeGA,
     Optimizer,
     Problem,
     max_gen,
     maximize,
     minimize,
 )
+from saealib.algorithm import GenomeGA
 from saealib.crossover import Order
 from saealib.exceptions import ValidationError
 from saealib.execution.observation import OptimizationState as DrivenObservation

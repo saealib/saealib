@@ -9,10 +9,7 @@ import numpy as np
 import pytest
 
 from saealib import (
-    Controller,
-    FixedSchedule,
     Optimizer,
-    ParameterSchedule,
     ParetoArchive,
     Population,
     PopulationAttribute,
@@ -23,6 +20,9 @@ from saealib import (
 )
 from saealib.component.position import Position
 from saealib.controller import (
+    Controller,
+    FixedSchedule,
+    ParameterSchedule,
     Smoothed,
     Stagnation,
     Threshold,

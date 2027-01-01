@@ -9,12 +9,12 @@ import pytest
 
 import saealib.initializer.initializer as initializer_module
 from saealib import (
-    GA,
     Optimizer,
     max_fe,
     max_gen,
     registry,
 )
+from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Proposal

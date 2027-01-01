@@ -13,10 +13,10 @@ import numpy as np
 import pytest
 
 from saealib import (
-    Algorithm,
     Optimizer,
     max_fe,
 )
+from saealib.algorithm import Algorithm
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.initializer import LHS

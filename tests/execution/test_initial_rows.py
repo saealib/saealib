@@ -18,20 +18,12 @@ from _support.strategy_nodes import ScriptedStrategy
 from _support.values import recorded_problem
 
 from saealib import (
-    GA,
-    BatchExpectedImprovement,
-    BoundReinit,
-    ExpectedImprovement,
     InequalityConstraint,
-    Initializer,
     Islands,
-    MeanPrediction,
     Optimizer,
     PopulationAttribute,
     Problem,
-    Repair,
     SetParameter,
-    ViolationAggregator,
     f_target,
     max_fe,
     max_gen,
@@ -40,9 +32,12 @@ from saealib import (
 from saealib.acquisition import (
     EHVI,
     SMSEGO,
+    BatchExpectedImprovement,
+    ExpectedImprovement,
+    MeanPrediction,
     ParEGO,
 )
-from saealib.algorithm import Pymoo
+from saealib.algorithm import GA, Pymoo
 from saealib.callback import (
     GenerationStartEvent,
     InitialEvaluationStartEvent,
@@ -66,11 +61,17 @@ from saealib.experiment import read_hdf5_trial, run_trial
 from saealib.initializer import (
     LHS,
     Genome,
+    Initializer,
     Random,
     Sobol,
 )
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
+from saealib.problem import ViolationAggregator
+from saealib.repair import (
+    BoundReinit,
+    Repair,
+)
 from saealib.strategy import (
     Direct,
     IndividualBased,

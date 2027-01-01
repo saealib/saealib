@@ -19,16 +19,16 @@ from _support.transform_probes import (
 )
 
 from saealib import (
-    AcquisitionFunction,
     AcquisitionResult,
-    CORSDistance,
     Optimizer,
     Problem,
     max_fe,
     standalone,
 )
 from saealib.acquisition import (
+    AcquisitionFunction,
     Composite,
+    CORSDistance,
     CORSReference,
     Novelty,
 )

@@ -15,14 +15,11 @@ from _support.branch_templates import Caller
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
-    GA,
-    BoundReflect,
     InequalityConstraint,
     Islands,
     Problem,
     SetParameter,
     Termination,
-    ViolationAggregator,
     load_preset,
     max_fe,
     maximize,
@@ -35,6 +32,7 @@ from saealib.acquisition import (
     ProbabilityOfFeasibility,
 )
 from saealib.acquisition.ehvi import EHVI
+from saealib.algorithm import GA
 from saealib.algorithm.pymoo_algorithm import Pymoo
 from saealib.comparator import SingleObjective
 from saealib.component import Component
@@ -53,8 +51,9 @@ from saealib.initializer import (
 )
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
+from saealib.problem import ViolationAggregator
 from saealib.registry import build, register, to_spec
-from saealib.repair import Gradient
+from saealib.repair import BoundReflect, Gradient
 from saealib.strategy import (
     Direct,
     GenerationBased,

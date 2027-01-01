@@ -9,13 +9,13 @@ import pytest
 from _support.problems import sphere_problem_bounded_by_five
 
 from saealib import (
-    OptimizationStrategy,
     Population,
     standalone,
 )
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError
 from saealib.mutation import Polynomial
+from saealib.strategy import OptimizationStrategy
 
 
 def test_dotted_access_declarations_reject_bad_names_at_class_definition() -> None:

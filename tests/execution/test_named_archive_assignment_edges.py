@@ -11,7 +11,6 @@ import pytest
 from _support.problems import callable_sphere_problem
 
 from saealib import (
-    Initializer,
     Optimizer,
     Problem,
     max_gen,
@@ -20,6 +19,7 @@ from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import StepStatus
+from saealib.initializer import Initializer
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.strategy import Direct
 

@@ -8,14 +8,14 @@ import numpy as np
 from _evaluator_limits import _runtime_configured
 
 from saealib import (
-    GA,
-    EvaluateAll,
     Problem,
     max_fe,
     max_gen,
 )
 from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
+from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import Serial
 from saealib.execution.driving import (
     Optimizer,

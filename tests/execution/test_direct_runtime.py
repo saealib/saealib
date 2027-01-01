@@ -31,8 +31,8 @@ from _support.warnings import allows_skipped_evaluation
 
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
-from saealib import GA
 from saealib._rng import _operator_rng
+from saealib.algorithm import GA
 from saealib.algorithm.duplicate_elimination import DuplicateElimination
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position

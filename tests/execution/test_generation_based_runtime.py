@@ -65,7 +65,6 @@ from _support.warnings import allows_skipped_evaluation
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
-    PSO,
     Optimizer,
     max_gen,
     standalone,
@@ -78,6 +77,7 @@ from saealib.acquisition import (
     ProductOfFeasibility,
     WinRate,
 )
+from saealib.algorithm import PSO
 from saealib.comparator import SingleObjective
 from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.component.position import Position
@@ -2528,14 +2528,14 @@ def test_generation_strategy_repairs_candidates_before_inner_prediction(
     checked_runtime,
 ) -> None:
     from saealib import (
-        Algorithm,
-        MeanPrediction,
         Optimizer,
         Problem,
-        Repair,
         max_gen,
     )
+    from saealib.acquisition import MeanPrediction
+    from saealib.algorithm import Algorithm
     from saealib.initializer import Random
+    from saealib.repair import Repair
     from saealib.strategy import GenerationBased
     from saealib.surrogate import RBF
     from saealib.surrogate.manager import Global

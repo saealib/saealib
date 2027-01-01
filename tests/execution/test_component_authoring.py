@@ -19,7 +19,6 @@ from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
 from _support.strategy_nodes import CallbackStrategy
 
 from saealib import (
-    GA,
     Diagnostic,
     Optimizer,
     Problem,
@@ -37,7 +36,7 @@ from saealib.acquisition import (
     MeanPrediction,
     PointwiseAcquisition,
 )
-from saealib.algorithm import PSO
+from saealib.algorithm import GA, PSO
 from saealib.comparator import SingleObjective
 from saealib.component import Component, Position, register_role, roles_of
 from saealib.component.roles import ParameterSpec, Role, RoleMethod

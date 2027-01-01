@@ -50,15 +50,16 @@ import saealib.algorithm as _sl_algorithm
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 from saealib import (
-    GA,
-    Penalty,
-    StochasticRanking,
-    ViolationAggregator,
     max_gen,
     runtime_parameters,
 )
 from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.comparator import SingleObjective
+from saealib.comparator.constraint_rule import (
+    Penalty,
+    StochasticRanking,
+)
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.diagnostics import Severity
@@ -89,7 +90,7 @@ from saealib.initializer import Random as DrivenRandom
 from saealib.parent_selection import Sequential
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
-from saealib.problem import Problem, ProblemView
+from saealib.problem import Problem, ProblemView, ViolationAggregator
 from saealib.problem.constraint import (
     EqualityConstraint,
     InequalityConstraint,
@@ -1877,11 +1878,9 @@ def test_pymoo_run_accepts_an_equal_aggregator() -> None:
 
 
 def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
-    from saealib import (
-        FeasibilityFirst,
-        Islands,
-    )
+    from saealib import Islands
     from saealib.comparator import SingleObjective
+    from saealib.comparator.constraint_rule import FeasibilityFirst
 
     problem = _threshold_constrained_problem()
     component = _pymoo(problem, PymooGA(pop_size=4))
@@ -1910,7 +1909,7 @@ def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
         run.request(SetParameter(rule_position, "eps_cv", 0.0))
         run.step()
 
-    from saealib import GA
+    from saealib.algorithm import GA
     from saealib.crossover import BLXAlpha
     from saealib.mutation import Uniform
     from saealib.parent_selection import Sequential
@@ -1950,7 +1949,7 @@ def test_pymoo_allows_unchanged_rule_and_unrelated_island_changes() -> None:
 
 
 def test_pymoo_refuses_a_constraint_rule_subclass() -> None:
-    from saealib import FeasibilityFirst
+    from saealib.comparator.constraint_rule import FeasibilityFirst
 
     class Derived(FeasibilityFirst):
         pass
@@ -1978,12 +1977,10 @@ def test_pymoo_full_and_partial_tell_receive_repaired_variables(
 ) -> None:
     from _support.problems import sphere_problem_bounded_by_five
 
-    from saealib import (
-        Repair,
-        max_gen,
-    )
+    from saealib import max_gen
     from saealib.acquisition import MeanPrediction
     from saealib.initializer import Random
+    from saealib.repair import Repair
     from saealib.strategy import PreSelection
     from saealib.surrogate import RBF
     from saealib.surrogate.manager import Global

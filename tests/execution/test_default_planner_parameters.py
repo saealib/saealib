@@ -6,13 +6,13 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GA,
-    MeanPrediction,
     Optimizer,
     Problem,
     SetParameter,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.evaluation_planner import (
     Ratio,

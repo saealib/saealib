@@ -18,12 +18,12 @@ from _support.component_catalog import (
 from _support.values import recorded_problem
 
 from saealib import (
-    Initializer,
     Optimizer,
     Problem,
     max_steps,
 )
 from saealib.evaluator import Serial
+from saealib.initializer import Initializer
 
 
 def _base(**kw: Any) -> CaseConfig:

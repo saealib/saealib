@@ -22,11 +22,11 @@ from _support.strategy_builders import baseline_ga, individual_strategy
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
-    PSO,
     Problem,
     max_fe,
     max_gen,
 )
+from saealib.algorithm import PSO
 from saealib.callback import InitialEvaluationStartEvent
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position

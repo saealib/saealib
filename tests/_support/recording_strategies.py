@@ -7,7 +7,10 @@ from typing import Any
 from _support.collection_helpers import collection_ids, visible_collection_ids
 from _support.sticky import StickyList
 from _support.strategy_builders import GA_OPERATOR_FIELDS, plain_ga
-from saealib import GA, PSO
+from saealib.algorithm import (
+    GA,
+    PSO,
+)
 from saealib.execution.driving import Proposal
 from saealib.problem import Problem
 from saealib.strategy import OptimizationStrategy

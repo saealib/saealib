@@ -8,13 +8,12 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from saealib import (
-    Evaluator,
     Optimizer,
     Problem,
     max_steps,
 )
 from saealib.component import Component
-from saealib.evaluator import EvaluationResult
+from saealib.evaluator import EvaluationResult, Evaluator
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.initializer import LHS
 from saealib.strategy import OptimizationStrategy

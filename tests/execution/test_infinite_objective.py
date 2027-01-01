@@ -13,15 +13,15 @@ from _support.state_checks import mark_predicted_rows
 from _support.strategy_builders import baseline_ga, preselection_strategy
 
 from saealib import (
-    GA,
     InequalityConstraint,
-    MeanPrediction,
     Optimizer,
     Problem,
     ReplaceComponent,
     max_fe,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.feedback import ComparatorWorstFallback
 from saealib.initializer import Initializer

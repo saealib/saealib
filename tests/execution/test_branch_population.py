@@ -20,15 +20,15 @@ from _support.runtime_control import drive_to_finish
 from _support.strategy_builders import genome_algorithm
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import (
+from saealib import max_gen
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import (
     GA,
     PSO,
-    EvaluateAll,
-    max_gen,
 )
-from saealib.acquisition import MeanPrediction
 from saealib.algorithm import pso as pso_module
 from saealib.comparator import SPEA2
+from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime

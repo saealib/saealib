@@ -9,11 +9,11 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GA,
     Optimizer,
     Problem,
     max_fe,
 )
+from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.initializer import LHS
 from saealib.mutation import Uniform

@@ -17,11 +17,9 @@ deap = pytest.importorskip("deap")
 base = import_module("deap.base")
 tools = import_module("deap.tools")
 
-from saealib import (  # noqa: E402
-    GA,
-    minimize,
-)
+from saealib import minimize  # noqa: E402
 from saealib._rng import seeded_global_random  # noqa: E402
+from saealib.algorithm import GA  # noqa: E402
 from saealib.parent_selection import Tournament  # noqa: E402
 from saealib.survivor_selection import Truncation  # noqa: E402
 

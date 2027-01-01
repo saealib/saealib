@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from saealib import (
-    EpsilonSchedule,
     InequalityConstraint,
     Optimizer,
     Problem,
@@ -26,6 +25,7 @@ from saealib.comparator.constraint_rule import (
     ConstraintRule,
     FeasibilityFirst,
 )
+from saealib.controller import EpsilonSchedule
 from saealib.evaluator import (
     Async,
     Serial,

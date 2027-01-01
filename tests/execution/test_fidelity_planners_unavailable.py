@@ -23,14 +23,13 @@ from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     EvaluationPlan,
-    FidelityPromotion,
     Optimizer,
     load_preset,
     max_gen,
     minimize,
 )
 from saealib.component.position import Position
-from saealib.evaluation_planner import EvaluationPlanner, Fidelity
+from saealib.evaluation_planner import EvaluationPlanner, Fidelity, FidelityPromotion
 from saealib.evaluation_planner import Fidelity as PlanningFidelityEvaluation
 from saealib.evaluation_planner import FidelityPromotion as PlanningFidelityPromotion
 from saealib.exceptions import (

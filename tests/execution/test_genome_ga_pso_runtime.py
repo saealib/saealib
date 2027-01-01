@@ -36,7 +36,7 @@ from _support.strategy_builders import (
 )
 from _support.warnings import allows_skipped_evaluation
 
-from saealib import GA
+from saealib.algorithm import GA
 from saealib.algorithm.base import Algorithm
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import (
@@ -1796,8 +1796,9 @@ def test_the_true_objective_source_reaches_the_population_and_the_archive() -> N
 
 
 def test_replacing_repair_on_a_permutation_is_refused_at_commit() -> None:
-    from saealib import BoundReflect, ReplaceComponent
+    from saealib import ReplaceComponent
     from saealib.exceptions import ReplacementRejectedError
+    from saealib.repair import BoundReflect
 
     problem = weighted_permutation_problem()
     runtime = algorithm_runtime(

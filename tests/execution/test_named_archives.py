@@ -25,8 +25,6 @@ from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
-    GA,
-    Initializer,
     Islands,
     Optimizer,
     Problem,
@@ -34,6 +32,7 @@ from saealib import (
     SetParameter,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.crossover import SBX
@@ -44,6 +43,7 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.driving import StepStatus
+from saealib.initializer import Initializer
 from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament
 from saealib.population import Population, PopulationAttribute

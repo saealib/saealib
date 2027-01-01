@@ -108,11 +108,11 @@ def standalone(
     --------
     >>> import numpy as np
     >>> import saealib as sl
-    >>> ga = sl.GA(
-    ...     sl.SBX(prob=0.9, eta=15),
-    ...     sl.Polynomial(eta=20),
-    ...     sl.Tournament(2),
-    ...     sl.Truncation(),
+    >>> ga = sl.algorithm.GA(
+    ...     sl.crossover.SBX(prob=0.9, eta=15),
+    ...     sl.mutation.Polynomial(eta=20),
+    ...     sl.parent_selection.Tournament(2),
+    ...     sl.survivor_selection.Truncation(),
     ... )
     >>> bounds = (np.full(2, -1.0), np.full(2, 1.0))
     >>> with sl.standalone(ga, rng=np.random.default_rng(0), fe=8, gen=3):

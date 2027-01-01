@@ -7,13 +7,12 @@ import pytest
 from _support.runtime_control import run_runtime_to_end
 
 from saealib import (
-    GA,
-    MeanPrediction,
-    OptimizationStrategy,
     Optimizer,
     Problem,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
@@ -24,6 +23,7 @@ from saealib.strategy import (
     Direct,
     GenerationBased,
     IndividualBased,
+    OptimizationStrategy,
     PreSelection,
 )
 from saealib.surrogate import RBF

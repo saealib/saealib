@@ -14,15 +14,10 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib import (
-    GA,
-    BoundReinit,
-    MeanPrediction,
     Optimizer,
     Population,
     PopulationAttribute,
-    ProbabilityOfFeasibility,
     Problem,
-    StochasticRanking,
     max_fe,
     max_steps,
     runtime_parameters,
@@ -30,13 +25,17 @@ from saealib import (
 )
 from saealib.acquisition import (
     EHVI,
+    MeanPrediction,
     ParEGO,
+    ProbabilityOfFeasibility,
 )
+from saealib.algorithm import GA
 from saealib.comparator import (
     NSGA3,
     Pareto,
     SingleObjective,
 )
+from saealib.comparator.constraint_rule import StochasticRanking
 from saealib.component import Component, updates
 from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -45,6 +44,7 @@ from saealib.initializer import Random
 from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament
 from saealib.population import Archive
+from saealib.repair import BoundReinit
 from saealib.strategy import Direct
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.survivor_selection import Truncation

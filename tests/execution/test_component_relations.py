@@ -21,19 +21,17 @@ from _support.invariants import assert_same_publication
 from _support.values import recorded_problem
 
 from saealib import (
-    Algorithm,
     InequalityConstraint,
-    Initializer,
-    MeanPrediction,
     Optimizer,
     Population,
     PopulationAttribute,
     Problem,
-    Surrogate,
     f_target,
     max_steps,
     stalled,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import Algorithm
 from saealib.evaluation_planner import TopK
 from saealib.evaluator import (
     Async,
@@ -42,11 +40,12 @@ from saealib.evaluator import (
     Serial,
 )
 from saealib.feedback import TrueOnly
+from saealib.initializer import Initializer
 from saealib.strategy import (
     Direct,
     PreSelection,
 )
-from saealib.surrogate import SurrogatePrediction
+from saealib.surrogate import Surrogate, SurrogatePrediction
 from saealib.surrogate.manager import Global
 from saealib.surrogate.training_set import (
     ArchiveObjective,

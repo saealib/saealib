@@ -8,12 +8,12 @@ import numpy as np
 
 from _support.sticky import StickyList
 from saealib import (
-    AcquisitionFunction,
     AcquisitionResult,
     Optimizer,
     Problem,
     max_gen,
 )
+from saealib.acquisition import AcquisitionFunction
 from saealib.initializer import LHS
 from saealib.strategy import IndividualBased
 from saealib.surrogate import (

@@ -12,8 +12,9 @@ an import path.
 ## 1. Root package
 
 `import saealib as sl` exposes the common entry points, events, commands,
-controllers, and shared data types. Components are reached through their kind
-module, such as `sl.crossover.SBX`:
+and shared data types. Components, their base classes, and controllers are
+reached through their kind module, such as `sl.crossover.SBX`:
+
 
 ```python
 import saealib as sl

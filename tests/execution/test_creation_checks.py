@@ -17,12 +17,11 @@ from _support.strategy_builders import (
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
-    DuplicateElimination,
-    MeanPrediction,
     Optimizer,
     max_gen,
 )
-from saealib.acquisition import LowerConfidenceBound
+from saealib.acquisition import LowerConfidenceBound, MeanPrediction
+from saealib.algorithm import DuplicateElimination
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import EvaluationPlan, Ratio

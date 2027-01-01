@@ -24,9 +24,7 @@ from _support.strategy_nodes import FixedStrategy
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
-    GA,
     EvaluationPlan,
-    FidelityPromotion,
     InequalityConstraint,
     Islands,
     Optimizer,
@@ -36,9 +34,10 @@ from saealib import (
     maximize,
     minimize,
 )
+from saealib.algorithm import GA
 from saealib.algorithm.base import Algorithm
 from saealib.crossover import SBX
-from saealib.evaluation_planner import Fidelity
+from saealib.evaluation_planner import Fidelity, FidelityPromotion
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Proposal, StepStatus

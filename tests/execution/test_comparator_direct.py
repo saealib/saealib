@@ -7,11 +7,11 @@ import pytest
 from _support.runtime_control import run_runtime_to_end
 
 from saealib import (
-    GA,
     Optimizer,
     Problem,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.comparator import NSGA3, Comparator, SingleObjective
 from saealib.component.position import Position
 from saealib.crossover import BLXAlpha

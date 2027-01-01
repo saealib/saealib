@@ -14,18 +14,17 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from saealib import (
-    AccuracyEvaluator,
-    EpsilonSchedule,
-    FixedSchedule,
     SetParameter,
     linear_epsilon_schedule,
 )
 from saealib.controller import (
+    EpsilonSchedule,
+    FixedSchedule,
     Smoothed,
     Stagnation,
     Threshold,
 )
-from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
+from saealib.surrogate.accuracy_evaluator import AccuracyEvaluator, SurrogateAccuracy
 
 _METRICS = ("spearman", "r2", "rmse")
 _VALUES = (-1.5, -0.2, 0.0, 0.25, 0.5, 0.9, 1.0, 2.0)
@@ -252,10 +251,8 @@ class _ScriptedAccuracy(AccuracyEvaluator):
 
 
 def _surrogate_parts(accuracy):
-    from saealib import (
-        GA,
-        Problem,
-    )
+    from saealib import Problem
+    from saealib.algorithm import GA
     from saealib.crossover import BLXAlpha
     from saealib.mutation import Uniform
     from saealib.parent_selection import Sequential
@@ -292,10 +289,10 @@ def _surrogate_parts(accuracy):
 
 def test_smoothed_controller_does_not_lock_at_zero_on_generation_based():
     from saealib import (
-        MeanPrediction,
         Optimizer,
         max_fe,
     )
+    from saealib.acquisition import MeanPrediction
     from saealib.controller import Smoothed
     from saealib.initializer import LHS
     from saealib.strategy import GenerationBased
@@ -328,10 +325,10 @@ def test_smoothed_controller_does_not_lock_at_zero_on_generation_based():
 
 def test_smoothed_controller_recovers_when_it_sets_ib_evaluation_ratio_to_zero():
     from saealib import (
-        MeanPrediction,
         Optimizer,
         max_fe,
     )
+    from saealib.acquisition import MeanPrediction
     from saealib.controller import Smoothed
     from saealib.initializer import LHS
     from saealib.strategy import IndividualBased

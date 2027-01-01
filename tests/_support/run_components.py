@@ -12,7 +12,6 @@ import numpy as np
 from _support.sticky import StickyDefaultDict, StickyList
 from saealib import (
     ConfigurationError,
-    Controller,
     Optimizer,
     Problem,
     ValidationError,
@@ -21,6 +20,7 @@ from saealib import (
 from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
+from saealib.controller import Controller
 from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import Serial
 from saealib.execution.driving import Proposal

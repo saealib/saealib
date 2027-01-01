@@ -16,11 +16,11 @@ from sklearn.linear_model import LinearRegression
 
 import saealib.component
 from saealib import (
-    GA,
     Islands,
     Optimizer,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.component import Component, standalone
 from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError

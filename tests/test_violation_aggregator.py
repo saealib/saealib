@@ -10,11 +10,9 @@ import pytest
 from saealib import (
     EqualityConstraint,
     InequalityConstraint,
-    Initializer,
     Optimizer,
     Problem,
     SetParameter,
-    ViolationAggregator,
     max_fe,
     max_gen,
 )
@@ -25,8 +23,9 @@ from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._derivation import aggregate_violations
 from saealib.execution.commit import RejectedParameterChange, ReplaceComponent
 from saealib.feedback import OBJECTIVE_SOURCE_CODES
-from saealib.initializer import LHS
+from saealib.initializer import LHS, Initializer
 from saealib.population import Population, PopulationAttribute
+from saealib.problem import ViolationAggregator
 from saealib.strategy import Direct
 from saealib.transition import EvaluateRows, Transition
 
@@ -438,7 +437,7 @@ def test_replacing_aggregator_binds_problem_and_rng_before_recompute() -> None:
 
 
 def test_replacing_aggregator_recomputes_pso_personal_bests() -> None:
-    from saealib import PSO
+    from saealib.algorithm import PSO
 
     def weighted(first: float, second: float):
         weights = np.array([first, second])
@@ -603,7 +602,10 @@ def test_islands_merge_warns_for_separate_equal_aggregators_and_not_for_none() -
 
 
 def test_replacement_parts_must_carry_their_role() -> None:
-    from saealib import BoundReflect, BoundReinit
+    from saealib.repair import (
+        BoundReflect,
+        BoundReinit,
+    )
 
     problem = _problem()
     root = Optimizer(

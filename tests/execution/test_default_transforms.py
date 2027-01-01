@@ -8,12 +8,11 @@ import numpy as np
 import pytest
 
 from saealib import (
-    ExpectedImprovement,
     Optimizer,
     Problem,
     max_fe,
 )
-from saealib.acquisition import ParEGO
+from saealib.acquisition import ExpectedImprovement, ParEGO
 from saealib.initializer import LHS
 from saealib.strategy import IndividualBased
 from saealib.surrogate import SklearnGPR

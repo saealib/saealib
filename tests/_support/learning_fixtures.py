@@ -7,7 +7,8 @@ from typing import Any, ClassVar
 import numpy as np
 
 from _support.sticky import StickyList
-from saealib import AcquisitionFunction, AcquisitionResult
+from saealib import AcquisitionResult
+from saealib.acquisition import AcquisitionFunction
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
 from saealib.surrogate import (

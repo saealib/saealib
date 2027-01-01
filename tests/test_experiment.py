@@ -6,12 +6,15 @@ import pytest
 from _support.builders import sphere_optimizer
 from _support.component_fixtures import FixedRows
 
-from saealib import Initializer, Optimizer, Problem
+from saealib import (
+    Optimizer,
+    Problem,
+)
 from saealib.algorithm import GenomeGA
 from saealib.crossover import Order
 from saealib.exceptions import ValidationError
 from saealib.experiment import RunResult, run_trial
-from saealib.initializer import Genome
+from saealib.initializer import Genome, Initializer
 from saealib.mutation import Swap
 from saealib.parent_selection import Sequential
 from saealib.space import PermutationSpace

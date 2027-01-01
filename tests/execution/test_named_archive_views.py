@@ -13,7 +13,6 @@ from _support.problems import callable_sphere_problem, weighted_permutation_prob
 from _support.strategy_builders import genome_ga
 
 from saealib import (
-    Initializer,
     Optimizer,
     Problem,
     ReplaceComponent,
@@ -24,7 +23,7 @@ from saealib.callback import PostAskEvent
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import StepStatus
-from saealib.initializer import Genome
+from saealib.initializer import Genome, Initializer
 from saealib.population import (
     PermutationBatch,
     Population,

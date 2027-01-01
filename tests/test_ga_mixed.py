@@ -22,16 +22,15 @@ from _support.operator_fixtures import UnbatchedMutation
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 from saealib import (
-    GA,
     CategoricalVariable,
     ConfigurationError,
     ContinuousVariable,
-    EvaluateAll,
     IntegerVariable,
     Optimizer,
     Problem,
     max_fe,
 )
+from saealib.algorithm import GA
 from saealib.algorithm.ga import (
     _crossover_pairs,
     _mutate_candidates,
@@ -45,6 +44,7 @@ from saealib.crossover import (
     Pymoo,
 )
 from saealib.crossover.crossover import Crossover
+from saealib.evaluation_planner import EvaluateAll
 from saealib.feedback import TrueOnly
 from saealib.initializer import LHS
 from saealib.mutation import (

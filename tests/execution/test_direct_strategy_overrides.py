@@ -11,13 +11,14 @@ from _support.runtime_control import run_runtime_to_end
 
 import saealib.strategy.direct as direct_module
 from saealib import (
-    GA,
-    PSO,
-    OptimizationStrategy,
     Optimizer,
     Problem,
     max_gen,
     minimize,
+)
+from saealib.algorithm import (
+    GA,
+    PSO,
 )
 from saealib.crossover import BLXAlpha
 from saealib.evaluator import Serial
@@ -27,6 +28,7 @@ from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.strategy import (
     Direct,
+    OptimizationStrategy,
     SteadyState,
 )
 from saealib.strategy import OptimizationStrategy as DrivingOptimizationStrategy

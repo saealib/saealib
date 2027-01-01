@@ -14,10 +14,10 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import GA_OPERATOR_FIELDS, baseline_ga
 
 from saealib import (
-    GA,
     Optimizer,
     max_gen,
 )
+from saealib.algorithm import GA
 from saealib.initializer import Random
 from saealib.strategy import Direct
 

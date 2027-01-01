@@ -12,13 +12,8 @@ import numpy as np
 import pytest
 from _support.component_doubles import role_with_methods
 
-from saealib import (
-    AcquisitionFunction,
-    Initializer,
-    OptimizationStrategy,
-    Optimizer,
-    SurrogateManager,
-)
+from saealib import Optimizer
+from saealib.acquisition import AcquisitionFunction
 from saealib.component import (
     Component,
     ParameterKind,
@@ -31,6 +26,9 @@ from saealib.component import (
 )
 from saealib.component.roles import _REGISTRATIONS, _role_and_method
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.initializer import Initializer
+from saealib.strategy import OptimizationStrategy
+from saealib.surrogate.manager import SurrogateManager
 
 
 def _method(name: str, *parameters: ParameterSpec) -> RoleMethod:

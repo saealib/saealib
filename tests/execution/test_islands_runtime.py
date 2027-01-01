@@ -23,12 +23,11 @@ from pymoo.algorithms.soo.nonconvex.ga import GA
 
 from saealib import (
     GenerationEndEvent,
-    GenomeGA,
     InequalityConstraint,
     Problem,
     max_gen,
 )
-from saealib.algorithm import Pymoo
+from saealib.algorithm import GenomeGA, Pymoo
 from saealib.algorithm.pso import PSO
 from saealib.comparator import SingleObjective
 from saealib.comparator.constraint_rule import ConstraintRule
@@ -616,11 +615,11 @@ def test_integer_islands_crossing_zero_finish_without_identity_error(
     checked_runtime: Any,
 ) -> None:
     from saealib import (
-        GA,
         Optimizer,
         Problem,
         max_gen,
     )
+    from saealib.algorithm import GA
     from saealib.crossover import SBX
     from saealib.initializer import Random
     from saealib.mutation import Polynomial

@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 
 from saealib import (
-    PSO,
     Problem,
     max_gen,
 )
+from saealib.algorithm import PSO
 from saealib.comparator import NSGA3
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError

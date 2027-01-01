@@ -15,10 +15,6 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GA,
-    ComparatorWorstFallback,
-    EvaluateAll,
-    MeanPrediction,
     Optimizer,
     Problem,
     ReplaceComponent,
@@ -26,11 +22,13 @@ from saealib import (
     max_fe,
     max_gen,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.algorithm import GA
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.controller import Smoothed, Threshold
 from saealib.crossover import BLXAlpha
-from saealib.evaluation_planner import Ratio
-from saealib.feedback import Mixed
+from saealib.evaluation_planner import EvaluateAll, Ratio
+from saealib.feedback import ComparatorWorstFallback, Mixed
 from saealib.initializer import LHS
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential

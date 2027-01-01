@@ -15,13 +15,16 @@ from _support.transform_probes import (
 )
 
 from saealib import (
-    ExpectedImprovement,
-    MeanPrediction,
     Optimizer,
     Problem,
     max_fe,
 )
-from saealib.acquisition import ParEGO, WinRate
+from saealib.acquisition import (
+    ExpectedImprovement,
+    MeanPrediction,
+    ParEGO,
+    WinRate,
+)
 from saealib.initializer import LHS
 from saealib.strategy import IndividualBased
 from saealib.surrogate import (

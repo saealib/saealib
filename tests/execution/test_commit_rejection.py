@@ -25,7 +25,10 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import RefillingStrategy as RefillNode
 from _support.strategy_nodes import ScaledStrategy
 
-from saealib import InequalityConstraint, Problem, ViolationAggregator
+from saealib import (
+    InequalityConstraint,
+    Problem,
+)
 from saealib.component import Component
 from saealib.component.config import _construction_argument_value
 from saealib.component.parameters import runtime_parameters, updates
@@ -40,6 +43,7 @@ from saealib.execution import commit as commit_module
 from saealib.execution.commit import MISSING, ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus
 from saealib.population import PopulationAttribute
+from saealib.problem import ViolationAggregator
 
 
 @runtime_parameters("value")

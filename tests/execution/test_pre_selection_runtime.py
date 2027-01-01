@@ -59,10 +59,7 @@ from _support.warnings import allows_skipped_evaluation
 
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
-from saealib import (
-    PSO,
-    max_gen,
-)
+from saealib import max_gen
 from saealib.acquisition import (
     AcquisitionFunction,
     AcquisitionResult,
@@ -73,6 +70,7 @@ from saealib.acquisition import (
     WinRate,
     gp_ucb_beta_schedule,
 )
+from saealib.algorithm import PSO
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import (

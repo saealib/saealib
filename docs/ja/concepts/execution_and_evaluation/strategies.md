@@ -79,11 +79,11 @@ Plannerがスコアを必要とする場合（`sl.evaluation_planner.Ratio`、`s
 import numpy as np
 import saealib as sl
 from saealib import (
-    EvaluationResult,
     Optimizer,
     Problem,
     max_fe,
 )
+from saealib.evaluator import EvaluationResult
 from saealib.execution.driving import Proposal, ProposalResults
 
 

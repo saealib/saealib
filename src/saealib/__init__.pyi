@@ -62,22 +62,13 @@ __all__ = [
     "EqualityConstraint",
     "EvaluateAll",
     "EvaluateRequest",
-    "EvaluationAdapter",
     "EvaluationError",
-    "EvaluationErrorInfo",
     "EvaluationFatalError",
-    "EvaluationHandle",
-    "EvaluationLimits",
     "EvaluationOutcome",
     "EvaluationPlan",
     "EvaluationPlanner",
     "EvaluationProtocolError",
-    "EvaluationQuery",
-    "EvaluationRequest",
-    "EvaluationResult",
-    "EvaluationStatus",
     "EvaluationSubmissionError",
-    "EvaluationUpdate",
     "Evaluator",
     "Event",
     "ExpectedImprovement",
@@ -111,7 +102,6 @@ __all__ = [
     "ParetoComparator",
     "ParetoMixin",
     "Penalty",
-    "PendingEvaluation",
     "PerCandidate",
     "PointwiseAcquisition",
     "Population",
@@ -597,37 +587,7 @@ from saealib.evaluation_planner import (
     aggregate_replicates as aggregate_replicates,
 )
 from saealib.evaluator import (
-    EvaluationAdapter as EvaluationAdapter,
-)
-from saealib.evaluator import (
-    EvaluationErrorInfo as EvaluationErrorInfo,
-)
-from saealib.evaluator import (
-    EvaluationHandle as EvaluationHandle,
-)
-from saealib.evaluator import (
-    EvaluationLimits as EvaluationLimits,
-)
-from saealib.evaluator import (
-    EvaluationQuery as EvaluationQuery,
-)
-from saealib.evaluator import (
-    EvaluationRequest as EvaluationRequest,
-)
-from saealib.evaluator import (
-    EvaluationResult as EvaluationResult,
-)
-from saealib.evaluator import (
-    EvaluationStatus as EvaluationStatus,
-)
-from saealib.evaluator import (
-    EvaluationUpdate as EvaluationUpdate,
-)
-from saealib.evaluator import (
     Evaluator as Evaluator,
-)
-from saealib.evaluator import (
-    PendingEvaluation as PendingEvaluation,
 )
 from saealib.exceptions import (
     CheckpointError as CheckpointError,

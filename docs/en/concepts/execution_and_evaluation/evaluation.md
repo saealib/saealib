@@ -103,7 +103,7 @@ For non-vector Genomes, define the payload passed to the evaluation function wit
 ```python
 import numpy as np
 import saealib as sl
-from saealib import EvaluationResult
+from saealib.evaluator import EvaluationResult
 
 
 class ReversedOrderEvaluator(sl.evaluator.Evaluator):
@@ -147,6 +147,6 @@ An override of `evaluate_batch` that passes the `x` it received to `super().eval
 - {py:class}`saealib.evaluator.Serial`
 - {py:class}`saealib.evaluator.Joblib`
 - {py:class}`saealib.evaluator.Async`
-- {py:class}`saealib.EvaluationRequest`
-- {py:class}`saealib.EvaluationResult`
-- {py:class}`saealib.EvaluationLimits`
+- {py:class}`saealib.evaluator.EvaluationRequest`
+- {py:class}`saealib.evaluator.EvaluationResult`
+- {py:class}`saealib.evaluator.EvaluationLimits`

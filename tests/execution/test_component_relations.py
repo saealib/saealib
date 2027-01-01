@@ -22,7 +22,6 @@ from _support.values import recorded_problem
 
 from saealib import (
     Algorithm,
-    EvaluationLimits,
     InequalityConstraint,
     Initializer,
     MeanPrediction,
@@ -38,6 +37,7 @@ from saealib import (
 from saealib.evaluation_planner import TopK
 from saealib.evaluator import (
     Async,
+    EvaluationLimits,
     Joblib,
     Serial,
 )

@@ -19,13 +19,11 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib import (
-    EvaluationResult,
-    Evaluator,
-)
+from saealib import Evaluator
 from saealib.evaluator import (
     EvaluationQuery,
     EvaluationRequest,
+    EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
     Joblib,

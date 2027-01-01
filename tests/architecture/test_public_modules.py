@@ -199,3 +199,27 @@ def test_short_component_names_are_not_exported_from_root():
     ):
         assert name not in saealib.__all__
         assert not hasattr(saealib, name)
+
+
+def test_evaluator_types_are_public_only_from_the_evaluator_module():
+    import importlib
+
+    import saealib
+
+    evaluator = importlib.import_module("saealib.evaluator")
+    names = (
+        "EvaluationAdapter",
+        "EvaluationErrorInfo",
+        "EvaluationHandle",
+        "EvaluationLimits",
+        "EvaluationQuery",
+        "EvaluationRequest",
+        "EvaluationResult",
+        "EvaluationStatus",
+        "EvaluationUpdate",
+        "PendingEvaluation",
+    )
+    for name in names:
+        assert name in evaluator.__all__
+        assert name not in saealib.__all__
+        assert not hasattr(saealib, name)

@@ -21,15 +21,15 @@ When `Problem.evaluation_adapter` is set, `sl.evaluator.Serial` calls `Evaluatio
    saealib.evaluator.Serial
    saealib.evaluator.Joblib
    saealib.evaluator.Async
-   saealib.EvaluationAdapter
-   saealib.EvaluationRequest
-   saealib.EvaluationResult
-   saealib.EvaluationHandle
-   saealib.EvaluationQuery
-   saealib.EvaluationUpdate
-   saealib.PendingEvaluation
-   saealib.EvaluationErrorInfo
-   saealib.EvaluationLimits
+   saealib.evaluator.EvaluationAdapter
+   saealib.evaluator.EvaluationRequest
+   saealib.evaluator.EvaluationResult
+   saealib.evaluator.EvaluationHandle
+   saealib.evaluator.EvaluationQuery
+   saealib.evaluator.EvaluationUpdate
+   saealib.evaluator.PendingEvaluation
+   saealib.evaluator.EvaluationErrorInfo
+   saealib.evaluator.EvaluationLimits
 ```
 
 `sl.evaluator.Async` wraps another evaluator (or evaluates through itself) and limits submitted work with `max_workers`, `max_pending`, `timeout`, `retry_limit`, and `on_failure`.

@@ -101,7 +101,7 @@ print(plan.requests[0].candidate_ids.tolist(), plan.requests[0].replicates)
 ```python
 import numpy as np
 import saealib as sl
-from saealib import EvaluationResult
+from saealib.evaluator import EvaluationResult
 
 
 class ReversedOrderEvaluator(sl.evaluator.Evaluator):
@@ -145,6 +145,6 @@ Runtimeは常に`evaluate_request(request, problem)`を呼び、その既定の�
 - {py:class}`saealib.evaluator.Serial`
 - {py:class}`saealib.evaluator.Joblib`
 - {py:class}`saealib.evaluator.Async`
-- {py:class}`saealib.EvaluationRequest`
-- {py:class}`saealib.EvaluationResult`
-- {py:class}`saealib.EvaluationLimits`
+- {py:class}`saealib.evaluator.EvaluationRequest`
+- {py:class}`saealib.evaluator.EvaluationResult`
+- {py:class}`saealib.evaluator.EvaluationLimits`

@@ -58,7 +58,7 @@ The implementation boundary is `evaluate_batch(x, problem) -> EvaluationResult`.
 ```python
 import numpy as np
 import saealib as sl
-from saealib import EvaluationResult
+from saealib.evaluator import EvaluationResult
 
 
 class BatchSphereEvaluator(sl.evaluator.Evaluator):

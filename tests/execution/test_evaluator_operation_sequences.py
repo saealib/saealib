@@ -22,14 +22,14 @@ from hypothesis.stateful import (
 
 from saealib import (
     EvaluationProtocolError,
-    EvaluationRequest,
-    EvaluationResult,
-    EvaluationStatus,
     Evaluator,
     Problem,
 )
 from saealib.evaluator import (
     Async,
+    EvaluationRequest,
+    EvaluationResult,
+    EvaluationStatus,
     Serial,
 )
 

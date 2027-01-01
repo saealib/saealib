@@ -18,7 +18,6 @@ from _support.strategy_nodes import RefillingStrategy, ScriptedStrategy
 
 from saealib import (
     GA,
-    EvaluationLimits,
     Islands,
     Optimizer,
     Problem,
@@ -28,7 +27,7 @@ from saealib import (
 )
 from saealib.component import Component
 from saealib.crossover import SBX
-from saealib.evaluator import Serial
+from saealib.evaluator import EvaluationLimits, Serial
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,

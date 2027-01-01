@@ -14,11 +14,11 @@ from opfunu.cec_based import cec2015
 
 import saealib as sl
 from saealib import (
-    EvaluationResult,
     Optimizer,
     Problem,
     max_fe,
 )
+from saealib.evaluator import EvaluationResult
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)

@@ -21,15 +21,15 @@ Evaluatorは、payloadが`GenomeBatch`（または密な配列）の`EvaluationR
    saealib.evaluator.Serial
    saealib.evaluator.Joblib
    saealib.evaluator.Async
-   saealib.EvaluationAdapter
-   saealib.EvaluationRequest
-   saealib.EvaluationResult
-   saealib.EvaluationHandle
-   saealib.EvaluationQuery
-   saealib.EvaluationUpdate
-   saealib.PendingEvaluation
-   saealib.EvaluationErrorInfo
-   saealib.EvaluationLimits
+   saealib.evaluator.EvaluationAdapter
+   saealib.evaluator.EvaluationRequest
+   saealib.evaluator.EvaluationResult
+   saealib.evaluator.EvaluationHandle
+   saealib.evaluator.EvaluationQuery
+   saealib.evaluator.EvaluationUpdate
+   saealib.evaluator.PendingEvaluation
+   saealib.evaluator.EvaluationErrorInfo
+   saealib.evaluator.EvaluationLimits
 ```
 
 `sl.evaluator.Async`は別のEvaluatorを包む（または自身で評価する）ことができ、`max_workers`、`max_pending`、`timeout`、`retry_limit`、`on_failure`で送信する処理を制限します。

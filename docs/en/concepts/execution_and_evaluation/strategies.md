@@ -79,11 +79,11 @@ Subclass `sl.strategy.OptimizationStrategy` and implement `propose()` and `apply
 import numpy as np
 import saealib as sl
 from saealib import (
-    EvaluationResult,
     Optimizer,
     Problem,
     max_fe,
 )
+from saealib.evaluator import EvaluationResult
 from saealib.execution.driving import Proposal, ProposalResults
 
 

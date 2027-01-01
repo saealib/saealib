@@ -2,10 +2,10 @@ import numpy as np
 
 import saealib as sl
 from saealib import (
-    EvaluationResult,
     Optimizer,
     max_fe,
 )
+from saealib.evaluator import EvaluationResult
 
 try:
     from examples._support import reference_problem

@@ -55,7 +55,7 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 ```python
 import numpy as np
 import saealib as sl
-from saealib import EvaluationResult
+from saealib.evaluator import EvaluationResult
 
 
 class BatchSphereEvaluator(sl.evaluator.Evaluator):

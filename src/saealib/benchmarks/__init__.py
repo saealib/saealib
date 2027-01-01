@@ -7,11 +7,11 @@ Multi-objective suites
 
 Single-objective functions
 --------------------------
-- :mod:`saealib.benchmarks.singleobj` -- Sphere, Rosenbrock, Ackley, Rastrigin
+- :mod:`saealib.benchmarks._singleobj` -- Sphere, Rosenbrock, Ackley, Rastrigin
 """
 
 from saealib.benchmarks._dtlz import dtlz1, dtlz2, dtlz3, dtlz4, dtlz5, dtlz6, dtlz7
-from saealib.benchmarks.singleobj import ackley, rastrigin, rosenbrock, sphere
+from saealib.benchmarks._singleobj import ackley, rastrigin, rosenbrock, sphere
 from saealib.benchmarks.zdt import zdt1, zdt2, zdt3, zdt4, zdt5, zdt6
 
 __all__ = [

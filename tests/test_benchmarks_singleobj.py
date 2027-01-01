@@ -1,4 +1,4 @@
-"""Tests for saealib.benchmarks.singleobj.
+"""Tests for saealib.benchmarks._singleobj.
 
 Structural checks and global-minimum spot checks for Sphere, Rosenbrock,
 Ackley, and Rastrigin.
@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from saealib.benchmarks.singleobj import ackley, rastrigin, rosenbrock, sphere
+from saealib.benchmarks import ackley, rastrigin, rosenbrock, sphere
 from saealib.problem.problem import Problem
 
 _FACTORIES = [

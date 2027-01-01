@@ -107,6 +107,7 @@ print(result.fe)
 | `SmoothedController` | `position="strategy", name="gen_ctrl", gm_max=5, gm_min=0, update_rate=0.5, metric="spearman", initial_error=0.5, source="strategy.surrogate_manager"` | 指標を平滑化した整数パラメータ |
 | `StagnationController` | `patience, commands, measure` | 改善のないステップ後に任意のコマンド |
 | `FixedSchedule` | `schedule, key="step"` | 指定したステップまたは世代の固定コマンド |
+| `ParameterSchedule` | `position, name, schedule, max_fe=None` | `max_fe`があれば`schedule(ratio)`、なければ`schedule(state)`の値を1つの実行中パラメータへ書き込む |
 
 `ThresholdController`はレベル2つで二値切り替え、3つ以上で多分岐になります。戦略の切り替えでは`position="strategy"`と、フォールバックとプライマリの戦略インスタンスをレベルとして渡します。
 `SmoothedController`は指数平滑化で`gen_ctrl`を連続的に調整します{cite}`repicky2017genctrl`。平滑化済みの誤差をコントローラーインスタンスに保持するため、1回の実行につき1つのインスタンスを使います。

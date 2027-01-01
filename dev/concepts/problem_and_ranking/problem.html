@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Problem &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>Problem &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -608,7 +608,7 @@ The design of <code class="docutils literal notranslate"><span class="pre">Searc
 </div>
 <p><strong><code class="docutils literal notranslate"><span class="pre">func</span></code></strong>: The objective function used by the evaluator.
 For a vector problem it normally receives an array of design variables; a non-vector problem may receive the payload produced by its evaluation adapter.
-An integer-only problem passes an integer array to <code class="docutils literal notranslate"><span class="pre">func</span></code> and constraint functions; continuous, continuous-plus-integer, and categorical problems pass a floating-point array (a continuous-plus-integer value needs <code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code> where an integer is required). On an integer-only problem the original design values are checked to be integral and converted without rounding; <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> output is passed to <code class="docutils literal notranslate"><span class="pre">func</span></code> and constraint functions unchanged, never converted or rounded.
+An integer-only problem passes an integer array to <code class="docutils literal notranslate"><span class="pre">func</span></code> and constraint functions; continuous, continuous-plus-integer, and categorical problems pass a floating-point array (a continuous-plus-integer value needs <code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code> where an integer is required). On an integer-only problem, design values passed directly to <code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">Problem.evaluate_constraints</span></code>, initial rows carrying <code class="docutils literal notranslate"><span class="pre">f</span></code>, and stored rows are checked to be integral and converted without rounding (fractional values are refused), while candidates returned by <code class="docutils literal notranslate"><span class="pre">ask()</span></code> and unevaluated initial rows are rounded to integers before evaluation; <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> output is passed to <code class="docutils literal notranslate"><span class="pre">func</span></code> and constraint functions unchanged, never converted or rounded.
 <strong><code class="docutils literal notranslate"><span class="pre">dim</span></code></strong>: The number of design-variable dimensions.
 It can be omitted when <code class="docutils literal notranslate"><span class="pre">space</span></code> provides <code class="docutils literal notranslate"><span class="pre">dim</span></code>.
 <strong><code class="docutils literal notranslate"><span class="pre">n_obj</span></code></strong>: The number of objective functions.</p>

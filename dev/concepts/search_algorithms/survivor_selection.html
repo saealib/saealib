@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SurvivorSelection &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>SurvivorSelection &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -597,9 +597,10 @@
 To change the generational-replacement scheme, you only need to swap out this <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>, not <code class="docutils literal notranslate"><span class="pre">GA</span></code> itself.</p>
 <section id="survivorselection-s-role">
 <h2>SurvivorSelection’s role<a class="headerlink" href="#survivorselection-s-role" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>, to be implemented.
+<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code> requires only one method, <code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">first_child=None,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>, to be implemented.
 As with <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>, <code class="docutils literal notranslate"><span class="pre">comparator</span></code> is a trailing, keyword-only, required argument the selection borrows, and <code class="docutils literal notranslate"><span class="pre">rng</span></code> defaults to the generator the run bound to the selection.
-<code class="docutils literal notranslate"><span class="pre">pool</span></code> is a combined <code class="docutils literal notranslate"><span class="pre">Population</span></code> built by <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> — for example, the parent and offspring populations together — and it returns the indices of the <code class="docutils literal notranslate"><span class="pre">n_survivors</span></code> individuals that survive from it.</p>
+<code class="docutils literal notranslate"><span class="pre">pool</span></code> is a combined <code class="docutils literal notranslate"><span class="pre">Population</span></code> built by <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> — for example, the parent and offspring populations together — and it returns the indices of the <code class="docutils literal notranslate"><span class="pre">n_survivors</span></code> individuals that survive from it.
+<code class="docutils literal notranslate"><span class="pre">first_child</span></code> is the row index in <code class="docutils literal notranslate"><span class="pre">pool</span></code> where the offspring begin, so a selection can tell offspring from parents without inferring the boundary. <code class="docutils literal notranslate"><span class="pre">GA</span></code> places parents first and passes the number of parent rows; the parameter has a default of <code class="docutils literal notranslate"><span class="pre">None</span></code> so a selection written without it keeps working and receives no value.</p>
 <p>Whether it’s a <span class="math notranslate nohighlight">\((\mu+\lambda)\)</span> scheme (selecting from a pool of parents and offspring combined) or a <span class="math notranslate nohighlight">\((\mu,\lambda)\)</span> scheme (selecting from a pool of offspring only) is determined by how <code class="docutils literal notranslate"><span class="pre">Algorithm</span></code> builds <code class="docutils literal notranslate"><span class="pre">pool</span></code> — that is, what it includes.
 <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>’s interface itself doesn’t distinguish between the two schemes.</p>
 </section>
@@ -642,8 +643,10 @@ The following example is a survivor selection that always keeps the single best 
         <span class="n">n_survivors</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">first_child</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
+        <span class="k">del</span> <span class="n">first_child</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rng</span>
         <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
         <span class="n">best</span> <span class="o">=</span> <span class="n">sorted_idx</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span>

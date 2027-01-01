@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.CrossoverSBX &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>saealib.CrossoverSBX &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1156,6 +1156,12 @@ run bound to the operator.</p></li>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
+<p>With finite <code class="docutils literal notranslate"><span class="pre">bounds</span></code> the parents are clipped to the bounds before the
+bounded formula and the children are kept inside them, which also
+keeps fractional <code class="docutils literal notranslate"><span class="pre">eta</span></code> finite for out-of-bounds inputs. When only
+some axes have finite bounds, each finite axis uses that bounded
+handling and each unbounded axis uses the unbounded formula. Without
+any finite bounds the inputs are used as given.</p>
 <p>For <code class="docutils literal notranslate"><span class="pre">n_pair</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>, a loop of separate single-pair
 <code class="docutils literal notranslate"><span class="pre">crossover_batch</span></code> calls (equivalently, separate <a class="reference internal" href="#saealib.CrossoverSBX.crossover" title="saealib.CrossoverSBX.crossover"><code class="xref py py-meth docutils literal notranslate"><span class="pre">crossover()</span></code></a>
 calls) does not reproduce the same per-row results as one batched

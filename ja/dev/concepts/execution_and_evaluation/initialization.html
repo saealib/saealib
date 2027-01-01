@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Initializer &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>Initializer &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -638,7 +638,8 @@
 ベクトル用の3クラスは境界の間をサンプリングするため、有限の境界が必要です。有限でない下限または上限を持つ変数があると、最初の評価前に<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。<code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code>が有限の境界を必要とするのは、空間の<code class="docutils literal notranslate"><span class="pre">sample()</span></code>が境界の間を引く場合だけです。有限の境界を与えるか、境界の間をサンプリングしない独自の初期化子を使ってください。
 ベクトル用Initializerは候補をPopulationの<code class="docutils literal notranslate"><span class="pre">x</span></code>列に書き込み、<code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code>は問題の<code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>を通じて<code class="docutils literal notranslate"><span class="pre">genome</span></code>に書き込みます。
 ランキング後のArchiveとPopulationのサイズはRuntimeが適用し、上位候補を残すために<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>を使います。
-小さい離散空間では、丸めた結果、複数の候補が同じ行になることがあります。Archiveはその行を1つだけ保存し、評価済みの重複した候補が<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>に届くまで初期Populationを埋めます。</p>
+小さい離散空間では、丸めた結果、複数の候補が同じ行になることがあります。Archiveはその行を1つだけ保存し、評価済みの重複した候補が<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>に届くまで初期Populationを埋めます。
+<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code>と<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>は初期化ステップの数だけを決めます。それ以降の世代はアルゴリズム自身の実行中パラメータ<code class="docutils literal notranslate"><span class="pre">population_size</span></code>（<code class="docutils literal notranslate"><span class="pre">GA</span></code>では省略可能な正の整数で、<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">ParameterSchedule</span></code>で変更できます）に従うため、初期の行数と実行中の大きさは別々に設定できます。</p>
 </section>
 <section id="runtime">
 <h2>Runtimeによる初期行の扱い<a class="headerlink" href="#runtime" title="Link to this heading">#</a></h2>
@@ -671,7 +672,7 @@
 <h3><code class="docutils literal notranslate"><span class="pre">in_bounds</span></code>列<a class="headerlink" href="#in-bounds" title="Link to this heading">#</a></h3>
 <p>Runtimeは、メインのArchiveに入るすべての行について真偽値の列<code class="docutils literal notranslate"><span class="pre">in_bounds</span></code>を計算します。コンポーネントはこの列を読めますが、宣言はできません。戦略やInitializerを呼び出すたびにRuntimeが列を計算し直すため、コンポーネントが値を書き込んでも反映されません。
 サロゲートモデルはArchiveのすべての行で学習します。<code class="docutils literal notranslate"><span class="pre">in_bounds</span></code>が<code class="docutils literal notranslate"><span class="pre">False</span></code>の行は初期PopulationにもParetoアーカイブにも入らず、<code class="docutils literal notranslate"><span class="pre">Result</span></code>、履歴の<code class="docutils literal notranslate"><span class="pre">best_f</span></code>、組み込みの獲得関数が使う最良値の対象にもなりません。
-候補を修復しない独自アルゴリズムなどから、境界の外の行が実行中に入った場合も同じ印が付き、実行ごとに1回だけ警告します。
+<code class="docutils literal notranslate"><span class="pre">ask()</span></code>が返した候補は評価の前に実行側が修復して切り詰めるため、通常はアルゴリズムの提案から境界外の行は入りません。移住や独自戦略などから境界外の行が実行中に入った場合は同じ印が付き、実行ごとに1回だけ警告します。
 最良の行を探す獲得関数や学習データを自作する場合は、<code class="docutils literal notranslate"><span class="pre">archive.get_array(&quot;in_bounds&quot;)</span></code>で行を絞ってください。</p>
 </section>
 </section>

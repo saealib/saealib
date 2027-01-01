@@ -42,6 +42,7 @@ Initializerは候補行を返すだけです。評価や評価回数の計上は
 ベクトル用Initializerは候補をPopulationの`x`列に書き込み、`GenomeInitializer`は問題の`SearchSpace`を通じて`genome`に書き込みます。
 ランキング後のArchiveとPopulationのサイズはRuntimeが適用し、上位候補を残すために`n_init_population`を使います。
 小さい離散空間では、丸めた結果、複数の候補が同じ行になることがあります。Archiveはその行を1つだけ保存し、評価済みの重複した候補が`n_init_population`に届くまで初期Populationを埋めます。
+`n_init_archive`と`n_init_population`は初期化ステップの数だけを決めます。それ以降の世代はアルゴリズム自身の実行中パラメータ`population_size`（`GA`では省略可能な正の整数で、`SetParameter`または`ParameterSchedule`で変更できます）に従うため、初期の行数と実行中の大きさは別々に設定できます。
 
 ## Runtimeによる初期行の扱い
 
@@ -61,7 +62,7 @@ Initializerは候補行を返すだけです。評価や評価回数の計上は
 
 Runtimeは、メインのArchiveに入るすべての行について真偽値の列`in_bounds`を計算します。コンポーネントはこの列を読めますが、宣言はできません。戦略やInitializerを呼び出すたびにRuntimeが列を計算し直すため、コンポーネントが値を書き込んでも反映されません。
 サロゲートモデルはArchiveのすべての行で学習します。`in_bounds`が`False`の行は初期PopulationにもParetoアーカイブにも入らず、`Result`、履歴の`best_f`、組み込みの獲得関数が使う最良値の対象にもなりません。
-候補を修復しない独自アルゴリズムなどから、境界の外の行が実行中に入った場合も同じ印が付き、実行ごとに1回だけ警告します。
+`ask()`が返した候補は評価の前に実行側が修復して切り詰めるため、通常はアルゴリズムの提案から境界外の行は入りません。移住や独自戦略などから境界外の行が実行中に入った場合は同じ印が付き、実行ごとに1回だけ警告します。
 最良の行を探す獲得関数や学習データを自作する場合は、`archive.get_array("in_bounds")`で行を絞ってください。
 
 ## 独自Initializerの実装方法

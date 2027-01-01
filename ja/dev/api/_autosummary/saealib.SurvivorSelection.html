@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.SurvivorSelection &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>saealib.SurvivorSelection &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1034,7 +1034,7 @@ reported without refusing.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="saealib.SurvivorSelection.select">
-<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">SurvivorSelection.</span></span><span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_survivors</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/selection/selection.html#SurvivorSelection.select"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SurvivorSelection.select" title="Link to this definition">#</a></dt>
+<em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">SurvivorSelection.</span></span><span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_survivors</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">first_child</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comparator</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/selection/selection.html#SurvivorSelection.select"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.SurvivorSelection.select" title="Link to this definition">#</a></dt>
 <dd><p>Select survivors from the selection pool.</p>
 <p>The pool is a merged Population (e.g., parents + offspring) constructed
 by the Algorithm. The replacement strategy (μ+λ or μ,λ) is determined
@@ -1046,6 +1046,9 @@ by the Algorithm, not by this class.</p>
 <li><p><strong>n_survivors</strong> (<em>int</em>) -- Number of survivors to select.</p></li>
 <li><p><strong>rng</strong> (<em>np.random.Generator</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Random number generator. <code class="docutils literal notranslate"><span class="pre">None</span></code> draws from the generator the
 run bound to the operator.</p></li>
+<li><p><strong>first_child</strong> (<em>int</em><em> or </em><em>None</em><em>, </em><em>optional</em>) -- Row index in <code class="docutils literal notranslate"><span class="pre">pool</span></code> where offspring begin, when the pool orders
+parents before offspring. <code class="docutils literal notranslate"><span class="pre">None</span></code> when the algorithm does not
+distinguish them.</p></li>
 <li><p><strong>comparator</strong> (<a class="reference internal" href="saealib.Comparator.html#saealib.Comparator" title="saealib.Comparator"><em>Comparator</em></a>) -- Comparator the selection ranks candidates with.</p></li>
 </ul>
 </dd>

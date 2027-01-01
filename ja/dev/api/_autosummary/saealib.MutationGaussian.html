@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.MutationGaussian &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>saealib.MutationGaussian &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1144,6 +1144,9 @@ internally; the result does not preserve the input's dtype.</p>
 <dt class="sig sig-object py" id="saealib.MutationGaussian.mutate_batch">
 <span class="sig-prename descclassname"><span class="pre">MutationGaussian.</span></span><span class="sig-name descname"><span class="pre">mutate_batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates_batch</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mutate_range</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/mutation/mutation.html#MutationGaussian.mutate_batch"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.MutationGaussian.mutate_batch" title="Link to this definition">#</a></dt>
 <dd><p>Execute Gaussian mutation on a batch of candidates at once.</p>
+<p>Out-of-bounds inputs stay finite: noise is added to the value as
+given and children may leave the bounds for the optimizer repair and
+final clipping at the ask exit.</p>
 <p>This is the primary Gaussian mutation implementation. An
 individual-level <code class="docutils literal notranslate"><span class="pre">prob</span></code> gate (one Bernoulli draw per row via
 <code class="docutils literal notranslate"><span class="pre">rng.random(n)</span> <span class="pre">&lt;</span> <span class="pre">self.prob</span></code>) selects which rows are touched at all;

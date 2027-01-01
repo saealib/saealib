@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mixed-Variable Optimization &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>Mixed-Variable Optimization &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -578,7 +578,7 @@ This page defines variable types in a <code class="docutils literal notranslate"
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">x[2]</span></code> represents one of three categories (<code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code>), and no penalty is applied only when <code class="docutils literal notranslate"><span class="pre">1</span></code> is chosen.
-When a problem contains continuous and integer variables without categorical ones, <code class="docutils literal notranslate"><span class="pre">x</span></code> is a floating-point array; cast integer entries with <code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code> when an integer is needed. When every variable is an <code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>, <code class="docutils literal notranslate"><span class="pre">x</span></code> passed to the objective and constraints is an integer array; the original design values must be integral (fractional values are refused rather than rounded), while payload rows returned by an <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> are passed through unchanged. <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> works on continuous and mixed continuous-plus-integer problems because finite differences can perturb the floating-point array; it refuses an integer-only problem before a run and on direct repair calls.</p>
+When a problem contains continuous and integer variables without categorical ones, <code class="docutils literal notranslate"><span class="pre">x</span></code> is a floating-point array; cast integer entries with <code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code> when an integer is needed. When every variable is an <code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>, <code class="docutils literal notranslate"><span class="pre">x</span></code> passed to the objective and constraints is an integer array. Initial rows that already carry <code class="docutils literal notranslate"><span class="pre">f</span></code>, stored rows, and values passed directly to <code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">Problem.evaluate_constraints</span></code> must be integral (fractional values are refused rather than rounded), while candidates returned by <code class="docutils literal notranslate"><span class="pre">ask()</span></code> and unevaluated initial rows are rounded to integers before evaluation; payload rows returned by an <code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code> are passed through unchanged. <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> works on continuous and mixed continuous-plus-integer problems because finite differences can perturb the floating-point array; it refuses an integer-only problem before a run and on direct repair calls.</p>
 </section>
 <section id="define-variables">
 <h2>Define variables<a class="headerlink" href="#define-variables" title="Link to this heading">#</a></h2>

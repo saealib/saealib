@@ -42,6 +42,7 @@ The three vector initializers sample between the bounds and need finite bounds: 
 The vector initializers write candidates into the population's `x` column; `GenomeInitializer` writes `genome` through the problem's `SearchSpace`.
 The runtime applies the archive and population sizes after ranking, using `n_init_population` to keep the top candidates.
 Rounding can turn several candidates of a small discrete space into the same row. The archive stores that row once, and the evaluated duplicates fill the initial population up to `n_init_population`.
+`n_init_archive` and `n_init_population` count only the initialization step. Later generations follow the algorithm's own runtime `population_size` (for `GA`, an optional positive integer that can be changed with `SetParameter` or `ParameterSchedule`), so the initial row count and the runtime size can differ.
 
 ## How the runtime treats initial rows
 
@@ -61,7 +62,7 @@ A row that already carries `f` is stored as it is, without an evaluation. The ru
 
 The runtime computes the boolean column `in_bounds` for every row that enters the main archive. Components can read it but cannot declare it. The runtime recomputes the column after every call to the strategy or the initializer, so a value a component writes into it has no effect.
 Surrogates train on all rows of the archive. A row with `in_bounds` equal to `False` never enters the initial population or the Pareto archive, and `Result`, the history's `best_f`, and the incumbent of the built-in acquisition functions skip it.
-A row outside the bounds that enters later, for example from a custom algorithm that does not repair its candidates, is marked the same way and reported once per run.
+Rows returned by `ask()` are repaired and clipped by the runtime before evaluation, so normally no row outside the bounds enters from an algorithm proposal; a row outside the bounds that enters later through migration or a custom strategy is marked the same way and reported once per run.
 An acquisition function or training set of your own that looks for the best row must filter with `archive.get_array("in_bounds")`.
 
 ## Implementing a custom Initializer

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>探索アルゴリズム &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -639,6 +639,7 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">GA</span><span class="p">(</span><span class="n">crossover</span><span class="p">,</span> <span class="n">mutation</span><span class="p">,</span> <span class="n">parent_selection</span><span class="p">,</span> <span class="n">survivor_selection</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span>
    <span class="n">duplicate_elimination</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
    <span class="n">variation_execution</span><span class="o">=</span><span class="s2">&quot;batch&quot;</span><span class="p">,</span>
+   <span class="n">population_size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
    <span class="n">integer_crossover</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">integer_mutation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
    <span class="n">categorical_crossover</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">categorical_mutation</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 </pre></div>
@@ -650,8 +651,46 @@
 <li><p><a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>：交叉に使う親個体を選びます。</p></li>
 <li><p><a class="reference internal" href="survivor_selection.html"><span class="std std-doc">SurvivorSelection</span></a>：次世代に残す個体を選びます。</p></li>
 </ul>
+<p>各引数はその位置のロールの部品だけを受け付け、別のロールの部品は<code class="docutils literal notranslate"><span class="pre">GA</span></code>の組み立て時に拒否されます。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>引数</p></th>
+<th class="head"><p>受け付ける部品または値</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">crossover</span></code></p></td>
+<td><p>連続変数用の<code class="docutils literal notranslate"><span class="pre">Crossover</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">mutation</span></code></p></td>
+<td><p>連続変数用の<code class="docutils literal notranslate"><span class="pre">Mutation</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parent_selection</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ParentSelection</span></code>の部品</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">survivor_selection</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>の部品</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">integer_crossover</span></code>・<code class="docutils literal notranslate"><span class="pre">categorical_crossover</span></code></p></td>
+<td><p>その変数型用の<code class="docutils literal notranslate"><span class="pre">Crossover</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">integer_mutation</span></code>・<code class="docutils literal notranslate"><span class="pre">categorical_mutation</span></code></p></td>
+<td><p>その変数型用の<code class="docutils literal notranslate"><span class="pre">Mutation</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">duplicate_elimination</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DuplicateElimination</span></code>の部品または<code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">variation_execution</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;batch&quot;</span></code>・<code class="docutils literal notranslate"><span class="pre">&quot;sequential&quot;</span></code>・交叉と変異それぞれの辞書</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">population_size</span></code></p></td>
+<td><p>正の整数の実行中パラメータまたは<code class="docutils literal notranslate"><span class="pre">None</span></code>（現在の集団に従う）</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p><code class="docutils literal notranslate"><span class="pre">variation_execution</span></code>は交叉と変異のバッチ実行または逐次実行を選択し、辞書でそれぞれを個別に制御できます。既定値はバッチです。操作・フックの完全な順序と再現性の仕様については、<code class="docutils literal notranslate"><span class="pre">GA</span></code> APIリファレンスを参照してください。</p>
-<p><code class="docutils literal notranslate"><span class="pre">GA.tell()</span></code>は現在のPopulationと評価済みのoffspringを1つのプールにまとめ、<code class="docutils literal notranslate"><span class="pre">survivor_selection</span></code>で次のPopulationを選びます。これは<span class="math notranslate nohighlight">\((\mu+\lambda)\)</span>型の更新に相当します。プールに何を入れるか（親を含めるかどうか）は<code class="docutils literal notranslate"><span class="pre">GA</span></code>自身の責務であり、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>のインターフェース自体には現れません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">GA.tell()</span></code>は現在のPopulationと評価済みのoffspringを1つのプールにまとめ、<code class="docutils literal notranslate"><span class="pre">survivor_selection</span></code>で次のPopulationを選びます。これは<span class="math notranslate nohighlight">\((\mu+\lambda)\)</span>型の更新に相当します。プールの構成は<code class="docutils literal notranslate"><span class="pre">GA</span></code>自身の責務で、親の行を先に、子の行をその後に置き、親の行数を<code class="docutils literal notranslate"><span class="pre">first_child</span></code>として<code class="docutils literal notranslate"><span class="pre">SurvivorSelection.select</span></code>に渡します。選択はプールの大きさから境界を推測せずに、子の行を見分けられます。プールに何を入れるか（親を含めるかどうか）と何個残すかは<code class="docutils literal notranslate"><span class="pre">GA</span></code>自身が決め、省略可能な<code class="docutils literal notranslate"><span class="pre">first_child</span></code>引数を書いていない選択には値が渡されません。</p>
 </section>
 <section id="id3">
 <h3>GA：混合変数問題<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
@@ -666,10 +705,11 @@
 <h3>GA：補助ユーティリティ<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
 <p>重複除去は既定で無効で、**<code class="docutils literal notranslate"><span class="pre">duplicate_elimination</span></code>**引数の既定値は<code class="docutils literal notranslate"><span class="pre">None</span></code>です。
 有効にするには<code class="docutils literal notranslate"><span class="pre">DuplicateElimination()</span></code>を渡します（例：<code class="docutils literal notranslate"><span class="pre">GA(...,</span> <span class="pre">duplicate_elimination=DuplicateElimination())</span></code>）。重複検出の許容誤差は<code class="docutils literal notranslate"><span class="pre">atol</span></code>/<code class="docutils literal notranslate"><span class="pre">rtol</span></code>、子個体ごとの再生成の最大試行回数は<code class="docutils literal notranslate"><span class="pre">max_retries</span></code>で指定し、既定値は<code class="docutils literal notranslate"><span class="pre">atol=1e-16</span></code>、<code class="docutils literal notranslate"><span class="pre">rtol=0.0</span></code>、<code class="docutils literal notranslate"><span class="pre">max_retries=100</span></code>です。
-現在の個体群と重複する子個体を再生成して置き換えます。
+修復した子個体の行を<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の中で現在の個体群と比べ、重複する行を<code class="docutils literal notranslate"><span class="pre">ask()</span></code>が返る前に再生成して置き換えます。そのため<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の結果を加工するサブクラスは、置き換え後の行を処理します。照合の前に全子個体の行を1回だけ修復し、再試行で作り直した行だけを修復します。照合では<code class="docutils literal notranslate"><span class="pre">Optimizer(repair=...)</span></code>の部品と最終的な境界切り詰め・丸めをコピーに適用し、返す行は修復しないままにします。実行側はこの照合の後にask出口で修復部品と最終的な射影を1回適用します。照合と出口で同じ修復を使うため、ask出口の修復で親の行へ動く候補も重複として除去されます。重複が残るのは、<code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code>のような乱数を使う修復部品で照合時と返す行の修復結果が異なる場合、サブクラスが重複除去の後に行を変えた場合、<code class="docutils literal notranslate"><span class="pre">max_retries</span></code>を使い切った場合です。照合のために修復するので、<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>では制約の評価を含む修復の呼び出しが増えます。照合には<code class="docutils literal notranslate"><span class="pre">ask()</span></code>を実行する最適化自身の修復部品と変数型を使い、<code class="docutils literal notranslate"><span class="pre">solve()</span></code>のコピーや島でも同じです。
 非常に小さな探索空間では効果がありません。すべての候補が個体群と重複するようになると、子個体ごとに最大<code class="docutils literal notranslate"><span class="pre">max_retries</span></code>回まで新しい候補を探し続けるため、実行時間が長くなります。</p>
-<p>候補は最適化の共通の修復経路で修復されます。<code class="docutils literal notranslate"><span class="pre">Optimizer(repair=...)</span></code>で設定した部品が順番に適用され、その後に必ず境界への切り詰めと整数・カテゴリ変数の丸めが入ります。<code class="docutils literal notranslate"><span class="pre">GA</span></code>は交叉後と突然変異後にこの経路を呼び、<code class="docutils literal notranslate"><span class="pre">PSO</span></code>、<code class="docutils literal notranslate"><span class="pre">pymoo</span></code>、DEAPも同じ経路を使います。非ベクトルゲノムでは準備時に<code class="docutils literal notranslate"><span class="pre">repair=</span></code>が拒否されます。
-<code class="docutils literal notranslate"><span class="pre">saealib.repair_clipping(candidates,</span> <span class="pre">bounds)</span></code>は、候補集合を<code class="docutils literal notranslate"><span class="pre">(lb,</span> <span class="pre">ub)</span></code>に単純に<code class="docutils literal notranslate"><span class="pre">np.clip</span></code>する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。</p>
+<p><code class="docutils literal notranslate"><span class="pre">population_size</span></code>は<code class="docutils literal notranslate"><span class="pre">GA</span></code>の省略可能な正の整数の実行中パラメータです。指定すると、戦略が別の数を頼まない限り<code class="docutils literal notranslate"><span class="pre">ask()</span></code>はその数の候補を作り、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>はその数の生存個体を残します。省略すると、どちらも現在の集団の大きさに従います。初期化子の<code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>はステップ0の後に残す行の数だけを決めるため、初期化の数と実行中の集団の大きさは別々に設定します。<code class="docutils literal notranslate"><span class="pre">population_size</span></code>は<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>または<code class="docutils literal notranslate"><span class="pre">ParameterSchedule</span></code>で変更でき、無効な値は確定点で拒否され、公開済みの構成が残ります。<code class="docutils literal notranslate"><span class="pre">TournamentSelection.tournament_size</span></code>も正の整数の実行中パラメータで、実行中に変更できます。<code class="docutils literal notranslate"><span class="pre">TournamentSelection</span></code>では<code class="docutils literal notranslate"><span class="pre">population_size</span></code>をトーナメントの大きさより小さくしてはいけません。小さくすると選択時に両方の数を示す<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>を送出します。<code class="docutils literal notranslate"><span class="pre">SequentialSelection</span></code>と<code class="docutils literal notranslate"><span class="pre">LinearRankSelection</span></code>は現在の集団が小さくても動きます。エラーの後は<code class="docutils literal notranslate"><span class="pre">tournament_size</span></code>を現在の集団の大きさ以下に下げると実行を続けられますが、<code class="docutils literal notranslate"><span class="pre">population_size</span></code>を戻すだけでは、すでに縮んだ集団は元に戻らないため再開できません。</p>
+<p>修復は3段です。演算子が範囲の扱いを自分で行い、いちばん外側の<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の出口で実行側が<code class="docutils literal notranslate"><span class="pre">Optimizer(repair=...)</span></code>の部品を各候補に1回適用し、最後に境界への切り詰めと整数・カテゴリ変数の丸めを行います。ask出口の段は、<code class="docutils literal notranslate"><span class="pre">algorithm.ask()</span></code>を自分で呼ぶ独自の戦略を含むすべての戦略で動くため、評価計画と目的関数は修復・射影後の候補だけを受け取ります。すでに<code class="docutils literal notranslate"><span class="pre">f</span></code>を持つ行は修復せず、あるアルゴリズムの<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の中から別のアルゴリズムの<code class="docutils literal notranslate"><span class="pre">ask()</span></code>を呼んだ場合も内側では修復しません。<code class="docutils literal notranslate"><span class="pre">standalone</span></code>の<code class="docutils literal notranslate"><span class="pre">ask()</span></code>にも最終的な射影が掛かります。<code class="docutils literal notranslate"><span class="pre">GA</span></code>は交叉と突然変異の間で最適化の修復を呼びません。<code class="docutils literal notranslate"><span class="pre">PSO</span></code>、<code class="docutils literal notranslate"><span class="pre">pymoo</span></code>、DEAP、独自アルゴリズムも同じask出口の段を使い、非ベクトルゲノムでは準備時に<code class="docutils literal notranslate"><span class="pre">repair=</span></code>が拒否されます。<code class="docutils literal notranslate"><span class="pre">saealib.repair_clipping(candidates,</span> <span class="pre">bounds)</span></code>は、候補集合を<code class="docutils literal notranslate"><span class="pre">(lb,</span> <span class="pre">ub)</span></code>に単純に<code class="docutils literal notranslate"><span class="pre">np.clip</span></code>する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。<code class="docutils literal notranslate"><span class="pre">GA</span></code>の交叉・突然変異・親選択・生存選択の位置は、組み立て時に別のロールの部品を拒否します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">GA.ask()</span></code>が返す<code class="docutils literal notranslate"><span class="pre">x</span></code>は修復前で、ask出口で修復されます。<code class="docutils literal notranslate"><span class="pre">super().ask()</span></code>の後に返された行から独自の列を計算する<code class="docutils literal notranslate"><span class="pre">GA</span></code>の派生クラスは、<code class="docutils literal notranslate"><span class="pre">self.repair_candidate(x)</span></code>から列を計算して返す<code class="docutils literal notranslate"><span class="pre">x</span></code>は変えないか、<code class="docutils literal notranslate"><span class="pre">tell()</span></code>の中で列を書いてください。<code class="docutils literal notranslate"><span class="pre">self.repair_candidate(x)</span></code>から計算した列は決まった手順の修復には一致しますが、<code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code>のように乱数で値を引く修復には一致しません。</p>
 </section>
 <section id="pso">
 <h3>PSO法<a class="headerlink" href="#pso" title="Link to this heading">#</a></h3>
@@ -755,7 +795,7 @@ PSOのpbestのような永続的な補助情報は、<code class="docutils liter
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">tell()</span></code>が受け取る<code class="docutils literal notranslate"><span class="pre">FeedbackResult</span></code>は、候補ID、真の値、評価済みマスク、値の出所を保持します。
 また、実行側が最適化の違反集約を使って導出した<code class="docutils literal notranslate"><span class="pre">cv</span></code>も保持します。アルゴリズム自身が<code class="docutils literal notranslate"><span class="pre">cv</span></code>を計算することはありません。
-生成した候補に設定済みの修復部品と最終的な境界切り詰め・丸めを適用するには、継承した<code class="docutils literal notranslate"><span class="pre">self.repair_candidate(x)</span></code>（1つの解またはバッチ）を呼びます。
+設定済みの修復部品と最終的な境界切り詰め・丸めは、いちばん外側の<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の出口で実行側が1回適用するため、独自アルゴリズムが出口で自分で修復する必要はありません。<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の中に<code class="docutils literal notranslate"><span class="pre">self.repair_candidate(x)</span></code>の呼び出しがあれば削除してください。出口でも同じ部品が適用されるため、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の中で呼ぶと2回掛かります。
 戦略が構築するフィードバックは<code class="docutils literal notranslate"><span class="pre">feedback_builder</span></code>が選択します。<a class="reference internal" href="../observation_and_state/feedback.html"><span class="std std-doc">Feedback</span></a>を参照してください。</p>
 </section>
 <section id="id7">

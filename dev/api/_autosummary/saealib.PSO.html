@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.PSO &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>saealib.PSO &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1144,7 +1144,13 @@ over.</p></li>
 <dd><p>Repair one solution or a batch with the run’s repair parts.</p>
 <p>The parts configured on the enclosing optimization run in order; the
 result is then clipped to the bounds and integer and categorical
-variables are rounded.  Outside a run the projection alone is applied.</p>
+variables are rounded.  A run already applies this once to returned rows
+at the exit of the outermost <code class="docutils literal notranslate"><span class="pre">ask()</span></code> call, including candidates from
+standalone requests; an algorithm does not need to call it, and returning
+the repaired result from <code class="docutils literal notranslate"><span class="pre">ask()</span></code> applies the parts twice.  Comparing
+rows with the repaired values does not replace the exit repair.  Rows
+that already carry objective values are skipped.  Outside a run the
+projection alone is applied.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>x</strong> (<em>Any</em>)</p>

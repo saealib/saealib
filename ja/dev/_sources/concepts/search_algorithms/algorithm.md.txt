@@ -40,6 +40,7 @@ page_type: concept
 GA(crossover, mutation, parent_selection, survivor_selection, *,
    duplicate_elimination=None,
    variation_execution="batch",
+   population_size=None,
    integer_crossover=None, integer_mutation=None,
    categorical_crossover=None, categorical_mutation=None)
 ```
@@ -51,9 +52,23 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 - [ParentSelection](parent_selection.md)：交叉に使う親個体を選びます。
 - [SurvivorSelection](survivor_selection.md)：次世代に残す個体を選びます。
 
+各引数はその位置のロールの部品だけを受け付け、別のロールの部品は`GA`の組み立て時に拒否されます。
+
+| 引数 | 受け付ける部品または値 |
+|---|---|
+| `crossover` | 連続変数用の`Crossover` |
+| `mutation` | 連続変数用の`Mutation` |
+| `parent_selection` | `ParentSelection`の部品 |
+| `survivor_selection` | `SurvivorSelection`の部品 |
+| `integer_crossover`・`categorical_crossover` | その変数型用の`Crossover` |
+| `integer_mutation`・`categorical_mutation` | その変数型用の`Mutation` |
+| `duplicate_elimination` | `DuplicateElimination`の部品または`None` |
+| `variation_execution` | `"batch"`・`"sequential"`・交叉と変異それぞれの辞書 |
+| `population_size` | 正の整数の実行中パラメータまたは`None`（現在の集団に従う） |
+
 `variation_execution`は交叉と変異のバッチ実行または逐次実行を選択し、辞書でそれぞれを個別に制御できます。既定値はバッチです。操作・フックの完全な順序と再現性の仕様については、`GA` APIリファレンスを参照してください。
 
-`GA.tell()`は現在のPopulationと評価済みのoffspringを1つのプールにまとめ、`survivor_selection`で次のPopulationを選びます。これは$(\mu+\lambda)$型の更新に相当します。プールに何を入れるか（親を含めるかどうか）は`GA`自身の責務であり、`SurvivorSelection`のインターフェース自体には現れません。
+`GA.tell()`は現在のPopulationと評価済みのoffspringを1つのプールにまとめ、`survivor_selection`で次のPopulationを選びます。これは$(\mu+\lambda)$型の更新に相当します。プールの構成は`GA`自身の責務で、親の行を先に、子の行をその後に置き、親の行数を`first_child`として`SurvivorSelection.select`に渡します。選択はプールの大きさから境界を推測せずに、子の行を見分けられます。プールに何を入れるか（親を含めるかどうか）と何個残すかは`GA`自身が決め、省略可能な`first_child`引数を書いていない選択には値が渡されません。
 
 ### GA：混合変数問題
 
@@ -71,11 +86,14 @@ GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 重複除去は既定で無効で、**`duplicate_elimination`**引数の既定値は`None`です。
 有効にするには`DuplicateElimination()`を渡します（例：`GA(..., duplicate_elimination=DuplicateElimination())`）。重複検出の許容誤差は`atol`/`rtol`、子個体ごとの再生成の最大試行回数は`max_retries`で指定し、既定値は`atol=1e-16`、`rtol=0.0`、`max_retries=100`です。
-現在の個体群と重複する子個体を再生成して置き換えます。
+修復した子個体の行を`ask()`の中で現在の個体群と比べ、重複する行を`ask()`が返る前に再生成して置き換えます。そのため`ask()`の結果を加工するサブクラスは、置き換え後の行を処理します。照合の前に全子個体の行を1回だけ修復し、再試行で作り直した行だけを修復します。照合では`Optimizer(repair=...)`の部品と最終的な境界切り詰め・丸めをコピーに適用し、返す行は修復しないままにします。実行側はこの照合の後にask出口で修復部品と最終的な射影を1回適用します。照合と出口で同じ修復を使うため、ask出口の修復で親の行へ動く候補も重複として除去されます。重複が残るのは、`BoundReinit`のような乱数を使う修復部品で照合時と返す行の修復結果が異なる場合、サブクラスが重複除去の後に行を変えた場合、`max_retries`を使い切った場合です。照合のために修復するので、`GradientRepair`では制約の評価を含む修復の呼び出しが増えます。照合には`ask()`を実行する最適化自身の修復部品と変数型を使い、`solve()`のコピーや島でも同じです。
 非常に小さな探索空間では効果がありません。すべての候補が個体群と重複するようになると、子個体ごとに最大`max_retries`回まで新しい候補を探し続けるため、実行時間が長くなります。
 
-候補は最適化の共通の修復経路で修復されます。`Optimizer(repair=...)`で設定した部品が順番に適用され、その後に必ず境界への切り詰めと整数・カテゴリ変数の丸めが入ります。`GA`は交叉後と突然変異後にこの経路を呼び、`PSO`、`pymoo`、DEAPも同じ経路を使います。非ベクトルゲノムでは準備時に`repair=`が拒否されます。
-`saealib.repair_clipping(candidates, bounds)`は、候補集合を`(lb, ub)`に単純に`np.clip`する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。
+`population_size`は`GA`の省略可能な正の整数の実行中パラメータです。指定すると、戦略が別の数を頼まない限り`ask()`はその数の候補を作り、`tell()`はその数の生存個体を残します。省略すると、どちらも現在の集団の大きさに従います。初期化子の`n_init_population`はステップ0の後に残す行の数だけを決めるため、初期化の数と実行中の集団の大きさは別々に設定します。`population_size`は`SetParameter`または`ParameterSchedule`で変更でき、無効な値は確定点で拒否され、公開済みの構成が残ります。`TournamentSelection.tournament_size`も正の整数の実行中パラメータで、実行中に変更できます。`TournamentSelection`では`population_size`をトーナメントの大きさより小さくしてはいけません。小さくすると選択時に両方の数を示す`ValidationError`を送出します。`SequentialSelection`と`LinearRankSelection`は現在の集団が小さくても動きます。エラーの後は`tournament_size`を現在の集団の大きさ以下に下げると実行を続けられますが、`population_size`を戻すだけでは、すでに縮んだ集団は元に戻らないため再開できません。
+
+修復は3段です。演算子が範囲の扱いを自分で行い、いちばん外側の`ask()`の出口で実行側が`Optimizer(repair=...)`の部品を各候補に1回適用し、最後に境界への切り詰めと整数・カテゴリ変数の丸めを行います。ask出口の段は、`algorithm.ask()`を自分で呼ぶ独自の戦略を含むすべての戦略で動くため、評価計画と目的関数は修復・射影後の候補だけを受け取ります。すでに`f`を持つ行は修復せず、あるアルゴリズムの`ask()`の中から別のアルゴリズムの`ask()`を呼んだ場合も内側では修復しません。`standalone`の`ask()`にも最終的な射影が掛かります。`GA`は交叉と突然変異の間で最適化の修復を呼びません。`PSO`、`pymoo`、DEAP、独自アルゴリズムも同じask出口の段を使い、非ベクトルゲノムでは準備時に`repair=`が拒否されます。`saealib.repair_clipping(candidates, bounds)`は、候補集合を`(lb, ub)`に単純に`np.clip`する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。`GA`の交叉・突然変異・親選択・生存選択の位置は、組み立て時に別のロールの部品を拒否します。
+
+`GA.ask()`が返す`x`は修復前で、ask出口で修復されます。`super().ask()`の後に返された行から独自の列を計算する`GA`の派生クラスは、`self.repair_candidate(x)`から列を計算して返す`x`は変えないか、`tell()`の中で列を書いてください。`self.repair_candidate(x)`から計算した列は決まった手順の修復には一致しますが、`BoundReinit`のように乱数で値を引く修復には一致しません。
 
 ### PSO法
 
@@ -168,7 +186,7 @@ print(result.fe, result.x.shape)
 
 `tell()`が受け取る`FeedbackResult`は、候補ID、真の値、評価済みマスク、値の出所を保持します。
 また、実行側が最適化の違反集約を使って導出した`cv`も保持します。アルゴリズム自身が`cv`を計算することはありません。
-生成した候補に設定済みの修復部品と最終的な境界切り詰め・丸めを適用するには、継承した`self.repair_candidate(x)`（1つの解またはバッチ）を呼びます。
+設定済みの修復部品と最終的な境界切り詰め・丸めは、いちばん外側の`ask()`の出口で実行側が1回適用するため、独自アルゴリズムが出口で自分で修復する必要はありません。`ask()`の中に`self.repair_candidate(x)`の呼び出しがあれば削除してください。出口でも同じ部品が適用されるため、`ask()`の中で呼ぶと2回掛かります。
 戦略が構築するフィードバックは`feedback_builder`が選択します。[Feedback](../observation_and_state/feedback.md)を参照してください。
 
 ## 関連コンポーネント

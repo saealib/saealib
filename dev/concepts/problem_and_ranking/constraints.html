@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Constraints and violation aggregation &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>Constraints and violation aggregation &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -808,10 +808,37 @@ A part that returns NaN or the wrong shape raises an error naming that part.
 Built-in parts are <code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code>, <code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code> (draws from the part’s <code class="docutils literal notranslate"><span class="pre">self.rng</span></code>), and <code class="docutils literal notranslate"><span class="pre">GradientRepair(max_iter=1,</span> <span class="pre">epsilon=1e-6)</span></code> <span class="bibtex-citation" id="id2">[<a class="reference internal" href="../../references.html#id62" title="Piya Chootinan and Anthony Chen. Constraint handling in genetic algorithms using a gradient-based repair method. Computers &amp; Operations Research, 33(8):2263–2281, 2006. doi:10.1016/j.cor.2005.02.002.">2</a>]</span>.
 Constraints whose <code class="docutils literal notranslate"><span class="pre">gradient()</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code> fall back to a forward-difference numerical approximation rather than being skipped.</p>
 <p><code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> runs up to <code class="docutils literal notranslate"><span class="pre">max_iter</span></code> outer iterations and stops early when no constraint is violated or the largest step <code class="docutils literal notranslate"><span class="pre">dx</span></code> is smaller than <code class="docutils literal notranslate"><span class="pre">epsilon</span></code>. <code class="docutils literal notranslate"><span class="pre">max_iter</span></code> is a non-negative integer or integral float, checked at construction and through <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>; zero is accepted and leaves the solution unchanged. In each iteration it evaluates every constraint once to read its value. For each violated constraint whose <code class="docutils literal notranslate"><span class="pre">gradient()</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code>, it reuses that value and adds one forward-difference evaluation per variable: with <code class="docutils literal notranslate"><span class="pre">h_j</span> <span class="pre">=</span> <span class="pre">sqrt(eps)</span> <span class="pre">*</span> <span class="pre">max(1,</span> <span class="pre">|x_j|)</span></code>, the gradient component is <code class="docutils literal notranslate"><span class="pre">(g(x</span> <span class="pre">+</span> <span class="pre">h_j</span> <span class="pre">e_j)</span> <span class="pre">-</span> <span class="pre">g(x))</span> <span class="pre">/</span> <span class="pre">h_j</span></code>, where <code class="docutils literal notranslate"><span class="pre">eps</span></code> is the epsilon of <code class="docutils literal notranslate"><span class="pre">float64</span></code>. One iteration therefore calls a violated constraint with a numerical gradient <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">dim</span></code> times, calls a satisfied constraint once, and adds no finite-difference calls for a constraint whose <code class="docutils literal notranslate"><span class="pre">gradient()</span></code> returns a vector. These constraint calls are not counted in <code class="docutils literal notranslate"><span class="pre">fe</span></code>.</p>
-<p>GA (after crossover and after mutation), PSO, pymoo, and DEAP all use this shared repair path.
-Initial candidates without objective values go through it once before they are evaluated; see <a class="reference internal" href="../execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a>.
-<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> refuses an integer-only problem at preparation and on a direct repair call, because finite-difference gradients need fractional perturbations while constraint functions on integer-only problems receive integer arrays; use continuous variables or drop <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>. Continuous and mixed continuous-plus-integer problems keep working unchanged: their constraint functions receive floating-point arrays, so the finite differences can perturb every variable. Mixed problems still round integer variables after repair through the shared bounds and rounding step.
-Non-vector genomes (permutations and sequences) refuse <code class="docutils literal notranslate"><span class="pre">repair=</span></code> at preparation with a clear diagnostic, and keep their default behavior.</p>
+<p>Repair runs in three stages:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Stage</p></th>
+<th class="head"><p>Owner</p></th>
+<th class="head"><p>Values available</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1. Computation-local handling</p></td>
+<td><p>The operator or method doing the calculation, such as a <code class="docutils literal notranslate"><span class="pre">GA</span></code> crossover or mutation operator, or a method’s own repair part</p></td>
+<td><p>Only the values that computation receives and its problem bounds and constraints</p></td>
+<td><p>Protects the calculation from out-of-range inputs; may keep its children inside the bounds or leave them outside</p></td>
+</tr>
+<tr class="row-odd"><td><p>2. Optimizer repair</p></td>
+<td><p>The parts configured with <code class="docutils literal notranslate"><span class="pre">Optimizer(repair=...)</span></code></p></td>
+<td><p>The candidate <code class="docutils literal notranslate"><span class="pre">x</span></code>, the problem <code class="docutils literal notranslate"><span class="pre">constraints</span></code>, <code class="docutils literal notranslate"><span class="pre">lb</span></code>, and <code class="docutils literal notranslate"><span class="pre">ub</span></code></p></td>
+<td><p>Runs once per candidate in order at the exit of the outermost <code class="docutils literal notranslate"><span class="pre">ask()</span></code> call</p></td>
+</tr>
+<tr class="row-even"><td><p>3. Final projection</p></td>
+<td><p>The run</p></td>
+<td><p>The result of the second stage, the problem bounds, and the variable types</p></td>
+<td><p>Always clips to the bounds and rounds integer and categorical variables</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A candidate that the first stage already kept inside the bounds is unchanged by a bounds-only part such as <code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code> or <code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code>; constraint repair such as <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> still runs on it because it reads the candidate and the constraints. Initial candidates have no first stage: rows without objective values take the second and third stages once before evaluation, as described in <a class="reference internal" href="../execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a>. Custom algorithm candidates take the same second and third stages once. Already evaluated points are not repaired again. When <code class="docutils literal notranslate"><span class="pre">GA</span></code> uses <code class="docutils literal notranslate"><span class="pre">duplicate_elimination</span></code>, it runs the second and third stages on a copy inside <code class="docutils literal notranslate"><span class="pre">ask()</span></code> to compare offspring with the population; returned rows still take the second and third stages once at the ask exit, and the comparison adds repair calls and constraint evaluations.</p>
+<p>A runtime replacement of the algorithm or one of its operators removes only the first-stage handling that component carried; the optimizer’s <code class="docutils literal notranslate"><span class="pre">repair</span></code> parts and the final projection stay in place. Non-vector genomes (permutations and sequences) refuse <code class="docutils literal notranslate"><span class="pre">repair=</span></code> at preparation with a clear diagnostic, and keep their default behavior. Built-in crossover and mutation operators protect themselves from out-of-bounds inputs, including fractional distribution indices; their individual pages describe whether a child is kept inside the bounds or left for the optimizer repair.
+<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code> refuses an integer-only problem at preparation and on a direct repair call, because finite-difference gradients need fractional perturbations while constraint functions on integer-only problems receive integer arrays; use continuous variables or drop <code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>. Continuous and mixed continuous-plus-integer problems keep working unchanged: their constraint functions receive floating-point arrays, so the finite differences can perturb every variable. Mixed problems still round integer variables after repair through the shared bounds and rounding step.</p>
 </section>
 <section id="constraint-gradients">
 <h2>Constraint gradients<a class="headerlink" href="#constraint-gradients" title="Link to this heading">#</a></h2>

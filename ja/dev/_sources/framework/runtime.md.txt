@@ -78,10 +78,10 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 
 - `runtime.request(SetParameter(position, name, value))`はパラメータ書き込みを予約します。
 - `runtime.request(ReplaceComponent(position, component, transition=None))`は構造置換を予約します。`Transition`はPopulation、Archive、ParetoArchiveの列変更を準備し、`EvaluateRequest`でPopulationの行の真の評価を要求できます。
-- `runtime.add_controller(controller)`は`Controller`を登録し、その`decide(state)`がコミット済みステップごとに`SetParameter`と`ReplaceComponent`コマンドを返します。組み込みコントローラーには`FixedSchedule`、`ThresholdController`、`SmoothedController`、`StagnationController`、`EpsilonSchedule`があります。
+- `runtime.add_controller(controller)`は`Controller`を登録し、その`decide(state)`がコミット済みステップごとに`SetParameter`と`ReplaceComponent`コマンドを返します。組み込みコントローラーには`FixedSchedule`、`ThresholdController`、`SmoothedController`、`StagnationController`、`EpsilonSchedule`、`ParameterSchedule`があります。
 - `component.pending.name = value`と`del component.pending.name`は、結び付け済みコンポーネントの変更を保留または取消します。ルートでは`runtime.optimizer.pending.name`を使います。子では、対象パスを明示する位置付きコマンドを使います。
 
-変更には`create_runtime()`と同じ検査が掛かります。同じコミットポイントでパラメータ値も書き込むときは、`check_problem()`のように値に依存しうる検査を、新しい値で1回だけ行います。
+変更には`create_runtime()`と同じ検査が掛かります。同じコミットポイントでパラメータ値も書き込むときは、`check_problem()`のように値に依存しうる検査を、新しい値で1回だけ行います。置換でパラメータを宣言していたコンポーネントがなくなった場合、置換はそのまま適用し、その宣言を失ったパラメータへの書き込みだけを`RuntimeWarning`付きで飛ばします。それ以外の無効な書き込みは引き続き拒否されます。
 
 `Optimizer`、付属の戦略、`GA`、`GenomeGA`、サロゲートマネージャーには、コンポーネントを1つ受け取るスロットがあります。そこではコンポーネントのリストや辞書は断られます。`CompositeSurrogateManager.managers`では辞書以外が断られます。どのクラスもロールを宣言していない属性は、いま入っているコンポーネントのロールを保ちます。`None`、空のコンテナ、別のロールのコンポーネントは断られます。自分で書く戦略は、1つのスロットに複数のコンポーネントを持てます。たとえば`algorithm`にアルゴリズムのリストを置けます。それぞれの要素にはスロットのロールが必要です。
 `Component`を直接継承したクラスにはロールがなく、ロールのある位置では断られます。突然変異の演算子なら`Mutation`のように、ロールの基底クラスを継承してください。

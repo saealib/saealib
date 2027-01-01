@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.selection.selection &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>saealib.selection.selection &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../../../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -968,6 +968,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._argument_checks</span><span class="w"> </span><span class="kn">import</span> <span class="n">_positive_int</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib._rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">_operator_rng</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Component</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">updates</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.roles</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ParameterKind</span><span class="p">,</span>
     <span class="n">ParameterSpec</span><span class="p">,</span>
@@ -975,6 +976,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">RoleMethod</span><span class="p">,</span>
     <span class="n">register_role</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">saealib.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.population</span><span class="w"> </span><span class="kn">import</span> <span class="n">Population</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register</span>
 
@@ -1072,6 +1074,10 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">tournament_size</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;tournament_size&quot;</span><span class="p">,</span> <span class="n">tournament_size</span><span class="p">)</span></div>
 
 
+    <span class="nd">@updates</span><span class="p">(</span><span class="s2">&quot;tournament_size&quot;</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_change_tournament_size</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tournament_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tournament_size</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="s2">&quot;tournament_size&quot;</span><span class="p">,</span> <span class="n">tournament_size</span><span class="p">)</span>
+
 <div class="viewcode-block" id="TournamentSelection.select">
 <a class="viewcode-back" href="../../../api/_autosummary/saealib.TournamentSelection.html#saealib.TournamentSelection.select">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span>
@@ -1107,6 +1113,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="n">_operator_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
         <span class="n">n_pop</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">population</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">n_pop</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">tournament_size</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ValidationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;TournamentSelection(tournament_size=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">tournament_size</span><span class="si">}</span><span class="s2">) &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;needs at least </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">tournament_size</span><span class="si">}</span><span class="s2"> candidates, but the &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;population has </span><span class="si">{</span><span class="n">n_pop</span><span class="si">}</span><span class="s2">; lower tournament_size to at most </span><span class="si">{</span><span class="n">n_pop</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
         <span class="n">cmp</span> <span class="o">=</span> <span class="n">comparator</span>
         <span class="n">selected_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_pair</span><span class="p">,</span> <span class="n">n_parents</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_pair</span><span class="p">):</span>
@@ -1267,6 +1279,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_survivors</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">first_child</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
@@ -1285,6 +1298,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        rng : np.random.Generator or None, optional</span>
 <span class="sd">            Random number generator. ``None`` draws from the generator the</span>
 <span class="sd">            run bound to the operator.</span>
+<span class="sd">        first_child : int or None, optional</span>
+<span class="sd">            Row index in ``pool`` where offspring begin, when the pool orders</span>
+<span class="sd">            parents before offspring. ``None`` when the algorithm does not</span>
+<span class="sd">            distinguish them.</span>
 <span class="sd">        comparator : Comparator</span>
 <span class="sd">            Comparator the selection ranks candidates with.</span>
 
@@ -1309,6 +1326,9 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;pool&quot;</span><span class="p">),</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;n_survivors&quot;</span><span class="p">),</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;rng&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+                    <span class="n">ParameterSpec</span><span class="p">(</span>
+                        <span class="s2">&quot;first_child&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
+                    <span class="p">),</span>
                     <span class="n">ParameterSpec</span><span class="p">(</span><span class="s2">&quot;comparator&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">ParameterKind</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">),</span>
                 <span class="p">),</span>
                 <span class="n">returns</span><span class="o">=</span><span class="s2">&quot;the indices of the selected survivors&quot;</span><span class="p">,</span>
@@ -1358,6 +1378,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">n_survivors</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">first_child</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
@@ -1372,6 +1393,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        rng : np.random.Generator or None, optional</span>
 <span class="sd">            Random number generator, read only when the order of individuals</span>
 <span class="sd">            tied at the truncation boundary is randomized.</span>
+<span class="sd">        first_child : int or None, optional</span>
+<span class="sd">            Row index where offspring begin. Truncation ranks the whole pool,</span>
+<span class="sd">            so the value does not change its selection.</span>
 <span class="sd">        comparator : Comparator</span>
 <span class="sd">            Comparator the selection ranks candidates with.</span>
 

@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>saealib.algorithms.pymoo_algorithm &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../../../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1154,8 +1154,7 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_initialized</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="n">infills</span> <span class="o">=</span> <span class="n">_ask_engine_infills</span><span class="p">(</span><span class="n">engine</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_infills</span> <span class="o">=</span> <span class="n">infills</span>
-        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">repair_candidate</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">infills</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
-        <span class="n">infills</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">infills</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
         <span class="n">candidates</span> <span class="o">=</span> <span class="n">population</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
         <span class="n">candidates</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">&quot;pymoo_idx&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)})</span>
         <span class="k">return</span> <span class="n">candidates</span></div>
@@ -1344,8 +1343,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">comparator</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">allow_partial_tell</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_PymooPopulationLike</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Assign objectives for a full or partial tell and return its targets.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Assign variables and objectives for a full or partial tell.&quot;&quot;&quot;</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">offspring</span><span class="o">.</span><span class="n">get_array</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">):</span>
+        <span class="n">target_x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">target_x</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span>
+        <span class="n">pymoo_pop</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">,</span> <span class="n">target_x</span><span class="p">)</span>
         <span class="n">_assign_objectives</span><span class="p">(</span><span class="n">pymoo_pop</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">comparator</span><span class="p">,</span> <span class="n">scatter_order</span><span class="o">=</span><span class="n">idx</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">pymoo_pop</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">allow_partial_tell</span><span class="p">:</span>
@@ -1359,6 +1362,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">&quot;DirectStrategy/IndividualBasedStrategy instead.&quot;</span>
         <span class="p">)</span>
     <span class="n">infills</span> <span class="o">=</span> <span class="n">pymoo_pop</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>  <span class="c1"># type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy&#39;s full __getitem__ overload set in the Protocol</span>
+    <span class="n">infills</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">&quot;X&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
     <span class="n">_assign_objectives</span><span class="p">(</span><span class="n">infills</span><span class="p">,</span> <span class="n">offspring</span><span class="p">,</span> <span class="n">problem</span><span class="p">,</span> <span class="n">comparator</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">infills</span>
 

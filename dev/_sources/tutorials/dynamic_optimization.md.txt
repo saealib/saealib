@@ -154,6 +154,7 @@ Use the same controller with a different position for a surrogate manager or a r
 | `ThresholdController(position="strategy", levels=[(0.0, ib_strategy), (0.56, ps_strategy)])` | Replaces the strategy when accuracy crosses the threshold |
 | `SmoothedController(position="strategy", name="gen_ctrl", gm_max=5, gm_min=0)` | Smooths the accuracy into an integer parameter such as `GenerationBasedStrategy.gen_ctrl` |
 | `StagnationController(patience, commands, measure)` | Fires a command sequence after steps without improvement |
+| `ParameterSchedule(position, name, schedule, max_fe=None)` | Writes a scheduled value such as a shrinking `population_size` at every commit point |
 
 For `SmoothedController`, the target strategy must declare `gen_ctrl` as a runtime parameter, as `GenerationBasedStrategy` does.
 `SmoothedController` keeps its smoothed error on the controller instance, so use one instance per run.

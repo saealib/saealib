@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>制約と違反の集約 &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -809,10 +809,37 @@ NaNや不正な形状を返した部品は、その部品名を示すエラー�
 組み込みの部品は<code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code>、<code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code>（部品の<code class="docutils literal notranslate"><span class="pre">self.rng</span></code>から抽選）、<code class="docutils literal notranslate"><span class="pre">GradientRepair(max_iter=1,</span> <span class="pre">epsilon=1e-6)</span></code>です（<span class="bibtex-citation" id="id9">[<a class="reference internal" href="../../references.html#id63" title="Piya Chootinan and Anthony Chen. Constraint handling in genetic algorithms using a gradient-based repair method. Computers &amp; Operations Research, 33(8):2263–2281, 2006. doi:10.1016/j.cor.2005.02.002.">2</a>]</span>）。
 <code class="docutils literal notranslate"><span class="pre">gradient()</span></code>が<code class="docutils literal notranslate"><span class="pre">None</span></code>を返す制約はスキップされず、前進差分の数値近似へフォールバックします。</p>
 <p><code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は最大<code class="docutils literal notranslate"><span class="pre">max_iter</span></code>回の外側反復を行い、違反した制約がなくなったとき、または最大の変化<code class="docutils literal notranslate"><span class="pre">dx</span></code>が<code class="docutils literal notranslate"><span class="pre">epsilon</span></code>より小さくなったときに早期終了します。<code class="docutils literal notranslate"><span class="pre">max_iter</span></code>は非負の整数または整数値の浮動小数で、構築時と<code class="docutils literal notranslate"><span class="pre">SetParameter</span></code>で検査されます。0も許され、解を変更せずに返します。各反復では、すべての制約の値を読むために1回ずつ評価します。<code class="docutils literal notranslate"><span class="pre">gradient()</span></code>が<code class="docutils literal notranslate"><span class="pre">None</span></code>を返す違反制約では、その値を再利用し、変数ごとに1回の前進差分評価を追加します。<code class="docutils literal notranslate"><span class="pre">h_j</span> <span class="pre">=</span> <span class="pre">sqrt(eps)</span> <span class="pre">*</span> <span class="pre">max(1,</span> <span class="pre">|x_j|)</span></code>として、勾配の成分は<code class="docutils literal notranslate"><span class="pre">(g(x</span> <span class="pre">+</span> <span class="pre">h_j</span> <span class="pre">e_j)</span> <span class="pre">-</span> <span class="pre">g(x))</span> <span class="pre">/</span> <span class="pre">h_j</span></code>です（<code class="docutils literal notranslate"><span class="pre">eps</span></code>は<code class="docutils literal notranslate"><span class="pre">float64</span></code>のイプシロン）。したがって1回の反復で、数値勾配を使う違反制約は<code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">dim</span></code>回、満たされた制約は1回呼ばれ、<code class="docutils literal notranslate"><span class="pre">gradient()</span></code>がベクトルを返す制約には差分評価が追加されません。これらの制約呼び出しは<code class="docutils literal notranslate"><span class="pre">fe</span></code>に数えられません。</p>
-<p>GA（交叉後と突然変異後）、PSO、pymoo、DEAPはすべてこの共通の修復経路を使います。
-目的値を持たない初期候補も、評価の前に1回この経路を通ります。詳しくは<a class="reference internal" href="../execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a>を参照してください。
-<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は整数変数だけの問題を準備時と直接の修復呼び出しで拒否します。差分勾配には小数の摂動が必要ですが、整数変数だけの問題では制約関数に整数配列が渡されるためです。連続変数を使うか<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>を外してください。連続変数だけの問題と連続・整数の混合問題は変わりなく動作します。これらの問題では制約関数に浮動小数点配列が渡るため、すべての変数を有限差分で摂動できます。混合問題では修復後に共通の境界切り詰めと丸めの手順で整数変数を丸めます。
-非ベクトルゲノム（順列や系列）では準備時に<code class="docutils literal notranslate"><span class="pre">repair=</span></code>が明確な診断付きで拒否され、既定の動作は変わりません。</p>
+<p>修復は3段で行います。</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>段</p></th>
+<th class="head"><p>行う側</p></th>
+<th class="head"><p>使える値</p></th>
+<th class="head"><p>役割</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>第1段：計算の中の扱い</p></td>
+<td><p>計算を行う演算子や手法の部品（<code class="docutils literal notranslate"><span class="pre">GA</span></code>の交叉・突然変異演算子、手法自身の修復部品など）</p></td>
+<td><p>その計算が受け取る値と、その問題の境界・制約だけ</p></td>
+<td><p>範囲外の入力から計算を守ります。子を境界内に収めても、範囲外のまま返してもかまいません</p></td>
+</tr>
+<tr class="row-odd"><td><p>第2段：<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の修復</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Optimizer(repair=...)</span></code>で設定した部品</p></td>
+<td><p>候補の<code class="docutils literal notranslate"><span class="pre">x</span></code>、問題の<code class="docutils literal notranslate"><span class="pre">constraints</span></code>・<code class="docutils literal notranslate"><span class="pre">lb</span></code>・<code class="docutils literal notranslate"><span class="pre">ub</span></code></p></td>
+<td><p>いちばん外側の<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の出口で、各候補に順番に1回適用します</p></td>
+</tr>
+<tr class="row-even"><td><p>第3段：最終的な射影</p></td>
+<td><p>実行側</p></td>
+<td><p>第2段の結果、問題の境界、変数の型</p></td>
+<td><p>必ず境界へ切り詰め、整数変数とカテゴリ変数を丸めます</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>第1段で境界内に収まった候補には、<code class="docutils literal notranslate"><span class="pre">BoundReflect</span></code>や<code class="docutils literal notranslate"><span class="pre">BoundReinit</span></code>のような範囲だけを見る部品は何もしません。<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>のような制約の修復は、候補と制約を読むため引き続き働きます。初期候補には第1段がありません。目的値を持たない行は評価の前に第2段と第3段を1回だけ通り、<a class="reference internal" href="../execution_and_evaluation/initialization.html"><span class="std std-doc">Initializer</span></a>で説明しています。独自アルゴリズムが返した候補も同じ第2段と第3段を1回通ります。評価済みの点は再び修復されません。<code class="docutils literal notranslate"><span class="pre">GA</span></code>が<code class="docutils literal notranslate"><span class="pre">duplicate_elimination</span></code>を使うときは、<code class="docutils literal notranslate"><span class="pre">ask()</span></code>の中で子個体と個体群を比べるためにコピーへ第2段と第3段を実行します。返す行はask出口で第2段と第3段を1回通り、照合には修復の呼び出しと制約の評価が追加されます。</p>
+<p>実行中にアルゴリズムや演算子を差し替えると、その部品が持っていた第1段だけが外れます。<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の<code class="docutils literal notranslate"><span class="pre">repair</span></code>部品と最終的な射影はそのまま残ります。非ベクトルゲノム（順列や系列）では準備時に<code class="docutils literal notranslate"><span class="pre">repair=</span></code>が明確な診断付きで拒否され、既定の動作は変わりません。組み込みの交叉・突然変異演算子は、分数の分布指数を含む範囲外の入力に自分で備えます。子を境界内に収めるか、<code class="docutils literal notranslate"><span class="pre">Optimizer</span></code>の修復に任せるかは各演算子のページに書きます。
+<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は整数変数だけの問題を準備時と直接の修復呼び出しで拒否します。差分勾配には小数の摂動が必要ですが、整数変数だけの問題では制約関数に整数配列が渡されるためです。連続変数を使うか<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>を外してください。連続変数だけの問題と連続・整数の混合問題は変わりなく動作します。これらの問題では制約関数に浮動小数点配列が渡るため、すべての変数を有限差分で摂動できます。混合問題では修復後に共通の境界切り詰めと丸めの手順で整数変数を丸めます。</p>
 </section>
 <section id="id10">
 <h2>制約の勾配<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>

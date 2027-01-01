@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Initializer &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>Initializer &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -637,7 +637,8 @@ With <code class="docutils literal notranslate"><span class="pre">RepeatedEvalua
 The three vector initializers sample between the bounds and need finite bounds: a variable without a finite lower or upper bound raises <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> before the first evaluation. <code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> needs finite bounds only when the space’s <code class="docutils literal notranslate"><span class="pre">sample()</span></code> draws between the bounds. Use finite bounds or an initializer of your own that does not sample between the bounds.
 The vector initializers write candidates into the population’s <code class="docutils literal notranslate"><span class="pre">x</span></code> column; <code class="docutils literal notranslate"><span class="pre">GenomeInitializer</span></code> writes <code class="docutils literal notranslate"><span class="pre">genome</span></code> through the problem’s <code class="docutils literal notranslate"><span class="pre">SearchSpace</span></code>.
 The runtime applies the archive and population sizes after ranking, using <code class="docutils literal notranslate"><span class="pre">n_init_population</span></code> to keep the top candidates.
-Rounding can turn several candidates of a small discrete space into the same row. The archive stores that row once, and the evaluated duplicates fill the initial population up to <code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>.</p>
+Rounding can turn several candidates of a small discrete space into the same row. The archive stores that row once, and the evaluated duplicates fill the initial population up to <code class="docutils literal notranslate"><span class="pre">n_init_population</span></code>.
+<code class="docutils literal notranslate"><span class="pre">n_init_archive</span></code> and <code class="docutils literal notranslate"><span class="pre">n_init_population</span></code> count only the initialization step. Later generations follow the algorithm’s own runtime <code class="docutils literal notranslate"><span class="pre">population_size</span></code> (for <code class="docutils literal notranslate"><span class="pre">GA</span></code>, an optional positive integer that can be changed with <code class="docutils literal notranslate"><span class="pre">SetParameter</span></code> or <code class="docutils literal notranslate"><span class="pre">ParameterSchedule</span></code>), so the initial row count and the runtime size can differ.</p>
 </section>
 <section id="how-the-runtime-treats-initial-rows">
 <h2>How the runtime treats initial rows<a class="headerlink" href="#how-the-runtime-treats-initial-rows" title="Link to this heading">#</a></h2>
@@ -670,7 +671,7 @@ Rounding can turn several candidates of a small discrete space into the same row
 <h3>The <code class="docutils literal notranslate"><span class="pre">in_bounds</span></code> column<a class="headerlink" href="#the-in-bounds-column" title="Link to this heading">#</a></h3>
 <p>The runtime computes the boolean column <code class="docutils literal notranslate"><span class="pre">in_bounds</span></code> for every row that enters the main archive. Components can read it but cannot declare it. The runtime recomputes the column after every call to the strategy or the initializer, so a value a component writes into it has no effect.
 Surrogates train on all rows of the archive. A row with <code class="docutils literal notranslate"><span class="pre">in_bounds</span></code> equal to <code class="docutils literal notranslate"><span class="pre">False</span></code> never enters the initial population or the Pareto archive, and <code class="docutils literal notranslate"><span class="pre">Result</span></code>, the history’s <code class="docutils literal notranslate"><span class="pre">best_f</span></code>, and the incumbent of the built-in acquisition functions skip it.
-A row outside the bounds that enters later, for example from a custom algorithm that does not repair its candidates, is marked the same way and reported once per run.
+Rows returned by <code class="docutils literal notranslate"><span class="pre">ask()</span></code> are repaired and clipped by the runtime before evaluation, so normally no row outside the bounds enters from an algorithm proposal; a row outside the bounds that enters later through migration or a custom strategy is marked the same way and reported once per run.
 An acquisition function or training set of your own that looks for the best row must filter with <code class="docutils literal notranslate"><span class="pre">archive.get_array(&quot;in_bounds&quot;)</span></code>.</p>
 </section>
 </section>

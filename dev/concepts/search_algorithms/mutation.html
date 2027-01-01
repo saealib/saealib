@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Mutation &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>Mutation &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -662,7 +662,8 @@ Passing <code class="docutils literal notranslate"><span class="pre">prob</span>
 </table>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">prob</span></code> is a scalar probability in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>; any real scalar, including <code class="docutils literal notranslate"><span class="pre">Fraction</span></code>, is accepted. <code class="docutils literal notranslate"><span class="pre">prob_var</span></code> accepts <code class="docutils literal notranslate"><span class="pre">None</span></code>, a scalar, a 0-d array, or a per-variable 1-D array with every element in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>; invalid values raise <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>. User <code class="docutils literal notranslate"><span class="pre">Mutation</span></code> subclasses keep their own <code class="docutils literal notranslate"><span class="pre">prob</span></code> semantics.</p>
-<p>For problems with only continuous variables, pick one of these and pass it to <code class="docutils literal notranslate"><span class="pre">GA(mutation=...,</span> <span class="pre">...)</span></code>.
+<p>Built-in mutations protect themselves from out-of-bounds inputs. <code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code> computes from inputs clipped to the bounds so fractional <code class="docutils literal notranslate"><span class="pre">eta</span></code> stays finite, clips changed dimensions to the bounds, and leaves unchanged dimensions at their original values; variables with an infinite lower or upper bound are left unchanged. <code class="docutils literal notranslate"><span class="pre">MutationUniform</span></code> replaces selected dimensions inside the bounds; <code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code> adds finite noise and may leave the bounds for the optimizer repair and final clipping at the ask exit. The discrete uniform mutations draw replacements inside the integer or categorical range. The pymoo and DEAP adapters also clip out-of-bounds inputs to finite bounds before calling the wrapped operator; they return the operator’s children without clipping them, leaving any out-of-bounds child for the optimizer repair and final clipping at the ask exit.
+For problems with only continuous variables, pick one of these and pass it to <code class="docutils literal notranslate"><span class="pre">GA(mutation=...,</span> <span class="pre">...)</span></code>.
 The basic decision is: choose <code class="docutils literal notranslate"><span class="pre">MutationUniform</span></code> if you want the search’s coarseness matched to the variable’s own value range, or <code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code> or <code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code> if you want to perturb only the neighborhood of the existing value.
 <code class="docutils literal notranslate"><span class="pre">MutationGaussian</span></code> specifies the perturbation magnitude directly via <code class="docutils literal notranslate"><span class="pre">sigma</span></code>, whereas <code class="docutils literal notranslate"><span class="pre">MutationPolynomial</span></code> specifies the concentration of the perturbation via <code class="docutils literal notranslate"><span class="pre">eta</span></code> (the distribution index), with the perturbation width relative to the value range determined automatically.
 <code class="docutils literal notranslate"><span class="pre">MutationIntegerUniform</span></code> and <code class="docutils literal notranslate"><span class="pre">MutationCategorical</span></code> merely share a common private implementation for how the random number is generated (replacement with a uniform random integer within the value range), but are treated as separate classes in the public API.</p>

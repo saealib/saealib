@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.CrossoverIntegerSBX &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>saealib.CrossoverIntegerSBX &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1136,7 +1136,10 @@ run bound to the operator.</p></li>
 <span class="sig-prename descclassname"><span class="pre">CrossoverIntegerSBX.</span></span><span class="sig-name descname"><span class="pre">crossover_batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parents_batch</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bounds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rng</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/crossover/crossover.html#CrossoverIntegerSBX.crossover_batch"><span class="viewcode-link"><span class="pre">[ソース]</span></span></a><a class="headerlink" href="#saealib.CrossoverIntegerSBX.crossover_batch" title="Link to this definition">#</a></dt>
 <dd><p>Execute integer SBX crossover on a batch of parent pairs at once.</p>
 <p>This is the primary integer SBX implementation, vectorized over the
-leading <code class="docutils literal notranslate"><span class="pre">n_pair</span></code> axis.</p>
+leading <code class="docutils literal notranslate"><span class="pre">n_pair</span></code> axis. With finite bounds, parents are clipped to
+the bounds before computing and children stay inside them, so
+fractional <code class="docutils literal notranslate"><span class="pre">eta</span></code> stays finite for out-of-bounds inputs; mixed finite
+and unbounded axes are handled per axis.</p>
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

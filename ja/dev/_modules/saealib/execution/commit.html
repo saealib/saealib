@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../../../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1382,6 +1382,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">transition</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">arguments</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">command</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">orphaned</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the key the record deduplicates under.&quot;&quot;&quot;</span>
@@ -1389,6 +1390,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="p">(</span><span class="n">_REFUSED_COMMAND</span><span class="p">,</span> <span class="nb">id</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">command</span><span class="p">))</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">_VALUE</span><span class="p">:</span>
             <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">orphaned</span><span class="p">:</span>
+                <span class="k">return</span> <span class="p">(</span><span class="n">_VALUE</span><span class="p">,</span> <span class="s2">&quot;orphan&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">_value_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_place_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">position</span><span class="p">)</span>
 
@@ -2075,6 +2078,9 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_changed_parts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="n">Position</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_applied_parts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="n">_OptimizationPart</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_random_states</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_orphaned_writes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">new_orphaned</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">restored_orphans</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="n">root_prepared</span> <span class="o">=</span> <span class="n">_PreparedOptimization</span><span class="p">(</span>
             <span class="bp">self</span><span class="p">,</span>
             <span class="n">optimization</span><span class="p">,</span>
@@ -2117,6 +2123,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_run_transitions</span><span class="p">()</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_row_work</span><span class="p">():</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_emit_orphaned_write_warnings</span><span class="p">()</span>
                         <span class="k">return</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">tree</span>
                     <span class="n">root_prepared</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepared</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">optimization</span><span class="o">.</span><span class="n">position</span><span class="p">]</span>
@@ -2152,6 +2159,7 @@ window.runMermaid = runMermaid;</script>
                         <span class="n">runtime</span><span class="o">.</span><span class="n">_deliver_after_publication</span><span class="p">(</span>
                             <span class="bp">self</span><span class="o">.</span><span class="n">_published_events</span><span class="p">(</span><span class="n">version</span><span class="p">)</span>
                         <span class="p">)</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_emit_orphaned_write_warnings</span><span class="p">()</span>
                 <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
                     <span class="k">if</span> <span class="n">publishing</span><span class="p">:</span>
                         <span class="k">raise</span>
@@ -2278,6 +2286,23 @@ window.runMermaid = runMermaid;</script>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">record</span> <span class="o">=</span> <span class="n">_accept_command</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">earlier</span><span class="p">)</span>
         <span class="k">except</span> <span class="n">ConfigurationError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="nb">isinstance</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">SetParameter</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">command</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">_orphaned_write_targets</span>
+            <span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">add_operation</span><span class="p">(</span>
+                    <span class="n">_Record</span><span class="p">(</span>
+                        <span class="n">_VALUE</span><span class="p">,</span>
+                        <span class="n">position</span><span class="p">,</span>
+                        <span class="n">command</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
+                        <span class="n">component</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">tree</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">),</span>
+                        <span class="n">name</span><span class="o">=</span><span class="n">command</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                        <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span>
+                        <span class="n">command</span><span class="o">=</span><span class="n">command</span><span class="p">,</span>
+                        <span class="n">orphaned</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+                <span class="k">return</span>
             <span class="n">path</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">error</span><span class="o">.</span><span class="n">diagnostics</span><span class="p">),</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">&quot;path&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">refusals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">_RejectionError</span><span class="p">(</span>
@@ -2371,21 +2396,35 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">taken</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">_VALUE</span><span class="p">:</span>
                 <span class="n">name</span> <span class="o">=</span> <span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-                <span class="n">prior</span> <span class="o">=</span> <span class="n">_raw_value</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+                <span class="n">component</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">component</span>
+                <span class="n">prior</span> <span class="o">=</span> <span class="n">MISSING</span> <span class="k">if</span> <span class="n">component</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_raw_value</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">priors</span><span class="p">[</span><span class="n">record</span><span class="o">.</span><span class="n">key</span><span class="p">()]</span> <span class="o">=</span> <span class="n">prior</span>
-                <span class="n">group</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">))</span>
+                <span class="n">group_key</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="p">(</span><span class="s2">&quot;orphan&quot;</span><span class="p">,</span> <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">orphaned</span>
+                    <span class="k">else</span> <span class="nb">id</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">group</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">group_key</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">group</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">group</span> <span class="o">=</span> <span class="p">[</span><span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="p">[],</span> <span class="p">[]]</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">)]</span> <span class="o">=</span> <span class="n">group</span>
+                    <span class="n">group</span> <span class="o">=</span> <span class="p">[</span><span class="n">component</span><span class="p">,</span> <span class="p">[],</span> <span class="p">[]]</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">value_groups</span><span class="p">[</span><span class="n">group_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">group</span>
                 <span class="n">group</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-                <span class="k">if</span> <span class="p">(</span>
-                    <span class="ow">not</span> <span class="n">_unchanged</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">prior</span><span class="p">)</span>
-                    <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span>
-                        <span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_always_apply_parameter_writes&quot;</span><span class="p">,</span> <span class="kc">False</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">_unchanged</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">prior</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
+                    <span class="n">component</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="ow">and</span> <span class="p">(</span>
+                        <span class="nb">getattr</span><span class="p">(</span>
+                            <span class="n">component</span><span class="p">,</span>
+                            <span class="s2">&quot;_always_apply_parameter_writes&quot;</span><span class="p">,</span>
+                            <span class="kc">False</span><span class="p">,</span>
+                        <span class="p">)</span>
+                        <span class="ow">is</span> <span class="kc">True</span>
+                        <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span>
+                            <span class="n">component</span><span class="p">,</span>
+                            <span class="s2">&quot;_framework_default_comparator&quot;</span><span class="p">,</span>
+                            <span class="kc">False</span><span class="p">,</span>
+                        <span class="p">)</span>
+                        <span class="ow">is</span> <span class="kc">True</span>
                     <span class="p">)</span>
-                    <span class="ow">is</span> <span class="kc">True</span>
-                    <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">component</span><span class="p">,</span> <span class="s2">&quot;_framework_default_comparator&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
-                    <span class="ow">is</span> <span class="kc">True</span>
                 <span class="p">):</span>
                     <span class="n">group</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">places</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">taken</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">_PLACE</span><span class="p">]</span>
@@ -2695,9 +2734,70 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span> <span class="o">=</span> <span class="n">new</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_compare_with_published</span><span class="p">(</span><span class="n">new</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_applied_parts</span> <span class="o">=</span> <span class="n">_optimization_parts</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record_replacement_orphans</span><span class="p">()</span>
         <span class="n">refusals</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pymoo_rule_refusals</span><span class="p">())</span>
         <span class="n">refusals</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_resolve_value_targets</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">))</span>
         <span class="n">_raise_refusals</span><span class="p">(</span><span class="n">refusals</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_record_replacement_orphans</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Remember parameters whose declaring component a replacement removed.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">settable_parameters</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">old_tree</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">tree</span>
+        <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">:</span>
+            <span class="n">prefix</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="o">.</span><span class="n">parts</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">under</span><span class="p">(</span><span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+                <span class="n">parts</span> <span class="o">=</span> <span class="n">position</span><span class="o">.</span><span class="n">parts</span>
+                <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="ow">and</span> <span class="n">parts</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)]</span> <span class="o">==</span> <span class="n">prefix</span>
+
+            <span class="n">positions</span> <span class="o">=</span> <span class="p">{</span><span class="n">pos</span> <span class="k">for</span> <span class="n">pos</span> <span class="ow">in</span> <span class="n">old_tree</span> <span class="k">if</span> <span class="n">under</span><span class="p">(</span><span class="n">pos</span><span class="p">)}</span> <span class="o">|</span> <span class="p">{</span>
+                <span class="n">pos</span> <span class="k">for</span> <span class="n">pos</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span> <span class="k">if</span> <span class="n">under</span><span class="p">(</span><span class="n">pos</span><span class="p">)</span>
+            <span class="p">}</span>
+            <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">positions</span><span class="p">:</span>
+                <span class="n">old_component</span> <span class="o">=</span> <span class="n">old_tree</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
+                <span class="n">new_component</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">new_component</span> <span class="ow">is</span> <span class="n">old_component</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="n">old_names</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="nb">set</span><span class="p">(</span><span class="n">settable_parameters</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">old_component</span><span class="p">)))</span>
+                    <span class="k">if</span> <span class="n">old_component</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
+                <span class="p">)</span>
+                <span class="n">new_names</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="nb">set</span><span class="p">(</span><span class="n">settable_parameters</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">new_component</span><span class="p">)))</span>
+                    <span class="k">if</span> <span class="n">new_component</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
+                <span class="p">)</span>
+                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">old_names</span> <span class="o">-</span> <span class="n">new_names</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">new_orphaned</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">position</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
+                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">new_names</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">restored_orphans</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">position</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_replacement_covers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether a place change of this commit point covers ``position``.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">_in_subtree</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">)</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_emit_orphaned_write_warnings</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Warn for every write that lost its declaring component.&quot;&quot;&quot;</span>
+        <span class="n">notices</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_orphaned_writes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_orphaned_writes</span><span class="p">,</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">notice</span> <span class="ow">in</span> <span class="n">notices</span><span class="p">:</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">notice</span><span class="p">,</span> <span class="ne">RuntimeWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_skip_orphaned_write</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">component</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Queue a warning that one write lost its declaring component.&quot;&quot;&quot;</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">&quot;no component&quot;</span>
+            <span class="k">if</span> <span class="n">component</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, which does not declare it&quot;</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_orphaned_writes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">: skipped write of </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: a replacement left </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_value_targets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tree</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">_RejectionError</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Resolve value records against the components the new tree places.</span>
@@ -2717,38 +2817,78 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">continue</span>
             <span class="n">position</span> <span class="o">=</span> <span class="n">records</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">position</span>
             <span class="n">component</span> <span class="o">=</span> <span class="n">tree</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">component</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="n">accepted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">if</span> <span class="n">component</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">orphaned</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replacement_covers</span><span class="p">(</span><span class="n">position</span><span class="p">):</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_skip_orphaned_write</span><span class="p">(</span>
+                            <span class="n">position</span><span class="p">,</span> <span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">),</span> <span class="n">component</span>
+                        <span class="p">)</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">refusals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">_refusal_at</span><span class="p">(</span>
+                                <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span>
+                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="si">}</span><span class="s2"> no longer places &quot;</span>
+                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">old_component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, which the change &quot;</span>
+                                <span class="s2">&quot;targets&quot;</span><span class="p">,</span>
+                            <span class="p">)</span>
+                        <span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="p">(</span>
                 <span class="n">component</span> <span class="ow">is</span> <span class="n">old_component</span>
                 <span class="ow">and</span> <span class="n">_stored_binding</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">store</span><span class="p">,</span> <span class="n">old_component</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
             <span class="p">):</span>
-                <span class="n">refusals</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_refusal_at</span><span class="p">(</span>
-                        <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span>
-                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="si">}</span><span class="s2"> no longer places &quot;</span>
-                        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">old_component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, which the change targets&quot;</span><span class="p">,</span>
-                    <span class="p">)</span>
-                    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span>
-                <span class="p">)</span>
-                <span class="k">continue</span>
-            <span class="k">if</span> <span class="n">component</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">old_component</span><span class="p">:</span>
-                <span class="n">accepted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
                 <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
-                    <span class="k">try</span><span class="p">:</span>
-                        <span class="n">_check_declared_parameter</span><span class="p">(</span>
-                            <span class="n">component</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-                        <span class="p">)</span>
-                    <span class="k">except</span> <span class="n">ConfigurationError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-                        <span class="n">refusals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                            <span class="n">_RejectionError</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">source</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">orphaned</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replacement_covers</span><span class="p">(</span><span class="n">position</span><span class="p">):</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_skip_orphaned_write</span><span class="p">(</span>
+                            <span class="n">position</span><span class="p">,</span> <span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">),</span> <span class="n">component</span>
                         <span class="p">)</span>
                     <span class="k">else</span><span class="p">:</span>
-                        <span class="n">accepted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-                <span class="n">records</span> <span class="o">=</span> <span class="n">accepted</span>
+                        <span class="n">refusals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">_refusal_at</span><span class="p">(</span>
+                                <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span>
+                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="si">}</span><span class="s2"> no longer places &quot;</span>
+                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">old_component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, which the change &quot;</span>
+                                <span class="s2">&quot;targets&quot;</span><span class="p">,</span>
+                            <span class="p">)</span>
+                        <span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+                <span class="n">name</span> <span class="o">=</span> <span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">component</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">old_component</span><span class="p">:</span>
+                    <span class="k">try</span><span class="p">:</span>
+                        <span class="n">_check_declared_parameter</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+                    <span class="k">except</span> <span class="n">ConfigurationError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">orphaned</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replacement_covers</span><span class="p">(</span><span class="n">position</span><span class="p">):</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">_skip_orphaned_write</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">component</span><span class="p">)</span>
+                        <span class="k">else</span><span class="p">:</span>
+                            <span class="n">refusals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                                <span class="n">_RejectionError</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">source</span><span class="p">)</span>
+                            <span class="p">)</span>
+                        <span class="k">continue</span>
+                    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">orphaned</span> <span class="ow">and</span> <span class="n">_structural</span><span class="p">(</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">record</span><span class="o">.</span><span class="n">value</span>
+                    <span class="p">):</span>
+                        <span class="n">refusals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">_refusal_at</span><span class="p">(</span>
+                                <span class="n">record</span><span class="o">.</span><span class="n">position</span><span class="p">,</span>
+                                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">component</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> holds a &quot;</span>
+                                <span class="s2">&quot;component, so the change alters the component tree&quot;</span><span class="p">,</span>
+                            <span class="p">)</span>
+                        <span class="p">)</span>
+                        <span class="k">continue</span>
+                    <span class="n">accepted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+                <span class="k">elif</span> <span class="n">record</span><span class="o">.</span><span class="n">orphaned</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_skip_orphaned_write</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">component</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">accepted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">accepted</span><span class="p">:</span>
+                <span class="k">continue</span>
             <span class="n">target</span> <span class="o">=</span> <span class="n">resolved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">component</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">target</span> <span class="o">=</span> <span class="p">[</span><span class="n">component</span><span class="p">,</span> <span class="p">[],</span> <span class="p">[]]</span>
                 <span class="n">resolved</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">component</span><span class="p">)]</span> <span class="o">=</span> <span class="n">target</span>
-            <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">accepted</span><span class="p">:</span>
                 <span class="n">target</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
                 <span class="n">prior</span> <span class="o">=</span> <span class="n">_raw_value</span><span class="p">(</span><span class="n">component</span><span class="p">,</span> <span class="n">_record_name</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
                 <span class="n">priors</span><span class="p">[</span><span class="n">record</span><span class="o">.</span><span class="n">key</span><span class="p">()]</span> <span class="o">=</span> <span class="n">prior</span>
@@ -3601,6 +3741,8 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_ancestor_observations</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_temporary_bindings</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_keep_copies</span><span class="p">()</span>
+        <span class="n">runtime</span><span class="o">.</span><span class="n">_orphaned_write_targets</span><span class="o">.</span><span class="n">difference_update</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">restored_orphans</span><span class="p">)</span>
+        <span class="n">runtime</span><span class="o">.</span><span class="n">_orphaned_write_targets</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">new_orphaned</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_consume</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">prepared</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepared</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
             <span class="n">prepared</span><span class="o">.</span><span class="n">record_history</span><span class="p">()</span>

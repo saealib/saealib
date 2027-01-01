@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>混合変数最適化 &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>混合変数最適化 &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../_static/doctools.js?v=9bcbadda"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -577,7 +577,7 @@
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">x[2]</span></code>は3つのカテゴリ(<code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code>)のいずれかを表す値で、<code class="docutils literal notranslate"><span class="pre">1</span></code>を選んだときだけペナルティが付きません。
-連続変数と整数変数だけを含む問題では<code class="docutils literal notranslate"><span class="pre">x</span></code>は浮動小数点配列なので、整数が必要な箇所では<code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code>で整数にします。すべての変数が<code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>の問題では、目的関数と制約関数に渡される<code class="docutils literal notranslate"><span class="pre">x</span></code>は整数配列です。元の設計値は整数値である必要があり、小数は丸めずに拒否します。<code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code>が返した行は変換せずそのまま渡します。<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は浮動小数点配列を摂動できるため連続変数だけの問題と連続・整数の混合問題で動作し、整数変数だけの問題は実行前と直接の修復呼び出しで拒否します。</p>
+連続変数と整数変数だけを含む問題では<code class="docutils literal notranslate"><span class="pre">x</span></code>は浮動小数点配列なので、整数が必要な箇所では<code class="docutils literal notranslate"><span class="pre">int(x[i])</span></code>で整数にします。すべての変数が<code class="docutils literal notranslate"><span class="pre">IntegerVariable</span></code>の問題では、目的関数と制約関数に渡される<code class="docutils literal notranslate"><span class="pre">x</span></code>は整数配列です。<code class="docutils literal notranslate"><span class="pre">f</span></code>を持つ初期行、保存済みの行、<code class="docutils literal notranslate"><span class="pre">Problem.evaluate</span></code>/<code class="docutils literal notranslate"><span class="pre">Problem.evaluate_constraints</span></code>に直接渡す値は整数値である必要があり、小数は丸めずに拒否します。<code class="docutils literal notranslate"><span class="pre">ask()</span></code>が返した候補と<code class="docutils literal notranslate"><span class="pre">f</span></code>を持たない初期行は、評価の前に整数へ丸めます。<code class="docutils literal notranslate"><span class="pre">EvaluationAdapter</span></code>が返した行は変換も丸めもせずそのまま渡します。<code class="docutils literal notranslate"><span class="pre">GradientRepair</span></code>は浮動小数点配列を摂動できるため連続変数だけの問題と連続・整数の混合問題で動作し、整数変数だけの問題は実行前と直接の修復呼び出しで拒否します。</p>
 </section>
 <section id="id3">
 <h2>変数の定義<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>

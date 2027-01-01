@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>saealib.PostMutationEvent &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
+    <title>saealib.PostMutationEvent &#8212; saealib 0.1.1.dev278+gdf97a8bb7 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=d5a8e859"></script>
+    <script src="../../_static/documentation_options.js?v=61cc4ef5"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -877,7 +877,7 @@
 <dt class="sig sig-object py" id="saealib.PostMutationEvent">
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">saealib.</span></span><span class="sig-name descname"><span class="pre">PostMutationEvent</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidates</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/saealib/callback/events.html#PostMutationEvent"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#saealib.PostMutationEvent" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="saealib.Event.html#saealib.Event" title="saealib.callback.events.Event"><code class="xref py py-class docutils literal notranslate"><span class="pre">Event</span></code></a></p>
-<p>Fired after mutation and repair.</p>
+<p>Fired after mutation and before repair.</p>
 <p><code class="docutils literal notranslate"><span class="pre">candidates</span></code> is exposed for observation only; reassigning it does not
 change the algorithm’s output (algorithms keep using their own local
 array reference after dispatch). To actually alter mutation output, use

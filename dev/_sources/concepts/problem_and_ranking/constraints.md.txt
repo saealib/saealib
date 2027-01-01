@@ -242,10 +242,18 @@ Constraints whose `gradient()` returns `None` fall back to a forward-difference 
 
 `GradientRepair` runs up to `max_iter` outer iterations and stops early when no constraint is violated or the largest step `dx` is smaller than `epsilon`. `max_iter` is a non-negative integer or integral float, checked at construction and through `SetParameter`; zero is accepted and leaves the solution unchanged. In each iteration it evaluates every constraint once to read its value. For each violated constraint whose `gradient()` returns `None`, it reuses that value and adds one forward-difference evaluation per variable: with `h_j = sqrt(eps) * max(1, |x_j|)`, the gradient component is `(g(x + h_j e_j) - g(x)) / h_j`, where `eps` is the epsilon of `float64`. One iteration therefore calls a violated constraint with a numerical gradient `1 + dim` times, calls a satisfied constraint once, and adds no finite-difference calls for a constraint whose `gradient()` returns a vector. These constraint calls are not counted in `fe`.
 
-GA (after crossover and after mutation), PSO, pymoo, and DEAP all use this shared repair path.
-Initial candidates without objective values go through it once before they are evaluated; see [Initializer](../execution_and_evaluation/initialization.md).
+Repair runs in three stages:
+
+| Stage | Owner | Values available | What it does |
+|---|---|---|---|
+| 1. Computation-local handling | The operator or method doing the calculation, such as a `GA` crossover or mutation operator, or a method's own repair part | Only the values that computation receives and its problem bounds and constraints | Protects the calculation from out-of-range inputs; may keep its children inside the bounds or leave them outside |
+| 2. Optimizer repair | The parts configured with `Optimizer(repair=...)` | The candidate `x`, the problem `constraints`, `lb`, and `ub` | Runs once per candidate in order at the exit of the outermost `ask()` call |
+| 3. Final projection | The run | The result of the second stage, the problem bounds, and the variable types | Always clips to the bounds and rounds integer and categorical variables |
+
+A candidate that the first stage already kept inside the bounds is unchanged by a bounds-only part such as `BoundReflect` or `BoundReinit`; constraint repair such as `GradientRepair` still runs on it because it reads the candidate and the constraints. Initial candidates have no first stage: rows without objective values take the second and third stages once before evaluation, as described in [Initializer](../execution_and_evaluation/initialization.md). Custom algorithm candidates take the same second and third stages once. Already evaluated points are not repaired again. When `GA` uses `duplicate_elimination`, it runs the second and third stages on a copy inside `ask()` to compare offspring with the population; returned rows still take the second and third stages once at the ask exit, and the comparison adds repair calls and constraint evaluations.
+
+A runtime replacement of the algorithm or one of its operators removes only the first-stage handling that component carried; the optimizer's `repair` parts and the final projection stay in place. Non-vector genomes (permutations and sequences) refuse `repair=` at preparation with a clear diagnostic, and keep their default behavior. Built-in crossover and mutation operators protect themselves from out-of-bounds inputs, including fractional distribution indices; their individual pages describe whether a child is kept inside the bounds or left for the optimizer repair.
 `GradientRepair` refuses an integer-only problem at preparation and on a direct repair call, because finite-difference gradients need fractional perturbations while constraint functions on integer-only problems receive integer arrays; use continuous variables or drop `GradientRepair`. Continuous and mixed continuous-plus-integer problems keep working unchanged: their constraint functions receive floating-point arrays, so the finite differences can perturb every variable. Mixed problems still round integer variables after repair through the shared bounds and rounding step.
-Non-vector genomes (permutations and sequences) refuse `repair=` at preparation with a clear diagnostic, and keep their default behavior.
 
 ## Constraint gradients
 

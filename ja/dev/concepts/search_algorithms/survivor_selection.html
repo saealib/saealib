@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>SurvivorSelection &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
+    <title>SurvivorSelection &#8212; saealib 0.1.1.dev278+gdf97a8bb7 ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=4cb253f7"></script>
+    <script src="../../_static/documentation_options.js?v=f8d6f55b"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -597,7 +597,8 @@
 <div class="layer-badges"><span class="layer-badge">Layer 3: Extend Components</span></div><p><code class="docutils literal notranslate"><span class="pre">GA</span></code>(<code class="docutils literal notranslate"><span class="pre">saealib.GA</span></code>)は、次世代に残す個体を選択プールから選ぶ処理を、<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>という差し替え可能な演算子に委ねています。 世代交代の方式を変えたいときは、<code class="docutils literal notranslate"><span class="pre">GA</span></code>本体ではなくこの<code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>だけを差し替えればよいです。</p>
 <section id="id1">
 <h2>SurvivorSelectionの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>が実装を要求するメソッドは<code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>の1つだけです。 <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>と同様に、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は末尾のキーワード専用・必須引数で選択が借用するだけの値であり、<code class="docutils literal notranslate"><span class="pre">rng</span></code>の既定値<code class="docutils literal notranslate"><span class="pre">None</span></code>はrunがその選択に束縛した生成器を使います。 <code class="docutils literal notranslate"><span class="pre">pool</span></code>は、親個体群と子個体群など<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>側が構築した統合済みの<code class="docutils literal notranslate"><span class="pre">Population</span></code>で、その中から生き残る<code class="docutils literal notranslate"><span class="pre">n_survivors</span></code>件のインデックスを返します。</p>
+<p><code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>が実装を要求するメソッドは<code class="docutils literal notranslate"><span class="pre">select(pool,</span> <span class="pre">n_survivors,</span> <span class="pre">rng=None,</span> <span class="pre">*,</span> <span class="pre">first_child=None,</span> <span class="pre">comparator)</span> <span class="pre">-&gt;</span> <span class="pre">np.ndarray</span></code>の1つだけです。 <a class="reference internal" href="parent_selection.html"><span class="std std-doc">ParentSelection</span></a>と同様に、<code class="docutils literal notranslate"><span class="pre">comparator</span></code>は末尾のキーワード専用・必須引数で選択が借用するだけの値であり、<code class="docutils literal notranslate"><span class="pre">rng</span></code>の既定値<code class="docutils literal notranslate"><span class="pre">None</span></code>はrunがその選択に束縛した生成器を使います。 <code class="docutils literal notranslate"><span class="pre">pool</span></code>は、親個体群と子個体群など<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>側が構築した統合済みの<code class="docutils literal notranslate"><span class="pre">Population</span></code>で、その中から生き残る<code class="docutils literal notranslate"><span class="pre">n_survivors</span></code>件のインデックスを返します。
+<code class="docutils literal notranslate"><span class="pre">first_child</span></code>は<code class="docutils literal notranslate"><span class="pre">pool</span></code>で子個体が始まる行の番号で、選択が境界を推測せずに親と子を見分けられます。<code class="docutils literal notranslate"><span class="pre">GA</span></code>は親を先に置き、親の行数を渡します。引数の既定値は<code class="docutils literal notranslate"><span class="pre">None</span></code>なので、この引数を書いていない選択もそのまま動き、値は渡されません。</p>
 <p><span class="math notranslate nohighlight">\((\mu+\lambda)\)</span>方式（親と子を合わせたプールから選ぶ）か<span class="math notranslate nohighlight">\((\mu,\lambda)\)</span>方式（子だけのプールから選ぶ）かは、<code class="docutils literal notranslate"><span class="pre">pool</span></code>に何を含めるかという<code class="docutils literal notranslate"><span class="pre">Algorithm</span></code>側の構築方法で決まります。 <code class="docutils literal notranslate"><span class="pre">SurvivorSelection</span></code>のインターフェース自体はどちらの方式かを区別しません。</p>
 </section>
 <section id="id2">
@@ -636,8 +637,10 @@
         <span class="n">n_survivors</span><span class="p">,</span>
         <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">first_child</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">comparator</span><span class="p">:</span> <span class="n">Comparator</span><span class="p">,</span>
     <span class="p">):</span>
+        <span class="k">del</span> <span class="n">first_child</span>
         <span class="n">rng</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">rng</span>
         <span class="n">sorted_idx</span> <span class="o">=</span> <span class="n">comparator</span><span class="o">.</span><span class="n">rank_population</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
         <span class="n">best</span> <span class="o">=</span> <span class="n">sorted_idx</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span>

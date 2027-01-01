@@ -12,12 +12,12 @@ from saealib import max_gen
 from saealib.evaluator import Serial
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
 from saealib.initializer import Random
 from saealib.population import Population
+from saealib.strategy import Proposal
 
 
 def _run(runtime: Any, cap: int = 50) -> StepStatus:

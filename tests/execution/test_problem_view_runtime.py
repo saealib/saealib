@@ -16,13 +16,14 @@ from _support.sticky import StickyDict
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import max_gen
+from saealib.core import ProblemView
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
     Optimizer,
     StepStatus,
 )
 from saealib.initializer import Random
-from saealib.problem import Problem, ProblemView
+from saealib.problem import Problem
 
 
 def test_component_and_state_share_one_read_only_problem_view() -> None:

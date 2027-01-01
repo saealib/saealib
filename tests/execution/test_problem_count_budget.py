@@ -22,7 +22,7 @@ from saealib import (
     max_gen,
 )
 from saealib.callback import GenerationEndEvent, PostAskEvent
-from saealib.component.position import Position
+from saealib.core import OptimizationState, Position, ServiceRegistry
 from saealib.evaluator import Serial
 from saealib.exceptions import (
     BudgetExhaustedError,
@@ -35,10 +35,12 @@ from saealib.execution.driving import (
     Optimizer,
     StepStatus,
 )
-from saealib.execution.observation import OptimizationState
 from saealib.initializer import Random
 from saealib.problem import InequalityConstraint, Problem
-from saealib.space import SearchSpace, ServiceRegistry, VectorSpace
+from saealib.space import (
+    SearchSpace,
+    VectorSpace,
+)
 from saealib.space.representation import RepresentationSpec
 from saealib.strategy.direct import Direct
 from saealib.variables import (

@@ -6,7 +6,7 @@ page_type: reference
 
 # 探索空間API
 
-SearchSpace APIは、候補表現と空間固有サービスの公開ファサードです。空間の実装モジュールではなく`saealib.space`の名前を使います。
+SearchSpace APIは、候補表現と空間固有サービスの公開ファサードです。空間と`FeatureEncoder`には`saealib.space`の名前を、共有のサービスプロトコルと検証型には`saealib.core`の名前を使い、空間の実装モジュールは使いません。
 
 ## 空間、サービス、アダプター
 
@@ -20,28 +20,10 @@ SearchSpace APIは、候補表現と空間固有サービスの公開ファサ�
    :nosignatures:
 
    saealib.space.SearchSpace
-   saealib.space.ServiceRegistry
-   saealib.space.ValidationResult
    saealib.space.VectorSpace
    saealib.space.ObjectSpace
    saealib.space.SequenceSpace
    saealib.space.PermutationSpace
-```
-
-### SearchSpaceのサービス
-
-サンプリングや検証などのSearchSpaceサービスは、空間が提供する能力です。
-
-```{eval-rst}
-.. autosummary::
-   :toctree: _autosummary
-   :nosignatures:
-
-   saealib.space.GenomeCodec
-   saealib.space.SamplingService
-   saealib.space.ValidationService
-   saealib.space.BoundsService
-   saealib.space.DenseNumericView
 ```
 
 ### アダプター

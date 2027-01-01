@@ -8,7 +8,7 @@ from typing import Any, TypeVar
 import numpy as np
 
 from saealib.callback import Event
-from saealib.component.position import Position
+from saealib.core import OptimizationState, Position
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import (
     _PlanTicket,
@@ -16,7 +16,6 @@ from saealib.execution._ledger import (
     _Request,
     _RequestState,
 )
-from saealib.execution.observation import OptimizationState
 
 T = TypeVar("T")
 

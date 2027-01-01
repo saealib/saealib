@@ -26,25 +26,24 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.sticky import StickyDict, StickyList
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import (
-    RoleCallEvent,
-    max_gen,
-)
+from saealib import max_gen
 from saealib.component import Component, boundary, register_role, roles_of
-from saealib.component.position import Position
+from saealib.core import Position, RoleCallEvent
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
     Optimizer,
-    Progress,
-    Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
 from saealib.initializer import Random
 from saealib.population import Population
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import (
+    OptimizationStrategy,
+    Progress,
+    Proposal,
+)
 
 
 def test_role_call_events_reach_the_root_with_positions() -> None:

@@ -23,7 +23,7 @@ import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 from saealib.acquisition import MeanPrediction
 from saealib.component.base import Component
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.crossover import BLXAlpha
 from saealib.diagnostics import ContractPath, Severity
 from saealib.evaluation_planner import (

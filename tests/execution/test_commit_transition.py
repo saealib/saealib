@@ -21,7 +21,7 @@ from _support.runtime_control import settle_runtime as _settled
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._random_streams import (
     _derive_stream,

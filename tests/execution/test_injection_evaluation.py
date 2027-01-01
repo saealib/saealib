@@ -28,7 +28,7 @@ from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
 )
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
@@ -52,15 +52,13 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driving import (
-    Proposal,
-    StepStatus,
-)
+from saealib.execution.driving import StepStatus
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.strategy import Proposal
 from saealib.transition import (
     EvaluateRows,
     Transition,

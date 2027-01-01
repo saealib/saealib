@@ -18,9 +18,7 @@ from _support.strategy_builders import diagnostics_for_code
 from saealib.acquisition import MeanPrediction
 from saealib.component._bindings import _binding_of
 from saealib.component.base import Component
-from saealib.component.config import capture_configuration
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
+from saealib.core import Position, build_tree, capture_configuration
 from saealib.diagnostics import ContractPath, Severity
 from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import validate_preparation

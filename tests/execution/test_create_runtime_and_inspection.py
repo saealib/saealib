@@ -25,15 +25,12 @@ from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution import Runtime as ExecutionRuntime
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
-    Optimizer,
-    Proposal,
-)
+from saealib.execution.driving import Optimizer
 from saealib.execution.islands import Islands
 from saealib.initializer import Random
 from saealib.population import Population
 from saealib.problem import Problem
-from saealib.strategy import IndividualBased
+from saealib.strategy import IndividualBased, Proposal
 
 
 def _problem(func: Any = None, dim: int = 2) -> Problem:

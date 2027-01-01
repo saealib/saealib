@@ -17,7 +17,6 @@ from saealib import (
 from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import Proposal
 from saealib.initializer import (
     LHS,
     Genome,
@@ -29,7 +28,7 @@ from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.population import Population
 from saealib.problem import Problem
-from saealib.strategy import Direct
+from saealib.strategy import Direct, Proposal
 from saealib.survivor_selection import Truncation
 
 DIM = 3

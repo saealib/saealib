@@ -17,10 +17,9 @@ from typing import cast
 import numpy as np
 import pytest
 
-from saealib.component.parameters import settable_parameters
 from saealib.component.roles import ParameterKind, role_method, roles_of
+from saealib.core import OptimizationState, settable_parameters
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.observation import OptimizationState
 from saealib.problem.constraint import InequalityConstraint
 from saealib.registry import build, get, to_spec
 from saealib.termination import (

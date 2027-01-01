@@ -55,6 +55,7 @@ Place other names in the corresponding public namespace.
 :maxdepth: 2
 
 imports
+core
 execution
 space
 feedback

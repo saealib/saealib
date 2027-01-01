@@ -356,7 +356,8 @@ from saealib import (
     SetParameter,
     max_fe,
 )
-from saealib.component import Position, runtime_parameters
+from saealib.core import Position
+from saealib.component import runtime_parameters
 
 problem = Problem(
     func=lambda x: float(np.sum(np.asarray(x) ** 2)),

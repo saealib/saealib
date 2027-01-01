@@ -571,8 +571,7 @@ def test_take_warns_when_an_inner_row_was_already_archived_with_another_value(
     from _support.strategy_builders import baseline_ga
 
     from saealib import max_fe
-    from saealib.execution.driving import Proposal
-    from saealib.strategy import Direct
+    from saealib.strategy import Direct, Proposal
 
     calls = [0]
 

@@ -41,13 +41,13 @@ evaluator = sl.evaluator.Async(sl.evaluator.Serial())
 strategy = sl.strategy.IndividualBased(0.1)
 ```
 
-公開名前空間には、`saealib.acquisition`、`saealib.algorithm`、`saealib.benchmarks`、`saealib.callback`、`saealib.comparator`、`saealib.component`、`saealib.controller`、`saealib.crossover`、`saealib.evaluator`、`saealib.execution`、`saealib.feedback`、`saealib.indicators`、`saealib.initializer`、`saealib.mutation`、`saealib.evaluation_planner`、`saealib.population`、`saealib.problem`、`saealib.repair`、`saealib.parent_selection`、`saealib.space`、`saealib.strategy`、`saealib.surrogate`、`saealib.termination`、`saealib.transition`、`saealib.variables`があります。
+公開名前空間には、`saealib.acquisition`、`saealib.algorithm`、`saealib.benchmarks`、`saealib.callback`、`saealib.comparator`、`saealib.component`、`saealib.controller`、`saealib.core`、`saealib.crossover`、`saealib.evaluator`、`saealib.execution`、`saealib.feedback`、`saealib.indicators`、`saealib.initializer`、`saealib.mutation`、`saealib.evaluation_planner`、`saealib.population`、`saealib.problem`、`saealib.repair`、`saealib.parent_selection`、`saealib.space`、`saealib.strategy`、`saealib.surrogate`、`saealib.termination`、`saealib.transition`、`saealib.variables`があります。
 
 コンポーネントには種類のモジュールを、入口・イベント・コマンド・データ型にはルートまたは実行名前空間を使ってください。
 
 ## 3. フレームワークとランタイムの拡張API
 
-コンポーネント基底クラス、ロール、パラメータ、位置、構成値、`standalone`には`saealib.component`を使います。
+コンポーネント基底クラス、ロール、パラメータ、`standalone`には`saealib.component`を使います。
 
 ```python
 from saealib.component import (
@@ -56,6 +56,17 @@ from saealib.component import (
     RoleMethod,
     runtime_parameters,
     standalone,
+)
+```
+
+位置、構成値、コンポーネントツリー、観測状態、問題ビュー、アーカイブのミックスイン、ID割り当て、空間のサービスプロトコルなどの共有フレームワーク型には`saealib.core`を使います。
+
+```python
+from saealib.core import (
+    OptimizationState,
+    Position,
+    ProblemView,
+    RoleCallEvent,
 )
 ```
 

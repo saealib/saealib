@@ -8,19 +8,17 @@ from _evaluator_limits import _runtime_configured
 from _support.problems import sphere_problem_bounded_by_five as _problem
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib import (
-    RoleCallEvent,
-    max_fe,
-)
+from saealib import max_fe
+from saealib.core import RoleCallEvent
 from saealib.evaluator import Serial
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
 from saealib.initializer import Random
 from saealib.population import Population
+from saealib.strategy import Proposal
 
 
 def test_two_islands_on_one_problem_share_their_stop_count() -> None:

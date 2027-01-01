@@ -164,7 +164,7 @@ The following example solves the same template twice, once with `shared=` and on
 ```python
 import numpy as np
 import saealib as sl
-from saealib.execution.driving import Proposal
+from saealib.strategy import Proposal
 
 
 class OffsetMutation(sl.mutation.Polynomial):

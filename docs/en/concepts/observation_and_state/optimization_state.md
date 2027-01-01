@@ -125,7 +125,7 @@ A runtime change is made with `runtime.request(SetParameter(...))`, `runtime.req
 
 ## References
 
-- {py:class}`saealib.OptimizationState`
+- {py:class}`saealib.core.OptimizationState`
 - {py:class}`saealib.Runtime`
 - {py:class}`saealib.Result`
 - {py:class}`saealib.execution.History`

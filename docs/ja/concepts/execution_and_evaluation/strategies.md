@@ -73,7 +73,7 @@ Plannerがスコアを必要とする場合（`sl.evaluation_planner.Ratio`、`s
 ## 独自Strategyの実装方法
 
 `sl.strategy.OptimizationStrategy`を継承し、`propose()`と`apply_results()`を実装します。
-`Proposal`、`ProposalResults`、`Progress`は`saealib.execution.driving`で定義されています。公開パッケージは`sl.strategy.OptimizationStrategy`をルートと`saealib.strategy`から公開します。
+`Proposal`、`ProposalResults`、`Progress`は`saealib.strategy`から公開されます。`sl.strategy.OptimizationStrategy`が戦略の基底クラスです。
 
 ```python
 import numpy as np
@@ -84,7 +84,10 @@ from saealib import (
     max_fe,
 )
 from saealib.evaluator import EvaluationResult
-from saealib.execution.driving import Proposal, ProposalResults
+from saealib.strategy import (
+    Proposal,
+    ProposalResults,
+)
 
 
 class MyDirectStrategy(sl.strategy.OptimizationStrategy):

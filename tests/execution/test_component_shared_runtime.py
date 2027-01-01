@@ -33,12 +33,12 @@ from saealib.exceptions import (
     ReplacementRejectedError,
 )
 from saealib.execution import ReplaceComponent, SetParameter
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.driving import StepStatus
 from saealib.initializer import Random
 from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament
 from saealib.population import Population
-from saealib.strategy import Direct, OptimizationStrategy
+from saealib.strategy import Direct, OptimizationStrategy, Proposal
 from saealib.surrogate.accuracy_evaluator import (
     LOO,
     KFold,

@@ -24,19 +24,18 @@ import saealib.execution._driver as driver_module
 from saealib import (
     InequalityConstraint,
     Problem,
-    ProblemView,
     max_gen,
 )
+from saealib.core import ProblemView
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializer import Random
 from saealib.population import Population
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 def test_solve_without_evaluator_uses_run_ledger_and_counts_problem() -> None:

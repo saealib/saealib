@@ -20,7 +20,7 @@ from saealib import (
     max_gen,
 )
 from saealib.component import Component
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -30,12 +30,11 @@ from saealib.execution._ledger import (
 )
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializer import Random
 from saealib.population import Population, PopulationAttribute
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 def _problem_with_func(func: Any, **kwargs: Any) -> Problem:

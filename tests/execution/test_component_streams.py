@@ -11,10 +11,15 @@ from _support.component_bindings import BINDING_STORES, close_bindings  # noqa: 
 from _support.component_doubles import SingleObjectiveProblemStub
 from _support.narrowing import require
 
-from saealib.component import Component, Position, build_tree
+from saealib.component import Component
 from saealib.component._bindings import (
     _binding_of,
     _BindingStore,
+)
+from saealib.core import (
+    Position,
+    ProblemView,
+    build_tree,
 )
 from saealib.exceptions import ConfigurationError
 from saealib.execution._component_streams import (
@@ -22,7 +27,6 @@ from saealib.execution._component_streams import (
     _standalone,
 )
 from saealib.execution._random_streams import _RandomStreams
-from saealib.problem import ProblemView
 from saealib.space import PermutationSpace, SequenceSpace, VectorSpace
 
 

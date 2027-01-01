@@ -37,7 +37,7 @@ from saealib.acquisition import MeanPrediction
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.comparator import NSGA2
 from saealib.comparator.dominator import Epsilon
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus

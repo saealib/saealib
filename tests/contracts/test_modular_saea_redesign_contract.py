@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from saealib import EvaluationPlan
 from saealib.evaluation_planner import (
     EvaluateAll,
+    EvaluationPlan,
     FidelityPromotion,
     Repeated,
     TopK,

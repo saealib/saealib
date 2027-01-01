@@ -24,13 +24,13 @@ from saealib.execution.commit import (
 from saealib.execution.driving import (
     OPTIMIZATION_ROLE,
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.execution.observation import OptimizationState
 from saealib.population.population import _rows_with_value
 from saealib.problem import Problem
 from saealib.registry import register
+from saealib.strategy._types import Proposal
 
 __all__ = ["Islands"]
 

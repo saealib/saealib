@@ -15,17 +15,17 @@ from _support.component_doubles import SingleObjectiveProblemStub
 
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
-from saealib.component import (
-    Component,
+from saealib.component import Component
+from saealib.component._bindings import _BindingStore
+from saealib.component.boundary import _RoleHooks
+from saealib.component.roles import roles_of
+from saealib.core import (
     Position,
     UnrecordedValue,
     build_from_spec,
     build_tree,
     capture_configuration,
 )
-from saealib.component._bindings import _BindingStore
-from saealib.component.boundary import _RoleHooks
-from saealib.component.roles import roles_of
 from saealib.crossover import (
     BLXAlpha,
     Crossover,

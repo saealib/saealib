@@ -30,23 +30,21 @@ from saealib.callback import (
 )
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
-from saealib.component.position import Position
+from saealib.core import Position, ProblemView
 from saealib.diagnostics import DIAGNOSTIC_CODES
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution import _branch as branch_module
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
 from saealib.initializer import Random
 from saealib.population import Population
-from saealib.problem import ProblemView
 from saealib.space import PermutationSpace
 from saealib.space.representation import RepresentationSpec
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 class _Holder(OptimizationStrategy):

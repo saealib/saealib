@@ -7,8 +7,11 @@ from typing import Any
 import pytest
 
 from saealib import ValidationError
-from saealib.component.config import build_from_spec, capture_configuration
-from saealib.component.tree import build_tree
+from saealib.core import (
+    build_from_spec,
+    build_tree,
+    capture_configuration,
+)
 from saealib.registry import build, to_spec
 from saealib.surrogate import (
     RBF,

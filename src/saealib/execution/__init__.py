@@ -2,9 +2,6 @@ from saealib.execution.commit import (
     ReplaceComponent,
     ReplaceInPopulation,
     SetParameter,
-    position_problems,
-    refuses_injected_rows,
-    same_evaluated_problem,
 )
 from saealib.execution.history import History
 from saealib.execution.islands import Islands
@@ -17,7 +14,4 @@ __all__ = [
     "ReplaceInPopulation",
     "Runtime",
     "SetParameter",
-    "position_problems",
-    "refuses_injected_rows",
-    "same_evaluated_problem",
 ]

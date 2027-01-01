@@ -50,6 +50,7 @@ import経路を選ぶときは、次の公開層を使います。
 :maxdepth: 2
 
 imports
+core
 execution
 space
 feedback

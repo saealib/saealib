@@ -37,7 +37,10 @@ from saealib.algorithm.ga import (
     _route_crossover,
     _route_mutation,
 )
-from saealib.component import build_tree, capture_configuration
+from saealib.core import (
+    build_tree,
+    capture_configuration,
+)
 from saealib.crossover import (
     SBX,
     IntegerSBX,

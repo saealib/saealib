@@ -164,7 +164,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 ```python
 import numpy as np
 import saealib as sl
-from saealib.execution.driving import Proposal
+from saealib.strategy import Proposal
 
 
 class OffsetMutation(sl.mutation.Polynomial):

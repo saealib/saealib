@@ -18,7 +18,7 @@ from saealib.acquisition import (
     ExpectedImprovement,
     MeanPrediction,
 )
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.surrogate import (

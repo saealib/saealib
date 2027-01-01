@@ -36,8 +36,8 @@ from deap import base, cma, tools
 from saealib import max_gen
 from saealib._rng import seeded_global_numpy_random, seeded_global_random
 from saealib.algorithm import GA, DeapGenerateUpdate
-from saealib.component.position import Position
 from saealib.component.roles import roles_of
+from saealib.core import Position
 from saealib.diagnostics import Severity
 from saealib.evaluator import Serial
 from saealib.exceptions import (

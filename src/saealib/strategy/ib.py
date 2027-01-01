@@ -25,7 +25,6 @@ from saealib.execution._bindings import (
     _feature_encoder_default,
     _feature_encoder_default_diagnostic,
 )
-from saealib.execution.driving import Proposal
 from saealib.feedback import (
     ComparatorWorstFallback,
     FeedbackResult,
@@ -38,6 +37,7 @@ from saealib.strategy._predicted_constraints import (
     _score_candidates,
     _with_predicted_constraints,
 )
+from saealib.strategy._types import Proposal
 from saealib.strategy.base import OptimizationStrategy
 from saealib.strategy.direct import (
     _require_plan,

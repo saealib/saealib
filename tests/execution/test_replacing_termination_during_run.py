@@ -12,18 +12,17 @@ from _support.run_copies import run_copy
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.component import Component
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.population import Population
 from saealib.registry import build, to_spec
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 from saealib.termination import Termination, max_gen
 
 

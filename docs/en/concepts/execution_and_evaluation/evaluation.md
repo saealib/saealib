@@ -87,7 +87,7 @@ A successful evaluation from a step whose application later fails is not discard
 The same candidate ID cannot appear in two requests of one plan.
 
 ```python
-from saealib import EvaluationPlan
+from saealib.evaluation_planner import EvaluationPlan
 
 plan = EvaluationPlan.of(
     [3, 5], replicates=2, metadata={"source": "docs"}

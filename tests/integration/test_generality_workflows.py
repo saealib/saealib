@@ -8,14 +8,16 @@ from saealib import (
     Optimizer,
     PredictionChannel,
     Problem,
-    ReplicateSummary,
     SurrogatePrediction,
-    aggregate_replicates,
     max_fe,
 )
 from saealib.acquisition import EHVI, BatchExpectedImprovement
 from saealib.callback import PostEvaluationRequestEvent
 from saealib.comparator import Pareto
+from saealib.evaluation_planner import (
+    ReplicateSummary,
+    aggregate_replicates,
+)
 from saealib.evaluator import (
     Async,
     EvaluationRequest,

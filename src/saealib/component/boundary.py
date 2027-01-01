@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 import numpy as np
 
+from saealib._identity import IDAllocator
 from saealib.component._bindings import (
     _binding_of,
     _TrialJournal,
@@ -83,13 +84,12 @@ from saealib.component.roles import (
     roles_of,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.identity import IDAllocator
 
 if TYPE_CHECKING:
     from saealib.component._bindings import _Binding
     from saealib.component.base import Component
-    from saealib.execution.driving import Progress
     from saealib.population import Population
+    from saealib.strategy._types import Progress
 
 _BEFORE: Final = "before"
 _AFTER: Final = "after"

@@ -9,10 +9,13 @@ import numpy as np
 import pytest
 from _support.problems import single_symbol_object_space
 
+from saealib.core import (
+    EquivalenceService,
+    FingerprintService,
+)
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
-from saealib.space import EquivalenceService, FingerprintService
 
 
 class _ExactService:

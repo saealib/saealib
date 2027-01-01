@@ -50,7 +50,7 @@ from saealib import (
     Problem,
     max_gen,
 )
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluation_planner import (
     Fidelity,
     FidelityPromotion,

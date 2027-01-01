@@ -10,9 +10,9 @@ from typing import Any, TypeAlias, cast
 import numpy as np
 from typing_extensions import Self
 
+from saealib._identity import CandidateIds
 from saealib._vocabulary import Vocabulary, VocabularyDescriptor
 from saealib.exceptions import ValidationError
-from saealib.identity import CandidateIds
 from saealib.population.population import PopulationAttribute
 from saealib.space.services import GenomeCodec
 from saealib.space.space import ValidationResult

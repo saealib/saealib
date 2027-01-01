@@ -17,7 +17,11 @@ import saealib.algorithm as _sl_algorithm
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 from saealib._external import _external_settings
-from saealib.component import Component, build_tree, capture_configuration
+from saealib.component import Component
+from saealib.core import (
+    build_tree,
+    capture_configuration,
+)
 from saealib.exceptions import ValidationError
 from saealib.problem import Problem
 

@@ -17,7 +17,11 @@ from _support.operator_fixtures import identity_operator
 from deap import cma
 
 from saealib.algorithm import DeapGenerateUpdate
-from saealib.component import Component, build_tree, capture_configuration
+from saealib.component import Component
+from saealib.core import (
+    build_tree,
+    capture_configuration,
+)
 from saealib.exceptions import ValidationError
 from saealib.problem import Problem
 

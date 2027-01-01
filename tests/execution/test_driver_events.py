@@ -67,13 +67,11 @@ from saealib.execution._ledger import (
     PlannedEvaluation,
 )
 from saealib.execution.commit import _CloseRequestedError
-from saealib.execution.driving import (
-    Proposal,
-    StepStatus,
-)
+from saealib.execution.driving import StepStatus
 from saealib.execution.observation import _ReadOnlyCollection
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import InequalityConstraint, Problem
+from saealib.strategy import Proposal
 
 # --------------------------------------------------------------- probe role
 

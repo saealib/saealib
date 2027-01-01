@@ -17,7 +17,7 @@ from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import max_gen
 from saealib.callback import InitialEvaluationStartEvent
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.exceptions import ValidationError
 from saealib.execution._driver import _StepMemory

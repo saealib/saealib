@@ -85,14 +85,16 @@ from saealib.execution._ledger import (
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
     Optimizer,
-    Progress,
-    Proposal,
     StepStatus,
     _intake,
 )
 from saealib.initializer import Initializer
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
+from saealib.strategy import (
+    Progress,
+    Proposal,
+)
 from saealib.termination import (
     Termination,
     f_target,

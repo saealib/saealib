@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import subprocess
 import sys
 
@@ -461,6 +462,96 @@ def test_comparator_names_are_public_only_from_the_comparator_module():
     ):
         module = importlib.import_module(module_name)
         assert getattr(module, name) is not None
+        assert name not in saealib.__all__
+        assert name not in saealib._LAZY_EXPORTS
+        assert not hasattr(saealib, name)
+
+
+CORE_NAMES = (
+    "ArchiveMixin",
+    "Attribute",
+    "BoundsService",
+    "CandidateIds",
+    "CloneService",
+    "ComparisonService",
+    "ComponentReference",
+    "ComponentTree",
+    "Configuration",
+    "ConfigurationEntry",
+    "DenseNumericView",
+    "DerivedSamplingService",
+    "DerivedValidationService",
+    "DistanceService",
+    "EquivalenceService",
+    "FingerprintService",
+    "GenomeCodec",
+    "IDAllocator",
+    "Index",
+    "Key",
+    "OptimizationState",
+    "ParetoMixin",
+    "Position",
+    "PositionSegment",
+    "ProblemView",
+    "RoleCallEvent",
+    "SamplingService",
+    "ServiceRegistry",
+    "UnrecordedValue",
+    "UnverifiedValue",
+    "ValidationResult",
+    "ValidationService",
+    "build_from_spec",
+    "build_tree",
+    "capture_configuration",
+    "diagnostic_for",
+    "position_problems",
+    "refuses_injected_rows",
+    "same_evaluated_problem",
+    "settable_parameters",
+)
+
+
+def test_core_names_are_public_only_from_core():
+    import importlib
+
+    import saealib
+
+    core = importlib.import_module("saealib.core")
+    for name in CORE_NAMES:
+        assert name in core.__all__, name
+        assert getattr(core, name) is not None
+        assert name not in saealib.__all__
+        assert name not in saealib._LAZY_EXPORTS
+        assert not hasattr(saealib, name)
+        for package_name in (
+            "component",
+            "execution",
+            "population",
+            "problem",
+            "space",
+        ):
+            package = importlib.import_module(f"saealib.{package_name}")
+            assert name not in getattr(package, "__all__", ()), (package_name, name)
+    assert importlib.util.find_spec("saealib.identity") is None
+    space = importlib.import_module("saealib.space")
+    assert "FeatureEncoder" in space.__all__
+    assert not hasattr(core, "FeatureEncoder")
+
+
+def test_strategy_and_evaluation_planner_types_are_public_only_from_their_kind():
+    import importlib
+
+    import saealib
+
+    strategy = importlib.import_module("saealib.strategy")
+    planner = importlib.import_module("saealib.evaluation_planner")
+    for name in ("Progress", "Proposal", "ProposalResults"):
+        assert name in strategy.__all__
+        assert name not in saealib.__all__
+        assert not hasattr(saealib, name)
+        assert name not in importlib.import_module("saealib.execution.driving").__all__
+    for name in ("EvaluationPlan", "ReplicateSummary", "aggregate_replicates"):
+        assert name in planner.__all__
         assert name not in saealib.__all__
         assert name not in saealib._LAZY_EXPORTS
         assert not hasattr(saealib, name)

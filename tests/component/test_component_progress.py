@@ -39,13 +39,12 @@ from saealib.comparator.constraint_rule import StochasticRanking
 from saealib.component import Component, updates
 from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import Progress
 from saealib.initializer import Random
 from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament
 from saealib.population import Archive
 from saealib.repair import BoundReinit
-from saealib.strategy import Direct
+from saealib.strategy import Direct, Progress
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.survivor_selection import Truncation
 

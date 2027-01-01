@@ -11,7 +11,7 @@ from typing import cast
 import numpy as np
 import pytest
 
-from saealib.component import Position
+from saealib.core import Position
 from saealib.diagnostics import DIAGNOSTIC_CODES, DiagnosticCodeDescriptor
 from saealib.exceptions import ConfigurationError
 from saealib.execution._random_streams import (
@@ -28,7 +28,7 @@ from saealib.execution._random_streams import (
 _DERIVATION_SCRIPT = """
 import json
 
-from saealib.component import Position
+from saealib.core import Position
 from saealib.execution._random_streams import _RandomStreams, _stream_key
 
 table = _RandomStreams(seed=2024)

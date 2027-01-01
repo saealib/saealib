@@ -30,9 +30,8 @@ from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent, GenerationStartEvent
 from saealib.component import Component
-from saealib.component.config import capture_configuration
 from saealib.component.parameters import runtime_parameters, updates
-from saealib.component.position import Position
+from saealib.core import Position, capture_configuration
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.evaluator import Serial
 from saealib.exceptions import (

@@ -7,7 +7,7 @@ page_type: reference
 # SearchSpace API
 
 The SearchSpace API is the public facade for candidate representations and space-specific services.
-Use names from `saealib.space` rather than the space implementation modules.
+Use names from `saealib.space` for spaces and `FeatureEncoder`, and from `saealib.core` for shared service protocols and validation types, rather than the space implementation modules.
 
 ## Spaces, services, and adapters
 
@@ -21,28 +21,10 @@ Search spaces provide `GenomeBatch` representations.
    :nosignatures:
 
    saealib.space.SearchSpace
-   saealib.space.ServiceRegistry
-   saealib.space.ValidationResult
    saealib.space.VectorSpace
    saealib.space.ObjectSpace
    saealib.space.SequenceSpace
    saealib.space.PermutationSpace
-```
-
-### SearchSpace services
-
-SearchSpace services such as sampling and validation are capabilities provided by a space.
-
-```{eval-rst}
-.. autosummary::
-   :toctree: _autosummary
-   :nosignatures:
-
-   saealib.space.GenomeCodec
-   saealib.space.SamplingService
-   saealib.space.ValidationService
-   saealib.space.BoundsService
-   saealib.space.DenseNumericView
 ```
 
 ### Adapters

@@ -99,7 +99,7 @@ print(np.allclose(result1.x, result2.x), result1.fe, result2.fe)
 
 - {py:class}`saealib.Optimizer`
 - {py:class}`saealib.Runtime`
-- {py:class}`saealib.OptimizationState`
+- {py:class}`saealib.core.OptimizationState`
 - {py:class}`saealib.Result`
 - {py:class}`saealib.CheckpointCallback`
 - {py:func}`saealib.minimize`

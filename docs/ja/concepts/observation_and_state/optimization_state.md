@@ -125,7 +125,7 @@ print(final.fe, result.x.shape, len(counts) > 0)
 
 ## 参照
 
-- {py:class}`saealib.OptimizationState`
+- {py:class}`saealib.core.OptimizationState`
 - {py:class}`saealib.Runtime`
 - {py:class}`saealib.Result`
 - {py:class}`saealib.execution.History`

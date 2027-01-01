@@ -16,6 +16,7 @@ from saealib import (
     max_gen,
 )
 from saealib.algorithm import GenomeGA
+from saealib.core import ValidationResult
 from saealib.crossover.crossover import Crossover
 from saealib.evaluator import EvaluationQuery
 from saealib.exceptions import ValidationError
@@ -32,7 +33,7 @@ from saealib.population.genome import (
     ObjectBatch,
 )
 from saealib.space import ObjectSpace, VectorSpace
-from saealib.space.space import RepresentationSpec, ValidationResult
+from saealib.space.space import RepresentationSpec
 from saealib.strategy.direct import Direct
 from saealib.survivor_selection import Truncation
 

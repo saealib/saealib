@@ -12,6 +12,7 @@ from _support.driven_runtimes import scripted_runtime
 from _support.operator_fixtures import single_objective_comparator
 from _support.strategy_nodes import ScriptedStrategy
 
+from saealib.core import ProblemView
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
 from saealib.feedback import (
@@ -20,7 +21,6 @@ from saealib.feedback import (
     NoFeedback,
 )
 from saealib.population import Population, PopulationAttribute
-from saealib.problem import ProblemView
 
 
 def _candidates() -> Population:

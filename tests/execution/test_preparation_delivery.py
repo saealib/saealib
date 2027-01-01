@@ -18,7 +18,7 @@ from _support.strategy_builders import (
 from saealib.algorithm.base import Algorithm
 from saealib.algorithm.pymoo_algorithm import Pymoo
 from saealib.component.base import Component
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import (
     EvaluationPlanner,

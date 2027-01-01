@@ -10,9 +10,9 @@ from _support.invariants import assert_same_publication
 
 from saealib import (
     Islands,
-    OptimizationState,
     max_gen,
 )
+from saealib.core import OptimizationState
 from saealib.crossover import BLXAlpha
 from saealib.mutation import Uniform
 

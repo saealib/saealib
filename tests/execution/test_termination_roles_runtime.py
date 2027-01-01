@@ -17,7 +17,7 @@ from _support.problems import constant_problem
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib.component.config import capture_configuration
+from saealib.core import capture_configuration
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus

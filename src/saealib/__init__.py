@@ -27,13 +27,7 @@ from saealib.callback import (
 )
 from saealib.checkpoint import CheckpointCallback
 from saealib.component import runtime_parameters, standalone
-from saealib.component.boundary import RoleCallEvent
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.evaluation_planner import (
-    EvaluationPlan,
-    ReplicateSummary,
-    aggregate_replicates,
-)
 from saealib.exceptions import (
     CheckpointError,
     ConfigurationError,
@@ -62,7 +56,6 @@ from saealib.problem import (
     EqualityConstraint,
     InequalityConstraint,
     Problem,
-    ProblemView,
 )
 from saealib.registry import register
 from saealib.result import Result
@@ -90,7 +83,6 @@ __all__ = [
     "AcquisitionResult",
     "AcquisitionStartEvent",
     "Archive",
-    "ArchiveMixin",
     "CallbackManager",
     "CategoricalVariable",
     "CheckpointCallback",
@@ -103,7 +95,6 @@ __all__ = [
     "EqualityConstraint",
     "EvaluationError",
     "EvaluationFatalError",
-    "EvaluationPlan",
     "EvaluationProtocolError",
     "EvaluationSubmissionError",
     "Event",
@@ -117,10 +108,8 @@ __all__ = [
     "IntegerVariable",
     "Islands",
     "NonDominatedSorter",
-    "OptimizationState",
     "Optimizer",
     "ParetoArchive",
-    "ParetoMixin",
     "Population",
     "PopulationAttribute",
     "PostAskEvent",
@@ -131,15 +120,12 @@ __all__ = [
     "PostSurrogateFitEvent",
     "PredictionChannel",
     "Problem",
-    "ProblemView",
     "PymooProblem",
     "RejectedChange",
     "ReplaceComponent",
     "ReplaceInPopulation",
     "ReplacementRejectedError",
-    "ReplicateSummary",
     "Result",
-    "RoleCallEvent",
     "RunEndEvent",
     "RunStartEvent",
     "Runtime",
@@ -156,13 +142,13 @@ __all__ = [
     "ValidationError",
     "Variable",
     "acquisition",
-    "aggregate_replicates",
     "algorithm",
     "benchmarks",
     "callback",
     "comparator",
     "component",
     "controller",
+    "core",
     "crossover",
     "crowding_distance",
     "crowding_distance_all_fronts",
@@ -229,10 +215,7 @@ __all__ = [
 _LAZY_EXPORTS: dict[str, str] = {
     "AcquisitionEndEvent": "saealib.callback",
     "AcquisitionStartEvent": "saealib.callback",
-    "ArchiveMixin": "saealib.population",
     "NonDominatedSorter": "saealib.comparator",
-    "OptimizationState": "saealib.execution.observation",
-    "ParetoMixin": "saealib.population",
     "PostAskEvent": "saealib.callback",
     "PostCrossoverEvent": "saealib.callback",
     "PostMutationEvent": "saealib.callback",
@@ -279,6 +262,7 @@ _SUBPACKAGES = frozenset(
         "callback",
         "comparator",
         "component",
+        "core",
         "controller",
         "crossover",
         "decomposition",

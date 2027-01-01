@@ -11,9 +11,8 @@ from saealib.algorithm import (
     GA,
     PSO,
 )
-from saealib.execution.driving import Proposal
 from saealib.problem import Problem
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 class RecordingStepStrategy(OptimizationStrategy):

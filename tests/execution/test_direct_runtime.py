@@ -34,9 +34,7 @@ import saealib.mutation as _sl_mutation
 from saealib._rng import _operator_rng
 from saealib.algorithm import GA
 from saealib.algorithm.duplicate_elimination import DuplicateElimination
-from saealib.component.config import capture_configuration
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
+from saealib.core import Position, ServiceRegistry, build_tree, capture_configuration
 from saealib.crossover import (
     BLXAlpha,
     IntegerSBX,
@@ -54,8 +52,6 @@ from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
-    ProposalResults,
     StepStatus,
 )
 from saealib.feedback import (
@@ -79,7 +75,14 @@ from saealib.problem.constraint import (
     InequalityConstraint,
 )
 from saealib.repair import Repair
-from saealib.space import PermutationSpace, ServiceRegistry, VectorSpace
+from saealib.space import (
+    PermutationSpace,
+    VectorSpace,
+)
+from saealib.strategy import (
+    Proposal,
+    ProposalResults,
+)
 from saealib.strategy.direct import Direct
 from saealib.survivor_selection import Truncation
 from saealib.termination import max_gen

@@ -9,14 +9,14 @@ import pytest
 from _support.component_doubles import ConfigValue
 from _support.narrowing import require
 
-from saealib.component import (
-    Component,
+from saealib.component import Component
+from saealib.component.config import _ExternalRebuild
+from saealib.core import (
     Position,
     build_from_spec,
     build_tree,
     capture_configuration,
 )
-from saealib.component.config import _ExternalRebuild
 from saealib.exceptions import ValidationError
 
 

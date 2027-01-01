@@ -33,7 +33,8 @@ from saealib.mutation.mutation import (
     Mutation,
 )
 from saealib.population import Archive, Population
-from saealib.problem import Problem, ProblemView
+from saealib.problem import Problem
+from saealib.problem.view import ProblemView
 from saealib.registry import register
 from saealib.space.representation import RepresentationSpec
 

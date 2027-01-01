@@ -29,6 +29,10 @@ from _support.sticky import StickyList
 from _support.strategy_nodes import CapturingStrategy, RefillingStrategy
 
 import saealib.execution._driver as driver
+from saealib.core import (
+    DenseNumericView,
+    GenomeCodec,
+)
 from saealib.evaluator import (
     EvaluationUpdate,
     Serial,
@@ -48,7 +52,6 @@ from saealib.execution.commit import (
 )
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializer import Initializer
@@ -61,8 +64,7 @@ from saealib.population.genome import (
 )
 from saealib.problem import Problem
 from saealib.space import PermutationSpace, SequenceSpace
-from saealib.space.services import DenseNumericView, GenomeCodec
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 _UNKNOWN_CANDIDATE = 10_000
 

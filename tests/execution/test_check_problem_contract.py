@@ -21,13 +21,13 @@ from saealib import (
     Diagnostic,
     Optimizer,
     Problem,
-    ProblemView,
     ReplaceComponent,
     ReplacementRejectedError,
     Severity,
     max_gen,
 )
-from saealib.component import Component, Position
+from saealib.component import Component
+from saealib.core import Position, ProblemView
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution.islands import Islands

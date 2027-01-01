@@ -14,6 +14,10 @@ from saealib.algorithm import (
     GA,
     GenomeGA,
 )
+from saealib.core import (
+    ServiceRegistry,
+    ValidationResult,
+)
 from saealib.crossover import (
     SBX,
     Order,
@@ -35,8 +39,6 @@ from saealib.problem import Problem
 from saealib.space import (
     PermutationSpace,
     SequenceSpace,
-    ServiceRegistry,
-    ValidationResult,
     VectorSpace,
 )
 from saealib.space.representation import (

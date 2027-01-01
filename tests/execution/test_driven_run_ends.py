@@ -31,13 +31,13 @@ from saealib.execution._ledger import (
 )
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
 from saealib.initializer import Initializer, Random
 from saealib.population import Population
 from saealib.problem import Problem
+from saealib.strategy import Proposal
 
 
 def _counted_problem(

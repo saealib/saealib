@@ -48,7 +48,6 @@ from saealib.execution._driver import _replace_row_values
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
@@ -69,6 +68,7 @@ from saealib.population.population import (
     UNKNOWN_SOURCE_CODE,
 )
 from saealib.space import PermutationSpace, SequenceSpace
+from saealib.strategy import Proposal
 from saealib.strategy.direct import Direct
 from saealib.survivor_selection import Truncation
 from saealib.variables import (

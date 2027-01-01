@@ -27,10 +27,10 @@ from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializer import Random
+from saealib.strategy import Proposal
 
 
 def _run_until_finished(runtime: _Runtime, cap: int = 100) -> int:

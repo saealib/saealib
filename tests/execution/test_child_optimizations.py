@@ -15,19 +15,17 @@ from _support.strategy_nodes import ScriptedStrategy
 import saealib.execution._driver as driver_module
 from saealib import (
     Problem,
-    RoleCallEvent,
     max_gen,
 )
 from saealib.callback import PostEvaluationEvent, PostEvaluationRequestEvent
-from saealib.component.position import Position
+from saealib.core import Position, RoleCallEvent
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializer import Random
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 class _NoOp(OptimizationStrategy):

@@ -295,7 +295,7 @@ def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> N
         assert runtime.configuration_version == version
         assert seen == []
         assert runtime.optimization.refill is True
-        from saealib.component.position import Position
+        from saealib.core import Position
 
         assert runtime.tree[Position.parse("strategy.parts[0]")] is keep
     finally:

@@ -19,7 +19,8 @@ from saealib.algorithm.base import Algorithm
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError
 from saealib.population import Population, PopulationAttribute
-from saealib.problem import Problem, ProblemView
+from saealib.problem import Problem
+from saealib.problem.view import ProblemView
 from saealib.space.representation import RepresentationSpec
 
 

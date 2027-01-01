@@ -49,7 +49,7 @@ from saealib.evaluator import (
 )
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution import ReplaceComponent, SetParameter
-from saealib.execution.driving import Progress, StepStatus
+from saealib.execution.driving import StepStatus
 from saealib.initializer import (
     LHS,
     Random,
@@ -60,6 +60,7 @@ from saealib.strategy import (
     Direct,
     GenerationBased,
     IndividualBased,
+    Progress,
 )
 from saealib.surrogate import RBF
 from saealib.surrogate.accuracy_evaluator import KFold

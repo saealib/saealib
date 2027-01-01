@@ -26,9 +26,7 @@ from _support.warnings import allows_skipped_evaluation
 from saealib.algorithm import GA
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import PSO
-from saealib.component.config import capture_configuration
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
+from saealib.core import Position, build_tree, capture_configuration
 from saealib.crossover import BLXAlpha, Order
 from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import Serial

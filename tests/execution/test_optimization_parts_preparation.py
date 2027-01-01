@@ -24,8 +24,7 @@ from _support.strategy_builders import (
 )
 
 from saealib.acquisition import MeanPrediction
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
+from saealib.core import Position, build_tree
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import Repeated
 from saealib.evaluator import Serial

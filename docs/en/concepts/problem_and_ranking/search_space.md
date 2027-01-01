@@ -18,7 +18,7 @@ Algorithms and surrogates use the `GenomeBatch` and services provided by the spa
 `ServiceRegistry` registers the services provided by a space by name.
 The space that needs them exposes sampling, validation, cloning, equivalence, distance, genome serialization, and other capabilities as SearchSpace services.
 `EvaluationAdapter` is an Adapter at the evaluation boundary that converts a `GenomeBatch` into evaluation request data.
-`FeatureEncoder` is a `Protocol` defined in `saealib.space.services` and exposed as `saealib.space.FeatureEncoder`.
+`FeatureEncoder` is a `Protocol` exposed as `saealib.space.FeatureEncoder`.
 `FeatureEncoder` is registered and resolved as a service in `SearchSpace.services`, and determines the features the surrogate can learn.
 `FeatureEncoder` is not an Adapter instance.
 The public import is `from saealib.space import FeatureEncoder`.

@@ -43,13 +43,13 @@ A failure covers its own row: rows a request already computed are kept with thei
    :nosignatures:
 
    saealib.evaluation_planner.EvaluationPlanner
-   saealib.EvaluationPlan
+   saealib.evaluation_planner.EvaluationPlan
    saealib.evaluation_planner.EvaluateAll
    saealib.evaluation_planner.TopK
    saealib.evaluation_planner.Ratio
    saealib.evaluation_planner.Repeated
-   saealib.ReplicateSummary
-   saealib.aggregate_replicates
+   saealib.evaluation_planner.ReplicateSummary
+   saealib.evaluation_planner.aggregate_replicates
 ```
 
 `sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion` remain exported so the refusal is reachable, but any configuration that contains them is refused before a run in this beta: a lower fidelity level could be returned as the answer, and a new way to name evaluation functions will replace them.

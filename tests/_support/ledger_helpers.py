@@ -11,7 +11,7 @@ import numpy as np
 from _support.ledger_evaluators import LedgerScriptedEvaluator
 from _support.problems import constrained_sphere_problem
 from _support.sticky import StickyList
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import (
     EvaluationErrorInfo,

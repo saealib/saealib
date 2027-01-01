@@ -14,8 +14,10 @@ import pytest
 from _support.component_doubles import ConfigValue, SingleObjectiveProblemStub
 from _support.component_fixtures import SlotComponent as WithoutInit
 
-from saealib.component import (
-    Component,
+from saealib.component import Component
+from saealib.component._bindings import _BindingStore
+from saealib.component.config import _CONSTRUCTION_KEY
+from saealib.core import (
     ComponentReference,
     Configuration,
     Position,
@@ -24,8 +26,6 @@ from saealib.component import (
     build_tree,
     capture_configuration,
 )
-from saealib.component._bindings import _BindingStore
-from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import Optimizer

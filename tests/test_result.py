@@ -13,9 +13,9 @@ from saealib import (
     minimize,
 )
 from saealib.algorithm import GenomeGA
+from saealib.core import OptimizationState as DrivenObservation
 from saealib.crossover import Order
 from saealib.exceptions import ValidationError
-from saealib.execution.observation import OptimizationState as DrivenObservation
 from saealib.initializer import (
     LHS,
     Genome,

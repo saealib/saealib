@@ -16,7 +16,7 @@ from _support.values_recording import (
     pending_evaluations,
     refuse_process_evaluator,
 )
-from saealib import ConfigurationError, RoleCallEvent
+from saealib import ConfigurationError
 from saealib.callback import (
     ConfigurationCommittedEvent,
     GenerationEndEvent,
@@ -24,6 +24,7 @@ from saealib.callback import (
     RunEndEvent,
     RunStartEvent,
 )
+from saealib.core import RoleCallEvent
 
 
 def assert_pareto_rows_in_archive(archive, pareto_archive):

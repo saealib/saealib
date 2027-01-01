@@ -10,7 +10,6 @@ __all__ = [
     "AcquisitionResult",
     "AcquisitionStartEvent",
     "Archive",
-    "ArchiveMixin",
     "CallbackManager",
     "CategoricalVariable",
     "CheckpointCallback",
@@ -23,7 +22,6 @@ __all__ = [
     "EqualityConstraint",
     "EvaluationError",
     "EvaluationFatalError",
-    "EvaluationPlan",
     "EvaluationProtocolError",
     "EvaluationSubmissionError",
     "Event",
@@ -37,10 +35,8 @@ __all__ = [
     "IntegerVariable",
     "Islands",
     "NonDominatedSorter",
-    "OptimizationState",
     "Optimizer",
     "ParetoArchive",
-    "ParetoMixin",
     "Population",
     "PopulationAttribute",
     "PostAskEvent",
@@ -51,15 +47,12 @@ __all__ = [
     "PostSurrogateFitEvent",
     "PredictionChannel",
     "Problem",
-    "ProblemView",
     "PymooProblem",
     "RejectedChange",
     "ReplaceComponent",
     "ReplaceInPopulation",
     "ReplacementRejectedError",
-    "ReplicateSummary",
     "Result",
-    "RoleCallEvent",
     "RunEndEvent",
     "RunStartEvent",
     "Runtime",
@@ -76,13 +69,13 @@ __all__ = [
     "ValidationError",
     "Variable",
     "acquisition",
-    "aggregate_replicates",
     "algorithm",
     "benchmarks",
     "callback",
     "comparator",
     "component",
     "controller",
+    "core",
     "crossover",
     "crowding_distance",
     "crowding_distance_all_fronts",
@@ -164,6 +157,9 @@ from saealib import (
 )
 from saealib import (
     controller as controller,
+)
+from saealib import (
+    core as core,
 )
 from saealib import (
     crossover as crossover,
@@ -345,23 +341,11 @@ from saealib.component import (
 from saealib.component import (
     standalone as standalone,
 )
-from saealib.component.boundary import (
-    RoleCallEvent as RoleCallEvent,
-)
 from saealib.diagnostics import (
     Diagnostic as Diagnostic,
 )
 from saealib.diagnostics import (
     Severity as Severity,
-)
-from saealib.evaluation_planner import (
-    EvaluationPlan as EvaluationPlan,
-)
-from saealib.evaluation_planner import (
-    ReplicateSummary as ReplicateSummary,
-)
-from saealib.evaluation_planner import (
-    aggregate_replicates as aggregate_replicates,
 )
 from saealib.exceptions import (
     CheckpointError as CheckpointError,
@@ -408,9 +392,6 @@ from saealib.execution.driving import (
 from saealib.execution.islands import (
     Islands as Islands,
 )
-from saealib.execution.observation import (
-    OptimizationState as OptimizationState,
-)
 from saealib.execution.runtime import (
     Runtime as Runtime,
 )
@@ -448,16 +429,10 @@ from saealib.population import (
     Archive as Archive,
 )
 from saealib.population import (
-    ArchiveMixin as ArchiveMixin,
-)
-from saealib.population import (
     Individual as Individual,
 )
 from saealib.population import (
     ParetoArchive as ParetoArchive,
-)
-from saealib.population import (
-    ParetoMixin as ParetoMixin,
 )
 from saealib.population import (
     Population as Population,
@@ -473,9 +448,6 @@ from saealib.problem import (
 )
 from saealib.problem import (
     Problem as Problem,
-)
-from saealib.problem import (
-    ProblemView as ProblemView,
 )
 from saealib.problem import (
     PymooProblem as PymooProblem,

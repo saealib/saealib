@@ -23,7 +23,6 @@ from saealib import (
     Optimizer,
     Problem,
     ReplaceComponent,
-    RoleCallEvent,
     SetParameter,
     Severity,
     max_fe,
@@ -38,11 +37,16 @@ from saealib.acquisition import (
 )
 from saealib.algorithm import GA, PSO
 from saealib.comparator import SingleObjective
-from saealib.component import Component, Position, register_role, roles_of
+from saealib.component import (
+    Component,
+    register_role,
+    roles_of,
+)
 from saealib.component.roles import ParameterSpec, Role, RoleMethod
+from saealib.core import Position, RoleCallEvent
 from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.driving import StepStatus
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.initializer import (
     LHS,
@@ -60,6 +64,7 @@ from saealib.strategy import (
     IndividualBased,
     OptimizationStrategy,
     PreSelection,
+    Proposal,
 )
 from saealib.surrogate import (
     RBF,

@@ -22,13 +22,14 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.algorithm import GA
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.driving import StepStatus
 from saealib.feedback import ComparatorWorstFallback
 from saealib.initializer import Initializer
 from saealib.population import Population
 from saealib.strategy import (
     Direct,
     IndividualBased,
+    Proposal,
 )
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global

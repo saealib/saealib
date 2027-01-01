@@ -14,9 +14,10 @@ from saealib import (
     max_fe,
     max_gen,
 )
-from saealib.execution.driving import Optimizer, Proposal
+from saealib.execution.driving import Optimizer
 from saealib.initializer import Random
 from saealib.problem import Problem
+from saealib.strategy import Proposal
 
 
 class ParentOptimizer(Optimizer):

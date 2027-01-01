@@ -44,8 +44,8 @@ from saealib.component._bindings import (
     _binding_of,
     _BindingStore,
 )
-from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
+from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, PopulationAttribute
 from saealib.registry import build, to_spec

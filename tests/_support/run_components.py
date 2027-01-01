@@ -23,11 +23,10 @@ from saealib.component.parameters import runtime_parameters
 from saealib.controller import Controller
 from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import Serial
-from saealib.execution.driving import Proposal
 from saealib.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.initializer import LHS
 from saealib.problem import InequalityConstraint
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 GUESS = 9.0
 

@@ -17,7 +17,7 @@ from _support.run_copies import run_copy
 from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScaledStrategy
 
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,

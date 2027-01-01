@@ -85,7 +85,7 @@ print(result.fe)
 同じ候補IDを1つの計画の2つのリクエストに含めることはできません。
 
 ```python
-from saealib import EvaluationPlan
+from saealib.evaluation_planner import EvaluationPlan
 
 plan = EvaluationPlan.of(
     [3, 5], replicates=2, metadata={"source": "docs"}

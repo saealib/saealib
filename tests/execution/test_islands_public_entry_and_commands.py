@@ -19,11 +19,10 @@ from saealib import (
 )
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import _AppendUnevaluatedRows
-from saealib.execution.driving import Proposal
 from saealib.initializer import Random
 from saealib.population import DenseVectorBatch, Population, PopulationAttribute
 from saealib.registry import register
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 
 def _sphere(x: Any) -> Any:

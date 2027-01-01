@@ -35,7 +35,6 @@ from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
@@ -51,6 +50,7 @@ from saealib.problem import Problem
 from saealib.strategy import (
     GenerationBased,
     OptimizationStrategy,
+    Proposal,
 )
 from saealib.strategy.direct import Direct
 from saealib.strategy.ib import _apply_completed_results

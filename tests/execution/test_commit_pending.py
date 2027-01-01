@@ -20,7 +20,7 @@ from _support.strategy_nodes import ScaledStrategy
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters, updates
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter

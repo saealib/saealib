@@ -21,7 +21,7 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_builders import individual_strategy
 
 from saealib import max_gen
-from saealib.component import Position
+from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus

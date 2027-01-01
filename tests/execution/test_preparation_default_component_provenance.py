@@ -21,9 +21,7 @@ from _support.strategy_builders import (
 
 from saealib.comparator import default_comparator
 from saealib.component._bindings import _binding_of
-from saealib.component.config import capture_configuration
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
+from saealib.core import Position, build_tree, capture_configuration
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import (
     EvaluateAll,

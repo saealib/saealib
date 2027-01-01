@@ -19,7 +19,7 @@ from _support.strategy_nodes import ScaledStrategy
 
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component import Component
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._random_streams import _derive_stream
 from saealib.execution.commit import ReplaceComponent

@@ -13,7 +13,7 @@ from saealib import (
 )
 from saealib.algorithm import GA
 from saealib.comparator import NSGA3, Comparator, SingleObjective
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.crossover import BLXAlpha
 from saealib.diagnostics import Severity
 from saealib.evaluator import Serial

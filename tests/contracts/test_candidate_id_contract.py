@@ -10,8 +10,8 @@ and ``Archive``/``ParetoArchive`` ``add()`` ``preserve_ids=True`` wiring.
 import numpy as np
 import pytest
 
+from saealib.core import IDAllocator
 from saealib.exceptions import ValidationError
-from saealib.identity import IDAllocator
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 
 # ---------------------------------------------------------------------------

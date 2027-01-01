@@ -46,9 +46,7 @@ from saealib.algorithm import PSO
 from saealib.algorithm.pymoo_algorithm import Pymoo
 from saealib.component._bindings import _observe
 from saealib.component.base import Component
-from saealib.component.config import capture_configuration
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
+from saealib.core import Position, build_tree, capture_configuration
 from saealib.diagnostics import Severity
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError

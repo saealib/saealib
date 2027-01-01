@@ -11,14 +11,14 @@ import numpy as np
 import pytest
 from _support.problems import single_symbol_object_space
 
-from saealib.population import Archive, PopulationAttribute
-from saealib.population.genome import DenseVectorBatch, ObjectBatch
-from saealib.space import (
+from saealib.core import (
     DistanceService,
     EquivalenceService,
     FingerprintService,
-    VectorSpace,
 )
+from saealib.population import Archive, PopulationAttribute
+from saealib.population.genome import DenseVectorBatch, ObjectBatch
+from saealib.space import VectorSpace
 
 
 def _attrs() -> list[PopulationAttribute]:

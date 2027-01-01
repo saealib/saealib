@@ -24,7 +24,8 @@ from _support.component_doubles import SingleObjectiveProblemStub
 from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib.acquisition import MeanPrediction
-from saealib.component import Position, standalone
+from saealib.component import standalone
+from saealib.core import Position
 from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.execution._random_streams import (

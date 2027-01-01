@@ -24,7 +24,7 @@ from saealib.comparator import (
     NSGA3,
     SingleObjective,
 )
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import ContractPath, Severity
 from saealib.evaluator import (
     Evaluator,

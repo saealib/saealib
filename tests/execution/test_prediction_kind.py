@@ -15,7 +15,6 @@ from _support.surrogate_fixtures import acquisition_call_arguments
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import (
-    EvaluationPlan,
     InequalityConstraint,
     Optimizer,
     Problem,
@@ -49,6 +48,7 @@ from saealib.algorithm import (
 )
 from saealib.evaluation_planner import (
     EvaluateAll,
+    EvaluationPlan,
     EvaluationPlanner,
     Ratio,
     TopK,

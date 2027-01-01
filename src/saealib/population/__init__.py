@@ -16,20 +16,16 @@ from saealib.population.population import (
 )
 from saealib.population.archive import (
     Archive,
-    ArchiveMixin,
     ParetoArchive,
-    ParetoMixin,
 )
 
 __all__ = [
     "Archive",
-    "ArchiveMixin",
     "DenseVectorBatch",
     "GenomeBatch",
     "Individual",
     "ObjectBatch",
     "ParetoArchive",
-    "ParetoMixin",
     "PermutationBatch",
     "Population",
     "PopulationAttribute",

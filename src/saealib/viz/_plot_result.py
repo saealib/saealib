@@ -9,7 +9,7 @@ import numpy as np
 
 from saealib.exceptions import ValidationError
 from saealib.result import Result
-from saealib.space import DenseNumericView
+from saealib.space.services import DenseNumericView
 from saealib.viz._common import _resolve_axes
 from saealib.viz._matplotlib import _require_matplotlib
 

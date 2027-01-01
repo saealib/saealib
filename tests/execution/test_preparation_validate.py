@@ -6,7 +6,7 @@ from _support.component_fixtures import PropertyCheckingInitializer
 from _support.problems import optional_constraint_sphere_problem
 from _support.strategy_builders import diagnostics_root, individual_strategy
 
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.execution.preparation import _checks, validate_preparation
 

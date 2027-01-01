@@ -18,8 +18,8 @@ from saealib import (
 from saealib.algorithm import GA
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.comparator import SingleObjective
-from saealib.component.position import Position
 from saealib.controller import Controller
+from saealib.core import Position
 from saealib.crossover import BLXAlpha
 from saealib.evaluation_planner import EvaluateAll
 from saealib.exceptions import ReplacementRejectedError

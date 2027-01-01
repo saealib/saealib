@@ -31,9 +31,8 @@ from saealib.component.base import (
     _suspended_role_context,
 )
 from saealib.component.config import _CONSTRUCTION_KEY
-from saealib.component.position import Position
+from saealib.core import Position, ProblemView
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.problem import ProblemView
 
 
 def _user_attributes(component: Component) -> dict[str, Any]:

@@ -36,7 +36,7 @@ from saealib.evaluation_planner import (
 )
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.driving import StepStatus
 from saealib.execution.islands import Islands
 from saealib.feedback import (
     ComparatorWorstFallback,
@@ -53,6 +53,7 @@ from saealib.strategy import (
     IndividualBased,
     OptimizationStrategy,
     PreSelection,
+    Proposal,
 )
 from saealib.surrogate.training_set import (
     LevelBased,

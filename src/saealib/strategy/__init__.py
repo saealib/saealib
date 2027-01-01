@@ -1,3 +1,4 @@
+from saealib.strategy._types import Progress, Proposal, ProposalResults
 from saealib.strategy.base import OptimizationStrategy
 from saealib.strategy.direct import (
     Direct,
@@ -13,5 +14,8 @@ __all__ = [
     "IndividualBased",
     "OptimizationStrategy",
     "PreSelection",
+    "Progress",
+    "Proposal",
+    "ProposalResults",
     "SteadyState",
 ]

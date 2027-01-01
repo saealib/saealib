@@ -11,7 +11,6 @@ from collections import defaultdict
 from pathlib import Path
 
 import saealib
-import saealib.identity
 
 SOURCE_ROOT = Path(saealib.__file__).resolve().parent
 
@@ -23,6 +22,7 @@ PUBLIC_PACKAGES = {
     "comparator": "Comparator",
     "component": "Component",
     "controller": "Controller",
+    "core": "OptimizationState",
     "crossover": "SBX",
     "decomposition": "Decomposition",
     "evaluation_planner": "EvaluateAll",
@@ -274,12 +274,13 @@ def test_single_public_path_and_removed_alias_routes():
         for packagename in saealib._SUBPACKAGES:
             package = importlib.import_module(f"saealib.{packagename}")
             assert not hasattr(package, alias), f"{packagename}.{alias}"
-    assert hasattr(saealib.identity, "CandidateIds")
+    assert hasattr(saealib.core, "CandidateIds")
+    assert importlib.util.find_spec("saealib.identity") is None
     assert not hasattr(saealib.population, "CandidateIds")
     assert not hasattr(
         importlib.import_module("saealib.population.population"), "CandidateIds"
     )
-    assert not hasattr(saealib.identity, "PopulationAttribute")
+    assert not hasattr(saealib.core, "PopulationAttribute")
     assert saealib.PopulationAttribute is saealib.population.PopulationAttribute
 
 
@@ -358,6 +359,20 @@ def test_private_module_boundaries_and_removed_public_modules():
                 and not node.target.id.startswith("_")
             ):
                 public_definitions.append(node.target.id)
-        assert public_definitions, (
-            f"{relative} is a public module with only private definitions"
-        )
+        if not public_definitions:
+            namespace = next(
+                (
+                    ast.literal_eval(node.value)
+                    for node in tree.body
+                    if isinstance(node, ast.Assign)
+                    and any(
+                        isinstance(target, ast.Name) and target.id == "__all__"
+                        for target in node.targets
+                    )
+                ),
+                None,
+            )
+            assert namespace, (
+                f"{relative} is a public module with only private definitions"
+            )
+            assert not any(name.startswith("_") for name in namespace)

@@ -24,7 +24,7 @@ from saealib.algorithm import (
 from saealib.comparator import SingleObjective
 from saealib.crossover import BLXAlpha, Crossover
 from saealib.evaluation_planner import EvaluateAll
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.driving import StepStatus
 from saealib.initializer import (
     LHS,
     Random,
@@ -40,7 +40,7 @@ from saealib.parent_selection import (
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.repair import Repair
-from saealib.strategy import Direct
+from saealib.strategy import Direct, Proposal
 from saealib.survivor_selection import Truncation
 
 

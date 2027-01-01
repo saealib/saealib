@@ -16,7 +16,7 @@ from _support.driven_runtimes import ScriptedOptimizer, commit_runtime
 from _support.narrowing import root_strategy
 from _support.strategy_nodes import ScaledStrategy
 
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.exceptions import (
     ConfigurationError,
     ValidationError,

@@ -24,7 +24,6 @@ from _support.strategy_nodes import FixedStrategy
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import (
-    EvaluationPlan,
     InequalityConstraint,
     Islands,
     Optimizer,
@@ -37,10 +36,10 @@ from saealib import (
 from saealib.algorithm import GA
 from saealib.algorithm.base import Algorithm
 from saealib.crossover import SBX
-from saealib.evaluation_planner import Fidelity, FidelityPromotion
+from saealib.evaluation_planner import EvaluationPlan, Fidelity, FidelityPromotion
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.driving import StepStatus
 from saealib.initializer import (
     Genome,
     Initializer,
@@ -56,7 +55,7 @@ from saealib.population import (
 )
 from saealib.space import ObjectSpace
 from saealib.space.space import RepresentationSpec
-from saealib.strategy import Direct, OptimizationStrategy
+from saealib.strategy import Direct, OptimizationStrategy, Proposal
 from saealib.survivor_selection import Truncation
 
 

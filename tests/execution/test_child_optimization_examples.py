@@ -16,10 +16,10 @@ from saealib import (
 )
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializer import Random
+from saealib.strategy import Proposal
 
 
 class _Alternating(Optimizer):

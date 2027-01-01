@@ -14,9 +14,9 @@ from saealib import (
 )
 from saealib.component import Component
 from saealib.evaluator import EvaluationResult, Evaluator
-from saealib.execution.driving import Proposal, StepStatus
+from saealib.execution.driving import StepStatus
 from saealib.initializer import LHS
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 
 _PROBLEM = Problem(
     func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),

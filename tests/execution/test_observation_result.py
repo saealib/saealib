@@ -23,10 +23,10 @@ from saealib.comparator import (
     WeightedSum,
 )
 from saealib.comparator.constraint_rule import FeasibilityFirst
-from saealib.component.position import Position
+from saealib.core import OptimizationState, Position
 from saealib.evaluator import Serial
 from saealib.execution.history import History
-from saealib.execution.observation import OptimizationState, _ReadOnlyCollection
+from saealib.execution.observation import _ReadOnlyCollection
 from saealib.initializer import LHS
 from saealib.mutation import Uniform
 from saealib.population import Archive, PopulationAttribute

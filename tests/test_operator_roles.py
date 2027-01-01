@@ -25,9 +25,8 @@ from saealib.component._bindings import (
     _binding_of,
     _BindingStore,
 )
-from saealib.component.parameters import settable_parameters
-from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
+from saealib.core import Position, settable_parameters
 from saealib.crossover import (
     SBX,
     BLXAlpha,

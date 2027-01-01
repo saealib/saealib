@@ -15,8 +15,7 @@ from saealib.component._bindings import (
     _binding_of,
     _BindingStore,
 )
-from saealib.component.config import capture_configuration
-from saealib.component.tree import build_tree
+from saealib.core import build_tree, capture_configuration
 from saealib.evaluator import Serial
 from saealib.execution.preparation import preparation_diagnostics
 

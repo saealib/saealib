@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 
-from saealib import RoleCallEvent
+from saealib.core import RoleCallEvent
 from saealib.evaluator import (
     Async,
     Joblib,

@@ -22,12 +22,10 @@ from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
     Optimizer,
-    ProblemView,
     max_gen,
 )
 from saealib.comparator import SingleObjective
-from saealib.component.position import Position
-from saealib.component.tree import ComponentTree
+from saealib.core import ComponentTree, Position, ProblemView
 from saealib.evaluator import Serial
 from saealib.execution.driving import StepStatus
 from saealib.execution.islands import Islands

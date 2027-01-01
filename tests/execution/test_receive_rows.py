@@ -28,19 +28,18 @@ from saealib.callback import (
     PostEvaluationRequestEvent,
 )
 from saealib.component import Component
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializer import Genome, Random
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
-from saealib.strategy import SteadyState
+from saealib.strategy import Proposal, SteadyState
 from saealib.strategy.direct import Direct
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global

@@ -32,7 +32,7 @@ from saealib import (
 from saealib.component import Component
 from saealib.component.config import _construction_argument_value
 from saealib.component.parameters import runtime_parameters, updates
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,

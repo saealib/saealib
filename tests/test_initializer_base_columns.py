@@ -12,9 +12,9 @@ from saealib import (
 from saealib.algorithm import GA
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import PSO
+from saealib.core import OptimizationState
 from saealib.crossover import BLXAlpha, Order
 from saealib.execution.driving import Optimizer
-from saealib.execution.observation import OptimizationState
 from saealib.initializer import (
     Genome,
     Random,

@@ -50,7 +50,7 @@ strategy = sl.strategy.IndividualBased(0.1)
 
 The public namespaces are `saealib.acquisition`, `saealib.algorithm`,
 `saealib.benchmarks`, `saealib.callback`, `saealib.comparator`,
-`saealib.component`, `saealib.controller`, `saealib.crossover`,
+`saealib.component`, `saealib.controller`, `saealib.core`, `saealib.crossover`,
 `saealib.evaluator`, `saealib.execution`, `saealib.feedback`, `saealib.indicators`,
 `saealib.initializer`, `saealib.mutation`, `saealib.evaluation_planner`,
 `saealib.population`, `saealib.problem`, `saealib.repair`, `saealib.parent_selection`,
@@ -63,7 +63,7 @@ entry points, events, commands, and data types.
 ## 3. Framework and runtime extension APIs
 
 Use `saealib.component` for the component base class, roles, parameters,
-positions, configuration values, and `standalone`:
+and `standalone`:
 
 ```python
 from saealib.component import (
@@ -72,6 +72,19 @@ from saealib.component import (
     RoleMethod,
     runtime_parameters,
     standalone,
+)
+```
+
+Use `saealib.core` for shared framework types such as positions,
+configuration values, component trees, observation states, problem views,
+archive mixins, identity helpers, and space service protocols:
+
+```python
+from saealib.core import (
+    OptimizationState,
+    Position,
+    ProblemView,
+    RoleCallEvent,
 )
 ```
 

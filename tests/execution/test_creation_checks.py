@@ -22,19 +22,19 @@ from saealib import (
 )
 from saealib.acquisition import LowerConfidenceBound, MeanPrediction
 from saealib.algorithm import DuplicateElimination
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import EvaluationPlan, Ratio
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import Proposal
 from saealib.initializer import Random
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.strategy import (
     Direct,
     GenerationBased,
+    Proposal,
 )
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Composite

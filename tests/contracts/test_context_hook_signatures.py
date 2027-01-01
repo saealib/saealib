@@ -151,5 +151,7 @@ def test_training_sets_keep_their_required_comparator_rejections():
         _call_dynamic(ReferencePointComparison().build, archive, None)
 
 
-def test_optimization_state_stays_exported():
-    assert "OptimizationState" in saealib._LAZY_EXPORTS
+def test_optimization_state_is_public_from_core():
+    assert "OptimizationState" in saealib.core.__all__
+    assert "OptimizationState" not in saealib._LAZY_EXPORTS
+    assert "OptimizationState" not in saealib.__all__

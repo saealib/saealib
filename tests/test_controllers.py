@@ -18,7 +18,6 @@ from saealib import (
     SetParameter,
     max_gen,
 )
-from saealib.component.position import Position
 from saealib.controller import (
     Controller,
     FixedSchedule,
@@ -27,8 +26,8 @@ from saealib.controller import (
     Stagnation,
     Threshold,
 )
+from saealib.core import OptimizationState, Position
 from saealib.exceptions import ValidationError
-from saealib.execution.observation import OptimizationState
 from saealib.initializer import LHS
 from saealib.registry import build, to_spec
 from saealib.strategy import Direct

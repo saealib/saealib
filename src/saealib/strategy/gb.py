@@ -16,7 +16,6 @@ from saealib.component.parameters import updates
 from saealib.diagnostics import Diagnostic
 from saealib.evaluation_planner import EvaluateAll
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import Proposal
 from saealib.feedback import (
     Predicted,
     TrueOnly,
@@ -27,6 +26,7 @@ from saealib.strategy._predicted_constraints import (
     _score_candidates,
     _with_predicted_constraints,
 )
+from saealib.strategy._types import Proposal
 from saealib.strategy.base import OptimizationStrategy
 from saealib.strategy.direct import (
     _needs_every_value,

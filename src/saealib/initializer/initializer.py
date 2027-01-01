@@ -12,10 +12,10 @@ from saealib.exceptions import ValidationError
 from saealib.initializer.base import Initializer
 from saealib.population import Population
 from saealib.problem import Problem
-from saealib.space import BoundsService
 from saealib.space.representation import (
     RepresentationSpec,
 )
+from saealib.space.services import BoundsService
 from saealib.space.vector import _require_finite_bounds
 
 _MAX_QMC_SEED = int(np.iinfo(np.int64).max)

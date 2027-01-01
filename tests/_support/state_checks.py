@@ -9,8 +9,8 @@ import pytest
 
 from saealib.component.base import Component
 from saealib.component.config import _CONSTRUCTION_KEY
-from saealib.component.position import Position
 from saealib.component.tree import _instance_dictionary
+from saealib.core import Position
 from saealib.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
@@ -31,7 +31,7 @@ def observation_state(
     derivation_version: int = 1,
     explicit_seeds: Any = (),
 ):
-    from saealib.execution.observation import OptimizationState
+    from saealib.core import OptimizationState
 
     return OptimizationState(
         step=1,

@@ -19,14 +19,13 @@ from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import Serial
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializer import Random
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.population import Population
-from saealib.strategy import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy, Proposal
 from saealib.strategy.direct import Direct
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global

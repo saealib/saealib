@@ -24,14 +24,11 @@ from saealib.callback import (
 )
 from saealib.evaluator import EvaluationStatus, Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import (
-    Proposal,
-    StepStatus,
-)
+from saealib.execution.driving import StepStatus
 from saealib.initializer import Random
 from saealib.population import Population
 from saealib.result import Result
-from saealib.strategy import Direct, OptimizationStrategy
+from saealib.strategy import Direct, OptimizationStrategy, Proposal
 
 _STATUS_CODES = {
     EvaluationStatus.PENDING: 0,

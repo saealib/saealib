@@ -10,7 +10,12 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib.component import Component, ComponentTree, Position, build_tree
+from saealib.component import Component
+from saealib.core import (
+    ComponentTree,
+    Position,
+    build_tree,
+)
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 

@@ -146,6 +146,6 @@ idx, dist = arc.get_knn(np.array([0.1, 0.2]), k=1)
 - {py:class}`saealib.Individual`
 - {py:class}`saealib.PopulationAttribute`
 - {py:class}`saealib.Archive`
-- {py:class}`saealib.ArchiveMixin`
+- {py:class}`saealib.core.ArchiveMixin`
 - {py:class}`saealib.ParetoArchive`
-- {py:class}`saealib.ParetoMixin`
+- {py:class}`saealib.core.ParetoMixin`

@@ -13,6 +13,7 @@ from _support.surrogate_fixtures import acquisition_call_arguments, score_in_dir
 
 from saealib import standalone
 from saealib.comparator import SingleObjective
+from saealib.core import ServiceRegistry
 from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, Population, PopulationAttribute
@@ -21,7 +22,6 @@ from saealib.problem import EqualityConstraint, InequalityConstraint, Problem
 from saealib.space import PermutationSpace, SequenceSpace
 from saealib.space.permutation import _PermutationFeatureEncoder
 from saealib.space.sequence import _SequenceFeatureEncoder
-from saealib.space.space import ServiceRegistry
 from saealib.surrogate.training_set import (
     ArchiveObjective,
     ConstraintObjective,

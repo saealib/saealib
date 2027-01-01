@@ -43,7 +43,7 @@ from saealib.algorithm.pso import (
     PSO,
     _particle_columns,
 )
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.crossover import BLXAlpha, Order
 from saealib.evaluation_planner import EvaluationPlanner
 from saealib.evaluator import (

@@ -15,12 +15,13 @@ from _algorithm_boundary import ask as algorithm_ask
 
 from saealib.algorithm.ga import GA
 from saealib.algorithm.pso import PSO
+from saealib.core import BoundsService
 from saealib.crossover.crossover import SBX
 from saealib.mutation.mutation import Polynomial
 from saealib.parent_selection import Tournament
 from saealib.population import PopulationAttribute
 from saealib.problem.problem import Problem
-from saealib.space import BoundsService, VectorSpace
+from saealib.space import VectorSpace
 from saealib.survivor_selection import Truncation
 
 

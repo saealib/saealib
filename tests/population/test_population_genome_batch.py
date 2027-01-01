@@ -7,6 +7,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from saealib.core import DenseNumericView
 from saealib.exceptions import ValidationError
 from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import (
@@ -16,7 +17,6 @@ from saealib.population.genome import (
     PermutationBatch,
     VariableLengthBatch,
 )
-from saealib.space.services import DenseNumericView
 
 
 def _dense_population(capacity: int = 2) -> Population:

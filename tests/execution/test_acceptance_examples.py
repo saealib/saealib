@@ -31,6 +31,7 @@ from saealib.algorithm import GA
 from saealib.algorithm.base import Algorithm
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.component.parameters import runtime_parameters
+from saealib.core import BoundsService, ProblemView
 from saealib.crossover import BLXAlpha
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
@@ -54,9 +55,8 @@ from saealib.population import (
     VariableLengthBatch,
 )
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
-from saealib.problem import Problem, ProblemView
+from saealib.problem import Problem
 from saealib.space import SequenceSpace
-from saealib.space.services import BoundsService
 from saealib.strategy.direct import Direct
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global

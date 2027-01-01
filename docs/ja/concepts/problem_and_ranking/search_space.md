@@ -15,7 +15,7 @@ page_type: concept
 `ServiceRegistry` は空間が提供するサービスを名前で登録します。
 サンプリング、検証、複製、同値性、距離、ゲノムのシリアライズなどはSearchSpace servicesとして、必要な空間が公開します。
 `EvaluationAdapter` は評価境界で`GenomeBatch`を評価要求のデータへ変換するAdapterです。
-`FeatureEncoder` は `saealib.space.services` で定義する `Protocol` で、`saealib.space.FeatureEncoder` として公開されます。
+`FeatureEncoder` は `saealib.space.FeatureEncoder` として公開される `Protocol` です。
 `FeatureEncoder` は `SearchSpace.services` にサービスとして登録・解決され、代理モデルが学習できる特徴を決めます。
 `FeatureEncoder` はAdapterインスタンスではありません。
 公開importは `from saealib.space import FeatureEncoder` です。

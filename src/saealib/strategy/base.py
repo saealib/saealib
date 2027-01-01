@@ -14,11 +14,11 @@ from saealib.component.roles import (
 )
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import (
+    from saealib.population.population import Population
+    from saealib.strategy._types import (
         Proposal,
         ProposalResults,
     )
-    from saealib.population.population import Population
 
 
 class OptimizationStrategy(Component):

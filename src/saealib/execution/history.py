@@ -19,7 +19,7 @@ from saealib.population.population import (
     _rows_with_value,
 )
 from saealib.problem.constraint import _best_feasible_row, _feasible_rows
-from saealib.space import DenseNumericView
+from saealib.space.services import DenseNumericView
 from saealib.surrogate.prediction import _objective_values_only
 
 SUPPORTED_HISTORY_CHANNELS = frozenset(

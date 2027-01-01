@@ -28,9 +28,7 @@ from saealib.comparator import (
 )
 from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.component._bindings import _BindingStore
-from saealib.component.config import capture_configuration
-from saealib.component.position import Position
-from saealib.component.tree import build_tree
+from saealib.core import Position, build_tree, capture_configuration
 from saealib.evaluator import (
     EvaluationResult,
     Serial,

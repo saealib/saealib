@@ -10,17 +10,17 @@ from _evaluator_limits import _runtime_configured
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import max_gen
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.evaluator import Serial
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.execution.islands import Islands
 from saealib.initializer import Random
 from saealib.population import Population
 from saealib.problem import Problem
+from saealib.strategy import Proposal
 
 
 def _problem(*, hard_max_fe: int | None = None) -> Problem:

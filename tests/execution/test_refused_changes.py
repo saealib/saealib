@@ -31,7 +31,7 @@ from saealib.callback import (
     RunStartEvent,
 )
 from saealib.component.parameters import runtime_parameters, updates
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import (
     ConfigurationError,

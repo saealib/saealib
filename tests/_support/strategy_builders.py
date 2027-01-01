@@ -15,7 +15,7 @@ from saealib.algorithm import (
     PSO,
     GenomeGA,
 )
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.crossover import BLXAlpha, Order
 from saealib.crossover.crossover import Crossover
 from saealib.diagnostics import Severity

@@ -22,14 +22,18 @@ from _support.strategy_builders import baseline_ga
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import (
-    EvaluationPlan,
     Optimizer,
     load_preset,
     max_gen,
     minimize,
 )
-from saealib.component.position import Position
-from saealib.evaluation_planner import EvaluationPlanner, Fidelity, FidelityPromotion
+from saealib.core import Position
+from saealib.evaluation_planner import (
+    EvaluationPlan,
+    EvaluationPlanner,
+    Fidelity,
+    FidelityPromotion,
+)
 from saealib.evaluation_planner import Fidelity as PlanningFidelityEvaluation
 from saealib.evaluation_planner import FidelityPromotion as PlanningFidelityPromotion
 from saealib.exceptions import (

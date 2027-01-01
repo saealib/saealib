@@ -24,11 +24,11 @@ from saealib.algorithm import (
     GA,
     PSO,
 )
+from saealib.core import OptimizationState as DrivenObservation
 from saealib.crossover import BLXAlpha
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Optimizer as DrivenOptimizer
-from saealib.execution.observation import OptimizationState as DrivenObservation
 from saealib.initializer import LHS
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential

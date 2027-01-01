@@ -15,7 +15,7 @@ from _support.strategy_builders import (
     tournament_genome_algorithm,
 )
 
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
 from saealib.execution.preparation import _checks, preparation_diagnostics

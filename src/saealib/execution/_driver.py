@@ -66,6 +66,7 @@ from typing import Any, NamedTuple, NoReturn
 
 import numpy as np
 
+from saealib._identity import IDAllocator
 from saealib.callback import (
     CallbackManager,
     GenerationEndEvent,
@@ -208,9 +209,6 @@ from saealib.execution.commit import (
 )
 from saealib.execution.driving import (
     Optimizer,
-    Progress,
-    Proposal,
-    ProposalResults,
     StepStatus,
     _bind_optimizer_runtime,
     _initial_replicates,
@@ -230,7 +228,6 @@ from saealib.execution.preparation._components import _required_component_diagno
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
-from saealib.identity import IDAllocator
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.archive import _validate_column_data
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
@@ -244,6 +241,7 @@ from saealib.population.population import (
     _same_column_spec,
 )
 from saealib.problem.problem import _problem_identity
+from saealib.strategy._types import Progress, Proposal, ProposalResults
 from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
 from saealib.termination import _known_max_fe
 from saealib.transition import _issue_and_wait, _outcome, _split_request
@@ -7004,7 +7002,7 @@ def _source_row_values(
             else:
                 values[name] = np.asarray(column[row]).copy()
         elif name == "x" and payload is not None and payload_index is not None:
-            from saealib.space import DenseNumericView
+            from saealib.space.services import DenseNumericView
 
             view_service = getattr(archive, "space", None)
             services = getattr(view_service, "services", None)

@@ -71,7 +71,7 @@ from saealib.acquisition import (
     gp_ucb_beta_schedule,
 )
 from saealib.algorithm import PSO
-from saealib.component.position import Position
+from saealib.core import Position
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import (
     EvaluateAll,
@@ -87,10 +87,7 @@ from saealib.exceptions import (
 from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
-    ProposalResults,
-    StepStatus,
-)
+from saealib.execution.driving import StepStatus
 from saealib.feedback import (
     Mixed,
     NoFeedback,
@@ -102,6 +99,7 @@ from saealib.population import Population, PopulationAttribute
 from saealib.strategy import (
     IndividualBased,
     PreSelection,
+    ProposalResults,
 )
 from saealib.surrogate import (
     RBF,

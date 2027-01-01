@@ -18,7 +18,6 @@ from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import Serial
 from saealib.execution.driving import (
     Optimizer,
-    Proposal,
     StepStatus,
 )
 from saealib.initializer import Random
@@ -28,6 +27,7 @@ from saealib.population import Population
 from saealib.strategy import (
     Direct,
     OptimizationStrategy,
+    Proposal,
 )
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global

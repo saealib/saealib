@@ -29,7 +29,7 @@ def test_vocabulary_modules_import_in_either_order(order: tuple[str, str]) -> No
 @pytest.mark.parametrize(
     ("name", "module", "root_exported"),
     [
-        ("ProblemView", "saealib.problem", True),
+        ("ProblemView", "saealib.core", False),
         ("Post", "saealib.crossover", False),
         ("Post", "saealib.mutation", False),
         ("PostFitSurrogate", "saealib.surrogate", False),

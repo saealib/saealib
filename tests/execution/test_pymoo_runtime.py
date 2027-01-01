@@ -60,8 +60,8 @@ from saealib.comparator.constraint_rule import (
     Penalty,
     StochasticRanking,
 )
-from saealib.component.position import Position
 from saealib.component.roles import roles_of
+from saealib.core import Position, ProblemView
 from saealib.diagnostics import Severity
 from saealib.evaluator import Serial
 from saealib.exceptions import (
@@ -77,10 +77,7 @@ from saealib.execution.commit import (
     _AppendUnevaluatedRows,
 )
 from saealib.execution.driving import Optimizer as DrivenOptimizer
-from saealib.execution.driving import (
-    ProposalResults,
-    StepStatus,
-)
+from saealib.execution.driving import StepStatus
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.feedback import (
     FeedbackResult,
@@ -90,13 +87,17 @@ from saealib.initializer import Random as DrivenRandom
 from saealib.parent_selection import Sequential
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
-from saealib.problem import Problem, ProblemView, ViolationAggregator
+from saealib.problem import (
+    Problem,
+    ViolationAggregator,
+)
 from saealib.problem.constraint import (
     EqualityConstraint,
     InequalityConstraint,
 )
 from saealib.strategy import (
     PreSelection,
+    ProposalResults,
     SteadyState,
 )
 from saealib.strategy.direct import Direct

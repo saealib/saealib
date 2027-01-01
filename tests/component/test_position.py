@@ -8,7 +8,12 @@ from typing import Any, cast
 
 import pytest
 
-from saealib.component import Attribute, Index, Key, Position
+from saealib.core import (
+    Attribute,
+    Index,
+    Key,
+    Position,
+)
 from saealib.exceptions import ValidationError
 
 

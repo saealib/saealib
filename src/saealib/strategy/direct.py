@@ -16,7 +16,6 @@ from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import EvaluationResult
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._active import _current_optimization
-from saealib.execution.driving import Proposal
 from saealib.feedback import (
     FeedbackResult,
     TrueOnly,
@@ -28,6 +27,7 @@ from saealib.population.population import (
     UNKNOWN_SOURCE_CODE,
 )
 from saealib.registry import register
+from saealib.strategy._types import Proposal
 from saealib.strategy.base import OptimizationStrategy
 from saealib.surrogate._prediction_meaning import _declares
 

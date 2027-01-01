@@ -11,7 +11,7 @@ from saealib.crossover._crossover import (
 )
 from saealib.crossover._deap_crossover import Deap
 from saealib.crossover._order import Order
-from saealib.crossover.pymoo_crossover import Pymoo
+from saealib.crossover._pymoo_crossover import Pymoo
 
 __all__ = [
     "SBX",

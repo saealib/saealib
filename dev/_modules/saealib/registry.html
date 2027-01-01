@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.registry &#8212; saealib 0.1.1.dev275+g926064518 documentation</title>
+    <title>saealib.registry &#8212; saealib 0.1.1.dev276+gfeeb17ee8 documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=bf0f5fce"></script>
+    <script src="../../_static/documentation_options.js?v=0dd54a0f"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1163,12 +1163,23 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">_DEFAULT_MANAGER_METADATA</span> <span class="o">=</span> <span class="s2">&quot;_default_surrogate_manager&quot;</span>
+<span class="n">_DEFAULT_TARGETS_METADATA</span> <span class="o">=</span> <span class="s2">&quot;_default_surrogate_targets&quot;</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_with_default_manager_metadata</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``spec`` marked as a framework-default surrogate manager.&quot;&quot;&quot;</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_default_manager_metadata</span><span class="p">(</span>
+    <span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">default</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">targets</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``spec`` marked with framework-default manager metadata.&quot;&quot;&quot;</span>
+    <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">default</span><span class="p">:</span>
+        <span class="n">metadata</span><span class="p">[</span><span class="n">_DEFAULT_MANAGER_METADATA</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="n">targets</span><span class="p">:</span>
+        <span class="n">metadata</span><span class="p">[</span><span class="n">_DEFAULT_TARGETS_METADATA</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">marked</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
-    <span class="n">marked</span><span class="p">[</span><span class="s2">&quot;_registry_stage_metadata&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">_DEFAULT_MANAGER_METADATA</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+    <span class="n">marked</span><span class="p">[</span><span class="s2">&quot;_registry_stage_metadata&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">metadata</span>
     <span class="k">return</span> <span class="n">marked</span>
 
 
@@ -1223,9 +1234,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">result</span> <span class="o">=</span> <span class="n">_construct_from_params</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">type_name</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
         <span class="n">restore</span> <span class="o">=</span> <span class="n">metadata</span>
         <span class="n">marked</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">marked_targets</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metadata</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
             <span class="n">restore</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">metadata</span><span class="p">)</span>
             <span class="n">marked</span> <span class="o">=</span> <span class="n">restore</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">_DEFAULT_MANAGER_METADATA</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+            <span class="n">marked_targets</span> <span class="o">=</span> <span class="n">restore</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">_DEFAULT_TARGETS_METADATA</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">_with_built_setting</span><span class="p">(</span>
             <span class="n">_restore_metadata</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">restore</span><span class="p">,</span> <span class="n">type_name</span><span class="p">),</span> <span class="n">spec</span>
         <span class="p">)</span>
@@ -1237,6 +1250,14 @@ window.runMermaid = runMermaid;</script>
 
             <span class="k">if</span> <span class="n">_matches_default_manager_settings</span><span class="p">(</span><span class="n">result</span><span class="p">):</span>
                 <span class="n">_mark_default_manager</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">marked_targets</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.manager</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+                <span class="n">_mark_library_targets</span><span class="p">,</span>
+                <span class="n">_matches_library_targets</span><span class="p">,</span>
+            <span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">_matches_library_targets</span><span class="p">(</span><span class="n">result</span><span class="p">):</span>
+                <span class="n">_mark_library_targets</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)):</span>
         <span class="k">return</span> <span class="n">_build_value</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
@@ -1889,15 +1910,20 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
     <span class="n">spec</span> <span class="o">=</span> <span class="n">_with_setting_spec</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">active</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">root</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.manager</span><span class="w"> </span><span class="kn">import</span> <span class="n">_is_default_manager</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.surrogate.manager</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">_has_library_targets</span><span class="p">,</span>
+            <span class="n">_is_default_manager</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
         <span class="n">_is_default_manager</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="p">(</span>
-        <span class="n">_is_default_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="ow">and</span> <span class="n">_is_default_manager</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
-        <span class="ow">and</span> <span class="s2">&quot;_registry_stage_metadata&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spec</span>
-    <span class="p">):</span>
-        <span class="n">spec</span> <span class="o">=</span> <span class="n">_with_default_manager_metadata</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+        <span class="n">_has_library_targets</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="s2">&quot;_registry_stage_metadata&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spec</span><span class="p">:</span>
+        <span class="n">marked</span> <span class="o">=</span> <span class="n">_is_default_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_is_default_manager</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
+        <span class="n">marked_targets</span> <span class="o">=</span> <span class="n">_has_library_targets</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_has_library_targets</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">marked</span> <span class="ow">or</span> <span class="n">marked_targets</span><span class="p">:</span>
+            <span class="n">spec</span> <span class="o">=</span> <span class="n">_with_default_manager_metadata</span><span class="p">(</span>
+                <span class="n">spec</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">marked</span><span class="p">,</span> <span class="n">targets</span><span class="o">=</span><span class="n">marked_targets</span>
+            <span class="p">)</span>
     <span class="k">return</span> <span class="n">spec</span>
 
 

@@ -781,6 +781,7 @@ def test_history_member_names_guide_to_table_and_append_stays_unwrapped() -> Non
 
     for action in (
         lambda: history.channel("summary"),  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
+        lambda: _call_with_old_keyword(history.append, channel="summary", gen=1),
         lambda: _call_with_old_keyword(
             history.append_block, channel="summary", blocks={}
         ),
@@ -793,9 +794,23 @@ def test_history_member_names_guide_to_table_and_append_stays_unwrapped() -> Non
         assert "channel" in str(raised.value)
         assert "table" in str(raised.value)
 
+    with pytest.raises(TypeError) as append_channel:
+        _call_with_old_keyword(history.append, channel="summary", gen=1)
+    assert str(append_channel.value) == (
+        "History.append() got an unexpected keyword argument 'channel'; "
+        "use 'table' instead"
+    )
+
     assert not hasattr(History.append, "__wrapped__")
     history.append("summary", gen=1, fe=2)
     assert history.table("summary")["gen"].tolist() == [1]
+
+    column_history = History(("summary",))
+    column_history.append("summary", gen=1, channel=7)
+    column_history.append(table="summary", gen=2, channel=8)
+    columns = column_history.table("summary")
+    assert columns["gen"].tolist() == [1, 2]
+    assert columns["channel"].tolist() == [7, 8]
 
 
 def test_surrogate_prediction_member_names_guide_to_quantities() -> None:
@@ -894,6 +909,7 @@ def test_wrapped_callables_keep_signatures_and_source() -> None:
         run_trial: {"record"},
         ExperimentConfig: {"record"},
         History: {"tables"},
+        History.append: {"table"},
         SurrogatePrediction: {"quantities"},
         Result.history_series: {"table"},
         plot_history: {"table"},
@@ -904,6 +920,10 @@ def test_wrapped_callables_keep_signatures_and_source() -> None:
         assert names <= set(parameters)
         assert not set(old_names) & set(parameters)
 
+    assert str(inspect.signature(History.append)) == (
+        "(self, table: 'str', **columns: 'float | int') -> 'None'"
+    )
+
     for callable_object, source_start in (
         (saealib.minimize, "def minimize("),
         (saealib.maximize, "def maximize("),
@@ -911,6 +931,7 @@ def test_wrapped_callables_keep_signatures_and_source() -> None:
         (run_trial, "def run_trial("),
         (ExperimentConfig, "@dataclass(frozen=True)\nclass ExperimentConfig:"),
         (History, "class History:"),
+        (History.append, "def append("),
         (SurrogatePrediction, "@dataclass\nclass SurrogatePrediction:"),
         (Result.history_series, "def history_series("),
         (plot_history, "def plot_history("),

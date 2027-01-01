@@ -13,7 +13,7 @@ import copy
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import wraps
-from typing import Any, NamedTuple, TypeVar, cast
+from typing import Any, NamedTuple, NoReturn, TypeVar, cast
 
 from saealib.exceptions import ConfigurationError, ValidationError
 
@@ -1626,6 +1626,13 @@ def _wrap_keyword_member_check(
         return function(*args, **kwargs)
 
     return cast(_Function, checked)
+
+
+def _missing_history_table_error(columns: Mapping[str, Any]) -> NoReturn:
+    for name in columns:
+        if name in _RENAMED_MEMBER_NAMES:
+            _check_member("history", name, "keyword", owner="History.append")
+    raise TypeError("History.append() missing 1 required positional argument: 'table'")
 
 
 def _old_registered_replacement(name: str) -> str | None:

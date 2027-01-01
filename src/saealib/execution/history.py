@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Iterator, Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, cast
@@ -10,6 +11,7 @@ import numpy as np
 
 from saealib._migration import (
     _install_retired_member_descriptors,
+    _missing_history_table_error,
     _visible_instance_dir,
     _wrap_keyword_member_check,
 )
@@ -26,6 +28,8 @@ from saealib.population._population import (
 from saealib.problem.constraint import _best_feasible_row, _feasible_rows
 from saealib.space._services import DenseNumericView
 from saealib.surrogate._prediction import _objective_values_only
+
+_MISSING_TABLE = object()
 
 SUPPORTED_HISTORY_TABLES = frozenset(
     {
@@ -147,8 +151,12 @@ class History:
         """Return whether a table is enabled."""
         return name in self._enabled
 
-    def append(self, table: str, **columns: float | int) -> None:
+    def append(
+        self, table: str = cast(str, _MISSING_TABLE), **columns: float | int
+    ) -> None:
         """Append one row to an enabled table."""
+        if table is _MISSING_TABLE:
+            _missing_history_table_error(columns)
         if not self.is_enabled(table):
             return
 
@@ -719,5 +727,15 @@ History.get = _wrap_keyword_member_check(
 )
 History.records = _wrap_keyword_member_check(
     History.records, scope="history", owner="History.records"
+)
+# Keep the required-table signature while the sentinel catches missing-table calls.
+_append_signature = inspect.signature(History.append)
+cast(Any, History.append).__signature__ = _append_signature.replace(
+    parameters=[
+        parameter.replace(default=inspect.Parameter.empty)
+        if parameter.name == "table"
+        else parameter
+        for parameter in _append_signature.parameters.values()
+    ]
 )
 _install_retired_member_descriptors(History, "history")

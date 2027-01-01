@@ -12,7 +12,7 @@ from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
-from saealib.execution.preparation._common import (
+from saealib.execution.preparation._declaration_helpers import (
     _MISSING,
     _declaration,
     _declaration_positions,

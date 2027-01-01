@@ -21,7 +21,7 @@ from saealib.component.tree import ComponentTree
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
 from saealib.execution._optimization_parts import _OptimizationPart
-from saealib.execution.preparation._common import _read_declaration
+from saealib.execution.preparation._declaration_helpers import _read_declaration
 from saealib.space.vector import VectorSpace
 from saealib.transform import Transform
 

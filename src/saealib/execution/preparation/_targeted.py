@@ -37,7 +37,7 @@ def _diagnostic(
 
 
 def _feature_width(part: _OptimizationPart, problem: Any) -> int | None:
-    from saealib.execution.preparation._common import _strategy_component
+    from saealib.execution.preparation._declaration_helpers import _strategy_component
 
     space = getattr(problem, "space", None)
     found = _strategy_component(part)

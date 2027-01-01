@@ -9,7 +9,7 @@ from saealib.component._representation import _component_representation_requirem
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.execution._optimization_parts import _OptimizationPart
-from saealib.execution.preparation._common import (
+from saealib.execution.preparation._declaration_helpers import (
     _MISSING,
     _cannot_verify_requirement,
     _declaration_positions,

@@ -17,7 +17,7 @@ from saealib.component.position import Position
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
 from saealib.execution._optimization_parts import _OptimizationPart
-from saealib.execution.preparation._common import (
+from saealib.execution.preparation._declaration_helpers import (
     _cannot_verify_requirement,
     _read_declaration,
     _uncertainty_requirement,

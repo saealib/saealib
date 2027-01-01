@@ -757,7 +757,7 @@ def build_strategy(
     kwargs = {
         "algorithm": algorithm,
         "evaluation_planner": planner,
-        "feedback_builder": feedback,
+        "feedback": feedback,
     }
     if config.strategy in {"ib", "gb", "ps"}:
         kwargs.update(surrogate_manager=manager, acquisition=acquisition)
@@ -803,7 +803,7 @@ def build_change_command(config: CaseConfig, problem: Problem) -> Any:
         strategy = Direct(
             algorithm=replacement,
             evaluation_planner=build_planner(config.planner),
-            feedback_builder=build_feedback(config.feedback),
+            feedback=build_feedback(config.feedback),
         )
         return ReplaceComponent("strategy", strategy)
     return ReplaceComponent("strategy.algorithm", replacement)

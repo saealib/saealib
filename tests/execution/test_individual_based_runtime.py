@@ -1334,7 +1334,7 @@ def test_predicted_constraint_values_leave_builder_columns_untouched(
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=_BuilderWithConstraints(),
+            feedback=_BuilderWithConstraints(),
         ),
         termination=max_gen(2),
         seed=3,
@@ -1477,7 +1477,7 @@ def test_constraintless_problem_with_constraint_channels_does_not_warn() -> None
             problem,
             algorithm=PSO(),
             manager=_ConstraintChannels(),
-            feedback_builder=Predicted(),
+            feedback=Predicted(),
             ratio=1.0,
         ),
         termination=max_gen(1),
@@ -1535,7 +1535,7 @@ def test_unusable_constraint_prediction_warns_without_feedback_rows() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=_EmptyPredictedFeedback(),
+            feedback=_EmptyPredictedFeedback(),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -1562,7 +1562,7 @@ def test_predicted_feedback_full_ratio_reports_multiple_constraint_channels() ->
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=Predicted(),
+            feedback=Predicted(),
             ratio=1.0,
         ),
         termination=max_gen(1),
@@ -1614,7 +1614,7 @@ def test_predicted_feedback_full_ratio_reports_column_mismatch() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=Predicted(),
+            feedback=Predicted(),
             ratio=1.0,
         ),
         termination=max_gen(1),
@@ -1812,7 +1812,7 @@ def test_predicted_feedback_preserves_evaluated_constraints_with_full_ratio() ->
             problem,
             algorithm=PSO(),
             manager=_fixed_constraint_manager(3.0),
-            feedback_builder=Predicted(),
+            feedback=Predicted(),
             ratio=1.0,
         ),
         termination=max_gen(2),
@@ -1845,7 +1845,7 @@ def test_predicted_feedback_preserves_evaluated_constraints_in_mixed_population(
             problem,
             algorithm=PSO(),
             manager=_fixed_constraint_manager(3.0),
-            feedback_builder=Predicted(),
+            feedback=Predicted(),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -1885,7 +1885,7 @@ def test_predicted_feedback_preserves_evaluated_rows_by_candidate_id(mode: str) 
             problem,
             algorithm=algorithm,
             manager=_fixed_constraint_manager(3.0),
-            feedback_builder=builder,
+            feedback=builder,
             ratio=0.0,
         ),
         termination=max_gen(1),
@@ -1965,7 +1965,7 @@ def test_predicted_constraint_rows_follow_feedback_order_when_reordered() -> Non
             problem,
             algorithm=algorithm,
             manager=_sparse_constraint_manager(),
-            feedback_builder=_ReversedFeedback(),
+            feedback=_ReversedFeedback(),
             ratio=0.0,
         ),
         termination=max_gen(1),
@@ -2025,7 +2025,7 @@ def test_predicted_constraint_rows_follow_feedback_rows_when_subset() -> None:
             problem,
             algorithm=algorithm,
             manager=_sparse_constraint_manager(),
-            feedback_builder=_SubsetFeedback(),
+            feedback=_SubsetFeedback(),
             ratio=0.0,
         ),
         termination=max_gen(1),
@@ -2067,7 +2067,7 @@ def test_pso_receives_predictions_or_rows_without_value() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=TrueOnly(),
+            feedback=TrueOnly(),
         ),
         termination=max_gen(1),
     ) as skip:
@@ -2217,7 +2217,7 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     with pytest.raises(ConfigurationError, match="acquisition"):
         individual_strategy(problem, acquisition=object())
     with pytest.raises(ConfigurationError, match="feedback"):
-        individual_strategy(problem, feedback_builder=object())
+        individual_strategy(problem, feedback=object())
 
     class DerivedStrategy(IndividualBased):
         pass
@@ -2241,12 +2241,10 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     assert first.evaluation_planner is not second.evaluation_planner
     assert first.evaluation_planner.ratio == 0.4
     assert first.evaluation_planner.sanitize_nonfinite is True
-    assert first.feedback_builder is not second.feedback_builder
+    assert first.feedback is not second.feedback
     planner, builder = EvaluateAll(), RecordingFeedback()
-    kept = individual_strategy(
-        problem, evaluation_planner=planner, feedback_builder=builder
-    )
-    assert kept.evaluation_planner is planner and kept.feedback_builder is builder
+    kept = individual_strategy(problem, evaluation_planner=planner, feedback=builder)
+    assert kept.evaluation_planner is planner and kept.feedback is builder
     assert first.acquisition is not second.acquisition
     assert not hasattr(first, "contract")
 
@@ -2305,7 +2303,7 @@ def test_mixed_feedback_tells_evaluated_candidates_and_keeps_predictions() -> No
         individual_strategy(
             problem,
             algorithm=baseline_ga(problem, deterministic=True),
-            feedback_builder=feedback,
+            feedback=feedback,
         ),
         ScriptedEvaluator(),
         initializer=initializer,
@@ -2401,7 +2399,7 @@ def test_failed_true_rows_fall_back_to_predictions_by_id(kind: str) -> None:
                 problem,
                 algorithm=algorithm,
                 manager=rbf_surrogate_manager(surrogate),
-                feedback_builder=feedback,
+                feedback=feedback,
             ),
             evaluator,
             termination=max_gen(1),
@@ -2441,7 +2439,7 @@ def test_fallback_filled_rows_get_cv_floor_without_prediction() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=ComparatorWorstFallback(Mixed()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2482,7 +2480,7 @@ def test_fallback_filled_rows_use_predicted_g_and_cv_floor() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=ComparatorWorstFallback(Mixed()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2520,7 +2518,7 @@ def test_fallback_filled_rows_use_predicted_g_above_cv_floor() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=ComparatorWorstFallback(Mixed()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2562,7 +2560,7 @@ def test_feedback_artifacts_drop_filled_mask_before_tell() -> None:
             problem,
             algorithm=_RecordingPSO(),
             manager=Global(_NaNRegression()),
-            feedback_builder=ComparatorWorstFallback(Mixed()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2582,7 +2580,7 @@ def test_filled_row_keeps_cv_at_aggregator_swap() -> None:
             problem,
             algorithm=PSO(),
             manager=Global(_NaNRegression()),
-            feedback_builder=ComparatorWorstFallback(Mixed()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2641,7 +2639,7 @@ def test_filled_row_with_predicted_g_keeps_cv_at_aggregator_swap() -> None:
             problem,
             algorithm=PSO(),
             manager=manager,
-            feedback_builder=ComparatorWorstFallback(Mixed()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2713,7 +2711,7 @@ def test_custom_feedback_source_does_not_get_filled_cv_floor(
             problem,
             algorithm=PSO(),
             manager=Global(ConstantRegression(1.0)),
-            feedback_builder=_SourceFeedback(),
+            feedback=_SourceFeedback(),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2787,7 +2785,7 @@ def test_fallback_artifacts_dropped_by_wrapper_get_no_cv_floor() -> None:
             problem,
             algorithm=PSO(),
             manager=Global(_NaNRegression()),
-            feedback_builder=_DroppingFallback(Mixed()),
+            feedback=_DroppingFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2818,7 +2816,7 @@ def test_filled_row_keeps_cv_at_smaller_aggregator_exchange() -> None:
             problem,
             algorithm=PSO(),
             manager=Global(_NaNRegression()),
-            feedback_builder=ComparatorWorstFallback(Mixed()),
+            feedback=ComparatorWorstFallback(Mixed()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2918,7 +2916,7 @@ def test_builder_own_cv_is_untouched_before_and_after_exchange() -> None:
             problem,
             algorithm=PSO(),
             manager=Global(_NaNRegression()),
-            feedback_builder=_CapturingFallback(_OwnCvFeedback()),
+            feedback=_CapturingFallback(_OwnCvFeedback()),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -2978,7 +2976,7 @@ def test_prefilled_candidate_constraint_code_is_not_read_or_raised() -> None:
             problem,
             algorithm=_PrefilledAlgorithm(),
             manager=Global(ConstantRegression(1.0)),
-            feedback_builder=Mixed(),
+            feedback=Mixed(),
             ratio=0.4,
         ),
         termination=max_gen(1),
@@ -3042,7 +3040,7 @@ def test_true_evaluation_overwrites_prefilled_constraint_code() -> None:
             problem,
             algorithm=_PrefilledAlgorithm(),
             manager=Global(ConstantRegression(1.0)),
-            feedback_builder=Mixed(),
+            feedback=Mixed(),
             ratio=1.0,
         ),
         termination=max_gen(1),
@@ -3064,7 +3062,7 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
         individual_strategy(
             problem,
             manager=rbf_surrogate_manager(_NaNRegression()),
-            feedback_builder=feedback,
+            feedback=feedback,
         ),
         termination=max_gen(1),
         seed=31,
@@ -3082,7 +3080,7 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
             problem,
             algorithm=PSO(),
             manager=rbf_surrogate_manager(_NaNRegression()),
-            feedback_builder=ComparatorWorstFallback(Mixed()),
+            feedback=ComparatorWorstFallback(Mixed()),
         ),
         termination=max_gen(1),
         seed=31,
@@ -3107,7 +3105,7 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
             problem,
             manager=pairwise,
             acquisition=WinRate(),
-            feedback_builder=feedback,
+            feedback=feedback,
         ),
         termination=max_gen(1),
         seed=31,
@@ -3133,7 +3131,7 @@ def test_default_ratio_planner_stops_before_an_over_budget_plan(
     evaluator = ScriptedEvaluator()
     with strategy_runtime_context(
         problem,
-        individual_strategy(problem, algorithm=algorithm, feedback_builder=feedback),
+        individual_strategy(problem, algorithm=algorithm, feedback=feedback),
         evaluator,
         termination=max_gen(3),
         seed=37,
@@ -3243,7 +3241,7 @@ def test_feedback_outside_proposal_and_non_final_delivery() -> None:
     problem = optional_constraint_sphere_problem()
     with strategy_runtime_context(
         problem,
-        individual_strategy(problem, feedback_builder=UnknownCandidateFeedback()),
+        individual_strategy(problem, feedback=UnknownCandidateFeedback()),
         termination=max_gen(2),
         seed=47,
     ) as run:
@@ -3450,7 +3448,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
             (strategy.algorithm, replacement_algorithm),
             (strategy.surrogate_manager, replacement_manager),
             (strategy.acquisition, replacement_acquisition),
-            (strategy.feedback_builder, replacement_feedback),
+            (strategy.feedback, replacement_feedback),
         ):
             run.request(ReplaceComponent(run.tree.position_of(old), new))
         assert run.step() is StepStatus.ADVANCED
@@ -3465,7 +3463,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
         )
         assert (
             strategy.acquisition is replacement_acquisition
-            and strategy.feedback_builder is replacement_feedback
+            and strategy.feedback is replacement_feedback
         )
         assert (
             len(replacement_algorithm.tells) == 1
@@ -3698,7 +3696,7 @@ def test_empty_feedback_still_calls_on_generation_end() -> None:
             problem,
             algorithm=algorithm,
             manager=manager,
-            feedback_builder=NoFeedback(),
+            feedback=NoFeedback(),
         ),
         termination=max_gen(1),
         seed=103,

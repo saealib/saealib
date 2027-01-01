@@ -741,7 +741,7 @@ def test_driven_tell_rejects_invalid_deap_index(corruption: Any, message: str) -
         Direct(
             n_offspring=4,
             algorithm=algorithm,
-            feedback_builder=TransformingFeedback(corrupt),
+            feedback=TransformingFeedback(corrupt),
         ),
         evaluator,
         initializer=FixedRows(SAMPLE_GENOMES[:4].tolist()),
@@ -773,7 +773,7 @@ def test_split_reversed_delivery_keeps_deap_index_mapping_and_order() -> None:
         if mode == "reversed":
             options = {
                 "evaluation_planner": SplitPlanner(),
-                "feedback_builder": TransformingFeedback(reverse),
+                "feedback": TransformingFeedback(reverse),
             }
         algorithm = DeapGenerateUpdate(cma.Strategy([0.3, 0.3], 1.0, lambda_=4))
         with strategy_runtime_context(

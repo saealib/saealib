@@ -385,7 +385,7 @@ def test_feedback_result_rejects_misaligned_and_object_arrays():
 
 
 def test_builtin_strategy_policy_compositions():
-    assert isinstance(Direct().feedback_builder, TrueOnly)
-    assert isinstance(IndividualBased().feedback_builder, Mixed)
-    assert isinstance(PreSelection(8, 2).feedback_builder, TrueOnly)
-    assert isinstance(GenerationBased(1).feedback_builder, TrueOnly)
+    assert isinstance(Direct().feedback, TrueOnly)
+    assert isinstance(IndividualBased().feedback, Mixed)
+    assert isinstance(PreSelection(8, 2).feedback, TrueOnly)
+    assert isinstance(GenerationBased(1).feedback, TrueOnly)

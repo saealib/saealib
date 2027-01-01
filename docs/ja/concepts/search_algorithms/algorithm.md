@@ -101,7 +101,7 @@ sl.algorithm.GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 `sl.algorithm.GA`と異なり、演算子を注入して組み立てるものではありません。`ask()`/`tell()`が速度と位置の更新を直接行い、各粒子のpbestを追跡します。群最良値（リーダー）は、ロールメソッドに渡された比較器を使って全粒子のpbestから選ぶため、任意の単目的`sl.comparator.Comparator`を自動的に利用できます。多目的PSO（MOPSO）には、非劣解集合を管理する専用サブクラスが必要です。組み込みの`sl.algorithm.PSO`は単目的の連続問題を対象とします。
 
-評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`チャンネルには入ることがあります。多くの戦略の既定である`sl.feedback.TrueOnly`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback_builder=sl.feedback.Mixed()`を渡します。`gen_ctrl > 0`の`sl.strategy.GenerationBased`は例外です。内側の世代が予測値を`tell()`に渡すため、フィードバックビルダーに関係なく、pbestに予測値が入ることがあります。
+評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`チャンネルには入ることがあります。多くの戦略の既定である`sl.feedback.TrueOnly`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback=sl.feedback.Mixed()`を渡します。`gen_ctrl > 0`の`sl.strategy.GenerationBased`は例外です。内側の世代が予測値を`tell()`に渡すため、フィードバックビルダーに関係なく、pbestに予測値が入ることがあります。
 
 別のアルゴリズムが`sl.algorithm.PSO`を置き換えるとき、島の間で行が移住するとき、`branch()`や`solve()`がその行から始めるときは、値のない粒子をpbestの位置と値で渡します。同じ粒子を続ける群には、そのまま渡します。
 
@@ -116,7 +116,7 @@ sl.algorithm.GA(crossover, mutation, parent_selection, survivor_selection, *,
 - 現在のランタイムは実行の保存と再開に対応しておらず、アダプターも自身の状態をチェックポイント可能でないと宣言します。
 - `ask()`に渡した`n_offspring`は無視されます。子個体数はラップしたアルゴリズム自身の設定（例：`pop_size`）で固定されます。
 - `sl.strategy.PreSelection`の上位k件への打ち切りでは、`ask()`が生成したものの一部だけを`tell()`に渡します。既定では`ConfigurationError`を送出します。インデックスに依存するアルゴリズム（例：差分進化）では、部分的な`tell()`により親と子個体の対応が気付かないままずれるためです。それでも許可する場合は`allow_partial_tell=True`を渡します。
-- ラベル、順位、制約値を予測するサロゲートを使う`sl.strategy.IndividualBased`では、真に評価しない候補の値がありません。`sl.algorithm.Pymoo`と`sl.algorithm.DeapGenerateUpdate`では、評価しない候補が残る計画を拒否します。拒否の時期は[Feedback](../observation_and_state/feedback.md)を参照してください。独自のplannerを指定せずに`evaluation_ratio=1.0`にするか、`allow_partial_tell=True`を指定するか、`feedback_builder=sl.feedback.ComparatorWorstFallback()`を使います。`sl.feedback.ComparatorWorstFallback`は、評価しなかった候補に個体群で最も悪い目的値を渡します。
+- ラベル、順位、制約値を予測するサロゲートを使う`sl.strategy.IndividualBased`では、真に評価しない候補の値がありません。`sl.algorithm.Pymoo`と`sl.algorithm.DeapGenerateUpdate`では、評価しない候補が残る計画を拒否します。拒否の時期は[Feedback](../observation_and_state/feedback.md)を参照してください。独自のplannerを指定せずに`evaluation_ratio=1.0`にするか、`allow_partial_tell=True`を指定するか、`feedback=sl.feedback.ComparatorWorstFallback()`を使います。`sl.feedback.ComparatorWorstFallback`は、評価しなかった候補に個体群で最も悪い目的値を渡します。
 - ラップしたエンジンに設定した`seed`は、そのエンジンをsaealibの外で直接使う場合にだけ適用されます。saealib内では、非公開の作業コピーの最初のsetupがコンポーネントの位置ストリームから引いた1つの整数シードを受け取り、ラップしたエンジン自体は変更されません。
 
 `sl.algorithm.DeapGenerateUpdate(strategy, *, allow_partial_tell=False)`はDEAPのgenerate/update戦略をラップし、`deap` extraが必要です。
@@ -192,7 +192,7 @@ print(result.fe, result.x.shape)
 `tell()`が受け取る`FeedbackResult`は、候補ID、真の値、評価済みマスク、値の出所を保持します。
 また、実行側が最適化の違反集約を使って導出した`cv`も保持します。アルゴリズム自身が`cv`を計算することはありません。
 設定済みの修復部品と最終的な境界切り詰め・丸めは、いちばん外側の`ask()`の出口で実行側が1回適用するため、独自アルゴリズムが出口で自分で修復する必要はありません。`ask()`の中に`self.repair_candidate(x)`の呼び出しがあれば削除してください。出口でも同じ部品が適用されるため、`ask()`の中で呼ぶと2回掛かります。
-戦略が構築するフィードバックは`feedback_builder`が選択します。[Feedback](../observation_and_state/feedback.md)を参照してください。
+戦略が構築するフィードバックは`feedback`が選択します。[Feedback](../observation_and_state/feedback.md)を参照してください。
 
 ## 関連コンポーネント
 

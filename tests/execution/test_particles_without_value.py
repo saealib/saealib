@@ -191,15 +191,13 @@ _STRATEGIES = {
     "direct_mixed": lambda: Direct(
         algorithm=PSO(),
         evaluation_planner=_FirstRows(),
-        feedback_builder=Mixed(),
+        feedback=Mixed(),
     ),
     "pre_selection": lambda: _scored(PreSelection, N, 3),
     "pre_selection_topk": lambda: _scored(
         PreSelection, N, 3, evaluation_planner=TopK(3)
     ),
-    "individual_true_only": lambda: _scored(
-        IndividualBased, 0.4, feedback_builder=TrueOnly()
-    ),
+    "individual_true_only": lambda: _scored(IndividualBased, 0.4, feedback=TrueOnly()),
     "individual_labels": lambda: _scored(
         IndividualBased, 0.4, training_set=TopKBipartition()
     ),
@@ -241,7 +239,7 @@ def test_surrogate_generations_precede_a_partly_evaluated_generation(
     "strategy",
     [
         lambda: _swarm(0),
-        lambda: Direct(algorithm=PSO(), feedback_builder=NoFeedback()),
+        lambda: Direct(algorithm=PSO(), feedback=NoFeedback()),
     ],
     ids=["nothing_evaluated", "values_withheld"],
 )
@@ -415,7 +413,7 @@ def test_a_value_for_a_row_that_was_not_evaluated_is_refused(
     strategy = Direct(
         algorithm=PSO(),
         evaluation_planner=_FirstRows(),
-        feedback_builder=builder(),
+        feedback=builder(),
     )
     with (
         checked_runtime(_optimizer(strategy), seed=1) as runtime,
@@ -512,7 +510,7 @@ def test_a_swarm_is_told_once_with_the_rows_of_every_delivery(
                 np.zeros(count, dtype=np.uint8),
             )
 
-    strategy = Direct(algorithm=Recording(), feedback_builder=Values())
+    strategy = Direct(algorithm=Recording(), feedback=Values())
     rows.update_array("f", np.arange(N, dtype=float)[:, None])
     evaluated = np.zeros(N, dtype=bool)
     for delivered in deliveries:

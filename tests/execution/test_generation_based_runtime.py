@@ -627,7 +627,7 @@ def test_generation_inner_generations_receive_predicted_constraint_values() -> N
             gen_ctrl=1,
             algorithm=algorithm,
             manager=manager,
-            feedback_builder=TrueOnly(),
+            feedback=TrueOnly(),
         ),
         initializer=Random(8, 5),
         termination=max_gen(3),
@@ -661,7 +661,7 @@ def test_generation_with_predicted_feedback_keeps_evaluated_constraints() -> Non
             gen_ctrl=1,
             algorithm=algorithm,
             manager=manager,
-            feedback_builder=Predicted(),
+            feedback=Predicted(),
         ),
         initializer=Random(8, 5),
         termination=max_gen(3),
@@ -728,7 +728,7 @@ def test_generation_zero_inner_generations_reports_multiple_channels() -> None:
             problem,
             gen_ctrl=0,
             manager=manager,
-            feedback_builder=Predicted(),
+            feedback=Predicted(),
         ),
         initializer=Random(8, 5),
         termination=max_gen(2),
@@ -852,7 +852,7 @@ def test_proposal_predictions_none_children_and_explicit_predicted_feedback() ->
             "strategy.surrogate_manager",
             "strategy.acquisition",
             "strategy.evaluation_planner",
-            "strategy.feedback_builder",
+            "strategy.feedback",
         }
         population = run.optimization.published.population.extract(
             np.arange(len(run.optimization.published.population))
@@ -941,7 +941,7 @@ def test_the_evaluated_generation_is_predicted_and_scored_when_a_part_needs_it(
     parts: dict[str, Any] = {
         "ratio": {"evaluation_planner": Ratio(0.4)},
         "topk": {"evaluation_planner": TopK(2)},
-        "predicted": {"feedback_builder": Predicted()},
+        "predicted": {"feedback": Predicted()},
     }[part]
     strategy = _ProposalLog(
         gen_ctrl,
@@ -1181,7 +1181,7 @@ def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
     feedback = _RecordingFallback()
     with strategy_runtime_context(
         problem,
-        generation_strategy(problem, feedback_builder=feedback),
+        generation_strategy(problem, feedback=feedback),
         evaluator,
         initializer=Random(8, 5),
         on_failure="skip",
@@ -1213,7 +1213,7 @@ def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
             problem,
             algorithm=algorithm,
             manager=manager,
-            feedback_builder=NoFeedback(),
+            feedback=NoFeedback(),
         ),
         initializer=Random(8, 5),
         termination=max_gen(3),
@@ -1245,7 +1245,7 @@ def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
         generation_strategy(
             problem,
             gen_ctrl=1,
-            feedback_builder=UnknownCandidateFeedback(),
+            feedback=UnknownCandidateFeedback(),
         ),
         ScriptedEvaluator(),
         initializer=Random(8, 5),
@@ -1931,7 +1931,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             (strategy.surrogate_manager, replacement_manager),
             (strategy.acquisition, replacement_acquisition),
             (strategy.evaluation_planner, replacement_planner),
-            (strategy.feedback_builder, replacement_feedback),
+            (strategy.feedback, replacement_feedback),
         ):
             run.request(ReplaceComponent(run.tree.position_of(original), replacement))
         assert run.step() is StepStatus.ADVANCED
@@ -1949,7 +1949,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             strategy.acquisition is replacement_acquisition
             and strategy.evaluation_planner is replacement_planner
         )
-        assert strategy.feedback_builder is replacement_feedback
+        assert strategy.feedback is replacement_feedback
         assert run.ledger.charged == 18
         assert (
             len(replacement_algorithm.tells) == 3
@@ -2076,7 +2076,7 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
         generation_strategy(problem, acquisition=object())
     assert "GenerationBased" in str(refused.value)
     with pytest.raises(ConfigurationError, match="feedback") as refused:
-        generation_strategy(problem, feedback_builder=object())
+        generation_strategy(problem, feedback=object())
     assert "GenerationBased" in str(refused.value)
     with pytest.raises(ConfigurationError, match="surrogate_manager") as refused:
         generation_strategy(problem, manager=None)._require_surrogate_ready()
@@ -2098,14 +2098,12 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
     first, second = generation_strategy(problem), generation_strategy(problem)
     assert isinstance(first.evaluation_planner, EvaluateAll)
     assert first.evaluation_planner is not second.evaluation_planner
-    assert isinstance(first.feedback_builder, TrueOnly)
-    assert first.feedback_builder is not second.feedback_builder
+    assert isinstance(first.feedback, TrueOnly)
+    assert first.feedback is not second.feedback
     planner = EvaluateAll()
     builder = RecordingFeedback()
-    kept = generation_strategy(
-        problem, evaluation_planner=planner, feedback_builder=builder
-    )
-    assert kept.evaluation_planner is planner and kept.feedback_builder is builder
+    kept = generation_strategy(problem, evaluation_planner=planner, feedback=builder)
+    assert kept.evaluation_planner is planner and kept.feedback is builder
     assert first.completion == "complete_batch"
     assert first.supports_async_refill is False
     assert not hasattr(first, "contract")

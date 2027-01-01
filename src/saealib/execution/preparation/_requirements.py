@@ -211,7 +211,7 @@ def _strategy_diagnostics(
                     _unresolved_input_diagnostic(
                         component,
                         position,
-                        f"feedback_builder {type(component).__name__} requires "
+                        f"feedback {type(component).__name__} requires "
                         "objective predictions, but the prepared component tree has "
                         "no prediction-producing component.",
                         "Use a strategy that produces objective predictions or select "

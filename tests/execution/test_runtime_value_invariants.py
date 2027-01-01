@@ -149,7 +149,7 @@ def test_single_objective_serial_run_values_match_truth(checked_runtime) -> None
     verification, runtime = _run(
         checked_runtime,
         _problem(),
-        Direct(evaluation_planner=EvaluateAll(), feedback_builder=TrueOnly()),
+        Direct(evaluation_planner=EvaluateAll(), feedback=TrueOnly()),
     )
     assert verification.restricted == []
     assert verification.not_applicable == []

@@ -40,7 +40,7 @@ def ga_rbf_ib() -> dict[str, Any]:
             "type": "Ratio",
             "params": {"ratio": 0.1, "sanitize_nonfinite": True},
         },
-        "feedback_builder": {
+        "feedback": {
             "type": "ComparatorWorstFallback",
             "params": {"inner": {"type": "Mixed"}},
         },

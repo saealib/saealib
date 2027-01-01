@@ -35,7 +35,7 @@ The built-in constructors are shorthand for a strategy combined with default pol
 - `sl.strategy.PreSelection(n_candidates, n_select)` bundles `sl.evaluation_planner.TopK(min(n_select, n_candidates))` and a default feedback builder.
 - `sl.strategy.Direct`, `sl.strategy.SteadyState`, and `sl.strategy.GenerationBased` bundle `sl.evaluation_planner.EvaluateAll()` and `sl.feedback.TrueOnly()` where applicable.
 
-Explicit `algorithm`, `surrogate_manager`, `acquisition`, `evaluation_planner`, `feedback_builder`, and `feature_encoder` constructor arguments take precedence over the strategy defaults and are recorded in provenance.
+Explicit `algorithm`, `surrogate_manager`, `acquisition`, `evaluation_planner`, `feedback`, and `feature_encoder` constructor arguments take precedence over the strategy defaults and are recorded in provenance.
 The number of candidates (`n_candidates`, `n_offspring`) and inner generations (`gen_ctrl`) stay constructor arguments because they shape the proposal.
 
 A runtime-parameter change such as `strategy.evaluation_ratio` through `pending`, `SetParameter`, or a controller takes effect at the next commit point and never affects an explicitly supplied policy component.
@@ -90,9 +90,9 @@ from saealib.execution.driving import Proposal, ProposalResults
 class MyDirectStrategy(sl.strategy.OptimizationStrategy):
     """Generate and truly evaluate candidates through an explicit algorithm."""
 
-    _required_children = ("algorithm", "evaluation_planner", "feedback_builder")
+    _required_children = ("algorithm", "evaluation_planner", "feedback")
 
-    def __init__(self, *, algorithm=None, evaluation_planner=None, feedback_builder=None):
+    def __init__(self, *, algorithm=None, evaluation_planner=None, feedback=None):
         self.algorithm = algorithm or sl.algorithm.GA(
             crossover=sl.crossover.BLXAlpha(0.7, 0.4),
             mutation=sl.mutation.Uniform(prob_var=0.3),
@@ -100,7 +100,7 @@ class MyDirectStrategy(sl.strategy.OptimizationStrategy):
             survivor_selection=sl.survivor_selection.Truncation(),
         )
         self.evaluation_planner = evaluation_planner or sl.evaluation_planner.EvaluateAll()
-        self.feedback_builder = feedback_builder or sl.feedback.TrueOnly()
+        self.feedback = feedback or sl.feedback.TrueOnly()
 
     def propose(self, population, archive, *, limit, comparator=None):
         count = len(population) if limit is None else min(len(population), limit)
@@ -127,7 +127,7 @@ class MyDirectStrategy(sl.strategy.OptimizationStrategy):
                 candidates.get_array("g")[rows],
                 candidate_ids=ids[rows],
             )
-        feedback = self.feedback_builder.build(
+        feedback = self.feedback.build(
             candidates, None, evaluation, ids[rows],
             population=population, comparator=comparator,
         )

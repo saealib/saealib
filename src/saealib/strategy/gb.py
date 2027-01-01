@@ -102,7 +102,7 @@ class GenerationBased(OptimizationStrategy):
     _required_children: tuple[str, ...] = (
         "algorithm",
         "evaluation_planner",
-        "feedback_builder",
+        "feedback",
     )
     _single_children: tuple[str, ...] = (
         *_required_children,
@@ -113,7 +113,7 @@ class GenerationBased(OptimizationStrategy):
     surrogate_manager: Any
     acquisition: Any
     evaluation_planner: Any
-    feedback_builder: Any
+    feedback: Any
     feature_encoder: Any
 
     def __init__(
@@ -124,7 +124,7 @@ class GenerationBased(OptimizationStrategy):
         surrogate_manager: Any = None,
         acquisition: Any = None,
         evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        feedback: Any = None,
         feature_encoder: Any = None,
     ) -> None:
         self.gen_ctrl = _non_negative_int("gen_ctrl", gen_ctrl)
@@ -160,20 +160,20 @@ class GenerationBased(OptimizationStrategy):
             evaluation_planner = _require_role(
                 evaluation_planner, "evaluation_planner", owner=_OWNER
             )
-        if feedback_builder is None:
-            feedback_builder = TrueOnly()
+        if feedback is None:
+            feedback = TrueOnly()
             provenance.append(
                 (
-                    "feedback_builder",
+                    "feedback",
                     "framework default",
                     "TrueOnly is the default feedback builder for GenerationBased.",
-                    id(feedback_builder),
+                    id(feedback),
                 )
             )
         else:
-            feedback_builder = _require_role(feedback_builder, "feedback", owner=_OWNER)
+            feedback = _require_role(feedback, "feedback", owner=_OWNER)
         self.evaluation_planner = evaluation_planner
-        self.feedback_builder = feedback_builder
+        self.feedback = feedback
         if provenance:
             self._default_component_provenance = tuple(provenance)
         self.feature_encoder = feature_encoder
@@ -194,7 +194,7 @@ class GenerationBased(OptimizationStrategy):
     def _needs_predictions(self) -> bool:
         return (
             self._needs_scores()
-            or getattr(self.feedback_builder, "_requires_predictions", False) is True
+            or getattr(self.feedback, "_requires_predictions", False) is True
         )
 
     def _require_surrogate_ready(self) -> None:
@@ -398,7 +398,7 @@ class GenerationBased(OptimizationStrategy):
             applied, next_population = _apply_completed_results(
                 owner=_OWNER,
                 algorithm=self.algorithm,
-                feedback_builder=self.feedback_builder,
+                feedback=self.feedback,
                 results=results,
                 population=base,
                 comparator=comparator,

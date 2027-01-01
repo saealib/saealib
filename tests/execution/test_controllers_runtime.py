@@ -85,7 +85,7 @@ def _children(manager: Any) -> dict[str, Any]:
         "surrogate_manager": manager,
         "acquisition": MeanPrediction(),
         "evaluation_planner": Ratio(0.1, sanitize_nonfinite=True),
-        "feedback_builder": ComparatorWorstFallback(Mixed()),
+        "feedback": ComparatorWorstFallback(Mixed()),
     }
 
 
@@ -95,7 +95,7 @@ def _direct_optimizer() -> Optimizer:
         strategy=Direct(
             algorithm=_ga(),
             evaluation_planner=EvaluateAll(),
-            feedback_builder=TrueOnly(),
+            feedback=TrueOnly(),
         ),
         initializer=LHS(4, 2),
         termination=max_gen(4),

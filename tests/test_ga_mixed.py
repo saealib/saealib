@@ -1023,7 +1023,7 @@ def test_mixed_batch_override_delegates_hooks_to_archived_rows(
         strategy=Direct(
             algorithm=ga,
             evaluation_planner=EvaluateAll(),
-            feedback_builder=TrueOnly(),
+            feedback=TrueOnly(),
         ),
         initializer=LHS(10, 5),
         termination=max_gen(1),
@@ -1048,7 +1048,7 @@ def test_unused_integer_hook_is_refused_at_configuration():
             strategy=Direct(
                 algorithm=ga,
                 evaluation_planner=EvaluateAll(),
-                feedback_builder=TrueOnly(),
+                feedback=TrueOnly(),
             ),
             termination=max_gen(1),
         ).create_runtime(seed=7),

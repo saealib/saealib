@@ -784,13 +784,13 @@ class _RecordedArgumentStrategy(Direct):
         *,
         algorithm: Any = None,
         evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        feedback: Any = None,
     ) -> None:
         super().__init__(
             None,
             algorithm=algorithm,
             evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
+            feedback=feedback,
         )
         self.ratio = ratio * 2
 
@@ -803,13 +803,13 @@ class _PrivateArgumentStrategy(Direct):
         *,
         algorithm: Any = None,
         evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        feedback: Any = None,
     ) -> None:
         super().__init__(
             None,
             algorithm=algorithm,
             evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
+            feedback=feedback,
         )
         self._r = ratio
 
@@ -822,13 +822,13 @@ class _SettingsStrategy(Direct):
         *,
         algorithm: Any = None,
         evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        feedback: Any = None,
     ) -> None:
         super().__init__(
             None,
             algorithm=algorithm,
             evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
+            feedback=feedback,
         )
         self.settings = settings
 

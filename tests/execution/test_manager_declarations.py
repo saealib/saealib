@@ -384,7 +384,7 @@ def test_one_declared_kind_leaves_the_kind_another_channel_states(
 
 @pytest.mark.parametrize("predicts", ["score", {"rank": "score"}])
 def test_predictions_without_objectives_are_not_fed_back(predicts: Any) -> None:
-    root, _ = _optimizer(_stating(predicts), _Labels(), feedback_builder=Predicted())
+    root, _ = _optimizer(_stating(predicts), _Labels(), feedback=Predicted())
     with pytest.raises(ConfigurationError, match="Predicted feeds"):
         root.create_runtime(seed=0)
 

@@ -45,7 +45,7 @@ _ROOT_SLOTS = (
 _STRATEGY_SLOTS = (
     "algorithm",
     "evaluation_planner",
-    "feedback_builder",
+    "feedback",
     "surrogate_manager",
     "acquisition",
 )
@@ -57,7 +57,7 @@ _SLOT_ROLES = {
     "violation_aggregator": "violation_aggregator",
     "algorithm": "algorithm",
     "evaluation_planner": "evaluation_planner",
-    "feedback_builder": "feedback",
+    "feedback": "feedback",
     "surrogate_manager": "surrogate_manager",
     "acquisition": "acquisition",
 }

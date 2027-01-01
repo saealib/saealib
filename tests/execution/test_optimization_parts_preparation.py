@@ -148,7 +148,7 @@ def test_inner_requirement_fault_uses_the_root_code_at_its_absolute_position() -
 def test_outer_feedback_ancestor_does_not_resolve_an_inner_prediction_input() -> None:
     problem = optional_constraint_sphere_problem()
     inner_strategy = _ValidStrategy()
-    inner_strategy.feedback_builder = Predicted()
+    inner_strategy.feedback = Predicted()
     carrier = Predicted()
     carrier.inner = Optimizer(
         strategy=inner_strategy, initializer=None, termination=None
@@ -159,7 +159,7 @@ def test_outer_feedback_ancestor_does_not_resolve_an_inner_prediction_input() ->
 
     assert {item.path for item in unresolved} == {
         Position.parse("strategy.extra"),
-        Position.parse("strategy.extra.inner.strategy.feedback_builder"),
+        Position.parse("strategy.extra.inner.strategy.feedback"),
     }
 
 

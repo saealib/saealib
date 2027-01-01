@@ -158,7 +158,7 @@ def test_ib_worst_fallback_tells_every_row_when_population_holds_infinity(
         algorithm=baseline_ga(problem, cls=NeedsAll),
         surrogate_manager=Global(RBF(Gaussian()), TopKBipartition()),
         acquisition=MeanPrediction(),
-        feedback_builder=ComparatorWorstFallback(),
+        feedback=ComparatorWorstFallback(),
     )
     optimizer = Optimizer(
         problem,

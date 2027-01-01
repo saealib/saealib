@@ -644,7 +644,7 @@ class Optimizer(Component):
         The file is executed as a standalone module and must define a top-level
         ``problem`` variable holding a :class:`~saealib.problem.Problem`.
         Top-level flat component variables (``algorithm``, ``strategy``,
-        ``surrogate_manager``, ``evaluation_planner``, ``feedback_builder``,
+        ``surrogate_manager``, ``evaluation_planner``, ``feedback``,
         ``termination``) are mapped into the nested preset form and override
         the components of *preset*. With an optimizer-form preset, component
         variables in the problem file are refused.
@@ -715,7 +715,7 @@ class Optimizer(Component):
             ("strategy", OptimizationStrategy),
             ("surrogate_manager", SurrogateManager),
             ("evaluation_planner", EvaluationPlanner),
-            ("feedback_builder", FeedbackBuilder),
+            ("feedback", FeedbackBuilder),
             ("termination", Termination),
         ):
             component = getattr(module, name, None)

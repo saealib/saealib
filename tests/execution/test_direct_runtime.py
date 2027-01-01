@@ -825,9 +825,7 @@ class ChosenBuilder(TrueOnly):
 def test_only_rows_of_both_delivery_masks_reach_the_builder() -> None:
     problem = sphere_problem_bounded_by_five()
     builder = WatchBuilder()
-    strategy = Direct(
-        n_offspring=3, algorithm=_algorithm(problem), feedback_builder=builder
-    )
+    strategy = Direct(n_offspring=3, algorithm=_algorithm(problem), feedback=builder)
     runtime = algorithm_runtime(problem, Serial(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -869,9 +867,7 @@ def test_an_explicit_builder_receives_the_successful_rows_of_the_delivery() -> N
     problem = sphere_problem_bounded_by_five()
     builder = WatchBuilder()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
-    strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=builder
-    )
+    strategy = driven_direct_strategy(problem, algorithm=algorithm, feedback=builder)
     evaluator = Recorder()
     runtime = algorithm_runtime(
         problem, evaluator, strategy, initializer=_initial_five()
@@ -914,9 +910,7 @@ def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -
 
     builder = WatchBuilder(rewrite)
     algorithm = _recreate(_algorithm(problem), TellRecorder)
-    strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=builder
-    )
+    strategy = driven_direct_strategy(problem, algorithm=algorithm, feedback=builder)
     evaluator = Recorder()
     runtime = algorithm_runtime(
         problem, evaluator, strategy, initializer=_initial_five()
@@ -973,7 +967,7 @@ def test_a_worsened_child_leaves_the_parents_while_both_archives_keep_it() -> No
 
     algorithm = _recreate(_algorithm(problem), FixedGenomesGA, rows=[[0.5, 0.0]])
     builder = WatchBuilder(rewrite)
-    strategy = Direct(n_offspring=1, algorithm=algorithm, feedback_builder=builder)
+    strategy = Direct(n_offspring=1, algorithm=algorithm, feedback=builder)
     evaluator = Recorder()
     runtime = algorithm_runtime(
         problem,
@@ -1025,7 +1019,7 @@ def test_missing_constraint_channels_keep_the_delivered_values() -> None:
 
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=WatchBuilder(rewrite)
+        problem, algorithm=algorithm, feedback=WatchBuilder(rewrite)
     )
     runtime = algorithm_runtime(problem, Serial(), strategy)
     try:
@@ -1060,7 +1054,7 @@ def test_a_builder_can_change_the_selection_constraints_while_archives_keep_true
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     evaluator = Recorder()
     strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=WatchBuilder(rewrite)
+        problem, algorithm=algorithm, feedback=WatchBuilder(rewrite)
     )
     runtime = algorithm_runtime(problem, evaluator, strategy)
     try:
@@ -1104,7 +1098,7 @@ def test_a_feedback_id_the_delivery_did_not_evaluate_is_refused(choose) -> None:
         evaluation_planner=ContractPlanner(
             lambda ids: LedgerEvaluationPlan.of(ids[:2])
         ),
-        feedback_builder=ChosenBuilder(choose),
+        feedback=ChosenBuilder(choose),
     )
     runtime = algorithm_runtime(
         problem, Serial(), strategy, initializer=_initial_five()
@@ -1219,17 +1213,17 @@ def test_an_explicit_planner_sits_at_its_position_and_defaults_are_fresh() -> No
     first = driven_direct_strategy(problem, evaluation_planner=planner)
     second = driven_direct_strategy(problem)
     assert first.evaluation_planner is planner
-    assert type(first.feedback_builder) is TrueOnly
-    assert first.feedback_builder is not second.feedback_builder
+    assert type(first.feedback) is TrueOnly
+    assert first.feedback is not second.feedback
     assert second.evaluation_planner is not first.evaluation_planner
 
 
 def test_an_explicit_builder_keeps_its_identity() -> None:
     problem = sphere_problem_bounded_by_five()
     builder = TrueOnly()
-    first = driven_direct_strategy(problem, feedback_builder=builder)
+    first = driven_direct_strategy(problem, feedback=builder)
     second = driven_direct_strategy(problem)
-    assert first.feedback_builder is builder
+    assert first.feedback is builder
     assert isinstance(first.evaluation_planner, EvaluationPlanner)
     assert first.evaluation_planner is not second.evaluation_planner
 
@@ -1411,9 +1405,7 @@ def test_a_partial_delivery_waits_and_feeds_back_at_the_completion() -> None:
     evaluator = HoldAfterPartial()
     algorithm = _recreate(_algorithm(problem), TellRecorder)
     builder = WatchBuilder()
-    strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=builder
-    )
+    strategy = driven_direct_strategy(problem, algorithm=algorithm, feedback=builder)
     runtime = algorithm_runtime(problem, evaluator, strategy, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1504,7 +1496,7 @@ def test_a_failed_plan_without_completed_rows_skips_the_selection() -> None:
         problem,
         algorithm=algorithm,
         evaluation_planner=SplitPlanner(),
-        feedback_builder=builder,
+        feedback=builder,
     )
     runtime = algorithm_runtime(problem, evaluator, strategy, on_failure="skip")
     try:
@@ -1526,7 +1518,7 @@ def test_an_explicit_empty_feedback_leaves_the_population_and_skips_selection() 
     problem = sphere_problem_bounded_by_five()
     algorithm = _recreate(_algorithm(problem), RecordingGA)
     strategy = driven_direct_strategy(
-        problem, algorithm=algorithm, feedback_builder=NoFeedback()
+        problem, algorithm=algorithm, feedback=NoFeedback()
     )
     runtime = algorithm_runtime(problem, ScriptedEvaluator(), strategy)
     try:
@@ -1627,7 +1619,7 @@ def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
         n_offspring=1,
         algorithm=algorithm,
         evaluation_planner=EvaluateAll(),
-        feedback_builder=TrueOnly(),
+        feedback=TrueOnly(),
     )
     runtime = algorithm_runtime(problem, evaluator, strategy, hard_max_fe=9)
     plain_runtime = algorithm_runtime(
@@ -2319,7 +2311,7 @@ def test_the_root_lends_one_comparator_to_selections_and_feedback() -> None:
     strategy = Direct(
         n_offspring=3,
         algorithm=ga,
-        feedback_builder=builder,
+        feedback=builder,
     )
     runtime = algorithm_runtime(problem, Serial(), strategy)
     try:

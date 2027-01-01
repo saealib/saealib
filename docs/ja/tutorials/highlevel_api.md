@@ -64,7 +64,7 @@ result = minimize(
 3つともpresetに保存できます。presetが同じ部品を供給するときに明示引数も渡すとエラーになります。
 集約と修復の契約は[制約付き最適化](constraints.md)を参照してください。
 
-`strategy`引数には2つの有効なモードがあります。文字列の短縮表記`"ib"`、`"gb"`、`"ps"`でも、Strategyインスタンスでも、Strategyを明示するとバンドル済みプリセットの`evaluation_planner`と`feedback_builder`は適用されず、Strategy自身の既定ポリシーが使われます。`strategy`を省略すると、バンドル済みプリセットが`sl.evaluation_planner.Ratio`や`sl.feedback.ComparatorWorstFallback(sl.feedback.Mixed)`を含む標準構成を提供します。どちらも正しい動作なので、使いたい構成に応じて選べます。
+`strategy`引数には2つの有効なモードがあります。文字列の短縮表記`"ib"`、`"gb"`、`"ps"`でも、Strategyインスタンスでも、Strategyを明示するとバンドル済みプリセットの`evaluation_planner`と`feedback`は適用されず、Strategy自身の既定ポリシーが使われます。`strategy`を省略すると、バンドル済みプリセットが`sl.evaluation_planner.Ratio`や`sl.feedback.ComparatorWorstFallback(sl.feedback.Mixed)`を含む標準構成を提供します。どちらも正しい動作なので、使いたい構成に応じて選べます。
 
 ## Resultを読む
 

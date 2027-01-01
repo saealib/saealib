@@ -191,7 +191,7 @@ def test_builtin_roots_have_no_requirement_or_vocabulary_diagnostics() -> None:
     problem = optional_constraint_sphere_problem()
     roots = (
         diagnostics_root(_direct(problem)),
-        diagnostics_root(_direct(problem, feedback_builder=NoFeedback())),
+        diagnostics_root(_direct(problem, feedback=NoFeedback())),
         diagnostics_root(
             _direct(
                 problem,
@@ -232,7 +232,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
     feedback_info = (
         "component_binding_selected",
         "info",
-        "strategy.feedback_builder",
+        "strategy.feedback",
     )
     direct_expected = [*root_warnings, planner_info, feedback_info, *termination]
     explicit_planner_expected = [*root_warnings, feedback_info, *termination]
@@ -255,7 +255,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
     cases = (
         (diagnostics_root(_direct(problem)), direct_expected),
         (
-            diagnostics_root(_direct(problem, feedback_builder=NoFeedback())),
+            diagnostics_root(_direct(problem, feedback=NoFeedback())),
             explicit_feedback_expected,
         ),
         (
@@ -277,9 +277,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
         ),
         (diagnostics_root(generation_strategy(problem)), feature_expected),
         (
-            diagnostics_root(
-                _direct(problem, feedback_builder=ComparatorWorstFallback())
-            ),
+            diagnostics_root(_direct(problem, feedback=ComparatorWorstFallback())),
             explicit_feedback_expected,
         ),
         (
@@ -380,7 +378,7 @@ def test_required_child_errors_take_precedence_over_requirement_errors() -> None
     ]
     assert validate_preparation(root, problem) == [str(item) for item in required]
 
-    predicted = individual_strategy(problem, feedback_builder=Predicted())
+    predicted = individual_strategy(problem, feedback=Predicted())
     predicted.surrogate_manager = None
     predicted_root = diagnostics_root(predicted)
     assert diagnostics_for_code(predicted_root, problem, "unresolved_input") == []
@@ -512,14 +510,14 @@ def test_undeclared_planner_and_feedback_requirements_are_warnings() -> None:
     assert "_requires_acquisition_scores" in planner_warnings[0].message
     assert validate_preparation(planner_root, problem) == []
 
-    feedback_strategy = _direct(problem, feedback_builder=_UndeclaredFeedback())
+    feedback_strategy = _direct(problem, feedback=_UndeclaredFeedback())
     feedback_root = diagnostics_root(feedback_strategy)
     feedback_warnings = diagnostics_for_code(
         feedback_root, problem, "cannot_verify_component_requirement"
     )
     assert len(feedback_warnings) == 1
     assert feedback_warnings[0].severity is Severity.WARNING
-    assert feedback_warnings[0].path == Position.parse("strategy.feedback_builder")
+    assert feedback_warnings[0].path == Position.parse("strategy.feedback")
     assert "_requires_predictions" in feedback_warnings[0].message
     assert validate_preparation(feedback_root, problem) == []
 
@@ -594,20 +592,18 @@ def test_unresolved_input_for_feedback_without_prediction_producer(
     builder: Any,
 ) -> None:
     problem = optional_constraint_sphere_problem()
-    root = diagnostics_root(_direct(problem, feedback_builder=builder))
+    root = diagnostics_root(_direct(problem, feedback=builder))
 
     unresolved = diagnostics_for_code(root, problem, "unresolved_input")
     assert len(unresolved) == 1
     diagnostic = unresolved[0]
     assert diagnostic.severity is Severity.ERROR
-    assert diagnostic.path == Position.parse("strategy.feedback_builder")
+    assert diagnostic.path == Position.parse("strategy.feedback")
     assert "requires objective predictions" in diagnostic.message
     assert "no prediction-producing component" in diagnostic.message
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
-    valid_root = diagnostics_root(
-        individual_strategy(problem, feedback_builder=builder)
-    )
+    valid_root = diagnostics_root(individual_strategy(problem, feedback=builder))
     assert diagnostics_for_code(valid_root, problem, "unresolved_input") == []
     assert validate_preparation(valid_root, problem) == []
 
@@ -802,7 +798,7 @@ def test_wrong_role_strategy_slot_suppresses_missing_requirement_error() -> None
 
 def test_missing_surrogate_manager_suppresses_feedback_unresolved_input() -> None:
     problem = optional_constraint_sphere_problem()
-    strategy = generation_strategy(problem, feedback_builder=Predicted())
+    strategy = generation_strategy(problem, feedback=Predicted())
     strategy.surrogate_manager = None
     root = diagnostics_root(strategy)
 

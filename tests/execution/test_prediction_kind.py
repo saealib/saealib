@@ -343,7 +343,7 @@ def _told(checked_runtime, algorithm, planner=None, *, manager="top_k", feedback
         ),
         acquisition=WinRate() if manager == "pairwise" else None,
         evaluation_planner=planner,
-        feedback_builder=feedback,
+        feedback=feedback,
     )
     root = Optimizer(
         _problem(1.0, False, []),
@@ -354,7 +354,7 @@ def _told(checked_runtime, algorithm, planner=None, *, manager="top_k", feedback
     with checked_runtime(root, seed=5) as runtime:
         runtime.run()
         strategy = runtime.optimizer.strategy
-        return getattr(strategy.algorithm, "told", []), strategy.feedback_builder
+        return getattr(strategy.algorithm, "told", []), strategy.feedback
 
 
 def _recording_ga() -> _RecordingGA:
@@ -430,7 +430,7 @@ def test_an_explicit_fallback_value_keeps_the_unevaluated_rows(
 @pytest.mark.parametrize(
     "manager, seen", [("top_k", set()), ("objective", {"objective"})]
 )
-def test_a_feedback_builder_sees_the_objective_channel_only_for_objectives(
+def test_feedback_policy_sees_the_objective_channel_only_for_objectives(
     checked_runtime: Any, manager: str, seen: set
 ) -> None:
     _, builder = _told(
@@ -564,7 +564,7 @@ def test_predicted_feedback_needs_objective_predictions(
             build[strategy](
                 surrogate_manager=OTHER_VALUES[kind](),
                 acquisition=_reader_of(kind),
-                feedback_builder=ComparatorWorstFallback(Predicted())
+                feedback=ComparatorWorstFallback(Predicted())
                 if strategy == "ib"
                 else Predicted(),
             )
@@ -802,7 +802,7 @@ def test_objectives_and_labels_without_an_incumbent_are_accepted(
 
 CHANGES = {
     "gen_ctrl": SetParameter("strategy", "gen_ctrl", 2),
-    "feedback": ReplaceComponent("strategy.feedback_builder", Predicted()),
+    "feedback": ReplaceComponent("strategy.feedback", Predicted()),
     "acquisition": ReplaceComponent("strategy.acquisition", ExpectedImprovement()),
 }
 
@@ -815,7 +815,7 @@ def test_a_change_during_a_run_is_refused_like_the_first_configuration(
         0,
         surrogate_manager=_gpr(TopKBipartition()),
         acquisition=MeanPrediction(),
-        feedback_builder=TrueOnly(),
+        feedback=TrueOnly(),
     )
     root = _optimizer(strategy, termination=max_gen(5))
     with root.create_runtime(seed=0, on_rejection="stop") as runtime:
@@ -836,7 +836,7 @@ def test_a_new_training_set_is_checked_against_its_readers(reader: str) -> None:
         acquisition=ExpectedImprovement()
         if reader == "acquisition"
         else MeanPrediction(),
-        feedback_builder=Predicted() if reader == "feedback" else TrueOnly(),
+        feedback=Predicted() if reader == "feedback" else TrueOnly(),
     )
     with _optimizer(strategy, termination=max_gen(9)).create_runtime(
         seed=0, on_rejection="stop"
@@ -2215,8 +2215,8 @@ SKIPPING = pytest.mark.parametrize(
         {},
         {"evaluation_planner": Ratio(0.5)},
         {"evaluation_planner": TopK(4)},
-        {"feedback_builder": TrueOnly()},
-        {"feedback_builder": ComparatorWorstFallback(TrueOnly())},
+        {"feedback": TrueOnly()},
+        {"feedback": ComparatorWorstFallback(TrueOnly())},
     ),
     ids=("default", "ratio", "top_k", "true_only", "fallback_without_rows"),
 )
@@ -2279,8 +2279,8 @@ def test_a_plan_that_covers_every_candidate_is_accepted(
     [
         (1.0, 32, {}),
         (0.5, 20, {"partial": True}),
-        (0.5, 20, {"feedback_builder": ComparatorWorstFallback()}),
-        (0.5, 20, {"feedback_builder": NoFeedback()}),
+        (0.5, 20, {"feedback": ComparatorWorstFallback()}),
+        (0.5, 20, {"feedback": NoFeedback()}),
         (0.5, 20, {"training_set": ArchiveObjective}),
         (0.5, 32, {"evaluation_planner": EvaluateAll()}),
     ],

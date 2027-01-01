@@ -47,7 +47,7 @@ _FLAT_CHILD_KEYS = (
     "surrogate_manager",
     "acquisition",
     "evaluation_planner",
-    "feedback_builder",
+    "feedback",
 )
 _FLAT_PRESET_KEYS = frozenset(
     {

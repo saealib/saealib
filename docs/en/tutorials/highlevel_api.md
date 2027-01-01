@@ -73,7 +73,7 @@ All three can also be stored in a preset; passing one explicitly together with a
 See [Constrained Optimization](constraints.md) for the aggregation and repair contracts.
 
 The `strategy` argument has two valid modes.
-When you explicitly provide a strategy, whether as the string shorthand `"ib"`, `"gb"`, or `"ps"`, or as a strategy instance, the bundled preset's `evaluation_planner` and `feedback_builder` are not applied; the strategy's own default policies are used.
+When you explicitly provide a strategy, whether as the string shorthand `"ib"`, `"gb"`, or `"ps"`, or as a strategy instance, the bundled preset's `evaluation_planner` and `feedback` are not applied; the strategy's own default policies are used.
 When you omit `strategy`, the bundled preset supplies the standard configuration, including `sl.evaluation_planner.Ratio` and `sl.feedback.ComparatorWorstFallback(sl.feedback.Mixed)`.
 Both behaviors are correct, and the choice is yours based on the configuration you want to use.
 

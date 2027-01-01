@@ -120,18 +120,18 @@ def _without_valueless_rows(feedback: FeedbackResult) -> FeedbackResult:
     )
 
 
-def _drops_unevaluated_rows(feedback_builder: Any) -> bool:
+def _drops_unevaluated_rows(feedback: Any) -> bool:
     """Return whether rows without a value are known not to reach the algorithm."""
-    if type(feedback_builder) is ComparatorWorstFallback:
-        return type(feedback_builder.inner) is TrueOnly
-    return type(feedback_builder) in (Mixed, TrueOnly)
+    if type(feedback) is ComparatorWorstFallback:
+        return type(feedback.inner) is TrueOnly
+    return type(feedback) in (Mixed, TrueOnly)
 
 
 def _needs_every_candidate(strategy: Any) -> bool:
     """Return whether ``strategy`` withholds rows that its algorithm insists on."""
     return getattr(
         strategy.algorithm, "allow_partial_tell", True
-    ) is False and _drops_unevaluated_rows(strategy.feedback_builder)
+    ) is False and _drops_unevaluated_rows(strategy.feedback)
 
 
 def _unevaluated_rows_message(algorithm: Any) -> str:
@@ -142,7 +142,7 @@ def _unevaluated_rows_message(algorithm: Any) -> str:
         "Evaluate every candidate (evaluation_ratio=1.0 without an evaluation "
         "planner of your own, or EvaluateAll()), pass "
         f"allow_partial_tell=True to {name}, or use "
-        "feedback_builder=ComparatorWorstFallback()."
+        "feedback=ComparatorWorstFallback()."
     )
 
 
@@ -150,7 +150,7 @@ def _apply_completed_results(
     *,
     owner: str,
     algorithm: Any,
-    feedback_builder: Any,
+    feedback: Any,
     results: Any,
     population: Any,
     comparator: Any,
@@ -174,7 +174,7 @@ def _apply_completed_results(
             candidate_ids=ids[rows],
         )
     prediction = _objective_values_only(results.predictions)
-    feedback = feedback_builder.build(
+    feedback = feedback.build(
         candidates,
         prediction,
         evaluation,
@@ -218,14 +218,14 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         "surrogate_manager",
         "acquisition",
         "evaluation_planner",
-        "feedback_builder",
+        "feedback",
     )
     _single_children: tuple[str, ...] = _required_children
     algorithm: Any
     surrogate_manager: Any
     acquisition: Any
     evaluation_planner: Any
-    feedback_builder: Any
+    feedback: Any
     feature_encoder: Any
 
     def __init__(
@@ -235,7 +235,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         surrogate_manager: Any = None,
         acquisition: Any = None,
         evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        feedback: Any = None,
         feature_encoder: Any = None,
     ) -> None:
         owner = self._owner
@@ -259,10 +259,10 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             if evaluation_planner is None
             else _require_role(evaluation_planner, "evaluation_planner", owner=owner)
         )
-        self.feedback_builder = (
+        self.feedback = (
             None
-            if feedback_builder is None
-            else _require_role(feedback_builder, "feedback", owner=owner)
+            if feedback is None
+            else _require_role(feedback, "feedback", owner=owner)
         )
         self.feature_encoder = feature_encoder
 
@@ -358,7 +358,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         applied, next_population = _apply_completed_results(
             owner=self._owner,
             algorithm=self.algorithm,
-            feedback_builder=self.feedback_builder,
+            feedback=self.feedback,
             results=results,
             population=population,
             comparator=comparator,
@@ -401,7 +401,7 @@ class IndividualBased(_ScoredStrategyComponent):
         surrogate_manager: Any = None,
         acquisition: Any = None,
         evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        feedback: Any = None,
         feature_encoder: Any = None,
     ) -> None:
         self.evaluation_ratio = _probability("evaluation_ratio", evaluation_ratio)
@@ -418,14 +418,14 @@ class IndividualBased(_ScoredStrategyComponent):
                     id(evaluation_planner),
                 )
             )
-        if feedback_builder is None:
-            feedback_builder = Mixed()
+        if feedback is None:
+            feedback = Mixed()
             provenance.append(
                 (
-                    "feedback_builder",
+                    "feedback",
                     "framework default",
                     "Mixed is the default feedback builder for IndividualBased.",
-                    id(feedback_builder),
+                    id(feedback),
                 )
             )
         super().__init__(
@@ -433,7 +433,7 @@ class IndividualBased(_ScoredStrategyComponent):
             surrogate_manager=surrogate_manager,
             acquisition=acquisition,
             evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
+            feedback=feedback,
             feature_encoder=feature_encoder,
         )
         if provenance:

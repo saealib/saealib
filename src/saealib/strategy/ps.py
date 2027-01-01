@@ -40,7 +40,7 @@ class PreSelection(_ScoredStrategyComponent):
         surrogate_manager: Any = None,
         acquisition: Any = None,
         evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        feedback: Any = None,
         feature_encoder: Any = None,
     ) -> None:
         self.n_candidates = _positive_int("n_candidates", n_candidates)
@@ -58,14 +58,14 @@ class PreSelection(_ScoredStrategyComponent):
                     id(evaluation_planner),
                 )
             )
-        if feedback_builder is None:
-            feedback_builder = TrueOnly()
+        if feedback is None:
+            feedback = TrueOnly()
             provenance.append(
                 (
-                    "feedback_builder",
+                    "feedback",
                     "framework default",
                     "TrueOnly is the default feedback builder for PreSelection.",
-                    id(feedback_builder),
+                    id(feedback),
                 )
             )
         super().__init__(
@@ -73,7 +73,7 @@ class PreSelection(_ScoredStrategyComponent):
             surrogate_manager=surrogate_manager,
             acquisition=acquisition,
             evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
+            feedback=feedback,
             feature_encoder=feature_encoder,
         )
         if provenance:

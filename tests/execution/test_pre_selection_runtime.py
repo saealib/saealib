@@ -258,7 +258,7 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
             algorithm=baseline_ga(problem),
             surrogate_manager=rbf_surrogate_manager(),
             acquisition=MeanPrediction(),
-            feedback_builder=object(),
+            feedback=object(),
         )
     for bad in (0, -1, True, np.bool_(True), 1.5, "3", None, np.nan, np.inf):
         with pytest.raises(ValidationError):
@@ -279,8 +279,8 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     assert isinstance(first.evaluation_planner, _StrategyTopKPlanner)
     assert first.evaluation_planner.k == 2
     assert first.evaluation_planner.sanitize_nonfinite is True
-    assert first.feedback_builder is not second.feedback_builder
-    assert isinstance(first.feedback_builder, TrueOnly)
+    assert first.feedback is not second.feedback
+    assert isinstance(first.feedback, TrueOnly)
     assert first.supports_async_refill is False
     assert first.completion == "complete_batch"
     assert not hasattr(first, "contract")
@@ -293,9 +293,9 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
         algorithm=baseline_ga(problem),
         surrogate_manager=rbf_surrogate_manager(),
         acquisition=MeanPrediction(),
-        feedback_builder=builder,
+        feedback=builder,
     )
-    assert kept_feedback.feedback_builder is builder
+    assert kept_feedback.feedback is builder
 
     class DerivedStrategy(PreSelection):
         pass
@@ -496,7 +496,7 @@ def test_pso_tell_rules_and_candidate_pool_cap() -> None:
             algorithm=swarm,
             n_candidates=10,
             n_select=2,
-            feedback_builder=Mixed(),
+            feedback=Mixed(),
         ),
         termination=max_gen(1),
         seed=23,
@@ -870,7 +870,7 @@ def test_partial_and_full_failure_with_true_only_feedback() -> None:
             problem,
             algorithm=algorithm,
             manager=manager,
-            feedback_builder=NoFeedback(),
+            feedback=NoFeedback(),
         ),
         termination=max_gen(1),
         seed=29,
@@ -900,7 +900,7 @@ def test_mixed_feedback_falls_back_to_predictions_by_id(mode: str) -> None:
             problem,
             algorithm=algorithm,
             manager=manager,
-            feedback_builder=feedback,
+            feedback=feedback,
         ),
         evaluator,
         termination=max_gen(2),
@@ -1132,7 +1132,7 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
             (strategy.surrogate_manager, replacement_manager),
             (strategy.acquisition, replacement_acquisition),
             (strategy.evaluation_planner, replacement_planner),
-            (strategy.feedback_builder, replacement_feedback),
+            (strategy.feedback, replacement_feedback),
         ):
             run.request(ReplaceComponent(run.tree.position_of(old), new))
         assert run.step() is StepStatus.ADVANCED
@@ -1150,7 +1150,7 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
             strategy.acquisition is replacement_acquisition
             and strategy.evaluation_planner is replacement_planner
         )
-        assert strategy.feedback_builder is replacement_feedback
+        assert strategy.feedback is replacement_feedback
         assert run.ledger.charged == 15
         assert (
             len(replacement_algorithm.tells) == 1
@@ -1307,7 +1307,7 @@ def test_non_final_delivery_comparator_guards_feedback_and_short_swarm() -> None
         strategy.apply_results(results, results.candidates, None, comparator=None)
     with strategy_runtime_context(
         problem,
-        preselection_strategy(problem, feedback_builder=UnknownCandidateFeedback()),
+        preselection_strategy(problem, feedback=UnknownCandidateFeedback()),
         termination=max_gen(2),
         seed=47,
     ) as run:

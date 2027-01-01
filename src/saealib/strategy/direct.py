@@ -57,12 +57,12 @@ class Direct(OptimizationStrategy):
     _required_children: tuple[str, ...] = (
         "algorithm",
         "evaluation_planner",
-        "feedback_builder",
+        "feedback",
     )
     _single_children: tuple[str, ...] = _required_children
     algorithm: Any
     evaluation_planner: Any
-    feedback_builder: Any
+    feedback: Any
 
     def __init__(
         self,
@@ -70,7 +70,7 @@ class Direct(OptimizationStrategy):
         *,
         algorithm: Any = None,
         evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        feedback: Any = None,
     ) -> None:
         if n_offspring is not None:
             n_offspring = _positive_int("n_offspring", n_offspring)
@@ -96,22 +96,22 @@ class Direct(OptimizationStrategy):
             evaluation_planner = _require_role(
                 evaluation_planner, "evaluation_planner", owner=owner
             )
-        if feedback_builder is None:
-            feedback_builder = TrueOnly()
+        if feedback is None:
+            feedback = TrueOnly()
             provenance.append(
                 (
-                    "feedback_builder",
+                    "feedback",
                     "framework default",
                     f"TrueOnly is the default feedback builder for {strategy_name}.",
-                    id(feedback_builder),
+                    id(feedback),
                 )
             )
         else:
-            feedback_builder = _require_role(feedback_builder, "feedback", owner=owner)
+            feedback = _require_role(feedback, "feedback", owner=owner)
         self.n_offspring = n_offspring
         self.algorithm = algorithm
         self.evaluation_planner = evaluation_planner
-        self.feedback_builder = feedback_builder
+        self.feedback = feedback
         if provenance:
             self._default_component_provenance = tuple(provenance)
 
@@ -210,7 +210,7 @@ class Direct(OptimizationStrategy):
                 candidates.get_array("g")[rows],
                 candidate_ids=ids[rows],
             )
-        feedback = self.feedback_builder.build(
+        feedback = self.feedback.build(
             candidates,
             None,
             evaluation,
@@ -240,13 +240,13 @@ class SteadyState(Direct):
         *,
         algorithm: Any = None,
         evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        feedback: Any = None,
     ) -> None:
         super().__init__(
             n_offspring=1,
             algorithm=algorithm,
             evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
+            feedback=feedback,
         )
 
 
@@ -406,7 +406,7 @@ def _warn_dropped_generation(algorithm: Any, missing: int, total: int) -> None:
         f"{missing} of {total} candidates got none, so the population stays as it "
         "was; later generations of this run are not reported. Evaluate every "
         "candidate and retry failed evaluations, or use "
-        "feedback_builder=ComparatorWorstFallback() with a surrogate strategy.",
+        "feedback=ComparatorWorstFallback() with a surrogate strategy.",
         RuntimeWarning,
         stacklevel=2,
     )

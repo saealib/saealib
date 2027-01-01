@@ -921,7 +921,7 @@ def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidat
     silent = strategy_runtime(
         sphere_problem_bounded_by_five(),
         Serial(),
-        SteadyState(algorithm=algorithm, feedback_builder=NoFeedback()),
+        SteadyState(algorithm=algorithm, feedback=NoFeedback()),
         max_pending=2,
     )
     try:
@@ -937,7 +937,7 @@ def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidat
     runtime = strategy_runtime(
         sphere_problem_bounded_by_five(),
         evaluator,
-        SteadyState(algorithm=refusing, feedback_builder=UnknownCandidateFeedback()),
+        SteadyState(algorithm=refusing, feedback=UnknownCandidateFeedback()),
         max_pending=2,
     )
     try:
@@ -1222,10 +1222,10 @@ def test_the_driver_entry_places_given_components_and_records_refill() -> None:
     explicit = SteadyState(
         algorithm=recording_ga(problem),
         evaluation_planner=planner,
-        feedback_builder=builder,
+        feedback=builder,
     )
     assert explicit.evaluation_planner is planner
-    assert explicit.feedback_builder is builder
+    assert explicit.feedback is builder
     first = _prepared_copy(
         Optimizer(
             strategy=SteadyState(algorithm=recording_ga(problem)),
@@ -1243,7 +1243,7 @@ def test_the_driver_entry_places_given_components_and_records_refill() -> None:
         problem,
     ).strategy
     assert first.evaluation_planner is not second.evaluation_planner
-    assert first.feedback_builder is not second.feedback_builder
+    assert first.feedback is not second.feedback
     direct = Direct(1, algorithm=recording_ga(problem))
     assert direct.supports_async_refill is False
     assert first.supports_async_refill is True

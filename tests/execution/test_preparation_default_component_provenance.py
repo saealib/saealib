@@ -55,20 +55,20 @@ def _explicit_strategy(kind: str, problem: Any) -> Any:
             n_offspring=3,
             algorithm=baseline_ga(problem),
             evaluation_planner=EvaluateAll(),
-            feedback_builder=TrueOnly(),
+            feedback=TrueOnly(),
         )
     if kind == "ib":
         return individual_strategy(
             problem,
             evaluation_planner=Ratio(0.4),
-            feedback_builder=Mixed(),
+            feedback=Mixed(),
         )
     if kind == "ps":
         return preselection_strategy(
             problem,
             algorithm=baseline_ga(problem),
             evaluation_planner=TopK(2),
-            feedback_builder=TrueOnly(),
+            feedback=TrueOnly(),
         )
     assert kind == "gb"
     return generation_strategy(
@@ -77,7 +77,7 @@ def _explicit_strategy(kind: str, problem: Any) -> Any:
         manager=None,
         acquisition=None,
         evaluation_planner=EvaluateAll(),
-        feedback_builder=TrueOnly(),
+        feedback=TrueOnly(),
     )
 
 
@@ -150,7 +150,7 @@ def test_driven_strategies_record_default_planner_and_feedback(
         item for item in diagnostics if item.code == "component_binding_selected"
     ]
     planner_path = Position.parse("strategy.evaluation_planner")
-    feedback_path = Position.parse("strategy.feedback_builder")
+    feedback_path = Position.parse("strategy.feedback")
     assert [(item.severity, item.path) for item in selected] == [
         (Severity.INFO, planner_path),
         (Severity.INFO, feedback_path),
@@ -164,7 +164,7 @@ def test_driven_strategies_record_default_planner_and_feedback(
         f"default evaluation planner for {strategy_name}."
     )
     assert by_path[feedback_path].message.startswith(
-        f"feedback_builder selected {type(tree[feedback_path]).__name__} "
+        f"feedback selected {type(tree[feedback_path]).__name__} "
         "from framework default: "
     )
     assert by_path[feedback_path].message.endswith(
@@ -186,7 +186,7 @@ def test_one_explicit_strategy_child_records_only_the_default_child() -> None:
     selected = _binding_diagnostics(diagnostics_root(strategy), problem)
 
     assert [(item.severity, item.path) for item in selected] == [
-        (Severity.INFO, Position.parse("strategy.feedback_builder"))
+        (Severity.INFO, Position.parse("strategy.feedback"))
     ]
     assert selected[0].message.endswith("default feedback builder for IndividualBased.")
 
@@ -224,7 +224,7 @@ def test_removed_or_replaced_default_child_has_no_binding_diagnostic(
     problem = optional_constraint_sphere_problem()
     strategy = Direct(n_offspring=3, algorithm=baseline_ga(problem))
     root = diagnostics_root(strategy)
-    strategy.feedback_builder = replacement
+    strategy.feedback = replacement
 
     selected = _binding_diagnostics(root, problem)
 
@@ -251,5 +251,5 @@ def test_default_provenance_is_collected_with_feature_encoder_diagnostic() -> No
             "feature_encoder_default_selected",
         ),
         (Position.parse("strategy.evaluation_planner"), "component_binding_selected"),
-        (Position.parse("strategy.feedback_builder"), "component_binding_selected"),
+        (Position.parse("strategy.feedback"), "component_binding_selected"),
     ]

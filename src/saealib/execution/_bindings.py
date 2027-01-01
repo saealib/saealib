@@ -143,7 +143,7 @@ def _preset_candidates(
         "surrogate_manager",
         "strategy",
         "evaluation_planner",
-        "feedback_builder",
+        "feedback",
         "termination",
     ):
         if slot not in slots:
@@ -252,9 +252,7 @@ def _resolve_composition(
     preset = _default_composition()
     available = {slot for slot in preset if slots.get(slot) is None}
     if strategy is not None:
-        available.difference_update(
-            ("strategy", "evaluation_planner", "feedback_builder")
-        )
+        available.difference_update(("strategy", "evaluation_planner", "feedback"))
     candidates = _preset_candidates(
         build_spec, preset, "bundled preset", "the ga_rbf_ib bundled preset", available
     )
@@ -387,7 +385,7 @@ def _strategy_child_slots(strategy: object) -> dict[str, object]:
         "surrogate_manager",
         "acquisition",
         "evaluation_planner",
-        "feedback_builder",
+        "feedback",
         "feature_encoder",
     ):
         value = getattr(strategy, name, None)
@@ -571,7 +569,7 @@ def _fill_optimization_defaults(
                 "surrogate_manager",
                 "acquisition",
                 "evaluation_planner",
-                "feedback_builder",
+                "feedback",
                 "feature_encoder",
             )
             for name in child_names:

@@ -172,7 +172,7 @@ def test_omitted_strategy_children_have_the_expected_defaults(
         assert type(strategy.acquisition).__name__ == "MeanPrediction"
     assert {
         record[0] for record in strategy._default_component_provenance
-    } >= filled_children | {"evaluation_planner", "feedback_builder"}
+    } >= filled_children | {"evaluation_planner", "feedback"}
     assert (
         optimizer.initializer.n_init_population,
         optimizer.initializer.n_init_archive,
@@ -285,7 +285,7 @@ def test_filled_defaults_are_reported_by_preparation_provenance() -> None:
         "strategy.surrogate_manager",
         "strategy.acquisition",
         "strategy.evaluation_planner",
-        "strategy.feedback_builder",
+        "strategy.feedback",
         "termination",
     }
     assert {
@@ -303,7 +303,7 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
     assert shared.algorithm is None
     assert first.strategy is not shared
     assert all(
-        name in ("evaluation_planner", "feedback_builder")
+        name in ("evaluation_planner", "feedback")
         for name, *_ in getattr(shared, "_default_component_provenance", ())
     )
 

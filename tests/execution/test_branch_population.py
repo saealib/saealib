@@ -1207,7 +1207,7 @@ class _GenerationBasedFlow(OptimizationStrategy):
         _, next_population = _apply_completed_results(
             owner="GenerationBasedFlow",
             algorithm=self.algorithm,
-            feedback_builder=self.feedback,
+            feedback=self.feedback,
             results=results,
             population=population,
             comparator=comparator,

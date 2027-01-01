@@ -223,7 +223,7 @@ def test_driven_columns_own_g_without_cost_or_noise_and_keep_defaults() -> None:
     runtime = algorithm_runtime(
         problem,
         Serial(),
-        driven_direct_strategy(problem, feedback_builder=feedback),
+        driven_direct_strategy(problem, feedback=feedback),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED

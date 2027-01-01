@@ -82,7 +82,7 @@ def _children(manager: Any) -> dict[str, Any]:
         "surrogate_manager": manager,
         "acquisition": MeanPrediction(),
         "evaluation_planner": Ratio(0.1, sanitize_nonfinite=True),
-        "feedback_builder": ComparatorWorstFallback(Mixed()),
+        "feedback": ComparatorWorstFallback(Mixed()),
     }
 
 

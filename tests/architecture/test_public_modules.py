@@ -26,11 +26,6 @@ DOCUMENTED_EXCEPTIONS: dict[str, tuple[str, str]] = {
         "saealib.algorithm",
         "duplicate elimination belongs to algorithms",
     ),
-    "feedback_builder": (
-        "saealib.feedback",
-        "the builder module keeps the feedback name while the keyword is "
-        "feedback_builder",
-    ),
     "fit_scope": (
         "saealib.surrogate.fit_scope",
         "fit scopes live below surrogate",
@@ -73,7 +68,7 @@ COMPONENT_ARGUMENT_COMPONENTS: dict[str, tuple[str, ...]] = {
     "duplicate_elimination": ("DuplicateElimination",),
     "evaluation_planner": ("EvaluationPlanner", "EvaluateAll", "Ratio"),
     "evaluator": ("Evaluator", "Serial"),
-    "feedback_builder": ("FeedbackBuilder", "TrueOnly", "Mixed"),
+    "feedback": ("FeedbackBuilder", "TrueOnly", "Mixed"),
     "fit_scope": ("FitScope", "Shared", "PerCandidate"),
     "initializer": ("Initializer", "LHS", "Random"),
     "kernel": ("RBFKernel", "Gaussian", "Linear"),

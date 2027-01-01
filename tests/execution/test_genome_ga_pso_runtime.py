@@ -897,7 +897,7 @@ def test_a_split_plan_with_a_reversed_builder_keeps_the_particle_order() -> None
         direct_strategy_for_algorithm(
             configured_swarm(problem),
             evaluation_planner=_SplitPlanner(),
-            feedback_builder=builder,
+            feedback=builder,
         ),
     )
     plain = algorithm_runtime(
@@ -1075,7 +1075,7 @@ def test_an_algorithm_that_needs_every_value_ignores_a_shorter_feedback(
         problem,
         evaluator,
         direct_strategy_for_algorithm(
-            configured_swarm(problem, cls=_FailingSwarm), feedback_builder=feedback
+            configured_swarm(problem, cls=_FailingSwarm), feedback=feedback
         ),
     )
     try:
@@ -1112,7 +1112,7 @@ def test_a_short_feedback_with_an_unevaluated_id_is_refused(wrong_id: str) -> No
         direct_strategy_for_algorithm(
             swarm,
             evaluation_planner=_SplitPlanner() if wrong_id == "failed_row" else None,
-            feedback_builder=TransformingFeedback(build),
+            feedback=TransformingFeedback(build),
         ),
         hard_max_fe=13,
         on_failure="skip",

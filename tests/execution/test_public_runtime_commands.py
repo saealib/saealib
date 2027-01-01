@@ -60,7 +60,7 @@ def _direct() -> Direct:
     return Direct(
         algorithm=_ga(),
         evaluation_planner=EvaluateAll(),
-        feedback_builder=TrueOnly(),
+        feedback=TrueOnly(),
     )
 
 

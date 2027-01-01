@@ -451,7 +451,7 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
         algorithm=algorithm,
         manager=manager,
         acquisition=acquisition,
-        feedback_builder=builder,
+        feedback=builder,
     )
     with _bo_runtime(problem, strategy, seed=17) as run:
         before = []

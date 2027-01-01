@@ -484,7 +484,7 @@ def test_repeated_charges_and_publishes_mean_in_archive_and_tell() -> None:
         problem,
         algorithm=baseline_ga(problem),
         evaluation_planner=Repeated(2),
-        feedback_builder=feedback,
+        feedback=feedback,
     )
     with strategy_runtime_context(
         problem,

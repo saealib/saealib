@@ -80,7 +80,7 @@ def _ib_strategy(manager: Any) -> IndividualBased:
         algorithm=_ga(),
         acquisition=MeanPrediction(),
         evaluation_planner=Ratio(0.5, sanitize_nonfinite=True),
-        feedback_builder=Mixed(),
+        feedback=Mixed(),
     )
 
 

@@ -138,7 +138,7 @@ def _inner_strategy(*, local: bool) -> IndividualBased:
         algorithm=TwoCandidatesAlgorithm([[0.25, 0.25], [-0.25, 0.25], [0.1, -0.3]]),
         surrogate_manager=_FixedObjectiveManager(),
         acquisition=_InnerReferenceAcquisition(local=local),
-        feedback_builder=Mixed(),
+        feedback=Mixed(),
     )
 
 

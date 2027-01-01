@@ -48,7 +48,7 @@ def direct_optimizer(problem, *, crossover=None, mutation=None):
     strategy = Direct(
         algorithm=algorithm,
         evaluation_planner=EvaluateAll(),
-        feedback_builder=TrueOnly(),
+        feedback=TrueOnly(),
     )
     return Optimizer(
         problem=problem,

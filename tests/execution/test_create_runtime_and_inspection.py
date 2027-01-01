@@ -316,7 +316,7 @@ def test_inspection_methods_report_filled_defaults_without_changing_the_optimize
         "strategy.surrogate_manager",
         "strategy.acquisition",
         "strategy.evaluation_planner",
-        "strategy.feedback_builder",
+        "strategy.feedback",
         "termination",
     }
     assert selected == expected

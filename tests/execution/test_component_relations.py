@@ -576,7 +576,7 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
         surrogate_manager=Global(oracle, _KINDS[kind]()),
         acquisition=MeanPrediction(),
         evaluation_planner=TopK(1),
-        feedback_builder=TrueOnly(),
+        feedback=TrueOnly(),
     )
     wrapped, recorder = recorded_problem(problem)
     rebuilt = Optimizer(

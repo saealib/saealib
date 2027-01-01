@@ -222,7 +222,7 @@ def _ps(
     n_candidates: int = 4,
     n_select: int = 2,
     manager: Any = None,
-    feedback_builder: Any = None,
+    feedback: Any = None,
 ) -> Any:
     return PreSelection(
         n_candidates,
@@ -230,7 +230,7 @@ def _ps(
         algorithm=algorithm,
         surrogate_manager=rbf_surrogate_manager() if manager is None else manager,
         acquisition=MeanPrediction(),
-        feedback_builder=feedback_builder,
+        feedback=feedback,
     )
 
 
@@ -863,7 +863,7 @@ def test_mixed_feedback_carries_pymoo_survivor_objective_sources() -> None:
             component,
             n_candidates=4,
             n_select=2,
-            feedback_builder=Mixed(),
+            feedback=Mixed(),
         ),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(1),

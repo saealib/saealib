@@ -18,7 +18,7 @@ def test_bundled_composition_is_available_without_a_preset_file() -> None:
         "surrogate_manager",
         "strategy",
         "evaluation_planner",
-        "feedback_builder",
+        "feedback",
     }
     assert composition["algorithm"]["type"] == "GA"
     assert composition["algorithm"]["params"]["crossover"]["params"] == {
@@ -36,4 +36,4 @@ def test_bundled_composition_is_available_without_a_preset_file() -> None:
         "ratio": 0.1,
         "sanitize_nonfinite": True,
     }
-    assert composition["feedback_builder"]["params"]["inner"]["type"] == ("Mixed")
+    assert composition["feedback"]["params"]["inner"]["type"] == ("Mixed")

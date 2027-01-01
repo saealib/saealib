@@ -35,7 +35,7 @@ Optimizerコンストラクタは`algorithm`、`surrogate`、`acquisition`引数
 - `sl.strategy.PreSelection(n_candidates, n_select)`は`sl.evaluation_planner.TopK(min(n_select, n_candidates))`と既定のフィードバックビルダーを束ねます。
 - `sl.strategy.Direct`、`sl.strategy.SteadyState`、`sl.strategy.GenerationBased`は該当箇所で`sl.evaluation_planner.EvaluateAll()`と`sl.feedback.TrueOnly()`を束ねます。
 
-明示的に渡した`algorithm`、`surrogate_manager`、`acquisition`、`evaluation_planner`、`feedback_builder`、`feature_encoder`のコンストラクタ引数は戦略の既定より優先され、provenanceに記録されます。
+明示的に渡した`algorithm`、`surrogate_manager`、`acquisition`、`evaluation_planner`、`feedback`、`feature_encoder`のコンストラクタ引数は戦略の既定より優先され、provenanceに記録されます。
 候補数（`n_candidates`、`n_offspring`）と内側世代数（`gen_ctrl`）は提案の形を決めるため、コンストラクタ引数に留まります。
 
 `pending`、`SetParameter`、コントローラーによる`strategy.evaluation_ratio`のようなruntime parameterの変更は、次のコミットポイントで有効になり、明示的に指定した方針コンポーネントには影響しません。
@@ -90,9 +90,9 @@ from saealib.execution.driving import Proposal, ProposalResults
 class MyDirectStrategy(sl.strategy.OptimizationStrategy):
     """Generate and truly evaluate candidates through an explicit algorithm."""
 
-    _required_children = ("algorithm", "evaluation_planner", "feedback_builder")
+    _required_children = ("algorithm", "evaluation_planner", "feedback")
 
-    def __init__(self, *, algorithm=None, evaluation_planner=None, feedback_builder=None):
+    def __init__(self, *, algorithm=None, evaluation_planner=None, feedback=None):
         self.algorithm = algorithm or sl.algorithm.GA(
             crossover=sl.crossover.BLXAlpha(0.7, 0.4),
             mutation=sl.mutation.Uniform(prob_var=0.3),
@@ -100,7 +100,7 @@ class MyDirectStrategy(sl.strategy.OptimizationStrategy):
             survivor_selection=sl.survivor_selection.Truncation(),
         )
         self.evaluation_planner = evaluation_planner or sl.evaluation_planner.EvaluateAll()
-        self.feedback_builder = feedback_builder or sl.feedback.TrueOnly()
+        self.feedback = feedback or sl.feedback.TrueOnly()
 
     def propose(self, population, archive, *, limit, comparator=None):
         count = len(population) if limit is None else min(len(population), limit)
@@ -127,7 +127,7 @@ class MyDirectStrategy(sl.strategy.OptimizationStrategy):
                 candidates.get_array("g")[rows],
                 candidate_ids=ids[rows],
             )
-        feedback = self.feedback_builder.build(
+        feedback = self.feedback.build(
             candidates, None, evaluation, ids[rows],
             population=population, comparator=comparator,
         )

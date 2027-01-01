@@ -380,6 +380,7 @@ def test_literal_user_data_and_shared_values_are_not_rewritten() -> None:
     shared = {
         "note": "CrossoverBLXAlpha",
         "settings": {"feedback_builder": "GA"},
+        "component": {"type": "GA"},
     }
     document = {
         "schema_version": 3,

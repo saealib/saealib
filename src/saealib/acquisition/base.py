@@ -516,12 +516,6 @@ def _validate_effective_acquisitions(cls: type) -> None:
 
 def _validate_declaration_assignment(cls: type, name: str, value: Any) -> None:
     """Validate a declaration assigned after class creation."""
-    if name in ("reads_targets", "channel"):
-        raise ConfigurationError(
-            f"{_component_name(cls)} cannot assign the retired acquisition attribute "
-            f"{name!r}; use accepts = (kinds...) and quantities = (names...)",
-            code="unknown_declared_value",
-        )
     if name == "quantities":
         _validate_quantities_value(cls, value)
         accepted = _effective_raw_declaration(cls, "accepts")
@@ -619,6 +613,7 @@ class AcquisitionFunction(_Directed, Component):
     quantities: tuple[str, ...] = cast(Any, ("objective",))
     requires_uncertainty: bool | tuple[str, ...] = cast(Any, _REQUIRES_UNCERTAINTY)
 
+    _saealib_member_scope = "acquisition"
     direction_sensitive: bool = True
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -636,9 +631,6 @@ class AcquisitionFunction(_Directed, Component):
             )
             if not dotted and declared_reads != ():
                 retired.append("reads")
-        for name in ("reads_targets", "channel"):
-            if name in vars(cls):
-                retired.append(name)
         if retired:
             names = ", ".join(repr(name) for name in retired)
             raise ConfigurationError(

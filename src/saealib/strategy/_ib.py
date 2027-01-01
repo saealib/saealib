@@ -212,6 +212,7 @@ def _apply_completed_results(
 class _ScoredStrategyComponent(OptimizationStrategy):
     """Shared predict-plan-tell base for scored strategies."""
 
+    _saealib_member_scope = "strategy"
     _owner: str = ""
     requires_surrogate: bool = True
     _required_children: tuple[str, ...] = (

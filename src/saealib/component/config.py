@@ -76,6 +76,7 @@ import numpy as np
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
 from saealib._component_names import _class_path, _component_name
+from saealib._migration import _check_member, _old_registered_guidance
 from saealib.component._bindings import _binding_of
 from saealib.component._direction import _DIRECTION
 from saealib.component._transforms import _given_steps, _own_setting, _store_setting
@@ -2019,6 +2020,11 @@ def _import_symbol(identity: str) -> Any:
                 f"{identity!r} does not name an object of its module: {error}"
             ) from error
         return found
+    guidance = _old_registered_guidance(identity)
+    if guidance is not None:
+        raise ValidationError(
+            f"{identity!r} does not name an importable module; {guidance}."
+        )
     raise ValidationError(f"{identity!r} does not name an importable module")
 
 
@@ -2171,6 +2177,8 @@ def _call_arguments(
     names = {parameter.name for parameter in parameters}
     unknown = sorted(set(params) - names)
     if unknown:
+        for parameter_name in unknown:
+            _check_member(cls, parameter_name, "parameter")
         raise ValidationError(
             f"{_component_name(cls)} does not take the parameter {unknown[0]!r}"
         )

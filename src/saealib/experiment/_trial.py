@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._migration import _wrap_keyword_member_check
 from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_TABLES
@@ -313,3 +314,8 @@ def _enabled_tables(history: Any) -> list[str]:
     if history is None:
         return []
     return sorted(name for name in SUPPORTED_HISTORY_TABLES if history.is_enabled(name))
+
+
+run_trial = _wrap_keyword_member_check(
+    run_trial, scope="record_option", owner="run_trial"
+)

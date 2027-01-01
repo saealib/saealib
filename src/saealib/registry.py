@@ -61,7 +61,7 @@ from typing import Any, Protocol, TypeVar, cast
 import numpy as np
 
 from saealib._component_names import _class_path, _component_name
-from saealib._migration import _old_registered_replacement
+from saealib._migration import _old_registered_guidance, _old_registered_replacement
 from saealib.component._direction import _Directed
 from saealib.component._transforms import _given_steps, _own_setting
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
@@ -276,6 +276,12 @@ def get(name: str) -> Any:
             return getattr(module, cls_name)
         except (ImportError, AttributeError) as e:
             raise ValidationError(f"Cannot resolve {name!r}: {e}") from e
+    guidance = _old_registered_guidance(name)
+    if guidance is not None:
+        raise ValidationError(
+            f"Unknown name: {name!r}. {name!r} has been renamed; {guidance}. "
+            f"Registered names: {_registered_names()}"
+        )
     raise ValidationError(
         f"Unknown name: {name!r}. Registered names: {_registered_names()}"
     )

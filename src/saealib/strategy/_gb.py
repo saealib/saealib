@@ -97,6 +97,7 @@ class GenerationBased(OptimizationStrategy):
     ``gen_ctrl`` to 0 sees a current accuracy and can raise it again.
     """
 
+    _saealib_member_scope = "strategy"
     #: The acquisition scores come from a prediction of the surrogate manager.
     _scores_from_surrogate = True
     reads = ("progress.gen",)

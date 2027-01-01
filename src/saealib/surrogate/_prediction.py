@@ -9,6 +9,12 @@ from typing import Any
 
 import numpy as np
 
+from saealib._migration import (
+    _RENAMED_MEMBER_NAMES,
+    _check_member,
+    _missing_member_attribute,
+    _wrap_keyword_member_check,
+)
 from saealib.exceptions import ValidationError
 
 _OBJECTIVE_TARGET = "objective"
@@ -146,6 +152,16 @@ class SurrogatePrediction:
             if label.shape != (n,) or label.dtype == object:
                 raise ValidationError("prediction label must have shape (n,)")
             self.label = np.array(label, copy=True)
+
+    def __getattr__(self, name: str) -> Any:
+        return _missing_member_attribute(self, "surrogate_prediction", name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in _RENAMED_MEMBER_NAMES:
+            _check_member(
+                "surrogate_prediction", name, "write", owner=type(self).__name__
+            )
+        super().__setattr__(name, value)
 
     @property
     def value(self) -> np.ndarray:
@@ -302,3 +318,10 @@ def _owned_matrix(
             f"prediction {name} shape {arr.shape} does not match {expected}"
         )
     return np.array(arr, dtype=np.float64, order="C", copy=True)
+
+
+SurrogatePrediction.__init__ = _wrap_keyword_member_check(
+    SurrogatePrediction.__init__,
+    scope="surrogate_prediction",
+    owner="SurrogatePrediction",
+)

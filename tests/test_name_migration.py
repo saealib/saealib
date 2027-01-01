@@ -8,7 +8,10 @@ import importlib.util
 import inspect
 import pickle
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
+import numpy as np
 import pytest
 
 import saealib
@@ -18,8 +21,48 @@ from saealib._migration import (
     _OLD_TO_NEW,
     _replacement_for,
 )
+from saealib.acquisition import MeanPrediction
+from saealib.component import Component
+from saealib.component.config import build_from_spec
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.history import History
+from saealib.execution.optimizer import Optimizer
+from saealib.experiment import AlgorithmEntry, ExperimentConfig, run_trial
+from saealib.registry import _BUILTIN_REGISTRY, build, get
+from saealib.result import Result
+from saealib.strategy import (
+    Direct,
+    GenerationBased,
+    IndividualBased,
+    OptimizationStrategy,
+    PreSelection,
+    SteadyState,
+)
+from saealib.surrogate import SurrogatePrediction
+from saealib.viz import plot_history
 
 _SOURCE_ROOT = Path(saealib.__file__).resolve().parent
+
+
+def _call_with_old_keyword(callable_object: Any, *args: Any, **kwargs: Any) -> Any:
+    return callable_object(*args, **kwargs)
+
+
+def _result_with_summary_history() -> Result:
+    history = History(("summary",))
+    history.append("summary", gen=1, fe=1, best_f=1.0)
+    problem = SimpleNamespace(n_obj=1, direction=np.array([-1.0]))
+    ctx = SimpleNamespace(problem=problem)
+    return Result(
+        np.array([0.0]),
+        np.array([0.0]),
+        0,
+        0,
+        ctx,  # ty: ignore[invalid-argument-type]
+        history,
+    )
+
+
 _NAMES = {old: new for old, new in _OLD_TO_NEW.items() if old.startswith("saealib.")}
 _LITERALS = {old: new for old, new in _NAMES.items() if new.startswith(_LITERAL_PREFIX)}
 _TARGETS = {old: new for old, new in _NAMES.items() if old not in _LITERALS}
@@ -413,3 +456,363 @@ def test_retired_names_in_moved_modules_keep_valid_destinations() -> None:
     comparator_message = str(comparator_retired.value)
     assert "no longer public" in comparator_message
     assert "spea2_truncation_order" in comparator_message
+
+
+def test_retired_member_names_are_absent_from_dir_and_vars() -> None:
+    old_names = (
+        "channels",
+        "channel",
+        "feedback_builder",
+        "history_channels",
+        "reads_max_fe",
+        "reads_shared",
+        "reads_targets",
+        "select_channel",
+        "writes_shared",
+    )
+    for obj in (
+        MeanPrediction,
+        MeanPrediction(),
+        Direct,
+        Direct(),
+        History,
+        History(),
+        SurrogatePrediction,
+        SurrogatePrediction({}),
+    ):
+        for old_name in old_names:
+            assert old_name not in dir(obj)
+            assert not hasattr(obj, old_name)
+            if not isinstance(obj, type):
+                assert old_name not in vars(obj)
+
+
+def test_acquisition_channel_names_guide_to_quantities() -> None:
+    with pytest.raises(ConfigurationError) as declared:
+
+        class ValueMean(MeanPrediction):
+            channels = ("value",)
+
+    assert declared.value.code == "unknown_declared_value"
+    assert "channels" in str(declared.value)
+    assert "quantities" in str(declared.value)
+
+    with pytest.raises(ConfigurationError) as assigned:
+        MeanPrediction.channels = ("value",)
+    assert assigned.value.code == "unknown_declared_value"
+    assert "channels" in str(assigned.value)
+    assert "quantities" in str(assigned.value)
+
+    with pytest.raises(ConfigurationError) as instance_assigned:
+        MeanPrediction().channels = ("value",)
+    assert instance_assigned.value.code == "unknown_declared_value"
+    assert "channels" in str(instance_assigned.value)
+    assert "quantities" in str(instance_assigned.value)
+
+    for action in (
+        lambda: MeanPrediction().channels,
+        lambda: MeanPrediction.channels,
+        lambda: MeanPrediction().reads_targets,
+        lambda: MeanPrediction().channel,
+    ):
+        with pytest.raises(AttributeError) as read:
+            action()
+        assert "quantities" in str(read.value)
+
+
+def test_property_attribute_error_message_survives_missing_lookup() -> None:
+    class BrokenProperty(Component):
+        @property
+        def value(self) -> Any:
+            raise AttributeError("the property could not be read")
+
+    with pytest.raises(AttributeError, match="the property could not be read"):
+        BrokenProperty().value
+
+
+def test_missing_component_attributes_keep_custom_lookup_copy_and_pickle() -> None:
+    class CustomLookup(Component):
+        def __getattr__(self, name: str) -> Any:
+            return f"custom:{name}"
+
+    assert CustomLookup().anything == "custom:anything"
+
+    incomplete = object.__new__(Direct)
+    assert getattr(incomplete, "missing", "fallback") == "fallback"
+    assert not hasattr(incomplete, "feedback_builder")
+    with pytest.raises(AttributeError) as read:
+        incomplete.feedback_builder
+    assert "feedback_builder" in str(read.value)
+    assert "use 'feedback' instead" in str(read.value)
+    assert type(copy.copy(incomplete)) is Direct
+    assert type(pickle.loads(pickle.dumps(incomplete))) is Direct
+
+
+@pytest.mark.parametrize(
+    ("strategy_type", "arguments"),
+    [
+        (Direct, ()),
+        (SteadyState, ()),
+        (GenerationBased, (0,)),
+        (IndividualBased, (0.5,)),
+        (PreSelection, (5, 2)),
+    ],
+)
+def test_bundled_strategies_guide_feedback_builder_to_feedback(
+    strategy_type: type, arguments: tuple[Any, ...]
+) -> None:
+    with pytest.raises(TypeError) as keyword:
+        strategy_type(*arguments, feedback_builder=None)
+    assert "feedback_builder" in str(keyword.value)
+    assert "use 'feedback' instead" in str(keyword.value)
+
+    strategy = strategy_type(*arguments)
+    with pytest.raises(AttributeError) as read:
+        getattr(strategy, "feedback_builder")
+    assert "feedback_builder" in str(read.value)
+    assert "use 'feedback' instead" in str(read.value)
+
+    with pytest.raises(ConfigurationError) as assigned:
+        strategy.feedback_builder = None
+    assert assigned.value.code == "unknown_declared_value"
+    assert "feedback_builder" in str(assigned.value)
+    assert "use 'feedback' instead" in str(assigned.value)
+
+    with pytest.raises(ConfigurationError) as class_assigned:
+        setattr(strategy_type, "feedback_builder", None)
+    assert class_assigned.value.code == "unknown_declared_value"
+    assert "use 'feedback' instead" in str(class_assigned.value)
+
+
+def test_bundled_strategy_subclasses_guide_feedback_builder() -> None:
+    with pytest.raises(ConfigurationError) as declared:
+
+        class Declared(Direct):
+            feedback_builder = None
+
+    assert "feedback_builder" in str(declared.value)
+    assert "use 'feedback' instead" in str(declared.value)
+
+    class AssignedInInit(Direct):
+        def __init__(self) -> None:
+            self.feedback_builder = None
+
+    with pytest.raises(ConfigurationError) as assigned:
+        AssignedInInit()
+    assert assigned.value.code == "unknown_declared_value"
+    assert "feedback_builder" in str(assigned.value)
+    assert "use 'feedback' instead" in str(assigned.value)
+
+
+def test_user_strategy_directly_from_optimization_strategy_keeps_own_member() -> None:
+    class UserStrategy(OptimizationStrategy):
+        feedback_builder: Any = None
+
+        def __init__(self, feedback_builder: Any = None) -> None:
+            self.feedback_builder = feedback_builder
+
+    strategy = UserStrategy(feedback_builder="custom")
+    assert strategy.feedback_builder == "custom"
+    strategy.feedback_builder = "changed"
+    assert strategy.feedback_builder == "changed"
+    assert UserStrategy.feedback_builder is None
+
+
+def test_history_member_names_guide_to_table_and_append_stays_unwrapped() -> None:
+    with pytest.raises(TypeError) as channels:
+        _call_with_old_keyword(History, channels=("summary",))
+    assert "channels" in str(channels.value)
+    assert "tables" in str(channels.value)
+
+    history = History()
+    with pytest.raises(AttributeError) as channel_read:
+        history.channel  # type: ignore[attr-defined]
+    assert "channel" in str(channel_read.value)
+    assert "table" in str(channel_read.value)
+
+    for action in (
+        lambda: history.channel("summary"),  # type: ignore[attr-defined]
+        lambda: _call_with_old_keyword(
+            history.append_block, channel="summary", blocks={}
+        ),
+        lambda: _call_with_old_keyword(history.blocks, channel="summary", column="f"),
+        lambda: _call_with_old_keyword(history.get, channel="summary", column="best_f"),
+        lambda: _call_with_old_keyword(history.records, channel="summary"),
+    ):
+        with pytest.raises((AttributeError, TypeError)) as raised:
+            action()
+        assert "channel" in str(raised.value)
+        assert "table" in str(raised.value)
+
+    assert not hasattr(History.append, "__wrapped__")
+    history.append("summary", gen=1, fe=2)
+    assert history.table("summary")["gen"].tolist() == [1]
+
+
+def test_surrogate_prediction_member_names_guide_to_quantities() -> None:
+    with pytest.raises(TypeError) as channels:
+        _call_with_old_keyword(SurrogatePrediction, channels={})
+    assert "channels" in str(channels.value)
+    assert "quantities" in str(channels.value)
+
+    prediction = SurrogatePrediction({})
+    with pytest.raises(AttributeError) as read_channels:
+        prediction.channels
+    assert "channels" in str(read_channels.value)
+    assert "quantities" in str(read_channels.value)
+
+    with pytest.raises(AttributeError) as read_method:
+        prediction.select_channel("objective")  # type: ignore[attr-defined]
+    assert "select_channel" in str(read_method.value)
+    assert "select_quantity" in str(read_method.value)
+
+    with pytest.raises(ConfigurationError) as write_channels:
+        prediction.channels = {}
+    assert write_channels.value.code == "unknown_declared_value"
+    assert "channels" in str(write_channels.value)
+    assert "quantities" in str(write_channels.value)
+
+
+def test_function_and_configuration_member_names_guide_to_record_and_table(
+    tmp_path: Path,
+) -> None:
+    for action in (
+        lambda: _call_with_old_keyword(
+            saealib.minimize,
+            lambda x: 0.0,
+            dim=2,
+            lb=-1,
+            ub=1,
+            history_channels=("summary",),
+        ),
+        lambda: _call_with_old_keyword(
+            saealib.maximize,
+            lambda x: 0.0,
+            dim=2,
+            lb=-1,
+            ub=1,
+            history_channels=("summary",),
+        ),
+        lambda: _call_with_old_keyword(
+            Optimizer.create_runtime, object(), history_channels=("summary",)
+        ),
+        lambda: _call_with_old_keyword(
+            run_trial, object(), history_channels=("summary",)
+        ),
+        lambda: _call_with_old_keyword(
+            ExperimentConfig,
+            problems=[],
+            algorithms=[],
+            seeds=[],
+            output_dir=tmp_path,
+            history_channels=("summary",),
+        ),
+    ):
+        with pytest.raises(TypeError) as raised:
+            action()
+        assert "history_channels" in str(raised.value)
+        assert "record" in str(raised.value)
+
+    config = ExperimentConfig(
+        problems=[tmp_path / "problem.py"],
+        algorithms=[AlgorithmEntry(name="a")],
+        seeds=[0],
+        output_dir=tmp_path,
+    )
+    with pytest.raises(AttributeError) as read_config:
+        config.history_channels  # type: ignore[attr-defined]
+    assert "history_channels" in str(read_config.value)
+    assert "record" in str(read_config.value)
+
+    result = _result_with_summary_history()
+    for action in (
+        lambda: _call_with_old_keyword(
+            result.history_series, "best", channel="summary"
+        ),
+        lambda: _call_with_old_keyword(plot_history, result, "best", channel="summary"),
+    ):
+        with pytest.raises(TypeError) as raised:
+            action()
+        assert "channel" in str(raised.value)
+        assert "table" in str(raised.value)
+
+
+def test_wrapped_callables_keep_signatures_and_source() -> None:
+    expected_parameters = {
+        saealib.minimize: {"record"},
+        saealib.maximize: {"record"},
+        Optimizer.create_runtime: {"record"},
+        run_trial: {"record"},
+        ExperimentConfig: {"record"},
+        History: {"tables"},
+        SurrogatePrediction: {"quantities"},
+        Result.history_series: {"table"},
+        plot_history: {"table"},
+    }
+    old_names = ("history_channels", "channels", "channel")
+    for callable_object, names in expected_parameters.items():
+        parameters = inspect.signature(callable_object).parameters
+        assert names <= set(parameters)
+        assert not set(old_names) & set(parameters)
+
+    for callable_object, source_start in (
+        (saealib.minimize, "def minimize("),
+        (saealib.maximize, "def maximize("),
+        (Optimizer.create_runtime, "def create_runtime("),
+        (run_trial, "def run_trial("),
+        (ExperimentConfig, "@dataclass(frozen=True)\nclass ExperimentConfig:"),
+        (History, "class History:"),
+        (SurrogatePrediction, "@dataclass\nclass SurrogatePrediction:"),
+        (Result.history_series, "def history_series("),
+        (plot_history, "def plot_history("),
+    ):
+        assert inspect.getsource(callable_object).lstrip().startswith(source_start)
+
+
+def test_old_registered_names_guide_in_registry_and_spec_building() -> None:
+    pairs = {}
+    for old, new in _OLD_TO_NEW.items():
+        old_name = old.removeprefix("saealib.")
+        new_name = new.removeprefix("saealib.")
+        if "." in old_name or new_name not in _BUILTIN_REGISTRY:
+            continue
+        pairs[old_name] = new_name
+    assert len(pairs) == 62
+    for old_name, new_name in pairs.items():
+        for action in (
+            lambda old_name=old_name: get(old_name),
+            lambda old_name=old_name: build({"type": old_name, "params": {}}),
+            lambda old_name=old_name: build_from_spec({"type": old_name, "params": {}}),
+        ):
+            with pytest.raises(ValidationError) as raised:
+                action()
+            message = str(raised.value)
+            assert old_name in message
+            assert f"use {new_name!r} (or {'saealib.' + new_name!r}) instead" in message
+
+    with pytest.raises(ValidationError) as keyword:
+        build_from_spec(
+            {
+                "type": "saealib.strategy.Direct",
+                "params": {"feedback_builder": 1},
+            }
+        )
+    assert "feedback_builder" in str(keyword.value)
+    assert "use 'feedback' instead" in str(keyword.value)
+
+    with pytest.raises(ValidationError) as built_keyword:
+        build({"type": "strategy.Direct", "params": {"feedback_builder": 1}})
+    assert "feedback_builder" in str(built_keyword.value)
+    assert "use 'feedback' instead" in str(built_keyword.value)
+
+
+def test_user_defined_components_keep_their_own_member_names() -> None:
+    class CustomComponent(Component):
+        channels = ("custom",)
+
+        def __init__(self, feedback_builder: Any = None) -> None:
+            self.feedback_builder = feedback_builder
+
+    component = CustomComponent(feedback_builder="value")
+    assert component.channels == ("custom",)
+    assert component.feedback_builder == "value"

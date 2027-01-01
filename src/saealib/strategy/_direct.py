@@ -52,6 +52,7 @@ class Direct(OptimizationStrategy):
     required.
     """
 
+    _saealib_member_scope = "strategy"
     requires_surrogate: bool = False
     supports_async_refill: bool = False
     _node_namespace = ""

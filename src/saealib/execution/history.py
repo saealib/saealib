@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from saealib._migration import _missing_member_attribute, _wrap_keyword_member_check
 from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.feedback import (
@@ -105,6 +106,9 @@ class History:
         }
         self._evaluation_keys: set[tuple[int, ...]] = set()
         self._surrogate_accuracy_keys: set[tuple[int, ...]] = set()
+
+    def __getattr__(self, name: str) -> Any:
+        return _missing_member_attribute(self, "history", name)
 
     def __setstate__(self, state: Mapping[str, Any]) -> None:
         """Restore a pickled recorder and add a missing ``origin_kind`` column.
@@ -695,3 +699,20 @@ def _population_blocks(problem: Any, population: Any) -> dict[str, np.ndarray]:
             copy=True,
         )
     return blocks
+
+
+History.__init__ = _wrap_keyword_member_check(
+    History.__init__, scope="history", owner="History"
+)
+History.append_block = _wrap_keyword_member_check(
+    History.append_block, scope="history", owner="History.append_block"
+)
+History.blocks = _wrap_keyword_member_check(
+    History.blocks, scope="history", owner="History.blocks"
+)
+History.get = _wrap_keyword_member_check(
+    History.get, scope="history", owner="History.get"
+)
+History.records = _wrap_keyword_member_check(
+    History.records, scope="history", owner="History.records"
+)

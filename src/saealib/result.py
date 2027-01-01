@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._migration import _wrap_keyword_member_check
 from saealib.comparator import (
     Comparator,
     Pareto,
@@ -669,3 +670,8 @@ def _result_from_observation(
         ctx=observation,
     )
     return result._with_default_view(cause)
+
+
+Result.history_series = _wrap_keyword_member_check(
+    Result.history_series, scope="history", owner="Result.history_series"
+)

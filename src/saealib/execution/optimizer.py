@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._migration import _wrap_keyword_member_check
 from saealib.comparator import Comparator
 from saealib.component.base import Component, _suspended_role_context
 from saealib.component.position import Position
@@ -1145,3 +1146,8 @@ def _promotion_planner(root: Any) -> bool:
                     ):
                         return True
     return False
+
+
+Optimizer.create_runtime = _wrap_keyword_member_check(
+    Optimizer.create_runtime, scope="record_option", owner="Optimizer.create_runtime"
+)

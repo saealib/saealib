@@ -95,6 +95,15 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, cast
 from typing_extensions import Self
 
 from saealib._component_names import _component_name
+from saealib._migration import (
+    _RENAMED_MEMBER_NAMES,
+    _check_declared_members,
+    _check_inherited_declarations,
+    _check_member,
+    _creation_member_scopes,
+    _missing_class_attribute,
+    _missing_member_attribute,
+)
 from saealib.component._access import (
     clear_access_cache,
     declaration_problem_value,
@@ -165,25 +174,9 @@ def _refuse_construction_declaration(message: str) -> NoReturn:
     )
 
 
-_RETIRED_ACCESS_NAMES = {
-    "reads_max_fe": "reads = ('progress.max_fe',)",
-    "reads_shared": "reads = ('shared.<name>',)",
-    "writes_shared": "writes = ('shared.<name>',)",
-}
-
-
 def _check_retired_declarations(cls: type) -> None:
-    """Refuse the retired shared and max_fe declarations with a replacement."""
-    for name, replacement in _RETIRED_ACCESS_NAMES.items():
-        for base in cls.__mro__:
-            if name not in vars(base) or base is Component:
-                continue
-            raise ConfigurationError(
-                f"{_class_name(cls)} declares the retired attribute {name!r}; use "
-                f"reads and writes with dotted names, for example {replacement}, "
-                "on the class",
-                code="unknown_declared_value",
-            )
+    """Refuse retired declarations with their current spelling."""
+    _check_inherited_declarations(cls)
 
 
 def _check_access_declaration(cls: type, name: str, value: Any = _MISSING) -> None:
@@ -561,6 +554,9 @@ class ComponentMeta(ABCMeta):
     def __call__(*args: Any, **kwargs: Any) -> Any:
         """Construct a component and record the arguments of its construction."""
         cls = args[0]
+        for name in kwargs:
+            if name in _RENAMED_MEMBER_NAMES:
+                _check_member(cls, name, "keyword")
         given, kwargs = _drop_unset_direction(cls.__init__, args[1:], kwargs)
         arguments = _snapshot_arguments(cls, given, kwargs, Component)
         instance = ABCMeta.__call__(cls, *given, **kwargs)
@@ -575,6 +571,12 @@ class ComponentMeta(ABCMeta):
         **kwargs: Any,
     ) -> ComponentMeta:
         base = not any(isinstance(parent, ComponentMeta) for parent in bases)
+        annotations = namespace.get("__annotations__") or {}
+        _check_declared_members(
+            _creation_member_scopes(bases, namespace),
+            (*namespace, *annotations),
+            owner=name,
+        )
         _refuse_declaration(name, namespace, base=base)
         declarations: list[tuple[str, _HandlerDeclaration]] = []
         for declared_name, declared in namespace.items():
@@ -608,6 +610,9 @@ class ComponentMeta(ABCMeta):
         _mark_class_created(component_class)
         return cls
 
+    def __getattr__(cls, name: str) -> Any:
+        return _missing_class_attribute(cls, name)
+
     def __setattr__(cls, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
             raise ConfigurationError(
@@ -616,12 +621,8 @@ class ComponentMeta(ABCMeta):
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
-        if name in ("reads_max_fe", "reads_shared", "writes_shared"):
-            raise ConfigurationError(
-                f"{_class_name(cls)} cannot assign the retired attribute {name!r}; "
-                "use reads and writes with dotted names on the class",
-                code="unknown_declared_value",
-            )
+        if name in _RENAMED_MEMBER_NAMES:
+            _check_member(cls, name, "write")
         if name in ("reads", "writes"):
             _check_access_declaration(cls, name, value)
             clear_access_cache(cls)
@@ -629,8 +630,6 @@ class ComponentMeta(ABCMeta):
             "quantities",
             "accepts",
             "requires_uncertainty",
-            "reads_targets",
-            "channel",
         ):
             from saealib.acquisition.base import (
                 AcquisitionFunction,
@@ -700,11 +699,16 @@ class Component(metaclass=ComponentMeta):
 
     default_transform: ClassVar[Mapping[str, Any]] = {}
 
+    def __getattr__(self, name: str) -> Any:
+        return _missing_member_attribute(self, None, name)
+
     def __setattr__(self, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
             _refuse_reserved("assign", self, name)
+        if name in _RENAMED_MEMBER_NAMES:
+            _check_member(self, name, "write")
         _invalidate_default_owner(self, name)
-        if name in ("reads_targets", "channel", "quantities"):
+        if name == "quantities":
             from saealib.acquisition.base import (
                 AcquisitionFunction,
                 _validate_declaration_assignment,

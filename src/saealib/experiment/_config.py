@@ -9,7 +9,11 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from saealib._migration import _converted_saved_document
+from saealib._migration import (
+    _converted_saved_document,
+    _missing_member_attribute,
+    _wrap_keyword_member_check,
+)
 from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_TABLES
@@ -128,6 +132,9 @@ class ExperimentConfig:
     indicator: Mapping[str, Any] | None = None
     checkpoint_interval: int | None = None
     result_format: str = "csv"
+
+    def __getattr__(self, name: str) -> Any:
+        return _missing_member_attribute(self, "record_option", name)
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -469,3 +476,8 @@ def _algorithm_data(entry: AlgorithmEntry, *, base: Path) -> dict[str, Any]:
     elif preset is not None:
         data["preset"] = preset
     return data
+
+
+ExperimentConfig.__init__ = _wrap_keyword_member_check(
+    ExperimentConfig.__init__, scope="record_option", owner="ExperimentConfig"
+)

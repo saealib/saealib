@@ -11,12 +11,99 @@ from __future__ import annotations
 
 import copy
 import sys
-from collections.abc import Mapping
-from typing import Any
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from functools import wraps
+from typing import Any, NamedTuple, TypeVar, cast
 
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 
 PRESET_SCHEMA_VERSION = 4
+
+
+class _Rename(NamedTuple):
+    replacement: str
+    uses: frozenset[str]
+
+
+_MEMBER_RENAMES: dict[str, dict[str, _Rename]] = {
+    "feedback_builder": {
+        "strategy": _Rename(
+            "feedback",
+            frozenset({"read", "write", "declare", "keyword", "parameter"}),
+        ),
+        "saved_document": _Rename("feedback", frozenset({"key"})),
+    },
+    "history_channels": {
+        "record_option": _Rename("record", frozenset({"read", "keyword"})),
+        "saved_document": _Rename("record", frozenset({"key"})),
+    },
+    "channels": {
+        "acquisition": _Rename(
+            "quantities",
+            frozenset({"read", "write", "declare", "keyword", "parameter"}),
+        ),
+        "surrogate_prediction": _Rename(
+            "quantities", frozenset({"read", "write", "keyword"})
+        ),
+        "history": _Rename("tables", frozenset({"keyword"})),
+    },
+    "channel": {
+        "acquisition": _Rename(
+            "accepts and quantities",
+            frozenset({"read", "write", "declare", "keyword", "parameter"}),
+        ),
+        "history": _Rename("table", frozenset({"read", "keyword"})),
+    },
+    "select_channel": {
+        "surrogate_prediction": _Rename("select_quantity", frozenset({"read"})),
+    },
+    "reads_targets": {
+        "acquisition": _Rename(
+            "quantities",
+            frozenset({"read", "write", "declare", "keyword", "parameter"}),
+        ),
+    },
+    "reads_max_fe": {
+        "component": _Rename(
+            "reads = ('progress.max_fe',)",
+            frozenset({"read", "write", "declare"}),
+        ),
+    },
+    "reads_shared": {
+        "component": _Rename(
+            "reads = ('shared.<name>',)",
+            frozenset({"read", "write", "declare"}),
+        ),
+    },
+    "writes_shared": {
+        "component": _Rename(
+            "writes = ('shared.<name>',)",
+            frozenset({"read", "write", "declare"}),
+        ),
+    },
+}
+
+
+_RENAMED_MEMBER_NAMES = frozenset(_MEMBER_RENAMES)
+
+
+def _member_renames_for(scope: str, use: str) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for old, scopes in _MEMBER_RENAMES.items():
+        rename = scopes.get(scope)
+        if rename is not None and use in rename.uses:
+            found[old] = rename.replacement
+    return found
+
+
+def _old_member_name(scope: str, use: str) -> str:
+    names = _member_renames_for(scope, use)
+    if len(names) != 1:
+        raise RuntimeError(f"expected one renamed member for {scope!r}/{use!r}")
+    return next(iter(names))
+
+
+_FEEDBACK_BUILDER_KEY = _old_member_name("strategy", "keyword")
 
 _PRESET_TOP_LEVEL_KEYS = (
     "strategy",
@@ -39,7 +126,6 @@ _FLAT_CHILD_KEYS = (
     "evaluation_planner",
     "feedback",
 )
-_FEEDBACK_BUILDER_KEY = "feedback_builder"
 _FLAT_SCHEMA_CHILD_KEYS = (*_FLAT_CHILD_KEYS, _FEEDBACK_BUILDER_KEY)
 _FLAT_PRESET_KEYS = frozenset(
     {
@@ -64,7 +150,6 @@ _NESTED_PRESET_KEYS = frozenset(
     {"schema_version", "optimizer", *_PRESET_TOP_LEVEL_KEYS}
 )
 _OLD_TO_NEW: dict[str, str] = {
-    "feedback_builder": "feedback",
     "saealib.AccuracyBasedSurrogateSwitcher": (
         "saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher"
     ),
@@ -724,7 +809,6 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.transforms.StandardScaling": "saealib.transform.StandardScaling",
     "saealib.transforms.Transform": "saealib.transform.Transform",
     "saealib.updates": "saealib.component.updates",
-    "history_channels": "record",
     "saealib.acquisition.archive_based": "saealib.acquisition",
     "saealib.acquisition.archive_based.InverseDensityAcquisition": (
         "saealib.acquisition.InverseDensity"
@@ -1315,10 +1399,170 @@ _LITERAL_PREFIX = "literal:"
 _IMPORT_FINDER_MARK = "_saealib_name_migration_finder"
 
 
+def _component_member_scopes(cls: type) -> tuple[str, ...]:
+    scopes = ["component"]
+    for base in cls.__mro__:
+        scope = base.__dict__.get("_saealib_member_scope")
+        if isinstance(scope, str):
+            scopes.append(scope)
+            break
+    return tuple(scopes)
+
+
+def _creation_member_scopes(
+    bases: tuple[type, ...], namespace: Mapping[str, Any]
+) -> tuple[str, ...]:
+    declared = namespace.get("_saealib_member_scope")
+    if isinstance(declared, str):
+        return ("component", declared)
+    for base in bases:
+        scopes = _component_member_scopes(base)
+        if len(scopes) > 1:
+            return scopes
+    return ("component",)
+
+
+def _member_replacement(scopes: Sequence[str], name: str, use: str) -> str | None:
+    entries = _MEMBER_RENAMES.get(name)
+    if entries is None:
+        return None
+    for scope in scopes:
+        rename = entries.get(scope)
+        if rename is not None and use in rename.uses:
+            return rename.replacement
+    return None
+
+
+def _check_member(
+    scope_or_target: str | tuple[str, ...] | type | object,
+    name: str,
+    use: str,
+    *,
+    owner: str | None = None,
+) -> None:
+    if name not in _MEMBER_RENAMES:
+        return
+    if isinstance(scope_or_target, str):
+        scopes: tuple[str, ...] = (scope_or_target,)
+    elif isinstance(scope_or_target, tuple):
+        scopes = scope_or_target
+    else:
+        cls = (
+            scope_or_target
+            if isinstance(scope_or_target, type)
+            else type(scope_or_target)
+        )
+        scopes = _component_member_scopes(cls)
+    replacement = _member_replacement(scopes, name, use)
+    if replacement is None:
+        return
+    if owner is None:
+        if isinstance(scope_or_target, str):
+            owner = scope_or_target
+        elif isinstance(scope_or_target, tuple):
+            owner = "object"
+        else:
+            from saealib._component_names import _component_name
+
+            owner = _component_name(scope_or_target)
+    if use == "read":
+        raise AttributeError(
+            f"{owner} has no attribute {name!r}; use {replacement!r} instead"
+        )
+    if use == "keyword":
+        raise TypeError(
+            f"{owner}() got an unexpected keyword argument {name!r}; "
+            f"use {replacement!r} instead"
+        )
+    if use == "parameter":
+        raise ValidationError(
+            f"{owner} does not take the parameter {name!r}; use {replacement!r} instead"
+        )
+    if use == "declare":
+        raise ConfigurationError(
+            f"{owner} declares the retired attribute {name!r}; "
+            f"use {replacement!r} instead",
+            code="unknown_declared_value",
+        )
+    if use == "write":
+        raise ConfigurationError(
+            f"{owner} cannot assign the retired attribute {name!r}; "
+            f"use {replacement!r} instead",
+            code="unknown_declared_value",
+        )
+    raise ConfigurationError(
+        f"{owner} cannot use the retired member {name!r}; use {replacement!r} instead",
+        code="unknown_declared_value",
+    )
+
+
+def _check_declared_members(
+    scopes: Sequence[str], names: Iterable[str], *, owner: str
+) -> None:
+    for name in names:
+        _check_member(scopes, name, "declare", owner=owner)
+
+
+def _check_inherited_declarations(cls: type) -> None:
+    from saealib._component_names import _component_name
+
+    owner = _component_name(cls)
+    for old in _MEMBER_RENAMES:
+        for base in cls.__mro__:
+            if old in base.__dict__:
+                _check_member(cls, old, "declare", owner=owner)
+                break
+
+
+def _missing_member_attribute(target: Any, scope: str | None, name: str) -> Any:
+    if name in _RENAMED_MEMBER_NAMES:
+        if scope is None:
+            _check_member(target, name, "read")
+        else:
+            _check_member(scope, name, "read", owner=type(target).__name__)
+    cls = type(target)
+    for base in cls.__mro__:
+        if name in base.__dict__:
+            return object.__getattribute__(target, name)
+    raise AttributeError(f"'{cls.__name__}' object has no attribute {name!r}")
+
+
+def _missing_class_attribute(cls: type, name: str) -> Any:
+    _check_member(cls, name, "read")
+    for base in type(cls).__mro__:
+        if name in base.__dict__:
+            return type.__getattribute__(cls, name)
+    raise AttributeError(f"type object '{cls.__name__}' has no attribute {name!r}")
+
+
+_Function = TypeVar("_Function", bound=Callable[..., Any])
+
+
+def _wrap_keyword_member_check(
+    function: _Function, *, scope: str, owner: str
+) -> _Function:
+    @wraps(function)
+    def checked(*args: Any, **kwargs: Any) -> Any:
+        for name in kwargs:
+            if name in _RENAMED_MEMBER_NAMES:
+                _check_member(scope, name, "keyword", owner=owner)
+        return function(*args, **kwargs)
+
+    return cast(_Function, checked)
+
+
 def _old_registered_replacement(name: str) -> str | None:
     if name not in _OLD_REGISTERED_NAMES:
         return None
     return _OLD_TO_NEW.get(f"saealib.{name}")
+
+
+def _old_registered_guidance(name: str) -> str | None:
+    replacement = _old_registered_replacement(name)
+    if replacement is None:
+        return None
+    relative = replacement.removeprefix("saealib.")
+    return f"use {relative!r} (or {replacement!r}) instead"
 
 
 def _retired_descendant_names(old: str) -> list[str]:
@@ -1489,10 +1733,8 @@ def _convert_mapping_values(node: Mapping[Any, Any]) -> dict[Any, Any]:
 def _moved_key(key: Any) -> Any:
     if not isinstance(key, str):
         return key
-    mapped = _OLD_TO_NEW.get(key)
-    if mapped is not None and not mapped.startswith("saealib."):
-        return mapped
-    return key
+    mapped = _member_renames_for("saved_document", "key").get(key)
+    return key if mapped is None else mapped
 
 
 def _uses_feedback_parameter(component_type: Any) -> bool:
@@ -1505,14 +1747,16 @@ def _uses_feedback_parameter(component_type: Any) -> bool:
 def _convert_params(params: Any, component_type: Any) -> Any:
     if isinstance(params, Mapping):
         renames_feedback = _uses_feedback_parameter(component_type)
+        feedback_names = _member_renames_for("strategy", "keyword")
         renamed = {}
         for key, value in params.items():
+            renamed_key = feedback_names.get(key) if isinstance(key, str) else None
             if (
                 renames_feedback
-                and key == _FEEDBACK_BUILDER_KEY
-                and "feedback" not in params
+                and renamed_key is not None
+                and renamed_key not in params
             ):
-                renamed["feedback"] = _convert_value(value)
+                renamed[renamed_key] = _convert_value(value)
             else:
                 renamed[key] = _convert_value(value)
         return renamed

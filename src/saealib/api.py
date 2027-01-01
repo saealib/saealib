@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _positive_int
+from saealib._migration import _wrap_keyword_member_check
 from saealib.acquisition.base import AcquisitionFunction
 from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.component.base import Component
@@ -693,3 +694,7 @@ def maximize(
         violation_aggregator,
         transform,
     )
+
+
+minimize = _wrap_keyword_member_check(minimize, scope="record_option", owner="minimize")
+maximize = _wrap_keyword_member_check(maximize, scope="record_option", owner="maximize")

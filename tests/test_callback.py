@@ -433,9 +433,9 @@ class TestLoggingGenerationHandler:
         self, caplog, monkeypatch
     ) -> None:
         sort_spy = MagicMock()
-        monkeypatch.setattr("saealib.callback.handlers._best_front_rows", sort_spy)
+        monkeypatch.setattr("saealib.callback._handlers._best_front_rows", sort_spy)
         event = GenerationStartEvent(ctx=self._make_2obj_ctx())
-        with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
+        with caplog.at_level(logging.WARNING, logger="saealib.callback._handlers"):
             logging_generation(event)
         sort_spy.assert_not_called()
 
@@ -443,10 +443,10 @@ class TestLoggingGenerationHandler:
         self, caplog, monkeypatch
     ) -> None:
         hypervolume_spy = MagicMock()
-        monkeypatch.setattr("saealib.callback.handlers.hypervolume", hypervolume_spy)
+        monkeypatch.setattr("saealib.callback._handlers.hypervolume", hypervolume_spy)
         handler = logging_generation_hv(np.array([10.0, 10.0]))
         event = GenerationStartEvent(ctx=self._make_2obj_ctx())
-        with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
+        with caplog.at_level(logging.WARNING, logger="saealib.callback._handlers"):
             handler(event)
         hypervolume_spy.assert_not_called()
 
@@ -662,7 +662,7 @@ def test_logging_generation_hv_converts_maximisation_front_and_reference(
         seen.append((np.array(front, copy=True), np.array(reference, copy=True)))
         return 0.75
 
-    monkeypatch.setattr("saealib.callback.handlers.hypervolume", fake_hypervolume)
+    monkeypatch.setattr("saealib.callback._handlers.hypervolume", fake_hypervolume)
     handler = log_hv(np.array([-1.0, -1.0]))
     with caplog.at_level(logging.INFO, logger="saealib.callback"):
         handler(GenerationStartEvent(ctx=ctx))
@@ -721,7 +721,7 @@ def test_logging_handlers_do_not_hide_selection_errors(
         raise ValidationError("selection failed")
 
     monkeypatch.setattr(
-        "saealib.callback.handlers._default_front_indices",
+        "saealib.callback._handlers._default_front_indices",
         fail,
     )
     handler = (
@@ -745,7 +745,7 @@ def test_logging_generation_does_not_hide_single_objective_selection_errors(
         del args, kwargs
         raise ValidationError("selection failed")
 
-    monkeypatch.setattr("saealib.callback.handlers._selection_indices", fail)
+    monkeypatch.setattr("saealib.callback._handlers._selection_indices", fail)
     with (
         caplog.at_level(logging.INFO, logger="saealib.callback"),
         pytest.raises(ValidationError, match="selection failed"),
@@ -803,8 +803,8 @@ def test_logging_generation_hv_does_nothing_when_info_logging_is_disabled(
 
     ctx = _two_objective_ctx()
     spy = MagicMock()
-    monkeypatch.setattr("saealib.callback.handlers.hypervolume", spy)
+    monkeypatch.setattr("saealib.callback._handlers.hypervolume", spy)
     handler = log_hv(np.array([1.0, 2.0, 3.0]))
-    with caplog.at_level(logging.WARNING, logger="saealib.callback.handlers"):
+    with caplog.at_level(logging.WARNING, logger="saealib.callback._handlers"):
         handler(GenerationStartEvent(ctx=ctx))
     spy.assert_not_called()

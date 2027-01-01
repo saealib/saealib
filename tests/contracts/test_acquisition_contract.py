@@ -219,7 +219,7 @@ def test_prediction_quantity_auxiliary_arrays_align_with_values(factory: Any) ->
 def test_prediction_validates_names_optional_arrays_and_quantity_projection() -> None:
     with pytest.raises(ValidationError, match="non-empty"):
         SurrogatePrediction({"": PredictedQuantity(np.zeros((1, 1)))})
-    with pytest.raises(ValidationError, match="not a PredictedQuantity"):
+    with pytest.raises(ValidationError, match=r"not a surrogate\.PredictedQuantity"):
         SurrogatePrediction(cast(Any, {"objective": np.zeros((1, 1))}))
     with pytest.raises(ValidationError, match="prediction x"):
         SurrogatePrediction(

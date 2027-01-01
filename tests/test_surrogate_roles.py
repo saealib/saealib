@@ -38,10 +38,10 @@ from saealib.surrogate import (
     SklearnSVCClassification,
     SklearnSVM,
     SklearnXGB,
+    Torch,
 )
 from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate, Surrogate
 from saealib.surrogate.rbf_kernel import Gaussian
-from saealib.surrogate.torch_surrogate import Torch
 
 X = np.array(
     [

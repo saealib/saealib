@@ -23,6 +23,7 @@ from saealib.surrogate._sklearn_surrogate import (
     SklearnSVM,
     SklearnXGB,
 )
+from saealib.surrogate._torch_surrogate import Torch
 from saealib.surrogate.base import (
     ComparisonSurrogate,
     PostFitComparison,
@@ -30,7 +31,6 @@ from saealib.surrogate.base import (
     RegressionSurrogate,
     Surrogate,
 )
-from saealib.surrogate.torch_surrogate import Torch
 
 __all__ = [
     "RBF",

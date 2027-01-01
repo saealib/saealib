@@ -25,8 +25,8 @@ from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.step_status import StepStatus
+from saealib.surrogate import Torch
 from saealib.surrogate.manager import Global
-from saealib.surrogate.torch_surrogate import Torch
 
 
 def _dropout_model() -> nn.Module:

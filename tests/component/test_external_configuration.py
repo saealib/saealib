@@ -444,7 +444,7 @@ def test_torch_model_weights_and_architecture_enter_the_fingerprint() -> None:
 
     import torch
 
-    from saealib.surrogate.torch_surrogate import Torch
+    from saealib.surrogate import Torch
 
     model = _torch_model()
     same = copy.deepcopy(model)
@@ -483,7 +483,7 @@ def test_torch_module_structure_with_identical_weights_changes_the_fingerprint()
 
     import torch.nn as nn
 
-    from saealib.surrogate.torch_surrogate import Torch
+    from saealib.surrogate import Torch
 
     base = _torch_model()
     relu = copy.deepcopy(base)
@@ -505,7 +505,7 @@ def test_a_torch_module_with_extra_state_captures() -> None:
 
     import torch.nn as nn
 
-    from saealib.surrogate.torch_surrogate import Torch
+    from saealib.surrogate import Torch
 
     class WithExtraState(nn.Module):
         def __init__(self, note: int) -> None:
@@ -537,7 +537,7 @@ def test_a_torch_module_with_extra_state_captures() -> None:
 
 
 def test_torch_configuration_hook_returns_none_for_a_non_module() -> None:
-    from saealib.surrogate.torch_surrogate import Torch
+    from saealib.surrogate import Torch
 
     assert Torch._external_configuration("model", object()) is None
     configuration = _capture(Torch(object()))
@@ -549,7 +549,7 @@ def test_torch_module_types_with_identical_state_have_different_fingerprints() -
 
     import torch.nn as nn
 
-    from saealib.surrogate.torch_surrogate import Torch
+    from saealib.surrogate import Torch
 
     class FirstModule(nn.Module):
         def __init__(self, layer: nn.Module) -> None:
@@ -578,7 +578,7 @@ def test_torch_module_types_with_identical_state_have_different_fingerprints() -
 
 
 def test_torch_model_spec_export_is_refused_naming_model() -> None:
-    from saealib.surrogate.torch_surrogate import Torch
+    from saealib.surrogate import Torch
 
     model = _torch_model()
     configuration = _capture(Torch(model))
@@ -592,7 +592,7 @@ def test_torch_model_spec_export_is_refused_naming_model() -> None:
 def test_capturing_a_torch_model_leaves_the_template_unchanged() -> None:
     import torch
 
-    from saealib.surrogate.torch_surrogate import Torch
+    from saealib.surrogate import Torch
 
     model = _torch_model()
     model.train()

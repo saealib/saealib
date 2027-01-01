@@ -6,7 +6,7 @@ optimization. These functions convert surrogate predictions into scalar
 scores used to rank candidates for true evaluation.
 """
 
-from saealib.acquisition.archive_based import (
+from saealib.acquisition._archive_based import (
     InverseDensity,
     MaximinDistance,
     Novelty,

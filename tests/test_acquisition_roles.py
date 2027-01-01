@@ -20,11 +20,7 @@ from _support.component_doubles import SingleObjectiveProblemStub
 from _support.component_fakes import first_score as _first_score
 
 from saealib import standalone
-from saealib.acquisition.archive_based import (
-    InverseDensity,
-    MaximinDistance,
-    Novelty,
-)
+from saealib.acquisition import InverseDensity, MaximinDistance, Novelty
 from saealib.acquisition.base import (
     AcquisitionFunction,
     Composite,

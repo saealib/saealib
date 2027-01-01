@@ -27,12 +27,7 @@ from _support.surrogate_fixtures import UncopyableSurrogate, acquisition_call_ar
 import saealib.acquisition as _sl_acquisition
 import saealib.surrogate.manager as _sl_surrogate_manager
 from saealib import standalone
-from saealib.acquisition import MeanPrediction
-from saealib.acquisition.archive_based import (
-    InverseDensity,
-    MaximinDistance,
-    Novelty,
-)
+from saealib.acquisition import InverseDensity, MaximinDistance, MeanPrediction, Novelty
 from saealib.acquisition.base import AcquisitionResult
 from saealib.acquisition.winrate import WinRate
 from saealib.comparator import SingleObjective

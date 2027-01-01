@@ -30,13 +30,13 @@ from saealib.acquisition import (
     MaximinDistance,
     MeanPrediction,
     Novelty,
+    ParEGO,
 )
 from saealib.acquisition.base import (
     AcquisitionFunction,
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.parego import ParEGO
 from saealib.acquisition.pof import ProbabilityOfFeasibility, ProductOfFeasibility
 from saealib.acquisition.smsego import SMSEGO
 from saealib.acquisition.uncertainty import MaxUncertainty

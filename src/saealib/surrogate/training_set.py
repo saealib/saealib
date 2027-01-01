@@ -58,8 +58,8 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.exceptions import ValidationError
+from saealib.population._archive import Archive
 from saealib.population._replaced import _nearest_rows, _ReplacedColumns
-from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import _in_bounds_rows, _rows_with_value
 from saealib.problem.constraint import _feasible_rows

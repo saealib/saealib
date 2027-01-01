@@ -234,7 +234,7 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
-from saealib.population.archive import _validate_column_data
+from saealib.population._archive import _validate_column_data
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.population.population import (
     _CONSTRAINT_SOURCE_CODES,

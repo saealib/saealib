@@ -33,7 +33,7 @@ from saealib.execution.commit import (
     same_evaluated_problem,
 )
 from saealib.execution.observation import OptimizationState
-from saealib.population.archive import ArchiveMixin, ParetoMixin
+from saealib.population._archive import ArchiveMixin, ParetoMixin
 from saealib.problem.view import ProblemView
 from saealib.space.services import (
     BoundsService,

@@ -71,7 +71,7 @@ def _append_attrs() -> list[PopulationAttribute]:
 def test_exact_identity_uses_fingerprint_without_constructing_kdtree(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    module = importlib.import_module("saealib.population.archive")
+    module = importlib.import_module("saealib.population._archive")
 
     def fail_kdtree(*args, **kwargs):
         raise AssertionError("exact identity must not construct a KD-tree")

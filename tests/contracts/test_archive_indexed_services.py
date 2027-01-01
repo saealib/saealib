@@ -31,7 +31,7 @@ def _attrs() -> list[PopulationAttribute]:
 def test_exact_index_uses_numpy_canonicalization_and_no_archive_tree(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    archive_module = importlib.import_module("saealib.population.archive")
+    archive_module = importlib.import_module("saealib.population._archive")
 
     def fail_tree(*args: Any, **kwargs: Any) -> None:
         raise AssertionError("exact identity must not construct Archive cKDTree")

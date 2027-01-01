@@ -14,7 +14,7 @@ from saealib.population.population import (
     bind_property,
     bind_property_array,
 )
-from saealib.population.archive import (
+from saealib.population._archive import (
     Archive,
     ParetoArchive,
 )

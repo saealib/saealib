@@ -565,7 +565,7 @@ def _restore_input_backups(backups: list[Any]) -> BaseException | None:
 
 def _input_backups(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[Any]:
     from saealib.population import Population
-    from saealib.population.archive import Archive
+    from saealib.population._archive import Archive
 
     backups: list[Any] = []
     seen: set[int] = set()

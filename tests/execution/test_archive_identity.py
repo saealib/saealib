@@ -325,7 +325,7 @@ def test_service_less_object_space_keeps_keep_first_service_error() -> None:
 def test_driven_archive_adds_ten_thousand_rows_through_fingerprint_index(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    archive_module = importlib.import_module("saealib.population.archive")
+    archive_module = importlib.import_module("saealib.population._archive")
 
     def fail_tree(*args: Any, **kwargs: Any) -> None:
         raise AssertionError("exact identity must not construct Archive cKDTree")

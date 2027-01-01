@@ -27,11 +27,11 @@ class DuplicateElimination(Component):
     atol : float
         Absolute tolerance passed to ``numpy.isclose``.
         Matches the ``atol`` semantics of
-        :class:`~saealib.population.archive.ArchiveMixin`.
+        :class:`~saealib.population._archive.ArchiveMixin`.
     rtol : float
         Relative tolerance passed to ``numpy.isclose``.
         Matches the ``rtol`` semantics of
-        :class:`~saealib.population.archive.ArchiveMixin`.
+        :class:`~saealib.population._archive.ArchiveMixin`.
     max_retries : int
         Maximum number of regeneration attempts per
         :meth:`~saealib.algorithm._ga.GA.ask` call.
@@ -57,7 +57,7 @@ class DuplicateElimination(Component):
         numpy.ndarray of shape (N,), dtype bool
             ``True`` where ``off_x[i]`` is element-wise close to any row of
             ``pop_x``, using the same ``atol`` / ``rtol`` as
-            :meth:`~saealib.population.archive.ArchiveMixin._find_idx`.
+            :meth:`~saealib.population._archive.ArchiveMixin._find_idx`.
         """
         close = np.all(
             np.isclose(pop_x[None], off_x[:, None], atol=self.atol, rtol=self.rtol),

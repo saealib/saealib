@@ -69,6 +69,7 @@ An acquisition function or training set of your own that looks for the best row 
 
 To add a custom sampling scheme, subclass `sl.initializer.Initializer` and implement `initial_candidates()`.
 Return a `Population` with the same schema as the argument `population`, for example with `population.empty_like(capacity=...)` and `extend({"x": rows})`.
+A subclass that defines only the removed 0.1.0 `initialize()` hook raises `NotImplementedError` naming `initial_candidates(population, archive, *, limit)` when the run requests initial candidates.
 
 ```python
 import numpy as np

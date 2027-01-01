@@ -162,3 +162,121 @@ def test_removed_problem_arguments_name_their_replacements(
     assert f"Problem({argument}=...)" in message
     assert replacement in message
     assert "Optimizer(problem" in message
+
+
+@pytest.fixture
+def removable_problem() -> Problem:
+    return Problem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0],
+        ub=[1.0],
+    )
+
+
+@pytest.mark.parametrize(
+    "argument",
+    ("comparator", "eps_cv", "eps_obj", "handler"),
+)
+def test_removed_problem_attribute_assignment_matches_constructor_error(
+    removable_problem: Problem, argument: str
+) -> None:
+    removed: Any = {argument: object()}
+    with pytest.raises(ValidationError) as constructed:
+        Problem(
+            lambda x: float(np.sum(np.asarray(x) ** 2)),
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-1.0],
+            ub=[1.0],
+            **removed,
+        )
+    with pytest.raises(ValidationError) as assigned:
+        setattr(removable_problem, argument, object())
+    assert str(assigned.value) == str(constructed.value)
+    assert f"Problem({argument}=...)" in str(assigned.value)
+    assert argument not in dir(removable_problem)
+    assert argument not in vars(removable_problem)
+    assert not hasattr(removable_problem, argument)
+    assert not hasattr(Problem, argument)
+    with pytest.raises(AttributeError) as read:
+        getattr(removable_problem, argument)
+    assert argument in str(read.value)
+    assert "use " in str(read.value)
+
+
+@pytest.mark.parametrize("argument", ("comparator", "eps_cv", "eps_obj", "handler"))
+def test_removed_problem_attribute_assignment_is_refused_on_subclasses(
+    argument: str,
+) -> None:
+    class DerivedProblem(Problem):
+        pass
+
+    problem = DerivedProblem(
+        lambda x: float(np.sum(np.asarray(x) ** 2)),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0],
+        ub=[1.0],
+    )
+    with pytest.raises(ValidationError, match=rf"Problem\({argument}=\.\.\.\)"):
+        setattr(problem, argument, object())
+
+
+@pytest.mark.parametrize("argument", ("cv_aggregator", "fidelity"))
+def test_unconfirmed_problem_attribute_assignment_is_not_refused(
+    removable_problem: Problem, argument: str
+) -> None:
+    marker = object()
+    setattr(removable_problem, argument, marker)
+    assert getattr(removable_problem, argument) is marker
+
+
+def test_removed_problem_guidance_names_resolve_in_current_api() -> None:
+    import inspect
+
+    import saealib as sl
+
+    for argument in ("comparator", "eps_cv", "eps_obj", "handler"):
+        removed: Any = {argument: object()}
+        with pytest.raises(ValidationError) as raised:
+            Problem(
+                lambda x: float(np.sum(np.asarray(x) ** 2)),
+                dim=1,
+                n_obj=1,
+                direction=np.array([-1.0]),
+                lb=[-1.0],
+                ub=[1.0],
+                **removed,
+            )
+        message = str(raised.value)
+        assert "Optimizer" in message
+        assert callable(sl.Optimizer)
+        if argument in ("eps_cv", "handler"):
+            assert "controller.EpsilonSchedule" in message
+            assert callable(sl.controller.EpsilonSchedule)
+            assert "Runtime.add_controller" in message
+            assert callable(sl.Runtime.add_controller)
+        if argument in ("eps_cv", "eps_obj"):
+            assert "comparator" in message
+            if argument == "eps_cv":
+                assert "comparator.constraint_rule.FeasibilityFirst" in message
+                assert callable(sl.comparator.constraint_rule.FeasibilityFirst)
+                assert (
+                    "eps_cv"
+                    in inspect.signature(
+                        sl.comparator.constraint_rule.FeasibilityFirst
+                    ).parameters
+                )
+            else:
+                assert (
+                    "eps_obj"
+                    in inspect.signature(sl.comparator.SingleObjective).parameters
+                )
+    assert {"repair", "violation_aggregator", "comparator"} <= set(
+        inspect.signature(sl.Optimizer).parameters
+    )

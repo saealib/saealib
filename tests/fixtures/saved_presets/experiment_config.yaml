@@ -1,0 +1,15 @@
+problems:
+- sphere_problem.py
+algorithms:
+- name: ga_typed
+  preset: ga_typed_operators.yaml
+seeds:
+- 0
+output_dir: experiment_output
+n_workers: 1
+history_channels:
+- summary
+- evaluation
+result_format: csv
+termination:
+  max_fe: 8

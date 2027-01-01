@@ -547,6 +547,31 @@ def test_solving_an_unbounded_template_from_a_population_keeps_working(
     assert inner_results[0][1] is not None
 
 
+def test_an_initializer_defining_only_the_removed_initialize_hook_is_guided(
+    checked_runtime,
+) -> None:
+    class InitializeOnly(Initializer):
+        def initialize(self, provider, problem):
+            return provider, problem
+
+    optimizer = Optimizer(
+        _unbounded_problem(),
+        strategy=Direct(2, algorithm=_ga()),
+        initializer=InitializeOnly(),
+        termination=max_fe(2),
+    )
+
+    with (
+        pytest.raises(NotImplementedError) as raised,
+        checked_runtime(optimizer, seed=0) as runtime,
+    ):
+        runtime.run()
+    message = str(raised.value)
+    assert "InitializeOnly" in message
+    assert "initialize()" in message
+    assert "initial_candidates(population, archive, *, limit)" in message
+
+
 def test_a_custom_initializer_that_does_not_sample_bounds_keeps_working(
     checked_runtime,
 ) -> None:

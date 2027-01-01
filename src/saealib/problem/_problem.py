@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -13,6 +13,11 @@ if TYPE_CHECKING:
     from saealib.evaluator import EvaluationAdapter
     from saealib.space import SearchSpace
 
+from saealib._migration import (
+    _check_member,
+    _install_retired_member_descriptors,
+    _visible_instance_dir,
+)
 from saealib.exceptions import ValidationError
 from saealib.problem._view import _unwrap_problem
 from saealib.problem.constraint import InequalityConstraint
@@ -142,31 +147,6 @@ class Problem:
         Hard evaluation budget of this problem.
     """
 
-    _REMOVED_ARGUMENTS: ClassVar[dict[str, str]] = {
-        "handler": (
-            "use Optimizer(problem, repair=..., violation_aggregator=..., "
-            "comparator=...) and register controller.EpsilonSchedule with "
-            "Runtime.add_controller() for a moving relaxation"
-        ),
-        "cv_aggregator": (
-            "use Optimizer(problem, violation_aggregator=...) with "
-            "fn(violations, x, g) or problem.ViolationAggregator"
-        ),
-        "comparator": "use Optimizer(problem, comparator=...)",
-        "eps_cv": (
-            "use comparator.constraint_rule.FeasibilityFirst(eps_cv=...) in the "
-            "comparator rule of Optimizer(problem, comparator=...), or register "
-            "controller.EpsilonSchedule with Runtime.add_controller()"
-        ),
-        "eps_obj": (
-            "use Optimizer(problem, comparator=...) with eps_obj=... on the comparator"
-        ),
-        "fidelity": (
-            "fidelity is not accepted; pass one objective function and use "
-            "evaluation_planner.EvaluationPlan for evaluation requests"
-        ),
-    }
-
     def __init__(
         self,
         func: Callable[..., Any],
@@ -229,13 +209,9 @@ class Problem:
         """
         if removed:
             for name in removed:
-                entry = self._REMOVED_ARGUMENTS.get(name)
-                if entry is None:
-                    raise ValidationError(
-                        f"Problem() got an unexpected keyword argument {name!r}"
-                    )
+                _check_member("problem", name, "keyword")
                 raise ValidationError(
-                    f"Problem({name}=...) was removed in 0.2.0; {entry}."
+                    f"Problem() got an unexpected keyword argument {name!r}"
                 )
         direction = np.array(direction, dtype=float, copy=True)
         if not np.all(np.abs(direction) == 1):
@@ -307,6 +283,9 @@ class Problem:
         self._source: Problem | None = source
         self._hard_max_fe: int | None = _hard_max_fe_value(hard_max_fe)
         self._identity = _ProblemIdentity()
+
+    def __dir__(self) -> list[str]:
+        return _visible_instance_dir(self)
 
     @property
     def space(self) -> SearchSpace:
@@ -537,3 +516,6 @@ class Problem:
         """
         result = self.func(_function_x(self, x))
         return np.atleast_1d(np.asarray(result, dtype=float))
+
+
+_install_retired_member_descriptors(Problem, "problem")

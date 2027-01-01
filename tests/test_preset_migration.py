@@ -16,6 +16,7 @@ from saealib import (
     Problem,
     TerminationCondition,
     load_preset,
+    minimize,
     save_preset,
 )
 from saealib.acquisition import MeanPrediction
@@ -547,6 +548,91 @@ def test_saved_torch_surrogate_preset_file_loads_with_fill() -> None:
     assert type(surrogate).__name__ == "Torch"
     assert surrogate.epochs == 3
     assert isinstance(surrogate.model, torch.nn.Module)
+
+
+def _saved_preset_problem() -> Problem:
+    return Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0] * 3,
+        ub=[5.0] * 3,
+    )
+
+
+def test_saved_ga_preset_with_typed_operators_loads_values_and_runs() -> None:
+    path = _SAVED_PRESETS / "ga_typed_operators.yaml"
+    loaded = load_preset(path)
+
+    algorithm = loaded["strategy"].algorithm
+    assert type(algorithm).__name__ == "GA"
+    assert type(algorithm.crossover).__name__ == "BLXAlpha"
+    assert algorithm.crossover.prob == pytest.approx(0.7)
+    assert algorithm.crossover.alpha == pytest.approx(0.4)
+    assert type(algorithm.mutation).__name__ == "Uniform"
+    assert algorithm.mutation.prob == pytest.approx(0.3)
+    assert type(algorithm.integer_crossover).__name__ == "IntegerSBX"
+    assert algorithm.integer_crossover.prob == pytest.approx(0.7)
+    assert algorithm.integer_crossover.eta == pytest.approx(20.0)
+    assert algorithm.integer_crossover.prob_var == pytest.approx(0.5)
+    assert type(algorithm.integer_mutation).__name__ == "IntegerUniform"
+    assert algorithm.integer_mutation.prob == pytest.approx(1.0)
+    assert algorithm.integer_mutation.prob_var is None
+    assert type(algorithm.categorical_crossover).__name__ == "Categorical"
+    assert algorithm.categorical_crossover.prob == pytest.approx(0.7)
+    assert type(algorithm.categorical_mutation).__name__ == "Categorical"
+    assert algorithm.categorical_mutation.prob == pytest.approx(1.0)
+    assert algorithm.categorical_mutation.prob_var is None
+
+    result = minimize(_saved_preset_problem(), preset=path, seed=0)
+    assert result.fe >= 8
+    assert result.x is not None
+    assert result.f is not None
+    assert np.all(np.isfinite(result.f))
+
+
+def test_saved_ga_preset_with_tournament_polynomial_loads_values_and_runs() -> None:
+    path = _SAVED_PRESETS / "ga_tournament_polynomial.yaml"
+    loaded = load_preset(path)
+
+    algorithm = loaded["strategy"].algorithm
+    assert type(algorithm.crossover).__name__ == "SBX"
+    assert algorithm.crossover.prob == pytest.approx(0.9)
+    assert algorithm.crossover.eta == pytest.approx(15.0)
+    assert algorithm.crossover.prob_var == pytest.approx(0.5)
+    assert type(algorithm.mutation).__name__ == "Polynomial"
+    assert algorithm.mutation.prob == pytest.approx(0.5)
+    assert algorithm.mutation.eta == pytest.approx(20.0)
+    assert type(algorithm.parent_selection).__name__ == "Tournament"
+    assert algorithm.parent_selection.tournament_size == 2
+    assert type(algorithm.integer_crossover).__name__ == "IntegerSBX"
+    assert algorithm.integer_crossover.eta == pytest.approx(20.0)
+    assert type(algorithm.categorical_crossover).__name__ == "Categorical"
+    assert algorithm.categorical_crossover.prob == pytest.approx(0.9)
+
+    result = minimize(_saved_preset_problem(), preset=path, seed=0)
+    assert result.fe >= 8
+    assert result.x is not None
+    assert result.f is not None
+    assert np.all(np.isfinite(result.f))
+
+
+def test_saved_individual_preset_keeps_feedback_and_runs() -> None:
+    path = _SAVED_PRESETS / "ga_individual_mixed_feedback.yaml"
+    loaded = load_preset(path)
+
+    strategy = loaded["strategy"]
+    assert type(strategy).__name__ == "IndividualBased"
+    assert strategy.evaluation_ratio == pytest.approx(0.5)
+    assert type(strategy.feedback).__name__ == "Mixed"
+    assert type(strategy.algorithm.integer_crossover).__name__ == "IntegerSBX"
+
+    result = minimize(_saved_preset_problem(), preset=path, seed=0)
+    assert result.fe >= 8
+    assert result.x is not None
+    assert result.f is not None
+    assert np.all(np.isfinite(result.f))
 
 
 @pytest.mark.parametrize(

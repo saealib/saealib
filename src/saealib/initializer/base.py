@@ -51,7 +51,20 @@ class Initializer(Component):
             the run has no hard budget.  It is divided by the replicates of a
             ``Repeated`` planner.
         """
-        raise NotImplementedError
+        cls = type(self)
+        for base in cls.__mro__:
+            if base is Initializer:
+                break
+            if "initialize" in base.__dict__:
+                raise NotImplementedError(
+                    f"{cls.__name__} defines initialize(), the removed 0.1.0 "
+                    "initializer hook; implement initial_candidates(population, "
+                    "archive, *, limit) -> Population instead"
+                )
+        raise NotImplementedError(
+            f"{cls.__name__} must implement initial_candidates(population, "
+            "archive, *, limit) -> Population"
+        )
 
 
 register_role(

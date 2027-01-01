@@ -37,7 +37,7 @@ comparatorはProblemの`direction`に従って順位を付けます。詳しく�
 目的ごとの重みや参照点がProblemの目的数と一致しないcomparatorは、`Optimizer.validate()`や`Optimizer.diagnose()`によって診断コード `objective_count_mismatch`、`reference_points_dimension_mismatch` として報告されます。
 実行中、各コンポーネントは有効なcomparatorを`state.comparator`から読みます。comparatorはfeasibilityの段を決める`constraint_rule`子コンポーネントを持ち、探索は同じcomparatorと規則で解を順序付けます。
 
-`Problem(comparator=...)`、`Problem(eps_obj=...)`、`Problem(eps_cv=...)`引数は削除されました。渡すと`Optimizer(problem, comparator=...)`を案内する`ValidationError`になります。comparatorとその規則はOptimizerまたは`minimize`/`maximize`で設定します。
+`Problem(comparator=...)`、`Problem(eps_obj=...)`、`Problem(eps_cv=...)`引数は削除されました。渡すか、`Problem`インスタンスの`comparator`、`eps_obj`、`eps_cv`へ代入すると、`Optimizer(problem, comparator=...)`を案内する`ValidationError`になります。comparatorとその規則はOptimizerまたは`minimize`/`maximize`で設定します。
 
 アイランドでは、既定のcomparatorは`Optimizer`ごとに作られるため、2つの島が1つを共有することはありません。複数のOptimizerの`comparator`引数に同じインスタンスを渡した場合は制約規則も含めて意図どおり共有されるため、制約規則の異なる島で1つを共有することは勧めません。
 

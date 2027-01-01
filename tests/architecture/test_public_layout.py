@@ -460,8 +460,13 @@ def test_old_public_names_live_only_in_the_migration_module():
     migration = importlib.import_module("saealib._migration")
     table = dict(migration._OLD_TO_NEW)
     member_names = set(migration._MEMBER_RENAMES)
+    problem_member_names = {
+        name
+        for name, scopes in migration._MEMBER_RENAMES.items()
+        if set(scopes) == {"problem"}
+    }
     generic_member_names = {"channel", "channels"} & member_names
-    for old in member_names - generic_member_names:
+    for old in member_names - generic_member_names - problem_member_names:
         table[old] = "renamed member"
     assert table
     assert all(old != new for old, new in table.items())

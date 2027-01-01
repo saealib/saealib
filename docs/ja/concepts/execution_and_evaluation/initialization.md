@@ -69,6 +69,7 @@ Runtimeは、メインのArchiveに入るすべての行について真偽値の
 
 独自のサンプリング方式を追加する場合は、`sl.initializer.Initializer`を継承して`initial_candidates()`を実装します。
 引数の`population`と同じスキーマの`Population`を返します。例えば`population.empty_like(capacity=...)`を作り、`extend({"x": rows})`します。
+削除された0.1.0の`initialize()`フックだけを定義したサブクラスは、実行が初期候補を求めるときに`initial_candidates(population, archive, *, limit)`を案内する`NotImplementedError`を送出します。
 
 ```python
 import numpy as np

@@ -37,7 +37,7 @@ The comparator ranks in the problem's `direction`; see [Direction](#comparator-d
 A comparator whose per-objective weights or reference points do not match the problem's objective count is reported by `Optimizer.validate()` or `Optimizer.diagnose()` with diagnostic codes `objective_count_mismatch` and `reference_points_dimension_mismatch`.
 During a run every component reads the active comparator through `state.comparator`. The comparator holds a `constraint_rule` child component that decides the feasibility tiers, so the search orders solutions with the same comparator and rule everywhere.
 
-The `Problem(comparator=...)`, `Problem(eps_obj=...)`, and `Problem(eps_cv=...)` arguments were removed; passing them raises `ValidationError` naming `Optimizer(problem, comparator=...)`.
+The `Problem(comparator=...)`, `Problem(eps_obj=...)`, and `Problem(eps_cv=...)` arguments were removed; passing one or assigning `comparator`, `eps_obj`, or `eps_cv` on a `Problem` instance raises `ValidationError` naming `Optimizer(problem, comparator=...)`.
 Configure the comparator and its rule on the optimizer or on `minimize`/`maximize`.
 
 Islands each keep their own comparator: the default is created per `Optimizer`, so two islands do not share one. A comparator instance passed to the `comparator` argument of several Optimizers stays shared deliberately, including its constraint rule, so sharing one across islands with different constraint rules is not recommended.

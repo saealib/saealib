@@ -8,16 +8,18 @@ stream record of that publication, so it never changes when the run publishes
 again and a caller cannot change the published values through it.
 
 Protection covers the values the runtime owns and a caller cannot reach
-otherwise: the published population, archive, and Pareto archive, and the arrays
-of those collections.  Not protected, and therefore not a defect of this
-module: the space and the objects it holds, components, comparators, the
-elements of object genomes and object columns, in-place changes inside
-containers those objects hold, and private names such as the name-mangled
-backing slot of a view.  The problem is exposed through :class:`ProblemView`.
+otherwise: the published population, archive, and Pareto archive, the arrays
+of those collections, and object-column cells returned from a collection read.
+Not protected, and therefore not a defect of this module: the space and the
+objects it holds, components, comparators, the elements of object genomes,
+in-place changes inside containers those objects hold, and private names such
+as the name-mangled backing slot of a view.  The problem is exposed through
+:class:`ProblemView`.
 """
 
 from __future__ import annotations
 
+import copy
 import numbers
 from collections.abc import Mapping
 from types import MappingProxyType
@@ -74,6 +76,10 @@ class OptimizationState:
         Published archive, read-only.
     pareto_archive : ParetoArchive
         Published Pareto archive, read-only.
+    archives : Mapping
+        Read-only mapping from archive names to read-only collection views.
+        The library archives are ``main``, ``pareto``, and ``evaluations``;
+        declared method archives follow their names.
     problem : ProblemView
         Read-only view of the problem the run evaluates.
     direction : numpy.ndarray
@@ -114,6 +120,7 @@ class OptimizationState:
 
     __slots__ = (
         "_archive",
+        "_archives",
         "_comparator",
         "_data",
         "_decision_count",
@@ -145,6 +152,7 @@ class OptimizationState:
     _decision_count: int
     _population: Any
     _archive: Any
+    _archives: Any
     _comparator: Any
     _key: Any
     _surrogate_accuracy: Any
@@ -173,6 +181,7 @@ class OptimizationState:
         population: Any,
         archive: Any,
         pareto_archive: Any,
+        archives: Mapping[str, Any] | None = None,
         problem: Any,
         direction: Any,
         n_obj: int,
@@ -188,6 +197,12 @@ class OptimizationState:
         tree: Any = None,
     ) -> None:
         direction = _frozen_array(direction)
+        named = {"main": archive, "pareto": pareto_archive}
+        if archives is not None:
+            named.update(archives)
+        views = MappingProxyType(
+            {name: _read_only_collection_value(value) for name, value in named.items()}
+        )
         setters = (
             ("_step", int(step)),
             ("_gen", int(gen)),
@@ -198,8 +213,9 @@ class OptimizationState:
             ),
             ("_decision_count", int(decision_count)),
             ("_population", _read_only_collection_value(population)),
-            ("_archive", _read_only_collection_value(archive)),
-            ("_pareto_archive", _read_only_collection_value(pareto_archive)),
+            ("_archive", views["main"]),
+            ("_pareto_archive", views["pareto"]),
+            ("_archives", views),
             ("_position", position),
             (
                 "_problem",
@@ -261,9 +277,11 @@ class OptimizationState:
         clone = object.__new__(OptimizationState)
         for name in OptimizationState.__slots__:
             object.__setattr__(clone, name, object.__getattribute__(self, name))
-        object.__setattr__(
-            clone, "_pareto_archive", _read_only_collection_value(pareto_archive)
-        )
+        view = _read_only_collection_value(pareto_archive)
+        object.__setattr__(clone, "_pareto_archive", view)
+        named = dict(object.__getattribute__(self, "_archives"))
+        named["pareto"] = view
+        object.__setattr__(clone, "_archives", MappingProxyType(named))
         return clone
 
     def _with_collections(
@@ -273,13 +291,17 @@ class OptimizationState:
         clone = object.__new__(OptimizationState)
         for name in OptimizationState.__slots__:
             object.__setattr__(clone, name, object.__getattribute__(self, name))
+        archive_view = _read_only_collection_value(archive)
+        pareto_view = _read_only_collection_value(pareto_archive)
         object.__setattr__(
             clone, "_population", _read_only_collection_value(population)
         )
-        object.__setattr__(clone, "_archive", _read_only_collection_value(archive))
-        object.__setattr__(
-            clone, "_pareto_archive", _read_only_collection_value(pareto_archive)
-        )
+        object.__setattr__(clone, "_archive", archive_view)
+        object.__setattr__(clone, "_pareto_archive", pareto_view)
+        named = dict(object.__getattribute__(self, "_archives"))
+        named["main"] = archive_view
+        named["pareto"] = pareto_view
+        object.__setattr__(clone, "_archives", MappingProxyType(named))
         return clone
 
     def _with_evaluation_counts(
@@ -305,7 +327,11 @@ class OptimizationState:
         clone = object.__new__(OptimizationState)
         for name in OptimizationState.__slots__:
             object.__setattr__(clone, name, object.__getattribute__(self, name))
-        object.__setattr__(clone, "_archive", _read_only_collection_value(archive))
+        view = _read_only_collection_value(archive)
+        object.__setattr__(clone, "_archive", view)
+        named = dict(object.__getattribute__(self, "_archives"))
+        named["main"] = view
+        object.__setattr__(clone, "_archives", MappingProxyType(named))
         object.__setattr__(clone, "_fe", int(fe))
         object.__setattr__(clone, "_problem", representative.problem)
         object.__setattr__(clone, "_direction", representative.direction)
@@ -351,6 +377,11 @@ class OptimizationState:
     def pareto_archive(self) -> Any:
         """Return the published Pareto archive, read-only."""
         return self._pareto_archive
+
+    @property
+    def archives(self) -> Mapping[str, Any]:
+        """Return the published named archives as read-only views."""
+        return self._archives
 
     @property
     def problem(self) -> Any:
@@ -481,17 +512,22 @@ class _StopPredicate:
 class _ReadOnlyCollection:
     """Read-only view of a published population, archive, or Pareto archive.
 
-    Every reading member is defined here and reads the backing collection when
-    it is called, so no bound method of the backing collection and no closure
-    holding it is returned.  Iteration and indexing are refused because they
-    hand out row proxies that write to the collection.  Private names are not
-    part of the protection, as the module docstring states.
+    Every reading member is defined here and reads the captured snapshot of
+    the collection when it is called, so no bound method of the backing
+    collection and no closure holding it is returned.  Iteration and indexing
+    are refused because they hand out row proxies that write to the collection.
+    Private names are not part of the protection, as the module docstring
+    states.
     """
 
-    __slots__ = ("__collection",)
+    __slots__ = ("__collection", "__rows")
 
     def __init__(self, collection: Any) -> None:
-        object.__setattr__(self, "_ReadOnlyCollection__collection", collection)
+        snapshot = (
+            collection._snapshot() if hasattr(collection, "_snapshot") else collection
+        )
+        object.__setattr__(self, "_ReadOnlyCollection__collection", snapshot)
+        object.__setattr__(self, "_ReadOnlyCollection__rows", len(snapshot))
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError(f"read-only value; cannot set {name!r}")
@@ -500,10 +536,18 @@ class _ReadOnlyCollection:
         raise AttributeError(f"read-only value; cannot delete {name!r}")
 
     def __repr__(self) -> str:
-        return f"read-only {type(_backing(self)).__name__}({len(_backing(self))} rows)"
+        backing = _backing(self)
+        name = getattr(backing, "_type_name", type(backing).__name__)
+        return f"read-only {name}({len(backing)} rows)"
 
     def __len__(self) -> int:
-        return len(_backing(self))
+        return int(object.__getattribute__(self, "_ReadOnlyCollection__rows"))
+
+    def _slice(self, value: Any) -> Any:
+        rows = len(self)
+        if isinstance(value, np.ndarray) and value.ndim >= 1 and value.shape[0] != rows:
+            return value[:rows]
+        return value
 
     def __iter__(self):
         raise TypeError(
@@ -534,29 +578,35 @@ class _ReadOnlyCollection:
 
     def get_array(self, key: str) -> Any:
         """Return a frozen read of one column of the published collection."""
-        return _read_only_collection_value(_backing(self).get_array(key))
+        return _read_only_archive_value(self._slice(_backing(self).get_array(key)))
 
     def get(self, key: str, default: Any = None) -> Any:
         """Return a frozen read of one column, or ``default`` when it is absent."""
-        return _read_only_collection_value(_backing(self).get(key, default))
+        return _read_only_archive_value(self._slice(_backing(self).get(key, default)))
+
+    def _snapshot(self) -> Any:
+        return _backing(self)
 
     def extract(self, indices: Any) -> Any:
         """Return an independent copy of the selected rows."""
-        return _backing(self).extract(indices)
+        return self._snapshot().extract(indices)
 
     def resolve(self, ids: Any) -> Any:
         """Return the retained row IDs for candidate IDs of the collection."""
-        return _backing(self).resolve(ids)
+        return self._snapshot().resolve(ids)
 
     @property
     def candidate_ids(self) -> Any:
         """Return a frozen read of the candidate IDs."""
-        return _read_only_collection_value(_backing(self).candidate_ids)
+        return _read_only_collection_value(self._slice(_backing(self).candidate_ids))
 
     @property
     def columns(self) -> Any:
         """Return a read-only mapping of frozen column arrays."""
-        return _read_only_collection_value(_backing(self).columns)
+        columns = {
+            key: self._slice(value) for key, value in _backing(self).columns.items()
+        }
+        return _read_only_archive_value(columns)
 
     @property
     def schema(self) -> Any:
@@ -618,6 +668,26 @@ def _collection_view(value: Any) -> Any:
 def _read_only_collection_value(value: Any) -> Any:
     """Return a read-only view of a value a published collection returns."""
     return _read_only_array_value(value, collection=_collection_view)
+
+
+def _read_only_archive_value(value: Any) -> Any:
+    """Return a frozen read with object-column cells isolated from the backing."""
+    if isinstance(value, np.ndarray) and value.dtype.hasobject:
+        try:
+            copied = copy.deepcopy(value)
+        except Exception as error:
+            raise ValidationError(
+                "object column values in a published collection must be copyable "
+                f"({type(error).__name__}: {error})"
+            ) from error
+        frozen = np.array(copied, copy=True, subok=False)
+        frozen.setflags(write=False)
+        return frozen
+    if isinstance(value, Mapping):
+        return MappingProxyType(
+            {key: _read_only_archive_value(item) for key, item in value.items()}
+        )
+    return _read_only_collection_value(value)
 
 
 def problem_facts(problem: Any) -> tuple[np.ndarray, int]:

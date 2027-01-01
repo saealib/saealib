@@ -17,6 +17,8 @@ import numpy as np
 from saealib.evaluators import request_origin_kind
 from saealib.execution.history import (
     History,
+    _arrival_record_key,
+    _arrival_record_recorded,
     _decision_blocks,
     _empty_surrogate_accuracy_blocks,
     _evaluation_status_code,
@@ -156,8 +158,10 @@ def _record_arrivals(
         sequence = int(arrival.sequence)
         status_code = _evaluation_status_code(arrival.block_status)
         attempt = int(arrival.attempt)
-        key = (request_id, sequence, status_code, attempt)
-        if evaluation_enabled and key not in history._evaluation_keys:
+        key = _arrival_record_key(arrival)
+        if evaluation_enabled and not _arrival_record_recorded(
+            history._evaluation_keys, key
+        ):
             charged = _arrival_charged(history, arrival, request_id)
             blocks = _arrival_evaluation_blocks(arrival)
             origin_decision_count, origin_gen = _origin_context(entry)
@@ -182,7 +186,7 @@ def _record_arrivals(
             history._evaluation_keys.add(key)
         if (
             surrogate_enabled
-            and key not in history._surrogate_accuracy_keys
+            and not _arrival_record_recorded(history._surrogate_accuracy_keys, key)
             and (entry is None or entry.step != 0)
         ):
             blocks = _arrival_surrogate_blocks(arrival, entry, observation.problem)

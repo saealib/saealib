@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable
 from typing import Any
 
@@ -221,6 +222,20 @@ def append_archive_rows(
             and 0 <= int(kept_index) < before
         )
         if kept_existing:
+            if has_id and "id" in entry and "id" in pareto_archive.schema:
+                incoming_id = int(entry["id"])
+                retained_id = int(archive.get_array("id")[int(kept_index)])
+                if incoming_id != retained_id and len(pareto_archive):
+                    retained_ids = set(
+                        map(
+                            int,
+                            pareto_archive.get_array("id")[
+                                : len(pareto_archive)
+                            ].tolist(),
+                        )
+                    )
+                    if retained_id in retained_ids:
+                        pareto_archive._record_alias(incoming_id, retained_id)
             if on_kept_existing is not None:
                 on_kept_existing(archive, int(kept_index), entry)
             continue
@@ -291,7 +306,18 @@ def _row_entry(
     constraint values come from the row when ``has_constraints`` says so and are
     zero otherwise.
     """
-    entry: dict[str, Any] = {name: np.asarray(values[row]) for name, values in extras}
+    entry: dict[str, Any] = {}
+    for name, values in extras:
+        if np.dtype(values.dtype) == np.dtype(object):
+            try:
+                entry[name] = copy.deepcopy(values[row])
+            except Exception as error:
+                raise ValidationError(
+                    f"object column {name!r} holds a value that cannot be copied "
+                    f"({type(error).__name__}: {error})"
+                ) from error
+        else:
+            entry[name] = np.asarray(values[row, ...])
     entry["genome"] = individual.genome
     entry["f"] = individual.f
     if has_constraints:

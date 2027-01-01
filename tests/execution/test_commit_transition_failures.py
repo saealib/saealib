@@ -541,7 +541,7 @@ def test_a_keyboard_interrupt_while_building_a_values_copy_keeps_the_arrivals(
 
     def interrupting(source: Any) -> Any:
         calls.append(1)
-        if len(calls) == 7:
+        if len(calls) == 9:
             raise KeyboardInterrupt("stopped while copying")
         return original(source)
 

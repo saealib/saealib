@@ -567,6 +567,8 @@ class _PreparedOptimization:
         self.staged: dict[str, StagedColumns] = {}
         self.declared: dict[Position, frozenset[str]] = owner._declared_names
         self.collections: dict[str, Any] = {}
+        self.other_collections: dict[str, Any] = {}
+        self.archive_names: tuple[str, ...] = ()
         self.completion = owner.completion
         self.refilling = owner.refill
         self.facts_changed = False
@@ -576,12 +578,16 @@ class _PreparedOptimization:
 
     def prepare_facts(self) -> None:
         """Read the declarations and facts of this optimization's new tree."""
+        from saealib.component._access import declaration_problem
+        from saealib.component._archives import method_archive_names
         from saealib.execution._driver import _columns
 
         part = self.commit._applied_parts[self.position]
-        attributes, declared, first = _columns(
-            self.problem, part, call=self.commit._user_call
-        )
+        with declaration_problem(self.tables.store.problem_view(self.problem)):
+            attributes, declared, first = _columns(
+                self.problem, part, call=self.commit._user_call
+            )
+            self.archive_names = method_archive_names(part)
         self.declared = declared
         self._migrate(attributes, declared, first)
         self._read_facts()
@@ -673,6 +679,90 @@ class _PreparedOptimization:
             for slot in ("population", "archive", "pareto_archive"):
                 replaced.setdefault(slot, self.values[slot])
         self.collections = replaced
+        self._migrate_named_archives(attributes, first, leaving)
+
+    def _align_named_archive(
+        self,
+        base: Any,
+        attributes: list[Any],
+        first: dict[str, Position],
+        leaving: set[str],
+        protected_extra: frozenset[str] = frozenset(),
+    ) -> Any:
+        """Return ``base`` with the optimization's new declared columns."""
+        from saealib.execution._driver import _copy_collection
+
+        schema = dict(base.schema)
+        protected = base._reserved_columns() | {"x"} | set(protected_extra)
+        add: list[Any] = []
+        for attribute in attributes:
+            name = attribute.name
+            existing = schema.get(name)
+            declared_at = first.get(name)
+            if existing is not None and declared_at is not None:
+                same = self.commit._user_call(
+                    declared_at,
+                    lambda existing=existing, attribute=attribute: (
+                        _same_column_spec(existing, attribute)
+                    ),
+                )
+                if not same:
+                    error = _config_error(
+                        declared_at,
+                        f"the declaration of {name!r} conflicts with the archive "
+                        f"column: {existing} vs {attribute}",
+                        _DECLARATION,
+                    )
+                    raise _RejectionError(declared_at, error)
+            elif name not in protected and existing is None:
+                add.append(attribute)
+        drop = [name for name in sorted(leaving - protected) if name in schema]
+        if not add and not drop:
+            return base
+        copy = _copy_collection(base)
+        for attribute in add:
+            self.commit._user_call(
+                first[attribute.name],
+                lambda attribute=attribute, copy=copy: copy.add_columns([attribute]),
+            )
+        if drop:
+            copy.drop_columns(drop)
+        return copy
+
+    def _migrate_named_archives(
+        self,
+        attributes: list[Any],
+        first: dict[str, Position],
+        leaving: set[str],
+    ) -> None:
+        """Align evaluations and method archives with the new tree."""
+        from saealib.execution._driver import _EVALUATION_COLUMNS, _empty_archive_like
+
+        published = self.owner.published
+        evaluations = self.values.get("evaluations", published.evaluations)
+        if evaluations is not None:
+            self.other_collections["evaluations"] = self._align_named_archive(
+                evaluations,
+                attributes,
+                first,
+                leaving,
+                frozenset(_EVALUATION_COLUMNS),
+            )
+        archives = {
+            name: self._align_named_archive(archive, attributes, first, leaving)
+            for name, archive in published.method_archives.items()
+        }
+        template = self.collections.get("archive")
+        if template is None:
+            template = self.values.get("archive", published.archive)
+        for name in self.archive_names:
+            if name in archives:
+                continue
+            empty = _empty_archive_like(template)
+            empty._clear_aliases()
+            archives[name] = empty
+        self.other_collections["method_archives"] = archives
+        self.other_collections["method_archive_names"] = self.archive_names
 
     def _apply_staged_operations(
         self, operations: Any, copy: Any, declared_now: frozenset[str]
@@ -877,14 +967,37 @@ class _PreparedOptimization:
     def publish_normal(self) -> None:
         owner = self.owner
         published = owner.published
-        if self.collections:
-            published = replace(published, **self.collections)
+        published_before = published
+        changed_others: dict[str, Any] = {}
+        for key, value in self.other_collections.items():
+            previous = getattr(published_before, key, None)
+            if key == "method_archives":
+                previous_archives = previous if isinstance(previous, dict) else {}
+                if set(value) != set(previous_archives) or any(
+                    value[name] is not previous_archives[name] for name in value
+                ):
+                    changed_others[key] = value
+            elif key == "method_archive_names":
+                if tuple(value) != tuple(previous or ()):
+                    changed_others[key] = value
+            elif value is not previous:
+                changed_others[key] = value
+        other_changed = bool(changed_others)
+        if self.collections or other_changed:
+            updates = {**self.collections, **changed_others}
+            published = replace(published, **updates)
         owner._published = published
         owner._declared_names = self.declared
         owner.completion = self.completion
         owner.refill = self.refilling
         charged = self.tables.ledger.charged_for(self.problem) > self.charged_before
-        if self.tree_changed or self.collections or self.facts_changed or charged:
+        if (
+            self.tree_changed
+            or self.collections
+            or other_changed
+            or self.facts_changed
+            or charged
+        ):
             fe = None
             if self.owner._owns_run:
                 fe = (
@@ -907,12 +1020,17 @@ class _PreparedOptimization:
     def publish_values(self) -> None:
         owner = self.owner
         if self.values:
-            owner._published = replace(
-                owner.published,
-                population=self.values["population"],
-                archive=self.values["archive"],
-                pareto_archive=self.values["pareto_archive"],
-            )
+            updates = {
+                slot: self.values[slot]
+                for slot in (
+                    "population",
+                    "archive",
+                    "pareto_archive",
+                    "evaluations",
+                )
+                if slot in self.values
+            }
+            owner._published = replace(owner.published, **updates)
         published = owner.published
         owner._observation = owner._observation_for(
             step=self.observation.step,
@@ -2236,6 +2354,10 @@ class _CommitPoint:
                 self.after = False
                 raise
         if ordered:
+            from saealib.component._access import clear_access_cache
+
+            for component in self.applied_tree.values():
+                clear_access_cache(component)
             self._record_value_undo(snapshots)
             self.values_applied = True
 
@@ -2470,6 +2592,12 @@ class _CommitPoint:
         """Advance the streams, bind the new components, and publish."""
         runtime = self.runtime
         published_tree = self.tables.tree
+        old_owners = dict(self.tables.position_owners)
+        changed_positions = [
+            position
+            for position in set(published_tree) | set(self.applied_tree)
+            if published_tree.get(position) is not self.applied_tree.get(position)
+        ]
         # Objects the publication displaces live until it is over, so that no
         # finalizer of theirs runs in the middle of it.
         self.keep = (
@@ -2508,6 +2636,15 @@ class _CommitPoint:
         self._consume()
         for prepared in self.prepared.values():
             prepared.record_history()
+        for position in changed_positions:
+            root_position = self.tables.position_owners.get(position)
+            if root_position is None:
+                root_position = old_owners.get(position)
+            if root_position is None:
+                continue
+            owner = self.tables.optimizations.get(root_position)
+            if owner is not None:
+                owner._versions.forget_position(position)
         return version
 
     def _refresh_ancestor_observations(self) -> None:
@@ -2620,6 +2757,7 @@ class _CommitPoint:
             _raise(rejection, secondary or rejected.cause)
         secondary = self._close_generators()
         self._undo(error)
+        self._clear_access_caches()
         for generator, state in reversed(self._random_states):
             generator.bit_generator.state = state
         secondary = secondary or self._release_hold()
@@ -2802,6 +2940,25 @@ class _CommitPoint:
             return
         if _mapping_changed(self.applied_tree, current):
             self.after = True
+
+    def _clear_access_caches(self) -> None:
+        """Forget declaration reads that may reflect an undone change."""
+        from saealib.component._access import clear_access_cache
+
+        seen: set[int] = set()
+        trees = [self.tables.tree]
+        if self.applied_tree is not None:
+            trees.append(self.applied_tree)
+        for tree in trees:
+            for component in tree.values():
+                if id(component) in seen:
+                    continue
+                seen.add(id(component))
+                clear_access_cache(component)
+        for component in self.leaving:
+            if id(component) not in seen:
+                seen.add(id(component))
+                clear_access_cache(component)
 
     def _undo(self, error: BaseException) -> None:
         """Write the recorded raw values back in reverse order."""
@@ -3253,6 +3410,10 @@ def _warn_rebuilt_reset(
             add("archives.main")
             if getattr(published, "pareto_archive", None) is not None:
                 add("archives.pareto")
+            if getattr(published, "evaluations", None) is not None:
+                add("archives.evaluations")
+            for archive_name in getattr(published, "method_archives", {}):
+                add(f"archives.{archive_name}")
     view = None
     try:
         problems = getattr(runtime._tables, "position_problems", None)

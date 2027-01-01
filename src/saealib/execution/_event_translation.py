@@ -49,6 +49,7 @@ class _RoleEventContext(OptimizationState):
         archive: Any,
         pareto_archive: Any,
         comparator: Any,
+        archives: Any = None,
     ) -> None:
         super().__init__(
             step=observation.step,
@@ -59,6 +60,7 @@ class _RoleEventContext(OptimizationState):
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
+            archives=archives,
             problem=observation.problem,
             direction=observation.direction,
             n_obj=observation.n_obj,
@@ -114,12 +116,20 @@ class _EventTranslator:
             population = observation.population
             archive = observation.archive
             pareto_archive = observation.pareto_archive
+            source = optimization.published
         else:
             from saealib.execution._driver import _copy_collection
 
             population = _copy_collection(trial.population)
             archive = _copy_collection(trial.archive)
             pareto_archive = _copy_collection(trial.pareto_archive)
+            source = trial
+        archives = {
+            "main": archive,
+            "pareto": pareto_archive,
+            "evaluations": source.evaluations,
+            **source.method_archives,
+        }
         return _RoleEventContext(
             observation,
             position=optimization.position,
@@ -130,6 +140,7 @@ class _EventTranslator:
             archive=archive,
             pareto_archive=pareto_archive,
             comparator=getattr(optimization.root, "comparator", None),
+            archives=archives,
         )
 
     def _root_comparator_position(self) -> Position | None:

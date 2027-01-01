@@ -104,8 +104,8 @@ class History:
         self._block_record_capacities: dict[str, dict[str, int]] = {
             name: {} for name in self._enabled
         }
-        self._evaluation_keys: set[tuple[int, int, int, int]] = set()
-        self._surrogate_accuracy_keys: set[tuple[int, int, int, int]] = set()
+        self._evaluation_keys: set[tuple[int, ...]] = set()
+        self._surrogate_accuracy_keys: set[tuple[int, ...]] = set()
 
     def __setstate__(self, state: Mapping[str, Any]) -> None:
         """Restore a pickled recorder and add a missing ``origin_kind`` column.
@@ -530,6 +530,22 @@ def _evaluation_status_code(status: object) -> int:
         return _EVALUATION_STATUS_CODES.get(EvaluationStatus(status), -1)
     except (TypeError, ValueError):
         return -1
+
+
+def _arrival_record_key(arrival: Any) -> tuple[int, int, int, int, int]:
+    """Return the history de-duplication key of one delivered arrival."""
+    return (
+        int(arrival.request_id),
+        int(arrival.sequence),
+        _evaluation_status_code(arrival.block_status),
+        int(arrival.attempt),
+        int(arrival.serial),
+    )
+
+
+def _arrival_record_recorded(keys: set[tuple[int, ...]], key: tuple[int, ...]) -> bool:
+    """Return whether an arrival key is already present, including restored rows."""
+    return key in keys or key[:4] in keys
 
 
 def _restore_evaluation_keys(history: History) -> None:

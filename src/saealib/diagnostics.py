@@ -1038,6 +1038,85 @@ for _shared_name, _shared_description, _shared_resolution in (
         ),
     )
 
+DIAGNOSTIC_CODES.register(
+    "shared_access",
+    DiagnosticCodeDescriptor(
+        name="shared_access",
+        description="A component declares reads or writes of shared values.",
+        severity=Severity.INFO,
+        resolution=(
+            "Use diagnose() to review which component accesses each shared value."
+        ),
+    ),
+)
+
+DIAGNOSTIC_CODES.register(
+    "reserved_column_name",
+    DiagnosticCodeDescriptor(
+        name="reserved_column_name",
+        description=(
+            "A component declares a column name the library reserves for its "
+            "evaluations archive."
+        ),
+        severity=Severity.ERROR,
+        resolution=(
+            "Rename the declared column to a name the library does not use for "
+            "its evaluations archive."
+        ),
+    ),
+)
+
+for _archive_name, _archive_severity, _archive_description, _archive_resolution in (
+    (
+        "reserved_archive_name",
+        Severity.ERROR,
+        "A component writes one of the library archives main, pareto, or evaluations.",
+        "Remove the library archive from writes; components may read it.",
+    ),
+    (
+        "missing_archive_writer",
+        Severity.ERROR,
+        "A component reads a method archive no component of its optimization writes.",
+        "Declare the archive in writes on the component that replaces it.",
+    ),
+    (
+        "archive_access",
+        Severity.INFO,
+        "A component declares reads or writes of named archives.",
+        "Use diagnose() to review which component accesses each archive.",
+    ),
+    (
+        "stale_access_write",
+        Severity.ERROR,
+        "A component replaced a shared value or method archive after another "
+        "component changed it since the component last read it.",
+        "Read the value again after the other component's write and build the "
+        "replacement from the current value.",
+    ),
+    (
+        "archive_write_outside_step",
+        Severity.ERROR,
+        "A method archive is written outside the component's role method while "
+        "a step runs.",
+        "Write self.archives only in the methods the run calls during a step.",
+    ),
+    (
+        "unknown_archive_name",
+        Severity.ERROR,
+        "A component reads a method archive the optimization does not hold.",
+        "Declare the archive in writes on a component of the optimization.",
+    ),
+):
+    DIAGNOSTIC_CODES.register(
+        _archive_name,
+        DiagnosticCodeDescriptor(
+            name=_archive_name,
+            description=_archive_description,
+            severity=_archive_severity,
+            resolution=_archive_resolution,
+        ),
+    )
+
 for _authoring_name, _authoring_description, _authoring_resolution in (
     (
         "invalid_assumption_value",

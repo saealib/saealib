@@ -20,10 +20,15 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
+from saealib.component import Component
+
+
+class DeclaredArchiveWriter(Component):
+    writes = ("archives.declared_read",)
 
 
 def _optimizer(mutation: MutationPolynomial) -> Optimizer:
-    return Optimizer(
+    optimizer = Optimizer(
         sphere_problem_bounded_by_five(),
         strategy=DirectStrategy(
             algorithm=GA(
@@ -37,6 +42,8 @@ def _optimizer(mutation: MutationPolynomial) -> Optimizer:
         termination=max_gen(2),
         shared={"kept": 3},
     )
+    optimizer.declared_archive_writer = DeclaredArchiveWriter()
+    return optimizer
 
 
 def test_rebuild_warning_retains_configured_shared_state_and_declared_archives(
@@ -44,7 +51,7 @@ def test_rebuild_warning_retains_configured_shared_state_and_declared_archives(
 ) -> None:
     class DeclaredMutation(MutationPolynomial):
         reads = ("shared.kept", "archives.declared_read")
-        writes = ("shared.kept", "archives.declared_write")
+        writes = ("shared.kept", "archives.elite", "archives.declared_write")
 
         def __init__(self, eta: float = 20, *, scale: float = 1.0) -> None:
             super().__init__(eta=eta)
@@ -61,6 +68,7 @@ def test_rebuild_warning_retains_configured_shared_state_and_declared_archives(
     assert "shared.kept" in message
     assert "archives.main" in message
     assert "archives.pareto" in message
+    assert "archives.elite" in message
     assert "archives.declared_read" in message
     assert "archives.declared_write" in message
     assert "archives.undeclared" not in message

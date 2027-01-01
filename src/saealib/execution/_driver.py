@@ -50,6 +50,7 @@ The module is internal to the runtime.
 from __future__ import annotations
 
 import contextlib
+import copy
 import enum
 import re
 import signal
@@ -74,6 +75,14 @@ from saealib.callback import (
     PostEvaluationRequestEvent,
     RunEndEvent,
     RunStartEvent,
+)
+from saealib.component._archives import (
+    LIBRARY_ARCHIVES,
+    AccessVersions,
+    ArchiveSnapshotView,
+    ArchivesView,
+    OptimizationArchiveAccess,
+    method_archive_names,
 )
 from saealib.component._bindings import (
     _already_bound,
@@ -202,7 +211,11 @@ from saealib.execution.driving import (
     _initial_replicates,
     _intake,
 )
-from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS, History
+from saealib.execution.history import (
+    SUPPORTED_HISTORY_CHANNELS,
+    History,
+    _evaluation_status_code,
+)
 from saealib.execution.observation import (
     OptimizationState,
     immutable_seed,
@@ -220,6 +233,7 @@ from saealib.planning import (
     _combine_plan_updates,
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
+from saealib.population.archive import _validate_column_data
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.population.population import (
     _CONSTRAINT_SOURCE_CODES,
@@ -235,6 +249,7 @@ from saealib.surrogate.accuracy import SurrogateAccuracy
 from saealib.termination import _known_max_fe
 
 _ROLE = "optimization"
+_MISSING = object()
 _CLOSED = "runtime_closed"
 _REENTERED = "runtime_reentered"
 _COMPLETION_MODES = frozenset({"complete_batch", "partial_allowed"})
@@ -780,6 +795,7 @@ class _OptimizationTables:
         if hooks is not None:
             hooks.progress_at = self._progress_at
             hooks.shared_at = self._shared_at
+            hooks.archives_at = self._archives_at
             hooks.finished_inner_generations_at = self._finished_inner_generations_at
         self.streams: Any = streams
         self.ledger: Any = ledger
@@ -883,10 +899,20 @@ class _OptimizationTables:
         """Return the shared values of the optimization that owns ``position``."""
         from saealib.component._shared import _SharedView
 
+        optimization = self._started_optimization(position)
         return _SharedView(
-            self._started_optimization(position)._shared,
+            optimization._shared,
             component,
             lambda: self.hooks.journal,
+            optimization._versions,
+        )
+
+    def _archives_at(self, position: Position, component: Any) -> Any:
+        """Return the named archives of the optimization that owns ``position``."""
+        optimization = self._started_optimization(position)
+        return ArchivesView(
+            component,
+            OptimizationArchiveAccess(optimization, component),
         )
 
     def _finished_inner_generations_at(self, position: Position, count: int) -> None:
@@ -2174,6 +2200,7 @@ class _Optimization:
         self._memory: dict[int, _StepMemory] = {}
         self._plans: dict[int, _Plan] = {}
         self._ticket_plans: dict[int, int] = {}
+        self._row_tickets: set[int] = set()
         self._step_plans: dict[int, list[int]] = {}
         self._next_plan_key = 0
         self._orphan_ids: dict[int, dict[tuple[int, int], int]] = {}
@@ -2192,13 +2219,32 @@ class _Optimization:
         from saealib.component._shared import _shared_values
 
         self._shared = _shared_values(getattr(root, "_shared_values", None))
+        self._versions = AccessVersions()
         population, archive, pareto_archive = _empty_collections(
             problem, attributes, self.tables.stream(position), self._run._run_token
         )
+        evaluations = _empty_evaluations_archive(
+            problem,
+            attributes,
+            self.tables.stream(position),
+            self._run._run_token,
+        )
+        method_archives = {
+            name: _empty_method_archive(
+                problem,
+                attributes,
+                self.tables.stream(position),
+                self._run._run_token,
+            )
+            for name in method_archive_names(root_part)
+        }
         self._published = _PublishedCollections(
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
+            evaluations=evaluations,
+            method_archives=method_archives,
+            method_archive_names=tuple(method_archives),
         )
         self._observation = self._observation_for(
             step=0,
@@ -2207,6 +2253,8 @@ class _Optimization:
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
+            evaluations=evaluations,
+            method_archives=method_archives,
             attempted=True,
         )
 
@@ -2221,8 +2269,80 @@ class _Optimization:
             x,
         )
 
+    def _named_archive(self, name: str) -> Any:
+        """Return the current working collection of one named archive."""
+        source = self._trial if self._trial is not None else self._published
+        if name == "main":
+            return source.archive
+        if name == "pareto":
+            return source.pareto_archive
+        if name == "evaluations":
+            return source.evaluations
+        if name in source.method_archives:
+            return source.method_archives[name]
+        return None
+
+    def _read_named_archive(self, component: Any, name: str, path: str) -> Any:
+        """Return a frozen snapshot view of one named archive."""
+        collection = self._named_archive(name)
+        if collection is None:
+            raise ConfigurationError(
+                f"{type(component).__name__} reads the named archive {name!r}, "
+                "which this optimization does not hold",
+                code="unknown_archive_name",
+            )
+        if _write_is_internal(component):
+            self._versions.note_read(component, path, self.tables.hooks.journal)
+        if name == "pareto":
+            return ArchiveSnapshotView(_copy_collection(collection))
+        return ArchiveSnapshotView(collection)
+
+    def _write_named_archive(
+        self, component: Any, name: str, path: str, rows: Any
+    ) -> None:
+        """Replace one method archive with an independent copy of ``rows``."""
+        if name in LIBRARY_ARCHIVES:
+            raise ConfigurationError(
+                f"{type(component).__name__} cannot write the library archive "
+                f"{name!r}; only the library updates {', '.join(LIBRARY_ARCHIVES)}",
+                code="reserved_archive_name",
+            )
+        journal = self.tables.hooks.journal
+        if journal is None or not _write_is_internal(component):
+            raise ConfigurationError(
+                f"{type(component).__name__} can write the archive {name!r} only "
+                "inside the methods the run calls while a step runs",
+                code="archive_write_outside_step",
+            )
+        trial = self._trial
+        if trial is None:
+            raise ConfigurationError(
+                f"{type(component).__name__} can write the archive {name!r} only "
+                "while a step runs",
+                code="archive_write_outside_step",
+            )
+        self._versions.check_write(component, path)
+        base = trial.method_archives.get(name)
+        if base is None:
+            base = _empty_archive_like(trial.archive)
+        replacement = _archive_from_rows(base, rows, optimization=self)
+        self._versions.record_write(component, path, journal)
+        old = trial.method_archives.get(name, _MISSING)
+        trial.method_archives[name] = replacement
+        if old is _MISSING:
+            journal.record_restore(
+                lambda name=name: trial.method_archives.pop(name, None)
+            )
+        else:
+            previous: Any = old
+            journal.record_restore(
+                lambda name=name, previous=previous: trial.method_archives.__setitem__(
+                    name, previous
+                )
+            )
+
     def _refresh_collection_bounds(self, *collections: Any) -> None:
-        """Recompute ``in_bounds`` when the problem space of the node changed."""
+        """Recompute ``in_bounds`` of collections whose rows may have changed."""
         space = getattr(self.problem, "space", None)
         if space is None:
             return
@@ -2238,6 +2358,23 @@ class _Optimization:
             if (changed or getattr(collection, "_in_bounds_dirty", True)) and hasattr(
                 collection, "_refresh_in_bounds"
             ):
+                collection._refresh_in_bounds()
+
+    def _refresh_named_bounds(self, *collections: Any) -> None:
+        """Recompute named archive bounds only when the problem space changed."""
+        space = getattr(self.problem, "space", None)
+        if space is None:
+            return
+        for collection in collections:
+            if collection is None:
+                continue
+            if getattr(collection, "space", None) is space:
+                continue
+            try:
+                collection.space = space
+            except AttributeError:
+                continue
+            if hasattr(collection, "_refresh_in_bounds"):
                 collection._refresh_in_bounds()
 
     @property
@@ -2848,6 +2985,17 @@ class _Optimization:
         else:
             attempt = self._run.open_attempt
         published = self.published
+        evaluations = published.evaluations
+        if evaluations is not None:
+            base = len(evaluations)
+            journal = self.tables.hooks.journal
+            if journal is not None:
+                journal.record_restore(
+                    lambda evaluations=evaluations, base=base: _restore_evaluations(
+                        evaluations, base
+                    )
+                )
+        space = getattr(self.problem, "space", None)
         trial = _Trial(
             step=step,
             start_gen=self.gen,
@@ -2857,6 +3005,15 @@ class _Optimization:
             population=_copy_collection(published.population),
             archive=_copy_collection(published.archive),
             pareto_archive=_copy_collection(published.pareto_archive),
+            evaluations=evaluations,
+            method_archives={
+                name: (
+                    value
+                    if getattr(value, "space", None) is space
+                    else _copy_collection(value)
+                )
+                for name, value in published.method_archives.items()
+            },
             consumed_serial=self._consumed_serial,
             stop_cause=self._stop_cause,
             memory_created=created,
@@ -2865,8 +3022,12 @@ class _Optimization:
         self._trial = trial
         self._translator.set_trial(trial)
         self._on_failure(lambda trial=trial: self._undo_trial(trial))
-        self._refresh_collection_bounds(
-            trial.population, trial.archive, trial.pareto_archive
+        self._refresh_named_bounds(
+            trial.population,
+            trial.archive,
+            trial.pareto_archive,
+            trial.evaluations,
+            *trial.method_archives.values(),
         )
         memory.rows = rows
         if rows:
@@ -3195,7 +3356,9 @@ class _Optimization:
     def _arrival_owner(self, arrival: _Arrival) -> _Optimization | None:
         """Return the optimization one arrival belongs to."""
         ticket = _arrival_ticket(arrival)
-        if ticket is None:
+        if ticket is None or (
+            id(ticket) not in self._ticket_plans and id(ticket) not in self._row_tickets
+        ):
             return None
         owner = self.tables.position_owners.get(ticket.owner)
         return None if owner is None else self.tables.optimizations.get(owner)
@@ -3369,6 +3532,7 @@ class _Optimization:
             if error is not None and failure is None:
                 failure = error
         self._refresh_plan_views()
+        self._record_evaluations(trial)
         if failure is not None:
             raise failure
         return brought
@@ -3384,7 +3548,11 @@ class _Optimization:
         queue: list[Any] = []
         for entry in initial:
             if isinstance(entry, _AppendUnevaluatedRows):
-                entry = self._evaluate_row_entry(entry, tickets, on_issue=on_issue)
+                before = len(tickets)
+                try:
+                    entry = self._evaluate_row_entry(entry, tickets, on_issue=on_issue)
+                finally:
+                    self._row_tickets.update(id(ticket) for ticket in tickets[before:])
                 if entry is None:
                     continue
             queue.append(entry)
@@ -3502,6 +3670,10 @@ class _Optimization:
                 self._trial.archive,
                 self._trial.pareto_archive,
             )
+            self._refresh_named_bounds(
+                self._trial.evaluations,
+                *self._trial.method_archives.values(),
+            )
         return result
 
     def _apply(self, trial: _Trial, results: ProposalResults) -> None:
@@ -3520,7 +3692,15 @@ class _Optimization:
         next_population = _require_next_population(self.root, result, population)
         if next_population is not population:
             trial.population = next_population
-        self._refresh_collection_bounds(trial.population)
+        self._refresh_collection_bounds(
+            trial.population,
+            trial.archive,
+            trial.pareto_archive,
+        )
+        self._refresh_named_bounds(
+            trial.evaluations,
+            *trial.method_archives.values(),
+        )
         self._run._check_close()
 
     def _deliver(self, trial: _Trial, entry: _Plan) -> StepStatus | None:
@@ -3831,6 +4011,9 @@ class _Optimization:
             population=trial.population,
             archive=trial.archive,
             pareto_archive=trial.pareto_archive,
+            evaluations=trial.evaluations,
+            method_archives=dict(trial.method_archives),
+            method_archive_names=self._published.method_archive_names,
         )
         if trial.orphan_mapping:
             existing = self._orphan_ids.get(trial.step, {})
@@ -3940,7 +4123,7 @@ class _Optimization:
                 self._keep_released_rows(trial, orphans)
                 trial.recovered = True
             for rows in _plan_rows(entry, self._plan_prefix(entry), self):
-                written |= self._write_row_set(trial, working, rows)
+                written |= self._write_row_set(trial, entry, working, rows)
             return written
         events: list[tuple[int, int, int, str, Any, Any]] = []
         for index, arrival in enumerate(new):
@@ -3952,7 +4135,7 @@ class _Optimization:
         events.sort(key=lambda item: (item[0], item[1], item[2]))
         for _, _, _, kind, owner, rows in events:
             if kind == "adopted":
-                written |= self._write_row_set(trial, working, rows)
+                written |= self._write_row_set(trial, owner, working, rows)
             else:
                 self._keep_rows(trial, owner, rows)
         if orphans:
@@ -3962,6 +4145,7 @@ class _Optimization:
     def _write_row_set(
         self,
         trial: _Trial,
+        entry: _Plan,
         working: Population,
         rows: tuple[Any, ...],
     ) -> set[int]:
@@ -3970,11 +4154,32 @@ class _Optimization:
         if not len(ids):
             return set()
         _apply_true_rows(working, rows)
+        working_rows = rows_for(working, ids)
+        recorded = working.extract(working_rows)
+        candidate_rows = rows_for(entry.candidates, ids)
+        fixed = {
+            "id",
+            "x",
+            "genome",
+            "f",
+            "g",
+            "cv",
+            OBJECTIVE_SOURCE_COLUMN,
+            CONSTRAINT_SOURCE_COLUMN,
+            IN_BOUNDS_COLUMN,
+        }
+        for name in entry.candidates.schema:
+            if name in fixed or name not in recorded.schema:
+                continue
+            recorded.update_array(
+                name, entry.candidates.get_array(name)[candidate_rows]
+            )
         _intake(
-            working,
-            rows_for(working, ids),
+            recorded,
+            np.arange(len(ids), dtype=np.intp),
             trial.archive,
             trial.pareto_archive,
+            columns=None,
             run=self._run,
             problem=self.problem,
         )
@@ -4229,11 +4434,15 @@ class _Optimization:
         archived = self._run.allocator.allocate(len(source_rows))
         kept = owner.candidates.empty_like(capacity=len(source_rows))
         for row, candidate_id in zip(source_rows, archived, strict=True):
-            values: dict[str, Any] = {
-                name: np.asarray(owner.candidates.get_array(name)[int(row)])
-                for name in owner.candidates.schema
-                if name != "id"
-            }
+            values: dict[str, Any] = {}
+            for name in owner.candidates.schema:
+                if name == "id":
+                    continue
+                column = owner.candidates.get_array(name)
+                if np.dtype(column.dtype) == np.dtype(object):
+                    values[name] = _deepcopy_object_cell(column[int(row)], name)
+                else:
+                    values[name] = np.asarray(column[int(row)])
             values["id"] = int(candidate_id)
             if "x" not in owner.candidates.schema:
                 values["genome"] = owner.candidates.genomes.take([int(row)])
@@ -4251,6 +4460,35 @@ class _Optimization:
         )
         for candidate_id, archived_id in zip(ledger_ids, archived, strict=True):
             trial.orphan_mapping[(request_id, int(candidate_id))] = int(archived_id)
+        _remap_evaluation_ids(
+            trial.evaluations,
+            trial.orphan_mapping,
+            journal=self.tables.hooks.journal,
+        )
+
+    def _record_evaluations(self, trial: _Trial) -> None:
+        """Append every new ledger arrival of this optimization to evaluations."""
+        archive = trial.evaluations
+        if archive is None:
+            return
+        keys = _evaluation_record_keys(archive)
+        additions: list[_Arrival] = []
+        for arrival in self.tables.ledger.rewind():
+            if self._arrival_owner(arrival) is not self:
+                continue
+            key = _evaluation_arrival_key(arrival)
+            if key not in keys:
+                additions.append(arrival)
+        if not additions:
+            return
+        trial.evaluations = _append_evaluation_arrivals(
+            archive,
+            additions,
+            self,
+            trial.population,
+            orphan_mapping=trial.orphan_mapping,
+            journal=self.tables.hooks.journal,
+        )
 
     def _take_pending(self, trial: _Trial) -> list[_Arrival]:
         """Incorporate the arrivals the ledger holds but has not returned yet."""
@@ -4591,11 +4829,18 @@ class _Optimization:
             )
             record_archive_alias(source_id, archive_id)
         self._refresh_collection_bounds(population, archive, pareto_archive)
+        self._refresh_named_bounds(
+            old_published.evaluations,
+            *old_published.method_archives.values(),
+        )
         self._notify_population_change(old_published.population, population)
         self._published = _PublishedCollections(
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
+            evaluations=old_published.evaluations,
+            method_archives=dict(old_published.method_archives),
+            method_archive_names=old_published.method_archive_names,
         )
         self._observation = old_observation._with_collections(
             population=population,
@@ -4747,6 +4992,7 @@ class _Optimization:
         if trial.step >= 1 and entry is not None and entry.plan.requests:
             decisions += 1
         attempted = not self._owns_run
+        self._record_evaluations(trial)
         observation = self._observation_for(
             step=trial.step,
             gen=gen,
@@ -4754,6 +5000,8 @@ class _Optimization:
             population=trial.population,
             archive=trial.archive,
             pareto_archive=trial.pareto_archive,
+            evaluations=trial.evaluations,
+            method_archives=trial.method_archives,
             attempted=attempted,
         )
         requests, plan = self._publication_payloads(trial, entry, cancel)
@@ -4812,6 +5060,7 @@ class _Optimization:
         elif trial.step >= 1 and entry is None:
             gen += trial.generations
         step = trial.step if advance else self.step_index - 1
+        self._record_evaluations(trial)
         observation = self._observation_for(
             step=step,
             gen=gen,
@@ -4819,6 +5068,8 @@ class _Optimization:
             population=trial.population,
             archive=trial.archive,
             pareto_archive=trial.pareto_archive,
+            evaluations=trial.evaluations,
+            method_archives=trial.method_archives,
             attempted=False,
         )
         requests, plans = self._refill_payloads(trial)
@@ -5051,6 +5302,7 @@ class _Optimization:
             self._prune_plans(publication.step, trial.finished)
             if publication.advances:
                 self._generation_started.discard(trial.step)
+            self._row_tickets.clear()
         if publication.finish_reason is not None:
             self._drop_attempts()
 
@@ -5123,6 +5375,11 @@ class _Optimization:
             population=_copy_collection(trial.population),
             archive=_copy_collection(trial.archive),
             pareto_archive=_copy_collection(trial.pareto_archive),
+            evaluations=_copy_collection(trial.evaluations),
+            method_archives={
+                name: _copy_collection(value)
+                for name, value in trial.method_archives.items()
+            },
             attempted=True,
         )
         self._dispatch_request_events(requests, observation)
@@ -5297,6 +5554,7 @@ class _Optimization:
             for ticket in entry.tickets:
                 self._ticket_plans.pop(id(ticket), None)
         self._plans.clear()
+        self._row_tickets.clear()
         self._step_plans.clear()
         self._memory.clear()
         self._arrivals.clear()
@@ -5313,6 +5571,8 @@ class _Optimization:
         archive: Any,
         pareto_archive: Any,
         attempted: bool,
+        evaluations: Any = None,
+        method_archives: Mapping[str, Any] | None = None,
         fe: int | None = None,
     ) -> OptimizationState:
         """Build one observation from the run's facts and given collections."""
@@ -5330,6 +5590,21 @@ class _Optimization:
             else ledger.remaining_fe(self.problem)
         )
         stream_record = self.tables.streams.record()
+        if evaluations is None:
+            evaluations = self._published.evaluations
+        if method_archives is None:
+            method_archives = self._published.method_archives
+        visible_archives = {
+            name: method_archives[name]
+            for name in self._published.method_archive_names
+            if name in method_archives
+        }
+        named = {
+            "main": archive,
+            "pareto": pareto_archive,
+            **({} if evaluations is None else {"evaluations": evaluations}),
+            **visible_archives,
+        }
         observation = OptimizationState(
             step=step,
             gen=gen,
@@ -5339,6 +5614,7 @@ class _Optimization:
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
+            archives=named,
             problem=self.tables.store.problem_view(self.problem),
             direction=direction,
             n_obj=n_obj,
@@ -5379,6 +5655,9 @@ class _PublishedCollections:
     population: Population
     archive: Archive
     pareto_archive: ParetoArchive
+    evaluations: Archive | None = None
+    method_archives: dict[str, Archive] = field(default_factory=dict)
+    method_archive_names: tuple[str, ...] = ()
 
 
 @dataclass(kw_only=True)
@@ -5488,6 +5767,8 @@ class _Trial:
     archive: Archive
     pareto_archive: ParetoArchive
     consumed_serial: int
+    evaluations: Archive | None = None
+    method_archives: dict[str, Archive] = field(default_factory=dict)
     stop_cause: str | None = None
     memory_created: bool = False
     arrivals: int = 0
@@ -5966,9 +6247,45 @@ def _copy_collection(source: Any) -> Any:
         copied._run_token = source._run_token
     else:
         copied = source.empty_like(capacity=capacity)
-    copied._extend_internal(source, preserve_ids=True)
+    copied._extend_internal(
+        source,
+        preserve_ids=True,
+        allow_duplicate_ids=getattr(source, "duplicate_policy", None) == "append",
+    )
+    _isolate_object_columns(copied)
     copied._copy_alias_state_from(source)
+    keys = getattr(source, "_evaluation_arrival_keys", None)
+    if keys is not None:
+        copied._evaluation_arrival_keys = set(keys)
     return copied
+
+
+def _isolate_object_columns(collection: Any) -> None:
+    """Deep-copy every object column so copies share no mutable cells."""
+    data = getattr(collection, "_data", None)
+    if not isinstance(data, dict):
+        return
+    for name, array in list(data.items()):
+        if not isinstance(array, np.ndarray) or not array.dtype.hasobject:
+            continue
+        try:
+            data[name] = copy.deepcopy(array)
+        except Exception as error:
+            raise ValidationError(
+                f"object column {name!r} holds a value that cannot be copied "
+                f"({type(error).__name__}: {error})"
+            ) from error
+
+
+def _deepcopy_object_cell(value: Any, name: str) -> Any:
+    """Return an independent copy of one object-column cell."""
+    try:
+        return copy.deepcopy(value)
+    except Exception as error:
+        raise ValidationError(
+            f"object column {name!r} holds a value that cannot be copied "
+            f"({type(error).__name__}: {error})"
+        ) from error
 
 
 def _new_pareto_archive(
@@ -6200,6 +6517,7 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
             population=(
                 trial.population if request.target == _POPULATION_TARGET else None
             ),
+            columns=None,
             run=optimization._run,
             problem=optimization.problem,
         )
@@ -6207,6 +6525,702 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
             optimization._notify_population_change(before_population, trial.population)
         optimization._run._check_close()
         optimization._run._check_fatal()
+
+
+_EVALUATION_COLUMNS = (
+    "request_id",
+    "sequence",
+    "attempt",
+    "status_code",
+    "failed",
+    "cost",
+    "noise",
+    "function",
+    "args",
+)
+
+
+def _evaluation_attributes(
+    attributes: list[PopulationAttribute], problem: Any
+) -> list[PopulationAttribute]:
+    """Return the schema of the library evaluations archive."""
+    attributes = list(attributes)
+    present = {attribute.name for attribute in attributes}
+    extra = (
+        PopulationAttribute("request_id", np.int64, (), -1),
+        PopulationAttribute("sequence", np.int64, (), -1),
+        PopulationAttribute("attempt", np.int64, (), -1),
+        PopulationAttribute("status_code", np.int64, (), -1),
+        PopulationAttribute("failed", np.bool_, (), False),
+        PopulationAttribute("cost", np.float64, (), np.nan),
+        PopulationAttribute("noise", np.float64, (int(problem.n_obj),), np.nan),
+        PopulationAttribute("function", np.dtype("U64"), (), "main"),
+        PopulationAttribute("args", np.dtype("U64"), (), "{}"),
+    )
+    attributes.extend(item for item in extra if item.name not in present)
+    return attributes
+
+
+def _empty_named_archive(
+    problem: Any,
+    attributes: list[PopulationAttribute],
+    rng: Any,
+    run_token: object,
+    *,
+    duplicate_policy: str = "keep_first",
+) -> Archive:
+    """Create one empty named archive with the optimization's schema."""
+    genomes = problem.space.sample(0, rng)
+    dense = problem.space.services.get("DenseNumericView")
+    archive = Archive(
+        attributes,
+        _INITIAL_CAPACITY,
+        genomes=genomes.take([]),
+        dense_numeric_view=dense,
+        space=problem.space,
+        duplicate_policy=duplicate_policy,
+    )
+    archive._run_token = run_token
+    archive._refresh_in_bounds()
+    return archive
+
+
+def _empty_evaluations_archive(
+    problem: Any,
+    attributes: list[PopulationAttribute],
+    rng: Any,
+    run_token: object,
+) -> Archive:
+    """Create the empty library evaluations archive."""
+    return _empty_named_archive(
+        problem,
+        _evaluation_attributes(attributes, problem),
+        rng,
+        run_token,
+        duplicate_policy="append",
+    )
+
+
+def _empty_method_archive(
+    problem: Any,
+    attributes: list[PopulationAttribute],
+    rng: Any,
+    run_token: object,
+) -> Archive:
+    """Create an empty method archive with the optimization's schema."""
+    return _empty_named_archive(problem, attributes, rng, run_token)
+
+
+def _empty_archive_like(archive: Any) -> Any:
+    """Return an empty archive of the same class and schema as ``archive``."""
+    return archive.empty_like(capacity=max(len(archive), _INITIAL_CAPACITY))
+
+
+def _archive_source_collection(rows: Any) -> Any:
+    """Return the collection whose rows one assignment supplies."""
+    if isinstance(rows, ArchiveSnapshotView):
+        collection = object.__getattribute__(rows, "_collection")
+        count = object.__getattribute__(rows, "_rows")
+        if len(collection) != count:
+            return collection.extract(np.arange(count, dtype=np.intp))
+        return collection
+    if isinstance(rows, Population):
+        return rows
+    if hasattr(rows, "extract") and hasattr(rows, "schema"):
+        return rows.extract(np.arange(len(rows), dtype=np.intp))
+    raise ValidationError(
+        "a named archive can be replaced only by a Population or a named "
+        f"archive view, not {type(rows).__name__}"
+    )
+
+
+def _archive_from_rows(base: Any, rows: Any, *, optimization: Any = None) -> Any:
+    """Return an independent method archive holding exactly ``rows``."""
+    source = _archive_source_collection(rows)
+    base_token = getattr(base, "_run_token", None)
+    source_token = getattr(source, "_run_token", None)
+    if (
+        base_token is not None
+        and source_token is not None
+        and source_token is not base_token
+    ):
+        raise ValidationError(
+            "named archive rows belong to another run and cannot be assigned "
+            "to this optimization"
+        )
+    schema = getattr(source, "schema", {})
+    if "id" in getattr(base, "schema", {}) and "id" not in schema and len(source):
+        raise ValidationError(
+            "named archive rows need a candidate ID column; assign rows from a "
+            "Population or archive view that carries candidate IDs"
+        )
+    if "id" in schema and len(source):
+        ids = np.asarray(source.get_array("id")[: len(source)])
+        if ids.dtype.kind not in "iu":
+            raise ValidationError(
+                "named archive rows need an integer candidate ID column"
+            )
+        if np.any(ids == -1):
+            if isinstance(rows, Population) and optimization is not None:
+                _assign_ids(
+                    optimization.tables.hooks,
+                    (optimization.position, _ROLE, "archives"),
+                    [rows],
+                    False,
+                )
+                ids = np.asarray(source.get_array("id")[: len(source)])
+            if np.any(ids == -1):
+                raise ValidationError(
+                    "named archive rows need assigned candidate IDs; assign the "
+                    "rows after the run numbers the candidates, or set the id "
+                    "column before assigning the archive"
+                )
+        if np.any(ids < 0):
+            raise ValidationError("named archive rows need non-negative candidate IDs")
+    result = base.empty_like(capacity=max(len(source), _INITIAL_CAPACITY))
+    result.clear()
+    result._clear_aliases()
+    columns = {
+        name: source.get_array(name)
+        for name in result.schema
+        if name in getattr(source, "schema", {})
+    }
+    _validate_column_data(result.schema, columns)
+    if getattr(result, "duplicate_policy", None) == "keep_first":
+        plan = _assignment_first_rows(result, source)
+        if plan is not None:
+            kept_rows, duplicate_rows = plan
+            _bulk_assign_rows(result, source, columns, kept_rows, duplicate_rows)
+            for source_id, target_id in getattr(source, "_aliases", {}).items():
+                result._record_alias(int(source_id), int(target_id))
+            return result
+    warned = False
+    for row in range(len(source)):
+        entry: dict[str, Any] = {
+            "genome": source.genomes.take(np.asarray([row], dtype=np.intp))
+        }
+        for name, column in columns.items():
+            value = column[row]
+            if np.dtype(column.dtype) == np.dtype(object):
+                entry[name] = _deepcopy_object_cell(value, name)
+            else:
+                entry[name] = np.array(column[row, ...], copy=True)
+        before = len(result)
+        kept = result.add(entry)
+        if (
+            not warned
+            and kept is not None
+            and 0 <= int(kept) < before
+            and _assigned_row_differs(result, int(kept), entry)
+        ):
+            warned = True
+            warnings.warn(
+                "assigned rows repeat a point with different values; the named "
+                "archive keeps the first row and its values",
+                RuntimeWarning,
+                stacklevel=3,
+            )
+    for source_id, target_id in getattr(source, "_aliases", {}).items():
+        result._record_alias(int(source_id), int(target_id))
+    return result
+
+
+def _assignment_first_rows(
+    result: Any, source: Any
+) -> tuple[list[int], list[tuple[int, int]]] | None:
+    """Return the first row of each point and each duplicate's first row."""
+    count = len(source)
+    identity = getattr(result, "_identity_mode", None)
+    if identity == "fingerprint":
+        service = getattr(result, "_fingerprint_service", None)
+        if service is None:
+            raise ValidationError(
+                "Archive duplicate detection requires FingerprintService"
+            )
+        kept_rows: list[int] = []
+        duplicate_rows: list[tuple[int, int]] = []
+        if not count:
+            return kept_rows, duplicate_rows
+        fingerprints = service.fingerprint(source.genomes)
+        if len(fingerprints) != count:
+            raise ValidationError(
+                "FingerprintService must return one fingerprint per genome"
+            )
+        first_by_fingerprint: dict[Any, int] = {}
+        for row, fingerprint in enumerate(fingerprints):
+            first = first_by_fingerprint.get(fingerprint)
+            if first is None:
+                first_by_fingerprint[fingerprint] = row
+                kept_rows.append(row)
+            else:
+                duplicate_rows.append((row, first))
+        return kept_rows, duplicate_rows
+    if identity == "equivalence":
+        genomes = source.genomes
+        from saealib.population.genome import DenseVectorBatch
+        from saealib.space.vector import _VectorEquivalenceService
+
+        service = getattr(result, "_equivalence_service", None)
+        if isinstance(genomes, DenseVectorBatch) and isinstance(
+            service, _VectorEquivalenceService
+        ):
+            return _dense_equivalence_first_rows(
+                genomes.array, float(result.atol), float(result.rtol)
+            )
+    return None
+
+
+def _dense_equivalence_first_rows(
+    matrix: np.ndarray, atol: float, rtol: float
+) -> tuple[list[int], list[tuple[int, int]]] | None:
+    """Find first rows under dense isclose equivalence using a KD-tree index."""
+    values = np.asarray(matrix, dtype=float)
+    count = len(values)
+    if not count:
+        return [], []
+    if not np.isfinite(values).all():
+        return None
+    from scipy.spatial import (
+        cKDTree,  # type: ignore  # cKDTree has no bundled type stubs
+    )
+
+    tree = cKDTree(values)
+    kept_mask = np.zeros(count, dtype=bool)
+    kept_rows: list[int] = []
+    duplicate_rows: list[tuple[int, int]] = []
+    chunk_size = 512
+    for start in range(0, count, chunk_size):
+        stop = min(count, start + chunk_size)
+        query = values[start:stop]
+        radii = atol + rtol * np.max(np.abs(query), axis=1) if rtol else atol
+        candidates = tree.query_ball_point(query, r=radii, p=np.inf, return_sorted=True)
+        for offset, row in enumerate(range(start, stop)):
+            matched: int | None = None
+            for candidate in candidates[offset]:
+                earlier = int(candidate)
+                if earlier >= row:
+                    break
+                if not kept_mask[earlier]:
+                    continue
+                if np.all(
+                    np.isclose(values[earlier], values[row], atol=atol, rtol=rtol)
+                ):
+                    matched = earlier
+                    break
+            if matched is None:
+                kept_mask[row] = True
+                kept_rows.append(row)
+            else:
+                duplicate_rows.append((row, matched))
+    return kept_rows, duplicate_rows
+
+
+def _bulk_assign_rows(
+    result: Any,
+    source: Any,
+    columns: Mapping[str, np.ndarray],
+    kept_rows: list[int],
+    duplicate_rows: list[tuple[int, int]],
+) -> None:
+    """Append the first row of each point once and record duplicate aliases."""
+    count = len(source)
+    ids_column = columns.get("id")
+    kept_index = np.asarray(kept_rows, dtype=np.intp)
+    if count and ids_column is not None:
+        kept_ids = np.asarray(ids_column)[kept_index]
+        kept_id_rows: dict[int, int] = {}
+        for row, value in zip(kept_rows, kept_ids.tolist(), strict=True):
+            candidate_id = int(value)
+            if candidate_id in kept_id_rows:
+                raise ValidationError(f"Duplicate candidate id {candidate_id}")
+            kept_id_rows[candidate_id] = row
+        for row, first_row in duplicate_rows:
+            incoming = int(ids_column[row])
+            existing = int(ids_column[first_row])
+            if incoming != existing and incoming in kept_id_rows:
+                raise ValidationError(f"Duplicate candidate id {incoming}")
+    if kept_rows:
+        payload: dict[str, Any] = {"genomes": source.genomes.take(kept_index)}
+        for name, column in columns.items():
+            selected = column[kept_index]
+            if np.dtype(column.dtype).hasobject:
+                copied = np.empty(selected.shape, dtype=selected.dtype)
+                for position in np.ndindex(selected.shape):
+                    copied[position] = _deepcopy_object_cell(selected[position], name)
+                payload[name] = copied
+            else:
+                payload[name] = np.array(selected, copy=True)
+        result._extend_internal(payload, preserve_ids=True)
+    kept_position = {
+        source_row: position for position, source_row in enumerate(kept_rows)
+    }
+    warned = False
+    for row, first_row in duplicate_rows:
+        if not warned:
+            entry: dict[str, Any] = {
+                "genome": source.genomes.take(np.asarray([row], dtype=np.intp))
+            }
+            for name, column in columns.items():
+                value = column[row]
+                if np.dtype(column.dtype).hasobject:
+                    entry[name] = _deepcopy_object_cell(value, name)
+                else:
+                    entry[name] = np.array(value, copy=True)
+            if _assigned_row_differs(result, kept_position[first_row], entry):
+                warned = True
+                warnings.warn(
+                    "assigned rows repeat a point with different values; the named "
+                    "archive keeps the first row and its values",
+                    RuntimeWarning,
+                    stacklevel=4,
+                )
+        if ids_column is not None:
+            result._record_alias(int(ids_column[row]), int(ids_column[first_row]))
+
+
+def _assigned_row_differs(archive: Any, index: int, entry: Mapping[str, Any]) -> bool:
+    """Return whether a kept duplicate row carries values different from *entry*."""
+    for name in archive.schema:
+        if name in {"id", "genome"} or name not in entry:
+            continue
+        left = archive.get_array(name)[index]
+        right = entry[name]
+        try:
+            left_array = np.asarray(left)
+            right_array = np.asarray(right)
+            if left_array.dtype != object and right_array.dtype != object:
+                if left_array.shape != right_array.shape:
+                    return True
+                if not np.array_equal(left_array, right_array, equal_nan=True):
+                    try:
+                        if not np.allclose(
+                            left_array,
+                            right_array,
+                            rtol=1e-12,
+                            atol=0.0,
+                            equal_nan=True,
+                        ):
+                            return True
+                        continue
+                    except (TypeError, ValueError):
+                        return True
+                continue
+        except (TypeError, ValueError):
+            pass
+        try:
+            if left != right:
+                return True
+        except (TypeError, ValueError):
+            return True
+        if isinstance(left, np.ndarray) or isinstance(right, np.ndarray):
+            try:
+                if not np.array_equal(left, right):
+                    return True
+            except (TypeError, ValueError):
+                return True
+    return False
+
+
+def _evaluation_arrival_key(arrival: Any) -> tuple[int, int, int, int, int]:
+    """Return the de-duplication key of one evaluation record.
+
+    The delivery serial separates consecutive retries of a step whose request
+    number, sequence, status, and attempt repeat.
+    """
+    return (
+        int(arrival.request_id),
+        int(arrival.sequence),
+        _evaluation_status_code(arrival.block_status),
+        int(arrival.attempt),
+        int(arrival.serial),
+    )
+
+
+def _evaluation_record_keys(archive: Any) -> set[tuple[int, int, int, int, int]]:
+    """Return the de-duplication keys already stored in this archive object."""
+    keys = getattr(archive, "_evaluation_arrival_keys", None)
+    if keys is None:
+        keys = set()
+        archive._evaluation_arrival_keys = keys
+    return keys
+
+
+def _restore_evaluations(archive: Any, size: int) -> None:
+    """Drop evaluation rows appended during a failed attempt."""
+    if len(archive) > size:
+        archive.truncate(size)
+    archive.__dict__.pop("_evaluation_arrival_keys", None)
+
+
+def _evaluation_default(attribute: PopulationAttribute) -> Any:
+    """Return the default value of one evaluation column."""
+    if isinstance(attribute.default, np.ndarray):
+        return np.array(attribute.default, copy=True)
+    if tuple(attribute.shape):
+        return np.full(attribute.shape, attribute.default, dtype=attribute.dtype)
+    return attribute.default
+
+
+def _source_row_values(
+    archive: Any,
+    source: Any,
+    row: int | None,
+    payload: Any,
+    payload_index: int | None,
+) -> dict[str, Any]:
+    """Return the candidate column values of one evaluation record."""
+    schema = archive.schema
+    values: dict[str, Any] = {}
+    for name, attribute in schema.items():
+        if name in _EVALUATION_COLUMNS:
+            continue
+        if source is not None and row is not None and name in source.schema:
+            column = source.get_array(name)
+            if np.dtype(column.dtype) == np.dtype(object):
+                values[name] = _deepcopy_object_cell(column[row], name)
+            else:
+                values[name] = np.asarray(column[row]).copy()
+        elif name == "x" and payload is not None and payload_index is not None:
+            from saealib.space import DenseNumericView
+
+            view_service = getattr(archive, "space", None)
+            services = getattr(view_service, "services", None)
+            dense = None
+            if services is not None:
+                service = services.get("DenseNumericView")
+                if isinstance(service, DenseNumericView):
+                    dense = service
+            if dense is not None:
+                view = np.asarray(dense.get_view(payload))
+                values[name] = np.array(view[payload_index], copy=True)
+            else:
+                values[name] = _evaluation_default(attribute)
+        else:
+            values[name] = _evaluation_default(attribute)
+    return values
+
+
+def _remap_evaluation_ids(
+    archive: Any,
+    orphan_mapping: Mapping[tuple[int, int], int] | None,
+    *,
+    journal: Any = None,
+) -> None:
+    """Apply retained candidate ID mappings to staged evaluation rows."""
+    if archive is None or not orphan_mapping or not len(archive):
+        return
+    schema = archive.schema
+    if "id" not in schema or "request_id" not in schema:
+        return
+    ids = np.asarray(archive.get_array("id")[: len(archive)], dtype=np.int64)
+    requests = np.asarray(
+        archive.get_array("request_id")[: len(archive)], dtype=np.int64
+    )
+    updated = ids.copy()
+    changed: list[tuple[int, int]] = []
+    for row in range(len(archive)):
+        target = orphan_mapping.get((int(requests[row]), int(ids[row])))
+        if target is not None and int(target) != int(ids[row]):
+            changed.append((row, int(ids[row])))
+            updated[row] = int(target)
+    if changed:
+        if journal is not None:
+
+            def restore(
+                archive: Any = archive, changed: list[tuple[int, int]] = changed
+            ) -> None:
+                column = archive._mutable_column("id")
+                for row, old in changed:
+                    column[row] = old
+                archive.mod_value()
+
+            journal.record_restore(restore)
+        column = archive._mutable_column("id")
+        column[: len(archive)] = updated
+        archive.mod_value()
+
+
+def _append_evaluation_arrivals(
+    archive: Any,
+    arrivals: list[_Arrival],
+    optimization: Any,
+    population: Any,
+    *,
+    orphan_mapping: Mapping[tuple[int, int], int] | None = None,
+    journal: Any = None,
+) -> Any:
+    """Append every new arrival once to the evaluations archive in place."""
+    keys = _evaluation_record_keys(archive)
+    if orphan_mapping:
+        _remap_evaluation_ids(archive, orphan_mapping, journal=journal)
+    for arrival in arrivals:
+        key = _evaluation_arrival_key(arrival)
+        if key in keys:
+            continue
+        _append_evaluation_arrival(
+            archive,
+            arrival,
+            optimization,
+            population,
+            orphan_mapping=orphan_mapping,
+        )
+        keys.add(key)
+        if journal is not None:
+            journal.record_restore(lambda keys=keys, key=key: keys.discard(key))
+    return archive
+
+
+def _evaluation_genomes(parts: list[tuple[Any, int]]) -> Any:
+    """Return one batch with the genome of each evaluation row."""
+    first = parts[0][0]
+    if first is not None and all(batch is first for batch, _row in parts):
+        return first.take(np.asarray([row for _batch, row in parts], dtype=np.intp))
+    batches = []
+    for batch, row in parts:
+        if batch is None:
+            raise ValidationError("an evaluation row has no genome")
+        batches.append(batch.take(np.asarray([row], dtype=np.intp)))
+    return type(batches[0]).concat(batches)
+
+
+def _evaluation_columns(
+    archive: Any, entries: list[dict[str, Any]], genomes: Any
+) -> dict[str, Any]:
+    """Return column arrays of evaluation rows plus their genomes."""
+    columns: dict[str, Any] = {}
+    count = len(entries)
+    for name, attr in archive.schema.items():
+        dtype = np.dtype(attr.dtype)
+        if dtype == np.dtype(object):
+            if attr.shape:
+                values = np.empty((count, *attr.shape), dtype=object)
+                for index, entry in enumerate(entries):
+                    values[index] = entry[name]
+            else:
+                values = np.empty(count, dtype=object)
+                for index, entry in enumerate(entries):
+                    values[index] = entry[name]
+            columns[name] = values
+            continue
+        if dtype.hasobject:
+            values = np.empty(count, dtype=dtype)
+            for index, entry in enumerate(entries):
+                values[index] = entry[name]
+            columns[name] = values
+            continue
+        values = np.array([entry[name] for entry in entries], dtype=dtype)
+        expected = (count, *attr.shape)
+        if values.shape != expected:
+            values = values.reshape(expected)
+        columns[name] = values
+    columns["genome"] = genomes
+    return columns
+
+
+def _append_evaluation_arrival(
+    archive: Any,
+    arrival: _Arrival,
+    optimization: Any,
+    population: Any,
+    *,
+    orphan_mapping: Mapping[tuple[int, int], int] | None = None,
+) -> None:
+    """Append every row of one arrival, including failed rows, to evaluations."""
+    entry = optimization._arrival_plan(arrival)
+    plan_candidates = None if entry is None else entry.candidates
+    plan_rows: dict[int, int] = {}
+    if plan_candidates is not None:
+        plan_rows = {
+            int(candidate_id): row
+            for row, candidate_id in enumerate(plan_candidates.get_array("id"))
+        }
+    population_rows: dict[int, int] = {}
+    if plan_candidates is None and population is not None:
+        population_rows = {
+            int(candidate_id): row
+            for row, candidate_id in enumerate(population.get_array("id"))
+        }
+    payload = None
+    payload_positions: dict[int, int] = {}
+    record = arrival.record
+    if record is not None and record.payload is not None:
+        payload = record.payload
+        payload_positions = {
+            int(candidate_id): index
+            for index, candidate_id in enumerate(record.candidate_ids)
+        }
+    status = _evaluation_status_code(arrival.block_status)
+    entries: list[dict[str, Any]] = []
+    genome_parts: list[tuple[Any, int]] = []
+    for row, raw_id in enumerate(np.asarray(arrival.candidate_ids).tolist()):
+        candidate_id = int(raw_id)
+        valid = bool(arrival.valid[row])
+        if plan_candidates is not None and candidate_id in plan_rows:
+            source = plan_candidates
+            source_row: int | None = plan_rows[candidate_id]
+            payload_index = None
+            genome_parts.append((source.genomes, source_row))
+        elif candidate_id in population_rows:
+            source = population
+            source_row = population_rows[candidate_id]
+            payload_index = None
+            genome_parts.append((source.genomes, source_row))
+        else:
+            source = None
+            source_row = None
+            payload_index = payload_positions.get(candidate_id)
+            if payload is not None and payload_index is not None:
+                genome_parts.append((payload, payload_index))
+            else:
+                genome_parts.append((None, 0))
+        values = _source_row_values(archive, source, source_row, payload, payload_index)
+        if "id" in archive.schema:
+            stored_id = candidate_id
+            if orphan_mapping is not None:
+                stored_id = int(
+                    orphan_mapping.get(
+                        (int(arrival.request_id), candidate_id), candidate_id
+                    )
+                )
+            values["id"] = np.int64(stored_id)
+        if "f" in archive.schema:
+            values["f"] = np.array(arrival.f[row], dtype=np.float64, copy=True)
+        if "g" in archive.schema:
+            values["g"] = np.array(arrival.g[row], dtype=np.float64, copy=True)
+        if "cv" in archive.schema:
+            values["cv"] = float(arrival.cv[row])
+        if OBJECTIVE_SOURCE_COLUMN in archive.schema:
+            values[OBJECTIVE_SOURCE_COLUMN] = np.uint8(
+                OBJECTIVE_SOURCE_CODES[TRUE] if valid else UNKNOWN_SOURCE_CODE
+            )
+        if CONSTRAINT_SOURCE_COLUMN in archive.schema:
+            values[CONSTRAINT_SOURCE_COLUMN] = np.uint8(
+                _CONSTRAINT_SOURCE_CODES["true"]
+                if valid
+                else _CONSTRAINT_SOURCE_CODES["unrecorded"]
+            )
+        values["request_id"] = np.int64(arrival.request_id)
+        values["sequence"] = np.int64(arrival.sequence)
+        values["attempt"] = np.int64(arrival.attempt)
+        values["status_code"] = np.int64(status)
+        values["failed"] = np.bool_(not valid)
+        values["cost"] = float(arrival.cost[row])
+        values["noise"] = np.array(arrival.noise[row], dtype=np.float64, copy=True)
+        values["function"] = "main"
+        values["args"] = "{}"
+        entries.append(values)
+    if not entries:
+        return
+    genomes = _evaluation_genomes(genome_parts)
+    columns = _evaluation_columns(archive, entries, genomes)
+    from saealib.population.population import Population as _Population
+
+    _Population._extend_internal(
+        archive,
+        columns,
+        preserve_ids=True,
+        allow_duplicate_ids=True,
+    )
 
 
 def _empty_collections(
@@ -6400,6 +7414,18 @@ def _columns(
                         f"{position}: the runtime sets the archive column "
                         f"{name!r}; choose another name"
                     )
+                if name in _EVALUATION_COLUMNS:
+
+                    def reserved_column(
+                        position: Position = position, name: str = name
+                    ) -> NoReturn:
+                        raise ConfigurationError(
+                            f"{position}: the library evaluations archive uses "
+                            f"the column name {name!r}; choose another name",
+                            code="reserved_column_name",
+                        )
+
+                    _invoke(call, position, reserved_column)
                 names.append(name)
                 first.setdefault(name, position)
                 existing = by_name.get(name)

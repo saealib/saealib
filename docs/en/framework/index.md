@@ -12,7 +12,7 @@ Components hold their children as ordinary attributes; the runtime binds a rando
 ## Concept pages
 
 A component subclasses `Component` and implements the role methods of its base class.
-Its reserved `rng`, `problem`, and `pending` attributes are supplied by the run.
+Its reserved `rng`, `problem`, `pending`, `progress`, `shared`, and `archives` attributes are supplied by the run.
 A runtime runs one step at a time, publishes an `OptimizationState` observation, and evaluates the commands, controllers, and transitions registered for the next commit point.
 
 The following pages explain the concepts needed for extensions by responsibility.

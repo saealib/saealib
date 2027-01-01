@@ -415,9 +415,16 @@ def _create_branch(
                     derived_columns=derived_cv_columns(tree.values()),
                 )
             target._extend_internal(rows, preserve_ids=True)
-            target._refresh_in_bounds()
-            branch_tables.optimization.published.archive._refresh_in_bounds()
-            branch_tables.optimization.published.pareto_archive._refresh_in_bounds()
+            published = branch_tables.optimization.published
+            for collection in (
+                target,
+                published.archive,
+                published.pareto_archive,
+                published.evaluations,
+                *published.method_archives.values(),
+            ):
+                if collection is not None:
+                    collection._refresh_in_bounds()
         for part in _driver._optimization_parts(tree).values():
             branch_tables._register_problem(part.root, problems[part.root])
     except BaseException:

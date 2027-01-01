@@ -137,6 +137,7 @@ def _arrival(
     charged_before: int = 0,
     charged_after: int = 2,
     rows_charged: bool = True,
+    serial: int = 0,
     origin_kind: int | None = 0,
 ) -> _Arrival:
     candidate_ids = np.asarray(ids, dtype=np.int64)
@@ -183,7 +184,7 @@ def _arrival(
         budget_exhausted=False,
         sequence=sequence,
         poll_index=0,
-        serial=0,
+        serial=serial,
         charged=charged_after,
         charged_before=charged_before,
         charged_after=charged_after,
@@ -634,6 +635,47 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
     assert np.all(np.isnan(cv_blocks[2]))
     assert np.all(np.isnan(cv_blocks[3]))
     assert np.all(np.isnan(history.blocks("evaluation", "cost")[3]))
+
+
+def test_evaluation_history_keeps_distinct_failed_deliveries_and_drops_redelivery() -> (
+    None
+):
+    problem = optional_constraint_sphere_problem()
+    population = _collection(problem, _rows([[0.0, 0.0]], [[1.0]], ids=[10]))
+    observation = observation_state(
+        problem, population=population, gen=1, fe=2, decision_count=1
+    )
+    history = History(["evaluation"])
+    first = _arrival(
+        problem,
+        51,
+        ids=[10],
+        status=EvaluationStatus.FAILED,
+        valid=(False,),
+        serial=1,
+        charged_before=0,
+        charged_after=1,
+    )
+    second = _arrival(
+        problem,
+        51,
+        ids=[10],
+        status=EvaluationStatus.FAILED,
+        valid=(False,),
+        serial=2,
+        charged_before=1,
+        charged_after=2,
+    )
+
+    record_publication(history, observation, advances=False, arrivals=[(first, None)])
+    record_publication(history, observation, advances=False, arrivals=[(first, None)])
+    record_publication(history, observation, advances=False, arrivals=[(second, None)])
+
+    channel = history.channel("evaluation")
+    assert channel["request_id"].tolist() == [51, 51]
+    assert channel["status_code"].tolist() == [4, 4]
+    assert channel["fe_before"].tolist() == [0, 1]
+    assert channel["fe_after"].tolist() == [1, 2]
 
 
 def test_surrogate_accuracy_pairs_valid_rows_and_records_empty_blocks() -> None:

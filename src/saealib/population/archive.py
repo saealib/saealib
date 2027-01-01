@@ -63,15 +63,64 @@ def _collect_data(
     return data
 
 
+def _dtype_matches_declaration(dtype: np.dtype[Any], declared: np.dtype[Any]) -> bool:
+    """Return whether one column dtype can be stored under its declaration.
+
+    The declared dtype is exact except for strings and numeric byte orders
+    whose values convert safely to it.  A shorter unicode or byte string fits
+    a wider declaration, and a native-endian scalar fits a byte-swapped
+    declaration of the same kind and width; values that would narrow or change
+    kind are refused.
+    """
+    declared = np.empty(0, dtype=declared).dtype
+    if dtype == declared:
+        return True
+    if dtype.kind in {"U", "S"} and declared.kind == dtype.kind:
+        return bool(np.can_cast(dtype, declared, casting="safe"))
+    if dtype.kind == declared.kind and dtype.itemsize == declared.itemsize:
+        return bool(
+            np.can_cast(dtype, declared, casting="safe")
+            and dtype.newbyteorder("=") == declared.newbyteorder("=")
+        )
+    return False
+
+
 def _validate_data(
     schema: dict[str, PopulationAttribute], data: dict[str, Any]
 ) -> None:
     for key, value in data.items():
         attr = schema[key]
+        declared = np.dtype(attr.dtype)
+        if declared == np.dtype(object):
+            if attr.shape and np.asarray(value, dtype=object).shape != attr.shape:
+                raise ValidationError(f"invalid shape for archive column {key!r}")
+            continue
         array = np.asarray(value)
-        if array.dtype == np.dtype(object) or array.dtype != np.dtype(attr.dtype):
+        if array.dtype == np.dtype(object) or not _dtype_matches_declaration(
+            array.dtype, declared
+        ):
             raise ValidationError(f"invalid dtype for archive column {key!r}")
         if array.shape != attr.shape:
+            raise ValidationError(f"invalid shape for archive column {key!r}")
+
+
+def _validate_column_data(
+    schema: dict[str, PopulationAttribute], columns: Mapping[str, Any]
+) -> None:
+    """Validate whole column arrays against the archive declarations."""
+    for key, column in columns.items():
+        attr = schema[key]
+        declared = np.dtype(attr.dtype)
+        array = np.asarray(column)
+        if declared == np.dtype(object):
+            if array.shape[1:] != attr.shape:
+                raise ValidationError(f"invalid shape for archive column {key!r}")
+            continue
+        if array.dtype == np.dtype(object) or not _dtype_matches_declaration(
+            array.dtype, declared
+        ):
+            raise ValidationError(f"invalid dtype for archive column {key!r}")
+        if array.shape[1:] != attr.shape:
             raise ValidationError(f"invalid shape for archive column {key!r}")
 
 
@@ -430,7 +479,7 @@ class ArchiveMixin:
         inside = self._genomes_in_bounds(self.genomes)
         column = self._data[IN_BOUNDS_COLUMN]
         if not np.array_equal(column[: len(self)], inside):
-            column[: len(self)] = inside
+            self._mutable_column(IN_BOUNDS_COLUMN)[: len(self)] = inside
             self.mod_value()
         self._in_bounds_dirty = False
 

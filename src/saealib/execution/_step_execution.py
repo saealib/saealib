@@ -141,7 +141,6 @@ from saealib.execution._archive_rows import (
     rows_for,
 )
 from saealib.execution._component_streams import _bind_tree
-from saealib.execution._continuation import fidelity_continuation
 from saealib.execution._event_translation import (
     _ACTIVE_TRANSLATOR,
     _EventTranslator,
@@ -154,6 +153,7 @@ from saealib.execution._events import (
     role_event_builder,
     role_event_roles,
 )
+from saealib.execution._fidelity_continuation import fidelity_continuation
 from saealib.execution._history_recording import record_publication
 from saealib.execution._optimization_parts import (
     _carries_optimization_role,

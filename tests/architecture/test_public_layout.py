@@ -67,7 +67,7 @@ PRIVATE_MODULES = (
     "saealib.execution._composition_defaults",
     "saealib.execution._nested_optimization",
     "saealib.execution._component_streams",
-    "saealib.execution._continuation",
+    "saealib.execution._fidelity_continuation",
     "saealib.execution._history_recording",
     "saealib.execution._step_execution",
     "saealib.execution._event_translation",

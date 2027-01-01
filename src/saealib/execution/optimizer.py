@@ -760,7 +760,10 @@ class Optimizer(Component):
             or not collection.get_array("g").shape[1]
         ):
             return
-        from saealib.execution._derivation import aggregate_violations, collection_x
+        from saealib.execution._violation_values import (
+            aggregate_violations,
+            collection_x,
+        )
 
         cv = collection.get_array("cv").copy()
         cv[rows] = aggregate_violations(

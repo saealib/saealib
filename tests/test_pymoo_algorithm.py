@@ -110,7 +110,7 @@ def _rows_with_true_values(
         PopulationAttribute("id", np.int64, (), default=-1),
     ]
     rows = Population(attrs, init_capacity=len(x_values))
-    from saealib.execution._derivation import aggregate_violations
+    from saealib.execution._violation_values import aggregate_violations
 
     g = np.asarray([problem.evaluate_constraints(x) for x in x_values])
     cv = aggregate_violations(None, problem.constraints, g, x_values)

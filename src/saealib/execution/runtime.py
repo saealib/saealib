@@ -262,7 +262,7 @@ class Runtime:
             getattr(child.root, "violation_aggregator", None) for child in children
         ]
         if not all(_same_aggregator(aggregators[0], item) for item in aggregators[1:]):
-            from saealib.execution._derivation import rederive_collection_cv
+            from saealib.execution._violation_values import rederive_collection_cv
             from saealib.problem.view import _unwrap_problem
 
             warnings.warn(

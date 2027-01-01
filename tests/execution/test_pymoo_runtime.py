@@ -540,7 +540,7 @@ def test_constrained_pymoo_engine_receives_receiver_cv_for_threshold_and_toleran
             expected_g = np.asarray(
                 [problem.evaluate_constraints(row) for row in x], dtype=float
             )
-            from saealib.execution._derivation import aggregate_violations
+            from saealib.execution._violation_values import aggregate_violations
 
             expected_cv = np.asarray(
                 aggregate_violations(None, problem.constraints, expected_g, x),
@@ -604,7 +604,7 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
             expected_g = np.asarray(
                 [problem.evaluate_constraints(row) for row in x], dtype=float
             )
-            from saealib.execution._derivation import aggregate_violations
+            from saealib.execution._violation_values import aggregate_violations
 
             expected_cv = np.asarray(
                 aggregate_violations(None, problem.constraints, expected_g, x),
@@ -1751,7 +1751,7 @@ def test_penalty_run_mirrors_raw_values_not_penalized_channels() -> None:
             expected_g = np.asarray(
                 [problem.evaluate_constraints(row) for row in x], dtype=float
             )
-            from saealib.execution._derivation import aggregate_violations
+            from saealib.execution._violation_values import aggregate_violations
 
             expected_cv = np.asarray(
                 aggregate_violations(None, problem.constraints, expected_g, x),

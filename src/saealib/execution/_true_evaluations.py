@@ -3153,7 +3153,7 @@ class _EvaluationLedger:
         noise = np.full(f.shape, np.nan, dtype=np.float64)
         valid = [False] * count
         if valid_values:
-            from saealib.execution._derivation import aggregate_violations
+            from saealib.execution._violation_values import aggregate_violations
 
             g_rows = np.stack([item[1] for item in valid_values])
             cv[0 : len(valid_values)] = aggregate_violations(

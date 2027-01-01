@@ -12,7 +12,7 @@ from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
-from saealib.execution._derivation import (
+from saealib.execution._violation_values import (
     hand_over_personal_bests,
     handover_columns,
 )

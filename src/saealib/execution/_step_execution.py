@@ -573,7 +573,7 @@ def _take_from_component(component: Any, result: Any) -> None:
     if selected:
         rows = archive.extract(np.asarray(selected, dtype=np.intp))
         if "g" in rows.schema and "cv" in rows.schema and rows.get_array("g").shape[1]:
-            from saealib.execution._derivation import collection_x
+            from saealib.execution._violation_values import collection_x
 
             x = collection_x(rows)
             rows.update_array("cv", owner.aggregate_cv(rows.get_array("g"), x))
@@ -2285,7 +2285,7 @@ class _Optimization:
 
     def aggregate_cv(self, g: Any, x: Any) -> np.ndarray:
         """Derive aggregate constraint violations for rows of ``g`` and ``x``."""
-        from saealib.execution._derivation import aggregate_violations
+        from saealib.execution._violation_values import aggregate_violations
 
         return aggregate_violations(
             getattr(self.root, "violation_aggregator", None),
@@ -4759,7 +4759,7 @@ class _Optimization:
             source_row = source.extract(np.asarray([position], dtype=np.intp))
             values = _replace_row_values(source_row, population, 1)
             if "cv" in values and "g" in values:
-                from saealib.execution._derivation import collection_x
+                from saealib.execution._violation_values import collection_x
 
                 row_x = collection_x(source_row, np.asarray([0], dtype=np.intp))
                 values["cv"] = np.asarray(
@@ -4810,7 +4810,7 @@ class _Optimization:
         for item in incoming_true:
             row = source.extract(np.asarray([item["position"]], dtype=np.intp))
             if "cv" in row.schema and "g" in row.schema:
-                from saealib.execution._derivation import collection_x
+                from saealib.execution._violation_values import collection_x
 
                 row_x = collection_x(row, np.asarray([0], dtype=np.intp))
                 row.update_array(
@@ -6016,7 +6016,7 @@ def _plan_rows(
     final_status: EvaluationStatus | None = None,
 ) -> list[_ReleasedRows]:
     """Return the row sets one plan's arrivals establish."""
-    from saealib.execution._derivation import collection_x
+    from saealib.execution._violation_values import collection_x
 
     def rows_x(ids: np.ndarray) -> Any:
         if optimization is None:
@@ -6531,7 +6531,7 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
         owner._extend_internal(
             {"id": ids, "genomes": request.genomes}, preserve_ids=True
         )
-        from saealib.execution._derivation import collection_x
+        from saealib.execution._violation_values import collection_x
 
         x = collection_x(owner)
         cv = np.asarray(optimization.aggregate_cv(request.g, x), dtype=np.float64)

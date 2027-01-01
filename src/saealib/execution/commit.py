@@ -602,12 +602,12 @@ class _PreparedOptimization:
         declared: dict[Position, frozenset[str]],
         first: dict[str, Position],
     ) -> None:
-        from saealib.execution._derivation import (
+        from saealib.execution._step_execution import _copy_collection
+        from saealib.execution._violation_values import (
             _rows_to_hand_over,
             hand_over_personal_bests,
             handover_columns,
         )
-        from saealib.execution._step_execution import _copy_collection
 
         declared_now = (
             frozenset().union(*declared.values()) if declared else frozenset()
@@ -2605,7 +2605,7 @@ class _CommitPoint:
 
     def _prepare_aggregator_changes(self) -> None:
         """Re-derive stored cv before any evaluation of an aggregator change."""
-        from saealib.execution._derivation import (
+        from saealib.execution._violation_values import (
             derived_cv_columns,
             rebuild_pareto_archive,
             rederive_collection_cv,

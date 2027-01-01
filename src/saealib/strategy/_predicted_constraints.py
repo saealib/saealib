@@ -11,7 +11,7 @@ import numpy as np
 
 from saealib.acquisition.base import AcquisitionResult, _reading
 from saealib.execution._active import _current_optimization
-from saealib.execution._derivation import aggregate_violations, collection_x
+from saealib.execution._violation_values import aggregate_violations, collection_x
 from saealib.feedback import (
     _FILLED_ROWS_KEY,
     OBJECTIVE_SOURCE_CODES,

@@ -18,7 +18,7 @@ from saealib.comparator import (
 )
 from saealib.decomposition import Tchebycheff
 from saealib.evaluator import Serial
-from saealib.execution._derivation import aggregate_violations
+from saealib.execution._violation_values import aggregate_violations
 from saealib.population import ParetoArchive, PopulationAttribute
 from saealib.problem import PymooProblem
 from saealib.problem.constraint import _feasible_mask, violation_amounts

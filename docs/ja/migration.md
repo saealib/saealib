@@ -1115,7 +1115,7 @@ algorithm = sl.algorithm.GA(
 | 種別 | 変更前 | 変更後 | 説明 |
 |---|---|---|---|
 | プリセット | `schema_version: 1, 2, or 3 (or omitted)` | `schema_version: 4` | 保存済みプリセットは読み込み後に検証前に一度だけ変換され、保存時は常にバージョン4を書きます。 |
-| プリセット | `feedback_builder key in a saved preset` | `feedback key in a saved preset` | 同じ読み込み境界でコンポーネント名、feedback_builderキー、古いスキーマバージョンを変換します。直すのは名前だけで、変更された引数は従来どおり通常のエラーになります。 |
+| プリセット | `feedback_builder key in a saved preset` | `feedback key in a saved preset` | 同じ読み込み境界でコンポーネント名、feedback_builderキー、古いスキーマバージョンを変換します。直すのは名前だけで、変更された引数は従来どおり通常のエラーになります。乱数ストリームはコンポーネント木の中の位置から作られるため、位置がstrategy.feedback_builderからstrategy.feedbackに変わったことで、乱数を使う独自のフィードバックは同じシードでも異なる値を返すことがあります。 |
 | レジストリ | `unqualified built-in registry name` | `module-qualified built-in registry name` | 組み込み名は初回参照時に公開モジュールへ遅延解決されます。独自登録はクラス名またはregister(name=...)の明示名を保ちます。 |
 | 実験設定 | `history_channels key in experiment YAML, trial meta.json, and HDF5 attributes` | `record key` | 古い実験ファイルは読み込み境界で変換され、新しいファイルはrecordを保存します。ExperimentConfigはrecord属性を持ちます。 |
 | 呼び出し | `strategy keyword feedback_builder=... and position strategy.feedback_builder` | `feedback=... and position strategy.feedback` | 戦略のコンストラクタ、プリセット、診断、位置はfeedbackを使います。 |

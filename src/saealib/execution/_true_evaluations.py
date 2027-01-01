@@ -53,7 +53,7 @@ from saealib.exceptions import (
 )
 from saealib.execution._archive_rows import rows_for
 from saealib.population.genome import GenomeBatch
-from saealib.problem.problem import _problem_identity, _ProblemIdentity
+from saealib.problem._problem import _problem_identity, _ProblemIdentity
 
 _EXTERNAL_ID_METADATA = "external_id"
 _ATTEMPT_METADATA = "attempt"

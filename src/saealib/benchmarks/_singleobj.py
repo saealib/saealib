@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from saealib.problem.problem import Problem
+from saealib.problem._problem import Problem
 
 __all__ = ["ackley", "rastrigin", "rosenbrock", "sphere"]
 

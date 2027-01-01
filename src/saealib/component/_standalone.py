@@ -132,7 +132,7 @@ def standalone(
     from saealib.exceptions import ValidationError
     from saealib.execution._component_streams import _bind_tree
     from saealib.execution._random_streams import _standalone_generator
-    from saealib.problem.problem import _hard_max_fe_value
+    from saealib.problem._problem import _hard_max_fe_value
     from saealib.strategy import Progress
 
     if rng is not None and not isinstance(rng, np.random.Generator):

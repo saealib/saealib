@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from saealib.benchmarks import ackley, rastrigin, rosenbrock, sphere
-from saealib.problem.problem import Problem
+from saealib.problem import Problem
 
 _FACTORIES = [
     (sphere, 10),

@@ -116,7 +116,7 @@ from saealib.execution._optimization_parts import (
 )
 from saealib.execution._random_streams import _normalize_seed
 from saealib.population._population import _same_column_spec
-from saealib.problem.problem import _problem_identity
+from saealib.problem._problem import _problem_identity
 from saealib.problem.view import ProblemView, _unwrap_problem
 from saealib.termination import _MaxFe
 from saealib.transition import (

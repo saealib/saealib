@@ -245,7 +245,7 @@ from saealib.population._population import (
     _same_column_spec,
 )
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
-from saealib.problem.problem import _problem_identity
+from saealib.problem._problem import _problem_identity
 from saealib.strategy import Progress, Proposal, ProposalResults
 from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
 from saealib.termination import _known_max_fe

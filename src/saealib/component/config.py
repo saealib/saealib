@@ -265,7 +265,7 @@ def _recordable_parameters(
 
 def _is_problem(value: Any) -> bool:
     """Return whether *value* is a Problem kept by reference in a record."""
-    from saealib.problem.problem import Problem
+    from saealib.problem._problem import Problem
 
     return isinstance(value, Problem)
 

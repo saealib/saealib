@@ -19,7 +19,7 @@ from saealib.crossover import SBX
 from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament
 from saealib.population import PopulationAttribute
-from saealib.problem.problem import Problem
+from saealib.problem import Problem
 from saealib.space import VectorSpace
 from saealib.survivor_selection import Truncation
 

@@ -769,7 +769,7 @@ def _repair_interval_diagnostics(
 ) -> tuple[Diagnostic, ...]:
     """Refuse repair parts whose constraints have unusable feasible intervals."""
     constraints = getattr(problem, "constraints", None) or ()
-    from saealib.problem.problem import _integer_only_problem
+    from saealib.problem._problem import _integer_only_problem
 
     integer_only = _integer_only_problem(problem)
     found: list[Diagnostic] = []

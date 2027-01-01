@@ -1,3 +1,4 @@
+from saealib.problem._problem import Problem
 from saealib.problem.constraint import (
     EqualityConstraint,
     InequalityConstraint,
@@ -5,7 +6,6 @@ from saealib.problem.constraint import (
     exponential_epsilon_schedule,
     linear_epsilon_schedule,
 )
-from saealib.problem.problem import Problem
 from saealib.problem.pymoo_problem import PymooProblem
 
 __all__ = [

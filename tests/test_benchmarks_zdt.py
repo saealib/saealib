@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from saealib.benchmarks import zdt1, zdt2, zdt3, zdt4, zdt5, zdt6
-from saealib.problem.problem import Problem
+from saealib.problem import Problem
 
 # ---------------------------------------------------------------------------
 # helpers

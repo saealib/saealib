@@ -652,7 +652,7 @@ def _evaluation_payload_rows(
 ) -> list[Any] | None:
     """Return the rows the evaluator gives to constraint functions."""
     from saealib.population.genome import DenseVectorBatch, GenomeBatch
-    from saealib.problem.problem import _function_x
+    from saealib.problem._problem import _function_x
 
     if genomes is None:
         from saealib.surrogate.training_set import (

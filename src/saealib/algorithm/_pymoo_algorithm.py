@@ -30,7 +30,7 @@ from saealib.population._population import (
     UNKNOWN_SOURCE_CODE,
     _in_bounds_rows,
 )
-from saealib.problem.problem import Problem
+from saealib.problem._problem import Problem
 from saealib.problem.view import ProblemView
 from saealib.space.representation import RepresentationSpec
 

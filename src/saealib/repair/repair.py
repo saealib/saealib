@@ -258,7 +258,7 @@ class Gradient(Repair):
         """Apply simultaneous pseudoinverse updates toward feasibility."""
         del lb, ub
         from saealib.component._bindings import _binding_of
-        from saealib.problem.problem import _integer_only_problem
+        from saealib.problem._problem import _integer_only_problem
 
         binding = _binding_of(self)
         if binding is not None and _integer_only_problem(binding.problem):
@@ -363,7 +363,7 @@ def repair_candidates(
     """
     parts = _repair_parts(repair)
     if any(isinstance(part, Gradient) for part in parts):
-        from saealib.problem.problem import _integer_only_problem
+        from saealib.problem._problem import _integer_only_problem
 
         if _integer_only_problem(problem):
             raise ValidationError(

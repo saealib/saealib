@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib.exceptions import ValidationError
+from saealib.problem._problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
-from saealib.problem.problem import Problem
 
 if TYPE_CHECKING:
     from pymoo.core.problem import Problem as PymooCoreProblem
@@ -70,7 +70,7 @@ class PymooProblem(Problem):
         built from the pymoo problem's ``H`` (equality constraint) output.
         Default: 1e-4, the equality tolerance pymoo uses.
     **problem_kwargs
-        Forwarded to :class:`~saealib.problem.problem.Problem` (for example
+        Forwarded to :class:`~saealib.problem._problem.Problem` (for example
         ``source`` or ``hard_max_fe``).
 
     Raises

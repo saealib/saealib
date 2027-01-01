@@ -1190,7 +1190,7 @@ class Serial(_BundledEvaluator):
         detect_nan: bool,
         stop_first: bool,
     ) -> tuple[EvaluationResult | None, BaseException | None]:
-        from saealib.problem.problem import _function_x
+        from saealib.problem._problem import _function_x
 
         genomes = x
         payload: Any = genomes
@@ -1362,7 +1362,7 @@ class Joblib(_BundledEvaluator):
             Batched raw objective values and raw constraint values.
         """
         if problem.evaluation_adapter is None:
-            from saealib.problem.problem import _function_x
+            from saealib.problem._problem import _function_x
 
             x = _function_x(problem, np.atleast_2d(np.asarray(x, dtype=float)))
             ids = np.arange(len(x), dtype=np.int64)
@@ -1404,7 +1404,7 @@ class Joblib(_BundledEvaluator):
             return Evaluator.evaluate_request(self, request, problem)
         ids = np.asarray(request.candidate_ids, dtype=np.int64)
         if problem.evaluation_adapter is None:
-            from saealib.problem.problem import _function_x
+            from saealib.problem._problem import _function_x
 
             x = _function_x(
                 problem, np.atleast_2d(np.asarray(request.payload, dtype=float))

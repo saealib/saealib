@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from saealib.problem.problem import Problem
+from saealib.problem._problem import Problem
 from saealib.variables import IntegerVariable, Variable
 
 __all__ = ["zdt1", "zdt2", "zdt3", "zdt4", "zdt5", "zdt6"]

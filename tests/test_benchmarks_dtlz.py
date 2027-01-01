@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from saealib.benchmarks import dtlz1, dtlz2, dtlz3, dtlz4, dtlz5, dtlz6, dtlz7
-from saealib.problem.problem import Problem
+from saealib.problem import Problem
 
 # ---------------------------------------------------------------------------
 # helpers

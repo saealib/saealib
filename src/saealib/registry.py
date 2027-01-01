@@ -889,7 +889,7 @@ def _constructor_spec(
             )
         value = argument.value
         if reserved:
-            from saealib.problem.problem import Problem
+            from saealib.problem._problem import Problem
 
             if isinstance(value, Problem):
                 return _MISSING, True

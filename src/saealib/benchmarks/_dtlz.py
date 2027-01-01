@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from saealib.problem.problem import Problem
+from saealib.problem._problem import Problem
 
 __all__ = ["dtlz1", "dtlz2", "dtlz3", "dtlz4", "dtlz5", "dtlz6", "dtlz7"]
 

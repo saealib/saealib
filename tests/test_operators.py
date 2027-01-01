@@ -2385,6 +2385,45 @@ def test_crossover_probability_runtime_update_is_checked() -> None:
 
     from saealib import SetParameter
     from saealib.algorithm import GA
+    from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+    from saealib.strategy import Direct
+    from saealib.survivor_selection import Truncation
+
+    problem = sphere_problem_bounded_by_five()
+    algorithm = GA(
+        SBX(prob=0.9, eta=2.0, prob_var=0.5),
+        _sl_mutation.Uniform(prob_var=0.5),
+        Sequential(),
+        Truncation(),
+    )
+    strategy = Direct(algorithm=algorithm)
+    with strategy_runtime_context(
+        problem, strategy, ScriptedEvaluator(), seed=1, on_rejection="stop"
+    ) as run:
+        assert run.step() is not None
+        crossover = algorithm.crossover
+        for name, bad, error in (
+            ("prob", 1.5, ReplacementRejectedError),
+            ("prob_var", -0.1, ConfigurationError),
+        ):
+            before = getattr(crossover, name)
+            with pytest.raises(error) as raised:
+                run.request(SetParameter(run.tree.position_of(crossover), name, bad))
+                run.step()
+            assert name in str(raised.value)
+            assert getattr(crossover, name) == before
+
+
+def test_crossover_probability_runtime_update_warns_at_caller_and_keeps_value() -> None:
+    import inspect
+    import warnings
+
+    from _support.driven_runtimes import strategy_runtime_context
+    from _support.problems import sphere_problem_bounded_by_five
+    from _support.scripted_evaluators import ScriptedEvaluator
+
+    from saealib import SetParameter
+    from saealib.algorithm import GA
     from saealib.strategy import Direct
     from saealib.survivor_selection import Truncation
 
@@ -2401,13 +2440,23 @@ def test_crossover_probability_runtime_update_is_checked() -> None:
     ) as run:
         assert run.step() is not None
         crossover = algorithm.crossover
-        for name, bad in (("prob", 1.5), ("prob_var", -0.1)):
-            before = getattr(crossover, name)
-            with pytest.raises(Exception) as raised:
-                run.request(SetParameter(run.tree.position_of(crossover), name, bad))
-                run.step()
-            assert name in str(raised.value)
-            assert getattr(crossover, name) == before
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            run.request(SetParameter(run.tree.position_of(crossover), "prob", 1.5))
+            frame = inspect.currentframe()
+            assert frame is not None
+            expected_line = frame.f_lineno + 1
+            assert run.step() is not None
+        matching = [
+            item
+            for item in caught
+            if "ValidationError refused a change" in str(item.message)
+        ]
+        assert len(matching) == 1
+        assert "prob must be a probability" in str(matching[0].message)
+        assert matching[0].filename == __file__
+        assert matching[0].lineno == expected_line
+        assert crossover.prob == 0.9
 
 
 def test_mutation_probability_runtime_update_is_checked() -> None:

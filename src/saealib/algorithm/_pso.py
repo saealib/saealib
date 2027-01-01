@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib.algorithm.base import (
     Algorithm,
     _driver_bounds,
@@ -405,3 +406,6 @@ class PSO(Algorithm):
         )
         sorted_idx = comparator.sort_population(ranking)
         return pbest_x[known[sorted_idx[0]]]
+
+
+_publish_public_module("saealib.algorithm", [PSO])

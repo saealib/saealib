@@ -58,6 +58,7 @@ import numpy as np
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.position import Attribute, Position
@@ -1145,3 +1146,6 @@ def build_tree(root: Component, *, at: Position = Position.root()) -> ComponentT
     if type(at) is not Position:
         raise ValidationError("A component tree root position must be a Position")
     return _Inference(root, at).build()
+
+
+_publish_public_module("saealib.core", [ComponentTree])

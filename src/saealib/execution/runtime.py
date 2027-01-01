@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib.callback import CallbackManager, GenerationStartEvent, logging_generation
 from saealib.component.config import _CONSTRUCTION_KEY, _ConstructionRecord
 from saealib.component.position import Attribute, Index, Key, Position
@@ -754,3 +755,6 @@ def _message_position(message: str) -> tuple[Position, str]:
         if position is not None:
             return position, rest
     return Position.root(), message
+
+
+_publish_public_module("saealib", [Runtime])

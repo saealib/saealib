@@ -15,6 +15,7 @@ from saealib._external import (
     _external_settings,
     _pristine_copy_diagnostic,
 )
+from saealib._public_module import _publish_public_module
 from saealib._rng import seeded_global_numpy_random, seeded_global_random
 from saealib.algorithm.base import Algorithm
 from saealib.diagnostics import Diagnostic
@@ -307,3 +308,6 @@ class DeapGenerateUpdate(Algorithm):
             next_population, offspring, told, self._working_strategy, self.rng
         )
         return next_population
+
+
+_publish_public_module("saealib.algorithm", [DeapGenerateUpdate])

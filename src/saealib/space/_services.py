@@ -12,6 +12,7 @@ from typing import Any, Literal, Protocol, TypeAlias, runtime_checkable
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib._vocabulary import Vocabulary, VocabularyDescriptor
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch
@@ -217,3 +218,21 @@ for _name, _description in (
             provider="problem" if _name == "ComparisonService" else "space",
         ),
     )
+
+_publish_public_module(
+    "saealib.core",
+    [
+        BoundsService,
+        CloneService,
+        ComparisonService,
+        DenseNumericView,
+        DistanceService,
+        EquivalenceService,
+        FingerprintService,
+        GenomeCodec,
+        SamplingService,
+        ValidationService,
+    ],
+)
+
+_publish_public_module("saealib.space", [FeatureEncoder])

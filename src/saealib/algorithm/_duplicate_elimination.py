@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterSpec,
@@ -27,14 +28,14 @@ class DuplicateElimination(Component):
     atol : float
         Absolute tolerance passed to ``numpy.isclose``.
         Matches the ``atol`` semantics of
-        :class:`~saealib.population._archive.ArchiveMixin`.
+        :class:`~saealib.core.ArchiveMixin`.
     rtol : float
         Relative tolerance passed to ``numpy.isclose``.
         Matches the ``rtol`` semantics of
-        :class:`~saealib.population._archive.ArchiveMixin`.
+        :class:`~saealib.core.ArchiveMixin`.
     max_retries : int
         Maximum number of regeneration attempts per
-        :meth:`~saealib.algorithm._ga.GA.ask` call.
+        :meth:`~saealib.algorithm.GA.ask` call.
     """
 
     atol: float = 1e-16
@@ -57,7 +58,7 @@ class DuplicateElimination(Component):
         numpy.ndarray of shape (N,), dtype bool
             ``True`` where ``off_x[i]`` is element-wise close to any row of
             ``pop_x``, using the same ``atol`` / ``rtol`` as
-            :meth:`~saealib.population._archive.ArchiveMixin._find_idx`.
+            :meth:`~saealib.core.ArchiveMixin._find_idx`.
         """
         close = np.all(
             np.isclose(pop_x[None], off_x[:, None], atol=self.atol, rtol=self.rtol),
@@ -79,3 +80,5 @@ register_role(
         ),
     ),
 )
+
+_publish_public_module("saealib.algorithm", [DuplicateElimination])

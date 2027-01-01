@@ -10,6 +10,7 @@ import numpy as np
 from saealib._argument_checks import _probability
 from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
+from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng, seeded_global_random
 from saealib.crossover._crossover import _CheckedProbabilityCrossover
 from saealib.exceptions import ValidationError
@@ -128,3 +129,6 @@ class Deap(_CheckedProbabilityCrossover):
                 )
             children.append(array)
         return children[0], children[1]
+
+
+_publish_public_module("saealib.crossover", [Deap])

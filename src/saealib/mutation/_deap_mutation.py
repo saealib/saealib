@@ -10,6 +10,7 @@ import numpy as np
 from saealib._argument_checks import _probability
 from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
+from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng, seeded_global_random
 from saealib.exceptions import ValidationError
 from saealib.mutation._mutation import Mutation
@@ -126,3 +127,6 @@ class Deap(Mutation):
                 "mutation.Deap returned an individual with the wrong shape."
             )
         return individual
+
+
+_publish_public_module("saealib.mutation", [Deap])

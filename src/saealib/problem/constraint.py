@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterSpec,
@@ -607,3 +608,8 @@ def exponential_epsilon_schedule(eps0: float, decay: float) -> Callable[[int], f
         return eps0 * (decay**gen)
 
     return _schedule
+
+
+_publish_public_module("saealib", [EqualityConstraint, InequalityConstraint])
+
+_publish_public_module("saealib.problem", [ViolationAggregator])

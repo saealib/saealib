@@ -15,6 +15,8 @@ from saealib.execution._optimization_parts import _OptimizationPart
 
 __all__ = ["_fidelity_checks"]
 
+_PROBLEM_TYPES: tuple[type, ...] | None = None
+
 _LEAVES = (
     str,
     bytes,
@@ -32,6 +34,30 @@ _LEAVES = (
     np.ndarray,
     np.generic,
 )
+
+
+def _problem_types() -> tuple[type, ...]:
+    """Return the problem and constraint classes skipped as configuration leaves."""
+    global _PROBLEM_TYPES
+    if _PROBLEM_TYPES is None:
+        from saealib.problem import (
+            EqualityConstraint,
+            InequalityConstraint,
+            Problem,
+            PymooProblem,
+            ViolationAggregator,
+        )
+        from saealib.problem._view import ProblemView
+
+        _PROBLEM_TYPES = (
+            Problem,
+            PymooProblem,
+            ProblemView,
+            EqualityConstraint,
+            InequalityConstraint,
+            ViolationAggregator,
+        )
+    return _PROBLEM_TYPES
 
 
 def _child_attr(path: Position, name: object) -> Position:
@@ -59,7 +85,7 @@ def _iter_configured(
     if identity in seen:
         return
     seen.add(identity)
-    if type(value).__module__.startswith("saealib.problem"):
+    if isinstance(value, _problem_types()):
         return
     if isinstance(value, Mapping):
         for key, item in value.items():

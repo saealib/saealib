@@ -179,6 +179,14 @@ def test_old_module_paths_report_their_target_to_find_spec(old: str, new: str) -
     assert str(inspected.value) == str(direct.value)
 
 
+def test_ga_public_path_is_the_algorithm_module() -> None:
+    from saealib.algorithm import GA
+
+    assert GA.__module__ == "saealib.algorithm"
+    assert repr(GA) == "<class 'saealib.algorithm.GA'>"
+    assert _resolve_public("saealib.algorithm.GA") is GA
+
+
 def test_current_imports_pickle_and_inspection_still_work() -> None:
     module = importlib.import_module("saealib.crossover")
     assert module.SBX is saealib.crossover.SBX

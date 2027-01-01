@@ -8,6 +8,8 @@ from typing import Any
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
+
 __all__ = ["ProblemView"]
 
 _DENIED_OBJECTIVE_NAMES = frozenset({"evaluate", "evaluate_batch", "func"})
@@ -214,3 +216,6 @@ class ProblemView:
         """Return the view itself, as a copy shares the wrapped problem."""
         del memo
         return self
+
+
+_publish_public_module("saealib.core", [ProblemView])

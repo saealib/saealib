@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.comparator import Comparator
 from saealib.component.base import Component, _suspended_role_context
 from saealib.component.position import Position
@@ -1145,3 +1146,6 @@ def _promotion_planner(root: Any) -> bool:
                     ):
                         return True
     return False
+
+
+_publish_public_module("saealib", [Optimizer])

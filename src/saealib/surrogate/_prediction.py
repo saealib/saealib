@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 
 _OBJECTIVE_TARGET = "objective"
@@ -94,7 +95,7 @@ class SurrogatePrediction:
         The query points passed to ``predict()``. shape: (n_samples,
         n_features). None unless the surrogate populates it. Used by
         acquisition functions that have no other quantity to the points
-        being scored (e.g. :class:`~saealib.acquisition._mean.CORSDistance`,
+        being scored (e.g. :class:`~saealib.acquisition.CORSDistance`,
         which otherwise takes the candidate vectors passed to ``evaluate()``).
     label : np.ndarray or None
         Predicted class labels. shape: (n_samples,).
@@ -302,3 +303,6 @@ def _owned_matrix(
             f"prediction {name} shape {arr.shape} does not match {expected}"
         )
     return np.array(arr, dtype=np.float64, order="C", copy=True)
+
+
+_publish_public_module("saealib", [PredictedQuantity, SurrogatePrediction])

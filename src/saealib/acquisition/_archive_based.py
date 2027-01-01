@@ -12,6 +12,7 @@ import numpy as np
 from scipy.spatial.distance import cdist
 
 from saealib._argument_checks import _positive_int
+from saealib._public_module import _publish_public_module
 from saealib.acquisition.base import _UNSET, AcquisitionFunction, AcquisitionResult
 
 if TYPE_CHECKING:
@@ -138,3 +139,13 @@ class MaximinDistance(AcquisitionFunction):
             )
             scores = intra.min(axis=1) + archive_min
         return AcquisitionResult(scores=np.asarray(scores, dtype=np.float64))
+
+
+_publish_public_module(
+    "saealib.acquisition",
+    [
+        InverseDensity,
+        MaximinDistance,
+        Novelty,
+    ],
+)

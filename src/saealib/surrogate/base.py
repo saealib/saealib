@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib._wrappers import (
     _copy_declarations,
     _fit_hooks,
@@ -359,3 +360,15 @@ class PostFitComparison(PostFitSurrogate, ComparisonSurrogate):
     def predict_proba(self, test_x: np.ndarray) -> SurrogatePrediction:
         """Return the wrapped surrogate's win-probability prediction."""
         return cast(ComparisonSurrogate, self.inner).predict_proba(test_x)
+
+
+_publish_public_module(
+    "saealib.surrogate",
+    [
+        ComparisonSurrogate,
+        PostFitComparison,
+        PostFitSurrogate,
+        RegressionSurrogate,
+        Surrogate,
+    ],
+)

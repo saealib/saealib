@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.feedback import (
@@ -695,3 +696,6 @@ def _population_blocks(problem: Any, population: Any) -> dict[str, np.ndarray]:
             copy=True,
         )
     return blocks
+
+
+_publish_public_module("saealib.execution", [History])

@@ -95,6 +95,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, cast
 from typing_extensions import Self
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.component._access import (
     clear_access_cache,
     declaration_problem_value,
@@ -1195,3 +1196,6 @@ def _journal_commit(
     journal = hooks.journal
     if journal is not None:
         journal.commit(component, name, observed)
+
+
+_publish_public_module("saealib.component", [Component])

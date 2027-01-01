@@ -22,6 +22,7 @@ from saealib._argument_checks import (
     _not_nan_real,
 )
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.component.base import Component as _Component
 from saealib.component.parameters import updates as _updates
 from saealib.component.roles import ParameterSpec as _ParameterSpec
@@ -714,3 +715,5 @@ __all__ = [
     "max_steps",
     "stalled",
 ]
+
+_publish_public_module("saealib", [Termination, TerminationCondition])

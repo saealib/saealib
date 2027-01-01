@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 from saealib.surrogate._prediction import SurrogatePrediction
 from saealib.surrogate.base import RegressionSurrogate, Surrogate, _fit_answer
@@ -128,3 +129,6 @@ class PerObjective(RegressionSurrogate):
             std = np.column_stack([p.std for p in preds])  # type: ignore  # provides_uncertainty guarantees non-None; ty can't narrow in list comp
         x = np.atleast_2d(np.asarray(test_x, dtype=float))
         return SurrogatePrediction.objective(value=value, std=std, x=x)
+
+
+_publish_public_module("saealib.surrogate", [PerObjective])

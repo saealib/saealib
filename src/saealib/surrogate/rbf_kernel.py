@@ -1,7 +1,7 @@
 """RBF kernel classes.
 
 Defines the ``RBFKernel`` extension point and the built-in kernel
-implementations used by :class:`~saealib.surrogate._rbf.RBF`.
+implementations used by :class:`~saealib.surrogate.RBF`.
 """
 
 from __future__ import annotations

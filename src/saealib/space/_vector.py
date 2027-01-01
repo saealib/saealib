@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 from scipy.spatial import cKDTree  # type: ignore
 
+from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec
@@ -601,3 +602,6 @@ class VectorSpace:
             valid_mask=tuple(bool(v) for v in valid_mask_arr),
             errors=errors,
         )
+
+
+_publish_public_module("saealib.space", [VectorSpace])

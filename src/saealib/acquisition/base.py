@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng
 from saealib.component._declared import Declared
 from saealib.component._direction import (
@@ -1150,3 +1151,15 @@ def _hands_on_quantities(acquisition: Any) -> bool:
         and type(acquisition).evaluate is Composite.evaluate
         and isinstance(acquisition.acquisitions, Mapping)
     )
+
+
+_publish_public_module("saealib", [AcquisitionResult])
+
+_publish_public_module(
+    "saealib.acquisition",
+    [
+        AcquisitionFunction,
+        Composite,
+        PointwiseAcquisition,
+    ],
+)

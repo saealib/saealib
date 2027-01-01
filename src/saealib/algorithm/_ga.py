@@ -11,6 +11,7 @@ import numpy as np
 
 from saealib._argument_checks import _positive_int, _probability, _variable_probability
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng
 from saealib.algorithm._duplicate_elimination import DuplicateElimination
 from saealib.algorithm.base import (
@@ -860,3 +861,6 @@ class GA(Algorithm):
             n_survivors=self.population_size,
         )
         return next_population
+
+
+_publish_public_module("saealib.algorithm", [GA])

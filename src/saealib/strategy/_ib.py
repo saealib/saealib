@@ -8,6 +8,7 @@ import numpy as np
 
 from saealib._argument_checks import _probability
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.algorithm.base import (
     _population_size_of,
     _require_role,
@@ -511,3 +512,6 @@ class IndividualBased(_ScoredStrategyComponent):
                 ratio=self.evaluation_ratio,
             )
         return planner.plan(candidates, acquisition_result)
+
+
+_publish_public_module("saealib.strategy", [IndividualBased])

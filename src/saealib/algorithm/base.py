@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -202,3 +203,6 @@ def _driver_bounds(problem: Problem) -> BoundsService:
             "the dense numeric view must provide a get_view(genomes) method"
         )
     return bounds
+
+
+_publish_public_module("saealib.algorithm", [Algorithm])

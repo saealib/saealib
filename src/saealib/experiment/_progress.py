@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from types import ModuleType
 
+from saealib._public_module import _publish_public_module
 from saealib.experiment._trial import RunResult
 
 
@@ -100,3 +101,14 @@ class RichProgress(ProgressReporter):
     def finish(self) -> None:
         """Stop the rich progress bar."""
         self._progress.stop()
+
+
+_publish_public_module(
+    "saealib.experiment",
+    [
+        ProgressReporter,
+        RichProgress,
+        SilentProgress,
+        TqdmProgress,
+    ],
+)

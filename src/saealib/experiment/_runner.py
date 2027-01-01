@@ -6,6 +6,7 @@ import shutil
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
+from saealib._public_module import _publish_public_module
 from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
 from saealib.experiment._config import (
@@ -169,3 +170,6 @@ class ExperimentRunner:
 
 def _validated_trial_directory(root: Path, trial: TrialSpec) -> Path:
     return _resolve_trial_directory(root, trial)
+
+
+_publish_public_module("saealib.experiment", [ExperimentRunner])

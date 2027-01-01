@@ -59,6 +59,7 @@ from enum import Enum
 from typing import Any, Final, NamedTuple, cast
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.exceptions import ConfigurationError, ValidationError
 
 __all__ = [
@@ -1031,3 +1032,14 @@ def _check_class_roles(cls: type) -> None:
     with _ROLE_LOCK:
         _validate_class(_REGISTRATIONS, cls)
         _install_role_wrappers(_prepare_class_wrappers(cls))
+
+
+_publish_public_module(
+    "saealib.component",
+    [
+        ParameterKind,
+        ParameterSpec,
+        Role,
+        RoleMethod,
+    ],
+)

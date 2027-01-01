@@ -22,6 +22,7 @@ from saealib.exceptions import ValidationError
         (sl.mutation.Deap, "mutation.Deap"),
         (sl.crossover.Post, "crossover.Post"),
         (sl.mutation.Post, "mutation.Post"),
+        (sl.algorithm.GA, "algorithm.GA"),
         (sl.algorithm.Pymoo, "algorithm.Pymoo"),
         (sl.crossover.Pymoo, "crossover.Pymoo"),
         (sl.mutation.Pymoo, "mutation.Pymoo"),

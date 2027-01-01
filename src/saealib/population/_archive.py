@@ -9,6 +9,7 @@ import numpy as np
 from scipy.spatial import cKDTree  # type: ignore  # cKDTree has no bundled type stubs
 
 from saealib._deprecation import deprecated_argument_alias
+from saealib._public_module import _publish_public_module
 from saealib.comparator.dominator import Dominator
 from saealib.exceptions import ValidationError
 from saealib.population._population import (
@@ -1578,3 +1579,8 @@ class ParetoArchive(ParetoMixin, Population):
     """Concrete Pareto archive: ``ParetoMixin`` mixed into ``Population``."""
 
     pass
+
+
+_publish_public_module("saealib", [Archive, ParetoArchive])
+
+_publish_public_module("saealib.core", [ArchiveMixin, ParetoMixin])

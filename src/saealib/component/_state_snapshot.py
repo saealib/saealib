@@ -75,6 +75,7 @@ _SKIP_MODULE_ROOTS = (
     "lightgbm",
 )
 _RESTORED_MODULE_ROOTS = ("saealib.population",)
+_RESTORED_POPULATION_TYPES: frozenset[type] | None = None
 _EXCLUDED_ESTIMATOR_ROOTS = (
     "deap",
     "pymoo",
@@ -134,7 +135,22 @@ def _excluded_module_of(value: Any) -> str | None:
     return None
 
 
-def _is_skipped_module(module: str) -> bool:
+def _restored_population_types() -> frozenset[type]:
+    global _RESTORED_POPULATION_TYPES
+    if _RESTORED_POPULATION_TYPES is None:
+        from saealib import population
+
+        _RESTORED_POPULATION_TYPES = frozenset(
+            value
+            for name in population.__all__
+            if isinstance((value := getattr(population, name, None)), type)
+        )
+    return _RESTORED_POPULATION_TYPES
+
+
+def _is_skipped_module(module: str, cls: type | None = None) -> bool:
+    if cls is not None and cls in _restored_population_types():
+        return False
     if _module_in(module, _RESTORED_MODULE_ROOTS):
         return False
     return _module_in(module, _SKIP_MODULE_ROOTS)
@@ -869,7 +885,7 @@ class _Snapshot:
             module = _module_of(value)
             excluded_module = _excluded_module_of(value)
             if (
-                excluded_module is not None or _is_skipped_module(module)
+                excluded_module is not None or _is_skipped_module(module, type(value))
             ) and not isinstance(value, types.SimpleNamespace):
                 continue
             dictionary = getattr(value, "__dict__", None)
@@ -1096,7 +1112,7 @@ class _Snapshot:
             module = _module_of(current)
             excluded_module = _excluded_module_of(current)
             if (
-                excluded_module is not None or _is_skipped_module(module)
+                excluded_module is not None or _is_skipped_module(module, type(current))
             ) and not isinstance(current, types.SimpleNamespace):
                 if excluded_module is not None:
                     return excluded_module
@@ -1690,7 +1706,9 @@ def _value_fingerprint(
                     _hash_chunk(digest, str(id(value_item)).encode())
             continue
         module = getattr(value_type, "__module__", "") or ""
-        if _excluded_module_of(value_item) is not None or _is_skipped_module(module):
+        if _excluded_module_of(value_item) is not None or _is_skipped_module(
+            module, value_type
+        ):
             _hash_chunk(digest, b"excluded")
             _hash_type(digest, value_type)
             _hash_chunk(digest, str(id(value_item)).encode())

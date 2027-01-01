@@ -6,6 +6,7 @@ import threading
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 
 __all__ = ["CandidateIds", "IDAllocator"]
@@ -95,3 +96,6 @@ class IDAllocator:
     def __setstate__(self, state: dict) -> None:
         self._next = state["_next"]
         self._lock = threading.Lock()
+
+
+_publish_public_module("saealib.core", [IDAllocator])

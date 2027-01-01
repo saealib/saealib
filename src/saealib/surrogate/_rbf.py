@@ -11,6 +11,7 @@ from typing import Any, Literal
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ValidationError
 from saealib.registry import register
@@ -486,3 +487,6 @@ class RBF(RegressionSurrogate):
         preds = [m.predict(test) for m in self._models]
         value = np.column_stack(preds)  # (n_samples, n_obj)
         return SurrogatePrediction.objective(value=value, x=test)
+
+
+_publish_public_module("saealib.surrogate", [RBF])

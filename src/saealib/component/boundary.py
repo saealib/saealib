@@ -54,6 +54,7 @@ import numpy as np
 
 from saealib._component_names import _component_name
 from saealib._identity import IDAllocator
+from saealib._public_module import _publish_public_module
 from saealib.component._bindings import (
     _binding_of,
     _TrialJournal,
@@ -611,10 +612,12 @@ def _guard_inputs(
     kwargs: dict[str, Any],
 ) -> Any:
     state = _InputState()
+    module = type(component).__module__
     if (
         contract.method not in ("tell", "apply_results")
         or contract.role not in ("algorithm", "strategy")
-        or type(component).__module__.startswith("saealib.")
+        or module == "saealib"
+        or module.startswith("saealib.")
     ):
         yield state
         return
@@ -1454,3 +1457,6 @@ def _id_snapshot(population: Population) -> np.ndarray:
     snapshot = np.array(population._data["id"][: len(population)], dtype=np.int64)
     snapshot.setflags(write=False)
     return snapshot
+
+
+_publish_public_module("saealib.core", [RoleCallEvent])

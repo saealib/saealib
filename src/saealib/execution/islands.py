@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Diagnostic, Severity
@@ -410,3 +411,6 @@ class Islands(Optimizer):
 def _copy_population(population: Any) -> Any:
     """Return a detached copy of a published population view."""
     return population.extract(np.arange(len(population), dtype=np.intp))
+
+
+_publish_public_module("saealib", [Islands])

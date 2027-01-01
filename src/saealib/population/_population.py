@@ -14,6 +14,7 @@ import numpy as np
 from typing_extensions import Self
 
 from saealib._deprecation import deprecated_argument_alias
+from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
 from saealib.space._services import DenseNumericView
@@ -2335,3 +2336,5 @@ class Individual(Generic[T_Population]):
 
 
 Population.individual_class = Individual
+
+_publish_public_module("saealib", [Individual, Population, PopulationAttribute])

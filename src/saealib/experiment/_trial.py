@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_TABLES
@@ -313,3 +314,6 @@ def _enabled_tables(history: Any) -> list[str]:
     if history is None:
         return []
     return sorted(name for name in SUPPORTED_HISTORY_TABLES if history.is_enabled(name))
+
+
+_publish_public_module("saealib.experiment", [RunResult])

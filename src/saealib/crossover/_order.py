@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from saealib._argument_checks import _probability
+from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng
 from saealib.crossover._crossover import _CheckedProbabilityCrossover
 from saealib.exceptions import ValidationError
@@ -66,3 +67,6 @@ class Order(_CheckedProbabilityCrossover):
     def apply(self, parents: GenomeBatch, rng=None) -> PermutationBatch:
         """Apply OX to consecutive parent pairs and return a permutation batch."""
         return self.crossover_batch(parents, rng=rng)
+
+
+_publish_public_module("saealib.crossover", [Order])

@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from saealib._public_module import _publish_public_module
 from saealib.component._bindings import _binding_of
 from saealib.component.config import _ExternalRebuild
 from saealib.surrogate._prediction import SurrogatePrediction
@@ -608,3 +609,20 @@ class SklearnRFCClassification(SklearnClassificationSurrogate):
 
         self.kwargs = kwargs
         super().__init__(RandomForestClassifier(**kwargs))
+
+
+_publish_public_module(
+    "saealib.surrogate",
+    [
+        SklearnClassificationSurrogate,
+        SklearnGPR,
+        SklearnLGBM,
+        SklearnNN,
+        SklearnRFCClassification,
+        SklearnRFR,
+        SklearnSVCClassification,
+        SklearnSVM,
+        SklearnSurrogate,
+        SklearnXGB,
+    ],
+)

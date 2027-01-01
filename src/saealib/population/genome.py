@@ -17,6 +17,7 @@ from typing import Any, Protocol, runtime_checkable
 import numpy as np
 from typing_extensions import Self
 
+from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 
 __all__ = [
@@ -316,7 +317,7 @@ class VariableLengthBatch:
     """GenomeBatch implementation for arbitrary finite sequences.
 
     The batch owns an immutable tuple of tuple rows.  Elements are deliberately
-    left opaque; :class:`~saealib.space._sequence.SequenceSpace` supplies the
+    left opaque; :class:`~saealib.space.SequenceSpace` supplies the
     alphabet and validation policy.
     """
 
@@ -368,3 +369,15 @@ class VariableLengthBatch:
                 "VariableLengthBatch.concat received an incompatible batch"
             )
         return cls(tuple(row for batch in values for row in batch.sequences))
+
+
+_publish_public_module(
+    "saealib.population",
+    [
+        DenseVectorBatch,
+        GenomeBatch,
+        ObjectBatch,
+        PermutationBatch,
+        VariableLengthBatch,
+    ],
+)

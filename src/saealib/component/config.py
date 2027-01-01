@@ -76,6 +76,7 @@ import numpy as np
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.component._bindings import _binding_of
 from saealib.component._direction import _DIRECTION
 from saealib.component._transforms import _given_steps, _own_setting, _store_setting
@@ -2255,3 +2256,15 @@ def build_from_spec(spec: Any) -> Component:
         is opaque or cannot be rebuilt.
     """
     return _build_component(spec)
+
+
+_publish_public_module(
+    "saealib.core",
+    [
+        ComponentReference,
+        Configuration,
+        ConfigurationEntry,
+        UnrecordedValue,
+        UnverifiedValue,
+    ],
+)

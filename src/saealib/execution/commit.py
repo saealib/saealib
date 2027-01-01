@@ -60,6 +60,7 @@ from weakref import WeakKeyDictionary
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.callback import (
     ConfigurationChange,
     ConfigurationCommittedEvent,
@@ -4802,3 +4803,6 @@ def _request_event(observation: Any, payload: tuple[Any, ...], origin: int) -> A
         status=payload[3],
         origin_kind=origin,
     )
+
+
+_publish_public_module("saealib", [ReplaceComponent, ReplaceInPopulation, SetParameter])

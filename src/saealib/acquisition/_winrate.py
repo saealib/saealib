@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.acquisition.base import (
     _UNSET,
     AcquisitionFunction,
@@ -85,3 +86,6 @@ class WinRate(AcquisitionFunction):
                 copy=True,
             )
         )
+
+
+_publish_public_module("saealib.acquisition", [WinRate])

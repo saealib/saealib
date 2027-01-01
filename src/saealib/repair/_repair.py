@@ -9,6 +9,7 @@ import numpy as np
 
 from saealib._argument_checks import _non_negative_int
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.component.base import Component
 from saealib.component.parameters import updates
 from saealib.component.roles import (
@@ -405,3 +406,6 @@ def repair_candidates(
             rows[row] = repaired
     projected = problem.repair(rows)
     return projected[0] if scalar else projected
+
+
+_publish_public_module("saealib.repair", [BoundReflect, BoundReinit, Gradient, Repair])

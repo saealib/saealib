@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from saealib._argument_checks import _positive_int
+from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng
 from saealib.acquisition.base import (
     AcquisitionFunction,
@@ -121,3 +122,6 @@ class BatchExpectedImprovement(AcquisitionFunction):
                 scores=scores,
                 artifacts={"joint": True, "order": order, "qei": marginal},
             )
+
+
+_publish_public_module("saealib.acquisition", [BatchExpectedImprovement])

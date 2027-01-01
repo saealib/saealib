@@ -7,6 +7,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import Enum
 
+from saealib._public_module import _publish_public_module
 from saealib._vocabulary import Vocabulary, VocabularyDescriptor
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
@@ -1195,3 +1196,5 @@ for _access_name, _access_description, _access_resolution in (
             resolution=_access_resolution,
         ),
     )
+
+_publish_public_module("saealib", [Diagnostic, Severity])

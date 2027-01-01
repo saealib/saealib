@@ -8,6 +8,7 @@ import numpy as np
 
 from saealib._argument_checks import _non_negative_int
 from saealib._component_names import _component_name
+from saealib._public_module import _publish_public_module
 from saealib.acquisition.base import _reading
 from saealib.algorithm.base import (
     _population_size_of,
@@ -414,3 +415,6 @@ class GenerationBased(OptimizationStrategy):
         if applied and self.surrogate_manager is not None:
             self.surrogate_manager.on_generation_end(self.progress.gen + 1, archive)
         return next_population
+
+
+_publish_public_module("saealib.strategy", [GenerationBased])

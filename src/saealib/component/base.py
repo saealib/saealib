@@ -836,7 +836,7 @@ class Component(metaclass=ComponentMeta):
         Optimizer
             The copy.
         """
-        from saealib.execution._branch import _branch_from_component
+        from saealib.execution._nested_optimization import _branch_from_component
 
         return _branch_from_component(
             self,
@@ -895,7 +895,7 @@ class Component(metaclass=ComponentMeta):
             explicit ``termination=None`` on the template; give the template a
             termination or step the copy with :meth:`branch`.
         """
-        from saealib.execution._branch import _branch_from_component
+        from saealib.execution._nested_optimization import _branch_from_component
 
         return _branch_from_component(
             self,

@@ -34,7 +34,7 @@ from saealib.core import Position, ProblemView
 from saealib.diagnostics import DIAGNOSTIC_CODES
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution import _branch as branch_module
+from saealib.execution import _nested_optimization as branch_module
 from saealib.execution.islands import Islands
 from saealib.execution.optimizer import (
     Optimizer,

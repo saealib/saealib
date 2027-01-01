@@ -6,14 +6,24 @@ import importlib
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
+import numpy as np
 import pytest
 
-from saealib import TerminationCondition, load_preset
+from saealib import (
+    Optimizer,
+    Problem,
+    TerminationCondition,
+    load_preset,
+    save_preset,
+)
+from saealib.acquisition import MeanPrediction
 from saealib.component import Component
 from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import to_spec
+from saealib.strategy import Direct, GenerationBased
 
 _migration = importlib.import_module("saealib._migration")
 _registry = importlib.import_module("saealib.registry")
@@ -726,3 +736,62 @@ def test_saved_experiment_document_refuses_both_earlier_and_current_keys(
     message = str(raised.value)
     assert "history_channels" in message
     assert "record" in message
+
+
+def test_saved_preset_round_trips_components_accepting_retired_keywords(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class ChannelMean(MeanPrediction):
+        def __init__(self, channel: int = 0) -> None:
+            super().__init__()
+            self.index = channel
+
+    class FeedbackBuilderStrategy(Direct):
+        def __init__(
+            self,
+            feedback_builder: int = 0,
+            *,
+            algorithm: Any = None,
+            evaluation_planner: Any = None,
+            feedback: Any = None,
+        ) -> None:
+            super().__init__(
+                None,
+                algorithm=algorithm,
+                evaluation_planner=evaluation_planner,
+                feedback=feedback,
+            )
+            self.received = feedback_builder
+
+    monkeypatch.setitem(_registry._REGISTRY, "PresetChannelMean", ChannelMean)
+    monkeypatch.setitem(
+        _registry._REGISTRY, "PresetFeedbackBuilderStrategy", FeedbackBuilderStrategy
+    )
+    problem = Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+    acquisition_path = save_preset(
+        Optimizer(
+            problem,
+            strategy=GenerationBased(0, acquisition=ChannelMean(channel=7)),
+        ),
+        tmp_path / "acquisition.yaml",
+    )
+    loaded_acquisition = load_preset(acquisition_path)
+    acquisition = loaded_acquisition["strategy"].acquisition
+    assert type(acquisition) is ChannelMean
+    assert acquisition.index == 7
+
+    strategy_path = save_preset(
+        Optimizer(problem, strategy=FeedbackBuilderStrategy(feedback_builder=3)),
+        tmp_path / "strategy.yaml",
+    )
+    loaded_strategy = load_preset(strategy_path)
+    strategy = loaded_strategy["strategy"]
+    assert type(strategy) is FeedbackBuilderStrategy
+    assert strategy.received == 3

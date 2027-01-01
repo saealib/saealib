@@ -965,3 +965,115 @@ def test_user_defined_components_keep_their_own_member_names() -> None:
     component = CustomComponent(feedback_builder="value")
     assert component.channels == ("custom",)
     assert component.feedback_builder == "value"
+
+
+def test_acquisition_subclasses_keep_constructor_keywords_for_retired_names() -> None:
+    class ByChannel(MeanPrediction):
+        def __init__(self, channel: Any = None) -> None:
+            super().__init__()
+            self.received = channel
+
+    class ByChannels(MeanPrediction):
+        def __init__(self, *, channels: Any = None) -> None:
+            super().__init__()
+            self.received = channels
+
+    class ByReadsTargets(MeanPrediction):
+        def __init__(self, reads_targets: Any = None) -> None:
+            super().__init__()
+            self.received = reads_targets
+
+    class Variadic(MeanPrediction):
+        def __init__(self, **options: Any) -> None:
+            super().__init__()
+            self.options = options
+
+    assert ByChannel(channel=1).received == 1
+    assert ByChannels(channels=("value",)).received == ("value",)
+    assert ByReadsTargets(reads_targets=("value",)).received == ("value",)
+    assert Variadic(channel=1, channels=("value",), reads_targets=("x",)).options == {
+        "channel": 1,
+        "channels": ("value",),
+        "reads_targets": ("x",),
+    }
+
+    with pytest.raises(TypeError) as raised:
+        MeanPrediction(channel=1)
+    assert "channel" in str(raised.value)
+    assert "accepts and quantities" in str(raised.value)
+
+
+def test_strategy_subclasses_keep_constructor_keyword_feedback_builder() -> None:
+    class Explicit(Direct):
+        def __init__(self, feedback_builder: Any = None) -> None:
+            super().__init__()
+            self.received = feedback_builder
+
+    class Variadic(Direct):
+        def __init__(self, **options: Any) -> None:
+            super().__init__()
+            self.options = options
+
+    assert Explicit(feedback_builder=3).received == 3
+    assert Variadic(feedback_builder=4).options == {"feedback_builder": 4}
+
+
+def test_acquisition_subclass_keeps_inherited_channel_and_reads_targets() -> None:
+    class Labelled:
+        channel = "red"
+        reads_targets = ("value",)
+
+    class Custom(Labelled, MeanPrediction):
+        pass
+
+    custom = Custom()
+    assert custom.channel == "red"
+    assert custom.reads_targets == ("value",)
+
+
+def test_acquisition_subclass_refuses_own_channel_and_reads_targets() -> None:
+    with pytest.raises(ConfigurationError) as channel:
+
+        class DeclaresChannel(MeanPrediction):
+            channel = 0
+
+    assert channel.value.code == "unknown_declared_value"
+    assert "channel" in str(channel.value)
+    assert "quantities" in str(channel.value)
+
+    with pytest.raises(ConfigurationError) as reads_targets:
+
+        class DeclaresReadsTargets(MeanPrediction):
+            reads_targets = ("value",)
+
+    assert reads_targets.value.code == "unknown_declared_value"
+    assert "reads_targets" in str(reads_targets.value)
+    assert "quantities" in str(reads_targets.value)
+
+
+def test_acquisition_subclass_refuses_inherited_channels_declaration() -> None:
+    class ChannelsCarrier:
+        channels = ("value",)
+
+    with pytest.raises(ConfigurationError) as raised:
+
+        class Custom(ChannelsCarrier, MeanPrediction):
+            pass
+
+    assert raised.value.code == "unknown_declared_value"
+    assert "channels" in str(raised.value)
+    assert "quantities" in str(raised.value)
+
+
+def test_strategy_subclass_refuses_inherited_feedback_builder_declaration() -> None:
+    class FeedbackCarrier:
+        feedback_builder = None
+
+    with pytest.raises(ConfigurationError) as raised:
+
+        class Custom(FeedbackCarrier, Direct):
+            pass
+
+    assert raised.value.code == "unknown_declared_value"
+    assert "feedback_builder" in str(raised.value)
+    assert "feedback" in str(raised.value)

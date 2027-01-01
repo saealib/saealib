@@ -86,6 +86,10 @@ _MEMBER_RENAMES: dict[str, dict[str, _Rename]] = {
 
 _RENAMED_MEMBER_NAMES = frozenset(_MEMBER_RENAMES)
 
+# Names whose retired use is checked only on the class that declares it, not on
+# inherited attributes supplied by unrelated base classes.
+_OWN_BODY_DECLARATION_NAMES = frozenset({"channel", "reads_targets"})
+
 
 def _member_renames_for(scope: str, use: str) -> dict[str, str]:
     found: dict[str, str] = {}
@@ -1598,7 +1602,8 @@ def _check_inherited_declarations(cls: type) -> None:
 
     owner = _component_name(cls)
     for old in _MEMBER_RENAMES:
-        for base in cls.__mro__:
+        bases = (cls,) if old in _OWN_BODY_DECLARATION_NAMES else cls.__mro__
+        for base in bases:
             if old not in base.__dict__:
                 continue
             if isinstance(base.__dict__[old], _RetiredMember):

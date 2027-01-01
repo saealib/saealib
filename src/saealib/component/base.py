@@ -88,7 +88,7 @@ import contextvars
 from abc import ABCMeta
 from collections.abc import Callable, Mapping
 from functools import cached_property
-from inspect import Signature, getattr_static, signature
+from inspect import Parameter, Signature, getattr_static, signature
 from types import MethodType
 from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, cast
 
@@ -129,6 +129,7 @@ from saealib.component._transforms import (
 from saealib.component.config import (
     _CONSTRUCTION_KEY,
     _ConstructionRecord,
+    _init_signature,
     _instance_dictionary,
     _record_construction,
     _snapshot_arguments,
@@ -178,6 +179,21 @@ def _refuse_construction_declaration(message: str) -> NoReturn:
 def _check_retired_declarations(cls: type) -> None:
     """Refuse retired declarations with their current spelling."""
     _check_inherited_declarations(cls)
+
+
+def _constructor_accepts_keyword(cls: type, name: str) -> bool:
+    constructor_signature = _init_signature(cls)
+    if constructor_signature is None:
+        return True
+    for parameter in constructor_signature.parameters.values():
+        if parameter.kind is Parameter.VAR_KEYWORD:
+            return True
+        if parameter.name == name and parameter.kind in (
+            Parameter.POSITIONAL_OR_KEYWORD,
+            Parameter.KEYWORD_ONLY,
+        ):
+            return True
+    return False
 
 
 def _check_access_declaration(cls: type, name: str, value: Any = _MISSING) -> None:
@@ -556,7 +572,9 @@ class ComponentMeta(ABCMeta):
         """Construct a component and record the arguments of its construction."""
         cls = args[0]
         for name in kwargs:
-            if name in _RENAMED_MEMBER_NAMES:
+            if name in _RENAMED_MEMBER_NAMES and not _constructor_accepts_keyword(
+                cls, name
+            ):
                 _check_member(cls, name, "keyword")
         given, kwargs = _drop_unset_direction(cls.__init__, args[1:], kwargs)
         arguments = _snapshot_arguments(cls, given, kwargs, Component)

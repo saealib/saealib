@@ -12,7 +12,7 @@ from saealib.evaluation_planner import EvaluationPlan
 from saealib.exceptions import ConfigurationError, ValidationError
 
 if TYPE_CHECKING:
-    from saealib.population.population import Population
+    from saealib.population._population import Population
 
 
 @dataclass(frozen=True, kw_only=True)

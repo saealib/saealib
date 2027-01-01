@@ -20,7 +20,7 @@ from saealib.comparator._comparator import _extended_direction
 from saealib.comparator.dominator import Dominator
 from saealib.component._direction import _passing
 from saealib.exceptions import ValidationError
-from saealib.population import population as _population
+from saealib.population import _population as _population
 from saealib.problem import constraint as _constraint
 
 if TYPE_CHECKING:

@@ -121,7 +121,7 @@ def handover_columns(schema: Any) -> dict[str, str]:
 
 def _rows_to_hand_over(population: Any, columns: Mapping[str, str]) -> np.ndarray:
     """Return the rows without a value whose personal best has one."""
-    from saealib.population.population import _rows_with_value
+    from saealib.population._population import _rows_with_value
 
     if not columns:
         return np.empty(0, dtype=np.intp)
@@ -159,7 +159,7 @@ def rederive_collection_cv(
     A derived declaration is ``(g, x, valid, origin)``: the origin column, when
     present, keeps rows whose origin is not a true evaluation untouched.
     """
-    from saealib.population.population import (
+    from saealib.population._population import (
         _CONSTRAINT_SOURCE_CODES,
         CONSTRAINT_SOURCE_COLUMN,
         OBJECTIVE_SOURCE_COLUMN,

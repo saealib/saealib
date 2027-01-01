@@ -28,11 +28,11 @@ from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._archive_rows import rows_for
 from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.transition import (
     EvaluatedRows,
     EvaluateRows,

@@ -45,6 +45,7 @@ from saealib.exceptions import (
 )
 from saealib.execution._step_execution import _replace_row_values
 from saealib.execution.commit import ReplaceComponent
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.execution.islands import Islands
 from saealib.execution.optimizer import (
     Optimizer,
@@ -63,11 +64,8 @@ from saealib.mutation import (
 )
 from saealib.parent_selection import Sequential
 from saealib.population import Population, PopulationAttribute
+from saealib.population._population import UNKNOWN_SOURCE_CODE
 from saealib.population.genome import genome_value
-from saealib.population.population import (
-    OBJECTIVE_SOURCE_COLUMN,
-    UNKNOWN_SOURCE_CODE,
-)
 from saealib.space import PermutationSpace, SequenceSpace
 from saealib.strategy import Proposal
 from saealib.strategy.direct import Direct

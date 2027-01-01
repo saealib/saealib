@@ -7,14 +7,12 @@ from typing import Any
 import numpy as np
 
 from saealib.execution.commit import _AppendEvaluatedRows, _AppendUnevaluatedRows
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.population import Population, PopulationAttribute
+from saealib.population._population import CONSTRAINT_SOURCE_COLUMN
+from saealib.population._population import UNKNOWN_SOURCE_CODE as UNKNOWN_SOURCE_CODE
 from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import (
-    CONSTRAINT_SOURCE_COLUMN,
-    OBJECTIVE_SOURCE_COLUMN,
-)
-from saealib.population.population import UNKNOWN_SOURCE_CODE as UNKNOWN_SOURCE_CODE
 
 
 def collection_rows(collection: Any) -> dict[str, Any]:

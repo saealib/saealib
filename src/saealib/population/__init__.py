@@ -6,7 +6,7 @@ from saealib.population.genome import (
     PermutationBatch,
     VariableLengthBatch,
 )
-from saealib.population.population import (
+from saealib.population._population import (
     ColumnStore,
     PopulationAttribute,
     Individual,

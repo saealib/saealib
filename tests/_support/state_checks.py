@@ -11,8 +11,8 @@ from saealib.component.base import Component
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.tree import _instance_dictionary
 from saealib.core import Position
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.feedback import OBJECTIVE_SOURCE_CODES
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 
 

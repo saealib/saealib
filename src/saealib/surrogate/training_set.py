@@ -59,9 +59,9 @@ from saealib.component.roles import (
 )
 from saealib.exceptions import ValidationError
 from saealib.population._archive import Archive
+from saealib.population._population import _in_bounds_rows, _rows_with_value
 from saealib.population._replaced import _nearest_rows, _ReplacedColumns
 from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import _in_bounds_rows, _rows_with_value
 from saealib.problem.constraint import _feasible_rows
 from saealib.registry import register
 from saealib.space.space import _encode_features

@@ -13,7 +13,7 @@ from saealib.exceptions import ValidationError
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
-from saealib.population.population import (
+from saealib.population._population import (
     OBJECTIVE_SOURCE_COLUMN,
     _in_bounds_rows,
     _rows_with_value,

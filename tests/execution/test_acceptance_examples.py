@@ -35,6 +35,7 @@ from saealib.crossover import BLXAlpha
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.execution.commit import SetParameter
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.execution.optimizer import (
     Optimizer,
 )
@@ -55,7 +56,6 @@ from saealib.population import (
     PopulationAttribute,
     VariableLengthBatch,
 )
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.space import SequenceSpace
 from saealib.strategy.direct import Direct

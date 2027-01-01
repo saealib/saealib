@@ -47,7 +47,7 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
 from saealib.population import PopulationAttribute
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.population._population import OBJECTIVE_SOURCE_COLUMN
 
 __all__ = [
     "Chain",

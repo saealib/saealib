@@ -18,7 +18,7 @@ from saealib.acquisition.base import (
 )
 from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
-from saealib.population.population import _incumbent_objectives
+from saealib.population._population import _incumbent_objectives
 from saealib.registry import register
 
 

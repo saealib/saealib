@@ -22,7 +22,7 @@ from saealib.feedback import (
     TrueOnly,
     _set_objective_source,
 )
-from saealib.population.population import (
+from saealib.population._population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,

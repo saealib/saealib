@@ -569,7 +569,7 @@ def test_logging_generation_front_uses_problem_direction_and_feasibility(
 def test_logging_handlers_skip_archives_with_no_in_bounds_rows(
     caplog, monkeypatch
 ) -> None:
-    import saealib.population.population as population_module
+    import saealib.population._population as population_module
     from saealib.callback import logging_generation as log_generation
     from saealib.callback import logging_generation_hv as log_hv
 

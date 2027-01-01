@@ -460,7 +460,7 @@ def _best_feasible_row(
     direction: np.ndarray,
 ) -> int | None:
     """Return the best feasible row inside the bounds, or None."""
-    from saealib.population.population import IN_BOUNDS_COLUMN
+    from saealib.population._population import IN_BOUNDS_COLUMN
 
     mask = _feasible_rows(collection, constraints)
     if IN_BOUNDS_COLUMN in getattr(collection, "schema", {}):

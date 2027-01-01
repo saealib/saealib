@@ -242,7 +242,7 @@ class _LegacyDenseNumericView:
         return genomes.array
 
 
-def bind_property(key: str, doc: str = "") -> Any:  # noqa: D103
+def bind_property(key: str, doc: str = "") -> Any:
     def fget(self):
         return self.get_readonly_value(key)
 
@@ -252,7 +252,7 @@ def bind_property(key: str, doc: str = "") -> Any:  # noqa: D103
     return _ConflictBypassProperty(fget, fset, doc=doc)
 
 
-def bind_property_array(key: str, doc: str = "") -> Any:  # noqa: D103
+def bind_property_array(key: str, doc: str = "") -> Any:
     def fget(self):
         return self.get_array(key)
 

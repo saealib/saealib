@@ -52,12 +52,12 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
 from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.strategy import Proposal
 from saealib.transition import (
     EvaluateRows,

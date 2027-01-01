@@ -15,13 +15,13 @@ from saealib import (
 )
 from saealib.exceptions import ValidationError
 from saealib.execution.history import (
+    OBJECTIVE_SOURCE_COLUMN,
     History,
     _front_blocks,
     _generation_summary,
     _population_blocks,
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import (
     InequalityConstraint,
 )

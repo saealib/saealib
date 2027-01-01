@@ -24,7 +24,7 @@ from saealib.component._direction import _passing
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
 from saealib.population import Archive, Population, PopulationAttribute
-from saealib.population.population import (
+from saealib.population._population import (
     CONSTRAINT_SOURCE_COLUMN,
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,

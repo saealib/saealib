@@ -13,7 +13,7 @@ from typing_extensions import Self
 from saealib._identity import CandidateIds
 from saealib._vocabulary import Vocabulary, VocabularyDescriptor
 from saealib.exceptions import ValidationError
-from saealib.population.population import PopulationAttribute
+from saealib.population._population import PopulationAttribute
 from saealib.space.services import GenomeCodec
 from saealib.space.space import ValidationResult
 

@@ -63,7 +63,7 @@ from saealib.feedback import (
     _set_objectives_true,
 )
 from saealib.population import DenseVectorBatch, Population
-from saealib.population.population import (
+from saealib.population._population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
     _in_bounds_rows,

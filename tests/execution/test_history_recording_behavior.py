@@ -20,11 +20,11 @@ from saealib.evaluator import (
     EvaluationResult,
     Evaluator,
 )
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Random
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import InequalityConstraint, linear_epsilon_schedule
 from saealib.problem.constraint import _feasible_mask
 from saealib.strategy import IndividualBased

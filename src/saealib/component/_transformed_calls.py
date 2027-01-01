@@ -116,7 +116,7 @@ class _Source:
 
     def rows(self, name: str) -> np.ndarray:
         """Return the rows a step is measured on: finite and inside the bounds."""
-        from saealib.population.population import _in_bounds_rows
+        from saealib.population._population import _in_bounds_rows
 
         if name == "f" and self.targets is not None:
             return self.targets

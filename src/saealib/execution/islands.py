@@ -30,7 +30,7 @@ from saealib.execution.optimizer import (
 from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.population.population import _rows_with_value
+from saealib.population._population import _rows_with_value
 from saealib.problem import Problem
 from saealib.registry import register
 from saealib.strategy import Proposal

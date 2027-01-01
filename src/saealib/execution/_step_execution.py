@@ -235,8 +235,7 @@ from saealib.feedback import (
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population._archive import _validate_column_data
-from saealib.population.genome import DenseVectorBatch, GenomeBatch
-from saealib.population.population import (
+from saealib.population._population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
     IN_BOUNDS_COLUMN,
@@ -245,6 +244,7 @@ from saealib.population.population import (
     _in_bounds_rows,
     _same_column_spec,
 )
+from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.problem.problem import _problem_identity
 from saealib.strategy import Progress, Proposal, ProposalResults
 from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
@@ -7240,7 +7240,7 @@ def _append_evaluation_arrival(
         return
     genomes = _evaluation_genomes(genome_parts)
     columns = _evaluation_columns(archive, entries, genomes)
-    from saealib.population.population import Population as _Population
+    from saealib.population._population import Population as _Population
 
     _Population._extend_internal(
         archive,

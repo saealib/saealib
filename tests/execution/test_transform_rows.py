@@ -358,7 +358,7 @@ def test_no_valid_archive_row_leaves_data_steps_off(
     checked_runtime: Any,
 ) -> None:
     from saealib.population import Archive, PopulationAttribute
-    from saealib.population.population import IN_BOUNDS_COLUMN
+    from saealib.population._population import IN_BOUNDS_COLUMN
 
     attrs = [
         PopulationAttribute("x", float, (2,)),

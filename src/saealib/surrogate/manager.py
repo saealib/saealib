@@ -14,7 +14,7 @@ from saealib._component_names import _component_name
 from saealib.algorithm.base import _require_role
 from saealib.component._transformed_calls import _search_transform
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.population.population import _in_bounds_rows
+from saealib.population._population import _in_bounds_rows
 from saealib.registry import register
 from saealib.surrogate._learning import (
     _checked_groups,

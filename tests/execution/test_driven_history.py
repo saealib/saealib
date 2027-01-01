@@ -20,13 +20,12 @@ from saealib.exceptions import ValidationError
 from saealib.execution._history_recording import record_publication
 from saealib.execution._true_evaluations import _Arrival, _ProblemRecord
 from saealib.execution.commit import record_commit_point
-from saealib.execution.history import History
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN, History
 from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.space import ObjectSpace
 from saealib.space.representation import RepresentationSpec
 from saealib.strategy import IndividualBased

@@ -50,6 +50,7 @@ from saealib.evaluator import (
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.execution.step_status import (
     StepStatus,
 )
@@ -78,7 +79,6 @@ from saealib.population import (
     PopulationAttribute,
     VariableLengthBatch,
 )
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.problem.constraint import (
     InequalityConstraint,

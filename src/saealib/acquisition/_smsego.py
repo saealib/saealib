@@ -18,7 +18,7 @@ from saealib.indicators import (
     _non_dominated,
     hypervolume,
 )
-from saealib.population.population import (
+from saealib.population._population import (
     _finite_in_bounds_objectives,
     _incumbent_objectives,
 )

@@ -35,6 +35,7 @@ from saealib.exceptions import (
 )
 from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.execution.optimizer import (
     Optimizer,
 )
@@ -52,7 +53,6 @@ from saealib.initializer import (
 )
 from saealib.mutation import Swap, Uniform
 from saealib.parent_selection import Sequential
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.space import PermutationSpace
 from saealib.strategy.direct import (

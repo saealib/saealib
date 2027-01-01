@@ -374,9 +374,9 @@ def test_aggregator_arrays_are_read_only_and_errors_name_the_aggregator() -> Non
 def test_predicted_rows_keep_cv_when_an_aggregator_is_reapplied() -> None:
     from saealib import PopulationAttribute
     from saealib.execution._violation_values import rederive_collection_cv
+    from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
     from saealib.feedback import OBJECTIVE_SOURCE_CODES
     from saealib.population import Population
-    from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
     attrs = [
         PopulationAttribute("x", np.float64, (1,)),
@@ -804,7 +804,7 @@ def test_temporary_binding_covers_aggregator_child_components() -> None:
 def test_rederivation_keeps_personal_bests_from_predicted_rows() -> None:
     from saealib.algorithm import PSO
     from saealib.execution._violation_values import rederive_collection_cv
-    from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+    from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 
     attrs = [
         PopulationAttribute("x", np.float64, (1,)),

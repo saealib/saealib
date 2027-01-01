@@ -25,7 +25,7 @@ from saealib.component.roles import (
 )
 from saealib.evaluator import EvaluationResult
 from saealib.exceptions import ValidationError
-from saealib.population.population import (
+from saealib.population._population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
     OBJECTIVE_SOURCE_COLUMN,

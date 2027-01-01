@@ -11,14 +11,14 @@ from scipy.spatial import cKDTree  # type: ignore  # cKDTree has no bundled type
 from saealib._deprecation import deprecated_argument_alias
 from saealib.comparator.dominator import Dominator
 from saealib.exceptions import ValidationError
-from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
-from saealib.population.population import (
+from saealib.population._population import (
     IN_BOUNDS_COLUMN,
     Individual,
     Population,
     PopulationAttribute,
     _mapping_row_count,
 )
+from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
 from saealib.space.services import (
     DenseNumericView,
     DistanceService,

@@ -35,9 +35,9 @@ from saealib.exceptions import (
 from saealib.execution import commit as commit_module
 from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, _AppendUnevaluatedRows
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.execution.step_status import StepStatus
 from saealib.population.genome import DenseVectorBatch
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.transition import (
     EvaluatedRows,

@@ -17,7 +17,7 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     FeedbackResult,
 )
-from saealib.population.population import (
+from saealib.population._population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
 )

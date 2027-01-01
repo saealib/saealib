@@ -285,7 +285,7 @@ def test_single_public_path_and_removed_alias_routes():
     assert "saealib.core" in str(raised.value)
     assert not hasattr(saealib.population, "CandidateIds")
     assert not hasattr(
-        importlib.import_module("saealib.population.population"), "CandidateIds"
+        importlib.import_module("saealib.population._population"), "CandidateIds"
     )
     assert not hasattr(saealib.core, "PopulationAttribute")
     assert saealib.PopulationAttribute is saealib.population.PopulationAttribute

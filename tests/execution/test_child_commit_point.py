@@ -24,6 +24,7 @@ from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.execution.history import OBJECTIVE_SOURCE_COLUMN
 from saealib.execution.optimizer import (
     Optimizer,
 )
@@ -35,7 +36,6 @@ from saealib.feedback import (
 )
 from saealib.initializer import Random
 from saealib.population import PopulationAttribute
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.strategy import Proposal
 from saealib.transition import EvaluateRows, Transition, TransitionContext
 

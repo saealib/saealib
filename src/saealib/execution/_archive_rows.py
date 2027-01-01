@@ -14,7 +14,7 @@ from saealib.feedback import (
     _set_constraints_true,
     _set_objectives_true,
 )
-from saealib.population.population import (
+from saealib.population._population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
     IN_BOUNDS_COLUMN,

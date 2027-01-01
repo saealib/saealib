@@ -9,7 +9,7 @@ from saealib.mutation._mutation import (
     Uniform,
 )
 from saealib.mutation._pymoo_mutation import Pymoo
-from saealib.mutation.representation import Sequence, Swap
+from saealib.mutation._representation import Sequence, Swap
 
 __all__ = [
     "Categorical",

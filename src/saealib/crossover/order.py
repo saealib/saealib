@@ -6,7 +6,7 @@ import numpy as np
 
 from saealib._argument_checks import _probability
 from saealib._rng import _operator_rng
-from saealib.crossover.crossover import _CheckedProbabilityCrossover
+from saealib.crossover._crossover import _CheckedProbabilityCrossover
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch, PermutationBatch
 from saealib.registry import register

@@ -20,9 +20,9 @@ from saealib.core import (
 )
 from saealib.crossover import (
     SBX,
+    Crossover,
     Order,
 )
-from saealib.crossover.crossover import Crossover
 from saealib.exceptions import ValidationError
 from saealib.mutation import (
     Sequence as _SequenceMutation,

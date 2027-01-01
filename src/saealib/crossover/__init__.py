@@ -1,4 +1,4 @@
-from saealib.crossover.crossover import (
+from saealib.crossover._crossover import (
     SBX,
     BLXAlpha,
     Categorical,

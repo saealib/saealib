@@ -16,8 +16,7 @@ from saealib.algorithm import (
     GenomeGA,
 )
 from saealib.core import Position
-from saealib.crossover import BLXAlpha, Order
-from saealib.crossover.crossover import Crossover
+from saealib.crossover import BLXAlpha, Crossover, Order
 from saealib.diagnostics import Severity
 from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import preparation_diagnostics

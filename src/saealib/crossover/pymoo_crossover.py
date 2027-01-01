@@ -10,7 +10,7 @@ from saealib._argument_checks import _probability
 from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng
-from saealib.crossover.crossover import _CheckedProbabilityCrossover
+from saealib.crossover._crossover import _CheckedProbabilityCrossover
 
 
 class _PymooVariableLike(Protocol):

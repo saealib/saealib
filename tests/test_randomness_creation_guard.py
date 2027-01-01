@@ -44,7 +44,7 @@ def _restore_records(before):
 
 
 def test_frame_filter_walks_past_dependency_and_stdlib_frames():
-    library = _frame(f"{guard.ROOT}/crossover/crossover.py", "Crossover.crossover")
+    library = _frame(f"{guard.ROOT}/crossover/_crossover.py", "Crossover.crossover")
     dependency = _frame(
         "/venv/lib/python3.12/site-packages/scipy/stats/_qmc.py",
         "random",
@@ -52,7 +52,7 @@ def test_frame_filter_walks_past_dependency_and_stdlib_frames():
     )
     stdlib = _frame(f"{guard._STDLIB_PREFIX}random.py", "seed", back=dependency)
     assert guard._site_for_frame(stdlib) == (
-        "crossover/crossover.py",
+        "crossover/_crossover.py",
         "Crossover.crossover",
     )
 
@@ -126,11 +126,11 @@ def test_record_counts_library_frames_and_ignores_dependencies():
         assert not guard._records
         guard._record(
             "unseeded-generator",
-            _frame(f"{guard.ROOT}/crossover/crossover.py", "Crossover.crossover"),
+            _frame(f"{guard.ROOT}/crossover/_crossover.py", "Crossover.crossover"),
         )
         guard._record(
             "unseeded-generator",
-            _frame(f"{guard.ROOT}/crossover/crossover.py", "Crossover.crossover"),
+            _frame(f"{guard.ROOT}/crossover/_crossover.py", "Crossover.crossover"),
         )
         guard._record(
             "unseeded-generator",
@@ -139,7 +139,7 @@ def test_record_counts_library_frames_and_ignores_dependencies():
             ),
         )
         assert guard.recorded() == {
-            ("crossover/crossover.py", "Crossover.crossover", "unseeded-generator"): 2
+            ("crossover/_crossover.py", "Crossover.crossover", "unseeded-generator"): 2
         }
     finally:
         _restore_records(before)

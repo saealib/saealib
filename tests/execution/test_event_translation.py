@@ -55,7 +55,7 @@ from saealib.callback import (
     SurrogateEndEvent,
     SurrogateStartEvent,
 )
-from saealib.crossover.crossover import Crossover
+from saealib.crossover import Crossover
 from saealib.exceptions import EvaluationFatalError
 from saealib.execution._event_delivery import register_role_event, unregister_role_event
 from saealib.execution._step_execution import _Runtime

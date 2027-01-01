@@ -43,10 +43,10 @@ from saealib.core import (
 )
 from saealib.crossover import (
     SBX,
+    Crossover,
     IntegerSBX,
     Pymoo,
 )
-from saealib.crossover.crossover import Crossover
 from saealib.evaluation_planner import EvaluateAll
 from saealib.feedback import TrueOnly
 from saealib.initializer import LHS

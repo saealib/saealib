@@ -26,13 +26,13 @@ import saealib.mutation as _sl_mutation
 from saealib import minimize
 from saealib.algorithm import GA
 from saealib.comparator import NSGA2
-from saealib.crossover import Order
-from saealib.crossover.crossover import (
+from saealib.crossover import (
     SBX,
     BLXAlpha,
     Crossover,
     IntegerSBX,
     OnePoint,
+    Order,
     TwoPoint,
 )
 from saealib.mutation.mutation import (
@@ -2542,7 +2542,7 @@ def test_bundled_variable_probabilities_refuse_invalid_arrays(bad) -> None:
 
 
 def test_user_crossover_subclass_keeps_its_probability_freedom() -> None:
-    from saealib.crossover.crossover import Crossover
+    from saealib.crossover import Crossover
 
     class CustomCrossover(Crossover):
         def __init__(self) -> None:

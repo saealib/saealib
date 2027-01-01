@@ -36,9 +36,9 @@ from saealib.algorithm import GA, DuplicateElimination
 from saealib.core import Position, ServiceRegistry, build_tree, capture_configuration
 from saealib.crossover import (
     BLXAlpha,
+    Crossover,
     IntegerSBX,
 )
-from saealib.crossover.crossover import Crossover
 from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlanner,

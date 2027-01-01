@@ -8,8 +8,7 @@ import numpy as np
 
 from _support.sticky import StickyList
 from saealib.comparator import SingleObjective
-from saealib.crossover import Order
-from saealib.crossover.crossover import Crossover
+from saealib.crossover import Crossover, Order
 from saealib.mutation.mutation import Mutation
 from saealib.parent_selection import Sequential
 from saealib.repair import Repair

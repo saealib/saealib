@@ -21,8 +21,8 @@ from saealib.algorithm.base import (
 )
 from saealib.callback import PostCrossoverEvent, PostMutationEvent
 from saealib.component.parameters import updates
-from saealib.crossover.crossover import Categorical as _CrossoverCategorical
-from saealib.crossover.crossover import (
+from saealib.crossover._crossover import Categorical as _CrossoverCategorical
+from saealib.crossover._crossover import (
     Crossover,
     IntegerSBX,
 )

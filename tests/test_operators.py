@@ -2414,8 +2414,7 @@ def test_crossover_probability_runtime_update_is_checked() -> None:
             assert getattr(crossover, name) == before
 
 
-def test_crossover_probability_runtime_update_warns_at_caller_and_keeps_value() -> None:
-    import inspect
+def test_crossover_probability_update_warns_in_library_and_keeps_value() -> None:
     import warnings
 
     from _support.driven_runtimes import strategy_runtime_context
@@ -2424,6 +2423,7 @@ def test_crossover_probability_runtime_update_warns_at_caller_and_keeps_value() 
 
     from saealib import SetParameter
     from saealib.algorithm import GA
+    from saealib.execution import commit
     from saealib.strategy import Direct
     from saealib.survivor_selection import Truncation
 
@@ -2443,9 +2443,6 @@ def test_crossover_probability_runtime_update_warns_at_caller_and_keeps_value() 
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             run.request(SetParameter(run.tree.position_of(crossover), "prob", 1.5))
-            frame = inspect.currentframe()
-            assert frame is not None
-            expected_line = frame.f_lineno + 1
             assert run.step() is not None
         matching = [
             item
@@ -2454,8 +2451,7 @@ def test_crossover_probability_runtime_update_warns_at_caller_and_keeps_value() 
         ]
         assert len(matching) == 1
         assert "prob must be a probability" in str(matching[0].message)
-        assert matching[0].filename == __file__
-        assert matching[0].lineno == expected_line
+        assert matching[0].filename == commit.__file__
         assert crossover.prob == 0.9
 
 

@@ -59,6 +59,7 @@ import signal
 import threading
 import time
 import uuid
+import warnings
 import weakref
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from contextvars import ContextVar
@@ -68,7 +69,6 @@ from typing import Any, NamedTuple, NoReturn
 import numpy as np
 
 from saealib._component_names import _component_name
-from saealib._deprecation import _warn_outside_package
 from saealib._identity import IDAllocator
 from saealib.callback import (
     CallbackManager,
@@ -316,11 +316,12 @@ def _attach_later_failures(first: BaseException, later: list[BaseException]) -> 
             _add_exception_note(first, note)
     except BaseException as error:
         with contextlib.suppress(BaseException):
-            _warn_outside_package(
+            warnings.warn(
                 f"could not attach {len(notes)} later failure note(s) to "
                 f"{_exception_label(first)}: {'; '.join(notes)}; "
                 f"note attachment failed with {_exception_label(error)}",
                 RuntimeWarning,
+                stacklevel=3,
             )
 
 
@@ -2039,9 +2040,10 @@ class _Runtime:
         if self._skipped_failure_warned:
             return
         self._skipped_failure_warned = True
-        _warn_outside_package(
+        warnings.warn(
             f"an evaluation failed and was skipped: {type(error).__name__}: {error}",
             RuntimeWarning,
+            stacklevel=3,
         )
 
     def _warn_outside_rows(self) -> None:
@@ -2054,10 +2056,11 @@ class _Runtime:
         for kind, message in messages.items():
             if counts[kind] and kind not in self._outside_warned:
                 self._outside_warned.add(kind)
-                _warn_outside_package(
+                warnings.warn(
                     f"{message}; surrogates learn from such rows, but they are "
                     "never the answer",
                     RuntimeWarning,
+                    stacklevel=3,
                 )
 
     def _warn_without_evaluations(self) -> None:
@@ -2071,10 +2074,11 @@ class _Runtime:
             self._idle = (charged, steps, True)
             strategy = getattr(self.optimization.root, "strategy", None)
             label = "" if strategy is None else f"{_component_name(strategy)}: "
-            _warn_outside_package(
+            warnings.warn(
                 f"{label}{steps} consecutive steps evaluated nothing and the run "
                 "may not end; bound it with max_steps(...) or max_gen(...)",
                 RuntimeWarning,
+                stacklevel=3,
             )
             return
         self._idle = (charged, steps, False)
@@ -3617,11 +3621,12 @@ class _Optimization:
                 hold = ledger.hold_budget(new_rows, problem=self.problem)
             except BudgetExhaustedError:
                 self._run.allocator._reset(saved_allocator)
-                _warn_outside_package(
+                warnings.warn(
                     f"a row request of {row_count} rows needs more than the remaining "
                     f"evaluation budget of {ledger.remaining_fe(self.problem)} rows; "
                     "it is dropped",
                     RuntimeWarning,
+                    stacklevel=2,
                 )
                 return None
         try:
@@ -3644,10 +3649,11 @@ class _Optimization:
         kept = outcome.candidate_ids
         dropped = row_count - len(kept)
         if dropped:
-            _warn_outside_package(
+            warnings.warn(
                 f"{dropped} of {row_count} rows of a row request did not complete "
                 "and are dropped",
                 RuntimeWarning,
+                stacklevel=2,
             )
         if not len(kept):
             return None
@@ -4605,8 +4611,10 @@ class _Optimization:
             names = held[1].changed_names(component)
             if names and key not in run._external_change_warned:
                 run._external_change_warned.add(key)
+                import warnings
+
                 listed = ", ".join(repr(name) for name in names)
-                _warn_outside_package(
+                warnings.warn(
                     f"{_component_name(component)} keeps running state {listed} "
                     "that was not rebuilt after rows of the population were "
                     "replaced from outside; implement "
@@ -4616,6 +4624,7 @@ class _Optimization:
                     "accepts_population_change=False when it cannot take rows "
                     "from outside",
                     RuntimeWarning,
+                    stacklevel=4,
                 )
 
     def _apply_replace_in_population(self, command: ReplaceInPopulation) -> None:
@@ -6739,10 +6748,11 @@ def _archive_from_rows(base: Any, rows: Any, *, optimization: Any = None) -> Any
             and _assigned_row_differs(result, int(kept), entry)
         ):
             warned = True
-            _warn_outside_package(
+            warnings.warn(
                 "assigned rows repeat a point with different values; the named "
                 "archive keeps the first row and its values",
                 RuntimeWarning,
+                stacklevel=3,
             )
     for source_id, target_id in getattr(source, "_aliases", {}).items():
         result._record_alias(int(source_id), int(target_id))
@@ -6892,10 +6902,11 @@ def _bulk_assign_rows(
                     entry[name] = np.array(value, copy=True)
             if _assigned_row_differs(result, kept_position[first_row], entry):
                 warned = True
-                _warn_outside_package(
+                warnings.warn(
                     "assigned rows repeat a point with different values; the named "
                     "archive keeps the first row and its values",
                     RuntimeWarning,
+                    stacklevel=4,
                 )
         if ids_column is not None:
             result._record_alias(int(ids_column[row]), int(ids_column[first_row]))

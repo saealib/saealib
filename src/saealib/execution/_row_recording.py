@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterable, Mapping
 from typing import Any
 
 import numpy as np
 
-from saealib._deprecation import _warn_outside_package
 from saealib.execution._active_optimization import _current_optimization
 from saealib.execution._archive_rows import append_archive_rows
 from saealib.population import Population
@@ -87,12 +87,13 @@ def _warn_reevaluated_point(
     if not differs:
         return
     run._reevaluated_point_warned = True
-    _warn_outside_package(
+    warnings.warn(
         "a true evaluation of a point the archive already holds was dropped "
         "because its objective or constraint values differ from the stored "
         "values; the archive and result() keep the first value, and a later "
         "value may remain in the population",
         RuntimeWarning,
+        stacklevel=3,
     )
 
 
@@ -121,12 +122,13 @@ def _warn_infinite_best_side(
     if not same_evaluated_problem(problem, run.optimization.problem):
         return
     run._infinite_best_side_warned = True
-    _warn_outside_package(
+    warnings.warn(
         "an objective value is infinite on its best side (-inf for a minimized "
         "objective, +inf for a maximized one); it ranks best and becomes the "
         "answer when it satisfies the constraints, and probably comes from an "
         "error in the objective function",
         RuntimeWarning,
+        stacklevel=3,
     )
 
 

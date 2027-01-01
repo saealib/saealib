@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import warnings
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
@@ -10,7 +11,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib._deprecation import _warn_outside_package
 from saealib._migration import _wrap_keyword_member_check
 from saealib.comparator import (
     Comparator,
@@ -215,7 +215,7 @@ class Result:
                     f"; the first skipped evaluation failed with "
                     f"{type(cause).__name__}: {cause}"
                 )
-            _warn_outside_package(message, RuntimeWarning)
+            warnings.warn(message, RuntimeWarning, stacklevel=2)
             return self
         if self.problem.n_obj == 1:
             self.x, self.f = self._best_answer()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import types
+import warnings
 from collections import deque
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
@@ -265,9 +266,10 @@ class Runtime:
             from saealib.execution._violation_values import rederive_collection_cv
             from saealib.problem._view import _unwrap_problem
 
-            _warn_outside_package(
+            warnings.warn(
                 "island aggregators differ; merged archive cv uses the default sum",
                 RuntimeWarning,
+                stacklevel=2,
             )
             rederive_collection_cv(
                 merged,

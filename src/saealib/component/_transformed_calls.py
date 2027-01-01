@@ -10,6 +10,7 @@ surrogate keeps the ones it was fitted with.
 from __future__ import annotations
 
 import copy
+import warnings
 from collections.abc import Mapping
 from functools import cached_property
 from typing import Any, Final
@@ -17,7 +18,6 @@ from typing import Any, Final
 import numpy as np
 
 from saealib._component_names import _component_name
-from saealib._deprecation import _warn_outside_package
 from saealib.component._transform_selection import (
     _ENCODED_TEXT,
     _NOT_APPLICABLE,
@@ -537,11 +537,12 @@ _ADAPTERS: Final = {
 def _warn_unbound(component: Any, role: str, method: str) -> None:
     """Say that a setting does not count in a call outside a run."""
     if _own_setting(component) is not None and (role, method) in _ADAPTERS:
-        _warn_outside_package(
+        warnings.warn(
             f"{_component_name(component)}.{method}() was called outside a run, so "
             "its with_transform() setting is not applied: the values are used as "
             "they are given.",
             UserWarning,
+            stacklevel=4,
         )
 
 

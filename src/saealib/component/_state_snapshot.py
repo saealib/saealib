@@ -8,6 +8,7 @@ import contextvars
 import copy
 import hashlib
 import types
+import warnings
 import weakref
 from collections import OrderedDict, deque
 from collections.abc import Generator
@@ -16,7 +17,6 @@ from typing import Any, Literal, cast
 import numpy as np
 
 from saealib._component_names import _class_path, _component_name
-from saealib._deprecation import _warn_outside_package
 from saealib._rng import _is_python_random
 from saealib.exceptions import ConfigurationError
 
@@ -1492,11 +1492,12 @@ def _warn_excluded_state(notices: tuple[str, ...], error: BaseException | None) 
             seen.update(notices)
             notices = fresh
     with contextlib.suppress(Warning):
-        _warn_outside_package(
+        warnings.warn(
             "state held by excluded modules was not restored after rollback: "
             + ", ".join(notices)
             + "; copy the state into ordinary attributes to roll it back",
             RuntimeWarning,
+            stacklevel=3,
         )
 
 

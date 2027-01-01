@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import warnings
 import weakref
 from collections.abc import Hashable, Iterable, Mapping
 from dataclasses import dataclass
@@ -12,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 import numpy as np
 from typing_extensions import Self
 
-from saealib._deprecation import _warn_outside_package, deprecated_argument_alias
+from saealib._deprecation import deprecated_argument_alias
 from saealib.exceptions import ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
 from saealib.space._services import DenseNumericView
@@ -167,7 +168,7 @@ def _warn_undecidable_feasibility(*, unbound: bool) -> None:
             "infeasible rows may have been used in the reference. Use an archive "
             "that holds 'g' (one column per constraint)."
         )
-    _warn_outside_package(message, RuntimeWarning)
+    warnings.warn(message, RuntimeWarning, stacklevel=3)
 
 
 def _incumbent_objectives(component: Any, archive: Any) -> Any:
@@ -612,13 +613,14 @@ class Population(Generic[T_Individual]):
                 attr = getattr(cls, name)
                 if isinstance(attr, _ConflictBypassProperty):
                     continue
-                _warn_outside_package(
+                warnings.warn(
                     f"Attribute name '{name}' conflicts with a "
                     f"Population method/property. "
                     f"Access via pop.{name} will return the method. "
                     f"Use pop.get('{name}') or pop.get_array('{name}') "
                     f"to access the data.",
                     UserWarning,
+                    stacklevel=3,
                 )
 
     def _init_column(self, attr: PopulationAttribute, capacity: int) -> None:

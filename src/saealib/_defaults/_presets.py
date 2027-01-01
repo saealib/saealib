@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import warnings
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,6 @@ import numpy as np
 import yaml
 
 from saealib._component_names import _component_name
-from saealib._deprecation import _warn_outside_package
 from saealib._migration import (
     _NESTED_PRESET_KEYS,
     _PRESET_TOP_LEVEL_KEYS,
@@ -438,7 +438,7 @@ def save_preset(opt: Any, path: str | Path) -> Path:
         preset.update(_optimizer_params(opt, Position.root(), policy))
         preset = _serialize_spec_values(preset, Position.root(), policy)
         for message in policy.events:
-            _warn_outside_package(message, UserWarning)
+            warnings.warn(message, UserWarning, stacklevel=2)
     preset = {"schema_version": PRESET_SCHEMA_VERSION, **preset}
     destination = Path(path)
     if not destination.suffix:
@@ -675,7 +675,7 @@ def _serialize_flat_components(
             policy=policy,
         )
     for message in policy.events:
-        _warn_outside_package(message, UserWarning)
+        warnings.warn(message, UserWarning, stacklevel=3)
     return flat
 
 

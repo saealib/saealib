@@ -11,12 +11,12 @@ It owns NO mutation, crossover, selection, surrogate, acquisition, or algorithm.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
 import numpy as np
 
-from saealib._deprecation import _warn_outside_package
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch
 from saealib.space._representation import RepresentationSpec
@@ -145,10 +145,11 @@ def _encode_features_with_default(
         return _encode_features(space, genomes)
     encoder, reason = default
     features = _encode_features(space, genomes, encoder)
-    _warn_outside_package(
+    warnings.warn(
         "encode_features used the default FeatureEncoder for "
         f"{type(space).__name__}: {reason}",
         UserWarning,
+        stacklevel=3,
     )
     return features
 

@@ -50,6 +50,7 @@ from __future__ import annotations
 import contextlib
 import gc
 import types
+import warnings
 import weakref
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -59,7 +60,6 @@ from weakref import WeakKeyDictionary
 import numpy as np
 
 from saealib._component_names import _component_name
-from saealib._deprecation import _warn_outside_package
 from saealib.callback import (
     ConfigurationChange,
     ConfigurationCommittedEvent,
@@ -1241,7 +1241,7 @@ class _CommitPoint:
         for operations in self.finished:
             runtime._records.apply(operations)
         for notice in notices:
-            _warn_outside_package(notice, RuntimeWarning)
+            warnings.warn(notice, RuntimeWarning, stacklevel=2)
 
     def _take_commands(self, returned: Any) -> None:
         """Accept the commands one controller returned.
@@ -1820,7 +1820,7 @@ class _CommitPoint:
         """Warn for every write that lost its declaring component."""
         notices, self._orphaned_writes = self._orphaned_writes, []
         for notice in notices:
-            _warn_outside_package(notice, RuntimeWarning)
+            warnings.warn(notice, RuntimeWarning, stacklevel=2)
 
     def _skip_orphaned_write(
         self, position: Position, name: str, component: Any
@@ -2876,10 +2876,11 @@ class _CommitPoint:
                         _request_event(prepared.observation, payload, origin)
                     )
                 except Exception as error:
-                    _warn_outside_package(
+                    warnings.warn(
                         f"an evaluation request handler raised {type(error).__name__} "
                         "while the commit point stopped",
                         RuntimeWarning,
+                        stacklevel=2,
                     )
 
     # ---------------------------------------------------------------- rejection
@@ -2913,11 +2914,12 @@ class _CommitPoint:
         if runtime.on_rejection != "stop":
             self._consume()
             requested = "" if rejected.source is None else f" of {rejected.source}"
-            _warn_outside_package(
+            warnings.warn(
                 f"{rejected.position}: {type(rejected.cause).__name__} refused a "
                 f"change{requested}; the commit point continues with the published "
                 f"configuration{self._reasons([rejected, *rejected.others])}",
                 RuntimeWarning,
+                stacklevel=2,
             )
             return
         rejection = self._rejection(rejected)
@@ -3587,13 +3589,24 @@ def _warn_rebuilt_reset(
             context.__exit__(None, None, None)
     reset_text = ", ".join(reset) if reset else "no attributes"
     retained_text = ", ".join(retained) if retained else "none"
-    _warn_outside_package(
+    import inspect
+
+    frame = inspect.currentframe()
+    stacklevel = 1
+    while frame is not None:
+        module = frame.f_globals.get("__name__", "")
+        if not module.startswith("saealib."):
+            break
+        stacklevel += 1
+        frame = frame.f_back
+    warnings.warn(
         f"{position}: changing undeclared configuration {name!r} of "
         f"{_component_name(old)} rebuilt it and reset attributes {reset_text} to "
         f"their initial values; retained shared data and archives: {retained_text}. "
         "Declare runtime parameters with @runtime_parameters or @updates to keep "
         "their state, and expect undeclared changes to reset state.",
         RuntimeWarning,
+        stacklevel=stacklevel,
     )
 
 
@@ -4365,9 +4378,10 @@ def _check_optimization(
                 errors.append(diagnostic)
             elif diagnostic.severity is Severity.WARNING:
                 if warn:
-                    _warn_outside_package(
+                    warnings.warn(
                         f"{position}: {diagnostic.code}: {diagnostic.message}",
                         RuntimeWarning,
+                        stacklevel=2,
                     )
                 elif warnings_out is not None:
                     warnings_out.append(diagnostic)

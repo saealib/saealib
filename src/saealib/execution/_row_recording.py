@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from saealib.execution._active import _current_optimization
+from saealib.execution._active_optimization import _current_optimization
 from saealib.execution._archive_rows import append_archive_rows
 from saealib.population import Population
 from saealib.population.genome import genome_value

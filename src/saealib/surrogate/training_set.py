@@ -330,7 +330,7 @@ def _usable_target_mask(values: Any) -> np.ndarray | None:
 
 def _warn_excluded_target_rows(count: int) -> None:
     """Warn once per run that constraint target rows were left out per column."""
-    from saealib.execution._active import _current_optimization
+    from saealib.execution._active_optimization import _current_optimization
 
     optimization = _current_optimization()
     run = getattr(optimization, "_run", None)
@@ -350,7 +350,7 @@ def _warn_excluded_target_rows(count: int) -> None:
 
 def _warn_excluded_training_rows(count: int) -> None:
     """Warn once per run that infinite targets were left out of learning."""
-    from saealib.execution._active import _current_optimization
+    from saealib.execution._active_optimization import _current_optimization
 
     optimization = _current_optimization()
     run = getattr(optimization, "_run", None)

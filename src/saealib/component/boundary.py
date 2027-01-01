@@ -656,7 +656,7 @@ def _guard_inputs(
 
 def _outer_algorithm_ask_active() -> bool:
     """Return whether an enclosing algorithm ``ask`` of this optimization is running."""
-    from saealib.execution._active import _current_optimization
+    from saealib.execution._active_optimization import _current_optimization
 
     optimization = _current_optimization()
     frame = _ACTIVE_ROLE.get()
@@ -729,7 +729,7 @@ def _finish_ask_call(
     rows = _rows_without_objective(result)
     if not len(rows):
         return result
-    from saealib.execution._active import _current_optimization
+    from saealib.execution._active_optimization import _current_optimization
 
     optimization = _current_optimization()
     root = None if optimization is None else getattr(optimization, "root", None)
@@ -980,7 +980,7 @@ def _run_body(
     actual_args, actual_kwargs = _actual_call_arguments(contract, args, kwargs)
     call = _Arguments(contract.places, actual_args, actual_kwargs)
     with _RoleFrame(component, contract.method, contract.role, call) as frame:
-        from saealib.execution._active import _current_optimization
+        from saealib.execution._active_optimization import _current_optimization
 
         frame.optimization = _current_optimization()
         adapter = _ADAPTERS.get((contract.role, contract.method))

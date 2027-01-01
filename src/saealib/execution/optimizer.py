@@ -46,7 +46,7 @@ from saealib.evaluation_planner import (
     Repeated,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._active import _current_optimization
+from saealib.execution._active_optimization import _current_optimization
 from saealib.execution._archive_rows import (
     _STANDARD_COLUMNS,
     _validate_true_provenance,

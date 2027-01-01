@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 
 from saealib.acquisition.base import AcquisitionResult, _reading
-from saealib.execution._active import _current_optimization
+from saealib.execution._active_optimization import _current_optimization
 from saealib.execution._violation_values import aggregate_violations, collection_x
 from saealib.feedback import (
     _FILLED_ROWS_KEY,
@@ -65,7 +65,7 @@ def _population_cv_floor(population: Any) -> float | None:
 def _warn_unusable_constraint_prediction(
     message: str, *, flag: str = "_constraint_prediction_warned"
 ) -> None:
-    from saealib.execution._active import _current_optimization
+    from saealib.execution._active_optimization import _current_optimization
 
     optimization = _current_optimization()
     run = getattr(optimization, "_run", None)

@@ -16,7 +16,7 @@ from saealib.algorithm.base import (
 from saealib.evaluation_planner import EvaluateAll
 from saealib.evaluator import EvaluationResult
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._active import _current_optimization
+from saealib.execution._active_optimization import _current_optimization
 from saealib.feedback import (
     FeedbackResult,
     TrueOnly,

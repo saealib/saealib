@@ -115,7 +115,7 @@ class Algorithm(Component):
         that already carry objective values are skipped.  Outside a run the
         projection alone is applied.
         """
-        from saealib.execution._active import _current_optimization
+        from saealib.execution._active_optimization import _current_optimization
         from saealib.repair import repair_candidates
 
         optimization = _current_optimization()

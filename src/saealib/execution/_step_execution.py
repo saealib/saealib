@@ -135,7 +135,7 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
-from saealib.execution._active import _activating
+from saealib.execution._active_optimization import _activating
 from saealib.execution._archive_rows import (
     apply_true_rows,
     rows_for,

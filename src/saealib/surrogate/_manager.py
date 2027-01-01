@@ -214,7 +214,7 @@ def _matches_default_manager_settings(manager: Any) -> bool:
     keeps the manager a default manager.  This check is only used for a manager
     whose serialized specification carries the default marker.
     """
-    from saealib._defaults.builtin import _default_composition
+    from saealib._defaults._builtin import _default_composition
     from saealib.component._transforms import _own_setting
     from saealib.surrogate.base import ComparisonSurrogate
     from saealib.surrogate.fit_scope import PerCandidate

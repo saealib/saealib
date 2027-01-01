@@ -130,7 +130,7 @@ class _PresetWritePolicy:
 
 def _bundled_default_strategy(strategy_position: Position, problem: Any) -> Any:
     """Instantiate the bundled composition's default strategy for ``problem``."""
-    from saealib._defaults.builtin import _default_composition
+    from saealib._defaults._builtin import _default_composition
     from saealib.registry import _inject_params
 
     spec = copy.deepcopy(_default_composition().get("strategy"))
@@ -164,7 +164,7 @@ def _add_deferred_surrogate(
             f"unsupported deferred child arguments {sorted(deferred)}."
         )
     bare = deferred["surrogate"]
-    from saealib._defaults.builtin import _default_composition
+    from saealib._defaults._builtin import _default_composition
 
     default = _default_composition().get("surrogate_manager")
     manager_position = strategy_position.child_attribute("surrogate_manager")

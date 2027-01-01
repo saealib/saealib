@@ -246,7 +246,7 @@ def _resolve_composition(
     *,
     comparator: object,
 ) -> dict[str, _Candidate]:
-    from saealib._defaults.builtin import _default_composition
+    from saealib._defaults._builtin import _default_composition
     from saealib.initializer import LHS
     from saealib.termination import Termination, max_fe
 
@@ -405,7 +405,7 @@ def _strategy_accepts_slot(strategy: object, slot: str) -> bool:
 
 def _wrap_surrogate_argument(surrogate: object, problem: object) -> Any:
     """Wrap a bare ``Surrogate`` in the default surrogate manager."""
-    from saealib._defaults.builtin import _default_composition
+    from saealib._defaults._builtin import _default_composition
 
     preset = _default_composition()
     manager, _ = _build_components_from_spec_static(

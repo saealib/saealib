@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import saealib._defaults
-from saealib._defaults.builtin import ga_rbf_ib
+from saealib._defaults._builtin import ga_rbf_ib
 
 
 def test_bundled_composition_is_available_without_a_preset_file() -> None:

@@ -929,7 +929,7 @@ def _convert_component_value(value: Any) -> Any:
 
 
 def _default_strategy_spec() -> dict[str, Any]:
-    from saealib._defaults.builtin import ga_rbf_ib
+    from saealib._defaults._builtin import ga_rbf_ib
 
     return copy.deepcopy(ga_rbf_ib()["strategy"])
 

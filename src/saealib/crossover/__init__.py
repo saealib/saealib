@@ -10,7 +10,7 @@ from saealib.crossover._crossover import (
     Uniform,
 )
 from saealib.crossover._deap_crossover import Deap
-from saealib.crossover.order import Order
+from saealib.crossover._order import Order
 from saealib.crossover.pymoo_crossover import Pymoo
 
 __all__ = [

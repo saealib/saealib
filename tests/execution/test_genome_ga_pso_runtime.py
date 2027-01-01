@@ -84,7 +84,7 @@ from saealib.problem.constraint import (
     InequalityConstraint,
 )
 from saealib.space import ObjectSpace, PermutationSpace
-from saealib.space.space import RepresentationSpec
+from saealib.space._space import RepresentationSpec
 from saealib.strategy.direct import Direct
 from saealib.survivor_selection import Truncation
 from saealib.termination import max_gen

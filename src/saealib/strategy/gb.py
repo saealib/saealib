@@ -22,7 +22,7 @@ from saealib.feedback import (
     TrueOnly,
 )
 from saealib.registry import register
-from saealib.space.space import _encode_features
+from saealib.space._space import _encode_features
 from saealib.strategy import Proposal
 from saealib.strategy._predicted_constraints import (
     _score_candidates,

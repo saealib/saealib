@@ -123,7 +123,7 @@ from saealib.initializer import Random as DrivenRandom
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import ViolationAggregator
 from saealib.space import ObjectSpace
-from saealib.space.space import RepresentationSpec
+from saealib.space._space import RepresentationSpec
 from saealib.strategy import IndividualBased, ProposalResults
 from saealib.surrogate import (
     RBF,

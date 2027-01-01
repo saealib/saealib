@@ -64,7 +64,7 @@ from saealib.population._replaced import _nearest_rows, _ReplacedColumns
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem.constraint import _feasible_rows
 from saealib.registry import register
-from saealib.space.space import _encode_features
+from saealib.space._space import _encode_features
 from saealib.space.vector import VectorSpace, _VectorFeatureEncoder
 from saealib.surrogate._learning import _role
 from saealib.surrogate.prediction import (

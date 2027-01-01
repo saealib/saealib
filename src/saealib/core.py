@@ -47,7 +47,7 @@ from saealib.space._services import (
     SamplingService,
     ValidationService,
 )
-from saealib.space.space import (
+from saealib.space._space import (
     DerivedSamplingService,
     DerivedValidationService,
     ServiceRegistry,

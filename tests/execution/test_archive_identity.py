@@ -33,7 +33,7 @@ from saealib.population.genome import (
     ObjectBatch,
 )
 from saealib.space import ObjectSpace, VectorSpace
-from saealib.space.space import RepresentationSpec
+from saealib.space._space import RepresentationSpec
 from saealib.strategy.direct import Direct
 from saealib.survivor_selection import Truncation
 

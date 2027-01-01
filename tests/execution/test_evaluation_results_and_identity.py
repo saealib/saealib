@@ -54,7 +54,7 @@ from saealib.population import (
     VariableLengthBatch,
 )
 from saealib.space import ObjectSpace
-from saealib.space.space import RepresentationSpec
+from saealib.space._space import RepresentationSpec
 from saealib.strategy import Direct, OptimizationStrategy, Proposal
 from saealib.survivor_selection import Truncation
 

@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree  # type: ignore
 from saealib.exceptions import ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec
-from saealib.space.space import (
+from saealib.space._space import (
     DerivedSamplingService,
     DerivedValidationService,
     ServiceRegistry,

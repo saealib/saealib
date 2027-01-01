@@ -48,7 +48,7 @@ from saealib.space._representation import (
     RepresentationKind,
     RepresentationSpec,
 )
-from saealib.space.space import encode_features
+from saealib.space._space import encode_features
 from saealib.survivor_selection import Truncation
 
 

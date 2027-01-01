@@ -370,3 +370,98 @@ def test_duplicate_elimination_compares_repaired_integer_and_categorical_rows(
         runtime.step()
     assert calls == ["integer", "categorical", "integer", "categorical"]
     np.testing.assert_array_equal(evaluated, np.zeros((4, 2)))
+
+
+def test_duplicate_elimination_repairs_only_regenerated_rows_on_retry(
+    checked_runtime,
+) -> None:
+    repair_inputs: list[np.ndarray] = []
+
+    class IdentityRepair(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            values = np.asarray(x, dtype=float)
+            repair_inputs.append(values.copy())
+            return values
+
+    class FixedBatchMutation(Mutation):
+        def __init__(self) -> None:
+            self.prob = 1.0
+            self.prob_var = 1.0
+            self.batches = [
+                np.array([[0.0, 0.0], [0.2, 0.2], [1.0, 1.0], [0.4, 0.4]]),
+                np.array([[0.6, 0.6], [0.8, 0.8]]),
+            ]
+            self.index = 0
+
+        def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+            del mutate_range, rng
+            batch = self.batches[self.index]
+            self.index += 1
+            return batch[: len(candidates_batch)].copy()
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(
+            n_offspring=4,
+            algorithm=GA(
+                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                FixedBatchMutation(),
+                TournamentSelection(2),
+                TruncationSelection(),
+                duplicate_elimination=DuplicateElimination(max_retries=2),
+                population_size=4,
+            ),
+        ),
+        initializer=FixedInitial(
+            np.array([[0.0, 0.0], [1.0, 1.0], [0.0, 1.0], [1.0, 0.0]])
+        ),
+        termination=max_gen(2),
+        repair=IdentityRepair(),
+    )
+    with checked_runtime(optimizer, seed=71) as runtime:
+        runtime.step()
+        repair_inputs.clear()
+        runtime.step()
+    assert len(repair_inputs) == 10
+
+
+def test_duplicate_elimination_keeps_returned_rows_unrepaired_until_exit(
+    checked_runtime,
+) -> None:
+    mutation_calls: list[int] = []
+    evaluated: list[np.ndarray] = []
+
+    class HalfRepair(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            return 0.5 * np.asarray(x, dtype=float)
+
+    def objective(x: Any) -> float:
+        row = np.asarray(x, dtype=float)
+        evaluated.append(row.copy())
+        return float(np.sum(row**2))
+
+    optimizer = Optimizer(
+        _problem(objective),
+        strategy=DirectStrategy(
+            n_offspring=4,
+            algorithm=GA(
+                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                _batch_mutation(mutation_calls, 1.0, 1.0),
+                TournamentSelection(2),
+                TruncationSelection(),
+                duplicate_elimination=DuplicateElimination(max_retries=2),
+                population_size=4,
+            ),
+        ),
+        initializer=FixedInitial(np.zeros((4, 2))),
+        termination=max_gen(2),
+        repair=HalfRepair(),
+    )
+    with checked_runtime(optimizer, seed=73) as runtime:
+        runtime.step()
+        evaluated.clear()
+        mutation_calls.clear()
+        runtime.step()
+    np.testing.assert_array_equal(evaluated, np.tile([0.5, 0.5], (4, 1)))

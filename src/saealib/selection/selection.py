@@ -10,6 +10,7 @@ import numpy as np
 from saealib._argument_checks import _positive_int
 from saealib._rng import _operator_rng
 from saealib.component.base import Component
+from saealib.component.parameters import updates
 from saealib.component.roles import (
     ParameterKind,
     ParameterSpec,
@@ -104,6 +105,10 @@ class TournamentSelection(ParentSelection):
         super().__init__()
         self.tournament_size = _positive_int("tournament_size", tournament_size)
 
+    @updates("tournament_size")
+    def _change_tournament_size(self, tournament_size: int) -> None:
+        self.tournament_size = _positive_int("tournament_size", tournament_size)
+
     def select(
         self,
         population: Population,
@@ -141,8 +146,7 @@ class TournamentSelection(ParentSelection):
             raise ValidationError(
                 f"TournamentSelection(tournament_size={self.tournament_size}) "
                 f"needs at least {self.tournament_size} candidates, but the "
-                f"population has {n_pop}; keep population_size at least "
-                f"{self.tournament_size} or lower tournament_size"
+                f"population has {n_pop}; lower tournament_size to at most {n_pop}"
             )
         cmp = comparator
         selected_idx = np.zeros((n_pair, n_parents), dtype=int)

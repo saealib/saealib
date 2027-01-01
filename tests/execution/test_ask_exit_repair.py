@@ -590,6 +590,77 @@ def _standalone_population(problem: Problem, x: np.ndarray) -> Population:
     return population
 
 
+def test_ga_subclass_column_from_repair_candidate_matches_exit_repaired_x(
+    checked_runtime,
+) -> None:
+    records: list[tuple[np.ndarray, np.ndarray]] = []
+
+    class HalfRepair(Repair):
+        def repair(self, x, *, constraints, lb, ub):
+            del constraints, lb, ub
+            return 0.5 * np.asarray(x, dtype=float)
+
+    class ConstantMutation(Mutation):
+        def __init__(self) -> None:
+            self.prob = 1.0
+            self.prob_var = 1.0
+
+        def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+            del mutate_range, rng
+            return np.ones_like(candidates_batch, dtype=float)
+
+    class ColumnGA(GA):
+        def get_required_attrs(self, problem):
+            del problem
+            return [PopulationAttribute("sum_x", np.float64, (), default=0.0)]
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            candidates = super().ask(
+                population,
+                archive,
+                n_offspring=n_offspring,
+                comparator=comparator,
+            )
+            x = np.asarray(candidates.get_array("x"), dtype=float)
+            repaired = np.asarray(self.repair_candidate(x), dtype=float)
+            candidates.update_array("sum_x", repaired.sum(axis=1))
+            return candidates
+
+    class RecordingPlanner(EvaluateAll):
+        def plan(self, candidates, acquisition):
+            records.append(
+                (
+                    np.asarray(candidates.get_array("x"), dtype=float).copy(),
+                    np.asarray(candidates.get_array("sum_x"), dtype=float).copy(),
+                )
+            )
+            return super().plan(candidates, acquisition)
+
+    optimizer = Optimizer(
+        _continuous_problem(),
+        strategy=DirectStrategy(
+            algorithm=ColumnGA(
+                CrossoverBLXAlpha(prob=0.0, alpha=0.4),
+                ConstantMutation(),
+                SequentialSelection(),
+                TruncationSelection(),
+                population_size=2,
+            ),
+            evaluation_planner=RecordingPlanner(),
+        ),
+        initializer=FixedRows([[0.0, 0.0], [0.0, 0.0]]),
+        termination=max_gen(2),
+        repair=HalfRepair(),
+    )
+    with checked_runtime(optimizer, seed=12) as runtime:
+        runtime.step()
+        records.clear()
+        runtime.step()
+    x, sums = records[-1]
+    np.testing.assert_array_equal(x, np.full((2, 2), 0.5))
+    np.testing.assert_allclose(sums, x.sum(axis=1))
+
+
 def test_custom_strategy_calls_see_repaired_candidates_before_planning(
     checked_runtime,
 ) -> None:

@@ -306,12 +306,54 @@ def test_population_below_tournament_size_raises_clear_validation_error(
     with checked_runtime(optimizer, seed=0) as runtime:
         runtime.step()
         runtime.request(SetParameter("strategy.algorithm", "population_size", 2))
+        runtime.step()
         with pytest.raises(
             ValidationError,
             match=(
                 r"TournamentSelection\(tournament_size=3\).*population has 2; "
-                r"keep population_size at least 3 or lower tournament_size"
+                r"lower tournament_size to at most 2"
             ),
         ):
-            for _ in range(3):
-                runtime.step()
+            runtime.step()
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 8))
+        with pytest.raises(
+            ValidationError,
+            match=(
+                r"TournamentSelection\(tournament_size=3\).*population has 2; "
+                r"lower tournament_size to at most 2"
+            ),
+        ):
+            runtime.step()
+        runtime.request(
+            SetParameter("strategy.algorithm.parent_selection", "tournament_size", 2)
+        )
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) == 8
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1.5, True, "4"])
+def test_runtime_rejects_invalid_tournament_size_change_without_advancing(
+    checked_runtime, bad: Any
+) -> None:
+    ga = GA(
+        CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        MutationPolynomial(eta=20),
+        TournamentSelection(3),
+        TruncationSelection(),
+        population_size=6,
+    )
+    optimizer = Optimizer(
+        sphere_problem_bounded_by_five(),
+        strategy=DirectStrategy(algorithm=ga),
+        initializer=LHSInitializer(6, 6),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=18, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(
+            SetParameter("strategy.algorithm.parent_selection", "tournament_size", bad)
+        )
+        with pytest.raises(ReplacementRejectedError):
+            runtime.step()
+        placed = runtime.optimizer.strategy.algorithm.parent_selection
+        assert placed.tournament_size == 3

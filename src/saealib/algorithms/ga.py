@@ -818,8 +818,8 @@ class GA(Algorithm):
         elimination = self.duplicate_elimination
         if elimination is not None and target > 0 and len(population):
             parent_x = np.asarray(population.get_array("x"), dtype=float)
+            projected = np.asarray(self.repair_candidate(cand), dtype=float)
             for _ in range(elimination.max_retries):
-                projected = np.asarray(self.repair_candidate(cand), dtype=float)
                 duplicate = np.asarray(
                     elimination.find_duplicates(projected, parent_x), dtype=bool
                 )
@@ -835,6 +835,7 @@ class GA(Algorithm):
                     population, comparator, target=len(indices)
                 )
                 cand[indices] = replacement[: len(indices)]
+                projected[indices] = self.repair_candidate(cand[indices])
         candidates = population.empty_like(capacity=target)
         candidates.extend({"x": cand})
         return candidates

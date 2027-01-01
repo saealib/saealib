@@ -328,11 +328,24 @@ class _Node:
                 except Exception:
                     return True
                 return _node_members_changed(self)
-            if list(current_map.keys()) != list(backup_map.keys()):
+            try:
+                current_keys = list(current_map.keys())
+                backup_keys = list(backup_map.keys())
+                same_keys = len(current_keys) == len(backup_keys) and all(
+                    left is right or (left == right) is True
+                    for left, right in zip(current_keys, backup_keys, strict=True)
+                )
+            except Exception:
                 return True
-            if any(
-                not _same_slot(current_map[key], backup_map[key]) for key in backup_map
-            ):
+            if not same_keys:
+                return True
+            try:
+                if any(
+                    not _same_slot(current_map[key], backup_map[key])
+                    for key in backup_map
+                ):
+                    return True
+            except Exception:
                 return True
             return _node_members_changed(self)
         if kind == "set":

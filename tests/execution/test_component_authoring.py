@@ -2558,6 +2558,64 @@ def test_failed_call_warns_for_each_attribute_sharing_excluded_object() -> None:
         assert f"HoldsShared.{name} (sklearn.linear_model" in messages[0]
 
 
+def test_failed_call_warns_for_models_held_by_container_subclass_attributes() -> None:
+    from sklearn.linear_model import LinearRegression
+
+    model = LinearRegression().fit([[0.0], [1.0]], [0.0, 1.0])
+
+    class ModelList(list):
+        model: Any
+
+    class ModelDict(dict):
+        model: Any
+
+    class ModelSet(set):
+        model: Any
+
+    class ModelDeque(deque):
+        model: Any
+
+    class HoldsContainers(OptimizationStrategy):
+        reads = ()
+
+        def __init__(self) -> None:
+            self.items = ModelList([1])
+            self.items.model = model
+            self.mapping = ModelDict(a=1)
+            self.mapping.model = model
+            self.unique = ModelSet({1})
+            self.unique.model = model
+            self.queue = ModelDeque([1])
+            self.queue.model = model
+
+        def propose(self, population, archive, *, limit, comparator=None):
+            del population, archive, limit, comparator
+            model.fit([[0.0], [1.0]], [1.0, 0.0])
+            raise RuntimeError("container model failure")
+
+        def apply_results(self, results, population, archive, *, comparator=None):
+            del results, archive, comparator
+            return population
+
+    strategy = HoldsContainers()
+    with (
+        pytest.warns(
+            RuntimeWarning, match="was not restored and may have changed"
+        ) as caught,
+        pytest.raises(RuntimeError, match="container model failure"),
+        standalone(strategy, problem=_problem()),
+    ):
+        strategy.propose(None, None, limit=None)
+    messages = [
+        str(item.message)
+        for item in caught
+        if "state held by excluded modules" in str(item.message)
+    ]
+    assert len(messages) == 1
+    for name in ("items", "mapping", "unique", "queue"):
+        assert f"HoldsContainers.{name} (sklearn.linear_model" in messages[0]
+
+
 def test_failed_call_warns_for_each_pre_call_model_holder_after_removal() -> None:
     from sklearn.linear_model import LinearRegression
 

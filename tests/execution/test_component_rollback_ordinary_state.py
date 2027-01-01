@@ -322,6 +322,42 @@ def test_failed_algorithm_restores_plain_list_with_tensor_and_retries(
         assert isinstance(algorithm.best[0], torch.Tensor)
 
 
+def test_generation_based_algorithm_can_replace_plain_dict_key(
+    checked_runtime: Any,
+) -> None:
+    torch = pytest.importorskip("torch")
+
+    class DictStateGA(GA):
+        def __init__(self, **options: Any) -> None:
+            super().__init__(**options)
+            self.seen = {torch.zeros(3): 1}
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            self.seen.clear()
+            self.seen[torch.tensor(population.get_array("x")[0])] = 1
+            return super().tell(population, offspring, feedback, comparator=comparator)
+
+    ga = DictStateGA(
+        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        mutation=MutationUniform(prob_var=0.3),
+        parent_selection=SequentialSelection(),
+        survivor_selection=TruncationSelection(),
+    )
+    optimizer = Optimizer(
+        _list_state_problem(),
+        strategy=GenerationBasedStrategy(3, algorithm=ga),
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(40),
+    )
+    with checked_runtime(optimizer, seed=1) as runtime:
+        result = runtime.run()
+        algorithm = runtime.optimizer.strategy.algorithm
+    assert result.fe == 40
+    assert len(algorithm.seen) == 1
+    (key,) = algorithm.seen
+    assert isinstance(key, torch.Tensor)
+
+
 def test_failed_boundary_restores_dict_when_item_comparison_raises() -> None:
     class FailingComparisonKey:
         def __init__(self, name: str, *, broken: bool = False) -> None:

@@ -27,7 +27,7 @@ from saealib.callback._events import (
     SurrogateStartEvent,
 )
 from saealib.callback._handlers import logging_generation, logging_generation_hv
-from saealib.callback.manager import CallbackManager
+from saealib.callback._manager import CallbackManager
 
 __all__ = [
     "AcquisitionEndEvent",

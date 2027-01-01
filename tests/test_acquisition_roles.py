@@ -22,6 +22,7 @@ from _support.component_fakes import first_score as _first_score
 from saealib import standalone
 from saealib.acquisition import (
     EHVI,
+    SMSEGO,
     BatchExpectedImprovement,
     CORSDistance,
     ExpectedImprovement,
@@ -39,7 +40,6 @@ from saealib.acquisition.base import (
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.smsego import SMSEGO
 from saealib.acquisition.uncertainty import MaxUncertainty
 from saealib.acquisition.winrate import WinRate
 from saealib.component._bindings import (

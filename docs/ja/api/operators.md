@@ -23,6 +23,8 @@ related_layers: [layer3]
    saealib.crossover.Deap
    saealib.crossover.Order
    saealib.crossover.Post
+   saealib.crossover.Binomial
+   saealib.crossover.Exponential
 ```
 
 ## Mutation

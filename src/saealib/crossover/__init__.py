@@ -9,6 +9,7 @@ from saealib.crossover._crossover import (
     TwoPoint,
     Uniform,
 )
+from saealib.crossover._de_crossover import Binomial, Exponential
 from saealib.crossover._deap_crossover import Deap
 from saealib.crossover._order import Order
 from saealib.crossover._pymoo_crossover import Pymoo
@@ -16,9 +17,11 @@ from saealib.crossover._pymoo_crossover import Pymoo
 __all__ = [
     "SBX",
     "BLXAlpha",
+    "Binomial",
     "Categorical",
     "Crossover",
     "Deap",
+    "Exponential",
     "IntegerSBX",
     "OnePoint",
     "Order",

@@ -78,6 +78,12 @@ history table
 prediction channel
     {term}`predicted quantity`に改名されました。
 
+donor
+    差分進化で交叉の前にある試料ベクトルです。基底ベクトルと重み付きの差分対から作り、`sl.algorithm.DE`が各ターゲットと `sl.crossover.Binomial` または `sl.crossover.Exponential` で組み合わせます。
+
+replaced archive
+    差分進化で試料の子に置き換えられた親の設計ベクトルです。`sl.algorithm.DE`の `replaced_archive` が定める割合まで保持し、基底の方針から参照できます。
+
 history channel
     {term}`history table`に改名されました。
 ```

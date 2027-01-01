@@ -24,6 +24,7 @@ _CLASS_QUALNAME: Any = type.__dict__["__qualname__"]
 _PUBLIC_MODULES = (
     "acquisition",
     "algorithm",
+    "algorithm.de",
     "comparator",
     "comparator.constraint_rule",
     "comparator.dominator",

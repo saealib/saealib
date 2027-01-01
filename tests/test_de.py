@@ -1,0 +1,1229 @@
+"""Differential evolution core, parts, GDE3, and runtime behavior."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from _support.component_fixtures import FixedRows
+from _support.problems import (
+    optional_constraint_sphere_problem,
+    sphere_problem_bounded_by_five,
+)
+
+import saealib as sl
+from saealib import (
+    CategoricalVariable,
+    IntegerVariable,
+    Optimizer,
+    Problem,
+    SetParameter,
+    max_gen,
+    standalone,
+)
+from saealib.algorithm import DE, GDE3
+from saealib.algorithm.de import (
+    Base,
+    BestBase,
+    Control,
+    CurrentToBestBase,
+    CurrentToPBestBase,
+    DominanceReplacement,
+    MidpointToParentMutantRepair,
+    OneToOneReplacement,
+    RandomBase,
+)
+from saealib.comparator import NSGA2, SingleObjective
+from saealib.component.roles import roles_of
+from saealib.crossover import Binomial, Crossover, Exponential
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.population import Archive, Population, PopulationAttribute
+from saealib.registry import build, get, to_spec
+from saealib.repair import BoundReflect
+from saealib.strategy import Direct
+from saealib.survivor_selection import Truncation
+
+
+def _sphere(*, direction: float = -1.0) -> Problem:
+    return Problem(
+        lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([direction]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+
+
+def _attrs(problem: Problem, template: DE | None = None) -> list[PopulationAttribute]:
+    attrs = [
+        PopulationAttribute("x", np.float64, (problem.dim,)),
+        PopulationAttribute("f", np.float64, (problem.n_obj,)),
+        PopulationAttribute("g", np.float64, (problem.n_constraints,)),
+        PopulationAttribute("cv", np.float64, ()),
+        PopulationAttribute("id", np.int64, (), -1),
+    ]
+    algorithm = DE(RandomBase(), 1, Binomial()) if template is None else template
+    return attrs + algorithm.get_required_attrs(problem)
+
+
+def _population(
+    problem: Problem,
+    xs: Any,
+    fs: Any,
+    *,
+    template: DE | None = None,
+    cv: Any = None,
+    ids: Any = None,
+    target_idx: Any = None,
+    f_scale: Any = None,
+    cr: Any = None,
+) -> Population:
+    attrs = _attrs(problem, template)
+    values = {
+        "x": np.asarray(xs, dtype=float),
+        "f": np.asarray(fs, dtype=float),
+        "g": np.zeros((len(xs), problem.n_constraints)),
+        "cv": np.zeros(len(xs)) if cv is None else np.asarray(cv, dtype=float),
+        "id": np.arange(len(xs), dtype=np.int64)
+        if ids is None
+        else np.asarray(ids, dtype=np.int64),
+    }
+    if target_idx is not None:
+        values["target_idx"] = np.asarray(target_idx, dtype=np.int64)
+    if f_scale is not None:
+        values["F"] = np.asarray(f_scale, dtype=float)
+    if cr is not None:
+        values["CR"] = np.asarray(cr, dtype=float)
+    population = Population(attrs, init_capacity=len(xs) + 2)
+    population._extend_internal(values, preserve_ids=True)
+    return population
+
+
+class _SequenceRNG:
+    def __init__(
+        self,
+        choices: list[list[int]],
+        integers: list[list[int]] | None = None,
+    ) -> None:
+        self._choices = [list(batch) for batch in choices]
+        self._integers = [] if integers is None else [list(batch) for batch in integers]
+
+    def choice(
+        self, a: int, size: int | None = None, replace: bool = True
+    ) -> np.ndarray:
+        assert not replace
+        batch = self._choices.pop(0)
+        assert len(batch) == size
+        return np.asarray(batch, dtype=np.int64)
+
+    def integers(
+        self, low: int, high: int | None = None, size: int | None = None
+    ) -> np.ndarray:
+        assert high is not None
+        batch = self._integers.pop(0)
+        assert len(batch) == size
+        return np.asarray(batch, dtype=np.int64)
+
+
+def _reference_donor(
+    base: Base,
+    x: np.ndarray,
+    targets: np.ndarray,
+    f: np.ndarray,
+    *,
+    ranking: np.ndarray,
+    archive: np.ndarray,
+    n_differences: int,
+    rng: Any,
+    problem: Problem,
+) -> np.ndarray:
+    with standalone(base, problem=problem, rng=np.random.default_rng(0)):
+        return np.asarray(
+            base.donor(
+                x,
+                targets,
+                f,
+                ranking=ranking,
+                archive=archive,
+                n_differences=n_differences,
+                rng=rng,
+            )
+        )
+
+
+def test_random_base_formula_and_distinct_parents() -> None:
+    x = np.arange(10, dtype=float).reshape(5, 2)
+    targets = np.array([2], dtype=np.int64)
+    F = np.array([0.4])
+    ranking = np.arange(5, dtype=np.int64)
+    # available rows for target 2 are 0,1,3,4; draws 0,1,3 map to 0,1,4
+    rng = _SequenceRNG([[0, 1, 3]])
+    donor = _reference_donor(
+        RandomBase(),
+        x,
+        targets,
+        F,
+        ranking=ranking,
+        archive=np.empty((0, 2)),
+        n_differences=1,
+        rng=rng,
+        problem=_sphere(),
+    )
+    expected = x[0] + 0.4 * (x[1] - x[4])
+    np.testing.assert_allclose(donor[0], expected)
+
+
+def test_random_base_refuses_too_small_population() -> None:
+    x = np.arange(6, dtype=float).reshape(3, 2)
+    with pytest.raises(ValidationError, match="at least 4 population rows"):
+        _reference_donor(
+            RandomBase(),
+            x,
+            np.array([0], dtype=np.int64),
+            np.array([0.5]),
+            ranking=np.arange(3, dtype=np.int64),
+            archive=np.empty((0, 2)),
+            n_differences=1,
+            rng=np.random.default_rng(0),
+            problem=_sphere(),
+        )
+
+
+def test_best_base_formula() -> None:
+    x = np.arange(10, dtype=float).reshape(5, 2)
+    targets = np.array([4], dtype=np.int64)
+    F = np.array([0.25])
+    ranking = np.array([1, 3, 0, 2, 4], dtype=np.int64)
+    rng = _SequenceRNG([[1, 2]])
+    donor = _reference_donor(
+        BestBase(),
+        x,
+        targets,
+        F,
+        ranking=ranking,
+        archive=np.empty((0, 2)),
+        n_differences=1,
+        rng=rng,
+        problem=_sphere(),
+    )
+    np.testing.assert_allclose(donor[0], x[1] + 0.25 * (x[2] - x[3]))
+
+
+def test_current_to_best_base_formula() -> None:
+    x = np.arange(10, dtype=float).reshape(5, 2)
+    targets = np.array([3], dtype=np.int64)
+    F = np.array([0.5])
+    ranking = np.array([2, 1, 0, 4, 3], dtype=np.int64)
+    rng = _SequenceRNG([[0, 3]])
+    donor = _reference_donor(
+        CurrentToBestBase(),
+        x,
+        targets,
+        F,
+        ranking=ranking,
+        archive=np.empty((0, 2)),
+        n_differences=1,
+        rng=rng,
+        problem=_sphere(),
+    )
+    expected = x[3] + 0.5 * (x[2] - x[3] + x[0] - x[4])
+    np.testing.assert_allclose(donor[0], expected)
+
+
+def test_current_to_pbest_base_uses_top_fraction_and_formula() -> None:
+    x = np.arange(10, dtype=float).reshape(5, 2)
+    targets = np.array([4, 3], dtype=np.int64)
+    F = np.array([0.5, 0.25])
+    ranking = np.array([2, 1, 0, 4, 3], dtype=np.int64)
+    # p=0.5 of 5 rows -> top 2 rows; choices 1 and 0 select rows 1 and 2
+    rng = _SequenceRNG([[0, 1], [1, 2]], integers=[[1, 0]])
+    donor = _reference_donor(
+        CurrentToPBestBase(p=0.5),
+        x,
+        targets,
+        F,
+        ranking=ranking,
+        archive=np.empty((0, 2)),
+        n_differences=1,
+        rng=rng,
+        problem=_sphere(),
+    )
+    expected0 = x[4] + 0.5 * (x[1] - x[4] + x[0] - x[1])
+    expected1 = x[3] + 0.25 * (x[2] - x[3] + x[1] - x[2])
+    np.testing.assert_allclose(donor[0], expected0)
+    np.testing.assert_allclose(donor[1], expected1)
+
+
+def test_current_to_pbest_p_is_validated() -> None:
+    for bad in (0.0, -0.1, 1.1, float("nan"), True):
+        with pytest.raises(ValidationError):
+            CurrentToPBestBase(p=bad)
+
+
+def test_midpoint_to_parent_mutant_repair() -> None:
+    repair = MidpointToParentMutantRepair()
+    with standalone(repair, problem=_sphere()):
+        repaired = repair.repair(
+            np.array([-4.0, 4.0, 0.5]),
+            parent=np.array([1.0, -1.0, -0.5]),
+            lb=np.array([-2.0, -2.0, -2.0]),
+            ub=np.array([2.0, 2.0, 2.0]),
+        )
+    np.testing.assert_allclose(repaired, [-0.5, 0.5, 0.5])
+
+
+def test_mutant_repair_runs_before_crossover() -> None:
+    seen: list[np.ndarray] = []
+
+    class FixedDonor(Base):
+        def __init__(self) -> None:
+            pass
+
+        def donor(
+            self,
+            x,
+            target_indices,
+            F,  # noqa: N803
+            *,
+            ranking,
+            archive,
+            n_differences,
+            rng,
+        ):
+            del F, ranking, archive, n_differences, rng
+            return np.tile(np.array([-5.0, 5.0]), (len(target_indices), 1))
+
+    class RecordingCrossover(Crossover):
+        n_children = 1
+
+        def __init__(self) -> None:
+            self.prob = 1.0
+
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            del bounds, rng
+            seen.append(np.asarray(parents_batch[:, 1, :], dtype=float).copy())
+            return parents_batch[:, 1:2, :].copy()
+
+    problem = _sphere()
+    de = DE(
+        FixedDonor(),
+        1,
+        RecordingCrossover(),
+        F=1.0,
+        mutant_repair=MidpointToParentMutantRepair(),
+    )
+    parents = np.array([[0.5, -0.5], [1.0, 1.0], [-1.0, 1.0], [0.25, 0.75]])
+    population = _population(
+        problem,
+        parents,
+        [[0.5], [2.0], [2.0], [0.625]],
+        template=de,
+    )
+    with standalone(de, problem=problem, rng=np.random.default_rng(4)):
+        de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+    expected = np.empty_like(parents)
+    for row, parent in enumerate(parents):
+        expected[row, 0] = 0.5 * (-2.0 + parent[0])
+        expected[row, 1] = 0.5 * (2.0 + parent[1])
+    np.testing.assert_allclose(seen[0], expected)
+
+
+def test_one_to_one_replacement_accepts_better_and_ties_and_keeps_ids() -> None:
+    problem = _sphere()
+    replacement = OneToOneReplacement()
+    population = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]],
+        [[0.0], [2.0], [4.0]],
+        ids=[10, 11, 12],
+    )
+    offspring = _population(
+        problem,
+        [[0.5, 0.5], [1.0, 1.0], [3.0, 3.0]],
+        [[0.5], [2.0], [6.0]],
+        ids=[20, 21, 22],
+        target_idx=[0, 1, 2],
+    )
+    with standalone(replacement, problem=problem):
+        result = replacement.replace(
+            population,
+            offspring,
+            parent_indices=np.array([0, 1, 2]),
+            comparator=SingleObjective(),
+        )
+    assert len(result) == 3
+    np.testing.assert_array_equal(result.get_array("id"), [10, 21, 12])
+    np.testing.assert_allclose(result.get_array("f")[:, 0], [0.0, 2.0, 4.0])
+
+
+def test_one_to_one_replacement_handles_maximize_and_constraints() -> None:
+    problem = _sphere(direction=1.0)
+    replacement = OneToOneReplacement()
+    population = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 1.0]],
+        [[-5.0], [-4.0]],
+        ids=[1, 2],
+    )
+    offspring = _population(
+        problem,
+        [[2.0, 2.0], [0.5, 0.5]],
+        [[-4.5], [-1.0]],
+        ids=[3, 4],
+    )
+    population = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 1.0]],
+        [[-5.0], [-4.0]],
+        ids=[10, 11],
+    )
+    offspring = _population(
+        problem,
+        [[2.0, 2.0], [0.5, 0.5]],
+        [[-4.5], [-5.0]],
+        ids=[30, 31],
+    )
+    with standalone(replacement, problem=problem):
+        result = replacement.replace(
+            population,
+            offspring,
+            parent_indices=np.array([0, 1]),
+            comparator=SingleObjective(),
+        )
+    np.testing.assert_array_equal(result.get_array("id"), [30, 11])
+    assert result.get_array("f")[0, 0] == pytest.approx(-4.5)
+    assert result.get_array("f")[1, 0] == pytest.approx(-4.0)
+
+    constrained = optional_constraint_sphere_problem()
+    with standalone(replacement, problem=constrained):
+        infeasible = _population(
+            constrained,
+            [[0.5, 0.5], [0.2, 0.2]],
+            [[0.5], [0.08]],
+            ids=[1, 2],
+            cv=[1.0, 0.0],
+        )
+        trial = _population(
+            constrained,
+            [[0.6, 0.6], [0.1, 0.1]],
+            [[0.72], [0.02]],
+            ids=[3, 4],
+            cv=[0.0, 2.0],
+        )
+        accepted = replacement.replace(
+            infeasible,
+            trial,
+            parent_indices=np.array([0, 1]),
+            comparator=SingleObjective(),
+        )
+    np.testing.assert_array_equal(accepted.get_array("id"), [3, 2])
+
+
+def test_dominance_replacement_relations_and_pure_pareto() -> None:
+    problem = Problem(
+        lambda x: np.asarray(x, dtype=float),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[0.0, 0.0],
+        ub=[10.0, 10.0],
+    )
+    replacement = DominanceReplacement()
+    population = _population(
+        problem,
+        [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]],
+        [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]],
+        ids=[1, 2, 3],
+    )
+    offspring = _population(
+        problem,
+        [[0.0, 0.0], [4.0, 4.0], [1.5, 2.5]],
+        [[0.0, 0.0], [4.0, 4.0], [2.5, 4.0]],
+        ids=[4, 5, 6],
+    )
+    with standalone(replacement, problem=problem):
+        result = replacement.replace(
+            population,
+            offspring,
+            parent_indices=np.array([0, 1, 2]),
+            comparator=NSGA2(),
+        )
+    # child 4 dominates parent 0 -> replaces it; child 5 dominated -> dropped;
+    # child 6 is non-dominated with parent 2 -> both kept (appended)
+    assert len(result) == 4
+    np.testing.assert_array_equal(result.get_array("id"), [4, 2, 3, 6])
+    assert result.get_array("f")[0, 0] == 0.0
+    assert result.get_array("f")[1, 0] == 2.0
+    assert result.get_array("f")[3, 0] == 2.5
+
+
+def test_dominance_replacement_keeps_equal_points_both() -> None:
+    problem = _sphere()
+    replacement = DominanceReplacement()
+    population = _population(
+        problem,
+        [[1.0, 1.0]],
+        [[1.0]],
+        ids=[1],
+    )
+    offspring = _population(
+        problem,
+        [[1.0, 1.0]],
+        [[1.0]],
+        ids=[2],
+    )
+    with standalone(replacement, problem=problem):
+        result = replacement.replace(
+            population,
+            offspring,
+            parent_indices=np.array([0]),
+            comparator=SingleObjective(),
+        )
+    np.testing.assert_array_equal(result.get_array("id"), [1, 2])
+
+
+def test_de_requires_component_roles_and_valid_settings() -> None:
+    with pytest.raises(ConfigurationError):
+        DE("rand", 1, Binomial())
+    with pytest.raises(ConfigurationError):
+        DE(RandomBase(), 1, "bin")
+    with pytest.raises(ConfigurationError):
+        DE(RandomBase(), 1, SBX_for_test())
+    with pytest.raises(ConfigurationError):
+        DE(RandomBase(), 1, Binomial(), replacement=OneToOneReplacement)
+    with pytest.raises(ValidationError):
+        DE(RandomBase(), 0, Binomial())
+    with pytest.raises(ValidationError):
+        DE(RandomBase(), True, Binomial())
+    with pytest.raises(ValidationError):
+        DE(RandomBase(), 1, Binomial(), F=-0.1)
+    with pytest.raises(ValidationError):
+        DE(RandomBase(), 1, Binomial(), F=float("nan"))
+    with pytest.raises(ValidationError):
+        DE(RandomBase(), 1, Binomial(), replaced_archive=-0.1)
+    with pytest.raises(ConfigurationError):
+        DE(RandomBase(), 1, Binomial(), F=0.5, control=NoOpControl())
+    with pytest.raises(ConfigurationError):
+        DE(
+            RandomBase(),
+            1,
+            Binomial(rate=0.9),
+            control=NoOpControl(),
+        )
+    with pytest.raises(ConfigurationError):
+        DE(RandomBase(), 1, BoundedCrossover(), control=NoOpControl())
+    with pytest.raises(ConfigurationError):
+        DE(RandomBase(), 1, Binomial(), mutant_repair=RandomBase())
+
+
+def SBX_for_test():
+    return sl.crossover.SBX(prob=0.9, eta=2.0)
+
+
+class NoOpControl(Control):
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def sample(self, population, parent_indices, *, rng):
+        self.calls += 1
+        return np.full(len(parent_indices), 0.5), np.full(len(parent_indices), 0.9)
+
+    def learn(
+        self,
+        population,
+        offspring,
+        *,
+        parent_indices,
+        F,  # noqa: N803
+        CR,  # noqa: N803
+        accepted,
+        comparator,
+    ):
+        del population, offspring, parent_indices, F, CR, accepted, comparator
+
+
+class BoundedCrossover(Crossover):
+    n_children = 1
+
+    def __init__(self) -> None:
+        self.prob = 1.0
+
+    def crossover_batch(self, parents_batch, bounds=None, rng=None):
+        del bounds, rng
+        return parents_batch[:, :1, :].copy()
+
+
+def test_de_registry_schema_roundtrip_and_defaults() -> None:
+    assert get("algorithm.DE") is DE
+    assert get("algorithm.GDE3") is GDE3
+    assert get("algorithm.de.RandomBase") is RandomBase
+    assert get("crossover.Binomial") is Binomial
+    assert get("crossover.Exponential") is Exponential
+    assert [role.name for role in roles_of(RandomBase)] == ["base"]
+    assert [role.name for role in roles_of(OneToOneReplacement)] == ["replacement"]
+    de = DE(RandomBase(), 2, Binomial())
+    assert pytest.approx(0.5) == de.F
+    assert de.replaced_archive == 0.0
+    assert de.population_size is None
+    spec = to_spec(de)
+    assert spec["type"] == "algorithm.DE"
+    rebuilt = build(spec)
+    assert type(rebuilt) is DE
+    assert rebuilt.n_differences == 2
+    assert pytest.approx(0.5) == rebuilt.F
+    assert isinstance(rebuilt.base, RandomBase)
+    assert isinstance(rebuilt.crossover, Binomial)
+    assert isinstance(rebuilt.replacement, OneToOneReplacement)
+
+
+def test_de_get_required_attrs_declares_child_columns() -> None:
+    algorithm = DE(RandomBase(), 1, Binomial())
+    attrs = {attr.name: attr for attr in algorithm.get_required_attrs(_sphere())}
+    assert set(attrs) == {"target_idx", "F", "CR"}
+    assert attrs["target_idx"].dtype == np.int64
+    assert attrs["F"].dtype == np.float64
+    assert attrs["CR"].dtype == np.float64
+
+
+def test_de_ask_carries_trial_columns_and_handles_partial_reversed_feedback() -> None:
+    problem = _sphere()
+    de = DE(RandomBase(), 1, Binomial(rate=0.9), F=0.5)
+    population = _population(
+        problem,
+        [[1.0, 1.0], [-1.0, -1.0], [0.5, -0.5], [0.0, 0.0]],
+        [[2.0], [2.0], [0.5], [0.0]],
+        template=de,
+    )
+    with standalone(de, problem=problem, rng=np.random.default_rng(1)):
+        candidates = de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        np.testing.assert_array_equal(candidates.get_array("target_idx"), [0, 1, 2, 3])
+        np.testing.assert_allclose(candidates.get_array("F"), 0.5)
+        np.testing.assert_allclose(candidates.get_array("CR"), 0.9)
+        candidates.update_array("f", np.full((4, 1), -1.0))
+        subset = candidates.extract([2, 0])
+        result = de.tell(population, subset, None, comparator=SingleObjective())
+    assert len(result) == 4
+    result_ids = result.get_array("id")
+    assert result_ids[0] == candidates.get_array("id")[0]
+    assert result_ids[2] == candidates.get_array("id")[2]
+    assert result_ids[1] == 1
+    assert result_ids[3] == 3
+    assert len(set(result_ids.tolist())) == 4
+
+
+def test_de_partial_feedback_keeps_unevaluated_parent_and_updates_control() -> None:
+    class RecordingControl(NoOpControl):
+        def __init__(self) -> None:
+            super().__init__()
+            self.learned: list[Any] = []
+
+        def learn(
+            self,
+            population,
+            offspring,
+            *,
+            parent_indices,
+            F,  # noqa: N803
+            CR,  # noqa: N803
+            accepted,
+            comparator,
+        ):
+            del population, offspring, F, CR, comparator
+            self.learned.append((parent_indices.copy(), accepted.copy()))
+
+    control = RecordingControl()
+    problem = _sphere()
+    de = DE(RandomBase(), 1, Binomial(), control=control)
+    population = _population(
+        problem,
+        [[1.0, 1.0], [-1.0, -1.0], [0.5, -0.5], [0.0, 0.0]],
+        [[2.0], [2.0], [0.5], [0.0]],
+        template=de,
+    )
+    with standalone(de, problem=problem, rng=np.random.default_rng(2)):
+        candidates = de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        candidates.update_array("f", np.array([[0.0], [-1.0], [0.0], [1.0]]))
+        subset = candidates.extract([3, 1])
+        result = de.tell(population, subset, None, comparator=SingleObjective())
+    np.testing.assert_array_equal(control.learned[-1][0], [3, 1])
+    np.testing.assert_array_equal(control.learned[-1][1], [False, True])
+    assert len(result) == 4
+
+
+def test_de_uses_control_sampled_parameters_and_forces_binomial_gene() -> None:
+    class FixedControl(Control):
+        def __init__(self, f: float, cr: float) -> None:
+            self.f = f
+            self.cr = cr
+
+        def sample(self, population, parent_indices, *, rng):
+            del population, rng
+            return (
+                np.full(len(parent_indices), self.f),
+                np.full(len(parent_indices), self.cr),
+            )
+
+        def learn(
+            self,
+            population,
+            offspring,
+            *,
+            parent_indices,
+            F,  # noqa: N803
+            CR,  # noqa: N803
+            accepted,
+            comparator,
+        ):
+            pass
+
+    problem = _sphere()
+    de = DE(
+        RandomBase(),
+        1,
+        Binomial(),
+        control=FixedControl(f=0.0, cr=0.0),
+    )
+    population = _population(
+        problem,
+        [[1.0, 1.0], [-1.0, -1.0], [0.5, -0.5], [0.0, 0.0]],
+        [[2.0], [2.0], [0.5], [0.0]],
+        template=de,
+    )
+    with standalone(de, problem=problem, rng=np.random.default_rng(5)):
+        candidates = de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+    np.testing.assert_allclose(candidates.get_array("F"), 0.0)
+    np.testing.assert_allclose(candidates.get_array("CR"), 0.0)
+    parents = population.get_array("x")
+    children = candidates.get_array("x")
+    for row in range(len(children)):
+        changed = np.sum(children[row] != parents[row])
+        assert changed <= 1
+
+
+def test_de_replaced_archive_is_available_to_base() -> None:
+    seen_archives: list[np.ndarray] = []
+
+    class RecordingBase(Base):
+        def __init__(self) -> None:
+            self.pass_count = 0
+
+        def donor(
+            self,
+            x,
+            target_indices,
+            F,  # noqa: N803
+            *,
+            ranking,
+            archive,
+            n_differences,
+            rng,
+        ):
+            seen_archives.append(np.asarray(archive, dtype=float).copy())
+            return np.asarray(x[target_indices], dtype=float).copy()
+
+    problem = _sphere()
+    base = RecordingBase()
+    de = DE(base, 1, Binomial(rate=1.0), F=1.0, replaced_archive=1.0)
+    population = _population(
+        problem,
+        [[1.0, 1.0], [-1.0, -1.0], [0.5, -0.5], [0.0, 0.0]],
+        [[2.0], [2.0], [0.5], [0.0]],
+        template=de,
+    )
+    with standalone(de, problem=problem, rng=np.random.default_rng(6)):
+        candidates = de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        # child equal to parent is accepted by the greedy tie rule
+        candidates.update_array("f", np.array([[1.0], [1.0], [0.4], [-0.5]]))
+        updated = de.tell(
+            population,
+            candidates.extract([0, 2]),
+            None,
+            comparator=SingleObjective(),
+        )
+        de.ask(
+            updated,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+    assert len(seen_archives[0]) == 0
+    assert len(seen_archives[-1]) == 2
+    np.testing.assert_allclose(seen_archives[-1], np.array([[1.0, 1.0], [0.5, -0.5]]))
+
+
+def test_de_population_size_cannot_grow_and_shrinks_on_tell() -> None:
+    problem = _sphere()
+    de = DE(RandomBase(), 1, Binomial(), population_size=3)
+    population = _population(
+        problem,
+        [[1.0, 1.0], [-1.0, -1.0], [0.5, -0.5], [0.0, 0.0], [0.25, 0.25]],
+        [[2.0], [2.0], [0.5], [0.0], [0.125]],
+        template=de,
+    )
+    with standalone(de, problem=problem, rng=np.random.default_rng(7)):
+        candidates = de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        assert len(candidates) == 3
+        candidates.update_array("f", np.full((3, 1), -1.0))
+        result = de.tell(population, candidates, None, comparator=SingleObjective())
+    assert len(result) == 3
+    assert len(population) == 5
+
+    growing = DE(RandomBase(), 1, Binomial(), population_size=6)
+    with (
+        standalone(growing, problem=problem, rng=np.random.default_rng(8)),
+        pytest.raises(ValidationError, match="cannot propose 6"),
+    ):
+        growing.ask(
+            population,
+            Archive(_attrs(problem, growing)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+
+
+def test_de_survivor_selection_runs_only_on_overflow() -> None:
+    recorded: list[tuple[int, int]] = []
+    overflow = DE(
+        RandomBase(),
+        1,
+        Binomial(rate=1.0),
+        replacement=DominanceReplacement(),
+    )
+
+    class RecordingSelection(Truncation):
+        def select(self, pool, n_survivors, rng=None, *, first_child=None, comparator):
+            recorded.append((len(pool), n_survivors))
+            return super().select(
+                pool,
+                n_survivors,
+                rng=rng,
+                first_child=first_child,
+                comparator=comparator,
+            )
+
+    overflow.survivor_selection = RecordingSelection()
+    problem = _sphere()
+    population = _population(
+        problem,
+        [[1.0, 1.0], [1.0, 0.5], [0.5, 1.0], [0.5, 0.5]],
+        [[1.0], [0.5], [0.5], [0.25]],
+        template=overflow,
+    )
+    # all equal points are non-dominated in a single-objective? comparator
+    # SingleObjective compares values: child better on two, tie on two.
+    with standalone(overflow, problem=problem, rng=np.random.default_rng(9)):
+        candidates = overflow.ask(
+            population,
+            Archive(_attrs(problem, overflow)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        candidates.update_array("f", np.array([[0.25], [0.4], [0.5], [0.25]]))
+        result = overflow.tell(
+            population, candidates, None, comparator=SingleObjective()
+        )
+    assert recorded[-1] == (6, 4)
+    assert len(result) == 4
+
+    recorded.clear()
+    standard = DE(RandomBase(), 1, Binomial(rate=1.0), population_size=4)
+    standard.survivor_selection = RecordingSelection()
+    population2 = _population(
+        problem,
+        [[1.0, 1.0], [-1.0, -1.0], [0.5, -0.5], [0.0, 0.0]],
+        [[2.0], [2.0], [0.5], [0.0]],
+        template=standard,
+    )
+    with standalone(standard, problem=problem, rng=np.random.default_rng(10)):
+        candidates = standard.ask(
+            population2,
+            Archive(_attrs(problem, standard)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        candidates.update_array("f", np.full((4, 1), -1.0))
+        standard.tell(population2, candidates, None, comparator=SingleObjective())
+    assert recorded == []
+
+
+def test_de_survivor_selection_wrong_count_is_refused() -> None:
+    class ShortSelection(Truncation):
+        def select(self, pool, n_survivors, rng=None, *, first_child=None, comparator):
+            return super().select(
+                pool,
+                max(0, n_survivors - 1),
+                rng=rng,
+                first_child=first_child,
+                comparator=comparator,
+            )
+
+    problem = _sphere()
+    de = DE(
+        RandomBase(),
+        1,
+        Binomial(),
+        replacement=DominanceReplacement(),
+        population_size=3,
+    )
+    de.survivor_selection = ShortSelection()
+    population = _population(
+        problem,
+        [[1.0, 1.0], [-1.0, -1.0], [0.5, -0.5], [0.0, 0.0]],
+        [[2.0], [2.0], [0.5], [0.0]],
+        template=de,
+    )
+    with standalone(de, problem=problem, rng=np.random.default_rng(11)):
+        candidates = de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        with pytest.raises(ValidationError, match="survivor"):
+            de.tell(population, candidates, None, comparator=SingleObjective())
+
+
+def test_de_check_problem_refuses_categorical_and_accepts_integer() -> None:
+    de = DE(RandomBase(), 1, Binomial())
+    categorical = Problem(
+        lambda x: np.array([0.0]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[
+            sl.ContinuousVariable(0.0, 1.0),
+            CategoricalVariable(["a", "b", "c"]),
+        ],
+    )
+    from saealib.core import ProblemView
+
+    diagnostics = de.check_problem(ProblemView(categorical), None)
+    assert diagnostics
+    assert diagnostics[0].severity is sl.Severity.ERROR
+    assert "categorical" in diagnostics[0].message
+
+    integer = Problem(
+        lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+    )
+    assert de.check_problem(ProblemView(integer), None) == ()
+
+
+def test_de_runtime_handles_integer_variables_and_maximization(checked_runtime) -> None:
+    problem = Problem(
+        lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[IntegerVariable(-2, 2), IntegerVariable(-2, 2)],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=DE(RandomBase(), 1, Binomial())),
+        initializer=sl.initializer.LHS(4, 4),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=4) as runtime:
+        runtime.run()
+        population = runtime.optimizer.observation.population
+        x = population.get_array("x")
+        assert np.all(x == np.rint(x))
+        assert np.all(x >= -2.0) and np.all(x <= 2.0)
+
+    max_problem = Problem(
+        lambda x: np.array([-float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    max_de = DE(
+        CurrentToBestBase(),
+        1,
+        Binomial(rate=0.9),
+        F=0.5,
+    )
+    max_opt = Optimizer(
+        max_problem,
+        strategy=Direct(algorithm=max_de),
+        initializer=FixedRows([[2.0, 2.0], [1.5, 1.5], [0.0, 0.0], [-1.0, 1.0]]),
+        termination=max_gen(3),
+    )
+    with checked_runtime(max_opt, seed=8) as runtime:
+        runtime.run()
+        f = runtime.optimizer.observation.population.get_array("f")[:, 0]
+    assert f.max() >= -4.0
+
+
+def test_de_runtime_handles_constraints(checked_runtime) -> None:
+    problem = optional_constraint_sphere_problem(constrained=True)
+    de = DE(RandomBase(), 1, Binomial(rate=0.9), F=0.5)
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=de),
+        initializer=FixedRows([[0.5, 0.5], [-0.5, -0.5], [0.1, 0.1], [0.8, 0.8]]),
+        termination=max_gen(3),
+    )
+    with checked_runtime(optimizer, seed=5) as runtime:
+        runtime.run()
+        population = runtime.optimizer.observation.population
+        cv = population.get_array("cv")
+        assert np.any(cv == 0.0)
+
+
+def test_de_runtime_population_size_change_and_invalid_value(checked_runtime) -> None:
+    problem = sphere_problem_bounded_by_five()
+    de = DE(RandomBase(), 1, Binomial(), population_size=4)
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=de),
+        initializer=sl.initializer.LHS(6, 6),
+        termination=max_gen(4),
+    )
+    with checked_runtime(optimizer, seed=6, on_rejection="stop") as runtime:
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) == 6
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) == 4
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 3))
+        runtime.step()
+        assert len(runtime.optimizer.observation.population) == 3
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 0))
+        with pytest.raises(sl.ReplacementRejectedError):
+            runtime.step()
+        assert runtime.optimizer.strategy.algorithm.population_size == 3
+
+
+def test_de_runtime_refuses_population_growth_beyond_current_rows(
+    checked_runtime,
+) -> None:
+    problem = sphere_problem_bounded_by_five()
+    de = DE(RandomBase(), 1, Binomial(), population_size=4)
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=de),
+        initializer=FixedRows([[0.1, 0.1], [0.2, 0.2], [0.3, 0.3], [0.4, 0.4]]),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=7, on_rejection="stop") as runtime:
+        runtime.step()
+        runtime.request(SetParameter("strategy.algorithm", "population_size", 5))
+        with pytest.raises(sl.ReplacementRejectedError, match="cannot grow"):
+            runtime.step()
+        assert runtime.optimizer.strategy.algorithm.population_size == 4
+
+
+def test_de_runtime_supports_partial_feedback_from_a_planner(checked_runtime) -> None:
+    from saealib.evaluation_planner import EvaluateAll, EvaluationPlan
+
+    class PrefixPlanner(EvaluateAll):
+        def plan(self, candidates, acquisition):
+            del acquisition
+            ids = np.asarray(candidates.get_array("id"), dtype=np.int64)[:2]
+            return EvaluationPlan.of(ids)
+
+    problem = sphere_problem_bounded_by_five()
+    de = DE(RandomBase(), 1, Binomial(rate=0.9), F=0.5)
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=de, evaluation_planner=PrefixPlanner()),
+        initializer=sl.initializer.LHS(6, 6),
+        termination=max_gen(3),
+    )
+    with checked_runtime(optimizer, seed=13) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        assert len(observation.population) == 6
+        ids = observation.population.get_array("id")
+        assert len(set(ids.tolist())) == len(ids)
+        assert observation.fe == 6 + 3 * 2
+
+
+def test_de_runtime_refuses_categorical_problem_before_running() -> None:
+    problem = Problem(
+        lambda x: np.array([float(np.sum(np.asarray(x[:1], dtype=float)))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        variables=[
+            sl.ContinuousVariable(0.0, 1.0),
+            CategoricalVariable(["a", "b", "c"]),
+        ],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=DE(RandomBase(), 1, Binomial())),
+        initializer=sl.initializer.LHS(4, 4),
+        termination=max_gen(1),
+    )
+    with pytest.raises(ConfigurationError, match="categorical"):
+        optimizer.create_runtime(seed=1)
+
+
+def test_de_accepts_a_bounds_repair_part_as_mutant_repair() -> None:
+    problem = _sphere()
+    de = DE(
+        RandomBase(),
+        1,
+        Binomial(rate=1.0),
+        F=1.0,
+        mutant_repair=BoundReflect(),
+    )
+    population = _population(
+        problem,
+        [[1.0, 1.0], [-1.0, -1.0], [0.5, -0.5], [0.0, 0.0]],
+        [[2.0], [2.0], [0.5], [0.0]],
+        template=de,
+    )
+    with standalone(de, problem=problem, rng=np.random.default_rng(14)):
+        candidates = de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        candidates.update_array("f", np.full((4, 1), -1.0))
+        result = de.tell(population, candidates, None, comparator=SingleObjective())
+    assert len(result) == 4
+
+
+def test_de_archive_capacity_limits_replaced_parents() -> None:
+    seen_archives: list[np.ndarray] = []
+
+    class RecordingBase(Base):
+        def __init__(self) -> None:
+            pass
+
+        def donor(
+            self,
+            x,
+            target_indices,
+            F,  # noqa: N803
+            *,
+            ranking,
+            archive,
+            n_differences,
+            rng,
+        ):
+            del F, ranking, n_differences, rng
+            seen_archives.append(np.asarray(archive, dtype=float).copy())
+            return np.asarray(x[target_indices], dtype=float).copy()
+
+    problem = _sphere()
+    de = DE(
+        RecordingBase(),
+        1,
+        Binomial(rate=1.0),
+        F=1.0,
+        replaced_archive=0.5,
+    )
+    population = _population(
+        problem,
+        [[1.0, 1.0], [-1.0, -1.0], [0.5, -0.5], [0.0, 0.0]],
+        [[2.0], [2.0], [0.5], [0.0]],
+        template=de,
+    )
+    with standalone(de, problem=problem, rng=np.random.default_rng(15)):
+        candidates = de.ask(
+            population,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+        candidates.update_array("f", np.full((4, 1), -1.0))
+        updated = de.tell(population, candidates, None, comparator=SingleObjective())
+        de.ask(
+            updated,
+            Archive(_attrs(problem, de)),
+            n_offspring=None,
+            comparator=SingleObjective(),
+        )
+    assert len(seen_archives[-1]) == 2
+
+
+def test_de_default_parallel_ask_is_disabled() -> None:
+    assert DE(RandomBase(), 1, Binomial())._allows_concurrent_asks is False
+
+
+def test_gde3_defaults_use_dominance_and_pure_pareto() -> None:
+    gde = GDE3()
+    assert isinstance(gde.base, RandomBase)
+    assert isinstance(gde.crossover, Binomial)
+    assert isinstance(gde.replacement, DominanceReplacement)
+    assert isinstance(gde.survivor_selection, Truncation)
+    assert gde.n_differences == 1
+    assert pytest.approx(0.5) == gde.F
+
+
+def test_gde3_runs_on_biobjective_problem_and_keeps_population_size(
+    checked_runtime,
+) -> None:
+    problem = sl.benchmarks.zdt1(5)
+    gde = GDE3()
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=gde),
+        initializer=FixedRows(
+            [
+                [0.2, 0.2, 0.2, 0.2, 0.2],
+                [0.4, 0.4, 0.4, 0.4, 0.4],
+                [0.6, 0.6, 0.6, 0.6, 0.6],
+                [0.8, 0.8, 0.8, 0.8, 0.8],
+            ]
+        ),
+        termination=max_gen(3),
+    )
+    with checked_runtime(optimizer, seed=12) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        assert len(observation.population) == 4
+        ids = observation.population.get_array("id")
+        assert len(set(ids.tolist())) == len(ids)
+        f = observation.population.get_array("f")
+        assert np.isfinite(f).all()
+
+
+def test_gde3_configuration_roundtrip() -> None:
+    gde = GDE3(F=0.4, replaced_archive=0.5)
+    spec = to_spec(gde)
+    rebuilt = build(spec)
+    assert type(rebuilt) is GDE3
+    assert pytest.approx(0.4) == rebuilt.F
+    assert rebuilt.replaced_archive == pytest.approx(0.5)
+    assert isinstance(rebuilt.replacement, DominanceReplacement)

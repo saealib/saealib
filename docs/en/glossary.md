@@ -78,6 +78,12 @@ history table
 prediction channel
     Renamed to {term}`predicted quantity`.
 
+donor
+    The trial vector before crossover in differential evolution, built from a base vector and weighted difference pairs. `sl.algorithm.DE` combines each target with its donor through `sl.crossover.Binomial` or `sl.crossover.Exponential`.
+
+replaced archive
+    The design vectors of parents replaced by trial children in differential evolution, kept up to the fraction set by `replaced_archive` on `sl.algorithm.DE` and available to its base policy.
+
 history channel
     Renamed to {term}`history table`.
 ```

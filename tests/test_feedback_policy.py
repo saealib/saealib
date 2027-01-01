@@ -16,7 +16,7 @@ from saealib.feedback import (
     SelectionPolicy,
     TrueOnly,
 )
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 
 def _state():
@@ -120,7 +120,7 @@ def test_j6_true_source_precedes_surrogate():
     )
     result = Mixed().build(
         state.offspring,
-        SurrogatePrediction({"objective": PredictionChannel(np.array([[5.0], [6.0]]))}),
+        SurrogatePrediction({"objective": PredictedQuantity(np.array([[5.0], [6.0]]))}),
         evaluation,
         [],
         **feedback_call_arguments(state),
@@ -137,7 +137,7 @@ def test_j6_materialize_preserves_unsorted_candidate_order():
     )
     result = Mixed().build(
         candidates,
-        SurrogatePrediction({"objective": PredictionChannel(np.array([[6.0], [5.0]]))}),
+        SurrogatePrediction({"objective": PredictedQuantity(np.array([[6.0], [5.0]]))}),
         evaluation,
         [],
         **feedback_call_arguments(state),
@@ -152,7 +152,7 @@ def test_j6_comparator_fallback_is_imputed():
     result = ComparatorWorstFallback().build(
         state.offspring,
         SurrogatePrediction(
-            {"objective": PredictionChannel(np.array([[1.0], [np.nan]]))}
+            {"objective": PredictedQuantity(np.array([[1.0], [np.nan]]))}
         ),
         None,
         [],
@@ -165,7 +165,7 @@ def test_j6_comparator_fallback_is_imputed():
 def test_j6_materializes_feedback_values():
     state = _state()
     values = np.array([[4.0], [6.0]])
-    prediction = SurrogatePrediction({"objective": PredictionChannel(values)})
+    prediction = SurrogatePrediction({"objective": PredictedQuantity(values)})
     result = Mixed().build(
         state.offspring, prediction, None, [], **feedback_call_arguments(state)
     )
@@ -215,7 +215,7 @@ def test_j6_existing_builders_keep_visible_behavior():
     np.testing.assert_array_equal(result.candidate_ids, [10])
     np.testing.assert_array_equal(result.source, [0])
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[5.0], [6.0]]))}
+        {"objective": PredictedQuantity(np.array([[5.0], [6.0]]))}
     )
     predicted = Predicted().build(
         state.offspring, prediction, None, [], **feedback_call_arguments(state)
@@ -237,7 +237,7 @@ def test_true_infinities_are_usable_but_infinite_predictions_are_not():
         candidate_ids=np.array([10, 11]),
     )
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[7.0], [8.0]]))}
+        {"objective": PredictedQuantity(np.array([[7.0], [8.0]]))}
     )
     for builder in (TrueOnly(), Mixed()):
         result = builder.build(
@@ -264,7 +264,7 @@ def test_true_infinities_are_usable_but_infinite_predictions_are_not():
     np.testing.assert_array_equal(observed.evaluated_mask, [True, True])
 
     infinite_prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[np.inf], [6.0]]))}
+        {"objective": PredictedQuantity(np.array([[np.inf], [6.0]]))}
     )
     predicted = Mixed().build(
         state.offspring,
@@ -283,7 +283,7 @@ def test_comparator_worst_fallback_uses_the_worst_finite_population_value() -> N
     state = _state()
     state.population.update_rows(np.array([0, 1]), {"f": np.array([[1.0], [np.inf]])})
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[np.nan], [np.nan]]))}
+        {"objective": PredictedQuantity(np.array([[np.nan], [np.nan]]))}
     )
     result = ComparatorWorstFallback().build(
         state.offspring,

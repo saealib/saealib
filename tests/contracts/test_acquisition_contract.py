@@ -17,7 +17,7 @@ from saealib.acquisition.batch import BatchExpectedImprovement
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate.manager import Global
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 
 def _archive() -> Archive:
@@ -31,19 +31,19 @@ def _archive() -> Archive:
 
 def test_prediction_owns_arrays_and_normalizes_dtype() -> None:
     value = np.array([[1]], dtype=np.int32)
-    pred = SurrogatePrediction(channels={"objective": PredictionChannel(value)})
+    pred = SurrogatePrediction(quantities={"objective": PredictedQuantity(value)})
     value[0, 0] = 9
     assert pred.value.dtype == np.float64
     assert pred.value.flags.owndata
     assert pred.value[0, 0] == 1
 
 
-def test_prediction_rejects_channel_row_mismatch() -> None:
+def test_prediction_rejects_quantity_row_mismatch() -> None:
     with pytest.raises(ValidationError):
         SurrogatePrediction(
-            channels={
-                "a": PredictionChannel(np.zeros((2, 1))),
-                "b": PredictionChannel(np.zeros((3, 1))),
+            quantities={
+                "a": PredictedQuantity(np.zeros((2, 1))),
+                "b": PredictedQuantity(np.zeros((3, 1))),
             }
         )
 
@@ -83,10 +83,10 @@ def test_pointwise_empty_batch_is_owned_float64_and_does_not_prepare() -> None:
     assert acq.prepares == 0
 
 
-def test_composite_rejects_missing_channel_before_combining() -> None:
+def test_composite_rejects_missing_quantity_before_combining() -> None:
     acq = Composite({"constraint": MeanPrediction()}, lambda scores: scores[0])
     pred = SurrogatePrediction.objective(np.zeros((2, 1)))
-    with pytest.raises(ValidationError, match="missing configured channel"):
+    with pytest.raises(ValidationError, match="missing configured quantity"):
         acq.evaluate(np.zeros((2, 1)), pred, _archive(), **acquisition_call_arguments())
 
 
@@ -194,7 +194,7 @@ def test_batch_expected_improvement_validates_joint_prediction_contract() -> Non
             candidates,
             SurrogatePrediction(
                 {
-                    "objective": PredictionChannel(
+                    "objective": PredictedQuantity(
                         np.zeros((2, 1)), np.ones((2, 1)), covariance=np.eye(1)
                     )
                 }
@@ -207,44 +207,44 @@ def test_batch_expected_improvement_validates_joint_prediction_contract() -> Non
 @pytest.mark.parametrize(
     "factory",
     [
-        lambda: PredictionChannel(np.zeros((2, 1)), covariance=np.zeros(1)),
-        lambda: PredictionChannel(np.zeros((2, 1)), samples=np.zeros(1)),
+        lambda: PredictedQuantity(np.zeros((2, 1)), covariance=np.zeros(1)),
+        lambda: PredictedQuantity(np.zeros((2, 1)), samples=np.zeros(1)),
     ],
 )
-def test_prediction_channel_auxiliary_arrays_align_with_values(factory: Any) -> None:
+def test_prediction_quantity_auxiliary_arrays_align_with_values(factory: Any) -> None:
     with pytest.raises(ValidationError, match="same leading dimension"):
         factory()
 
 
-def test_prediction_validates_names_optional_arrays_and_channel_projection() -> None:
+def test_prediction_validates_names_optional_arrays_and_quantity_projection() -> None:
     with pytest.raises(ValidationError, match="non-empty"):
-        SurrogatePrediction({"": PredictionChannel(np.zeros((1, 1)))})
-    with pytest.raises(ValidationError, match="not a PredictionChannel"):
+        SurrogatePrediction({"": PredictedQuantity(np.zeros((1, 1)))})
+    with pytest.raises(ValidationError, match="not a PredictedQuantity"):
         SurrogatePrediction(cast(Any, {"objective": np.zeros((1, 1))}))
     with pytest.raises(ValidationError, match="prediction x"):
         SurrogatePrediction(
-            {"objective": PredictionChannel(np.zeros((2, 1)))},
+            {"objective": PredictedQuantity(np.zeros((2, 1)))},
             x=np.zeros((1, 1)),
         )
     with pytest.raises(ValidationError, match="prediction label"):
         SurrogatePrediction(
-            {"objective": PredictionChannel(np.zeros((2, 1)))},
+            {"objective": PredictedQuantity(np.zeros((2, 1)))},
             label=np.zeros(1),
         )
 
     prediction = SurrogatePrediction(
         {
-            "objective": PredictionChannel(np.zeros((2, 1))),
-            "win_rate": PredictionChannel(np.ones((2, 1))),
+            "objective": PredictedQuantity(np.zeros((2, 1))),
+            "win_rate": PredictedQuantity(np.ones((2, 1))),
         },
         label=np.array([0, 1]),
     )
     assert not prediction.has_uncertainty
     assert prediction.has_label
-    projected = prediction.select_channel("win_rate", as_objective=False)
-    assert set(projected.channels) == {"win_rate"}
+    projected = prediction.select_quantity("win_rate", as_objective=False)
+    assert set(projected.quantities) == {"win_rate"}
     with pytest.raises(KeyError):
-        prediction.select_channel("missing")
+        prediction.select_quantity("missing")
 
 
 @pytest.mark.parametrize(

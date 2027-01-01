@@ -619,7 +619,7 @@ class ComponentMeta(ABCMeta):
             _check_access_declaration(cls, name, value)
             clear_access_cache(cls)
         if name in (
-            "channels",
+            "quantities",
             "accepts",
             "requires_uncertainty",
             "reads_targets",
@@ -696,7 +696,7 @@ class Component(metaclass=ComponentMeta):
         if name in _RESERVED_NAMES:
             _refuse_reserved("assign", self, name)
         _invalidate_default_owner(self, name)
-        if name in ("reads_targets", "channel", "channels"):
+        if name in ("reads_targets", "channel", "quantities"):
             from saealib.acquisition.base import (
                 AcquisitionFunction,
                 _validate_declaration_assignment,

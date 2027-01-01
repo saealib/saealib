@@ -28,27 +28,27 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 
 `evaluate()`か`score()`を定義するクラスは、クラス属性を2つ宣言します。宣言がなければ、クラスを定義した時点で`ConfigurationError`になり、選べる行がメッセージに表示されます。どちらのメソッドも上書きしないサブクラスは、値を継承します。
 
-- `accepts`：採点で読める予測の種類のタプルです。`"objective"`は目的値、`"score"`は大きいほど良いラベルや順位、`"constraint"`は制約値です。予測を読まない場合は`()`にします。複数チャンネルを読む場合はチャンネル名ごとに種類を対応付けたマッピングにします。予測の種類は[sl.surrogate.training_set.TrainingSet](training_set.md)の`target_kind`で決まります。
+- `accepts`：採点で読める予測の種類のタプルです。`"objective"`は目的値、`"score"`は大きいほど良いラベルや順位、`"constraint"`は制約値です。予測を読まない場合は`()`にします。複数予測量を読む場合は予測量名ごとに種類を対応付けたマッピングにします。予測の種類は[sl.surrogate.training_set.TrainingSet](training_set.md)の`target_kind`で決まります。
 - `requires_uncertainty`：採点に`SurrogatePrediction.std`が必要かどうかです。
 
-読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、`create_runtime()`と実行中の変更で拒否されます。`sl.acquisition.Composite`は、2つの値を中の獲得関数から求めます。`evaluate()`を上書きしたサブクラスでは宣言が必要で、そのチャンネルと各部品の両方で検査されます。
+読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、`create_runtime()`と実行中の変更で拒否されます。`sl.acquisition.Composite`は、2つの値を中の獲得関数から求めます。`evaluate()`を上書きしたサブクラスでは宣言が必要で、その予測量と各部品の両方で検査されます。
 
-省略できる`channels`は、獲得関数が読む予測チャンネルの名前のtupleで、既定は`("objective",)`です。サロゲートマネージャーがそのチャンネルを返さないと分かっている獲得関数は拒否されます。チャンネルの名前と中身は変わりません。ほかのチャンネルは名前で読めるままです。組み込みの`evaluate()`はどこから呼ばれても宣言チャンネルを読みます。利用者独自の`evaluate()`は、渡された予測が指すチャンネルを読みます。`score()`の直接呼び出しもそのチャンネルを読みます。`sl.acquisition.Composite`の中の各部品は、担当するチャンネルを`"objective"`という名前で受け取ります。別のチャンネルを宣言した部品は拒否されます。
+省略できる`quantities`は、獲得関数が読む予測量の名前のtupleで、既定は`("objective",)`です。サロゲートマネージャーがその予測量を返さないと分かっている獲得関数は拒否されます。予測量の名前と中身は変わりません。ほかの予測量は名前で読めるままです。組み込みの`evaluate()`はどこから呼ばれても宣言予測量を読みます。利用者独自の`evaluate()`は、渡された予測が指す予測量を読みます。`score()`の直接呼び出しもその予測量を読みます。`sl.acquisition.Composite`の中の各部品は、担当する予測量を`"objective"`という名前で受け取ります。別の予測量を宣言した部品は拒否されます。
 
-`score()`の中で`SurrogatePrediction(...)`、`dataclasses.replace(...)`、`select_channel()`から作った予測は新しい予測です。その`value`は新しい予測の`"objective"`を読みます。作ったチャンネルの中身が採点中の予測と種類が違う場合は、そのチャンネルに`kind=`を指定します。
+`score()`の中で`SurrogatePrediction(...)`、`dataclasses.replace(...)`、`select_quantity()`から作った予測は新しい予測です。その`value`は新しい予測の`"objective"`を読みます。作った予測量の中身が採点中の予測と種類が違う場合は、その予測量に`kind=`を指定します。
 
 ```python
 import numpy as np
 import saealib as sl
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 class ValueMean(sl.acquisition.MeanPrediction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
 
 prediction = SurrogatePrediction({
-    "objective": PredictionChannel(np.array([[10.0], [20.0]])),
-    "value": PredictionChannel(np.array([[2.0], [1.0]])),
+    "objective": PredictedQuantity(np.array([[10.0], [20.0]])),
+    "value": PredictedQuantity(np.array([[2.0], [1.0]])),
 })
 scores = ValueMean().evaluate(
     np.zeros((2, 1)), prediction, None, rng=np.random.default_rng(0)
@@ -144,7 +144,7 @@ optimizer = Optimizer(
 2目的とも最小化する問題で`sl.acquisition.MeanPrediction(weights=[2.0, 1.0])`を使うと、予測が`(1, 4)`の候補のスコアは`-6`、`(3, 1)`の候補は`-7`となり、前者を優先します。重みがなければ後者を優先します。
 `sl.acquisition.MaxUncertainty`は、重み × 標準偏差を合計し、方向は使いません。
 
-重みは、有限で負でない値を目的ごとに1つ渡します。制約値のチャンネルを読む`sl.acquisition.MaxUncertainty`には、制約ごとに1つ渡します。
+重みは、有限で負でない値を目的ごとに1つ渡します。制約値の予測量を読む`sl.acquisition.MaxUncertainty`には、制約ごとに1つ渡します。
 重み`0`の目的は、予測が`nan`や無限大でも合計から除かれます。少なくとも1つは正の値にします。
 それ以外の値は`ValidationError`になります。重みの数が違う場合は、`create_runtime()`または変更の適用時に拒否されます。独自のサロゲートマネージャーや、制約値を返す独自の学習データの集合では、最初の採点で予測の列数と比べ、`ValidationError`を送出します。
 予測値がラベルまたは順位の場合、列は目的に対応しないため、重みは使いません。

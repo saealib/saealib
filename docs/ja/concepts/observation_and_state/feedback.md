@@ -51,9 +51,9 @@ build(
 
 `sl.feedback.TrueOnly`は真の評価で完了した行だけを返します。
 `+inf`または`-inf`を返す真の評価も値として扱われます。`sl.feedback.TrueOnly`と`sl.feedback.Mixed`はその行を`evaluated_mask`がtrue、出所が真の値として保持し、真の値を利用できなくするのはNaNだけです。
-`sl.feedback.Predicted`は候補全体に目的の予測チャンネルを返し、各行の`evaluated_mask`はfalseです。予測に`"objective"`チャンネルが必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
+`sl.feedback.Predicted`は候補全体に目的の予測量を返し、各行の`evaluated_mask`はfalseです。予測に`"objective"`予測量が必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
 `sl.feedback.Mixed`は真の評価を優先し、残りの行を目的予測で補います。無限大の予測は利用できない値のままなので`sl.feedback.Mixed`は使いません。`sl.feedback.Predicted`は予測値をそのまま返します。
-サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に`"objective"`チャンネルはありません。このとき`sl.strategy.IndividualBased`は、値を持つ行だけを`sl.algorithm.Algorithm.tell()`へ渡し、評価した行がなければ呼び出しません。
+サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に`"objective"`予測量はありません。このとき`sl.strategy.IndividualBased`は、値を持つ行だけを`sl.algorithm.Algorithm.tell()`へ渡し、評価した行がなければ呼び出しません。
 `sl.algorithm.PSO`には、どの戦略とビルダーでも、すべての粒子の行を渡します。ビルダーが値を返さなかった粒子の行は、`f`と`g`がNaN、`cv`が無限大です（[sl.algorithm.Algorithm](../search_algorithms/algorithm.md)を参照）。
 このようなサロゲートでは、`sl.algorithm.Pymoo`と`sl.algorithm.DeapGenerateUpdate`は、`allow_partial_tell=True`でない限り全候補の評価を必要とするため、評価しない候補が残る計画は拒否されます。DEAPの`cma.Strategy`と`cma.StrategyOnePlusLambda`は候補数が固定されています。組み込みの評価plannerとサロゲートマネージャを使う場合、`create_runtime()`が評価の前に構成を拒否し、実行中の変更は適用時に拒否します。それ以外では、候補が決まった時点で`ConfigurationError`を送出します。このとき初期点の評価は済んでいますが、その世代の候補はまだ評価していません。
 `evaluation_planner`を明示すると`evaluation_ratio`より優先されるため、`evaluation_ratio=1.0`にしても全候補の評価にはなりません。その場合は`sl.evaluation_planner.EvaluateAll()`を使います。アルゴリズムの`allow_partial_tell=True`や`sl.feedback.ComparatorWorstFallback()`でも拒否を避けられます。

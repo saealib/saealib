@@ -40,7 +40,7 @@ from saealib.feedback import (
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.registry import build, to_spec
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 
 def _problem(n_obj: int = 1) -> Problem:
@@ -78,7 +78,7 @@ def _population() -> Population:
 
 def _prediction() -> SurrogatePrediction:
     return SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[4.0], [6.0]]))}
+        {"objective": PredictedQuantity(np.array([[4.0], [6.0]]))}
     )
 
 
@@ -204,7 +204,7 @@ def test_the_fallback_borrows_the_population_and_comparator_it_is_given() -> Non
     population = _population()
     population.update_rows(np.array([0, 1]), {"f": np.array([[1.0], [3.0]])})
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[1.0], [np.nan]]))}
+        {"objective": PredictedQuantity(np.array([[1.0], [np.nan]]))}
     )
     builder = ComparatorWorstFallback(Mixed())
     borrowed = _borrowed(population)

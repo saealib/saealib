@@ -24,11 +24,11 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib.acquisition.ehvi import EHVI
 from saealib.acquisition.parego import ParEGO
 from saealib.execution.driving import StepStatus
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 MOO_PREDICTION = SurrogatePrediction(
     {
-        "objective": PredictionChannel(
+        "objective": PredictedQuantity(
             np.array([[0.5, 1.0], [1.5, 0.5]]),
             std=np.array([[0.25, 0.25], [0.25, 0.25]]),
         )

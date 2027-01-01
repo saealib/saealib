@@ -53,7 +53,7 @@ from saealib.surrogate.metric import (
     RMSE,
     SpearmanCorrelation,
 )
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.rbf import RBF
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import (
@@ -275,8 +275,8 @@ register_role(_ComparisonOnly, roles_of(ComparisonSurrogate)[0])
 
 
 class ChildManager(SurrogateManager):
-    def __init__(self, events=None, *, channel="objective", value=1.0) -> None:
-        self.events, self.channel, self.value = events, channel, value
+    def __init__(self, events=None, *, quantity="objective", value=1.0) -> None:
+        self.events, self.quantity, self.value = events, quantity, value
 
     def _log(self, *event):
         if self.events is not None:
@@ -301,11 +301,11 @@ class ChildManager(SurrogateManager):
             encoder,
             self.progress,
         )
-        channel = PredictionChannel(
+        quantity = PredictedQuantity(
             value=np.full((len(xs), 1), self.value),
             std=np.full((len(xs), 1), self.value + 0.5),
         )
-        return SurrogatePrediction(channels={self.channel: channel})
+        return SurrogatePrediction(quantities={self.quantity: quantity})
 
     def on_generation_end(self, gen, archive) -> None:
         self._log("on_generation_end", gen, archive)
@@ -480,13 +480,13 @@ def test_composite_builtin_children_forward_arguments_and_positions() -> None:
             manager.managers["alpha"].last_accuracy.metrics
             != evaluator.evaluate(surrogate_a, archive.x, archive.f).metrics
         )
-        expected_channels = {
+        expected_quantities = {
             "alpha": (np.full((2, 1), 1.25), np.full((2, 1), 0.25)),
             "beta": (np.full((2, 1), np.mean(archive.f) + 10.0), np.full((2, 1), 0.5)),
         }
-        for name, (value, std) in expected_channels.items():
-            _close(pred.channels[name].value, value)
-            _close(pred.channels[name].std, std)
+        for name, (value, std) in expected_quantities.items():
+            _close(pred.quantities[name].value, value)
+            _close(pred.quantities[name].std, std)
         comps = [manager, *manager.managers.values()]
         comps += [
             c for m in manager.managers.values() for c in (m.training_set, m.surrogate)
@@ -541,12 +541,12 @@ def test_composite_small_child_receives_all_arguments_and_generation_end() -> No
         and child_a.last_accuracy is not None
     )
     assert (
-        prediction.channels["a"].value[0, 0] == 1.0
-        and prediction.channels["a"].std[0, 0] == 1.5
+        prediction.quantities["a"].value[0, 0] == 1.0
+        and prediction.quantities["a"].std[0, 0] == 1.5
     )
     assert (
-        prediction.channels["b"].value[0, 0] == 2.0
-        and prediction.channels["b"].std[0, 0] == 2.5
+        prediction.quantities["b"].value[0, 0] == 2.0
+        and prediction.quantities["b"].std[0, 0] == 2.5
     )
     profile = Composite(
         {
@@ -561,7 +561,7 @@ def test_composite_small_child_receives_all_arguments_and_generation_end() -> No
         manager=profile,
     )
     assert profile.last_accuracy is None
-    broken = Composite({"a": ChildManager(channel="win_rate"), "b": ChildManager()})
+    broken = Composite({"a": ChildManager(quantity="win_rate"), "b": ChildManager()})
     _refused(
         "objective",
         lambda: _step(

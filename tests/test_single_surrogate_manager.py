@@ -181,7 +181,7 @@ def test_full_objective_and_constraint_targets_run_per_candidate(
     assert archive.get_array("g").shape[1] == 1
 
 
-def test_named_channels_hold_all_objective_and_constraint_columns() -> None:
+def test_named_quantities_hold_all_objective_and_constraint_columns() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
     archive = archive_from_rows(ARCHIVE_X, f=ARCHIVE_F, g=ARCHIVE_G)
     manager = Single(_model(), targets=["f", "g"], rows=AllRows(), fit_scope="shared")
@@ -189,11 +189,11 @@ def test_named_channels_hold_all_objective_and_constraint_columns() -> None:
     with standalone(manager, problem=problem, rng=np.random.default_rng(3)):
         manager.fit(archive)
         prediction = manager.predict(candidates, archive, refit=False)
-    assert set(prediction.channels) == {"objective", "constraint"}
-    assert prediction.channels["objective"].value.shape == (2, 1)
-    assert prediction.channels["constraint"].value.shape == (2, 1)
-    assert prediction.channels["objective"].kind == "objective"
-    assert prediction.channels["constraint"].kind == "constraint"
+    assert set(prediction.quantities) == {"objective", "constraint"}
+    assert prediction.quantities["objective"].value.shape == (2, 1)
+    assert prediction.quantities["constraint"].value.shape == (2, 1)
+    assert prediction.quantities["objective"].kind == "objective"
+    assert prediction.quantities["constraint"].kind == "constraint"
     assert np.isfinite(prediction.value).all()
 
 
@@ -260,8 +260,8 @@ def test_candidate_scope_fits_each_candidate_with_its_own_nearest_rows() -> None
     assert len(model.seen_x) == 2
     np.testing.assert_array_equal(model.seen_x[0], x[expected[0]])
     np.testing.assert_array_equal(model.seen_x[1], x[expected[1]])
-    assert prediction.channels["objective"].value.shape == (2, 1)
-    assert prediction.channels["constraint"].value.shape == (2, 1)
+    assert prediction.quantities["objective"].value.shape == (2, 1)
+    assert prediction.quantities["constraint"].value.shape == (2, 1)
 
 
 def test_candidate_scope_with_string_works_and_feeds_rows() -> None:
@@ -345,7 +345,7 @@ def test_per_objective_gpr_children_receive_standardized_targets() -> None:
         assert seen.shape[1] == 1
         np.testing.assert_allclose(seen.mean(axis=0), 0.0, atol=1e-12)
         np.testing.assert_allclose(seen.std(axis=0), 1.0, atol=1e-12)
-    assert prediction.channels["objective"].value.shape == (2, 2)
+    assert prediction.quantities["objective"].value.shape == (2, 2)
     assert np.isfinite(prediction.value).all()
 
 
@@ -383,11 +383,11 @@ def test_combined_objective_and_constraint_columns_are_scaled_separately() -> No
     np.testing.assert_allclose(seen.mean(axis=0), 0.0, atol=1e-12)
     np.testing.assert_allclose(seen.std(axis=0), 1.0, atol=1e-12)
     np.testing.assert_allclose(
-        prediction.channels["objective"].value,
+        prediction.quantities["objective"].value,
         np.broadcast_to(objectives.mean(axis=0), (2, 1)),
     )
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value,
+        prediction.quantities["constraint"].value,
         np.broadcast_to(constraints.mean(axis=0), (2, 1)),
     )
 
@@ -408,11 +408,11 @@ def test_per_objective_children_scale_combined_objective_and_constraint() -> Non
         np.testing.assert_allclose(seen.mean(axis=0), 0.0, atol=1e-12)
         np.testing.assert_allclose(seen.std(axis=0), 1.0, atol=1e-12)
     np.testing.assert_allclose(
-        prediction.channels["objective"].value,
+        prediction.quantities["objective"].value,
         np.broadcast_to(objectives.mean(axis=0), (2, 1)),
     )
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value,
+        prediction.quantities["constraint"].value,
         np.broadcast_to(constraints.mean(axis=0), (2, 1)),
     )
 

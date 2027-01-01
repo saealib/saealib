@@ -19,7 +19,7 @@ def plot_history(
     value: str | Callable[[Mapping[str, Any]], float],
     *,
     x: str = "fe",
-    channel: str | None = None,
+    table: str | None = None,
     ax: Axes | None = None,
     **value_kwargs: Any,
 ) -> Figure:
@@ -30,7 +30,7 @@ def plot_history(
             "plot_history accepts only a Result; pass runtime.result() or "
             "runtime.result(optimizer)."
         )
-    series = source.history_series(value, x=x, channel=channel, **value_kwargs)
+    series = source.history_series(value, x=x, table=table, **value_kwargs)
     fig, axes = _resolve_axes(ax)
     axes.plot(series.x, series.y)
     axes.set_xlabel(series.x_name)

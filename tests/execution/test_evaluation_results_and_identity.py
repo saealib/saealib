@@ -168,9 +168,7 @@ def test_failed_step_rows_recover_with_fresh_ids_keep_first_value_and_tell_curre
         return float(np.sum(values**2) + (2.0 if calls[key] > 1 else 0.0))
 
     optimizer, selection = _alternating_optimizer(objective, fail=fail, tells=tells)
-    with checked_runtime(
-        optimizer, seed=1, history_channels=("evaluation",)
-    ) as runtime:
+    with checked_runtime(optimizer, seed=1, record=("evaluation",)) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         fail[0] = True
         with pytest.raises(RuntimeError, match="application failed"):
@@ -250,7 +248,7 @@ def test_failed_evaluation_is_retained_only_in_evaluation_history(
         optimizer,
         seed=1,
         evaluator=Serial(on_failure="skip"),
-        history_channels=("evaluation",),
+        record=("evaluation",),
     ) as runtime:
         runtime.run()
         result = runtime.result()

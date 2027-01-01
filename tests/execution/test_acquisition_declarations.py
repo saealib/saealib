@@ -40,7 +40,7 @@ from saealib.surrogate.manager import (
     Pairwise,
     SurrogateManager,
 )
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.training_set import (
     ArchiveObjective,
     ConstraintObjective,
@@ -48,10 +48,10 @@ from saealib.surrogate.training_set import (
 )
 
 _CODES = {
-    "cannot_verify_acquisition_channel",
+    "cannot_verify_acquisition_quantity",
     "cannot_verify_component_requirement",
     "cannot_verify_surrogate_uncertainty",
-    "missing_acquisition_channel",
+    "missing_acquisition_quantity",
     "missing_declaration",
     "prediction_kind_mismatch",
     "surrogate_uncertainty_mismatch",
@@ -103,7 +103,7 @@ def _codes(manager: Any, acquisition: Any) -> list[tuple[Severity, str]]:
 
 
 MISMATCH = (Severity.ERROR, "prediction_kind_mismatch")
-MISSING = (Severity.ERROR, "missing_acquisition_channel")
+MISSING = (Severity.ERROR, "missing_acquisition_quantity")
 
 
 @pytest.mark.parametrize("base", [PointwiseAcquisition, MeanPrediction])
@@ -207,10 +207,10 @@ def _arguments() -> dict[str, Any]:
     ("reads", "advice"),
     [
         (("objective", "score"), "and WinRate."),
-        (("score",), "Declare channels = ('win_rate',)"),
+        (("score",), "Declare quantities = ('win_rate',)"),
     ],
 )
-def test_pairwise_predictions_have_no_objective_channel(
+def test_pairwise_predictions_have_no_objective_quantity(
     reads: tuple[str, ...], advice: str
 ) -> None:
     acquisition = _own(accepts=reads, requires_uncertainty=False)()
@@ -219,11 +219,11 @@ def test_pairwise_predictions_have_no_objective_channel(
     assert advice in message
 
 
-def test_an_acquisition_names_the_channel_it_reads() -> None:
+def test_an_acquisition_names_the_quantity_it_reads() -> None:
     class Rate(AcquisitionFunction):
         accepts = ("score",)
         requires_uncertainty = False
-        channels = ("win_rate",)
+        quantities = ("win_rate",)
 
         def evaluate(  # ty: ignore[incompatible-method-override]
             self,
@@ -234,12 +234,14 @@ def test_an_acquisition_names_the_channel_it_reads() -> None:
             *,
             prepared=None,
         ):
-            return AcquisitionResult(scores=prediction.channels["win_rate"].value[:, 0])
+            return AcquisitionResult(
+                scores=prediction.quantities["win_rate"].value[:, 0]
+            )
 
     for acquisition in (Rate(), WinRate()):
         assert _codes(_pairwise(), acquisition) == []
         assert _codes(_manager("objective"), acquisition) == [
-            (Severity.WARNING, "cannot_verify_acquisition_channel")
+            (Severity.WARNING, "cannot_verify_acquisition_quantity")
         ]
         named = _sl_surrogate_manager.Composite({"win_rate": _manager("score")})
         assert _codes(named, acquisition) == []
@@ -251,7 +253,7 @@ def test_an_acquisition_names_the_channel_it_reads() -> None:
         assert _codes(constraint, acquisition) == [MISMATCH]
 
 
-def test_a_part_of_a_composite_reads_the_channel_objective_only() -> None:
+def test_a_part_of_a_composite_reads_the_quantity_objective_only() -> None:
     composite = _sl_acquisition.Composite({"win_rate": WinRate()}, product_combine)
     assert _codes(_pairwise(), composite) == [MISSING]
 
@@ -261,9 +263,9 @@ def test_an_acquisition_that_reads_nothing_fits_pairwise_predictions() -> None:
 
 
 def test_a_kind_that_is_not_read_is_refused_when_it_is_scored() -> None:
-    channel = PredictionChannel(np.zeros((2, 1)))
-    channel.kind = "constraint"
-    prediction = SurrogatePrediction(channels={"objective": channel})
+    quantity = PredictedQuantity(np.zeros((2, 1)))
+    quantity.kind = "constraint"
+    prediction = SurrogatePrediction(quantities={"objective": quantity})
     acquisition = _own(accepts=("score",), requires_uncertainty=False)()
     archive: Any = None
     with pytest.raises(ConfigurationError, match="Own reads only labels") as refusal:
@@ -282,11 +284,11 @@ def test_a_composite_reads_what_its_parts_read() -> None:
         "objective": ("objective", "score"),
         "c": ("objective", "constraint"),
     }
-    assert composite.channels == ("objective", "c")
+    assert composite.quantities == ("objective", "c")
     assert composite.requires_uncertainty is True
     single = _sl_acquisition.Composite({"objective": MeanPrediction()}, product_combine)
     assert single.accepts == {"objective": ("objective", "score")}
-    assert single.channels == ("objective",)
+    assert single.quantities == ("objective",)
     assert single.requires_uncertainty is False
 
 
@@ -408,15 +410,15 @@ def test_a_composite_subclass_with_its_own_evaluate_uses_its_parts(
             runtime.run()
 
 
-def test_an_attribute_that_is_not_a_channel_name_is_the_objective_channel() -> None:
+def test_an_attribute_that_is_not_a_quantity_name_is_the_objective_quantity() -> None:
     class Named(PointwiseAcquisition):
         accepts = ("objective",)
         requires_uncertainty = False
-        channels = ("objective",)
+        quantities = ("objective",)
 
-        def __init__(self, channel: Any):
-            self.channels = (
-                (channel,) if channel in ("objective", "win_rate") else ("objective",)
+        def __init__(self, quantity: Any):
+            self.quantities = (
+                (quantity,) if quantity in ("objective", "win_rate") else ("objective",)
             )
 
         def compute_reference(self, archive, rng=None):
@@ -431,7 +433,7 @@ def test_an_attribute_that_is_not_a_channel_name_is_the_objective_channel() -> N
     assert _codes(named, Named(0)) == []
 
 
-def test_advice_names_the_channel_to_read_when_the_kind_differs() -> None:
+def test_advice_names_the_quantity_to_read_when_the_kind_differs() -> None:
     class ConstraintReader(PointwiseAcquisition):
         accepts = ("constraint",)
         requires_uncertainty = False
@@ -449,17 +451,17 @@ def test_advice_names_the_channel_to_read_when_the_kind_differs() -> None:
     assert len(found) == 1
     message = found[0][2]
     assert (
-        "If ConstraintReader reads another prediction channel, write "
-        "channels = ('<name>',) in it." in message
+        "If ConstraintReader reads another prediction quantity, write "
+        "quantities = ('<name>',) in it." in message
     )
 
 
-def test_a_bundled_acquisition_gets_no_channel_advice() -> None:
+def test_a_bundled_acquisition_gets_no_quantity_advice() -> None:
     found = _found(_manager("constraint"), MeanPrediction())
     assert found
     message = found[0][2]
-    assert "write channels = ('<name>',)" not in message
-    assert "reads another prediction channel" not in message
+    assert "write quantities = ('<name>',)" not in message
+    assert "reads another prediction quantity" not in message
 
 
 def test_a_composite_missing_declaration_names_the_parent_property() -> None:
@@ -474,7 +476,7 @@ def test_a_composite_missing_declaration_names_the_parent_property() -> None:
     assert "requires_uncertainty = Composite.requires_uncertainty" in message
 
 
-def test_an_acquisition_that_reads_nothing_has_no_channel_warning() -> None:
+def test_an_acquisition_that_reads_nothing_has_no_quantity_warning() -> None:
     class Pairs(Pairwise):
         predicts = "score"
         provides_uncertainty = False

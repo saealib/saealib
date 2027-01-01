@@ -16,7 +16,7 @@ from _support.transform_probes import (
 from saealib import InequalityConstraint, Problem
 from saealib.surrogate import (
     PerObjective,
-    PredictionChannel,
+    PredictedQuantity,
     SurrogatePrediction,
 )
 from saealib.surrogate.manager import (
@@ -142,13 +142,13 @@ class _Joint(ProbeSurrogate):
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         self.asked.append(np.array(test_x))
         n = len(test_x)
-        channel = PredictionChannel(
+        quantity = PredictedQuantity(
             value=np.zeros((n, 1)),
             std=np.ones((n, 1)),
             covariance=np.ones((n, 1, 1)),
             samples=np.ones((n, 4, 1)),
         )
-        return SurrogatePrediction({"objective": channel})
+        return SurrogatePrediction({"objective": quantity})
 
 
 def test_covariance_and_samples_return_in_problem_units(checked_runtime: Any) -> None:

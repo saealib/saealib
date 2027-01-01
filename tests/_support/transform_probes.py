@@ -61,7 +61,7 @@ class ProbeAcquisition(AcquisitionFunction):
     ) -> AcquisitionResult:
         point = candidates_x[0]
         rows, distances = archive.get_knn(point, 3)
-        channel = prediction.channels["objective"]
+        quantity = prediction.quantities["objective"]
         self.seen.append(
             {
                 "candidates": np.array(candidates_x),
@@ -73,8 +73,8 @@ class ProbeAcquisition(AcquisitionFunction):
                 "distances": np.array(distances),
                 "value": np.array(prediction.value),
                 "std": np.array(prediction.std),
-                "covariance": np.array(channel.covariance),
-                "samples": np.array(channel.samples),
+                "covariance": np.array(quantity.covariance),
+                "samples": np.array(quantity.samples),
                 "type": np.array(type(archive).__name__),
             }
         )

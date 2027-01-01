@@ -37,15 +37,15 @@ def _refuse_joint(model: Any, covariance: Any, samples: Any, reason: str) -> NoR
     )
 
 
-def _channel_joints(
+def _quantity_joints(
     model: Any,
     names: list[str],
     joints: dict[tuple[int, ...], tuple[Any, Any]],
 ) -> dict[str, tuple[Any, Any]]:
-    """Return each channel's joint output, refusing splits and cross-channel fits."""
-    channels: dict[str, tuple[int, ...]] = {}
+    """Return each quantity's joint output, refusing splits and cross-quantity fits."""
+    quantities: dict[str, tuple[int, ...]] = {}
     for index, name in enumerate(names):
-        channels[name] = (*channels.get(name, ()), index)
+        quantities[name] = (*quantities.get(name, ()), index)
     found: dict[str, tuple[Any, Any]] = {}
     for columns, joint in joints.items():
         if joint[0] is None and joint[1] is None:
@@ -56,10 +56,10 @@ def _channel_joints(
                 model,
                 joint[0],
                 joint[1],
-                "one fit spans more than one prediction channel",
+                "one fit spans more than one prediction quantity",
             )
         name = next(iter(used))
-        if tuple(columns) != channels.get(name):
+        if tuple(columns) != quantities.get(name):
             _refuse_joint(
                 model,
                 joint[0],
@@ -185,6 +185,6 @@ class _Learned:
                 if std is None:
                     std = np.full_like(value, np.nan)
                 std[:, cols] = prediction.std
-            main = prediction.channels[prediction._main]
+            main = prediction.quantities[prediction._main]
             joints[tuple(cols)] = (main.covariance, main.samples)
         return value, std, joints

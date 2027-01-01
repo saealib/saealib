@@ -4,7 +4,7 @@ Demonstrates exploration-exploitation balance by combining a regression
 surrogate (RBF, exploitation) with a novelty acquisition (exploration) via
 Composite and Composite.
 
-The objective channel supplies the predicted objective values.
+The objective prediction quantity supplies the predicted objective values.
 """
 
 import logging

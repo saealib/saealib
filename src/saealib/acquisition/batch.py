@@ -23,14 +23,14 @@ from saealib.registry import register
 
 
 def _normal_draws_inputs(prediction) -> tuple[np.ndarray, np.ndarray]:
-    channel = prediction.channels[getattr(prediction, "_main", "objective")]
-    mean = channel.value
+    quantity = prediction.quantities[getattr(prediction, "_main", "objective")]
+    mean = quantity.value
     if mean.shape[1] != 1:
         raise ValidationError("joint expected improvement requires one objective")
-    if channel.std is None:
+    if quantity.std is None:
         raise ValidationError("joint improvement requires uncertainty")
-    std = channel.std[:, 0]
-    covariance = channel.covariance
+    std = quantity.std[:, 0]
+    covariance = quantity.covariance
     if covariance is None:
         covariance = np.diag(std * std)
     covariance = np.asarray(covariance, dtype=np.float64)

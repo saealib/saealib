@@ -28,27 +28,27 @@ As with saealib's overall convention, a higher score is better.
 
 A class that defines `evaluate()` or `score()` declares two class attributes. Without them it raises `ConfigurationError` when it is defined, and the message contains the lines to choose from. A subclass that leaves both methods alone inherits the values.
 
-- `accepts`: a tuple of the kinds of predictions the scoring can read: `"objective"` for objective values, `"score"` for labels or ranks where larger is better, and `"constraint"` for constraint values. Use `()` when the prediction is not read. With several channels, map each channel name to its kinds. The kind comes from `target_kind` of the [sl.surrogate.training_set.TrainingSet](training_set.md).
+- `accepts`: a tuple of the kinds of predictions the scoring can read: `"objective"` for objective values, `"score"` for labels or ranks where larger is better, and `"constraint"` for constraint values. Use `()` when the prediction is not read. With several quantities, map each quantity name to its kinds. The kind comes from `target_kind` of the [sl.surrogate.training_set.TrainingSet](training_set.md).
 - `requires_uncertainty`: whether the scoring needs `SurrogatePrediction.std`.
 
-`create_runtime()` and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. `sl.acquisition.Composite` takes both values from its parts; a subclass with its own `evaluate()` declares them and is checked on its own channel as well as on its parts.
+`create_runtime()` and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. `sl.acquisition.Composite` takes both values from its parts; a subclass with its own `evaluate()` declares them and is checked on its own quantity as well as on its parts.
 
-The optional `channels` tuple names the prediction channels an acquisition function reads and defaults to `("objective",)`. An acquisition function whose channel the surrogate manager is known not to provide is refused. Channel names and their contents never change. Every other channel stays readable by name. The bundled `evaluate()` methods read the declared channel wherever they are called. A user's own `evaluate()` reads the channel the prediction it is given points at. A direct call of `score()` also reads that channel. In a `sl.acquisition.Composite`, each part receives its channel under the name `"objective"`. A part that declares another channel is refused.
+The optional `quantities` tuple names the prediction quantities an acquisition function reads and defaults to `("objective",)`. An acquisition function whose quantity the surrogate manager is known not to provide is refused. Quantity names and their contents never change. Every other quantity stays readable by name. The bundled `evaluate()` methods read the declared quantity wherever they are called. A user's own `evaluate()` reads the quantity the prediction it is given points at. A direct call of `score()` also reads that quantity. In a `sl.acquisition.Composite`, each part receives its quantity under the name `"objective"`. A part that declares another quantity is refused.
 
-A prediction built inside `score()` with `SurrogatePrediction(...)`, `dataclasses.replace(...)`, or `select_channel()` is a new prediction. Its `value` reads `"objective"` of that new prediction. Set `kind=` on a built channel when its values differ in kind from what is being scored.
+A prediction built inside `score()` with `SurrogatePrediction(...)`, `dataclasses.replace(...)`, or `select_quantity()` is a new prediction. Its `value` reads `"objective"` of that new prediction. Set `kind=` on a built quantity when its values differ in kind from what is being scored.
 
 ```python
 import numpy as np
 import saealib as sl
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 class ValueMean(sl.acquisition.MeanPrediction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
 
 prediction = SurrogatePrediction({
-    "objective": PredictionChannel(np.array([[10.0], [20.0]])),
-    "value": PredictionChannel(np.array([[2.0], [1.0]])),
+    "objective": PredictedQuantity(np.array([[10.0], [20.0]])),
+    "value": PredictedQuantity(np.array([[2.0], [1.0]])),
 })
 scores = ValueMean().evaluate(
     np.zeros((2, 1)), prediction, None, rng=np.random.default_rng(0)
@@ -144,7 +144,7 @@ optimizer = Optimizer(
 On a problem that minimizes both objectives, `sl.acquisition.MeanPrediction(weights=[2.0, 1.0])` gives a candidate predicted at `(1, 4)` the score `-6` and one at `(3, 1)` the score `-7`, so the first is preferred; without weights the second is.
 `sl.acquisition.MaxUncertainty` adds up weight × standard deviation, without a direction.
 
-Pass one finite, non-negative weight per objective. `sl.acquisition.MaxUncertainty` on a channel of constraint values takes one per constraint.
+Pass one finite, non-negative weight per objective. `sl.acquisition.MaxUncertainty` on a quantity of constraint values takes one per constraint.
 An objective with weight `0` is left out of the sum, even where its prediction is `nan` or infinite, and at least one weight must be positive.
 Other values raise `ValidationError`, and a wrong number of weights is refused by `create_runtime()` or when a change is applied. With a custom surrogate manager, or a custom training set of constraint values, the number is compared with the columns of the prediction at the first scoring, which raises `ValidationError`.
 Weights do not apply to predicted labels or ranks, whose columns are not objectives.
@@ -209,7 +209,7 @@ class ThresholdAcquisition(sl.acquisition.PointwiseAcquisition):
 Combine it by passing it to `Optimizer(problem, acquisition=ThresholdAcquisition())` or by replacing the acquisition child with `ReplaceComponent`.
 
 ```{note}
-`Optimizer.validate()` checks uncertainty support per prediction channel. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.
+`Optimizer.validate()` checks uncertainty support per prediction quantity. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.
 ```
 
 ## Related components

@@ -32,12 +32,12 @@ There are two marker base classes between `sl.surrogate.Surrogate` and `predict(
 
 | Field | Content |
 |---|---|
-| `channels` | Named `PredictionChannel` values; each channel holds `value` of shape `(n_samples, n_output)` and optional `std`; `kind` optionally states what the values are |
+| `quantities` | Named `PredictedQuantity` values; each quantity holds `value` of shape `(n_samples, n_output)` and optional `std`; `kind` optionally states what the values are |
 | `label` | Class labels, only present for classification models |
 | `metadata` | A `dict` holding implementation-specific auxiliary information, such as SHAP values |
 | `x` | Optional query points, shape `(n_samples, n_features)` |
 
-`value` and `std` are convenience properties for the channel the prediction points at, `"objective"` by default. `SurrogatePrediction.objective(value, std=None)` builds a single-objective prediction. The [`channels` an acquisition function declares](acquisition_functions.md) says which channels it reads.
+`value` and `std` are convenience properties for the quantity the prediction points at, `"objective"` by default. `SurrogatePrediction.objective(value, std=None)` builds a single-objective prediction. The [`quantities` an acquisition function declares](acquisition_functions.md) says which quantities it reads.
 When a surrogate's prediction represents a quantity that isn't the objective value (such as a novelty score), this mechanism prevents contaminating things like pbest.
 Archive-based criteria such as `sl.acquisition.Novelty` instead receive candidate and archive design points directly.
 
@@ -171,7 +171,7 @@ To use an uncertainty-based [sl.acquisition.AcquisitionFunction](acquisition_fun
 | `sl.surrogate.RBF` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
 | `sl.surrogate.PerObjective` | `True` only if every constituent surrogate is `True` |
 
-`Optimizer.validate()` checks uncertainty support per prediction channel. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.
+`Optimizer.validate()` checks uncertainty support per prediction quantity. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.
 
 ## Related components
 

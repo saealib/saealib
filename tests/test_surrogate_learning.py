@@ -294,7 +294,7 @@ def test_bundled_targets_read_the_selected_rows_and_report_means() -> None:
         prediction = objective_manager.predict(
             np.zeros((1, 2)), objective_archive, refit=True
         )
-    np.testing.assert_allclose(prediction.channels["objective"].value[0], [2.0, 20.0])
+    np.testing.assert_allclose(prediction.quantities["objective"].value[0], [2.0, 20.0])
 
     constrained = optional_constraint_sphere_problem(constrained=True)
     constraint_archive = archive_from_rows(X[:3], f=rows.f[:, :1], g=rows.g)
@@ -308,7 +308,7 @@ def test_bundled_targets_read_the_selected_rows_and_report_means() -> None:
             np.zeros((1, 2)), constraint_archive, refit=True
         )
     np.testing.assert_allclose(
-        constraint_prediction.channels["constraint"].value[0], [5.0]
+        constraint_prediction.quantities["constraint"].value[0], [5.0]
     )
 
 

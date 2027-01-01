@@ -33,7 +33,7 @@ algorithms:
 seeds: [0, 1]
 termination: {max_fe: 60}
 output_dir: ./results
-history_channels: [summary]
+record: [summary]
 """
 
 
@@ -62,6 +62,25 @@ def test_to_yaml_round_trips(experiment_dir):
     written = config.to_yaml(experiment_dir / "copy.yaml")
 
     assert ExperimentConfig.from_yaml(written) == config
+    text = written.read_text(encoding="utf-8")
+    assert "record:" in text
+    assert "history_channels:" not in text
+
+
+def test_saved_config_with_history_channels_key_loads_the_record(tmp_path):
+    (tmp_path / "problems").mkdir()
+    (tmp_path / "problems" / "sphere.py").write_text(PROBLEM_SOURCE, encoding="utf-8")
+    path = tmp_path / "old.yaml"
+    path.write_text(
+        CONFIG_SOURCE.replace(
+            "record: [summary]", "history_channels: [front, summary]"
+        ),
+        encoding="utf-8",
+    )
+
+    config = ExperimentConfig.from_yaml(path)
+
+    assert config.record == ("front", "summary")
 
 
 def test_to_yaml_adds_the_suffix_and_writes_relative_paths(experiment_dir):
@@ -243,19 +262,19 @@ def test_algorithm_path_cannot_escape_its_problem_directory(tmp_path):
         )
 
 
-def test_invalid_channel_and_worker_count_are_rejected(tmp_path):
-    with pytest.raises(ValidationError, match="channel") as channel_error:
+def test_invalid_table_and_worker_count_are_rejected(tmp_path):
+    with pytest.raises(ValidationError, match="table") as table_error:
         ExperimentConfig(
             problems=(tmp_path / "a.py",),
             algorithms=(AlgorithmEntry("ga"),),
             seeds=(0,),
             output_dir=tmp_path / "out",
-            history_channels=("nope",),
+            record=("nope",),
         )
     assert (
-        "Accepted history channels: decision_candidates, evaluation, front, "
+        "Accepted history tables: decision_candidates, evaluation, front, "
         "population, summary, surrogate_accuracy"
-    ) in str(channel_error.value)
+    ) in str(table_error.value)
     with pytest.raises(ValidationError, match="n_workers"):
         ExperimentConfig(
             problems=(tmp_path / "a.py",),

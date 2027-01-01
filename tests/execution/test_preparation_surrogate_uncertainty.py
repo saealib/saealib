@@ -1,4 +1,4 @@
-"""Preparation diagnostics for acquisition uncertainty and prediction channels."""
+"""Preparation diagnostics for acquisition uncertainty and prediction quantities."""
 
 from __future__ import annotations
 
@@ -34,8 +34,8 @@ from saealib.surrogate.rbf_kernel import Gaussian
 _CODES = frozenset(
     {
         "surrogate_uncertainty_mismatch",
-        "missing_acquisition_channel",
-        "cannot_verify_acquisition_channel",
+        "missing_acquisition_quantity",
+        "cannot_verify_acquisition_quantity",
         "cannot_verify_surrogate_uncertainty",
     }
 )
@@ -132,8 +132,8 @@ def test_uncertainty_mismatch_is_error_and_valid_roots_have_none() -> None:
     assert mismatch.related == (_MANAGER,)
     assert "ExpectedImprovement" in mismatch.message
     assert "RBF" in mismatch.message
-    assert "channel 'objective'" in mismatch.message
-    assert "needs the standard deviation of prediction channel 'objective'" in (
+    assert "quantity 'objective'" in mismatch.message
+    assert "needs the standard deviation of prediction quantity 'objective'" in (
         mismatch.message
     )
     assert validate_preparation(root, problem) == [str(mismatch)]
@@ -148,7 +148,7 @@ def test_uncertainty_mismatch_is_error_and_valid_roots_have_none() -> None:
         assert validate_preparation(valid_root, valid_problem) == []
 
 
-def test_composite_channels_are_matched_by_name() -> None:
+def test_composite_quantities_are_matched_by_name() -> None:
     problem = optional_constraint_sphere_problem()
     manager = _composite_manager(
         {"objective": rbf_surrogate_manager(), "secondary": _gpr_manager()}
@@ -167,7 +167,7 @@ def test_composite_channels_are_matched_by_name() -> None:
         "surrogate_uncertainty_mismatch",
     )
     assert "ExpectedImprovement" in mismatch.message
-    assert "channel 'objective'" in mismatch.message
+    assert "quantity 'objective'" in mismatch.message
 
     valid_problem = optional_constraint_sphere_problem()
     valid_manager = _composite_manager(
@@ -181,7 +181,7 @@ def test_composite_channels_are_matched_by_name() -> None:
     assert _selected(valid_diagnostics) == []
 
 
-def test_missing_composite_channel_is_error_and_valid_root_has_none() -> None:
+def test_missing_composite_quantity_is_error_and_valid_root_has_none() -> None:
     problem = optional_constraint_sphere_problem()
     root, diagnostics = _rooted(
         problem,
@@ -196,7 +196,7 @@ def test_missing_composite_channel_is_error_and_valid_root_has_none() -> None:
     missing = selected[0]
     assert (missing.severity, missing.code) == (
         Severity.ERROR,
-        "missing_acquisition_channel",
+        "missing_acquisition_quantity",
     )
     assert missing.path == _ACQUISITION
     assert missing.related == (_MANAGER,)
@@ -216,7 +216,7 @@ def test_missing_composite_channel_is_error_and_valid_root_has_none() -> None:
 
 
 @pytest.mark.parametrize("acquisition_type", [ExpectedImprovement, MeanPrediction])
-def test_nested_composite_without_objective_channel_is_error(
+def test_nested_composite_without_objective_quantity_is_error(
     acquisition_type,
 ) -> None:
     problem = optional_constraint_sphere_problem()
@@ -233,12 +233,12 @@ def test_nested_composite_without_objective_channel_is_error(
     missing = selected[0]
     assert (missing.severity, missing.code) == (
         Severity.ERROR,
-        "missing_acquisition_channel",
+        "missing_acquisition_quantity",
     )
     assert missing.path == _ACQUISITION
     assert missing.related == (_MANAGER,)
     assert "nested" in missing.message
-    assert "required 'objective' channel" in missing.message
+    assert "required 'objective' quantity" in missing.message
 
     valid_problem = optional_constraint_sphere_problem()
     valid_manager = _composite_manager(
@@ -274,7 +274,7 @@ def test_nested_composite_surrogate_uncertainty_mismatch_is_error() -> None:
     assert mismatch.path == _ACQUISITION
     assert mismatch.related == (_MANAGER,)
     assert "RBF" in mismatch.message
-    assert "channel 'objective'" in mismatch.message
+    assert "quantity 'objective'" in mismatch.message
     assert validate_preparation(root, problem) == [str(mismatch)]
 
 
@@ -314,7 +314,7 @@ def test_uncertainty_is_checked_for_the_acquisition_inside_nested_composites(
 
 
 @pytest.mark.parametrize("outer", ["objective", "absent"])
-def test_a_channel_a_nested_composite_cannot_get_is_always_an_error(
+def test_a_quantity_a_nested_composite_cannot_get_is_always_an_error(
     outer: str,
 ) -> None:
     acquisition = _sl_acquisition.Composite(
@@ -335,10 +335,12 @@ def test_a_channel_a_nested_composite_cannot_get_is_always_an_error(
     selected = _selected(diagnostics)
     names = ["'secondary'"] if outer == "objective" else ["'absent'", "'secondary'"]
     assert [(item.severity, item.code) for item in selected] == [
-        (Severity.ERROR, "missing_acquisition_channel")
+        (Severity.ERROR, "missing_acquisition_quantity")
     ] * len(names)
     for name in names:
-        assert any(f"requires prediction channel {name}" in i.message for i in selected)
+        assert any(
+            f"requires prediction quantity {name}" in i.message for i in selected
+        )
 
 
 def test_manager_uncertainty_declaration_takes_precedence_over_surrogate() -> None:
@@ -366,7 +368,7 @@ def test_manager_uncertainty_declaration_takes_precedence_over_surrogate() -> No
     assert validate_preparation(valid_root, valid_problem) == []
 
 
-def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
+def test_undeclared_quantity_names_emit_cannot_verify_warning() -> None:
     problem = optional_constraint_sphere_problem()
     root, diagnostics = _rooted(
         problem,
@@ -379,16 +381,16 @@ def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
     warning = selected[0]
     assert (warning.severity, warning.code) == (
         Severity.WARNING,
-        "cannot_verify_acquisition_channel",
+        "cannot_verify_acquisition_quantity",
     )
     assert warning.path == _ACQUISITION
     assert warning.related == (_MANAGER,)
     assert "'secondary'" in warning.message
-    assert "does not declare its channel names" in warning.message
+    assert "does not declare its quantity names" in warning.message
     assert warning.resolutions == (
-        "If Global defines predict(), name every channel it returns, "
+        "If Global defines predict(), name every quantity it returns, "
         "as in predicts = {'objective': 'objective', 'secondary': 'score'}. "
-        "Otherwise check that its surrogate returns this channel.",
+        "Otherwise check that its surrogate returns this quantity.",
     )
     assert validate_preparation(root, problem) == []
 
@@ -483,7 +485,7 @@ def test_undeclared_surrogate_uncertainty_emits_cannot_verify_warning() -> None:
         )
         assert warning.path == _ACQUISITION
         assert warning.related == (_MANAGER,)
-        assert "channel 'objective'" in warning.message
+        assert "quantity 'objective'" in warning.message
         assert provider_name in warning.message
         assert validate_preparation(root, problem) == []
 

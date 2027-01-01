@@ -253,10 +253,10 @@ def _shuffled_rows(surrogate: Surrogate, n: int, n_splits: int) -> np.ndarray:
 
 def _readable_values(prediction: Any, expected: np.ndarray) -> np.ndarray | None:
     """Return the predicted values shaped as ``expected``, or ``None``."""
-    channel = prediction.channels.get("objective")
-    if channel is None or channel.value.shape != expected.shape:
+    quantity = prediction.quantities.get("objective")
+    if quantity is None or quantity.value.shape != expected.shape:
         return None
-    return channel.value
+    return quantity.value
 
 
 def _pooled_accuracy(

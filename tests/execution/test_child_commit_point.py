@@ -512,7 +512,7 @@ def test_root_history_records_only_the_root_transition_evaluations() -> None:
         repeated_sphere_problem(2),
         evaluator,
         seed=28,
-        history_channels=("summary", "evaluation"),
+        record=("summary", "evaluation"),
     )
     try:
         runtime.step()
@@ -540,7 +540,7 @@ def test_root_history_records_only_the_root_transition_evaluations() -> None:
         child_request = int(evaluator.submitted[before + 1].request_id)
         history = runtime.optimization.history
         assert history is not None
-        recorded = set(np.asarray(history.channel("evaluation")["request_id"]).tolist())
+        recorded = set(np.asarray(history.table("evaluation")["request_id"]).tolist())
         assert root_request in recorded
         assert child_request not in recorded
         assert root_request != child_request

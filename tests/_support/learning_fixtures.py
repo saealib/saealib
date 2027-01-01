@@ -16,7 +16,7 @@ from saealib.surrogate import (
     SklearnGPR,
 )
 from saealib.surrogate.fit_scope import FitScope
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.rows import (
     Nearest,
     RowSelector,
@@ -234,11 +234,11 @@ class JointScaledModel(RegressionSurrogate):
 
     def predict(self, test_x: Any) -> SurrogatePrediction:
         rows = len(np.atleast_2d(np.asarray(test_x, dtype=float)))
-        channel = PredictionChannel(
+        quantity = PredictedQuantity(
             value=np.zeros((rows, 2)),
             covariance=np.tile(np.eye(2), (rows, 1, 1)),
         )
-        return SurrogatePrediction({"objective": channel})
+        return SurrogatePrediction({"objective": quantity})
 
 
 class CallsOtherModel(RecordingScaledModel):
@@ -289,8 +289,8 @@ class JointPredictionModel(RegressionSurrogate):
         std = np.column_stack([np.full(rows, 0.5), np.full(rows, 0.25)])
         covariance = np.tile(np.eye(2), (rows, 1, 1))
         samples = np.arange(rows * 3 * 2, dtype=float).reshape(rows, 3, 2)
-        channel = PredictionChannel(value, std, covariance=covariance, samples=samples)
-        return SurrogatePrediction({"objective": channel})
+        quantity = PredictedQuantity(value, std, covariance=covariance, samples=samples)
+        return SurrogatePrediction({"objective": quantity})
 
 
 class CovarianceJointPredictionModel(JointPredictionModel):
@@ -298,11 +298,11 @@ class CovarianceJointPredictionModel(JointPredictionModel):
 
     def predict(self, test_x: Any) -> SurrogatePrediction:
         base = super().predict(test_x)
-        channel = base.channels["objective"]
+        quantity = base.quantities["objective"]
         return SurrogatePrediction(
             {
-                "objective": PredictionChannel(
-                    channel.value, channel.std, covariance=channel.covariance
+                "objective": PredictedQuantity(
+                    quantity.value, quantity.std, covariance=quantity.covariance
                 )
             }
         )
@@ -313,11 +313,11 @@ class SamplesJointPredictionModel(JointPredictionModel):
 
     def predict(self, test_x: Any) -> SurrogatePrediction:
         base = super().predict(test_x)
-        channel = base.channels["objective"]
+        quantity = base.quantities["objective"]
         return SurrogatePrediction(
             {
-                "objective": PredictionChannel(
-                    channel.value, channel.std, samples=channel.samples
+                "objective": PredictedQuantity(
+                    quantity.value, quantity.std, samples=quantity.samples
                 )
             }
         )
@@ -344,7 +344,7 @@ class SplitJointModel(RegressionSurrogate):
         samples = np.zeros((rows, 2, self.columns))
         return SurrogatePrediction(
             {
-                "objective": PredictionChannel(
+                "objective": PredictedQuantity(
                     value, std, covariance=covariance, samples=samples
                 )
             }

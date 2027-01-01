@@ -69,7 +69,7 @@ class MySelection(sl.parent_selection.ParentSelection):
 独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。ロールメソッドの上書きに既定値の有無にかかわらず`progress`引数があると、クラス定義時に拒否されます。
 `sl.surrogate.training_set.TrainingSet.build`を定義するクラスは、`target_kind`も宣言します。[sl.surrogate.training_set.TrainingSet](surrogate_modeling/training_set.md)を参照してください。
 `sl.surrogate.manager.SurrogateManager.predict`を定義するクラスは、`predicts`と`provides_uncertainty`も宣言します。[sl.surrogate.manager.SurrogateManager](surrogate_modeling/surrogate_manager.md)を参照してください。
-`sl.acquisition.AcquisitionFunction.evaluate`か`sl.acquisition.PointwiseAcquisition.score`を定義するクラスは、`accepts`と`requires_uncertainty`も宣言し、`"objective"`以外のチャンネルを読むときは`channels`も宣言します。[sl.acquisition.AcquisitionFunction](surrogate_modeling/acquisition_functions.md)を参照してください。
+`sl.acquisition.AcquisitionFunction.evaluate`か`sl.acquisition.PointwiseAcquisition.score`を定義するクラスは、`accepts`と`requires_uncertainty`も宣言し、`"objective"`以外の予測量を読むときは`quantities`も宣言します。[sl.acquisition.AcquisitionFunction](surrogate_modeling/acquisition_functions.md)を参照してください。
 
 純粋な計算であるフック — `sl.surrogate.Surrogate.fit`/`predict`、交叉・変異の本体、`sl.comparator.Comparator`、`sl.decomposition.Decomposition`、`Variable` — は文脈引数を受け取りません。
 

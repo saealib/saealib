@@ -33,9 +33,9 @@ class Declared:
         What the value says, to complete "does not declare ...".
     several : bool
         Whether a class states a tuple of any number of the values.
-    by_channel : bool
+    by_quantity : bool
         Whether a class may also state a mapping from the names of prediction
-        channels to the values.
+        quantities to the values.
     derived : bool
         Whether the value follows from the parts of the component as long as it
         uses the methods of the role base. It reads as ``None`` then.
@@ -48,14 +48,14 @@ class Declared:
         about: tuple[str, ...],
         meaning: str,
         several: bool = False,
-        by_channel: bool = False,
+        by_quantity: bool = False,
         derived: bool = False,
     ) -> None:
         self.values = dict(values)
         self.about = tuple(about)
         self.meaning = meaning
         self.several = several
-        self.by_channel = by_channel
+        self.by_quantity = by_quantity
         self.derived = derived
         self.name = ""
 
@@ -71,7 +71,7 @@ class Declared:
 
     def accepts(self, value: Any) -> bool:
         """Return whether ``value`` is allowed."""
-        if self.by_channel and isinstance(value, Mapping):
+        if self.by_quantity and isinstance(value, Mapping):
             return bool(value) and all(
                 isinstance(name, str) and name and self._knows(held)
                 for name, held in value.items()
@@ -103,7 +103,9 @@ class Declared:
         return ConfigurationError(
             f"{cls.__name__}.{self.name} {problem}; "
             f"use {use} {', '.join(map(repr, self.values))}"
-            + (", or a mapping from channel names to them" if self.by_channel else ""),
+            + (
+                ", or a mapping from quantity names to them" if self.by_quantity else ""
+            ),
             code=_UNKNOWN_CODE,
         )
 
@@ -122,7 +124,7 @@ class Declared:
             value = getattr(component, self.name)
         except AttributeError as error:
             raise self._unusable(cls, f"cannot be read ({error})") from error
-        if value is None and self.by_channel:
+        if value is None and self.by_quantity:
             raise self._unusable(
                 cls,
                 f"is None; a component that wraps another component states "
@@ -184,12 +186,12 @@ class Declared:
     def _request(self, subject: str, cls: type | None = None) -> str:
         choices: dict[Any, str] = self.values
         several = ""
-        if self.by_channel:
+        if self.by_quantity:
             example_value = (
                 "objective" if "objective" in self.values else next(iter(self.values))
             )
             example = {"objective": example_value}
-            several = f", or a mapping from channel names like {example}"
+            several = f", or a mapping from quantity names like {example}"
         if self.several:
             choices = {(value,): text for value, text in choices.items()}
             choices[()] = "none of these"

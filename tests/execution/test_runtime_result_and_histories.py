@@ -260,7 +260,7 @@ def _record_count(runtime: Runtime) -> int:
     total = 0
     for entry in runtime.histories:
         for name in entry.history.enabled:
-            columns = entry.history.channel(name)
+            columns = entry.history.table(name)
             if columns:
                 total += len(next(iter(columns.values())))
     return total
@@ -313,7 +313,7 @@ def _assert_history_matches_events(entry: Any, events: list[dict[str, Any]]) -> 
         for event in events
         if event["kind"] == "end" and (event["position"], event["key"]) == identity
     ]
-    summary = entry.history.channel("summary")
+    summary = entry.history.table("summary")
     expected_summary: list[tuple[int, int]] = []
     for event in events:
         if (event["position"], event["key"]) != identity or event["kind"] not in {
@@ -331,7 +331,7 @@ def _assert_history_matches_events(entry: Any, events: list[dict[str, Any]]) -> 
         assert [(event["gen"], event["fe"]) for event in ends] == (
             expected_summary[-len(ends) :]
         )
-    evaluation = entry.history.channel("evaluation")
+    evaluation = entry.history.table("evaluation")
     assert evaluation["request_id"].tolist() == [
         request["request_id"] for request in requests
     ]
@@ -344,22 +344,22 @@ def _assert_history_matches_events(entry: Any, events: list[dict[str, Any]]) -> 
     assert evaluation["attempt"].tolist() == [0] * len(requests)
 
 
-def test_history_channels_forms_record_the_matched_optimizations() -> None:
+def test_record_forms_record_the_matched_optimizations() -> None:
     def islands() -> _IslandsRoot:
         return _IslandsRoot((_leaf(_problem()), _leaf(_problem())))
 
     sequence = islands()
-    with sequence.create_runtime(seed=1, history_channels=("summary",)) as runtime:
+    with sequence.create_runtime(seed=1, record=("summary",)) as runtime:
         runtime.run()
         assert [str(entry.position) for entry in runtime.histories] == [""]
         assert runtime.histories[0].step is None
         assert runtime.histories[0].key is None
         assert runtime.histories[0].history.enabled == frozenset({"summary"})
-        assert runtime.histories[0].history.channel("summary")["gen"].size > 0
+        assert runtime.histories[0].history.table("summary")["gen"].size > 0
 
     positioned = islands()
     with positioned.create_runtime(
-        seed=1, history_channels={"islands[0]": ("summary",)}
+        seed=1, record={"islands[0]": ("summary",)}
     ) as runtime:
         runtime.run()
         assert [str(entry.position) for entry in runtime.histories] == ["islands[0]"]
@@ -367,7 +367,7 @@ def test_history_channels_forms_record_the_matched_optimizations() -> None:
         result = runtime.result(island)
         assert isinstance(result, Result)
         assert result.history is runtime.histories[0].history
-        assert result.history.channel("summary")["gen"].size > 0
+        assert result.history.table("summary")["gen"].size > 0
         positioned_result = runtime.result(positioned.islands[0])
         assert (
             positioned_result.f is not None
@@ -377,7 +377,7 @@ def test_history_channels_forms_record_the_matched_optimizations() -> None:
 
     patterned = islands()
     with patterned.create_runtime(
-        seed=1, history_channels={re.compile(".*"): ("summary",)}
+        seed=1, record={re.compile(".*"): ("summary",)}
     ) as runtime:
         runtime.run()
         assert sorted(str(entry.position) for entry in runtime.histories) == [
@@ -393,7 +393,7 @@ def test_history_channels_forms_record_the_matched_optimizations() -> None:
     mixed = islands()
     with mixed.create_runtime(
         seed=1,
-        history_channels={
+        record={
             "": ("summary",),
             re.compile(".*"): ("summary", "front"),
         },
@@ -410,22 +410,20 @@ def test_history_channels_forms_record_the_matched_optimizations() -> None:
 
 def test_runtime_result_works_mid_run_and_after_the_run() -> None:
     optimizer = _leaf(_problem(), generations=3)
-    with optimizer.create_runtime(
-        seed=3, history_channels=("summary", "evaluation")
-    ) as runtime:
+    with optimizer.create_runtime(seed=3, record=("summary", "evaluation")) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         mid = runtime.result()
         assert isinstance(mid, Result)
         observation = runtime.optimizer.observation
         assert (mid.fe, mid.gen) == (observation.fe, observation.gen)
         assert mid.history is _entry_for(runtime, "").history
-        mid_rows = mid.history.channel("summary")["gen"].size
+        mid_rows = mid.history.table("summary")["gen"].size
 
         runtime.run()
         final = runtime.result()
         assert final.gen > mid.gen
         assert final.history is mid.history
-        assert final.history.channel("summary")["gen"].size > mid_rows
+        assert final.history.table("summary")["gen"].size > mid_rows
         np.testing.assert_array_equal(final.f, runtime.result(runtime.optimizer).f)
 
 
@@ -439,7 +437,7 @@ def test_runtime_result_resolves_component_held_and_original_optimizations() -> 
         termination=max_gen(2),
     )
     with root.create_runtime(
-        seed=5, history_channels={"strategy.child": ("summary", "evaluation")}
+        seed=5, record={"strategy.child": ("summary", "evaluation")}
     ) as runtime:
         events = _record_events(runtime)
         runtime.run()
@@ -460,7 +458,7 @@ def test_runtime_result_resolves_component_held_and_original_optimizations() -> 
             runtime.result()
 
 
-def test_history_channels_errors_name_positions_and_patterns() -> None:
+def test_record_errors_name_positions_and_patterns() -> None:
     child = _leaf(_problem())
     root = Optimizer(
         _problem(),
@@ -469,9 +467,9 @@ def test_history_channels_errors_name_positions_and_patterns() -> None:
         termination=max_gen(1),
     )
     with pytest.raises(ValidationError) as unused:
-        root.create_runtime(seed=1, history_channels={"strategy.missing": ("summary",)})
+        root.create_runtime(seed=1, record={"strategy.missing": ("summary",)})
     message = str(unused.value)
-    assert "Cannot apply history_channels" in message
+    assert "Cannot apply record" in message
     assert "strategy.child" in message
     assert "strategy.missing" in message
 
@@ -479,15 +477,15 @@ def test_history_channels_errors_name_positions_and_patterns() -> None:
     with pytest.raises(ValidationError) as shadowed:
         leaf.create_runtime(
             seed=1,
-            history_channels={"": ("summary",), re.compile(".*"): ("summary",)},
+            record={"": ("summary",), re.compile(".*"): ("summary",)},
         )
     assert "no optimization uses" in str(shadowed.value)
     assert "re.compile" in str(shadowed.value)
 
     with pytest.raises(ValidationError, match=r"re\.compile"):
-        leaf.create_runtime(seed=1, history_channels={".*": ("summary",)})
+        leaf.create_runtime(seed=1, record={".*": ("summary",)})
     with pytest.raises(ValidationError, match=r"re\.compile"):
-        leaf.create_runtime(seed=1, history_channels=".*")
+        leaf.create_runtime(seed=1, record=".*")
 
 
 def test_runtime_result_refuses_non_run_and_branch_copy_optimizers() -> None:
@@ -501,7 +499,7 @@ def test_runtime_result_refuses_non_run_and_branch_copy_optimizers() -> None:
         termination=max_gen(2),
     )
     with root.create_runtime(
-        seed=7, history_channels={"strategy.template": ("summary",)}
+        seed=7, record={"strategy.template": ("summary",)}
     ) as runtime:
         runtime.run()
         copy = runtime.optimizer.strategy.branch_copies[0]
@@ -523,7 +521,7 @@ def test_branch_and_solve_histories_are_kept_without_event_handlers() -> None:
         termination=max_gen(2),
     )
     with root.create_runtime(
-        seed=9, history_channels={"strategy.template": ("summary", "evaluation")}
+        seed=9, record={"strategy.template": ("summary", "evaluation")}
     ) as runtime:
         runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
         runtime.run()
@@ -536,8 +534,8 @@ def test_branch_and_solve_histories_are_kept_without_event_handlers() -> None:
         assert set(by_key) == {"held", "solved"}
         for entry in by_key.values():
             assert entry.step == 1
-            assert entry.history.channel("summary")["gen"].size > 0
-            assert entry.history.channel("evaluation")["request_id"].size > 0
+            assert entry.history.table("summary")["gen"].size > 0
+            assert entry.history.table("evaluation")["request_id"].size > 0
         assert runtime.optimizer.strategy.branch_observations[0].key == "held"
         assert runtime.optimizer.strategy.solve_results[0].key == "solved"
         assert runtime.optimizer.observation.key is None
@@ -556,7 +554,7 @@ def test_child_branch_and_solve_histories_match_delivered_events() -> None:
     )
     with root.create_runtime(
         seed=12,
-        history_channels={
+        record={
             "strategy.child": ("summary", "evaluation"),
             "strategy.template": ("summary", "evaluation"),
         },
@@ -590,7 +588,7 @@ def test_branch_and_solve_copies_share_call_keys_and_steps_at_every_depth() -> N
     )
     with root.create_runtime(
         seed=13,
-        history_channels={
+        record={
             "strategy.template": ("summary", "evaluation"),
             "strategy.template.strategy.child": ("summary", "evaluation"),
         },
@@ -648,7 +646,7 @@ def test_failed_outer_step_removes_nested_branch_histories_at_every_depth() -> N
     )
     with root.create_runtime(
         seed=14,
-        history_channels={
+        record={
             "strategy.template": ("summary",),
             "strategy.template.strategy.child": ("summary",),
         },
@@ -682,7 +680,7 @@ def test_failed_outer_step_leaves_no_history_records_and_retry_records_once(
     )
     with root.create_runtime(
         seed=11,
-        history_channels={
+        record={
             "strategy.child": ("summary", "evaluation"),
             "strategy.template": ("summary", "evaluation"),
         },
@@ -708,7 +706,7 @@ def test_failed_outer_step_leaves_no_history_records_and_retry_records_once(
         for entry in runtime.histories:
             _assert_history_matches_events(entry, events)
         child_entry = _entry_for(runtime, "strategy.child")
-        request_ids = child_entry.history.channel("evaluation")["request_id"].tolist()
+        request_ids = child_entry.history.table("evaluation")["request_id"].tolist()
         assert len(request_ids) == len(set(request_ids))
 
 
@@ -737,7 +735,7 @@ def test_minimize_builds_its_result_through_runtime_result(monkeypatch) -> None:
         _problem(),
         max_fe=10,
         seed=2,
-        history_channels=("summary",),
+        record=("summary",),
         verbose=False,
     )
     assert calls == [None]

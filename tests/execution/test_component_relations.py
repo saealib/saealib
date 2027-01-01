@@ -119,7 +119,7 @@ def _run(
     evaluator = build_evaluator(case) if evaluator is None else evaluator
     options: dict[str, Any] = {
         "seed": case.seed,
-        "history_channels": ("summary", "front"),
+        "record": ("summary", "front"),
         "recorder": recorder,
     }
     if evaluator is not None:
@@ -265,7 +265,7 @@ def test_same_seed_gives_same_publication_and_components_unchanged(
         with checked_runtime(
             optimizer,
             seed=case.seed,
-            history_channels=("summary", "front"),
+            record=("summary", "front"),
             recorder=recorder,
         ) as runtime:
             observations = list(runtime.iterate())
@@ -585,7 +585,7 @@ def test_oracle_selects_truly_best_for_direction_and_training_label(
         termination=max_steps(2),
     )
     with checked_runtime(
-        rebuilt, seed=1, history_channels=("summary", "front"), recorder=recorder
+        rebuilt, seed=1, record=("summary", "front"), recorder=recorder
     ) as runtime:
         runtime.run()
         observation = runtime.optimizer.observation
@@ -718,7 +718,7 @@ def test_constrained_termination_uses_threshold_definitions(
         termination=max_steps(2) | f_target(-0.4),
     )
     with checked_runtime(
-        optimizer, seed=1, history_channels=("summary", "front"), recorder=recorder
+        optimizer, seed=1, record=("summary", "front"), recorder=recorder
     ) as runtime:
         runtime.run()
         step = runtime.optimizer.observation.step
@@ -731,7 +731,7 @@ def test_constrained_termination_uses_threshold_definitions(
         termination=max_steps(3) | stalled(1),
     )
     with checked_runtime(
-        optimizer, seed=1, history_channels=("summary", "front"), recorder=recorder
+        optimizer, seed=1, record=("summary", "front"), recorder=recorder
     ) as runtime:
         runtime.run()
         step = runtime.optimizer.observation.step

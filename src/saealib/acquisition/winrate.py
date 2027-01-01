@@ -12,7 +12,7 @@ from saealib.acquisition.base import (
     AcquisitionResult,
 )
 from saealib.registry import register
-from saealib.surrogate._prediction_meaning import _channel_read
+from saealib.surrogate._prediction_meaning import _quantity_read
 
 if TYPE_CHECKING:
     from saealib.population import Archive
@@ -22,14 +22,14 @@ if TYPE_CHECKING:
 @register()
 class WinRate(AcquisitionFunction):
     """
-    Read the aggregated pairwise win rate from a ``"win_rate"`` channel.
+    Read the aggregated pairwise win rate from a ``"win_rate"`` quantity.
 
     Pairs with
     :class:`~saealib.surrogate.manager.Pairwise`, whose
     :meth:`~saealib.surrogate.manager.Pairwise.predict`
     performs the full reference-sampling + pair-construction +
     ``predict_proba()`` + per-candidate win-rate-aggregation sequence and
-    returns it as a ``"win_rate"`` prediction channel. This acquisition does
+    returns it as a ``"win_rate"`` prediction quantity. This acquisition does
     not itself compute anything -- the win rate is a model prediction, not a
     post-hoc acquisition score over an independent prediction: the
     ``(candidate, reference)`` pairs it would need to
@@ -41,7 +41,7 @@ class WinRate(AcquisitionFunction):
 
     accepts = ("score",)
     requires_uncertainty = False
-    channels = ("win_rate",)
+    quantities = ("win_rate",)
     # Win rate is not an objective-space quantity; it has no direction.
     direction_sensitive: bool = False
 
@@ -56,18 +56,18 @@ class WinRate(AcquisitionFunction):
         direction: np.ndarray | None = None,
     ) -> AcquisitionResult:
         """
-        Read the ``"win_rate"`` channel's value as the score.
+        Read the ``"win_rate"`` quantity's value as the score.
 
         Parameters
         ----------
         prediction : SurrogatePrediction or None
-            Must carry a ``"win_rate"`` channel, e.g. as returned by
+            Must carry a ``"win_rate"`` quantity, e.g. as returned by
             ``Pairwise.predict()``.
 
         Returns
         -------
         AcquisitionResult
-            ``scores`` is ``prediction.channels["win_rate"].value[:, 0]``.
+            ``scores`` is ``prediction.quantities["win_rate"].value[:, 0]``.
             Higher is better.
 
         Raises
@@ -79,7 +79,7 @@ class WinRate(AcquisitionFunction):
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
         return AcquisitionResult(
             scores=np.array(
-                prediction.channels[_channel_read(self)].value[:, 0],
+                prediction.quantities[_quantity_read(self)].value[:, 0],
                 dtype=np.float64,
                 copy=True,
             )

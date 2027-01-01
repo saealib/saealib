@@ -7,7 +7,7 @@ import numpy as np
 import saealib
 from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.manager import Pairwise
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 DIM = 2
 
@@ -21,8 +21,8 @@ class QuietComparisonSurrogate(ComparisonSurrogate):
     def predict_proba(self, test_x) -> SurrogatePrediction:
         n = len(test_x)
         return SurrogatePrediction(
-            channels={
-                "objective": PredictionChannel(
+            quantities={
+                "objective": PredictedQuantity(
                     value=np.linspace(0.2, 0.8, n).reshape(n, 1)
                 )
             }

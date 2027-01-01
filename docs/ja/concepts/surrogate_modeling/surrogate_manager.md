@@ -10,7 +10,7 @@ page_type: concept
 マネージャーは`Optimizer(problem, surrogate=manager)`で渡すか、実行時に`ReplaceComponent("strategy.surrogate_manager", manager)`で置き換えます。
 `surrogate=`に素の`sl.surrogate.Surrogate`を渡すと、問題向けの既定マネージャーで包まれます。学習データや精度評価を選ぶ場合はマネージャーを渡します。
 
-制約のある問題では、既定の管理部品が、`minimize`、`maximize`、`Optimizer`、実行時の組み立てのいずれでも、mainアーカイブの行で目的とすべての制約を学習します。既定であることはフレームワークが作成したときに記録し、設定が変わるまでコピーとpresetを通して保ちます。`n_neighbors`や`transform`、`accuracy_evaluator`などを追加した場合は保持して明示した管理部品として扱います。既定の管理部品でライブラリが選んだ学習対象の一覧は、設定の変更、モデルの差し替え、コピー、presetを通してもライブラリが選んだものとして保たれ、目的だけを学ぶフォールバックを利用できます。利用者が`targets`を明示したときだけ、このフォールバックは終わります。明示した管理部品は設定どおりに動かし、制約を学習しない場合は準備時に`constraints_not_learned`警告を出します。既定の管理部品では、モデルの`check_fit`が制約列を拒否して目的列を受け入れる場合、目的と制約を要求したのにモデルが目的列の数だけを返す場合、またはモデルが受け取る行で制約列を学習できない場合（有限の値がない、RBFで有限の行が1本だけ、`sl.surrogate.rbf_kernel.Cubic`・`sl.surrogate.rbf_kernel.ThinPlateSpline`・`polynomial_degree=1`の多項式基底に対して行が少なすぎるかアフィン従属、`sl.surrogate.SklearnLGBM`で2行未満、出力をまとめて学ぶモデルで全列が有限な行がない）に、そのすべての行で目的だけを学ぶフォールバックにして、そのモデルについて`constraint_learning_fallback`警告を1回出し、`sl.surrogate.manager.Local(model)`で警告なしに目的だけを学び続ける方法と`sl.surrogate.PerObjective([...])`で制約も学ぶ方法を示します。モデルを替えると新しいモデルに判断し直し、そのモデルもフォールバックする場合は改めて警告を出します。既定の管理部品では、`sl.surrogate.Torch.check_fit`は厳密に`nn.Linear`である層、または最後のモジュールが厳密に`nn.Linear`である厳密な`nn.Sequential`からのみ対象列の幅を読み取り、それ以外のモジュールと`predict`を上書きした派生クラスには幅を返しません。読み取れた幅が一致しない場合はフィット前に拒否し、目的列だけを返すモデルは予測の形から検出して、目的だけを学ぶ場合に使う行で目的に再フィットします。制約の`targets`を明示した管理部品でモデルがその列を拒否する場合は実行前に`check_fit_refused`で拒否し、モデルが目的列だけを返す場合はフォールバックせず予測の形のエラーを出します。どちらにも同じ案内を含めます。既定の管理部品で制約列を要求しているときにサロゲートの`fit`が例外を送出すると、同じ2つの案内を含む実行時警告を出した後で元の例外をそのまま再送出します。警告を例外にする設定でも、警告が元の例外を置き換えることはありません。目的だけを学ぶフォールバックが学習対象の制約を落とした場合、計算指定の列も含めて部分的な制約チャンネルは公開せず、獲得関数が制約チャンネルを読むときは準備時に不足を報告します。`computed=True`の制約は学習せず、`evaluation_adapter`を含む評価器のペイロードを使って、評価回数に数えずに候補ごとに直接計算し、目的だけを学ぶ管理部品でも予測標準偏差は0になります。すべての制約が計算指定のときは、目的だけを学ぶ管理部品でも完全な正確値の制約チャンネルを供給します。詳細は[制約と違反の集約](../problem_and_ranking/constraints.md)を参照してください。
+制約のある問題では、既定の管理部品が、`minimize`、`maximize`、`Optimizer`、実行時の組み立てのいずれでも、mainアーカイブの行で目的とすべての制約を学習します。既定であることはフレームワークが作成したときに記録し、設定が変わるまでコピーとpresetを通して保ちます。`n_neighbors`や`transform`、`accuracy_evaluator`などを追加した場合は保持して明示した管理部品として扱います。既定の管理部品でライブラリが選んだ学習対象の一覧は、設定の変更、モデルの差し替え、コピー、presetを通してもライブラリが選んだものとして保たれ、目的だけを学ぶフォールバックを利用できます。利用者が`targets`を明示したときだけ、このフォールバックは終わります。明示した管理部品は設定どおりに動かし、制約を学習しない場合は準備時に`constraints_not_learned`警告を出します。既定の管理部品では、モデルの`check_fit`が制約列を拒否して目的列を受け入れる場合、目的と制約を要求したのにモデルが目的列の数だけを返す場合、またはモデルが受け取る行で制約列を学習できない場合（有限の値がない、RBFで有限の行が1本だけ、`sl.surrogate.rbf_kernel.Cubic`・`sl.surrogate.rbf_kernel.ThinPlateSpline`・`polynomial_degree=1`の多項式基底に対して行が少なすぎるかアフィン従属、`sl.surrogate.SklearnLGBM`で2行未満、出力をまとめて学ぶモデルで全列が有限な行がない）に、そのすべての行で目的だけを学ぶフォールバックにして、そのモデルについて`constraint_learning_fallback`警告を1回出し、`sl.surrogate.manager.Local(model)`で警告なしに目的だけを学び続ける方法と`sl.surrogate.PerObjective([...])`で制約も学ぶ方法を示します。モデルを替えると新しいモデルに判断し直し、そのモデルもフォールバックする場合は改めて警告を出します。既定の管理部品では、`sl.surrogate.Torch.check_fit`は厳密に`nn.Linear`である層、または最後のモジュールが厳密に`nn.Linear`である厳密な`nn.Sequential`からのみ対象列の幅を読み取り、それ以外のモジュールと`predict`を上書きした派生クラスには幅を返しません。読み取れた幅が一致しない場合はフィット前に拒否し、目的列だけを返すモデルは予測の形から検出して、目的だけを学ぶ場合に使う行で目的に再フィットします。制約の`targets`を明示した管理部品でモデルがその列を拒否する場合は実行前に`check_fit_refused`で拒否し、モデルが目的列だけを返す場合はフォールバックせず予測の形のエラーを出します。どちらにも同じ案内を含めます。既定の管理部品で制約列を要求しているときにサロゲートの`fit`が例外を送出すると、同じ2つの案内を含む実行時警告を出した後で元の例外をそのまま再送出します。警告を例外にする設定でも、警告が元の例外を置き換えることはありません。目的だけを学ぶフォールバックが学習対象の制約を落とした場合、計算指定の列も含めて部分的な制約予測量は公開せず、獲得関数が制約予測量を読むときは準備時に不足を報告します。`computed=True`の制約は学習せず、`evaluation_adapter`を含む評価器のペイロードを使って、評価回数に数えずに候補ごとに直接計算し、目的だけを学ぶ管理部品でも予測標準偏差は0になります。すべての制約が計算指定のときは、目的だけを学ぶ管理部品でも完全な正確値の制約予測量を供給します。詳細は[制約と違反の集約](../problem_and_ranking/constraints.md)を参照してください。
 
 ## SurrogateManagerの役割
 
@@ -39,7 +39,7 @@ page_type: concept
 |---|---|
 | `sl.surrogate.manager.Global` | アーカイブ全体で1回グローバルにフィットし、全候補を一括予測する |
 | `sl.surrogate.manager.Local` | 候補ごとにk近傍でローカルフィット |
-| `sl.surrogate.manager.Composite` | 名前付きの予測チャンネルを組み合わせる |
+| `sl.surrogate.manager.Composite` | 名前付きの予測量を組み合わせる |
 | `sl.surrogate.manager.Pairwise` | ペア比較サロゲートで勝率を予測する |
 
 `sl.surrogate.manager.Global(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None)`は、`training_set`省略時に`sl.surrogate.training_set.ArchiveObjective()`が使われます。`targets`を指定すると`sl.surrogate.rows.AllRows()`と共有学習を使い、`training_set`とは同時に指定できません。
@@ -47,7 +47,7 @@ page_type: concept
 `sl.surrogate.manager.Local(surrogate, training_set=None, accuracy_evaluator=None, *, targets=None, n_neighbors=None)`は、`training_set`と`targets`をどちらも省略すると`sl.surrogate.training_set.KNNObjective(n_neighbors=n_neighbors)`を使います。`n_neighbors`の既定は50です。
 `targets`を指定すると`sl.surrogate.rows.Nearest(n_neighbors)`と候補ごとの学習を使い、`training_set`とは同時に指定できません。`training_set`と`n_neighbors`の同時指定も拒否されます。候補間で同じ`surrogate`を使い回して再フィットするため、このマネージャーはスレッドセーフではありません。
 
-`sl.surrogate.manager.Composite(managers)`は各名前付きマネージャーの`predict()`を呼び出し、複数チャンネルの`SurrogatePrediction`を返します。`sl.acquisition.Composite`を使うとチャンネルごとにacquisitionを評価し、結果のスコア配列を`product_combine`または`rank_weighted_combine(weights=None)`で組み合わせられます。`rank_weighted_combine`は同点のスコアに同じ順位を与えるため、同点の候補を並べ替えても合成点数は変わりません。
+`sl.surrogate.manager.Composite(managers)`は各名前付きマネージャーの`predict()`を呼び出し、複数予測量の`SurrogatePrediction`を返します。`sl.acquisition.Composite`を使うと予測量ごとにacquisitionを評価し、結果のスコア配列を`product_combine`または`rank_weighted_combine(weights=None)`で組み合わせられます。`rank_weighted_combine`は同点のスコアに同じ順位を与えるため、同点の候補を並べ替えても合成点数は変わりません。
 
 `sl.surrogate.manager.Pairwise(surrogate, training_set=None, n_ref=10)`は、`training_set`省略時に`sl.surrogate.training_set.PairwiseComparison()`が使われます。`n_ref`は1以上の整数です。
 
@@ -127,7 +127,7 @@ shared = sl.surrogate.manager.Single(
 `"f[0]"`のような列の一部、`"cv"`、独自の`PredictionTarget`はまだ使えません。`targets`を使う管理部品を`sl.surrogate.manager.Composite`や別の管理部品の中に入れる構成も、まだ使えません。入れ子の`targets`管理部品は準備時に拒否されます。`targets`と`training_set`は同時に指定できません。
 この経路の変換は[値の変換](transforms.md)を参照してください。`targets`を使う場合、`with_transform(f=...)`の`columns`は`sl.surrogate.PerObjective`の子でも常に問題の目的の番号を表します。`columns`を指定しない変換は、学習するすべての対象列に掛かります。
 
-モデルが`covariance`か`samples`を返したとき、1回の学習がそのチャンネルの全列だけを持つなら、別のチャンネルを別の学習で学んでいても、マネージャーはそのチャンネルの値を保ちます。1回の学習が複数のチャンネルにまたがる場合や、1つのチャンネルが複数の学習に分かれる場合は拒否します。エラーにはモデル名、返した物、直し方（対象を1種類にする、またはモデルが`std`だけを返す）を示します。候補ごとの学習では、候補間の共分散と標本を`sl.surrogate.manager.Local`と同様に捨てます。
+モデルが`covariance`か`samples`を返したとき、1回の学習がその予測量の全列だけを持つなら、別の予測量を別の学習で学んでいても、マネージャーはその予測量の値を保ちます。1回の学習が複数の予測量にまたがる場合や、1つの予測量が複数の学習に分かれる場合は拒否します。エラーにはモデル名、返した物、直し方（対象を1種類にする、またはモデルが`std`だけを返す）を示します。候補ごとの学習では、候補間の共分散と標本を`sl.surrogate.manager.Local`と同様に捨てます。
 `targets`を使う管理部品が学習した状態を保存するとき（`fit_scope.one_fit=True`）、モデルはその状態を通常のインスタンス属性に持ちます。`__slots__`の属性に学習後の値が入っているモデルは、継承元や子モデルの分も含めて、クラス名と属性名を示して拒否されます。候補ごとの学習はモデルをすぐ使うだけで、状態を保存しません。
 
 ## SurrogateManagerとアーカイブベースacquisitionの拡張
@@ -138,19 +138,19 @@ shared = sl.surrogate.manager.Single(
 - `predicts`：予測の中身です。
   - `"objective"`、大きいほど良いラベルや順位なら`"score"`、制約値なら`"constraint"`。
   - `"training_set"`：マネージャーが持つ`training_set`の`target_kind`と同じです。組み込みのマネージャーの予測をそのまま渡す`predict()`で使います。
-  - `"unknown"`：事前には決まりません。返すすべてのチャンネルに、`PredictionChannel(value, kind="score")`のように中身を書きます。`kind`のないチャンネルは、採点の前に`ConfigurationError`になります。
-  - 返すすべてのチャンネルの名前から上の値への辞書。例：`{"objective": "objective", "rank": "score"}`
-- `provides_uncertainty`：`True`、`False`、`"unknown"`、またはチャンネル名からの辞書です。
+  - `"unknown"`：事前には決まりません。返すすべての予測量に、`PredictedQuantity(value, kind="score")`のように中身を書きます。`kind`のない予測量は、採点の前に`ConfigurationError`になります。
+  - 返すすべての予測量の名前から上の値への辞書。例：`{"objective": "objective", "rank": "score"}`
+- `provides_uncertainty`：`True`、`False`、`"unknown"`、または予測量名からの辞書です。
 
-値を1つだけ書いた場合は、`"objective"`チャンネルと、`kind`のないほかのチャンネルの中身を表します。宣言と異なる`kind`を書いたチャンネルは、採点の前に拒否されます。ただし、`"score"`の宣言の下で`"objective"`と書いたチャンネルは除きます。`predict()`が値を変換する場合は、新しい`PredictionChannel`を返します。辞書で書くと、どのチャンネルがあるかも`create_runtime()`に伝わり、存在しないチャンネルを読む獲得関数は評価の前に拒否されます。
-実行中の`predict()`呼び出しは、独自の戦略が直接呼ぶ場合も含めて予測に宣言を当てはめ、ラベルと制約値はチャンネルの名前にかかわらず目的値としては保存しません。実行外の呼び出しは返されたままのチャンネルを受け取ります。そのような呼び出しで使う場合は、チャンネルに`kind`を書きます。`"unknown"`の場合、獲得関数との組み合わせは、開始時ではなく実行中に確認します。
+値を1つだけ書いた場合は、`"objective"`予測量と、`kind`のないほかの予測量の中身を表します。宣言と異なる`kind`を書いた予測量は、採点の前に拒否されます。ただし、`"score"`の宣言の下で`"objective"`と書いた予測量は除きます。`predict()`が値を変換する場合は、新しい`PredictedQuantity`を返します。辞書で書くと、どの予測量があるかも`create_runtime()`に伝わり、存在しない予測量を読む獲得関数は評価の前に拒否されます。
+実行中の`predict()`呼び出しは、独自の戦略が直接呼ぶ場合も含めて予測に宣言を当てはめ、ラベルと制約値は予測量の名前にかかわらず目的値としては保存しません。実行外の呼び出しは返されたままの予測量を受け取ります。そのような呼び出しで使う場合は、予測量に`kind`を書きます。`"unknown"`の場合、獲得関数との組み合わせは、開始時ではなく実行中に確認します。
 
 ```python
 import numpy as np
 import saealib as sl
 from saealib import AcquisitionResult
 from saealib.surrogate import (
-    PredictionChannel,
+    PredictedQuantity,
     SurrogatePrediction,
 )
 
@@ -170,8 +170,8 @@ class NearestRankManager(sl.surrogate.manager.SurrogateManager):
         rank = np.argsort(np.argsort(gain)).astype(float)
         distance = np.linalg.norm(candidates_x[:, None] - x[None], axis=2)
         nearest = distance.argmin(axis=1)
-        channel = PredictionChannel(value=rank[nearest, None])
-        return SurrogatePrediction(channels={"rank": channel})
+        quantity = PredictedQuantity(value=rank[nearest, None])
+        return SurrogatePrediction(quantities={"rank": quantity})
 
 
 class RankAcquisition(sl.acquisition.AcquisitionFunction):
@@ -179,7 +179,7 @@ class RankAcquisition(sl.acquisition.AcquisitionFunction):
 
     accepts = ("score",)
     requires_uncertainty = False
-    channels = ("rank",)
+    quantities = ("rank",)
 
     def evaluate(
         self,
@@ -190,10 +190,10 @@ class RankAcquisition(sl.acquisition.AcquisitionFunction):
         *,
         prepared=None,
     ):
-        return AcquisitionResult(scores=prediction.channels["rank"].value[:, 0].copy())
+        return AcquisitionResult(scores=prediction.quantities["rank"].value[:, 0].copy())
 ```
 
-別のマネージャーを包み、予測をそのまま返すマネージャーでは、2つの宣言に`"unknown"`と書きます。内側のマネージャーが返す各チャンネルには、それぞれの`kind`が付きます。
+別のマネージャーを包み、予測をそのまま返すマネージャーでは、2つの宣言に`"unknown"`と書きます。内側のマネージャーが返す各予測量には、それぞれの`kind`が付きます。
 
 ```python
 import saealib as sl
@@ -285,7 +285,7 @@ class MeanSurrogate(sl.surrogate.RegressionSurrogate):
         return "expects two target columns" if len(data.targets) != 2 else True
 ```
 
-独自の`sl.acquisition.PointwiseAcquisition`は`channels = ("objective", "constraint")`、`accepts = {"objective": ("objective",), "constraint": ("constraint",)}`、`requires_uncertainty`を宣言できます。準備時にチャンネルの有無が確認されます。
+独自の`sl.acquisition.PointwiseAcquisition`は`quantities = ("objective", "constraint")`、`accepts = {"objective": ("objective",), "constraint": ("constraint",)}`、`requires_uncertainty`を宣言できます。準備時に予測量の有無が確認されます。
 
 ```python
 import numpy as np
@@ -295,7 +295,7 @@ import saealib as sl
 class PenalizedMean(sl.acquisition.PointwiseAcquisition):
     """Prefer low objectives with small constraint violations."""
 
-    channels = ("objective", "constraint")
+    quantities = ("objective", "constraint")
     accepts = {
         "objective": ("objective",),
         "constraint": ("constraint",),
@@ -306,9 +306,9 @@ class PenalizedMean(sl.acquisition.PointwiseAcquisition):
         return None
 
     def score(self, prediction, reference=None, rng=None):
-        gain = prediction.channels["objective"].value[:, 0] * self.problem.direction[0]
+        gain = prediction.quantities["objective"].value[:, 0] * self.problem.direction[0]
         violation = np.maximum(
-            prediction.channels["constraint"].value, 0.0
+            prediction.quantities["constraint"].value, 0.0
         ).sum(axis=1)
         return gain - 10.0 * violation
 ```

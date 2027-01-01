@@ -316,7 +316,7 @@ def _learned_kind(manager: Any) -> str | None:
     training_set = getattr(manager, "training_set", None)
     if training_set is not None:
         return _target_kind_of(training_set)
-    return manager._channel_kind()
+    return manager._quantity_kind()
 
 
 def _needs_rows(steps: tuple[Any, ...]) -> bool:

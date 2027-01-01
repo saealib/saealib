@@ -62,7 +62,7 @@ from saealib.surrogate import (
     RBF,
     PerObjective,
     PostFitSurrogate,
-    PredictionChannel,
+    PredictedQuantity,
     RegressionSurrogate,
     SklearnGPR,
     SklearnLGBM,
@@ -183,7 +183,7 @@ class ZeroModel(RegressionSurrogate):
 
 class ConstraintReader(PointwiseAcquisition):
     accepts = ("constraint",)
-    channels = ("constraint",)
+    quantities = ("constraint",)
     requires_uncertainty = False
 
     def compute_reference(self, archive: Any, rng: Any = None) -> Any:
@@ -194,12 +194,12 @@ class ConstraintReader(PointwiseAcquisition):
         self, prediction: Any, reference: Any = None, rng: Any = None
     ) -> np.ndarray:
         del reference, rng
-        return -prediction.channels["constraint"].value[:, 0]
+        return -prediction.quantities["constraint"].value[:, 0]
 
 
 class ConstraintRecorder(PointwiseAcquisition):
     accepts = ("constraint",)
-    channels = ("constraint",)
+    quantities = ("constraint",)
     requires_uncertainty = False
 
     def __init__(self) -> None:
@@ -213,7 +213,7 @@ class ConstraintRecorder(PointwiseAcquisition):
         self, prediction: Any, reference: Any = None, rng: Any = None
     ) -> np.ndarray:
         del reference, rng
-        values = np.array(prediction.channels["constraint"].value, copy=True)
+        values = np.array(prediction.quantities["constraint"].value, copy=True)
         self.values.append(values)
         return -values[:, 0]
 
@@ -930,7 +930,7 @@ def test_constraint_learning_warning_understands_declared_prediction_kinds() -> 
     )
 
 
-def test_learned_only_constraint_channel_is_combined_with_computed_constraints() -> (
+def test_learned_only_constraint_quantity_is_combined_with_computed_constraints() -> (
     None
 ):
     problem = Problem(
@@ -965,8 +965,8 @@ def test_learned_only_constraint_channel_is_combined_with_computed_constraints()
             del archive, refit, population, comparator, encoder
             rows = len(np.atleast_2d(xs))
             return SurrogatePrediction(
-                channels={
-                    "constraint": PredictionChannel(
+                quantities={
+                    "constraint": PredictedQuantity(
                         value=np.full((rows, 1), 7.0),
                         std=np.full((rows, 1), 2.0),
                         covariance=np.ones((rows, 1, 1)),
@@ -980,14 +980,14 @@ def test_learned_only_constraint_channel_is_combined_with_computed_constraints()
     manager = LearnedOnlyManager()
     with standalone(manager, problem=problem, rng=np.random.default_rng(24)) as bound:
         prediction = bound.predict(query, None, refit=False)
-    channel = prediction.channels["constraint"]
-    np.testing.assert_array_equal(channel.value[:, 0], [7.0, 7.0])
-    np.testing.assert_allclose(channel.value[:, 1], [0.25, 0.25])
-    assert channel.std is not None
-    np.testing.assert_array_equal(channel.std[:, 0], [2.0, 2.0])
-    np.testing.assert_array_equal(channel.std[:, 1], [0.0, 0.0])
-    assert channel.covariance is None
-    assert channel.samples is None
+    quantity = prediction.quantities["constraint"]
+    np.testing.assert_array_equal(quantity.value[:, 0], [7.0, 7.0])
+    np.testing.assert_allclose(quantity.value[:, 1], [0.25, 0.25])
+    assert quantity.std is not None
+    np.testing.assert_array_equal(quantity.std[:, 0], [2.0, 2.0])
+    np.testing.assert_array_equal(quantity.std[:, 1], [0.0, 0.0])
+    assert quantity.covariance is None
+    assert quantity.samples is None
 
 
 def test_computed_constraint_validation_requires_a_function() -> None:
@@ -1034,7 +1034,7 @@ def test_computed_constraints_are_not_learned_but_fill_their_columns() -> None:
         prediction = manager.predict(query, archive, refit=False)
     assert model.fitted[-1][1].shape == (4, 2)
     assert len(calls) == len(query)
-    constraint = prediction.channels["constraint"]
+    constraint = prediction.quantities["constraint"]
     assert constraint.value.shape == (2, 2)
     np.testing.assert_allclose(
         constraint.value[:, 1], [query[0, 0] - query[0, 1], query[1, 0] - query[1, 1]]
@@ -1043,7 +1043,7 @@ def test_computed_constraints_are_not_learned_but_fill_their_columns() -> None:
     np.testing.assert_array_equal(constraint.std[:, 1], 0.0)
 
 
-def test_all_constraints_computed_learns_only_objectives_and_keeps_channel() -> None:
+def test_all_constraints_computed_learns_only_objectives_and_keeps_quantity() -> None:
     calls: list[float] = []
 
     def first(x: np.ndarray) -> float:
@@ -1070,7 +1070,7 @@ def test_all_constraints_computed_learns_only_objectives_and_keeps_channel() -> 
     assert model.fitted[-1][1].shape == (4, 1)
     assert len(calls) == len(query)
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 0], [-0.5, -1.25]
+        prediction.quantities["constraint"].value[:, 0], [-0.5, -1.25]
     )
 
 
@@ -1668,7 +1668,8 @@ def test_fallback_with_computed_constraint_exposes_no_partial_prediction(
         termination=max_fe(14),
     )
     assert (
-        len(_error_codes(reader_optimizer, problem, "missing_acquisition_channel")) == 1
+        len(_error_codes(reader_optimizer, problem, "missing_acquisition_quantity"))
+        == 1
     )
     with (
         pytest.raises(ConfigurationError, match="constraint"),
@@ -1720,7 +1721,7 @@ def test_fallback_does_not_rank_with_fabricated_constraint_values(
     assert not any(np.allclose(row, feasible_computed) for row in archive_x)
 
 
-def test_fallback_without_computed_reports_missing_constraint_channel(
+def test_fallback_without_computed_reports_missing_constraint_quantity(
     checked_runtime: Any,
 ) -> None:
     def check(data: Any) -> Any:
@@ -1739,7 +1740,7 @@ def test_fallback_without_computed_reports_missing_constraint_channel(
         termination=max_fe(14),
     )
     assert len(_warning_codes(optimizer, problem, "constraint_learning_fallback")) == 1
-    assert len(_error_codes(optimizer, problem, "missing_acquisition_channel")) == 1
+    assert len(_error_codes(optimizer, problem, "missing_acquisition_quantity")) == 1
     with (
         pytest.raises(ConfigurationError, match="constraint"),
         checked_runtime(optimizer, seed=0),
@@ -1782,10 +1783,10 @@ def test_computed_constraint_uses_evaluation_adapter_payload() -> None:
         prediction = manager.predict(query, archive, refit=False)
     result = Serial().evaluate_batch(query, problem)
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 1], result.g[:, 1]
+        prediction.quantities["constraint"].value[:, 1], result.g[:, 1]
     )
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 1],
+        prediction.quantities["constraint"].value[:, 1],
         query[:, 0] * 2.0 - 1.0,
     )
 
@@ -1936,11 +1937,11 @@ def test_all_computed_constraints_supplied_by_objective_only_manager(
         manager.fit(archive)
         prediction = manager.predict(query, archive, refit=False)
         assert manager.progress.fe == 0
-    assert set(prediction.channels) == {"objective", "constraint"}
+    assert set(prediction.quantities) == {"objective", "constraint"}
     np.testing.assert_array_equal(
-        prediction.channels["constraint"].value[:, 0], [-2.0, -0.5]
+        prediction.quantities["constraint"].value[:, 0], [-2.0, -0.5]
     )
-    np.testing.assert_array_equal(prediction.channels["constraint"].std, 0.0)
+    np.testing.assert_array_equal(prediction.quantities["constraint"].std, 0.0)
     assert len(calls) == len(query)
 
     runtime_manager = Single(
@@ -2058,7 +2059,7 @@ def test_computed_equality_constraint_orders_candidates_by_exact_value(
     assert not any(np.allclose(row, [1.0, 0.0]) for row in archive_x)
 
 
-def test_learned_constraint_channel_without_std_keeps_computed_fill() -> None:
+def test_learned_constraint_quantity_without_std_keeps_computed_fill() -> None:
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         dim=2,
@@ -2091,8 +2092,8 @@ def test_learned_constraint_channel_without_std_keeps_computed_fill() -> None:
             del archive, refit, population, comparator, encoder
             rows = len(np.atleast_2d(xs))
             return SurrogatePrediction(
-                channels={
-                    "constraint": PredictionChannel(
+                quantities={
+                    "constraint": PredictedQuantity(
                         value=np.full((rows, 1), 7.0),
                         kind="constraint",
                     )
@@ -2103,10 +2104,10 @@ def test_learned_constraint_channel_without_std_keeps_computed_fill() -> None:
     manager = LearnedWithoutStd()
     with standalone(manager, problem=problem, rng=np.random.default_rng(30)) as bound:
         prediction = bound.predict(query, None, refit=False)
-    channel = prediction.channels["constraint"]
-    np.testing.assert_array_equal(channel.value[:, 0], [7.0, 7.0])
-    np.testing.assert_allclose(channel.value[:, 1], [0.25, 0.25])
-    assert channel.std is None
+    quantity = prediction.quantities["constraint"]
+    np.testing.assert_array_equal(quantity.value[:, 0], [7.0, 7.0])
+    np.testing.assert_allclose(quantity.value[:, 1], [0.25, 0.25])
+    assert quantity.std is None
 
 
 def test_computed_constraint_skips_filling_without_candidates() -> None:
@@ -2135,12 +2136,12 @@ def test_computed_constraint_skips_filling_without_candidates() -> None:
     with standalone(manager, problem=problem, rng=np.random.default_rng(31)):
         manager.fit(archive)
         prediction = manager.predict(np.empty((0, 2)), archive, refit=False)
-    assert set(prediction.channels) == {"objective"}
+    assert set(prediction.quantities) == {"objective"}
     assert prediction.value.shape == (0, 1)
     assert calls == []
 
 
-def test_computed_constraint_leaves_mismatched_channel_rows_unchanged() -> None:
+def test_computed_constraint_leaves_mismatched_quantity_rows_unchanged() -> None:
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         dim=2,
@@ -2172,11 +2173,11 @@ def test_computed_constraint_leaves_mismatched_channel_rows_unchanged() -> None:
         ) -> SurrogatePrediction:
             del xs, archive, refit, population, comparator, encoder
             return SurrogatePrediction(
-                channels={
-                    "objective": PredictionChannel(
+                quantities={
+                    "objective": PredictedQuantity(
                         value=np.zeros((1, 1)), kind="objective"
                     ),
-                    "constraint": PredictionChannel(
+                    "constraint": PredictedQuantity(
                         value=np.array([[3.0]]), kind="constraint"
                     ),
                 }
@@ -2187,11 +2188,11 @@ def test_computed_constraint_leaves_mismatched_channel_rows_unchanged() -> None:
     with standalone(manager, problem=problem, rng=np.random.default_rng(32)) as bound:
         prediction = bound.predict(query, None, refit=False)
     np.testing.assert_array_equal(
-        prediction.channels["constraint"].value, np.array([[3.0]])
+        prediction.quantities["constraint"].value, np.array([[3.0]])
     )
 
 
-def test_candidate_g_manager_with_only_computed_constraints_fills_exact_channel() -> (
+def test_candidate_g_manager_with_only_computed_constraints_fills_exact_quantity() -> (
     None
 ):
     calls: list[float] = []
@@ -2220,9 +2221,9 @@ def test_candidate_g_manager_with_only_computed_constraints_fills_exact_channel(
     with standalone(manager, problem=problem, rng=np.random.default_rng(37)):
         prediction = manager.predict(query, archive, refit=True)
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 0], query[:, 0] - query[:, 1]
+        prediction.quantities["constraint"].value[:, 0], query[:, 0] - query[:, 1]
     )
-    np.testing.assert_array_equal(prediction.channels["constraint"].std, 0.0)
+    np.testing.assert_array_equal(prediction.quantities["constraint"].std, 0.0)
     assert len(calls) == len(query)
 
 
@@ -2316,9 +2317,9 @@ def test_integer_only_computed_constraint_uses_adapter_output_unchanged() -> Non
     assert [list(item) for item in seen] == [["value"], ["value"]]
     np.testing.assert_allclose([item["value"] for item in seen], [0.45, 0.85])
     np.testing.assert_allclose(
-        prediction.channels["constraint"].value[:, 0], [-0.05, 0.35]
+        prediction.quantities["constraint"].value[:, 0], [-0.05, 0.35]
     )
-    np.testing.assert_array_equal(prediction.channels["constraint"].std, 0.0)
+    np.testing.assert_array_equal(prediction.quantities["constraint"].std, 0.0)
 
 
 def test_all_infinite_constraint_targets_fall_back_for_the_default_manager(
@@ -2422,7 +2423,7 @@ def test_computed_constraint_zero_std_supports_product_of_feasibility(
         initializer=LHS(4, 4),
         termination=max_fe(8),
     )
-    assert _error_codes(optimizer, problem, "missing_acquisition_channel") == []
+    assert _error_codes(optimizer, problem, "missing_acquisition_quantity") == []
     with checked_runtime(optimizer, seed=0) as runtime:
         result = runtime.run()
     assert result.fe > 0
@@ -2684,7 +2685,7 @@ def test_default_manager_fit_error_survives_warning_as_error(
     assert raised.value is failure
 
 
-def test_mixed_learned_and_computed_channel_without_std_keeps_learned_column() -> None:
+def test_mixed_learned_and_computed_quantity_without_std_keeps_learned_column() -> None:
     problem = Problem(
         lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
         dim=2,
@@ -2718,8 +2719,8 @@ def test_mixed_learned_and_computed_channel_without_std_keeps_learned_column() -
             rows = len(np.atleast_2d(xs))
             values = np.column_stack([np.full(rows, 7.0), np.full(rows, 99.0)])
             return SurrogatePrediction(
-                channels={
-                    "constraint": PredictionChannel(
+                quantities={
+                    "constraint": PredictedQuantity(
                         value=values,
                         kind="constraint",
                     )
@@ -2730,10 +2731,10 @@ def test_mixed_learned_and_computed_channel_without_std_keeps_learned_column() -
     manager = MixedWithoutStd()
     with standalone(manager, problem=problem, rng=np.random.default_rng(47)) as bound:
         prediction = bound.predict(query, None, refit=False)
-    channel = prediction.channels["constraint"]
-    np.testing.assert_array_equal(channel.value[:, 0], [7.0, 7.0])
-    np.testing.assert_allclose(channel.value[:, 1], [0.25, 0.25])
-    assert channel.std is None
+    quantity = prediction.quantities["constraint"]
+    np.testing.assert_array_equal(quantity.value[:, 0], [7.0, 7.0])
+    np.testing.assert_allclose(quantity.value[:, 1], [0.25, 0.25])
+    assert quantity.std is None
 
 
 def test_infinite_constraint_rows_kept_for_other_columns_warn_about_columns() -> None:

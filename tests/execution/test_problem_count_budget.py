@@ -739,7 +739,7 @@ def test_runtime_fe_progress_events_history_and_remaining_budget() -> None:
     runtime = scripted_runtime(
         node,
         hard_max_fe=4,
-        history_channels=("summary", "evaluation"),
+        record=("summary", "evaluation"),
     )
     seen: list[tuple[int, int | None]] = []
     try:
@@ -761,9 +761,9 @@ def test_runtime_fe_progress_events_history_and_remaining_budget() -> None:
         assert [call[1].fe for call in node.calls] == [0, 2]
         assert seen == [(4, 0)]
         assert runtime.optimization.history is not None
-        summary = runtime.optimization.history.channel("summary")
+        summary = runtime.optimization.history.table("summary")
         assert summary["fe"].tolist() == [2, 4]
-        evaluation = runtime.optimization.history.channel("evaluation")
+        evaluation = runtime.optimization.history.table("evaluation")
         assert evaluation["fe_before"].tolist() == [0, 2]
         assert evaluation["fe_after"].tolist() == [2, 4]
         assert runtime.ledger.remaining_fe(runtime.optimization.problem) == 0

@@ -18,9 +18,9 @@ _KINDS = (_OBJECTIVE_TARGET, _SCORE_TARGET, _CONSTRAINT_TARGET)
 
 
 @dataclass
-class PredictionChannel:
+class PredictedQuantity:
     """
-    A single named prediction channel.
+    A single named prediction quantity.
 
     Attributes
     ----------
@@ -28,15 +28,15 @@ class PredictionChannel:
         Predicted values. shape: (n_samples, n_output)
     std : np.ndarray or None
         Predicted standard deviations (uncertainty). shape: (n_samples,
-        n_output). None if this channel provides no uncertainty estimate.
+        n_output). None if this quantity provides no uncertainty estimate.
     covariance : np.ndarray or None
         Predicted covariance, when a surrogate provides joint uncertainty
         across samples or outputs. Shape is implementation-specific.
     samples : np.ndarray or None
-        Posterior/Monte-Carlo samples backing this channel, when available.
+        Posterior/Monte-Carlo samples backing this quantity, when available.
         Shape is implementation-specific.
     metadata : dict
-        Implementation-specific additional information for this channel.
+        Implementation-specific additional information for this quantity.
     kind : str or None
         What the values are: ``"objective"``, ``"score"`` for labels or ranks
         where larger is better, or ``"constraint"``. ``None`` does not say it.
@@ -80,20 +80,20 @@ class SurrogatePrediction:
     """
     Unified return type for surrogate model predictions.
 
-    ``channels`` is the canonical representation: one named
-    :class:`PredictionChannel` per prediction output (e.g. ``"objective"``,
-    ``"win_rate"``). ``value``/``std`` delegate to the channel the prediction
+    ``quantities`` is the canonical representation: one named
+    :class:`PredictedQuantity` per prediction output (e.g. ``"objective"``,
+    ``"win_rate"``). ``value``/``std`` delegate to the quantity the prediction
     reads, ``"objective"`` by default, and raise ``KeyError`` when it is absent.
 
     Attributes
     ----------
-    channels : dict[str, PredictionChannel]
-        Named prediction channels. Channel names are unique, non-empty
+    quantities : dict[str, PredictedQuantity]
+        Named prediction quantities. Quantity names are unique, non-empty
         strings.
     x : np.ndarray or None
         The query points passed to ``predict()``. shape: (n_samples,
         n_features). None unless the surrogate populates it. Used by
-        acquisition functions that have no other channel to the points
+        acquisition functions that have no other quantity to the points
         being scored (e.g. :class:`~saealib.acquisition.mean.CORSDistance`,
         which otherwise takes the candidate vectors passed to ``evaluate()``).
     label : np.ndarray or None
@@ -105,7 +105,7 @@ class SurrogatePrediction:
 
     """
 
-    channels: dict[str, PredictionChannel]
+    quantities: dict[str, PredictedQuantity]
     x: np.ndarray | None = None
     label: np.ndarray | None = None
     metadata: dict[str, object] = field(default_factory=dict)
@@ -114,19 +114,23 @@ class SurrogatePrediction:
     # as attributes rather than metadata.
 
     def __post_init__(self) -> None:
-        if not isinstance(self.channels, dict):
-            raise ValidationError("SurrogatePrediction.channels must be a dict")
-        for name, channel in self.channels.items():
+        if not isinstance(self.quantities, dict):
+            raise ValidationError("SurrogatePrediction.quantities must be a dict")
+        for name, quantity in self.quantities.items():
             if not isinstance(name, str) or not name:
                 raise ValidationError(
-                    "prediction channel names must be non-empty strings"
+                    "prediction quantity names must be non-empty strings"
                 )
-            if not isinstance(channel, PredictionChannel):
-                raise ValidationError(f"channel {name!r} is not a PredictionChannel")
-        n = next(iter(self.channels.values())).value.shape[0] if self.channels else 0
-        if any(channel.value.shape[0] != n for channel in self.channels.values()):
+            if not isinstance(quantity, PredictedQuantity):
+                raise ValidationError(f"quantity {name!r} is not a PredictedQuantity")
+        n = (
+            next(iter(self.quantities.values())).value.shape[0]
+            if self.quantities
+            else 0
+        )
+        if any(quantity.value.shape[0] != n for quantity in self.quantities.values()):
             raise ValidationError(
-                "all prediction channels must have the same row count"
+                "all prediction quantities must have the same row count"
             )
         if self.x is not None:
             x = np.asarray(self.x)
@@ -141,55 +145,55 @@ class SurrogatePrediction:
 
     @property
     def value(self) -> np.ndarray:
-        """Return the value of the channel this prediction reads."""
-        return self.channels[self._main].value
+        """Return the value of the quantity this prediction reads."""
+        return self.quantities[self._main].value
 
     @property
     def std(self) -> np.ndarray | None:
-        """Return the std of the channel this prediction reads."""
-        return self.channels[self._main].std
+        """Return the std of the quantity this prediction reads."""
+        return self.quantities[self._main].std
 
     @property
     def has_uncertainty(self) -> bool:
-        """Return True if the channel this prediction reads provides uncertainty."""
-        channel = self.channels.get(self._main)
-        return channel is not None and channel.std is not None
+        """Return True if the quantity this prediction reads provides uncertainty."""
+        quantity = self.quantities.get(self._main)
+        return quantity is not None and quantity.std is not None
 
     @property
     def has_label(self) -> bool:
         """Return True if classification labels are available."""
         return self.label is not None
 
-    def select_channel(
+    def select_quantity(
         self, name: str, *, as_objective: bool = True
     ) -> SurrogatePrediction:
         """
-        Project a single named channel into a standalone ``SurrogatePrediction``.
+        Project a single named quantity into a standalone ``SurrogatePrediction``.
 
         Parameters
         ----------
         name : str
-            Channel name to select. Raises ``KeyError`` if not present in
-            ``self.channels``.
+            Quantity name to select. Raises ``KeyError`` if not present in
+            ``self.quantities``.
         as_objective : bool, optional
-            If True (default), the result's ``channels`` is
-            ``{"objective": self.channels[name]}`` so ``.value``/``.std``
-            resolve normally. If False, the result's ``channels`` is
-            ``{name: self.channels[name]}``, preserving the original name
-            for callers that want to project without claiming the channel
+            If True (default), the result's ``quantities`` is
+            ``{"objective": self.quantities[name]}`` so ``.value``/``.std``
+            resolve normally. If False, the result's ``quantities`` is
+            ``{name: self.quantities[name]}``, preserving the original name
+            for callers that want to project without claiming the quantity
             is the objective.
 
         Returns
         -------
         SurrogatePrediction
             A new prediction carrying forward ``self.x`` and
-            ``self.metadata`` unchanged. The selected ``PredictionChannel``
+            ``self.metadata`` unchanged. The selected ``PredictedQuantity``
             (with its own ``covariance``/``samples``) is reused, not copied.
         """
-        channel = self.channels[name]
+        quantity = self.quantities[name]
         key = "objective" if as_objective else name
         return SurrogatePrediction(
-            channels={key: channel}, x=self.x, metadata=self.metadata
+            quantities={key: quantity}, x=self.x, metadata=self.metadata
         )
 
     @classmethod
@@ -201,80 +205,80 @@ class SurrogatePrediction:
         metadata: dict[str, object] | None = None,
     ) -> SurrogatePrediction:
         """
-        Build a single-``"objective"``-channel ``SurrogatePrediction``.
+        Build a single-``"objective"``-quantity ``SurrogatePrediction``.
 
         Equivalent to constructing
-        ``channels={"objective": PredictionChannel(value, std)}`` by hand.
+        ``quantities={"objective": PredictedQuantity(value, std)}`` by hand.
         """
         return cls(
-            channels={"objective": PredictionChannel(value=value, std=std)},
+            quantities={"objective": PredictedQuantity(value=value, std=std)},
             x=x,
             metadata=metadata if metadata is not None else {},
         )
 
 
-def _reading_channel(prediction: Any, name: str) -> Any:
-    """Return ``prediction`` reading channel ``name`` through ``value``/``std``."""
+def _reading_quantity(prediction: Any, name: str) -> Any:
+    """Return ``prediction`` reading quantity ``name`` through ``value``/``std``."""
     if not isinstance(prediction, SurrogatePrediction) or name == prediction._main:
         return prediction
-    if name not in prediction.channels:
+    if name not in prediction.quantities:
         return prediction
     view = copy.copy(prediction)
     view._main = name
     return view
 
 
-def _stored_kind(channel: PredictionChannel) -> str | None:
-    """Return the kind recorded on ``channel``."""
-    return channel.kind
+def _stored_kind(quantity: PredictedQuantity) -> str | None:
+    """Return the kind recorded on ``quantity``."""
+    return quantity.kind
 
 
-def _with_stored_kind(channel: PredictionChannel, kind: str) -> PredictionChannel:
-    """Return a copy of ``channel`` whose stored kind is ``kind``."""
-    marked = copy.copy(channel)
+def _with_stored_kind(quantity: PredictedQuantity, kind: str) -> PredictedQuantity:
+    """Return a copy of ``quantity`` whose stored kind is ``kind``."""
+    marked = copy.copy(quantity)
     marked.kind = kind
     return marked
 
 
-def _channel_kind(channel: PredictionChannel) -> str:
-    """Return what ``channel`` holds; one that does not say it counts as objectives."""
-    return _stored_kind(channel) or _OBJECTIVE_TARGET
+def _quantity_kind(quantity: PredictedQuantity) -> str:
+    """Return what ``quantity`` holds; one that does not say it counts as objectives."""
+    return _stored_kind(quantity) or _OBJECTIVE_TARGET
 
 
 def _target_kind_of_prediction(prediction: SurrogatePrediction | None) -> str:
-    """Return what the channel ``prediction`` reads holds."""
-    channel = (
+    """Return what the quantity ``prediction`` reads holds."""
+    quantity = (
         None
         if prediction is None
-        else prediction.channels.get(getattr(prediction, "_main", "objective"))
+        else prediction.quantities.get(getattr(prediction, "_main", "objective"))
     )
-    return _OBJECTIVE_TARGET if channel is None else _channel_kind(channel)
+    return _OBJECTIVE_TARGET if quantity is None else _quantity_kind(quantity)
 
 
 def _with_kinds(
     prediction: SurrogatePrediction, kinds: Mapping[str, str]
 ) -> SurrogatePrediction:
-    """Return ``prediction`` with the kind of each named channel recorded on it."""
-    channels = dict(prediction.channels)
+    """Return ``prediction`` with the kind of each named quantity recorded on it."""
+    quantities = dict(prediction.quantities)
     for name, kind in kinds.items():
-        if name in channels and _stored_kind(channels[name]) != kind:
-            channels[name] = _with_stored_kind(channels[name], kind)
+        if name in quantities and _stored_kind(quantities[name]) != kind:
+            quantities[name] = _with_stored_kind(quantities[name], kind)
     marked = copy.copy(prediction)
-    marked.channels = channels
+    marked.quantities = quantities
     return marked
 
 
 def _objective_values_only(
     prediction: SurrogatePrediction | None,
 ) -> SurrogatePrediction | None:
-    """Return ``prediction`` without an ``"objective"`` channel of other values."""
+    """Return ``prediction`` without an ``"objective"`` quantity of other values."""
     if _target_kind_of_prediction(prediction) == _OBJECTIVE_TARGET:
         return prediction
     assert prediction is not None
     remaining = copy.copy(prediction)
-    remaining.channels = {
-        name: channel
-        for name, channel in prediction.channels.items()
+    remaining.quantities = {
+        name: quantity
+        for name, quantity in prediction.quantities.items()
         if name != "objective"
     }
     return remaining

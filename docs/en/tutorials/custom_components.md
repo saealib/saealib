@@ -25,7 +25,7 @@ When you need new search, prediction, evaluation, or generation logic, choose th
 | Change | Extension point | Minimal implementation boundary |
 |---|---|---|
 | Generate candidates and update the working population | `sl.algorithm.Algorithm` | `ask(population, archive, *, n_offspring, comparator)` and `tell(population, offspring, feedback, *, comparator)` |
-| Predicted values to candidate scores | `sl.acquisition.AcquisitionFunction` | `accepts`, `channels`, and `requires_uncertainty`, and `prepare()` and `evaluate()`, or `sl.acquisition.PointwiseAcquisition.compute_reference()` and `score()` |
+| Predicted values to candidate scores | `sl.acquisition.AcquisitionFunction` | `accepts`, `quantities`, and `requires_uncertainty`, and `prepare()` and `evaluate()`, or `sl.acquisition.PointwiseAcquisition.compute_reference()` and `score()` |
 | Prediction model | `sl.surrogate.Surrogate` | `fit()` and `predict()` returning `SurrogatePrediction` |
 | Training data | `sl.surrogate.training_set.TrainingSet` | `target_kind`, which states what `train_y` holds, and `build()` returning `TrainingData` |
 | Evaluation backend | `sl.evaluator.Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |
@@ -42,7 +42,7 @@ Similar names do not imply identical contracts, so a method from another compone
 
 Before implementing the component, inspect the methods on the base class and the attributes read at runtime.
 `sl.algorithm.Algorithm.ask()` receives the working population and archive and returns a candidate `Population`; its `tell()` updates the working population in place from `offspring` and `FeedbackResult`.
-`sl.surrogate.Surrogate` receives arrays and returns a `SurrogatePrediction` built from `PredictionChannel` values.
+`sl.surrogate.Surrogate` receives arrays and returns a `SurrogatePrediction` built from `PredictedQuantity` values.
 `sl.evaluator.Evaluator.evaluate_batch(x, problem)` returns an `EvaluationResult` in request order; the runtime assigns candidate IDs to requests, and provided result `candidate_ids` must match the request's IDs in order.
 
 Components subclass `Component`; the run binds the reserved `rng` and `problem` attributes and uses `pending` for changes held until a commit point.

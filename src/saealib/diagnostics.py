@@ -243,7 +243,7 @@ for _name, _description in (
     ),
     (
         "constraint_count_mismatch",
-        "The weights of an acquisition function on a constraint channel do not "
+        "The weights of an acquisition function on a constraint quantity do not "
         "match the number of constraints.",
     ),
     (
@@ -349,17 +349,17 @@ DIAGNOSTIC_CODES.register(
     ),
 )
 DIAGNOSTIC_CODES.register(
-    "missing_acquisition_channel",
+    "missing_acquisition_quantity",
     VocabularyDescriptor(
-        name="missing_acquisition_channel",
-        description="An acquisition channel has no matching prediction channel.",
+        name="missing_acquisition_quantity",
+        description="An acquisition quantity has no matching prediction quantity.",
     ),
 )
 DIAGNOSTIC_CODES.register(
-    "cannot_verify_acquisition_channel",
+    "cannot_verify_acquisition_quantity",
     VocabularyDescriptor(
-        name="cannot_verify_acquisition_channel",
-        description="The manager's prediction channel names cannot be determined.",
+        name="cannot_verify_acquisition_quantity",
+        description="The manager's prediction quantity names cannot be determined.",
     ),
 )
 DIAGNOSTIC_CODES.register(
@@ -367,7 +367,7 @@ DIAGNOSTIC_CODES.register(
     VocabularyDescriptor(
         name="cannot_verify_surrogate_uncertainty",
         description=(
-            "Uncertainty support for a prediction channel cannot be determined."
+            "Uncertainty support for a prediction quantity cannot be determined."
         ),
     ),
 )

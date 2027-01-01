@@ -409,7 +409,7 @@ class Optimizer(Component):
         *,
         seed: Any = None,
         evaluator: Any = None,
-        history_channels: (
+        record: (
             Sequence[str] | Mapping[str | re.Pattern[str], Sequence[str]] | None
         ) = None,
         on_rejection: str = "continue",
@@ -423,15 +423,15 @@ class Optimizer(Component):
         evaluator : Evaluator or None, optional
             Evaluator the run submits to.  ``None`` uses a
             :class:`~saealib.evaluator.Serial`.
-        history_channels : sequence of str, mapping, or None, optional
-            History channels to record.  ``None`` records ``"summary"`` for the
+        record : sequence of str, mapping, or None, optional
+            History tables to record.  ``None`` records ``"summary"`` for the
             outermost optimization; an empty sequence records nothing.  A
             sequence records the outermost optimization only.  A mapping maps
             optimization position strings (from :meth:`describe`) or
-            ``re.compile(...)`` patterns matched with ``fullmatch`` to channel
+            ``re.compile(...)`` patterns matched with ``fullmatch`` to table
             sequences; the first key in mapping order wins, and an unmatched key
             is an error listing the optimization positions.  A ``branch`` or
-            ``solve`` copy takes the channels of the key matching its position.
+            ``solve`` copy takes the tables of the key matching its position.
         on_rejection : {"continue", "stop"}, optional
             Whether a refused run-time configuration change warns or raises
             :class:`~saealib.exceptions.ReplacementRejectedError`.  The
@@ -456,7 +456,7 @@ class Optimizer(Component):
             self,
             seed=seed,
             evaluator=evaluator,
-            history_channels=history_channels,
+            record=record,
             on_rejection=on_rejection,
         )
 

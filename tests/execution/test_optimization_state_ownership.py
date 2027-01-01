@@ -89,7 +89,7 @@ def _state_containers(
 
 
 def test_two_optimization_objects_on_one_run_share_no_optimization_state() -> None:
-    runtime = scripted_runtime(ScriptedStrategy(n=1), history_channels=("summary",))
+    runtime = scripted_runtime(ScriptedStrategy(n=1), record=("summary",))
     first = runtime.optimization
     try:
         second = _Optimization(
@@ -99,7 +99,7 @@ def test_two_optimization_objects_on_one_run_share_no_optimization_state() -> No
             first.problem,
             completion=first.completion,
             refill=first.refill,
-            history_channels=("summary",),
+            record=("summary",),
         )
         stop = {id(first), id(second)}
         shared: set[int] = set()

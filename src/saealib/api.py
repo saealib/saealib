@@ -227,9 +227,7 @@ def _run(
     seed: int | None,
     verbose: bool,
     preset: str | Path | dict | None,
-    history_channels: Sequence[str]
-    | Mapping[str | re.Pattern[str], Sequence[str]]
-    | None,
+    record: Sequence[str] | Mapping[str | re.Pattern[str], Sequence[str]] | None,
     evaluator: Any,
     termination: Termination | TerminationCondition | Callable | None,
     comparator: Any = None,
@@ -383,7 +381,7 @@ def _run(
     with opt.create_runtime(
         seed=seed,
         evaluator=evaluator,
-        history_channels=history_channels,
+        record=record,
     ) as runtime:
         if not verbose:
             runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
@@ -411,9 +409,7 @@ def minimize(
     max_fe: int | None = None,
     pop_size: int | None = None,
     seed: int | None = None,
-    history_channels: Sequence[str]
-    | Mapping[str | re.Pattern[str], Sequence[str]]
-    | None = None,
+    record: Sequence[str] | Mapping[str | re.Pattern[str], Sequence[str]] | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     comparator: Any = None,
@@ -472,13 +468,13 @@ def minimize(
         population and authoritative archive when given.
     seed : int or None
         Random seed of the run's stream table.
-    history_channels : sequence of str, mapping, or None
-        Execution history channels to record. ``None`` keeps the default
+    record : sequence of str, mapping, or None
+        Execution history tables to record. ``None`` keeps the default
         summary history for the outermost optimization; ``()`` records nothing.
         A sequence records the outermost optimization only. A mapping maps
         optimization position strings (as shown by ``Optimizer.describe()``) or
         ``re.compile(...)`` patterns matched against the whole position to
-        channel sequences; the first matching key wins, and a key no
+        table sequences; the first matching key wins, and a key no
         optimization uses is an error listing the optimization positions.
         Include ``"evaluation"`` to record every true evaluation result.
     evaluator : Evaluator or None
@@ -535,7 +531,7 @@ def minimize(
         seed,
         verbose,
         preset,
-        history_channels,
+        record,
         evaluator,
         termination,
         comparator,
@@ -560,9 +556,7 @@ def maximize(
     max_fe: int | None = None,
     pop_size: int | None = None,
     seed: int | None = None,
-    history_channels: Sequence[str]
-    | Mapping[str | re.Pattern[str], Sequence[str]]
-    | None = None,
+    record: Sequence[str] | Mapping[str | re.Pattern[str], Sequence[str]] | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     comparator: Any = None,
@@ -625,13 +619,13 @@ def maximize(
         population and authoritative archive when given.
     seed : int or None
         Random seed of the run's stream table.
-    history_channels : sequence of str, mapping, or None
-        Execution history channels to record. ``None`` keeps the default
+    record : sequence of str, mapping, or None
+        Execution history tables to record. ``None`` keeps the default
         summary history for the outermost optimization; ``()`` records nothing.
         A sequence records the outermost optimization only. A mapping maps
         optimization position strings (as shown by ``Optimizer.describe()``) or
         ``re.compile(...)`` patterns matched against the whole position to
-        channel sequences; the first matching key wins, and a key no
+        table sequences; the first matching key wins, and a key no
         optimization uses is an error listing the optimization positions.
         Include ``"evaluation"`` to record every true evaluation result.
     evaluator : Evaluator or None
@@ -688,7 +682,7 @@ def maximize(
         seed,
         verbose,
         preset,
-        history_channels,
+        record,
         evaluator,
         termination,
         comparator,

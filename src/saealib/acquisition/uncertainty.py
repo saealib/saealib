@@ -40,7 +40,7 @@ class MaxUncertainty(PointwiseAcquisition):
         Importance of the uncertainty of each objective, shape: (n_obj,). Values
         are finite and not negative; an objective with weight 0 is ignored, and
         at least one weight is positive. Not applied to predicted labels or
-        ranks. On a channel of constraint values, one entry per constraint.
+        ranks. On a quantity of constraint values, one entry per constraint.
         If None, uses the mean across objectives.
 
     References

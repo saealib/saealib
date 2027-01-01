@@ -54,7 +54,7 @@ from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.repair import Gradient
 from saealib.surrogate.manager import product_combine
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -551,7 +551,7 @@ def test_batch_ei_without_feasible_rows_preserves_validation_and_rng() -> None:
             )
         malformed = SurrogatePrediction(
             {
-                "objective": PredictionChannel(
+                "objective": PredictedQuantity(
                     np.zeros((2, 1)),
                     np.ones((2, 1)),
                     covariance=np.ones((2, 3)),
@@ -595,13 +595,13 @@ def test_ei_times_pof_order_matches_pof_without_feasible_rows() -> None:
     problem = _constrained_problem([constraint])
     archive = _constrained_archive([([1.0], [1.0], 1.0), ([0.0], [2.0], 2.0)])
     prediction = SurrogatePrediction(
-        channels={
-            "objective": PredictionChannel(
+        quantities={
+            "objective": PredictedQuantity(
                 value=np.array([[1.0], [2.0], [3.0], [1.5]]),
                 std=np.array([[0.5], [0.5], [0.5], [0.5]]),
                 kind="objective",
             ),
-            "constraint": PredictionChannel(
+            "constraint": PredictedQuantity(
                 value=np.array([[-0.5], [0.5], [1.0], [0.0]]),
                 std=np.array([[0.4], [0.4], [0.4], [0.4]]),
                 kind="constraint",
@@ -623,7 +623,7 @@ def test_ei_times_pof_order_matches_pof_without_feasible_rows() -> None:
         pof = bound.acquisitions["constraint"]
         pof_scores = pof.evaluate(
             candidates,
-            prediction.select_channel("constraint"),
+            prediction.select_quantity("constraint"),
             archive,
             np.random.default_rng(0),
         ).scores
@@ -2056,8 +2056,8 @@ def test_feasibility_component_reads_intervals_once_per_score_call() -> None:
 
 def _prediction_with_kind(kind, value, std):
     return SurrogatePrediction(
-        channels={
-            "objective": PredictionChannel(
+        quantities={
+            "objective": PredictedQuantity(
                 value=np.asarray(value, dtype=float),
                 std=np.asarray(std, dtype=float),
                 kind=kind,

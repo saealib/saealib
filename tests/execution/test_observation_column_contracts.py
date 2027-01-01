@@ -31,7 +31,7 @@ from saealib.feedback import (
     TrueOnly,
 )
 from saealib.population import Population, PopulationAttribute
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 
 def _candidates(ids: list[int]) -> Population:
@@ -124,7 +124,7 @@ def test_fallback_paths_keep_prior_codes_and_unknown_maps_to_255(
         source="human",
     )
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[1.0], [np.nan]]))}
+        {"objective": PredictedQuantity(np.array([[1.0], [np.nan]]))}
     )
     comparator = SingleObjective()
     np.testing.assert_array_equal(
@@ -179,7 +179,7 @@ def test_materialized_unknown_observation_keeps_unknown_source() -> None:
     assert not np.any(result.evaluated_mask)
 
 
-def test_feedback_constraint_channels_use_nan_for_missing_rows() -> None:
+def test_feedback_constraint_quantities_use_nan_for_missing_rows() -> None:
     population = _candidates([10, 11])
     records = ObservationRecords(
         [

@@ -55,13 +55,13 @@ def _refuse_objectives(kind: str | None, argument: str) -> None:
     if kind == _OBJECTIVE_TARGET:
         raise ValidationError(
             "the surrogate predicts objective values, not the constraints. Train it "
-            "on ConstraintObjective, read the channel that holds the constraints, "
+            "on ConstraintObjective, read the quantity that holds the constraints, "
             f"or pass {argument} if the predicted objective is itself constrained"
         )
 
 
 def _kind_of(prediction: SurrogatePrediction) -> str | None:
-    return _stored_kind(prediction.channels[prediction._main])
+    return _stored_kind(prediction.quantities[prediction._main])
 
 
 def _intervals_for_columns(

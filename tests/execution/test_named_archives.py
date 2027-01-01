@@ -143,7 +143,7 @@ def test_receive_rows_are_recorded_in_evaluations_and_history(
         root,
         seed=0,
         evaluator=ScriptedEvaluator(),
-        history_channels={"child": ("evaluation",)},
+        record={"child": ("evaluation",)},
     ) as runtime:
         for _ in range(4):
             assert runtime.step() is StepStatus.ADVANCED
@@ -158,7 +158,7 @@ def test_receive_rows_are_recorded_in_evaluations_and_history(
             assert not bool(evaluations.get_array("failed")[rows[0]])
         history = runtime.result(child_run).history
         assert history is not None
-        assert history.channel("evaluation")["origin_kind"].tolist() == [0, 2, 0, 0]
+        assert history.table("evaluation")["origin_kind"].tolist() == [0, 2, 0, 0]
 
 
 def test_named_archives_start_empty_and_expose_library_and_method_names(
@@ -3284,9 +3284,7 @@ def test_consecutive_failed_steps_history_matches_evaluations(
         initializer=_RowsInitializer(points),
         termination=max_gen(0),
     )
-    with checked_runtime(
-        optimizer, seed=0, history_channels=("evaluation",)
-    ) as runtime:
+    with checked_runtime(optimizer, seed=0, record=("evaluation",)) as runtime:
         for index in range(len(fail_points) + 1):
             current["fail"] = fail_points[index] if index < len(fail_points) else None
             if current["fail"] is not None:
@@ -3296,9 +3294,9 @@ def test_consecutive_failed_steps_history_matches_evaluations(
                 assert runtime.step() is StepStatus.ADVANCED
         history = runtime.result().history
         assert history is not None
-        channel = history.channel("evaluation")
-        status_codes = channel["status_code"].tolist()
-        sizes = channel["size"].tolist()
+        table = history.table("evaluation")
+        status_codes = table["status_code"].tolist()
+        sizes = table["size"].tolist()
         assert status_codes == [4, 4, 3]
         assert sizes == [3, 3, 3]
         blocks = history.blocks("evaluation", "candidate_ids")

@@ -502,7 +502,7 @@ class Result:
         value: str | Callable[[Mapping[str, Any]], float],
         *,
         x: str = "fe",
-        channel: str | None = None,
+        table: str | None = None,
         **value_kwargs: Any,
     ) -> HistorySeries:
         """Return one scalar value per recorded history generation.
@@ -511,11 +511,11 @@ class Result:
         ----------
         value : str or callable
             Registered value name, or a callable mapping one history record to
-            a scalar. A callable also requires *channel*.
+            a scalar. A callable also requires *table*.
         x : {"fe", "gen", "decision_count"}, optional
             Column supplying the independent coordinate.
-        channel : str, optional
-            History channel whose records feed a callable *value*.
+        table : str, optional
+            History table whose records feed a callable *value*.
         **value_kwargs
             Arguments required by the registered value: ``reference_point``
             for ``"hypervolume"``, ``reference_front`` for ``"gd"``,
@@ -529,7 +529,7 @@ class Result:
         Raises
         ------
         ValidationError
-            If *x* or *value* is unknown, the channel the value needs was not
+            If *x* or *value* is unknown, the table the value needs was not
             recorded, or a reference argument has the wrong shape.
 
         Notes
@@ -539,7 +539,7 @@ class Result:
         to minimize-space before an indicator runs, and neither is normalized,
         so an indicator value keeps raw objective units.
 
-        Indicators read the ``front`` channel, a per-generation snapshot of the
+        Indicators read the ``front`` table, a per-generation snapshot of the
         Pareto archive holding objective values alone, with no constraint
         violation column. The archive decides feasibility from the problem's
         constraints, so it admits a solution only when every per-constraint
@@ -561,7 +561,7 @@ class Result:
         if self.history is None:
             raise ValidationError(
                 "history_series requires execution history, but the result has none. "
-                "Record it by passing history_channels=[...] to minimize() or "
+                "Record it by passing record=[...] to minimize() or "
                 "create_runtime()."
             )
 
@@ -575,35 +575,35 @@ class Result:
                 raise ValidationError(
                     f"Unknown history value {value!r}. Choose one of: {valid}."
                 ) from exc
-            if not self.history.is_enabled(spec.channel):
+            if not self.history.is_enabled(spec.table):
                 raise ValidationError(
                     f'history_series value "{value}" requires the '
-                    f'"{spec.channel}" history channel. '
-                    "Enable it with history_channels=[...] passed to minimize() "
+                    f'"{spec.table}" history table. '
+                    "Enable it with record=[...] passed to minimize() "
                     "or create_runtime(), then rerun the optimization."
                 )
             y = _builtin_values(self, value, spec, value_kwargs)
             y_name = value
         elif callable(value):
-            if channel is None:
+            if table is None:
                 raise ValidationError(
-                    "A callable history value requires channel=... so its "
+                    "A callable history value requires table=... so its "
                     "records can be selected."
                 )
-            if not self.history.is_enabled(channel):
+            if not self.history.is_enabled(table):
                 raise ValidationError(
-                    f'history_series callable value requires the "{channel}" '
-                    "history channel. Enable it with "
-                    "history_channels=[...] passed to minimize() or "
+                    f'history_series callable value requires the "{table}" '
+                    "history table. Enable it with "
+                    "record=[...] passed to minimize() or "
                     "create_runtime(), then rerun the optimization."
                 )
-            records = list(self.history.records(channel))
+            records = list(self.history.records(table))
             try:
                 y = [float(value(record)) for record in records]
                 x_values = [float(record[x]) for record in records]
             except KeyError as exc:
                 raise ValidationError(
-                    f'history channel {channel!r} is missing the "{x}" column.'
+                    f'history table {table!r} is missing the "{x}" column.'
                 ) from exc
             except (TypeError, ValueError, OverflowError) as exc:
                 raise ValidationError(
@@ -618,7 +618,7 @@ class Result:
         else:
             raise ValidationError("value must be a registered name or callable.")
 
-        x_values = self.history.get(spec.channel, x)
+        x_values = self.history.get(spec.table, x)
         return HistorySeries(
             x=np.asarray(x_values, dtype=float).copy(),
             y=np.asarray(y, dtype=float),

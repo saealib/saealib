@@ -208,7 +208,7 @@ EXCLUDED_COMPONENTS: dict[str, str] = {
     "Algorithm": "abstract role base",
     "BatchExpectedImprovement": "batch-only EI is not a factor value",
     "CORSDistance": "CORS acquisition is not a factor value",
-    "Composite": "composite acquisitions and managers need named channels",
+    "Composite": "composite acquisitions and managers need named quantities",
     "EpsilonDominance": "not among the six factor comparators",
     "EvaluationPlanner": "abstract role base",
     "Fidelity": "fidelity evaluation is not a factor planner",

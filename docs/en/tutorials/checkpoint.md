@@ -93,7 +93,7 @@ The current runtime does not support saving or resuming a run.
 `Optimizer` also has no `run_from` or `checkpoint_path` arguments.
 
 To rerun an experiment with the same configuration, rebuild the `Optimizer` with the same component settings and create a new runtime with the same seed as shown above.
-`Result.history_series()` and the History channels recorded during a run remain available for analyzing a completed run; they are not a resume format.
+`Result.history_series()` and the History tables recorded during a run remain available for analyzing a completed run; they are not a resume format.
 
 ## Related concepts and reference
 

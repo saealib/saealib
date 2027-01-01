@@ -184,7 +184,7 @@ def _apply_completed_results(
     )
     if (
         prediction is not None
-        and "objective" not in prediction.channels
+        and "objective" not in prediction.quantities
         and not _requires_full_population(algorithm)
     ):
         feedback = _without_valueless_rows(feedback)
@@ -458,7 +458,7 @@ class IndividualBased(_ScoredStrategyComponent):
         prediction = _objective_values_only(proposal.predictions)
         if (
             prediction is None
-            or "objective" in prediction.channels
+            or "objective" in prediction.quantities
             or not _needs_every_candidate(self)
         ):
             return proposal

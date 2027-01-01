@@ -277,7 +277,7 @@ class ConfigurationCommittedEvent(Event):
     Supported: every publication, on synchronous and asynchronous flows and on
     sequential and structured plans.
     Extensible toward: parameter changes, which the event does not carry.
-    Out of scope: a History channel for configuration changes.
+    Out of scope: a History table for configuration changes.
 
     Attributes
     ----------

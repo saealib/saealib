@@ -71,7 +71,7 @@ def _declarations_of(component: Any) -> tuple[Any, ...] | None:
     return value if isinstance(value, tuple) else None
 
 
-def _missing_channel_diagnostics(
+def _missing_quantity_diagnostics(
     part: _OptimizationPart,
     position: Any,
     component: Any,
@@ -89,20 +89,20 @@ def _missing_channel_diagnostics(
             continue
         for path, readings in flow.readings:
             for reading in readings:
-                key = (path, reading.channel)
-                if reading.channel not in missing or key in seen:
+                key = (path, reading.quantity)
+                if reading.quantity not in missing or key in seen:
                     continue
                 seen.add(key)
                 found.append(
                     _diagnostic(
-                        "missing_acquisition_channel",
+                        "missing_acquisition_quantity",
                         f"{type(part.tree[path]).__name__} requires prediction "
-                        f"channel {reading.channel!r}, but "
+                        f"quantity {reading.quantity!r}, but "
                         f"{type(component).__name__} does not provide it.",
                         path,
                         related=(position,),
                         resolutions=(
-                            f"Provide prediction channel {reading.channel!r}, or "
+                            f"Provide prediction quantity {reading.quantity!r}, or "
                             "choose targets that include it.",
                         ),
                     )
@@ -209,7 +209,7 @@ def _learnable_constraints(problem: Any) -> list[Any]:
 def _manager_learns_constraints(component: Any, problem: Any) -> bool | None:
     declarations = _declarations_of(component)
     if declarations is not None:
-        return any(spec.channel == "constraint" for spec in declarations)
+        return any(spec.quantity_name == "constraint" for spec in declarations)
     from saealib.surrogate._manager import (
         _FROM_TRAINING_SET,
         _PREDICTS,
@@ -307,11 +307,11 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
             continue
         from saealib.surrogate.manager import (
             _columns_for_specs,
-            _target_channel_counts,
+            _target_quantity_counts,
         )
 
         columns = _columns_for_specs(declarations, problem)
-        counts = _target_channel_counts(component, problem)
+        counts = _target_quantity_counts(component, problem)
         if not columns and not any(count > 0 for count in counts.values()):
             found.append(
                 _diagnostic(
@@ -327,10 +327,10 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
                 )
             )
             continue
-        missing_channels = {name for name, count in counts.items() if count == 0}
+        missing_quantities = {name for name, count in counts.items() if count == 0}
         found.extend(
-            _missing_channel_diagnostics(
-                part, position, component, missing_channels, problem
+            _missing_quantity_diagnostics(
+                part, position, component, missing_quantities, problem
             )
         )
         found.extend(_selection_diagnostics(component, position))
@@ -349,12 +349,12 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         objective_items = tuple(
             _TargetInfo(column.name)
             for column in columns
-            if column.channel == "objective"
+            if column.quantity_name == "objective"
         )
         constraint_items = tuple(
             _TargetInfo(column.name)
             for column in columns
-            if column.channel == "constraint"
+            if column.quantity_name == "constraint"
         )
         decision = _target_decision(
             surrogate,
@@ -379,7 +379,7 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
                 )
             )
             found.extend(
-                _missing_channel_diagnostics(
+                _missing_quantity_diagnostics(
                     part, position, component, {"constraint"}, problem
                 )
             )

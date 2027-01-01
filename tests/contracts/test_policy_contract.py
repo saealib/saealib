@@ -32,7 +32,7 @@ from saealib.strategy.direct import Direct
 from saealib.strategy.gb import GenerationBased
 from saealib.strategy.ib import IndividualBased
 from saealib.strategy.ps import PreSelection
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.rbf import RBF
 from saealib.surrogate.rbf_kernel import Gaussian
 
@@ -229,7 +229,7 @@ def test_evaluation_policies_select_candidate_ids():
     np.testing.assert_array_equal(request_all.candidate_ids, [10, 11])
 
 
-def test_feedback_sources_and_objective_channel_requirement():
+def test_feedback_sources_and_objective_quantity_requirement():
     state = _state()
     evaluation = EvaluationResult(
         np.array([[4.0]], dtype=np.float64),
@@ -237,7 +237,7 @@ def test_feedback_sources_and_objective_channel_requirement():
         candidate_ids=np.array([10], dtype=np.int64),
     )
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(np.array([[5.0], [6.0]]))}
+        {"objective": PredictedQuantity(np.array([[5.0], [6.0]]))}
     )
     mixed = Mixed().build(
         state.offspring,
@@ -274,7 +274,7 @@ def test_feedback_sources_and_objective_channel_requirement():
     with pytest.raises(ValidationError):
         Predicted().build(
             state.offspring,
-            SurrogatePrediction({"win_rate": PredictionChannel(np.ones((2, 1)))}),
+            SurrogatePrediction({"win_rate": PredictedQuantity(np.ones((2, 1)))}),
             None,
             [],
             **feedback_call_arguments(state),
@@ -290,7 +290,7 @@ def test_feedback_sources_and_objective_channel_requirement():
     with pytest.raises(ValidationError, match="prediction rows"):
         Predicted().build(
             state.offspring,
-            SurrogatePrediction({"objective": PredictionChannel(np.ones((1, 1)))}),
+            SurrogatePrediction({"objective": PredictedQuantity(np.ones((1, 1)))}),
             None,
             [],
             **feedback_call_arguments(state),
@@ -298,7 +298,7 @@ def test_feedback_sources_and_objective_channel_requirement():
     with pytest.raises(ValidationError, match="objective shape"):
         Mixed().build(
             state.offspring,
-            SurrogatePrediction({"objective": PredictionChannel(np.ones((1, 2)))}),
+            SurrogatePrediction({"objective": PredictedQuantity(np.ones((1, 2)))}),
             None,
             [],
             **feedback_call_arguments(state),
@@ -317,7 +317,7 @@ def test_mixed_missing_rows_are_available_to_explicit_fallback():
     )
     result = ComparatorWorstFallback().build(
         state.offspring,
-        SurrogatePrediction({"win_rate": PredictionChannel(np.ones((2, 1)))}),
+        SurrogatePrediction({"win_rate": PredictedQuantity(np.ones((2, 1)))}),
         evaluation,
         np.array([10]),
         **feedback_call_arguments(state),
@@ -335,7 +335,7 @@ def test_worst_fallback_ignores_population_rows_without_value(values, expected_f
     state.population.update_rows(np.array([0, 1]), {"f": np.array(values)[:, None]})
     result = ComparatorWorstFallback().build(
         state.offspring,
-        SurrogatePrediction({"win_rate": PredictionChannel(np.ones((2, 1)))}),
+        SurrogatePrediction({"win_rate": PredictedQuantity(np.ones((2, 1)))}),
         EvaluationResult(
             np.array([[4.0]]),
             np.empty((1, 0)),

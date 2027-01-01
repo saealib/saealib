@@ -31,7 +31,7 @@ from saealib.feedback import Mixed
 from saealib.population import Archive, PopulationAttribute
 from saealib.strategy import IndividualBased
 from saealib.surrogate import (
-    PredictionChannel,
+    PredictedQuantity,
     RegressionSurrogate,
     SurrogatePrediction,
 )
@@ -51,8 +51,8 @@ class _FixedObjectiveManager(SurrogateManager):
         del archive, options
         count = len(candidates_x)
         return SurrogatePrediction(
-            channels={
-                "objective": PredictionChannel(np.zeros((count, 1)), kind="objective")
+            quantities={
+                "objective": PredictedQuantity(np.zeros((count, 1)), kind="objective")
             }
         )
 

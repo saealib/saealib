@@ -49,7 +49,7 @@ from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, PopulationAttribute
 from saealib.registry import build, to_spec
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]])
 
@@ -266,11 +266,11 @@ def test_an_unbound_archive_acquisition_and_win_rate_work() -> None:
     assert novelty.scores is not None
     assert novelty.scores.shape == (len(CANDIDATES),)
     win_rate = SurrogatePrediction(
-        {"win_rate": PredictionChannel(np.linspace(0.0, 1.0, len(CANDIDATES))[:, None])}
+        {"win_rate": PredictedQuantity(np.linspace(0.0, 1.0, len(CANDIDATES))[:, None])}
     )
     scores = WinRate().evaluate(CANDIDATES, win_rate, archive)
     np.testing.assert_array_equal(
-        scores.scores, win_rate.channels["win_rate"].value[:, 0]
+        scores.scores, win_rate.quantities["win_rate"].value[:, 0]
     )
 
 

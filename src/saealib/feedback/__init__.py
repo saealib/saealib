@@ -399,8 +399,8 @@ def _materialize_legacy_mixed(
     """Materialize the legacy dense path without building a merged record set."""
     ids, id_order = _candidate_ids_and_positions(candidates)
     n = len(ids)
-    if prediction is not None and "objective" in prediction.channels:
-        predicted_values = prediction.channels["objective"].value
+    if prediction is not None and "objective" in prediction.quantities:
+        predicted_values = prediction.quantities["objective"].value
         if predicted_values.shape != (n, n_obj):
             raise ValidationError(
                 "prediction objective shape does not match candidates"
@@ -514,8 +514,8 @@ def _materialize_feedback(
             if isinstance(evaluation, ObservationBatch)
             else _legacy_batch(evaluation)
         )
-    if prediction is not None and "objective" in prediction.channels:
-        values = prediction.channels["objective"].value
+    if prediction is not None and "objective" in prediction.quantities:
+        values = prediction.quantities["objective"].value
         if values.shape[0] != len(ids):
             raise ValidationError("prediction rows do not match candidates")
         batches.append(
@@ -844,7 +844,7 @@ class TrueOnly(FeedbackBuilder):
 
 @register()
 class Predicted(FeedbackBuilder):
-    """Return the objective prediction channel with ``evaluated_mask`` false."""
+    """Return the objective prediction quantity with ``evaluated_mask`` false."""
 
     _requires_predictions: bool = True
 
@@ -863,8 +863,8 @@ class Predicted(FeedbackBuilder):
         comparator: Comparator,
     ):
         """Build predicted feedback."""
-        if prediction is None or "objective" not in prediction.channels:
-            raise ValidationError("Predicted requires an objective channel")
+        if prediction is None or "objective" not in prediction.quantities:
+            raise ValidationError("Predicted requires an objective quantity")
         ids = _ids(candidates)
         n = len(ids)
         values = prediction.value
@@ -909,7 +909,9 @@ class Mixed(FeedbackBuilder):
             evaluation = None
         ids = _ids(candidates)
         n = len(ids)
-        predicted = None if prediction is None else prediction.channels.get("objective")
+        predicted = (
+            None if prediction is None else prediction.quantities.get("objective")
+        )
         if predicted is None:
             if isinstance(evaluation, ObservationBatch):
                 n_obj = len(evaluation.schema.indices("objective"))

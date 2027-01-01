@@ -6,10 +6,10 @@ Tests cover:
 - _rank_normalize: rank-based normalization to [0, 1]
 - Global: fits on full archive, batch predict
 - Local: KNN per candidate, per-candidate fit and predict
-- Composite: full multi-channel composition -- one named
-  PredictionChannel per sub-manager
+- Composite: full multi-quantity composition -- one named
+  PredictedQuantity per sub-manager
 - Pairwise: predicts a per-candidate win rate against archive
-  reference points as a "win_rate" prediction channel, read via
+  reference points as a "win_rate" prediction quantity, read via
   WinRate
 - Novelty/InverseDensity/MaximinDistance: archive-only
   archive-based acquisitions
@@ -204,7 +204,7 @@ class TestSplitPrediction:
     def test_label_split_correctly(self) -> None:
         label = np.array([0.0, 1.0, 2.0])
         pred = SurrogatePrediction.objective(value=np.zeros((3, 1)))
-        pred = SurrogatePrediction(channels=pred.channels, label=label)
+        pred = SurrogatePrediction(quantities=pred.quantities, label=label)
         parts = _split_prediction(pred)
         for i, p in enumerate(parts):
             assert p.label is not None
@@ -233,7 +233,7 @@ class TestSplitPrediction:
         for p in parts:
             assert p.metadata is meta
 
-    def test_objective_channel_splits_correctly(self) -> None:
+    def test_objective_quantity_splits_correctly(self) -> None:
         pred = SurrogatePrediction.objective(value=np.array([[10.0], [20.0], [30.0]]))
         parts = _split_prediction(pred)
         np.testing.assert_array_equal(parts[0].value, [[10.0]])
@@ -244,9 +244,9 @@ class TestSplitPrediction:
 class TestStackPredictions:
     """Tests for the _stack_predictions helper (inverse of _split_prediction)."""
 
-    def test_empty_list_returns_empty_channels(self) -> None:
+    def test_empty_list_returns_empty_quantities(self) -> None:
         result = _stack_predictions([])
-        assert result.channels == {}
+        assert result.quantities == {}
 
     def test_stacks_value_across_rows(self) -> None:
         parts = [
@@ -290,7 +290,7 @@ class TestStackPredictions:
             value=np.array([[1.0], [2.0], [3.0]]), std=np.full((3, 1), 0.5)
         )
         original = SurrogatePrediction(
-            channels=original.channels,
+            quantities=original.quantities,
             label=np.array([0, 1, 1]),
         )
         parts = _split_prediction(original)
@@ -304,11 +304,15 @@ class TestStackPredictions:
     def test_stacks_label_when_present_on_all(self) -> None:
         parts = [
             SurrogatePrediction(
-                channels=SurrogatePrediction.objective(value=np.zeros((1, 1))).channels,
+                quantities=SurrogatePrediction.objective(
+                    value=np.zeros((1, 1))
+                ).quantities,
                 label=np.array([0]),
             ),
             SurrogatePrediction(
-                channels=SurrogatePrediction.objective(value=np.zeros((1, 1))).channels,
+                quantities=SurrogatePrediction.objective(
+                    value=np.zeros((1, 1))
+                ).quantities,
                 label=np.array([1]),
             ),
         ]
@@ -326,7 +330,9 @@ class TestStackPredictions:
     def test_mixed_label_raises(self) -> None:
         parts = [
             SurrogatePrediction(
-                channels=SurrogatePrediction.objective(value=np.zeros((1, 1))).channels,
+                quantities=SurrogatePrediction.objective(
+                    value=np.zeros((1, 1))
+                ).quantities,
                 label=np.array([0]),
             ),
             SurrogatePrediction.objective(value=np.zeros((1, 1))),
@@ -339,9 +345,9 @@ class TestStackPredictions:
 # SurrogatePrediction Properties Tests
 # ===========================================================================
 class TestSurrogatePredictionProperties:
-    """Tests for prediction channel properties."""
+    """Tests for prediction quantity properties."""
 
-    def test_value_uses_objective_channel(self) -> None:
+    def test_value_uses_objective_quantity(self) -> None:
         pred = SurrogatePrediction.objective(value=np.array([[42.0]]))
         np.testing.assert_array_almost_equal(pred.value, [[42.0]])
 
@@ -575,7 +581,7 @@ class TestLocalSurrogateManager:
 class TestCompositeSurrogateManager:
     """Tests for Composite.
 
-    Each sub-manager contributes a named ``PredictionChannel``.
+    Each sub-manager contributes a named ``PredictedQuantity``.
     """
 
     def test_empty_managers_raises_value_error(self) -> None:
@@ -585,10 +591,10 @@ class TestCompositeSurrogateManager:
         with pytest.raises(ValueError, match="at least one"):
             _sl_surrogate_manager.Composite({})
 
-    def test_predict_composes_named_channels(
+    def test_predict_composes_named_quantities(
         self, archive_1obj: Archive, candidates: np.ndarray
     ) -> None:
-        """Each sub-manager contributes its own named PredictionChannel."""
+        """Each sub-manager contributes its own named PredictedQuantity."""
         m1 = Global(RBF(Gaussian()))
         m2 = Local(
             RBF(Gaussian()),
@@ -608,12 +614,16 @@ class TestCompositeSurrogateManager:
         with _standalone(m2_standalone, _manager_problem(), seed=0):
             m2_pred = m2_standalone.predict(candidates, archive_1obj)
 
-        np.testing.assert_array_equal(composite_pred.channels["a"].value, m1_pred.value)
-        np.testing.assert_array_equal(composite_pred.channels["b"].value, m2_pred.value)
+        np.testing.assert_array_equal(
+            composite_pred.quantities["a"].value, m1_pred.value
+        )
+        np.testing.assert_array_equal(
+            composite_pred.quantities["b"].value, m2_pred.value
+        )
         # RBF-global vs. RBF-local-KNN genuinely differ, so this catches a
-        # channel-mapping bug (e.g. both keys pointing at the same manager).
+        # quantity-mapping bug (e.g. both keys pointing at the same manager).
         assert not np.array_equal(
-            composite_pred.channels["a"].value, composite_pred.channels["b"].value
+            composite_pred.quantities["a"].value, composite_pred.quantities["b"].value
         )
 
     def test_single_manager_predict(
@@ -1386,7 +1396,7 @@ def test_win_rate_is_the_mean_probability_of_beating_the_references():
             comparator=SingleObjective(),
         )
     np.testing.assert_array_equal(
-        prediction.channels["win_rate"].value[:, 0], [1.0, 0.5, 0.0]
+        prediction.quantities["win_rate"].value[:, 0], [1.0, 0.5, 0.0]
     )
 
 
@@ -1429,7 +1439,7 @@ class TestPairwiseSurrogateManager:
             )
         )
         assert scores.shape == (len(candidates),)
-        assert prediction.channels["win_rate"].value.shape == (len(candidates), 1)
+        assert prediction.quantities["win_rate"].value.shape == (len(candidates), 1)
 
     def test_fit_then_predict_refit_false(
         self,
@@ -1445,9 +1455,9 @@ class TestPairwiseSurrogateManager:
             manager.fit(archive_pairwise, comparator=SingleObjective())
         with _standalone(manager, _manager_problem(), seed=0):
             prediction = manager.predict(candidates, archive_pairwise, refit=False)
-        assert prediction.channels["win_rate"].value.shape == (len(candidates), 1)
+        assert prediction.quantities["win_rate"].value.shape == (len(candidates), 1)
 
-    def test_predictions_keep_relational_channel(
+    def test_predictions_keep_relational_quantity(
         self,
         archive_pairwise: Archive,
         candidates: np.ndarray,
@@ -1461,7 +1471,7 @@ class TestPairwiseSurrogateManager:
             prediction = manager.predict(
                 candidates, archive_pairwise, comparator=SingleObjective()
             )
-        assert "objective" not in prediction.channels
+        assert "objective" not in prediction.quantities
 
     def test_scores_in_0_1_range(
         self,

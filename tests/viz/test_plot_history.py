@@ -57,7 +57,7 @@ def test_plot_history_delegates_and_labels_axes() -> None:
         result,
         "best",
         x="gen",
-        channel="summary",
+        table="summary",
         ax=ax,
         reference_point=np.array([1.0]),
     )
@@ -66,7 +66,7 @@ def test_plot_history_delegates_and_labels_axes() -> None:
     result.history_series.assert_called_once_with(
         "best",
         x="gen",
-        channel="summary",
+        table="summary",
         reference_point=np.array([1.0]),
     )
     assert ax.get_xlabel() == "Generations"
@@ -107,7 +107,7 @@ def test_non_dense_state_best_history_plot_succeeds():
         initializer=Genome(24, 24),
         termination=max_gen(3),
     )
-    with optimizer.create_runtime(seed=1, history_channels=("summary", "front")) as rt:
+    with optimizer.create_runtime(seed=1, record=("summary", "front")) as rt:
         rt.run()
         result = rt.result()
 

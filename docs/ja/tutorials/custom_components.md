@@ -24,7 +24,7 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 | 変更 | 拡張点 | 最小実装境界 |
 |---|---|---|
 | 候補を生成し、作業用Populationを更新する | `sl.algorithm.Algorithm` | `ask(population, archive, *, n_offspring, comparator)`と`tell(population, offspring, feedback, *, comparator)` |
-| 予測値を候補スコアへ変換する | `sl.acquisition.AcquisitionFunction` | `accepts`、`channels`、`requires_uncertainty`、および`prepare()`と`evaluate()`、または`sl.acquisition.PointwiseAcquisition.compute_reference()`と`score()` |
+| 予測値を候補スコアへ変換する | `sl.acquisition.AcquisitionFunction` | `accepts`、`quantities`、`requires_uncertainty`、および`prepare()`と`evaluate()`、または`sl.acquisition.PointwiseAcquisition.compute_reference()`と`score()` |
 | 予測モデル | `sl.surrogate.Surrogate` | `fit()`と`SurrogatePrediction`を返す`predict()` |
 | 学習データ | `sl.surrogate.training_set.TrainingSet` | `train_y`の中身を示す`target_kind`と、`TrainingData`を返す`build()` |
 | 評価バックエンド | `sl.evaluator.Evaluator` | `evaluate_batch(x, problem) -> EvaluationResult` |
@@ -40,7 +40,7 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 
 実装前に、基底クラスのメソッドと実行時に参照される属性を確認します。
 `sl.algorithm.Algorithm.ask()`は作業用PopulationとArchiveを受け取り候補の`Population`を返し、`tell()`は`offspring`と`FeedbackResult`から作業用Populationを直接更新します。
-`sl.surrogate.Surrogate`は配列を受け取り、`PredictionChannel`を持つ`SurrogatePrediction`を返します。
+`sl.surrogate.Surrogate`は配列を受け取り、`PredictedQuantity`を持つ`SurrogatePrediction`を返します。
 `sl.evaluator.Evaluator.evaluate_batch(x, problem)`はリクエスト順の`EvaluationResult`を返します。候補IDはランタイムがリクエストに割り当て、結果の`candidate_ids`を指定する場合はリクエストの候補IDと順序どおりに一致しなければなりません。
 
 コンポーネントは`Component`を継承します。実行が予約済みの`rng`と`problem`を結び付け、`pending`はコミットポイントまで保留する変更に使います。

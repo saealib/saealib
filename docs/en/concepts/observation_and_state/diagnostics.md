@@ -14,7 +14,7 @@ The following boundaries keep programming errors, user-actionable notices, runti
 | Incorrect usage or an invalid configuration that indicates the developer should fix the code | Exception |
 | Notice of a problem that the user should fix in code or configuration | `warnings.warn` |
 | Diagnosis, progress, and numerical anomalies during execution | Standard `logging` with `saealib.*` loggers |
-| Structured per-generation numerical records for analysis and visualization | History channels |
+| Structured per-generation numerical records for analysis and visualization | History tables |
 | Execution observation and extension points | `CallbackManager` |
 | Preparation findings with severity, code, path, and resolutions | `Diagnostic` / `Severity` |
 
@@ -32,7 +32,7 @@ The wording of logging messages and their fields is not guaranteed as a stable A
 
 ## Structured history and callbacks
 
-Use History channels for structured numerical records collected across generations and intended as input to analysis or visualization.
+Use History tables for structured numerical records collected across generations and intended as input to analysis or visualization.
 This keeps data consumers from depending on human-readable log messages.
 
 `CallbackManager` is the observation and extension boundary for execution events.

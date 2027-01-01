@@ -97,7 +97,7 @@ def _codes(manager: Any, problem: Any, acquisition: Any = None) -> list[Any]:
             "check_fit_refused",
             "empty_targets",
             "invalid_check_fit_answer",
-            "missing_acquisition_channel",
+            "missing_acquisition_quantity",
             "rows_need_candidates",
             "surrogate_uncertainty_mismatch",
             "unsupported_surrogate_targets",
@@ -123,7 +123,7 @@ def _unknown_message(manager: Any, problem: Any, acquisition: Any = None) -> lis
 
 def _acquisition(names: tuple[str, ...], requirement: Any) -> PointwiseAcquisition:
     class Reader(PointwiseAcquisition):
-        channels = names
+        quantities = names
         accepts = cast(
             Any,
             {
@@ -272,7 +272,7 @@ def test_targeted_manager_inside_composite_is_refused() -> None:
     assert _codes(training_set_manager, problem) == []
 
 
-def test_reads_targets_refuses_a_missing_prediction_channel() -> None:
+def test_reads_targets_refuses_a_missing_prediction_quantity() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
     acquisition = _acquisition(("objective", "constraint"), False)
     missing = _codes(
@@ -281,7 +281,7 @@ def test_reads_targets_refuses_a_missing_prediction_channel() -> None:
         acquisition,
     )
     assert [(d.code, "constraint" in d.message) for d in missing] == [
-        ("missing_acquisition_channel", True)
+        ("missing_acquisition_quantity", True)
     ]
 
     both = _codes(
@@ -301,7 +301,7 @@ def test_reads_targets_refuses_a_missing_prediction_channel() -> None:
         (("objective", "constraint"), False, []),
     ],
 )
-def test_uncertainty_name_lists_check_the_named_channel(
+def test_uncertainty_name_lists_check_the_named_quantity(
     targets: tuple[str, ...], required: Any, expected: list[str]
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
@@ -312,8 +312,8 @@ def test_uncertainty_name_lists_check_the_named_channel(
         acquisition,
     )
     assert len(messages) == len(expected)
-    for channel in expected:
-        assert any(f"prediction channel {channel!r}" in item for item in messages)
+    for quantity in expected:
+        assert any(f"prediction quantity {quantity!r}" in item for item in messages)
 
 
 def test_gpr_satisfies_named_uncertainty_requirement() -> None:
@@ -355,12 +355,12 @@ def test_check_fit_receives_names_from_the_target_declaration() -> None:
     assert seen == [("g[0]", None)]
 
 
-def test_a_zero_column_channel_is_refused_when_an_acquisition_reads_it() -> None:
+def test_a_zero_column_quantity_is_refused_when_an_acquisition_reads_it() -> None:
     problem = optional_constraint_sphere_problem()
     manager = Global(RBF(Gaussian()), targets=["f", "g"])
     found = _codes(manager, problem, _acquisition(("objective", "constraint"), False))
     assert [(d.code, "constraint" in d.message) for d in found] == [
-        ("missing_acquisition_channel", True)
+        ("missing_acquisition_quantity", True)
     ]
     assert _codes(manager, problem) == []
 

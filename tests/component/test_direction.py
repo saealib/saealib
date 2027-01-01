@@ -61,7 +61,7 @@ from saealib.strategy import (
 )
 from saealib.surrogate import (
     RBF,
-    PredictionChannel,
+    PredictedQuantity,
     SurrogatePrediction,
 )
 from saealib.surrogate.manager import Global
@@ -412,7 +412,9 @@ def test_a_composite_hands_the_direction_to_its_parts() -> None:
     seen: list[Any] = []
     values = _prediction(2)
     prediction = SurrogatePrediction(
-        channels={name: PredictionChannel(values.value) for name in ("objective", "b")}
+        quantities={
+            name: PredictedQuantity(values.value) for name in ("objective", "b")
+        }
     )
     inner = Composite({"objective": Part()}, sum)
     composite = Composite({"objective": Part(), "b": inner}, sum)
@@ -422,9 +424,9 @@ def test_a_composite_hands_the_direction_to_its_parts() -> None:
 
 
 def test_a_passed_direction_is_obeyed_for_labels() -> None:
-    channel = PredictionChannel(np.array([[0.0], [1.0]]))
-    channel.kind = "score"
-    prediction = SurrogatePrediction(channels={"objective": channel})
+    quantity = PredictedQuantity(np.array([[0.0], [1.0]]))
+    quantity.kind = "score"
+    prediction = SurrogatePrediction(quantities={"objective": quantity})
     for direction, expected in ((None, [0.0, 1.0]), ([-1], [0.0, -1.0])):
         scores = score_in_direction(MeanPrediction(), prediction, direction)
         np.testing.assert_array_equal(scores, expected)
@@ -474,9 +476,9 @@ def test_a_composite_override_without_direction_still_hands_it_on(names: Any) ->
     outer.prepare(archive, direction=[1, -1], **acquisition_call_arguments())
     assert len(seen) >= 2
     np.testing.assert_array_equal(seen, [[1.0, -1.0]] * len(seen))
-    channel = PredictionChannel(np.array([[0.0], [1.0]]))
-    channel.kind = "score"
-    labels = SurrogatePrediction(channels={"objective": channel})
+    quantity = PredictedQuantity(np.array([[0.0], [1.0]]))
+    quantity.kind = "score"
+    labels = SurrogatePrediction(quantities={"objective": quantity})
     for direction, expected in ((None, [0.0, 1.0]), ([-1], [0.0, -1.0])):
         scores = score_in_direction(outer, labels, direction, _archive(_values(1)))
         np.testing.assert_array_equal(scores, expected)
@@ -570,13 +572,13 @@ def test_a_part_may_be_used_twice_in_a_call_that_is_passed_a_direction() -> None
         Composite({"objective": part, "b": part}, sum),
         Composite({"objective": first, "b": second}, sum),
     ]
-    channel = PredictionChannel(np.array([[1.0], [2.0]]))
-    labels = PredictionChannel(np.array([[1.0], [2.0]]))
+    quantity = PredictedQuantity(np.array([[1.0], [2.0]]))
+    labels = PredictedQuantity(np.array([[1.0], [2.0]]))
     labels.kind = "score"
     # The archive has more objectives than the prediction has columns.
     archive = _archive(_values(2))
-    for held, sign in ((channel, 1.0), (labels, -1.0)):
-        prediction = SurrogatePrediction(channels={"objective": held, "b": held})
+    for held, sign in ((quantity, 1.0), (labels, -1.0)):
+        prediction = SurrogatePrediction(quantities={"objective": held, "b": held})
         for factor, acquisition in [
             (2.0, shared[0]),
             (2.0, shared[1]),

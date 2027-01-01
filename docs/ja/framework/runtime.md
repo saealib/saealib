@@ -64,7 +64,7 @@ print(result.fe, len(seen) > 0)
 
 ## 構築時と利用時
 
-`Optimizer.create_runtime(seed=..., evaluator=..., history_channels=..., on_rejection=...)`はオプティマイザーをコピーし、省略されたコンポーネントを組み込み構成と戦略の既定値から補い、`rng`と`problem`を結び付け、構成を検証します。
+`Optimizer.create_runtime(seed=..., evaluator=..., record=..., on_rejection=...)`はオプティマイザーをコピーし、省略されたコンポーネントを組み込み構成と戦略の既定値から補い、`rng`と`problem`を結び付け、構成を検証します。
 元のオプティマイザーは実行によって変更されません。
 
 `validate()`がERRORを報告する構成（必要なコンポーネントの不足、位置に合わないロールのコンポーネントなど）では、`create_runtime()`は評価を始める前に`ConfigurationError`を送出します。各部の問題は`diagnostics`にまとめて入ります。コンポーネント自身の`check_problem()`フックが報告する問題は、各部の問題がなくなってから報告されます。WARNINGでは実行を断りません。`solve()`と`branch()`で始める最適化にも同じ検査が掛かります。

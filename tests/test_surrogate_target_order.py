@@ -97,17 +97,17 @@ def test_column_transform_follows_problem_objective_for_each_target_order() -> N
         else:
             expected = np.column_stack([G, f0, F[:, 1:]])
         np.testing.assert_allclose(seen, expected)
-    for channel in ("objective", "constraint"):
+    for quantity in ("objective", "constraint"):
         np.testing.assert_allclose(
-            predictions[("f", "g")].channels[channel].value,
-            predictions[("g", "f")].channels[channel].value,
+            predictions[("f", "g")].quantities[quantity].value,
+            predictions[("g", "f")].quantities[quantity].value,
         )
     np.testing.assert_allclose(
-        predictions[("f", "g")].channels["objective"].value,
+        predictions[("f", "g")].quantities["objective"].value,
         np.broadcast_to(F.mean(axis=0), (2, 2)),
     )
     np.testing.assert_allclose(
-        predictions[("f", "g")].channels["constraint"].value,
+        predictions[("f", "g")].quantities["constraint"].value,
         np.broadcast_to(G.mean(axis=0), (2, 2)),
     )
 
@@ -211,9 +211,9 @@ def test_accuracy_is_measured_only_on_objective_targets_in_any_order(
     assert accuracy is not None
     assert accuracy.n_samples == len(archive)
     assert accuracy.metrics["spearman"] > 0.9
-    assert np.isfinite(prediction.channels["objective"].value).all()
+    assert np.isfinite(prediction.quantities["objective"].value).all()
     if targets != ["f"]:
-        assert np.isfinite(prediction.channels["constraint"].value).all()
+        assert np.isfinite(prediction.quantities["constraint"].value).all()
 
 
 def test_accuracy_and_predictions_do_not_depend_on_target_order() -> None:
@@ -237,10 +237,10 @@ def test_accuracy_and_predictions_do_not_depend_on_target_order() -> None:
     assert first[0].n_samples == second[0].n_samples
     for metric, value in first[0].metrics.items():
         assert second[0].metrics[metric] == pytest.approx(value, rel=1e-12, abs=1e-12)
-    for channel in ("objective", "constraint"):
+    for quantity in ("objective", "constraint"):
         np.testing.assert_allclose(
-            first[1].channels[channel].value,
-            second[1].channels[channel].value,
+            first[1].quantities[quantity].value,
+            second[1].quantities[quantity].value,
         )
 
 

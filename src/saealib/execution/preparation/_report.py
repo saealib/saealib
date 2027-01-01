@@ -32,12 +32,12 @@ from saealib.execution.preparation._flow import (
     _role_positions,
 )
 from saealib.surrogate._prediction_meaning import (
-    _CHANNEL_ATTRIBUTE,
+    _QUANTITY_ATTRIBUTE,
     _advice,
-    _channel_hint,
     _declares,
     _mismatch_message,
     _misreading,
+    _quantity_hint,
 )
 from saealib.surrogate.manager import Pairwise
 from saealib.surrogate.prediction import (
@@ -51,7 +51,7 @@ _PAIRWISE_PAIR = (
     "default feedback builder and WinRate."
 )
 _OWN_WIN_RATE = (
-    f"Declare {_CHANNEL_ATTRIBUTE} = ('win_rate',) in an acquisition function of your "
+    f"Declare {_QUANTITY_ATTRIBUTE} = ('win_rate',) in an acquisition function of your "
     "own that reads the win rate."
 )
 
@@ -63,43 +63,43 @@ class _Text(NamedTuple):
     resolution: str
 
 
-_CHANNEL_MISSING = _Text(
+_QUANTITY_MISSING = _Text(
     Severity.ERROR,
-    "missing_acquisition_channel",
-    "{owner} requires prediction channel {channel!r}, but {manager} does not "
+    "missing_acquisition_quantity",
+    "{owner} requires prediction quantity {quantity!r}, but {manager} does not "
     "provide it.",
-    "Provide a surrogate-manager channel named {channel!r}, or configure an "
-    "acquisition channel that exists.",
+    "Provide a surrogate-manager quantity named {quantity!r}, or configure an "
+    "acquisition quantity that exists.",
 )
-_CHANNEL_UNKNOWN = _Text(
+_QUANTITY_UNKNOWN = _Text(
     Severity.WARNING,
-    "cannot_verify_acquisition_channel",
-    "Prediction channel {channel!r} required by {owner} cannot be checked because "
-    "{manager} does not declare its channel names.",
-    "If {manager} defines predict(), name every channel it returns, as in "
-    "predicts = {{'objective': 'objective', {channel!r}: 'score'}}. Otherwise check "
-    "that its surrogate returns this channel.",
+    "cannot_verify_acquisition_quantity",
+    "Prediction quantity {quantity!r} required by {owner} cannot be checked because "
+    "{manager} does not declare its quantity names.",
+    "If {manager} defines predict(), name every quantity it returns, as in "
+    "predicts = {{'objective': 'objective', {quantity!r}: 'score'}}. Otherwise check "
+    "that its surrogate returns this quantity.",
 )
-_NESTED_CHANNEL_MISSING = _Text(
+_NESTED_QUANTITY_MISSING = _Text(
     Severity.ERROR,
-    "missing_acquisition_channel",
-    "{owner} requires prediction channel {channel!r}, but nested {nested} does not "
-    "provide the required 'objective' channel.",
-    "Provide an 'objective' channel from each nested composite manager, or remove "
+    "missing_acquisition_quantity",
+    "{owner} requires prediction quantity {quantity!r}, but nested {nested} does not "
+    "provide the required 'objective' quantity.",
+    "Provide an 'objective' quantity from each nested composite manager, or remove "
     "the nested manager.",
 )
-_CHANNEL_UNREACHABLE = _Text(
+_QUANTITY_UNREACHABLE = _Text(
     Severity.ERROR,
-    "missing_acquisition_channel",
-    "An acquisition inside {owner} requires prediction channel {name!r}, but it "
-    "gets only channel {channel!r}, under the name 'objective'.",
+    "missing_acquisition_quantity",
+    "An acquisition inside {owner} requires prediction quantity {name!r}, but it "
+    "gets only quantity {quantity!r}, under the name 'objective'.",
     "Inside {owner}, name the part of a nested Composite 'objective' and "
-    "use acquisition functions that read the channel 'objective'.",
+    "use acquisition functions that read the quantity 'objective'.",
 )
 _UNCERTAINTY_MISSING = _Text(
     Severity.ERROR,
     "surrogate_uncertainty_mismatch",
-    "{reader} needs the standard deviation of prediction channel {channel!r}, but "
+    "{reader} needs the standard deviation of prediction quantity {quantity!r}, but "
     "{source} does not provide it.",
     "Use a surrogate that provides the standard deviation, or choose an acquisition "
     "function that does not need it.",
@@ -107,7 +107,7 @@ _UNCERTAINTY_MISSING = _Text(
 _UNCERTAINTY_UNKNOWN = _Text(
     Severity.WARNING,
     "cannot_verify_surrogate_uncertainty",
-    "Uncertainty support for prediction channel {channel!r} cannot be determined "
+    "Uncertainty support for prediction quantity {quantity!r} cannot be determined "
     "from {source}.",
     "Declare whether the surrogate or manager provides uncertainty estimates.",
 )
@@ -198,7 +198,7 @@ def _declaration_diagnostics(facts: _Facts) -> Iterator[Diagnostic]:
 def _missing_diagnostics(
     owner: str, path: Position, flow: _Flow, reading: _Reading
 ) -> Iterator[Diagnostic]:
-    """Report a channel, or an uncertainty estimate on it, that does not arrive."""
+    """Report a quantity, or an uncertainty estimate on it, that does not arrive."""
 
     def found(text: _Text, **values: Any) -> Diagnostic:
         return _diagnostic(
@@ -206,22 +206,22 @@ def _missing_diagnostics(
             path,
             flow.manager_position,
             owner=owner,
-            channel=reading.channel,
+            quantity=reading.quantity,
             **values,
         )
 
     for name in reading.unreachable:
-        yield found(_CHANNEL_UNREACHABLE, name=name)
+        yield found(_QUANTITY_UNREACHABLE, name=name)
     if not reading.present:
-        text = _CHANNEL_UNKNOWN if reading.present is None else _CHANNEL_MISSING
+        text = _QUANTITY_UNKNOWN if reading.present is None else _QUANTITY_MISSING
         yield found(text, manager=type(flow.manager).__name__)
         return
     if reading.lacks_objective is not None:
         nested = type(reading.lacks_objective).__name__
-        yield found(_NESTED_CHANNEL_MISSING, nested=nested)
+        yield found(_NESTED_QUANTITY_MISSING, nested=nested)
         return
     required, unreadable = _uncertainty_requirement(
-        reading.acquisition, reading.channel, reading.kind
+        reading.acquisition, reading.quantity, reading.kind
     )
     if unreadable is not None:
         yield _cannot_verify_requirement(
@@ -248,7 +248,9 @@ def _kind_diagnostics(part: _OptimizationPart, flow: _Flow) -> Iterator[Diagnost
         yield from _objective_reader_diagnostics(part, flow, str(flow.kind))
     for path, readings in flow.readings:
         for reading in readings:
-            misreading = _misreading(reading.acquisition, reading.kind, reading.channel)
+            misreading = _misreading(
+                reading.acquisition, reading.kind, reading.quantity
+            )
             if misreading is not None:
                 text, reads = misreading
                 override = _label_advice_for(reading.acquisition, reading.kind)
@@ -259,7 +261,7 @@ def _kind_diagnostics(part: _OptimizationPart, flow: _Flow) -> Iterator[Diagnost
                     str(reading.kind),
                     flow.manager_position,
                     reads,
-                    _channel_hint(reading.acquisition, reads),
+                    _quantity_hint(reading.acquisition, reads),
                     override,
                 )
 
@@ -314,9 +316,9 @@ def _objective_reader_diagnostics(
 def _check_weights(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic, ...]:
     """Return an ERROR for weights that are no importance of what they weigh.
 
-    There is one weight per objective, or per constraint on a channel trained by
+    There is one weight per objective, or per constraint on a quantity trained by
     a bundled set of constraint values. The number of columns of any other
-    channel is not known in advance.
+    quantity is not known in advance.
     """
     facts = _facts_of(part, problem)
     if facts.broken_declarations:
@@ -354,12 +356,12 @@ def _weight_count_diagnostics(
         return
     if _misreading(reader, reading.kind) is not None:
         return
-    if reading.kind is None or not _has_known_columns(flow.manager, reading.channel):
+    if reading.kind is None or not _has_known_columns(flow.manager, reading.quantity):
         return
     if reading.kind in (_OBJECTIVE_TARGET, _SCORE_TARGET):
         unit, name = "objective", "n_obj"
     elif reading.kind == _CONSTRAINT_TARGET and _has_one_column_per_constraint(
-        flow.manager, reading.channel
+        flow.manager, reading.quantity
     ):
         unit, name = "constraint", "n_constraints"
     else:
@@ -381,14 +383,14 @@ def _weight_count_diagnostics(
 def _known_column_count(
     flow: _Flow, reading: _Reading, problem: Any, constraints: tuple[Any, ...]
 ) -> int | None:
-    if not _has_known_columns(flow.manager, reading.channel):
+    if not _has_known_columns(flow.manager, reading.quantity):
         return None
     if reading.kind == _CONSTRAINT_TARGET and _has_one_column_per_constraint(
-        flow.manager, reading.channel
+        flow.manager, reading.quantity
     ):
         return len(constraints)
     if reading.kind == _OBJECTIVE_TARGET and _has_one_column_per_objective(
-        flow.manager, reading.channel
+        flow.manager, reading.quantity
     ):
         expected, _ = _read_declaration(problem, "n_obj")
         return expected if isinstance(expected, int) else None

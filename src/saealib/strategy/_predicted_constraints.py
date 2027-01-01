@@ -21,11 +21,11 @@ from saealib.population.population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
 )
-from saealib.surrogate._prediction_meaning import _channel_read
+from saealib.surrogate._prediction_meaning import _quantity_read
 from saealib.surrogate.prediction import (
-    PredictionChannel,
-    _channel_kind,
-    _reading_channel,
+    PredictedQuantity,
+    _quantity_kind,
+    _reading_quantity,
     _stored_kind,
 )
 
@@ -36,16 +36,16 @@ def _constraint_matrices(prediction: Any) -> list[np.ndarray]:
     if prediction is None:
         return []
     return [
-        channel.value
-        for channel in prediction.channels.values()
-        if _stored_kind(channel) == "constraint"
+        quantity.value
+        for quantity in prediction.quantities.values()
+        if _stored_kind(quantity) == "constraint"
     ]
 
 
 def _predicted_g(
     matrices: list[np.ndarray], n_constraints: int, n_rows: int
 ) -> np.ndarray | None:
-    """Return the predicted constraint matrix when one channel holds all values."""
+    """Return the predicted constraint matrix when one quantity holds all values."""
     if len(matrices) != 1:
         return None
     matrix = matrices[0]
@@ -120,19 +120,19 @@ def _predicted_cv(g: np.ndarray, x: Any, problem: Any) -> np.ndarray:
     return cv
 
 
-def _read_channel_names(acquisition: Any) -> list[str]:
-    """Return the prediction channel names the acquisition or its parts read."""
+def _read_quantity_names(acquisition: Any) -> list[str]:
+    """Return the prediction quantity names the acquisition or its parts read."""
     parts = getattr(acquisition, "acquisitions", None)
-    names = list(parts) if isinstance(parts, Mapping) else [_channel_read(acquisition)]
+    names = list(parts) if isinstance(parts, Mapping) else [_quantity_read(acquisition)]
     return list(dict.fromkeys(names))
 
 
 def _reads_constraint_prediction(acquisition: Any, prediction: Any) -> bool:
-    """Return whether ``acquisition`` reads a channel with constraint predictions."""
+    """Return whether ``acquisition`` reads a quantity with constraint predictions."""
     return any(
-        name in prediction.channels
-        and _channel_kind(prediction.channels[name]) == "constraint"
-        for name in _read_channel_names(acquisition)
+        name in prediction.quantities
+        and _quantity_kind(prediction.quantities[name]) == "constraint"
+        for name in _read_quantity_names(acquisition)
     )
 
 
@@ -140,49 +140,49 @@ def _warn_ordering_prediction(message: str) -> None:
     _warn_unusable_constraint_prediction(message, flag="_candidate_ordering_warned")
 
 
-def _objective_channel_for_ordering(
+def _objective_quantity_for_ordering(
     acquisition: Any, prediction: Any, problem: Any
 ) -> tuple[str, Any] | None:
-    """Return the objective channel to replace and order with, if unambiguous."""
-    channels = prediction.channels
+    """Return the objective quantity to replace and order with, if unambiguous."""
+    quantities = prediction.quantities
     read = [
         name
-        for name in _read_channel_names(acquisition)
-        if name in channels and _channel_kind(channels[name]) == "objective"
+        for name in _read_quantity_names(acquisition)
+        if name in quantities and _quantity_kind(quantities[name]) == "objective"
     ]
     if len(read) > 1:
         names = ", ".join(repr(name) for name in read)
         _warn_ordering_prediction(
-            f"the acquisition reads several objective prediction channels ({names}); "
+            f"the acquisition reads several objective prediction quantities ({names}); "
             "the predicted constraints are not used to order the candidates because "
-            "the objective channel is ambiguous."
+            "the objective quantity is ambiguous."
         )
         return None
     if read:
         name = read[0]
     else:
-        named = channels.get("objective")
-        if named is not None and _channel_kind(named) == "objective":
+        named = quantities.get("objective")
+        if named is not None and _quantity_kind(named) == "objective":
             name = "objective"
         else:
             available = [
-                channel_name
-                for channel_name, channel in channels.items()
-                if _channel_kind(channel) == "objective"
+                quantity_name
+                for quantity_name, quantity in quantities.items()
+                if _quantity_kind(quantity) == "objective"
             ]
             if not available:
                 return None
             if len(available) > 1:
                 names = ", ".join(repr(item) for item in available)
                 _warn_ordering_prediction(
-                    f"several objective prediction channels ({names}) are available "
+                    f"several objective prediction quantities ({names}) are available "
                     "and none is named 'objective'; the predicted constraints are "
-                    "not used to order the candidates because the objective channel "
+                    "not used to order the candidates because the objective quantity "
                     "is ambiguous."
                 )
                 return None
             name = available[0]
-    objective = channels[name]
+    objective = quantities[name]
     n_obj = int(getattr(problem, "n_obj", objective.value.shape[1]))
     if objective.value.ndim != 2 or objective.value.shape[1] != n_obj:
         width = (
@@ -191,9 +191,9 @@ def _objective_channel_for_ordering(
             else objective.value.ndim
         )
         _warn_ordering_prediction(
-            f"objective prediction channel {name!r} has {width} column(s) for "
+            f"objective prediction quantity {name!r} has {width} column(s) for "
             f"{n_obj} objective(s); the predicted constraints are not used to order "
-            "the candidates because the channel does not hold one column per "
+            "the candidates because the quantity does not hold one column per "
             "objective."
         )
         return None
@@ -207,7 +207,7 @@ def _predicted_rule_result(
     problem: Any,
     comparator: Any,
 ) -> tuple[str, Any, np.ndarray, np.ndarray] | None:
-    """Return the predicted objective channel and comparator rule result."""
+    """Return the predicted objective quantity and comparator rule result."""
     n_constraints = len(problem.constraints or ())
     if n_constraints == 0 or prediction is None:
         return None
@@ -217,7 +217,7 @@ def _predicted_rule_result(
     g = _predicted_g(matrices, n_constraints, len(candidates))
     if g is None or _reads_constraint_prediction(acquisition, prediction):
         return None
-    selected = _objective_channel_for_ordering(acquisition, prediction, problem)
+    selected = _objective_quantity_for_ordering(acquisition, prediction, problem)
     if selected is None:
         return None
     objective_name, objective = selected
@@ -249,8 +249,8 @@ def _with_rule_values(
     if np.array_equal(comparison, objective.value, equal_nan=True):
         return prediction
     replaced = copy.copy(prediction)
-    replaced.channels = dict(prediction.channels)
-    replaced.channels[objective_name] = PredictionChannel(
+    replaced.quantities = dict(prediction.quantities)
+    replaced.quantities[objective_name] = PredictedQuantity(
         value=comparison,
         std=objective.std,
         covariance=objective.covariance,
@@ -300,7 +300,7 @@ def _score_candidates(
         evaluation_prediction = _with_rule_values(
             prediction, objective_name, objective, values
         )
-    read = _reading_channel(evaluation_prediction, _channel_read(acquisition))
+    read = _reading_quantity(evaluation_prediction, _quantity_read(acquisition))
     with _reading(acquisition, read):
         result = acquisition.evaluate(candidates_x, read, archive)
     return _with_tiered_scores(result, tier)
@@ -347,9 +347,9 @@ def _with_predicted_constraints(
         if predicted is None:
             if len(matrices) != 1:
                 _warn_unusable_constraint_prediction(
-                    f"{len(matrices)} prediction channels hold constraint values, "
-                    "but only one constraint channel can be applied; the predicted "
-                    "constraint values are not used. Provide one constraint channel "
+                    f"{len(matrices)} prediction quantities hold constraint values, "
+                    "but only one constraint quantity can be applied; the predicted "
+                    "constraint values are not used. Provide one constraint quantity "
                     "with one column per constraint."
                 )
             else:
@@ -364,8 +364,8 @@ def _with_predicted_constraints(
                         f"{n_constraints} constraints"
                     )
                 _warn_unusable_constraint_prediction(
-                    f"the constraint prediction channel has {detail}; the "
-                    "predicted constraint values are not used. Use one channel "
+                    f"the constraint prediction quantity has {detail}; the "
+                    "predicted constraint values are not used. Use one quantity "
                     "with one column per constraint."
                 )
     if not len(feedback.candidate_ids):

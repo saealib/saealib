@@ -177,9 +177,7 @@ def _non_dense_state(n_obj: int = 2):
 
 
 def test_non_dense_state_objective_plot_succeeds():
-    with _non_dense_state().create_runtime(
-        seed=1, history_channels=("summary",)
-    ) as runtime:
+    with _non_dense_state().create_runtime(seed=1, record=("summary",)) as runtime:
         runtime.run()
         result = runtime.result()
     fig = plot_result(result, space="objective")

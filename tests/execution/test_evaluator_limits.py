@@ -1584,7 +1584,7 @@ def test_serial_skip_keeps_computed_ids_and_evaluates_later_rows() -> None:
         _row_problem(objective),
         evaluator,
         seed=5,
-        history_channels=("evaluation",),
+        record=("evaluation",),
     )
     events: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
@@ -1612,11 +1612,11 @@ def test_serial_skip_keeps_computed_ids_and_evaluates_later_rows() -> None:
         assert set(int(value) for value in events[0].candidate_ids) == successes
         history = runtime.optimization.history
         assert history is not None
-        channel = history.channel("evaluation")
-        assert channel["status_code"].tolist() == [4]
-        assert channel["size"].tolist() == [4]
-        assert channel["charged"].tolist() == [4]
-        assert channel["confirmed"].tolist() == [3]
+        table = history.table("evaluation")
+        assert table["status_code"].tolist() == [4]
+        assert table["size"].tolist() == [4]
+        assert table["charged"].tolist() == [4]
+        assert table["confirmed"].tolist() == [3]
         f_block = np.asarray(history.blocks("evaluation", "f")[0])
         assert np.isnan(f_block).sum() == 1
         assert np.isfinite(f_block).sum() == 3
@@ -1641,7 +1641,7 @@ def test_serial_retry_recomputes_only_the_failed_row() -> None:
         _row_problem(objective),
         evaluator,
         seed=7,
-        history_channels=("evaluation",),
+        record=("evaluation",),
     )
     events: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
@@ -1663,12 +1663,12 @@ def test_serial_retry_recomputes_only_the_failed_row() -> None:
         assert archived == set(int(value) for value in first)
         history = runtime.optimization.history
         assert history is not None
-        channel = history.channel("evaluation")
-        assert channel["status_code"].tolist() == [4, 3]
-        assert channel["attempt"].tolist() == [0, 1]
-        assert channel["size"].tolist() == [4, 1]
-        assert channel["charged"].tolist() == [4, 1]
-        assert channel["confirmed"].tolist() == [3, 1]
+        table = history.table("evaluation")
+        assert table["status_code"].tolist() == [4, 3]
+        assert table["attempt"].tolist() == [0, 1]
+        assert table["size"].tolist() == [4, 1]
+        assert table["charged"].tolist() == [4, 1]
+        assert table["confirmed"].tolist() == [3, 1]
         blocks = history.blocks("evaluation", "candidate_ids")
         assert len(blocks) == 2
         assert np.asarray(blocks[1]).reshape(-1).tolist() == [int(first[1])]
@@ -2435,7 +2435,7 @@ def test_nan_row_follows_skip_for_every_evaluator_and_names_its_channel(
         problem,
         evaluator,
         seed=17,
-        history_channels=("evaluation",),
+        record=("evaluation",),
     )
     events: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
@@ -2478,7 +2478,7 @@ def test_nan_row_follows_skip_for_every_evaluator_and_names_its_channel(
         assert event_ids == archive_ids
         history = runtime.optimization.history
         assert history is not None
-        recorded = history.channel("evaluation")
+        recorded = history.table("evaluation")
         assert int(np.count_nonzero(recorded["status_code"] == 4)) == 1
         assert int(recorded["size"].sum()) == 3
         assert int(recorded["charged"].sum()) == 3
@@ -2509,7 +2509,7 @@ def test_nan_row_follows_retry_and_only_the_failed_row_is_recomputed(
         _row_problem(objective),
         evaluator,
         seed=19,
-        history_channels=("evaluation",),
+        record=("evaluation",),
     )
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -2518,7 +2518,7 @@ def test_nan_row_follows_retry_and_only_the_failed_row_is_recomputed(
         assert len(runtime.optimization.observation.archive) == 3
         history = runtime.optimization.history
         assert history is not None
-        recorded = history.channel("evaluation")
+        recorded = history.table("evaluation")
         assert int(np.count_nonzero(recorded["status_code"] == 4)) == 1
         assert int(recorded["charged"].sum()) == 4
         assert int(recorded["confirmed"].sum()) == 3

@@ -3,7 +3,7 @@ import pytest
 
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, Population, PopulationAttribute
-from saealib.surrogate import PredictionChannel, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 
 def _attrs():
@@ -86,11 +86,11 @@ def test_same_candidate_retry_updates_all_values(kind):
 
 
 def test_prediction_x_row_alignment_is_strict():
-    channel = PredictionChannel(np.ones((2, 1), dtype=np.float64))
+    quantity = PredictedQuantity(np.ones((2, 1), dtype=np.float64))
     with pytest.raises(ValidationError, match="shape"):
-        SurrogatePrediction({"objective": channel}, x=np.ones((1, 3)))
+        SurrogatePrediction({"objective": quantity}, x=np.ones((1, 3)))
     prediction = SurrogatePrediction(
-        {"objective": channel}, x=np.ones((2, 3), dtype=np.float32)
+        {"objective": quantity}, x=np.ones((2, 3), dtype=np.float32)
     )
     assert prediction.x is not None
     assert prediction.x.dtype == np.float64

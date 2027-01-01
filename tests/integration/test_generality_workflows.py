@@ -6,7 +6,7 @@ from _support.surrogate_fixtures import acquisition_call_arguments
 
 from saealib import (
     Optimizer,
-    PredictionChannel,
+    PredictedQuantity,
     Problem,
     SurrogatePrediction,
     max_fe,
@@ -76,8 +76,8 @@ class CorrelatedQuadraticSurrogate(Surrogate):
             covariance = np.full((len(x), len(x)), self.correlation * 0.25**2)
             np.fill_diagonal(covariance, 0.25**2)
         return SurrogatePrediction(
-            channels={
-                "objective": PredictionChannel(
+            quantities={
+                "objective": PredictedQuantity(
                     value=mean, std=std, covariance=covariance
                 )
             },
@@ -88,8 +88,8 @@ class CorrelatedQuadraticSurrogate(Surrogate):
 def test_qei_is_joint_and_uses_candidate_covariance():
     x = np.array([[0.0], [1.0]], dtype=np.float64)
     prediction = SurrogatePrediction(
-        channels={
-            "objective": PredictionChannel(
+        quantities={
+            "objective": PredictedQuantity(
                 value=np.array([[0.2], [0.2]]),
                 std=np.array([[1.0], [1.0]]),
                 covariance=np.array([[1.0, 0.95], [0.95, 1.0]]),
@@ -107,8 +107,8 @@ def test_qei_is_joint_and_uses_candidate_covariance():
 
 def test_qei_direction_none_and_minimize_direction_are_equivalent():
     prediction = SurrogatePrediction(
-        channels={
-            "objective": PredictionChannel(
+        quantities={
+            "objective": PredictedQuantity(
                 value=np.array([[0.2], [0.4]]),
                 std=np.ones((2, 1)),
                 covariance=np.eye(2),
@@ -128,7 +128,7 @@ def test_qei_direction_none_and_minimize_direction_are_equivalent():
 def test_qei_example_surrogate_exposes_correlated_posterior():
     surrogate = CorrelatedQuadraticSurrogate(0.8)
     prediction = surrogate.predict(np.array([[0.0], [1.0]], dtype=np.float64))
-    assert prediction.channels["objective"].covariance[0, 1] > 0
+    assert prediction.quantities["objective"].covariance[0, 1] > 0
 
 
 def test_qei_correlation_changes_known_selection_order():
@@ -138,8 +138,8 @@ def test_qei_correlation_changes_known_selection_order():
 
     def evaluate(covariance):
         prediction = SurrogatePrediction(
-            channels={
-                "objective": PredictionChannel(
+            quantities={
+                "objective": PredictedQuantity(
                     value=values, std=std, covariance=covariance
                 )
             }
@@ -176,7 +176,7 @@ def test_qei_optimizer_path_preserves_joint_covariance():
             prepared=None,
         ):
             self.covariances.append(
-                np.array(prediction.channels["objective"].covariance, copy=True)
+                np.array(prediction.quantities["objective"].covariance, copy=True)
             )
             return super().evaluate(
                 candidates_x,

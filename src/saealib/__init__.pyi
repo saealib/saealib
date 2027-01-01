@@ -45,7 +45,7 @@ __all__ = [
     "PostEvaluationRequestEvent",
     "PostMutationEvent",
     "PostSurrogateFitEvent",
-    "PredictionChannel",
+    "PredictedQuantity",
     "Problem",
     "PymooProblem",
     "RejectedChange",
@@ -468,7 +468,7 @@ from saealib.result import (
     Result as Result,
 )
 from saealib.surrogate import (
-    PredictionChannel as PredictionChannel,
+    PredictedQuantity as PredictedQuantity,
 )
 from saealib.surrogate import (
     SurrogatePrediction as SurrogatePrediction,

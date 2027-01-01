@@ -249,9 +249,7 @@ def test_an_omitted_evaluator_runs_evaluation_on_the_calling_thread() -> None:
     assert set(threads) == {caller}
 
 
-def test_history_channels_default_to_outermost_summary_and_empty_records_nothing() -> (
-    None
-):
+def test_record_default_to_outermost_summary_and_empty_records_nothing() -> None:
     optimizer = _configured(_problem())
 
     with optimizer.create_runtime(seed=1) as runtime:
@@ -263,7 +261,7 @@ def test_history_channels_default_to_outermost_summary_and_empty_records_nothing
         assert isinstance(values, np.ndarray)
         assert values.size > 0
 
-    with optimizer.create_runtime(seed=1, history_channels=()) as runtime:
+    with optimizer.create_runtime(seed=1, record=()) as runtime:
         runtime.run()
         history = runtime._runtime.optimization.history
         assert history is None

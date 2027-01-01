@@ -68,7 +68,7 @@ from saealib.strategy import (
 )
 from saealib.surrogate import (
     RBF,
-    PredictionChannel,
+    PredictedQuantity,
     RegressionSurrogate,
     SurrogatePrediction,
 )
@@ -532,7 +532,7 @@ def test_optional_role_argument_is_visible_to_role_call_events(
     assert "comparator" in propose[0].inputs
 
 
-def test_accepts_and_channels_validation_cover_class_and_instance_values() -> None:
+def test_accepts_and_quantities_validation_cover_class_and_instance_values() -> None:
     class BaseAcq(PointwiseAcquisition):
         accepts = ("objective",)
         requires_uncertainty = False
@@ -544,7 +544,7 @@ def test_accepts_and_channels_validation_cover_class_and_instance_values() -> No
             return prediction.value[:, 0]
 
     class Good(PointwiseAcquisition):
-        channels = ("objective",)
+        quantities = ("objective",)
         accepts = cast(Any, {"objective": ("objective",)})
 
         requires_uncertainty = False
@@ -567,18 +567,18 @@ def test_accepts_and_channels_validation_cover_class_and_instance_values() -> No
     with pytest.raises(ConfigurationError):
 
         class InheritedMappingMismatch(Good):
-            channels = ("objective", "constraint")
+            quantities = ("objective", "constraint")
 
     with pytest.raises(ConfigurationError):
 
-        class UnknownRequirementChannel(BaseAcq):
+        class UnknownRequirementQuantity(BaseAcq):
             requires_uncertainty = cast(Any, {"typo": True})
 
     with pytest.raises(ConfigurationError):
-        setattr(Good, "channels", "objective")
+        setattr(Good, "quantities", "objective")
 
     with pytest.raises(ConfigurationError):
-        Good().channels = ()
+        Good().quantities = ()
 
     with pytest.raises(ConfigurationError):
 
@@ -589,7 +589,7 @@ def test_accepts_and_channels_validation_cover_class_and_instance_values() -> No
         InstanceAssignedChannel()
 
     class MappingAcq(PointwiseAcquisition):
-        channels = ("objective", "constraint")
+        quantities = ("objective", "constraint")
         accepts = cast(
             Any,
             {
@@ -1023,9 +1023,9 @@ def test_finished_run_rejects_repeated_ids_and_refreshes_returned_bounds(
         assert bool(runtime.result().population.get_array("in_bounds").all())
 
 
-def test_secondary_declared_channel_is_checked_and_missing_channel_refused() -> None:
-    class TwoChannels(PointwiseAcquisition):
-        channels = ("objective", "value")
+def test_secondary_declared_quantity_is_checked_and_missing_quantity_refused() -> None:
+    class TwoQuantities(PointwiseAcquisition):
+        quantities = ("objective", "value")
         accepts = cast(
             Any,
             {
@@ -1039,16 +1039,16 @@ def test_secondary_declared_channel_is_checked_and_missing_channel_refused() -> 
             return None
 
         def score(self, prediction, reference=None, rng=None):
-            return prediction.channels["value"].value[:, 0]
+            return prediction.quantities["value"].value[:, 0]
 
     prediction = SurrogatePrediction(
         {
-            "objective": PredictionChannel(np.array([[1.0], [2.0]]), kind="objective"),
-            "value": PredictionChannel(np.array([[99.0], [98.0]]), kind="score"),
+            "objective": PredictedQuantity(np.array([[1.0], [2.0]]), kind="objective"),
+            "value": PredictedQuantity(np.array([[99.0], [98.0]]), kind="score"),
         }
     )
     archive = _ArchiveStub()
-    acquisition = TwoChannels()
+    acquisition = TwoQuantities()
     with (
         standalone(acquisition, decision_count=0),
         pytest.raises(ConfigurationError) as raised,
@@ -1056,13 +1056,13 @@ def test_secondary_declared_channel_is_checked_and_missing_channel_refused() -> 
         acquisition.evaluate(np.zeros((2, 1)), prediction, archive)
     assert raised.value.code == "prediction_kind_mismatch"
     missing = SurrogatePrediction.objective(np.array([[1.0], [2.0]]))
-    acquisition = TwoChannels()
+    acquisition = TwoQuantities()
     with (
         standalone(acquisition, decision_count=0),
         pytest.raises(ConfigurationError) as raised,
     ):
         acquisition.evaluate(np.zeros((2, 1)), missing, archive)
-    assert raised.value.code == "missing_acquisition_channel"
+    assert raised.value.code == "missing_acquisition_quantity"
 
 
 class _ArchiveStub:

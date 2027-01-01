@@ -385,7 +385,7 @@ def _create_branch(
             resolved,
             completion=completion,
             refill=False,
-            history_channels=run._history_channels.get(template_position, ()),
+            record=run._record.get(template_position, ()),
         )
         if rows is not None:
             target = branch_tables.optimization.published.population

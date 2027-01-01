@@ -9,9 +9,10 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from saealib._saved_experiment import _converted_saved_document
 from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
-from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS
+from saealib.execution.history import SUPPORTED_HISTORY_TABLES
 
 if TYPE_CHECKING:
     from saealib.execution.driving import Optimizer
@@ -103,8 +104,8 @@ class ExperimentConfig:
         preset's ``optimizer.params`` instead.
     n_workers : int
         Trials to run at once.
-    history_channels : sequence of str
-        History channels recorded for every trial. Normalized to a tuple.
+    record : sequence of str
+        History tables recorded for every trial. Normalized to a tuple.
     indicator : Mapping or None
         Indicator selection and parameters used to aggregate a
         multi-objective trial, for example
@@ -123,7 +124,7 @@ class ExperimentConfig:
     output_dir: Path
     termination: Mapping[str, Any] | None = None
     n_workers: int = 1
-    history_channels: Sequence[str] = ("summary",)
+    record: Sequence[str] = ("summary",)
     indicator: Mapping[str, Any] | None = None
     checkpoint_interval: int | None = None
     result_format: str = "csv"
@@ -135,7 +136,7 @@ class ExperimentConfig:
         object.__setattr__(self, "algorithms", tuple(self.algorithms))
         object.__setattr__(self, "seeds", tuple(int(seed) for seed in self.seeds))
         object.__setattr__(self, "output_dir", Path(self.output_dir).resolve())
-        object.__setattr__(self, "history_channels", tuple(self.history_channels))
+        object.__setattr__(self, "record", tuple(self.record))
         if not self.problems:
             raise ValidationError("An experiment needs at least one problem.")
         if not self.algorithms:
@@ -155,12 +156,12 @@ class ExperimentConfig:
                 "Problem file names must be unique, since they name the result "
                 f"directories; repeated: {', '.join(repeated)}."
             )
-        unknown = sorted(set(self.history_channels) - SUPPORTED_HISTORY_CHANNELS)
+        unknown = sorted(set(self.record) - SUPPORTED_HISTORY_TABLES)
         if unknown:
-            accepted = ", ".join(sorted(SUPPORTED_HISTORY_CHANNELS))
+            accepted = ", ".join(sorted(SUPPORTED_HISTORY_TABLES))
             raise ValidationError(
-                f"Unknown history channel(s): {', '.join(unknown)}. "
-                f"Accepted history channels: {accepted}."
+                f"Unknown history table(s): {', '.join(unknown)}. "
+                f"Accepted history tables: {accepted}."
             )
         if self.n_workers < 1:
             raise ValidationError("n_workers must be at least 1.")
@@ -196,6 +197,7 @@ class ExperimentConfig:
 
     @classmethod
     def _from_mapping(cls, data: Mapping[str, Any], *, base: Path) -> ExperimentConfig:
+        data = _converted_saved_document(data)
         known = {
             "problems",
             "algorithms",
@@ -203,7 +205,7 @@ class ExperimentConfig:
             "output_dir",
             "termination",
             "n_workers",
-            "history_channels",
+            "record",
             "indicator",
             "checkpoint_interval",
             "result_format",
@@ -232,7 +234,7 @@ class ExperimentConfig:
             output_dir=_resolve(base, data["output_dir"]),
             termination=_as_mapping(data.get("termination"), "termination"),
             n_workers=int(data.get("n_workers", 1)),
-            history_channels=tuple(data.get("history_channels", ("summary",))),
+            record=tuple(data.get("record", ("summary",))),
             indicator=_as_mapping(data.get("indicator"), "indicator"),
             checkpoint_interval=(
                 None
@@ -268,7 +270,7 @@ class ExperimentConfig:
             "seeds": [int(seed) for seed in self.seeds],
             "output_dir": _relative(base, self.output_dir),
             "n_workers": self.n_workers,
-            "history_channels": list(self.history_channels),
+            "record": list(self.record),
             "result_format": self.result_format,
         }
         if self.termination is not None:

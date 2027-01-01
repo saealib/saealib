@@ -174,7 +174,7 @@ def test_result_enumeration_does_not_materialize_unused_template_or_history() ->
     problem = _make_problem()
     for unused_problem in (problem.derive(), _make_problem(_shifted_sphere)):
         with Container(problem, unused_problem).create_runtime(
-            seed=1, history_channels={re.compile(".*"): ("summary",)}
+            seed=1, record={re.compile(".*"): ("summary",)}
         ) as runtime:
             runtime.run()
             before_positions = set(runtime._runtime._tables.optimizations)
@@ -223,7 +223,7 @@ def test_replaced_island_does_not_inherit_original_object_or_duplicate_history()
     with root.create_runtime(
         seed=1,
         on_rejection="stop",
-        history_channels={re.compile(".*"): ("summary",)},
+        record={re.compile(".*"): ("summary",)},
     ) as runtime:
         _ = runtime.optimizer.islands[0].observation.step
         assert runtime.histories == ()
@@ -255,7 +255,7 @@ def test_rejected_transition_on_unused_child_leaves_no_history() -> None:
     with Container(problem).create_runtime(
         seed=1,
         on_rejection="stop",
-        history_channels={re.compile(".*"): ("summary",)},
+        record={re.compile(".*"): ("summary",)},
     ) as runtime:
         runtime.step()
         before = [str(entry.position) for entry in runtime.histories]

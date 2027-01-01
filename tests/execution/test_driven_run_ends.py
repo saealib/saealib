@@ -566,9 +566,7 @@ def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
     root = Optimizer(
         strategy=ScriptedStrategy(n=1), initializer=ThreeRows(), termination=max_gen(2)
     )
-    runtime = _runtime_configured(
-        root, problem, Serial(), seed=5, history_channels=("summary",)
-    )
+    runtime = _runtime_configured(root, problem, Serial(), seed=5, record=("summary",))
     events: list[Any] = []
     runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
@@ -584,7 +582,7 @@ def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
         assert events == []
         history = runtime.optimization.history
         assert history is not None
-        assert not any(len(values) for values in history.channel("summary").values())
+        assert not any(len(values) for values in history.table("summary").values())
     finally:
         runtime.close()
 

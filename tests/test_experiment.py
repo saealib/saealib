@@ -49,7 +49,7 @@ def test_run_trial_writes_archive_history_and_meta(tmp_path):
     assert meta["seed"] == 3
     assert meta["fe"] == result.fe
     assert meta["gen"] == result.gen
-    assert meta["history_channels"] == ["summary"]
+    assert meta["record"] == ["summary"]
     assert len(archive) - 1 == meta["archive_size"]
 
 
@@ -79,32 +79,29 @@ def test_run_trial_without_output_dir_writes_nothing(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_run_trial_omits_history_file_when_the_channel_is_off(tmp_path):
+def test_run_trial_omits_history_file_when_the_table_is_off(tmp_path):
     out = tmp_path / "run"
 
-    run_trial(sphere_optimizer(), seed=1, output_dir=out, history_channels=())
+    run_trial(sphere_optimizer(), seed=1, output_dir=out, record=())
 
     assert (out / "archive.csv").exists()
     assert (out / "meta.json").exists()
     assert not (out / "history.csv").exists()
-    assert (
-        json.loads((out / "meta.json").read_text(encoding="utf-8"))["history_channels"]
-        == []
-    )
+    assert json.loads((out / "meta.json").read_text(encoding="utf-8"))["record"] == []
 
 
-def test_run_trial_records_the_requested_history_channels(tmp_path):
+def test_run_trial_records_the_requested_record(tmp_path):
     out = tmp_path / "run"
 
     run_trial(
         sphere_optimizer(),
         seed=1,
         output_dir=out,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
     )
 
     meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
-    assert meta["history_channels"] == ["front", "summary"]
+    assert meta["record"] == ["front", "summary"]
 
 
 def test_run_trial_counts_a_repeated_point_once_in_pareto_size(tmp_path):
@@ -127,7 +124,7 @@ def test_run_trial_counts_a_repeated_point_once_in_pareto_size(tmp_path):
         optimizer,
         seed=3,
         output_dir=out,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
     )
     meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
     assert meta["archive_size"] == 1

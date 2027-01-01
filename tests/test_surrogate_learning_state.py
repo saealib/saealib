@@ -173,14 +173,16 @@ def test_learned_places_columns_without_rescaling_and_checks_shape() -> None:
     manager = Single(model, targets=["f"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(5)):
         prediction = manager.predict(np.zeros((2, 2)), archive, refit=True)
-    channel = prediction.channels["objective"]
-    np.testing.assert_allclose(channel.value, [[1.0, 2.0], [1.0, 2.0]])
-    assert channel.std is not None
-    np.testing.assert_allclose(channel.std, [[0.5, 0.25], [0.5, 0.25]])
-    assert channel.covariance is not None
-    np.testing.assert_allclose(channel.covariance, np.tile(np.eye(2), (2, 1, 1)))
-    assert channel.samples is not None
-    np.testing.assert_allclose(channel.samples[0], [[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]])
+    quantity = prediction.quantities["objective"]
+    np.testing.assert_allclose(quantity.value, [[1.0, 2.0], [1.0, 2.0]])
+    assert quantity.std is not None
+    np.testing.assert_allclose(quantity.std, [[0.5, 0.25], [0.5, 0.25]])
+    assert quantity.covariance is not None
+    np.testing.assert_allclose(quantity.covariance, np.tile(np.eye(2), (2, 1, 1)))
+    assert quantity.samples is not None
+    np.testing.assert_allclose(
+        quantity.samples[0], [[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]]
+    )
 
     wrong = Single(JointPredictionModel(), targets=["f"], rows=AllRows())
     with (
@@ -197,7 +199,7 @@ def test_learned_places_columns_without_rescaling_and_checks_shape() -> None:
         (SamplesJointPredictionModel, "samples"),
     ],
 )
-def test_joint_output_spanning_channels_is_refused(
+def test_joint_output_spanning_quantities_is_refused(
     model_class: Any, returned: str
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
@@ -215,11 +217,11 @@ def test_joint_output_spanning_channels_is_refused(
     message = str(error.value)
     assert model_class.__name__ in message
     assert returned in message
-    assert "more than one prediction channel" in message
+    assert "more than one prediction quantity" in message
     assert "std" in message and "one kind" in message
 
 
-def test_joint_output_per_channel_fit_is_kept_for_each_channel() -> None:
+def test_joint_output_per_quantity_fit_is_kept_for_each_quantity() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
     archive = archive_from_rows(
         X,
@@ -229,8 +231,8 @@ def test_joint_output_per_channel_fit_is_kept_for_each_channel() -> None:
     manager = Single(SplitJointModel(), targets=["f", "g"], rows=AllRows())
     with standalone(manager, problem=problem, rng=np.random.default_rng(10)):
         prediction = manager.predict(X[:2], archive, refit=True)
-    objective = prediction.channels["objective"]
-    constraint = prediction.channels["constraint"]
+    objective = prediction.quantities["objective"]
+    constraint = prediction.quantities["constraint"]
     assert objective.covariance is not None and objective.samples is not None
     assert constraint.covariance is not None and constraint.samples is not None
     assert objective.covariance.shape == (2, 1, 1)
@@ -266,10 +268,10 @@ def test_candidate_learning_drops_joint_output_between_candidates() -> None:
     )
     with standalone(manager, problem=problem, rng=np.random.default_rng(12)):
         prediction = manager.predict(np.array([[0.0, 0.0], [1.0, 1.0]]), archive)
-    channel = prediction.channels["objective"]
-    assert channel.value.shape == (2, 2)
-    assert channel.covariance is None
-    assert channel.samples is None
+    quantity = prediction.quantities["objective"]
+    assert quantity.value.shape == (2, 2)
+    assert quantity.covariance is None
+    assert quantity.samples is None
 
 
 def test_slot_state_is_refused_with_class_and_attribute() -> None:

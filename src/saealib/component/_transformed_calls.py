@@ -291,7 +291,7 @@ def _measured(
     return fitted
 
 
-def _declared_channel_kind(outer: Any, name: str) -> str | None:
+def _declared_quantity_kind(outer: Any, name: str) -> str | None:
     """Return what the manager around the surrogate explicitly declares for ``name``."""
     from saealib.surrogate._manager import (
         _FROM_TRAINING_SET,
@@ -320,46 +320,46 @@ def _declared_channel_kind(outer: Any, name: str) -> str | None:
 def _change_prediction(
     prediction: Any, fitted: _Fitted, *, back: bool, outer: Any = None
 ) -> Any:
-    """Return ``prediction`` with every channel of objectives rescaled.
+    """Return ``prediction`` with every quantity of objectives rescaled.
 
-    A channel that does not say what it holds counts as objectives, like everywhere,
-    unless it has other columns than they do. A non-objective channel without a
+    A quantity that does not say what it holds counts as objectives, like everywhere,
+    unless it has other columns than they do. A non-objective quantity without a
     kind follows what the manager around the surrogate declares for its name.
     """
-    from saealib.surrogate.prediction import _OBJECTIVE_TARGET, _channel_kind
+    from saealib.surrogate.prediction import _OBJECTIVE_TARGET, _quantity_kind
 
     shift, width = fitted.shift_and_width
     changed = copy.copy(prediction)
-    changed.channels = dict(prediction.channels)
-    for name, channel in prediction.channels.items():
+    changed.quantities = dict(prediction.quantities)
+    for name, quantity in prediction.quantities.items():
         declared = None
-        if back and channel.kind is None and name != "objective":
-            declared = _declared_channel_kind(outer, name)
-        kind = declared if declared is not None else _channel_kind(channel)
+        if back and quantity.kind is None and name != "objective":
+            declared = _declared_quantity_kind(outer, name)
+        kind = declared if declared is not None else _quantity_kind(quantity)
         if kind != _OBJECTIVE_TARGET:
             continue
-        count = channel.value.shape[1]
+        count = quantity.value.shape[1]
         if count != len(width):
-            if channel.kind is None and name != "objective" and declared is None:
+            if quantity.kind is None and name != "objective" and declared is None:
                 continue
             raise ValidationError(
-                f"prediction channel {name!r} holds {count} columns, but the "
+                f"prediction quantity {name!r} holds {count} columns, but the "
                 f"objectives were transformed in {len(width)}"
             )
-        new = copy.copy(channel)
-        new.value = _rescaled(channel.value, shift, width, back)
-        if channel.std is not None:
-            new.std = channel.std * width if back else channel.std / width
-        if channel.covariance is not None:
+        new = copy.copy(quantity)
+        new.value = _rescaled(quantity.value, shift, width, back)
+        if quantity.std is not None:
+            new.std = quantity.std * width if back else quantity.std / width
+        if quantity.covariance is not None:
             if count != 1:
                 raise _unknown_layout("covariance", back)
             square = width[0] ** 2
             new.covariance = (
-                channel.covariance * square if back else channel.covariance / square
+                quantity.covariance * square if back else quantity.covariance / square
             )
-        if channel.samples is not None:
-            new.samples = _rescaled_samples(channel.samples, shift, width, back)
-        changed.channels[name] = new
+        if quantity.samples is not None:
+            new.samples = _rescaled_samples(quantity.samples, shift, width, back)
+        changed.quantities[name] = new
     return changed
 
 

@@ -64,7 +64,7 @@ An evaluation failure with `on_failure="raise"` raises from `step()` or `run()`.
 
 ## Construction time and use time
 
-`Optimizer.create_runtime(seed=..., evaluator=..., history_channels=..., on_rejection=...)` copies the optimizer, fills omitted components from the bundled composition and strategy defaults, binds `rng` and `problem`, and validates the configuration.
+`Optimizer.create_runtime(seed=..., evaluator=..., record=..., on_rejection=...)` copies the optimizer, fills omitted components from the bundled composition and strategy defaults, binds `rng` and `problem`, and validates the configuration.
 The original optimizer is not modified by the run.
 
 `create_runtime()` raises `ConfigurationError` before any evaluation when the configuration has an ERROR that `validate()` reports, such as a missing component or a component whose role does not fit its place. The error lists the problems of the parts together in `diagnostics`; those a component reports from its own `check_problem()` hook come after the parts are sound. A WARNING does not refuse the run. An optimization started with `solve()` or `branch()` gets the same checks.

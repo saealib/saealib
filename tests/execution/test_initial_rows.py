@@ -305,7 +305,7 @@ def test_a_stored_row_outside_the_bounds_is_learned_from_but_never_the_answer(
         termination=max_gen(3),
     )
     with checked_runtime(
-        optimizer, seed=1, recorder=recorder, history_channels=("summary", "front")
+        optimizer, seed=1, recorder=recorder, record=("summary", "front")
     ) as runtime:
         with pytest.warns(RuntimeWarning, match=f"^3 {OUTSIDE}") as caught:
             runtime.step()
@@ -336,7 +336,7 @@ def test_a_stored_row_outside_the_bounds_is_learned_from_but_never_the_answer(
         assert float((f * direction).max() * direction) != best
         assert np.all(np.abs(result.x) <= 1.0)
         assert float(result.f[0]) == best
-        history = runtime.histories[0].history.channel("summary")
+        history = runtime.histories[0].history.table("summary")
         assert history["best_f"][-1] == best
         assert history["best_f"][0] == _best_of(values, STORED_INSIDE, direction)
 
@@ -375,7 +375,7 @@ def test_the_front_of_two_objectives_holds_no_row_outside_the_bounds(
         termination=max_gen(2),
     )
     with checked_runtime(
-        optimizer, seed=1, recorder=recorder, history_channels=("summary", "front")
+        optimizer, seed=1, recorder=recorder, record=("summary", "front")
     ) as runtime:
         with pytest.warns(RuntimeWarning, match=OUTSIDE):
             runtime.run()
@@ -407,14 +407,14 @@ def test_a_feasible_row_outside_the_bounds_does_not_make_the_result_feasible(
         termination=max_gen(1),
     )
     with checked_runtime(
-        optimizer, seed=1, recorder=recorder, history_channels=("summary", "front")
+        optimizer, seed=1, recorder=recorder, record=("summary", "front")
     ) as runtime:
         with pytest.warns(RuntimeWarning, match=OUTSIDE):
             runtime.step()
         first = runtime.result()
         assert first.feasible is False
         assert first.x.tolist() == [0.5, 0.5]
-        summary = runtime.histories[0].history.channel("summary")
+        summary = runtime.histories[0].history.table("summary")
         assert summary["best_f"][0] == _distance([0.5, 0.5])
         assert collection_ids(runtime.optimizer.observation.pareto_archive) == [2]
         runtime.run()
@@ -1068,7 +1068,7 @@ def test_a_rebuilt_pareto_archive_matches_the_running_archive(checked_runtime) -
         optimizer,
         seed=1,
         recorder=recorder,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         before = runtime.optimizer.observation

@@ -154,7 +154,7 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
     ),
     (
         lambda c: c.get("surrogate") == "pairwise" and c.get("feedback") == "predicted",
-        "feedback.md: Predicted requires an objective prediction channel",
+        "feedback.md: Predicted requires an objective prediction quantity",
     ),
     (
         lambda c: c.get("training_set") in {"constraint", "knn_constraint"}
@@ -172,7 +172,7 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
     (
         lambda c: c.get("surrogate") == "pairwise"
         and c.get("acquisition") not in {None, "win_rate"},
-        ("winrate.md: WinRate reads Pairwise's win_rate channel"),
+        ("winrate.md: WinRate reads Pairwise's win_rate quantity"),
     ),
     (
         lambda c: c.get("surrogate") == "pairwise"
@@ -216,7 +216,7 @@ _RULES: tuple[tuple[Callable[[dict[str, Any]], bool], str], ...] = (
     (
         lambda c: c.get("feedback") == "predicted"
         and c.get("strategy") in {"direct", "steady"},
-        "feedback.md: Predicted requires an objective prediction channel",
+        "feedback.md: Predicted requires an objective prediction quantity",
     ),
     (
         lambda c: c.get("change") not in {None, "none"}
@@ -520,7 +520,7 @@ def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
     evaluator = build_evaluator(case)
     options: dict[str, Any] = {
         "seed": case.seed,
-        "history_channels": ("summary", "front"),
+        "record": ("summary", "front"),
         "recorder": recorder,
     }
     if evaluator is not None:
@@ -674,7 +674,7 @@ def _run_multi(case: CaseConfig) -> None:
         evaluator = build_evaluator(case)
         options: dict[str, Any] = {
             "seed": case.seed,
-            "history_channels": {re.compile(".*"): ("summary", "front")},
+            "record": {re.compile(".*"): ("summary", "front")},
         }
         if evaluator is not None:
             options["evaluator"] = evaluator
@@ -720,7 +720,7 @@ def _run_multi(case: CaseConfig) -> None:
     evaluator = build_evaluator(case)
     options = {
         "seed": case.seed,
-        "history_channels": {re.compile(".*"): ("summary", "front")},
+        "record": {re.compile(".*"): ("summary", "front")},
     }
     if evaluator is not None:
         options["evaluator"] = evaluator

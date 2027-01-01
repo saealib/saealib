@@ -303,7 +303,7 @@ class CheckedRun(RunModel):
         assert placed.part is copied, "a part in use was copied again"
         check_publication(state, self.recorder)
         for entry in self.runtime.histories:
-            gens = np.asarray(entry.history.channel("summary")["gen"]).tolist()
+            gens = np.asarray(entry.history.table("summary")["gen"]).tolist()
             same("history generations", gens, list(range(self.step + 1)))
         if self.archive:
             assert self.runtime.result().fe == state.fe

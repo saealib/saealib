@@ -24,7 +24,7 @@ from saealib.surrogate import (
 )
 from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.manager import Global
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.rbf_kernel import Gaussian
 
 
@@ -203,8 +203,8 @@ def archive_from_rows(x, *, f=None, cv=None, g=None) -> Archive:
 ACQUISITION_CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4]])
 ACQUISITION_PREDICTION = SurrogatePrediction(
     {
-        "objective": PredictionChannel(np.array([[1.0], [2.0]])),
-        "constraint": PredictionChannel(np.array([[0.5], [0.25]])),
+        "objective": PredictedQuantity(np.array([[1.0], [2.0]])),
+        "constraint": PredictedQuantity(np.array([[0.5], [0.25]])),
     }
 )
 

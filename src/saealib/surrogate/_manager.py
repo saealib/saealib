@@ -63,7 +63,7 @@ from saealib.surrogate.prediction import (
     _CONSTRAINT_TARGET,
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,
-    PredictionChannel,
+    PredictedQuantity,
     SurrogatePrediction,
     _stored_kind,
     _with_kinds,
@@ -415,9 +415,9 @@ class _StatedKind:
 
 
 def _stated_kind(
-    stated: Any, name: str, channel_kind: str | None = None
+    stated: Any, name: str, quantity_kind: str | None = None
 ) -> _StatedKind:
-    """Interpret ``predicts`` for one channel ``name``."""
+    """Interpret ``predicts`` for one quantity ``name``."""
     if isinstance(stated, Mapping):
         if name not in stated:
             return _StatedKind(named=False)
@@ -429,7 +429,7 @@ def _stated_kind(
         if stated == _NOT_STATED:
             return _StatedKind(needs_mark=True, named=True)
         return _StatedKind(kind=stated, named=True)
-    if channel_kind is None:
+    if quantity_kind is None:
         if stated == _NOT_STATED:
             return _StatedKind(needs_mark=True, named=None)
         return _StatedKind(kind=stated, named=None)
@@ -440,11 +440,11 @@ _PREDICTS = Declared(
     {
         _FROM_TRAINING_SET: "what the training set holds",
         **_KIND_NAMES,
-        _NOT_STATED: "each PredictionChannel states its kind",
+        _NOT_STATED: "each PredictedQuantity states its kind",
     },
     about=("predict",),
     meaning="what its predictions hold",
-    by_channel=True,
+    by_quantity=True,
     derived=True,
 )
 _PROVIDES_UNCERTAINTY = Declared(
@@ -455,7 +455,7 @@ _PROVIDES_UNCERTAINTY = Declared(
     },
     about=("predict",),
     meaning="whether it returns uncertainty estimates",
-    by_channel=True,
+    by_quantity=True,
     derived=True,
 )
 
@@ -475,13 +475,13 @@ class SurrogateManager(Component):
     predicts : str or mapping
         What the predictions hold: ``"objective"``, ``"score"``, or
         ``"constraint"``, ``"training_set"`` for the ``target_kind`` of the
-        training set, ``"unknown"`` when every returned channel states its
-        ``kind``, or a mapping from the names of the returned channels to these. A
+        training set, ``"unknown"`` when every returned quantity states its
+        ``kind``, or a mapping from the names of the returned quantities to these. A
         class that defines ``predict()`` states it. ``None`` as long as ``predict()``
         is the one of this class: the value follows from the parts.
     provides_uncertainty : bool, str, or mapping
         Whether the predictions have uncertainty estimates: ``True``, ``False``,
-        ``"unknown"``, or a mapping from channel names. Stated like ``predicts``.
+        ``"unknown"``, or a mapping from quantity names. Stated like ``predicts``.
     """
 
     reads = (
@@ -591,15 +591,15 @@ class SurrogateManager(Component):
     def _finished_call(self, method: str, result: Any) -> Any:
         return _recorded(self, result) if method == "predict" else result
 
-    def _channel_kind(self, name: str = "objective") -> str | None:
-        """Return what the prediction channel ``name`` will hold.
+    def _quantity_kind(self, name: str = "objective") -> str | None:
+        """Return what the prediction quantity ``name`` will hold.
 
         ``None`` means that the manager does not tell, and ``""`` that it
-        returns no ``"objective"`` channel.
+        returns no ``"objective"`` quantity.
         """
         stated = _PREDICTS.read(self)
         if stated is None:
-            return self._derived_channel_kind(name)
+            return self._derived_quantity_kind(name)
         statement = _stated_kind(stated, name)
         if statement.named is False:
             return "" if name == "objective" else None
@@ -609,7 +609,7 @@ class SurrogateManager(Component):
             return self._prediction_kind()
         return statement.kind
 
-    def _derived_channel_kind(self, name: str) -> str | None:
+    def _derived_quantity_kind(self, name: str) -> str | None:
         """Return the kind of ``name`` when only the parts tell it."""
         del name
         return None
@@ -723,14 +723,14 @@ def _with_computed_constraints(
         if not getattr(constraint, "computed", False)
     ]
     all_computed = len(computed) == len(constraints)
-    channels = [
-        (name, channel)
-        for name, channel in prediction.channels.items()
-        if _stored_kind(channel) == _CONSTRAINT_TARGET
-        and channel.value.ndim == 2
-        and channel.value.shape[1] in (len(constraints), len(learned))
+    quantities = [
+        (name, quantity)
+        for name, quantity in prediction.quantities.items()
+        if _stored_kind(quantity) == _CONSTRAINT_TARGET
+        and quantity.value.ndim == 2
+        and quantity.value.shape[1] in (len(constraints), len(learned))
     ]
-    if not channels and not all_computed:
+    if not quantities and not all_computed:
         return prediction
     rows = _evaluation_payload_rows(
         problem,
@@ -752,26 +752,26 @@ def _with_computed_constraints(
     for row_index, evaluated in enumerate(rows):
         for column, (_index, constraint) in enumerate(computed):
             values[row_index, column] = float(constraint.evaluate(evaluated))
-    updated = dict(prediction.channels)
-    if all_computed and not channels:
-        updated["constraint"] = PredictionChannel(
+    updated = dict(prediction.quantities)
+    if all_computed and not quantities:
+        updated["constraint"] = PredictedQuantity(
             value=values.copy(),
             std=np.zeros_like(values),
             kind=_CONSTRAINT_TARGET,
         )
-    for name, channel in channels:
-        if channel.value.shape[0] != len(rows):
+    for name, quantity in quantities:
+        if quantity.value.shape[0] != len(rows):
             continue
-        if all_computed and channel.std is None:
-            std = np.zeros((len(rows), channel.value.shape[1]), dtype=float)
+        if all_computed and quantity.std is None:
+            std = np.zeros((len(rows), quantity.value.shape[1]), dtype=float)
         else:
             std = (
                 None
-                if channel.std is None
-                else np.array(channel.std, dtype=float, copy=True)
+                if quantity.std is None
+                else np.array(quantity.std, dtype=float, copy=True)
             )
-        if channel.value.shape[1] == len(constraints):
-            value = np.array(channel.value, dtype=float, copy=True)
+        if quantity.value.shape[1] == len(constraints):
+            value = np.array(quantity.value, dtype=float, copy=True)
             for column, (index, _constraint) in enumerate(computed):
                 value[:, index] = values[:, column]
                 if std is not None:
@@ -779,30 +779,30 @@ def _with_computed_constraints(
         else:
             value = np.full((len(rows), len(constraints)), np.nan, dtype=float)
             for position, target in enumerate(learned):
-                value[:, target] = channel.value[:, position]
+                value[:, target] = quantity.value[:, position]
             std = None
-            if channel.std is not None:
+            if quantity.std is not None:
                 std = np.full((len(rows), len(constraints)), np.nan, dtype=float)
                 for position, target in enumerate(learned):
-                    std[:, target] = channel.std[:, position]
+                    std[:, target] = quantity.std[:, position]
             for column, (index, _constraint) in enumerate(computed):
                 value[:, index] = values[:, column]
                 if std is not None:
                     std[:, index] = 0.0
-        covariance = channel.covariance
-        samples = channel.samples
-        if channel.value.shape[1] != len(constraints):
+        covariance = quantity.covariance
+        samples = quantity.samples
+        if quantity.value.shape[1] != len(constraints):
             covariance = samples = None
-        updated[name] = PredictionChannel(
+        updated[name] = PredictedQuantity(
             value=value,
             std=std,
             covariance=covariance,
             samples=samples,
-            metadata=channel.metadata,
-            kind=_stored_kind(channel),
+            metadata=quantity.metadata,
+            kind=_stored_kind(quantity),
         )
     changed = copy.copy(prediction)
-    changed.channels = updated
+    changed.quantities = updated
     setattr(changed, "_computed_constraints_filled", True)
     return changed
 
@@ -842,10 +842,10 @@ def _predicted_for_candidates(
     )
 
 
-def _is_exact_computed_constraint_channel(
-    manager: Any, name: str, channel: PredictionChannel
+def _is_exact_computed_constraint_quantity(
+    manager: Any, name: str, quantity: PredictedQuantity
 ) -> bool:
-    if name != "constraint" or _stored_kind(channel) != _CONSTRAINT_TARGET:
+    if name != "constraint" or _stored_kind(quantity) != _CONSTRAINT_TARGET:
         return False
     from saealib.component._bindings import _binding_of
 
@@ -856,38 +856,38 @@ def _is_exact_computed_constraint_channel(
         getattr(constraint, "computed", False) for constraint in constraints
     ):
         return False
-    return channel.value.ndim == 2 and channel.value.shape[1] == len(constraints)
+    return quantity.value.ndim == 2 and quantity.value.shape[1] == len(constraints)
 
 
 def _recorded(manager: Any, prediction: Any) -> Any:
     """Record the kinds ``manager`` declares on ``prediction``.
 
-    A single declared kind describes ``"objective"`` and every other channel that
+    A single declared kind describes ``"objective"`` and every other quantity that
     does not state its own.
     """
     stated = _PREDICTS.read(manager) if isinstance(manager, SurrogateManager) else None
     if stated is None or not isinstance(prediction, SurrogatePrediction):
         return prediction
     kinds: dict[str, str] = {}
-    for name, channel in prediction.channels.items():
-        if _is_exact_computed_constraint_channel(manager, name, channel):
+    for name, quantity in prediction.quantities.items():
+        if _is_exact_computed_constraint_quantity(manager, name, quantity):
             continue
-        channel_kind = _stored_kind(channel)
-        statement = _stated_kind(stated, name, channel_kind)
+        quantity_kind = _stored_kind(quantity)
+        statement = _stated_kind(stated, name, quantity_kind)
         if statement.named is False:
             raise ConfigurationError(
                 f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
-                f"but returns prediction channel {name!r}, which the mapping does "
+                f"but returns prediction quantity {name!r}, which the mapping does "
                 f"not name. Add {name!r} with what it holds: "
                 f"{', '.join(map(repr, _KIND_NAMES))}",
                 code="prediction_kind_mismatch",
             )
         if statement.needs_mark:
-            if channel_kind is None:
+            if quantity_kind is None:
                 raise ConfigurationError(
                     f"{type(manager).__name__} declares {_PREDICTS.name} = "
-                    f"{stated!r}, but its channel {name!r} does not state what it "
-                    "holds. Return PredictionChannel(value, kind=...) with one of "
+                    f"{stated!r}, but its quantity {name!r} does not state what it "
+                    "holds. Return PredictedQuantity(value, kind=...) with one of "
                     f"{', '.join(map(repr, _KIND_NAMES))}",
                     code=_MISSING_CODE,
                 )
@@ -897,14 +897,14 @@ def _recorded(manager: Any, prediction: Any) -> Any:
             continue
         if kind == _FROM_TRAINING_SET:
             kind = manager._prediction_kind()
-        if channel_kind not in (None, kind) and (
-            kind == _OBJECTIVE_TARGET or channel_kind != _OBJECTIVE_TARGET
+        if quantity_kind not in (None, kind) and (
+            kind == _OBJECTIVE_TARGET or quantity_kind != _OBJECTIVE_TARGET
         ):
             raise ConfigurationError(
                 f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
-                f"but its channel {name!r} holds {_KIND_NAMES[channel_kind]}. Write "
+                f"but its quantity {name!r} holds {_KIND_NAMES[quantity_kind]}. Write "
                 f"{_PREDICTS.name} = {_FROM_TRAINING_SET!r} if predict() passes on "
-                "a prediction, or return a new PredictionChannel if it converts one",
+                "a prediction, or return a new PredictedQuantity if it converts one",
                 code="prediction_kind_mismatch",
             )
         kinds[name] = kind
@@ -992,11 +992,11 @@ class _SingleSurrogateManagerComponent(SurrogateManager):
             return _SCORE_TARGET
         return kind
 
-    def _derived_channel_kind(self, name: str) -> str | None:
+    def _derived_quantity_kind(self, name: str) -> str | None:
         if getattr(self, "_target_declarations", None) is not None:
-            from saealib.surrogate.manager import _channel_kind_of
+            from saealib.surrogate.manager import _quantity_kind_of
 
-            return _channel_kind_of(self, name)
+            return _quantity_kind_of(self, name)
         own = type(self)
         if (
             name != "objective"
@@ -1195,7 +1195,7 @@ class Local(_SingleSurrogateManagerComponent):
 
 
 class Composite(SurrogateManager):
-    """Compose named prediction channels from several child managers."""
+    """Compose named prediction quantities from several child managers."""
 
     _child_roles: ClassVar[Mapping[str, str]] = {"managers": "surrogate_manager"}
     _child_collections: ClassVar[Mapping[str, type]] = {"managers": dict}
@@ -1222,7 +1222,7 @@ class Composite(SurrogateManager):
         self.last_accuracy = next(iter(self.managers.values())).last_accuracy
 
     def _predict(self, xs, archive, refit, population, comparator, encoder):
-        channels: dict[str, PredictionChannel] = {}
+        quantities: dict[str, PredictedQuantity] = {}
         for name, manager in self.managers.items():
             child_pred = _predicted(
                 manager,
@@ -1233,14 +1233,14 @@ class Composite(SurrogateManager):
                 comparator=comparator,
                 feature_encoder=encoder,
             )
-            channels[name] = PredictionChannel(
+            quantities[name] = PredictedQuantity(
                 value=child_pred.value,
                 std=child_pred.std,
-                kind=_stored_kind(child_pred.channels["objective"]),
+                kind=_stored_kind(child_pred.quantities["objective"]),
             )
-        return SurrogatePrediction(channels=channels)
+        return SurrogatePrediction(quantities=quantities)
 
-    def _derived_channel_kind(self, name: str) -> str | None:
+    def _derived_quantity_kind(self, name: str) -> str | None:
         own = type(self)
         if (
             own.predict is not SurrogateManager.predict
@@ -1254,7 +1254,7 @@ class Composite(SurrogateManager):
             return "" if name == "objective" else None
         manager = managers[name]
         return (
-            manager._channel_kind() if isinstance(manager, SurrogateManager) else None
+            manager._quantity_kind() if isinstance(manager, SurrogateManager) else None
         )
 
     def on_generation_end(self, gen: int, archive: Archive) -> None:
@@ -1299,10 +1299,10 @@ class Pairwise(SurrogateManager):
         win_rates = _pairwise_win_rates(
             self.surrogate, xs, archive_x, self.n_ref, self.rng
         )
-        channel = PredictionChannel(value=win_rates[:, None], kind=_SCORE_TARGET)
-        return SurrogatePrediction(channels={"win_rate": channel})
+        quantity = PredictedQuantity(value=win_rates[:, None], kind=_SCORE_TARGET)
+        return SurrogatePrediction(quantities={"win_rate": quantity})
 
-    def _derived_channel_kind(self, name: str) -> str | None:
+    def _derived_quantity_kind(self, name: str) -> str | None:
         own = type(self)
         if (
             own.predict is not SurrogateManager.predict
@@ -1316,10 +1316,10 @@ _MISSING_FIELD = object()
 
 
 @dataclass(frozen=True)
-class _ChannelStep:
-    """What one level of a composite manager says about a channel."""
+class _QuantityStep:
+    """What one level of a composite manager says about a quantity."""
 
-    channel: str
+    quantity: str
     manager: Any
     provider: Any
     present: bool | None
@@ -1354,7 +1354,7 @@ def _predicts_declared(manager: Any) -> Any:
 
 
 def _providers_of(manager: Any) -> Mapping[str, Any] | None:
-    """Return who provides each channel of ``manager``, if the names are known."""
+    """Return who provides each quantity of ``manager``, if the names are known."""
     predicts = _predicts_declared(manager)
     if isinstance(predicts, Mapping):
         return {
@@ -1371,14 +1371,14 @@ def _providers_of(manager: Any) -> Mapping[str, Any] | None:
 
 
 def _uncertainty_of_provider(
-    provider: Any, channel: str = "objective"
+    provider: Any, quantity: str = "objective"
 ) -> tuple[bool | None, str]:
     """Return whether ``provider`` gives uncertainty and which class says so."""
     declared, error = _field(provider, "provides_uncertainty")
     if isinstance(declared, Mapping):
-        if channel not in declared:
+        if quantity not in declared:
             return None, type(provider).__name__
-        declared = declared[channel]
+        declared = declared[quantity]
     if error is not None or (declared is not _MISSING_FIELD and declared is not None):
         known = declared if isinstance(declared, bool) else None
         return known, type(provider).__name__
@@ -1395,7 +1395,7 @@ def _uncertainty_of_provider(
 
 
 def _lacking_objective_in(manager: Any) -> Any:
-    """Return a manager inside ``manager`` that has no objective channel."""
+    """Return a manager inside ``manager`` that has no objective quantity."""
     providers = _providers_of(manager)
     if providers is None:
         return None
@@ -1405,14 +1405,16 @@ def _lacking_objective_in(manager: Any) -> Any:
     return None if inner is manager else _lacking_objective_in(inner)
 
 
-def _channel_walk(manager: Any, channel: str = "objective", *, kind_known: bool = True):
-    """Yield channel, provider, kind and uncertainty from a manager inward."""
-    current, name = manager, channel
+def _quantity_walk(
+    manager: Any, quantity: str = "objective", *, kind_known: bool = True
+):
+    """Yield quantity, provider, kind and uncertainty from a manager inward."""
+    current, name = manager, quantity
     while True:
         predicts = _predicts_declared(current)
         providers = _providers_of(current)
         kind = (
-            current._channel_kind(name)
+            current._quantity_kind(name)
             if kind_known and isinstance(current, SurrogateManager)
             else None
         )
@@ -1427,7 +1429,7 @@ def _channel_walk(manager: Any, channel: str = "objective", *, kind_known: bool 
         ):
             chosen = {}
         if name not in chosen:
-            yield _ChannelStep(
+            yield _QuantityStep(
                 name,
                 current,
                 current,
@@ -1445,7 +1447,7 @@ def _channel_walk(manager: Any, channel: str = "objective", *, kind_known: bool 
             uncertainty, source = _uncertainty_of_provider(
                 provider, name if whole else "objective"
             )
-            yield _ChannelStep(
+            yield _QuantityStep(
                 name,
                 current,
                 provider,
@@ -1468,14 +1470,14 @@ def _channel_walk(manager: Any, channel: str = "objective", *, kind_known: bool 
 def _split_prediction(prediction: SurrogatePrediction) -> list[SurrogatePrediction]:
     """Split a batch SurrogatePrediction into per-sample SurrogatePrediction objects.
 
-    Inverse of :func:`_stack_predictions`. Every named channel in
-    ``prediction.channels`` is sliced per row; ``covariance``/``samples`` are
+    Inverse of :func:`_stack_predictions`. Every named quantity in
+    ``prediction.quantities`` is sliced per row; ``covariance``/``samples`` are
     implementation-specific joint quantities and are carried over unsliced
-    (reused, not copied) on each per-sample channel, matching how ``x``/
+    (reused, not copied) on each per-sample quantity, matching how ``x``/
     ``label``/``metadata`` are handled below.
     """
-    if prediction.channels:
-        n = next(iter(prediction.channels.values())).value.shape[0]
+    if prediction.quantities:
+        n = next(iter(prediction.quantities.values())).value.shape[0]
     elif prediction.x is not None:
         n = prediction.x.shape[0]
     else:
@@ -1483,22 +1485,25 @@ def _split_prediction(prediction: SurrogatePrediction) -> list[SurrogatePredicti
 
     result = []
     for i in range(n):
-        channels_i = {
-            name: PredictionChannel(
-                value=channel.value[i : i + 1],
-                std=channel.std[i : i + 1] if channel.std is not None else None,
-                covariance=channel.covariance,
-                samples=channel.samples,
-                metadata=channel.metadata,
-                kind=_stored_kind(channel),
+        quantities_i = {
+            name: PredictedQuantity(
+                value=quantity.value[i : i + 1],
+                std=quantity.std[i : i + 1] if quantity.std is not None else None,
+                covariance=quantity.covariance,
+                samples=quantity.samples,
+                metadata=quantity.metadata,
+                kind=_stored_kind(quantity),
             )
-            for name, channel in prediction.channels.items()
+            for name, quantity in prediction.quantities.items()
         }
         label_i = prediction.label[i : i + 1] if prediction.label is not None else None
         x_i = prediction.x[i : i + 1] if prediction.x is not None else None
         result.append(
             SurrogatePrediction(
-                channels=channels_i, x=x_i, label=label_i, metadata=prediction.metadata
+                quantities=quantities_i,
+                x=x_i,
+                label=label_i,
+                metadata=prediction.metadata,
             )
         )
     return result
@@ -1508,54 +1513,54 @@ def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePredi
     """Stack per-sample SurrogatePrediction objects into one batched prediction.
 
     Inverse of :func:`_split_prediction`. Every prediction in *predictions*
-    must share the same channel names (e.g. ``Local`` always
+    must share the same quantity names (e.g. ``Local`` always
     predicts through the same ``self.surrogate.predict()``, so this always
     holds in practice). ``covariance``/``samples`` are not stacked (they are
     implementation-specific joint quantities that do not concatenate
-    meaningfully row-by-row); only ``value``/``std`` are stacked per channel.
+    meaningfully row-by-row); only ``value``/``std`` are stacked per quantity.
     ``label`` is stacked the same way ``std`` is (all-or-nothing).
 
     Parameters
     ----------
     predictions : list[SurrogatePrediction]
         Per-sample predictions, each with ``value``/``std`` shaped
-        ``(1, n_output)`` per channel.
+        ``(1, n_output)`` per quantity.
 
     Returns
     -------
     SurrogatePrediction
         One batched prediction with ``value``/``std`` shaped
-        ``(n, n_output)`` per channel. Returns an empty-channels prediction
+        ``(n, n_output)`` per quantity. Returns an empty-quantities prediction
         for an empty input list.
 
     Raises
     ------
     ValidationError
-        If a channel's ``std`` is present (non-``None``) on some but not all
+        If a quantity's ``std`` is present (non-``None``) on some but not all
         predictions -- a partial ``std`` cannot be stacked without silently
         fabricating missing values. The same rule applies to ``label``.
     """
     if not predictions:
-        return SurrogatePrediction(channels={})
+        return SurrogatePrediction(quantities={})
 
-    channel_names = predictions[0].channels.keys()
-    channels: dict[str, PredictionChannel] = {}
-    for name in channel_names:
-        values = [p.channels[name].value for p in predictions]
-        stds = [p.channels[name].std for p in predictions]
+    quantity_names = predictions[0].quantities.keys()
+    quantities: dict[str, PredictedQuantity] = {}
+    for name in quantity_names:
+        values = [p.quantities[name].value for p in predictions]
+        stds = [p.quantities[name].std for p in predictions]
         if all(s is None for s in stds):
             std = None
         elif all(s is not None for s in stds):
             std = np.concatenate(stds, axis=0)  # type: ignore  # narrowed by all() check above
         else:
             raise ValidationError(
-                f"Cannot stack channel {name!r}: std is present on some "
+                f"Cannot stack quantity {name!r}: std is present on some "
                 "predictions but not others."
             )
-        channels[name] = PredictionChannel(
+        quantities[name] = PredictedQuantity(
             value=np.concatenate(values, axis=0),
             std=std,
-            kind=_stored_kind(predictions[0].channels[name]),
+            kind=_stored_kind(predictions[0].quantities[name]),
         )
 
     x = None
@@ -1572,7 +1577,7 @@ def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePredi
             "Cannot stack predictions: label is present on some but not others."
         )
 
-    return SurrogatePrediction(channels=channels, x=x, label=label)
+    return SurrogatePrediction(quantities=quantities, x=x, label=label)
 
 
 def _rank_normalize(scores: np.ndarray) -> np.ndarray:

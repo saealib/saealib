@@ -40,8 +40,8 @@ from saealib.strategy.ib import (
     _select_feature_encoder,
 )
 from saealib.surrogate._manager import _predicted_for_candidates
-from saealib.surrogate._prediction_meaning import _channel_read
-from saealib.surrogate.prediction import _objective_values_only, _reading_channel
+from saealib.surrogate._prediction_meaning import _quantity_read
+from saealib.surrogate.prediction import _objective_values_only, _reading_quantity
 from saealib.surrogate.training_set import _archive_like_candidates
 
 if TYPE_CHECKING:
@@ -291,7 +291,7 @@ class GenerationBased(OptimizationStrategy):
                     comparator=comparator,
                     feature_encoder=feature_encoder,
                 )
-                read = _reading_channel(inner_pred, _channel_read(self.acquisition))
+                read = _reading_quantity(inner_pred, _quantity_read(self.acquisition))
                 with _reading(self.acquisition, read):
                     self.acquisition.evaluate(inner_x, read, known)
                 inner_feedback = inner_builder.build(

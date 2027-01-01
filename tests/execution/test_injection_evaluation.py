@@ -1859,7 +1859,7 @@ def test_a_request_that_spends_the_budget_records_generation_and_evaluation() ->
     runtime = scripted_runtime(
         ScriptedStrategy(n=2),
         hard_max_fe=4,
-        history_channels=("summary", "evaluation", "decision_candidates"),
+        record=("summary", "evaluation", "decision_candidates"),
     )
     events: list[Any] = []
     request_events: list[Any] = []
@@ -1892,12 +1892,12 @@ def test_a_request_that_spends_the_budget_records_generation_and_evaluation() ->
         assert appended[0].size == 2
         history = runtime.optimization.history
         assert history is not None
-        summary = history.channel("summary")
+        summary = history.table("summary")
         assert summary["gen"].tolist() == [0, 0]
         assert summary["fe"].tolist() == [2, 4]
-        evaluation = history.channel("evaluation")
+        evaluation = history.table("evaluation")
         assert evaluation["origin_kind"].tolist().count(ORIGIN_KIND_APPENDED_ROWS) == 1
-        decisions = history.channel("decision_candidates")
+        decisions = history.table("decision_candidates")
         assert decisions == {}
     finally:
         runtime.close()

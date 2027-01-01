@@ -455,7 +455,7 @@ class RBF(RegressionSurrogate):
             passed to this call (candidates when called from a prediction
             stage, holdout/archive points when called for
             accuracy evaluation), needed by acquisition functions that have
-            no other channel to the points being scored (e.g. CORSDistance).
+            no other quantity to the points being scored (e.g. CORSDistance).
 
         Raises
         ------

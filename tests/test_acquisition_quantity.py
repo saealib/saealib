@@ -1,4 +1,4 @@
-"""An acquisition function reads the prediction channel it declares."""
+"""An acquisition function reads the prediction quantity it declares."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ from saealib.strategy import (
     PreSelection,
 )
 from saealib.surrogate import (
-    PredictionChannel,
+    PredictedQuantity,
     Surrogate,
     SurrogatePrediction,
 )
@@ -71,17 +71,17 @@ def _archive_with_objectives(*objective_rows):
     return archive
 
 
-def _prediction_channel(values, std=None, kind=None, covariance=None):
+def _prediction_quantity(values, std=None, kind=None, covariance=None):
     array = np.asarray(values, dtype=float)
     if array.ndim != 2:
         array = array.reshape(-1, 1)
     error = None if std is None else np.asarray(std, dtype=float)
     if error is not None and error.ndim != 2:
         error = error.reshape(-1, 1)
-    return PredictionChannel(array, error, covariance=covariance, kind=kind)
+    return PredictedQuantity(array, error, covariance=covariance, kind=kind)
 
 
-def _two_channel_prediction(
+def _two_quantity_prediction(
     objective,
     value,
     *,
@@ -94,10 +94,10 @@ def _two_channel_prediction(
 ):
     return SurrogatePrediction(
         {
-            "objective": _prediction_channel(
+            "objective": _prediction_quantity(
                 objective, objective_std, objective_kind, objective_covariance
             ),
-            "value": _prediction_channel(
+            "value": _prediction_quantity(
                 value, value_std, value_kind, value_covariance
             ),
         }
@@ -114,11 +114,11 @@ def _scores(acquisition, prediction, archive=None, **options):
 
 
 class ValueMeanPrediction(MeanPrediction):
-    channels = ("value",)
+    quantities = ("value",)
 
 
 class ClippedValueMeanPrediction(MeanPrediction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
     requires_uncertainty = False
 
@@ -128,7 +128,7 @@ class ClippedValueMeanPrediction(MeanPrediction):
 
 
 class KindlessObjectiveMeanPrediction(MeanPrediction):
-    channels = ("objective",)
+    quantities = ("objective",)
     accepts = ("objective", "score")
     requires_uncertainty = False
 
@@ -138,7 +138,7 @@ class KindlessObjectiveMeanPrediction(MeanPrediction):
 
 
 class KindlessPartMeanPrediction(MeanPrediction):
-    channels = ("objective",)
+    quantities = ("objective",)
     accepts = ("objective", "score")
     requires_uncertainty = False
 
@@ -152,25 +152,25 @@ class KindlessPartMeanPrediction(MeanPrediction):
 
 
 class SelectObjectiveMeanPrediction(MeanPrediction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
     requires_uncertainty = False
 
     def score(self, prediction, reference=None, rng=None):
-        return super().score(prediction.select_channel("objective"), reference, rng)
+        return super().score(prediction.select_quantity("objective"), reference, rng)
 
 
 class SelectValueMeanPrediction(MeanPrediction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
     requires_uncertainty = False
 
     def score(self, prediction, reference=None, rng=None):
-        return super().score(prediction.select_channel("value"), reference, rng)
+        return super().score(prediction.select_quantity("value"), reference, rng)
 
 
 class KeptPartMeanPrediction(MeanPrediction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
     requires_uncertainty = False
 
@@ -179,16 +179,16 @@ class KeptPartMeanPrediction(MeanPrediction):
         self.part = MeanPrediction()
 
     def score(self, prediction, reference=None, rng=None):
-        channel = PredictionChannel(
-            prediction.channels["objective"].value, kind="objective"
+        quantity = PredictedQuantity(
+            prediction.quantities["objective"].value, kind="objective"
         )
         return self.part.score(
-            SurrogatePrediction({"objective": channel}), reference, rng
+            SurrogatePrediction({"objective": quantity}), reference, rng
         )
 
 
-class ChannelNameRecordingMeanPrediction(MeanPrediction):
-    channels = ("value",)
+class QuantityNameRecordingMeanPrediction(MeanPrediction):
+    quantities = ("value",)
     accepts = ("objective", "score")
     requires_uncertainty = False
 
@@ -197,15 +197,15 @@ class ChannelNameRecordingMeanPrediction(MeanPrediction):
         self.seen = []
 
     def score(self, prediction, reference=None, rng=None):
-        self.seen.append(sorted(prediction.channels))
+        self.seen.append(sorted(prediction.quantities))
         return (
             prediction.value[:, 0] * 1000.0
-            + prediction.channels["objective"].value[:, 0]
+            + prediction.quantities["objective"].value[:, 0]
         )
 
 
 class ReadingOtherPredictionMeanPrediction(MeanPrediction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
     requires_uncertainty = False
 
@@ -218,34 +218,34 @@ class ReadingOtherPredictionMeanPrediction(MeanPrediction):
 
 
 class ValueLowerConfidenceBound(LowerConfidenceBound):
-    channels = ("value",)
+    quantities = ("value",)
 
 
 class SelectObjectiveLowerConfidenceBound(LowerConfidenceBound):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
     requires_uncertainty = True
 
     def score(self, prediction, reference=None, rng=None):
-        return super().score(prediction.select_channel("objective"), reference, rng)
+        return super().score(prediction.select_quantity("objective"), reference, rng)
 
 
 class SelectValueLowerConfidenceBound(LowerConfidenceBound):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
     requires_uncertainty = True
 
     def score(self, prediction, reference=None, rng=None):
-        return super().score(prediction.select_channel("value"), reference, rng)
+        return super().score(prediction.select_quantity("value"), reference, rng)
 
 
 class ValueExpectedImprovement(ExpectedImprovement):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
 
 
 class ScoreExpectedImprovement(ExpectedImprovement):
-    channels = ("objective",)
+    quantities = ("objective",)
     accepts = ("score",)
     requires_uncertainty = True
 
@@ -254,26 +254,26 @@ class ScoreExpectedImprovement(ExpectedImprovement):
 
 
 class ValueMaxUncertainty(MaxUncertainty):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
 
 
 class SelectValueMaxUncertainty(MaxUncertainty):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective", "score")
     requires_uncertainty = True
 
     def score(self, prediction, reference=None, rng=None):
-        return super().score(prediction.select_channel("value"), reference, rng)
+        return super().score(prediction.select_quantity("value"), reference, rng)
 
 
 class ValueBatchExpectedImprovement(BatchExpectedImprovement):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective",)
 
 
 class ForwardingValueMeanPrediction(MeanPrediction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective",)
     requires_uncertainty = False
 
@@ -298,7 +298,7 @@ class ForwardingValueMeanPrediction(MeanPrediction):
 
 
 class ForwardingValueCORSDistance(CORSDistance):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective",)
     requires_uncertainty = False
 
@@ -323,7 +323,7 @@ class ForwardingValueCORSDistance(CORSDistance):
 
 
 class OwnEvaluateAcquisition(AcquisitionFunction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective",)
     requires_uncertainty = False
 
@@ -341,7 +341,7 @@ class OwnEvaluateAcquisition(AcquisitionFunction):
 
 
 class OuterScoreAcquisition(AcquisitionFunction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("score",)
     requires_uncertainty = True
 
@@ -364,13 +364,13 @@ class OuterScoreAcquisition(AcquisitionFunction):
         reference = self.part.prepare(archive, rng)
         return AcquisitionResult(
             scores=self.part.score(
-                prediction.select_channel("objective"), reference, rng
+                prediction.select_quantity("objective"), reference, rng
             )
         )
 
 
 class ValuePartWrapperAcquisition(AcquisitionFunction):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective",)
     requires_uncertainty = True
 
@@ -391,10 +391,10 @@ class ValuePartWrapperAcquisition(AcquisitionFunction):
 
 
 class ObjectivePartWrapperAcquisition(ValuePartWrapperAcquisition):
-    channels = ("objective",)
+    quantities = ("objective",)
 
 
-class ContinuousChannelSurrogate(Surrogate):
+class ContinuousQuantitySurrogate(Surrogate):
     default_transform: ClassVar = {"x": None}
 
     def fit(self, train_x, train_y):
@@ -407,10 +407,10 @@ class ContinuousChannelSurrogate(Surrogate):
         covariance = np.eye(rows) * 0.01**2
         return SurrogatePrediction(
             {
-                "objective": PredictionChannel(
+                "objective": PredictedQuantity(
                     5.0 - x, std, covariance=covariance, kind="objective"
                 ),
-                "value": PredictionChannel(
+                "value": PredictedQuantity(
                     1.0 + x, std, covariance=covariance, kind="objective"
                 ),
             },
@@ -418,7 +418,7 @@ class ContinuousChannelSurrogate(Surrogate):
         )
 
 
-class ContinuousChannelManager(Global):
+class ContinuousQuantityManager(Global):
     predicts = {"objective": "objective", "value": "objective"}  # noqa: RUF012
     provides_uncertainty = {  # noqa: RUF012
         "objective": True,
@@ -426,7 +426,7 @@ class ContinuousChannelManager(Global):
     }
 
     def __init__(self):
-        super().__init__(ContinuousChannelSurrogate(), ArchiveObjective())
+        super().__init__(ContinuousQuantitySurrogate(), ArchiveObjective())
 
 
 def _run_strategy_requests(
@@ -468,8 +468,8 @@ def _run_strategy_requests(
     return requested[4:]
 
 
-def test_declared_channel_objective_kind():
-    prediction = _two_channel_prediction(
+def test_declared_quantity_objective_kind():
+    prediction = _two_quantity_prediction(
         REVERSED_VALUES * 9,
         OBJECTIVE_VALUES,
         objective_kind="score",
@@ -480,8 +480,8 @@ def test_declared_channel_objective_kind():
     )
 
 
-def test_declared_channel_score_kind():
-    prediction = _two_channel_prediction(
+def test_declared_quantity_score_kind():
+    prediction = _two_quantity_prediction(
         REVERSED_VALUES * 9,
         OBJECTIVE_VALUES,
         value_kind="score",
@@ -492,8 +492,8 @@ def test_declared_channel_score_kind():
     )
 
 
-def test_weights_do_not_apply_to_score_channel():
-    prediction = _two_channel_prediction(
+def test_weights_do_not_apply_to_score_quantity():
+    prediction = _two_quantity_prediction(
         REVERSED_VALUES * 9,
         OBJECTIVE_VALUES,
         value_kind="score",
@@ -504,8 +504,8 @@ def test_weights_do_not_apply_to_score_channel():
     )
 
 
-def test_weights_apply_to_objective_channel():
-    prediction = _two_channel_prediction(
+def test_weights_apply_to_objective_quantity():
+    prediction = _two_quantity_prediction(
         REVERSED_VALUES * 9,
         OBJECTIVE_VALUES,
         value_kind="objective",
@@ -517,7 +517,7 @@ def test_weights_apply_to_objective_channel():
 
 
 def test_clipped_labels_in_score_stay_larger_better():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         REVERSED_VALUES * 9,
         OBJECTIVE_VALUES,
         value_kind="score",
@@ -529,7 +529,7 @@ def test_clipped_labels_in_score_stay_larger_better():
 
 
 def test_kindless_prediction_uses_evaluated_kind():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_kind="score",
@@ -545,7 +545,7 @@ def test_kindless_prediction_uses_evaluated_kind():
 
 
 def test_direct_score_follows_prediction_kind():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES, OBJECTIVE_VALUES, objective_kind="score"
     )
     np.testing.assert_array_equal(
@@ -558,7 +558,7 @@ def test_direct_score_follows_prediction_kind():
 
 
 def test_select_objective_in_labels_uses_problem_direction():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_kind="objective",
@@ -575,7 +575,7 @@ def test_select_objective_in_labels_uses_problem_direction():
 
 
 def test_select_value_in_score_uses_score_direction():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_kind="objective",
@@ -588,7 +588,7 @@ def test_select_value_in_score_uses_score_direction():
 
 
 def test_kept_part_objective_values_states_kind():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_kind="objective",
@@ -600,9 +600,9 @@ def test_kept_part_objective_values_states_kind():
     )
 
 
-def test_channel_names_and_original_prediction_unchanged():
-    prediction = _two_channel_prediction(REVERSED_VALUES * 9, OBJECTIVE_VALUES)
-    acquisition = ChannelNameRecordingMeanPrediction()
+def test_quantity_names_and_original_prediction_unchanged():
+    prediction = _two_quantity_prediction(REVERSED_VALUES * 9, OBJECTIVE_VALUES)
+    acquisition = QuantityNameRecordingMeanPrediction()
     np.testing.assert_array_equal(
         _scores(acquisition, prediction), [1036.0, 2027.0, 3018.0, 4009.0]
     )
@@ -611,8 +611,8 @@ def test_channel_names_and_original_prediction_unchanged():
 
 
 def test_reading_another_prediction_uses_its_objective():
-    other = _two_channel_prediction(REVERSED_VALUES * 100, OBJECTIVE_VALUES)
-    prediction = _two_channel_prediction(REVERSED_VALUES * 9, OBJECTIVE_VALUES)
+    other = _two_quantity_prediction(REVERSED_VALUES * 100, OBJECTIVE_VALUES)
+    prediction = _two_quantity_prediction(REVERSED_VALUES * 9, OBJECTIVE_VALUES)
     acquisition = ReadingOtherPredictionMeanPrediction(other)
     np.testing.assert_array_equal(
         _scores(acquisition, prediction),
@@ -622,20 +622,20 @@ def test_reading_another_prediction_uses_its_objective():
 
 def test_direct_score_reads_given_prediction():
     acquisition = ValueMeanPrediction()
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         [100.0] * 4, REVERSED_VALUES, value_kind="score"
     )
     np.testing.assert_array_equal(acquisition.score(prediction), [-100.0] * 4)
     with pytest.raises(KeyError, match="objective"):
         acquisition.score(
             SurrogatePrediction(
-                {"value": PredictionChannel(REVERSED_VALUES, kind="score")}
+                {"value": PredictedQuantity(REVERSED_VALUES, kind="score")}
             )
         )
 
 
-def test_direction_length_checks_declared_channel():
-    prediction = _two_channel_prediction([[10.0], [20.0]], [[1.0, 2.0], [3.0, 4.0]])
+def test_direction_length_checks_declared_quantity():
+    prediction = _two_quantity_prediction([[10.0], [20.0]], [[1.0, 2.0], [3.0, 4.0]])
     with pytest.raises(ValidationError, match="2 columns"):
         _scores(ValueMeanPrediction(), prediction, direction=[1.0])
     np.testing.assert_array_equal(
@@ -649,7 +649,7 @@ def test_direction_length_checks_declared_channel():
     [ForwardingValueMeanPrediction, ForwardingValueCORSDistance],
 )
 def test_direction_length_for_subclass_calling_super(acquisition_class):
-    prediction = _two_channel_prediction([[10.0], [20.0]], [[1.0, 2.0], [3.0, 4.0]])
+    prediction = _two_quantity_prediction([[10.0], [20.0]], [[1.0, 2.0], [3.0, 4.0]])
     with pytest.raises(ValidationError, match="2 columns"):
         _scores(acquisition_class(), prediction, direction=[1.0])
     np.testing.assert_array_equal(
@@ -659,31 +659,31 @@ def test_direction_length_for_subclass_calling_super(acquisition_class):
 
 
 def test_user_own_evaluate_not_checked_for_direction_length():
-    prediction = _two_channel_prediction([[10.0], [20.0]], [[1.0, 2.0], [3.0, 4.0]])
+    prediction = _two_quantity_prediction([[10.0], [20.0]], [[1.0, 2.0], [3.0, 4.0]])
     np.testing.assert_array_equal(
         _scores(OwnEvaluateAcquisition(), prediction, direction=[1.0]),
         [10.0, 20.0],
     )
 
 
-def test_missing_declared_channel_refused():
+def test_missing_declared_quantity_refused():
     with pytest.raises(ConfigurationError) as refusal:
         _scores(ValueMeanPrediction(), SurrogatePrediction.objective(OBJECTIVE_VALUES))
-    assert refusal.value.code == "missing_acquisition_channel"
+    assert refusal.value.code == "missing_acquisition_quantity"
 
 
-def test_batch_missing_declared_channel_refused():
+def test_batch_missing_declared_quantity_refused():
     acquisition = ValueBatchExpectedImprovement(n_draws=8)
     prediction = SurrogatePrediction(
-        {"objective": PredictionChannel(OBJECTIVE_VALUES, STANDARD_DEVIATIONS)}
+        {"objective": PredictedQuantity(OBJECTIVE_VALUES, STANDARD_DEVIATIONS)}
     )
     with pytest.raises(ConfigurationError) as refusal:
         _scores(acquisition, prediction)
-    assert refusal.value.code == "missing_acquisition_channel"
+    assert refusal.value.code == "missing_acquisition_quantity"
 
 
-def test_declared_lower_confidence_bound_channel():
-    prediction = _two_channel_prediction(
+def test_declared_lower_confidence_bound_quantity():
+    prediction = _two_quantity_prediction(
         [100.0, 200.0, 300.0, 400.0],
         OBJECTIVE_VALUES,
         objective_std=[1.0] * 4,
@@ -696,7 +696,7 @@ def test_declared_lower_confidence_bound_channel():
 
 
 def test_lower_confidence_bound_select_objective_and_value():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_kind="objective",
@@ -716,8 +716,8 @@ def test_lower_confidence_bound_select_objective_and_value():
     )
 
 
-def test_declared_expected_improvement_channel():
-    prediction = _two_channel_prediction(
+def test_declared_expected_improvement_quantity():
+    prediction = _two_quantity_prediction(
         [10.0, 20.0, 30.0],
         [-1.0, 0.0, 1.0],
         objective_std=[1.0] * 3,
@@ -739,8 +739,8 @@ def test_declared_expected_improvement_channel():
     )
 
 
-def test_expected_improvement_refuses_score_channel():
-    prediction = _two_channel_prediction(
+def test_expected_improvement_refuses_score_quantity():
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_kind="score",
@@ -754,7 +754,7 @@ def test_expected_improvement_refuses_score_channel():
 
 
 def test_user_expected_improvement_reading_score_gets_plus_one():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES, OBJECTIVE_VALUES, objective_kind="score"
     )
     acquisition = ScoreExpectedImprovement(reference=0.0)
@@ -763,8 +763,8 @@ def test_user_expected_improvement_reading_score_gets_plus_one():
     )
 
 
-def test_max_uncertainty_declared_channel():
-    prediction = _two_channel_prediction(
+def test_max_uncertainty_declared_quantity():
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_kind="score",
@@ -778,8 +778,8 @@ def test_max_uncertainty_declared_channel():
     )
 
 
-def test_uncertainty_weights_not_applied_to_score_channel():
-    prediction = _two_channel_prediction(
+def test_uncertainty_weights_not_applied_to_score_quantity():
+    prediction = _two_quantity_prediction(
         REVERSED_VALUES,
         OBJECTIVE_VALUES,
         objective_std=REVERSED_VALUES,
@@ -792,8 +792,8 @@ def test_uncertainty_weights_not_applied_to_score_channel():
     )
 
 
-def test_batch_expected_improvement_declared_channel():
-    prediction = _two_channel_prediction(
+def test_batch_expected_improvement_declared_quantity():
+    prediction = _two_quantity_prediction(
         5.0 - OBJECTIVE_VALUES,
         1.0 + OBJECTIVE_VALUES,
         objective_std=np.full((4, 1), 0.01),
@@ -812,7 +812,7 @@ def test_batch_expected_improvement_declared_channel():
     )
     expected = BatchExpectedImprovement(n_draws=64).evaluate(
         np.zeros((4, 1)),
-        SurrogatePrediction({"objective": prediction.channels["value"]}),
+        SurrogatePrediction({"objective": prediction.quantities["value"]}),
         archive,
         **acquisition_call_arguments(),
     )
@@ -824,15 +824,15 @@ def test_batch_expected_improvement_declared_channel():
 
 
 def test_batch_expected_improvement_accepts_duck():
-    prediction_channels = {
-        "objective": PredictionChannel(np.array([[1.0], [2.0]]), np.ones((2, 1)))
+    prediction_quantities = {
+        "objective": PredictedQuantity(np.array([[1.0], [2.0]]), np.ones((2, 1)))
     }
 
     class CompatiblePrediction:
         x = None
         value = np.array([[1.0], [2.0]])
         std = np.ones((2, 1))
-        channels = prediction_channels
+        quantities = prediction_quantities
 
     result = BatchExpectedImprovement(n_draws=8).evaluate(
         np.zeros((2, 1)),
@@ -844,7 +844,7 @@ def test_batch_expected_improvement_accepts_duck():
 
 
 def test_part_reading_objectives_evaluates_inside_labels():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_kind="objective",
@@ -853,18 +853,18 @@ def test_part_reading_objectives_evaluates_inside_labels():
         value_std=STANDARD_DEVIATIONS * 0.3,
     )
     outer = OuterScoreAcquisition(ExpectedImprovement(reference=5.0))
-    view = acquisition_base._reading_channel(prediction, "value")
+    view = acquisition_base._reading_quantity(prediction, "value")
     with acquisition_base._reading(outer, view):
         actual = _scores(outer, view)
     expected = _scores(
         ExpectedImprovement(reference=5.0),
-        prediction.select_channel("objective"),
+        prediction.select_quantity("objective"),
     )
     np.testing.assert_array_equal(actual, expected)
 
 
 def test_batch_part_reading_objectives_evaluates_inside_labels():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_kind="objective",
@@ -873,13 +873,13 @@ def test_batch_part_reading_objectives_evaluates_inside_labels():
         value_std=STANDARD_DEVIATIONS * 0.3,
     )
     outer = OuterScoreAcquisition(BatchExpectedImprovement(n_draws=64))
-    view = acquisition_base._reading_channel(prediction, "value")
+    view = acquisition_base._reading_quantity(prediction, "value")
     archive = _archive_with_objectives([9.0])
     with acquisition_base._reading(outer, view):
         actual = _scores(outer, view, archive)
     expected = _scores(
         BatchExpectedImprovement(n_draws=64),
-        prediction.select_channel("objective"),
+        prediction.select_quantity("objective"),
         archive,
     )
     np.testing.assert_array_equal(actual, expected)
@@ -895,7 +895,7 @@ def test_batch_part_reading_objectives_evaluates_inside_labels():
     ],
 )
 def test_archive_part_inside_labels_prepares_and_scores(make_acquisition):
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         np.hstack([OBJECTIVE_VALUES, OBJECTIVE_VALUES]),
         REVERSED_VALUES,
         objective_kind="objective",
@@ -907,19 +907,19 @@ def test_archive_part_inside_labels_prepares_and_scores(make_acquisition):
     part = make_acquisition()
     rng = np.random.default_rng(0)
     expected = part.score(
-        prediction.select_channel("objective"),
+        prediction.select_quantity("objective"),
         part.prepare(archive, rng),
         rng,
     )
     outer = OuterScoreAcquisition(part, how="score")
-    view = acquisition_base._reading_channel(prediction, "value")
+    view = acquisition_base._reading_quantity(prediction, "value")
     with acquisition_base._reading(outer, view):
         actual = _scores(outer, view, archive)
     np.testing.assert_allclose(actual, expected)
 
 
 def test_part_with_kind_score_prediction_refused():
-    prediction = _two_channel_prediction(
+    prediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         OBJECTIVE_VALUES,
         objective_kind="score",
@@ -930,10 +930,10 @@ def test_part_with_kind_score_prediction_refused():
     assert refusal.value.code == "prediction_kind_mismatch"
 
 
-def test_composite_parts_receive_channel_under_objective():
+def test_composite_parts_receive_quantity_under_objective():
     result = Composite({"value": MeanPrediction()}, sum).evaluate(
         np.zeros((4, 1)),
-        _two_channel_prediction(OBJECTIVE_VALUES, REVERSED_VALUES),
+        _two_quantity_prediction(OBJECTIVE_VALUES, REVERSED_VALUES),
         _archive_with_objectives(),
         prepared={"value": None},
         **acquisition_call_arguments(),
@@ -941,21 +941,21 @@ def test_composite_parts_receive_channel_under_objective():
     np.testing.assert_array_equal(result.scores, [-4.0, -3.0, -2.0, -1.0])
 
 
-def test_composite_part_declaring_other_channel_refused():
+def test_composite_part_declaring_other_quantity_refused():
     with pytest.raises(ConfigurationError) as refusal:
         Composite({"value": OwnEvaluateAcquisition()}, sum).evaluate(
             np.zeros((4, 1)),
-            _two_channel_prediction(OBJECTIVE_VALUES, REVERSED_VALUES),
+            _two_quantity_prediction(OBJECTIVE_VALUES, REVERSED_VALUES),
             _archive_with_objectives(),
             prepared={"value": None},
             **acquisition_call_arguments(),
         )
-    assert refusal.value.code == "missing_acquisition_channel"
+    assert refusal.value.code == "missing_acquisition_quantity"
 
 
-def test_win_rate_acquisition_reads_win_rate_channel():
-    prediction = _two_channel_prediction(OBJECTIVE_VALUES, REVERSED_VALUES)
-    prediction.channels["win_rate"] = PredictionChannel(REVERSED_VALUES)
+def test_win_rate_acquisition_reads_win_rate_quantity():
+    prediction = _two_quantity_prediction(OBJECTIVE_VALUES, REVERSED_VALUES)
+    prediction.quantities["win_rate"] = PredictedQuantity(REVERSED_VALUES)
     result = WinRate().evaluate(
         np.zeros((4, 1)),
         prediction,
@@ -974,9 +974,9 @@ def test_win_rate_acquisition_reads_win_rate_channel():
         ("wrapped_objective", [0.0]),
     ],
 )
-def test_wrappers_keep_bundled_evaluate_channel(checked_runtime, kind, expected):
+def test_wrappers_keep_bundled_evaluate_quantity(checked_runtime, kind, expected):
     initial = [[-4.0], [-3.8], [-3.5], [-3.0]]
-    manager = ContinuousChannelManager()
+    manager = ContinuousQuantityManager()
     parts = {
         "batch_objective": BatchExpectedImprovement(n_draws=64),
         "batch_value": ValueBatchExpectedImprovement(n_draws=64),
@@ -994,8 +994,8 @@ def test_wrappers_keep_bundled_evaluate_channel(checked_runtime, kind, expected)
 
 
 @pytest.mark.parametrize("strategy", ("ib", "ps", "gb"))
-def test_declared_channel_decides_evaluated_candidate(checked_runtime, strategy):
-    manager = ContinuousChannelManager()
+def test_declared_quantity_decides_evaluated_candidate(checked_runtime, strategy):
+    manager = ContinuousQuantityManager()
     np.testing.assert_array_equal(
         _run_strategy_requests(checked_runtime, strategy, MeanPrediction(), manager),
         [3.0],
@@ -1008,7 +1008,7 @@ def test_declared_channel_decides_evaluated_candidate(checked_runtime, strategy)
     )
 
 
-def test_select_channel_in_score_evaluates_objective_candidate(
+def test_select_quantity_in_score_evaluates_objective_candidate(
     checked_runtime,
 ):
     acquisition = SelectObjectiveMeanPrediction()
@@ -1017,7 +1017,7 @@ def test_select_channel_in_score_evaluates_objective_candidate(
             checked_runtime,
             "ib",
             acquisition,
-            ContinuousChannelManager(),
+            ContinuousQuantityManager(),
         ),
         [3.0],
     )
@@ -1025,15 +1025,15 @@ def test_select_channel_in_score_evaluates_objective_candidate(
 
 def test_direction_length_skips_insensitive_acquisitions():
     standard_deviations = np.full((4, 1), 0.3)
-    constraint_channel = PredictionChannel(
+    constraint_quantity = PredictedQuantity(
         np.hstack([OBJECTIVE_VALUES, REVERSED_VALUES]) - 2.5,
         np.hstack([standard_deviations, standard_deviations]),
         kind="constraint",
     )
     prediction = SurrogatePrediction(
         {
-            "objective": PredictionChannel(OBJECTIVE_VALUES, standard_deviations),
-            "g": constraint_channel,
+            "objective": PredictedQuantity(OBJECTIVE_VALUES, standard_deviations),
+            "g": constraint_quantity,
         }
     )
     composite = Composite(
@@ -1045,7 +1045,7 @@ def test_direction_length_skips_insensitive_acquisitions():
     )
     actual = _scores(composite, prediction, direction=[-1.0])
     np.testing.assert_array_equal(np.round(actual, 3), [3.99, 2.847, 0.095, 0.0])
-    unprediction = _two_channel_prediction(
+    unprediction = _two_quantity_prediction(
         OBJECTIVE_VALUES,
         REVERSED_VALUES,
         objective_std=standard_deviations,

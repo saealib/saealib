@@ -31,7 +31,7 @@ from _support.driven_runtimes import strategy_runtime_context
 from _support.evaluation_plans import ContractPlanner, EmptyPlan
 from _support.feedback_fixtures import RecordingFeedback, UnknownCandidateFeedback
 from _support.narrowing import root_strategy
-from _support.prediction_fixtures import FixedChannelManager, FixedScoreAcquisition
+from _support.prediction_fixtures import FixedQuantityManager, FixedScoreAcquisition
 from _support.problems import (
     linear_permutation_problem,
     maximised_sphere_problem,
@@ -591,7 +591,7 @@ def test_constrained_composite_manager_and_pairwise_feedback_refusal() -> None:
         seed=31,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        with pytest.raises(ValidationError, match="objective channel"):
+        with pytest.raises(ValidationError, match="objective quantity"):
             run.step()
         assert run.ledger.charged == 8
 
@@ -711,7 +711,7 @@ def test_generation_reports_unusable_constraint_prediction_once() -> None:
         assert len(caught) == 1
 
 
-def test_generation_zero_inner_generations_reports_multiple_channels() -> None:
+def test_generation_zero_inner_generations_reports_multiple_quantities() -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
     manager = _sl_surrogate_manager.Composite(
         {
@@ -732,7 +732,7 @@ def test_generation_zero_inner_generations_reports_multiple_channels() -> None:
         termination=max_gen(2),
         seed=3,
     ) as run:
-        with pytest.warns(RuntimeWarning, match="prediction channels") as caught:
+        with pytest.warns(RuntimeWarning, match="prediction quantities") as caught:
             assert drive_limited(run)[-1] is StepStatus.FINISHED
         assert len(caught) == 1
         observation = run.optimization.observation
@@ -873,14 +873,14 @@ def test_generation_based_plan_orders_scored_candidates_by_predicted_constraints
 ) -> None:
     problem = optional_constraint_sphere_problem(constrained=True)
     rows = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [4.0, 0.0]]
-    channels = {
+    quantities = {
         "objective": (np.array([[5.0], [4.0], [3.0], [2.0], [1.0]]), "objective"),
         "constraint": (np.array([[0.0], [2.0], [1.0], [0.0], [3.0]]), "constraint"),
     }
     strategy = GenerationBased(
         0,
         algorithm=TwoCandidatesAlgorithm(rows),
-        surrogate_manager=FixedChannelManager(channels),
+        surrogate_manager=FixedQuantityManager(quantities),
         acquisition=FixedScoreAcquisition([10.0, 100.0, 50.0, 20.0, 200.0]),
         evaluation_planner=TopK(3),
     )

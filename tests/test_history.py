@@ -65,7 +65,7 @@ def _constrained_problem() -> Problem:
     )
 
 
-_ALL_HISTORY_CHANNELS = [
+_ALL_HISTORY_TABLES = [
     "summary",
     "front",
     "population",
@@ -106,7 +106,7 @@ def _summary(state: StandaloneState) -> dict[str, float | int]:
 def test_summary_records_initial_state_and_one_row_per_generation() -> None:
     result = minimize(_problem(), max_fe=13, pop_size=3, seed=7, verbose=False)
     assert result.history is not None
-    summary = result.history.channel("summary")
+    summary = result.history.table("summary")
 
     np.testing.assert_array_equal(summary["gen"][0], 0)
     np.testing.assert_array_equal(summary["fe"][0], 10)
@@ -134,7 +134,7 @@ def test_history_views_are_read_only_and_column_dtypes_are_fixed() -> None:
         f_min_0=0.5,
         f_max_0=1.5,
     )
-    summary = history.channel("summary")
+    summary = history.table("summary")
 
     for name, values in summary.items():
         assert not values.flags.writeable
@@ -291,7 +291,7 @@ def test_summary_reports_nan_when_no_population_row_is_truly_evaluated() -> None
 def test_multiobjective_summary_has_each_objective_column() -> None:
     result = minimize(_problem(2), max_fe=13, pop_size=3, seed=7, verbose=False)
     assert result.history is not None
-    summary = result.history.channel("summary")
+    summary = result.history.table("summary")
 
     for index in range(2):
         assert f"f_min_{index}" in summary
@@ -303,7 +303,7 @@ def test_multiobjective_summary_has_each_objective_column() -> None:
 def test_singleobjective_summary_best_f_matches_result(run) -> None:
     result = run(_problem(), max_fe=13, pop_size=3, seed=7, verbose=False)
     assert result.history is not None
-    best_f = result.history.channel("summary")["best_f"]
+    best_f = result.history.table("summary")["best_f"]
 
     assert best_f.dtype == np.float64
     assert best_f[-1] == pytest.approx(float(result.f[0]))
@@ -509,19 +509,19 @@ def test_disabled_front_has_no_block_column() -> None:
         history.blocks("front", "f")
 
 
-def test_minimize_records_specified_history_channels() -> None:
+def test_minimize_records_specified_record() -> None:
     result = minimize(
         _problem(),
         max_fe=13,
         pop_size=3,
         seed=7,
-        history_channels=["evaluation", "summary"],
+        record=["evaluation", "summary"],
         verbose=False,
     )
     assert result.history is not None
     assert "evaluation" in result.history.enabled
     assert "summary" in result.history.enabled
-    assert result.history.channel("evaluation")["request_id"].shape[0] >= 1
+    assert result.history.table("evaluation")["request_id"].shape[0] >= 1
 
 
 def test_summary_leaves_out_population_rows_without_value() -> None:

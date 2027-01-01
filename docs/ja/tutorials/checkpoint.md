@@ -93,7 +93,7 @@ print(np.allclose(result1.x, result2.x), result1.fe, result2.fe)
 `Optimizer`にも`run_from`や`checkpoint_path`引数はありません。
 
 同じ構成で実験を再実行するには、同じコンポーネント設定で`Optimizer`を作り直し、上記のように同じシードで新しいruntimeを作ります。
-実行中に記録した`Result.history_series()`やHistoryチャンネルは完了した実行の解析に利用できますが、再開用の形式ではありません。
+実行中に記録した`Result.history_series()`やHistoryテーブルは完了した実行の解析に利用できますが、再開用の形式ではありません。
 
 ## 関連するConceptとReference
 

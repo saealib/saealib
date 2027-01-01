@@ -1,4 +1,4 @@
-"""Every channel of objectives is rescaled, on the way out and on the way in."""
+"""Every quantity of objectives is rescaled, on the way out and on the way in."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from _support.transform_probes import (
 from saealib import ValidationError
 from saealib.acquisition import MeanPrediction
 from saealib.surrogate import (
-    PredictionChannel,
+    PredictedQuantity,
     SurrogatePrediction,
 )
 from saealib.surrogate.manager import Global, Local
@@ -35,21 +35,23 @@ from saealib.transform import RangeScaling
 
 
 class _Predicts(ProbeSurrogate):
-    """Predict what ``channels`` returns for the number of rows."""
+    """Predict what ``quantities`` returns for the number of rows."""
 
-    def __init__(self, channels: Any) -> None:
+    def __init__(self, quantities: Any) -> None:
         super().__init__()
-        self.channels = channels
+        self.quantities = quantities
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
-        return SurrogatePrediction(self.channels(len(test_x)))
+        return SurrogatePrediction(self.quantities(len(test_x)))
 
 
 class _Keeps(ProbeAcquisition):
     """Keep the prediction and the objectives of the archive it is given."""
 
     def evaluate(self, candidates_x, prediction, archive, rng=None, **options):
-        self.seen.append({"prediction": prediction.channels, "f": np.array(archive.f)})
+        self.seen.append(
+            {"prediction": prediction.quantities, "f": np.array(archive.f)}
+        )
         return super().evaluate(
             candidates_x,
             SurrogatePrediction.objective(prediction.value, prediction.value),
@@ -69,18 +71,18 @@ def _first(checked_runtime: Any, surrogate: Any, acquisition: Any, n_obj: int = 
         return run.optimizer.strategy.acquisition.seen[0]
 
 
-def _halves(rows: int) -> dict[str, PredictionChannel]:
+def _halves(rows: int) -> dict[str, PredictedQuantity]:
     half = np.full((rows, 1), 0.5)
     return {
-        "objective": PredictionChannel(half),
-        "also": PredictionChannel(half, kind="objective"),
-        "label": PredictionChannel(half, kind="score"),
-        "limit": PredictionChannel(half, kind="constraint"),
-        "wide": PredictionChannel(np.full((rows, 3), 0.5)),
+        "objective": PredictedQuantity(half),
+        "also": PredictedQuantity(half, kind="objective"),
+        "label": PredictedQuantity(half, kind="score"),
+        "limit": PredictedQuantity(half, kind="constraint"),
+        "wide": PredictedQuantity(np.full((rows, 3), 0.5)),
     }
 
 
-def test_every_channel_of_objectives_returns_in_problem_units(
+def test_every_quantity_of_objectives_returns_in_problem_units(
     checked_runtime: Any,
 ) -> None:
     surrogate = _Predicts(_halves).with_transform(f=RangeScaling())
@@ -98,8 +100,8 @@ def test_a_predicted_value_equal_to_an_evaluated_one_stays_equal(
     acquisition = ProbeAcquisition().with_transform(f=RangeScaling())
     offset = 1e16
 
-    def last(rows: int) -> dict[str, PredictionChannel]:
-        return {"objective": PredictionChannel(np.full((rows, 1), offset + 1000.0))}
+    def last(rows: int) -> dict[str, PredictedQuantity]:
+        return {"objective": PredictedQuantity(np.full((rows, 1), offset + 1000.0))}
 
     problem = probe_problem()
     inner = problem.func
@@ -122,17 +124,19 @@ def test_a_predicted_value_equal_to_an_evaluated_one_stays_equal(
 def test_samples_are_rescaled_along_the_axis_of_the_objectives(
     shape: tuple[int, ...], checked_runtime: Any
 ) -> None:
-    def sampled(rows: int) -> dict[str, PredictionChannel]:
+    def sampled(rows: int) -> dict[str, PredictedQuantity]:
         value = np.full((rows, 2), 0.5)
         samples = np.full((rows, *shape), 0.5)
-        return {"objective": PredictionChannel(value, samples=samples)}
+        return {"objective": PredictedQuantity(value, samples=samples)}
 
     surrogate = _Predicts(sampled).with_transform(f=RangeScaling())
-    channel = _first(checked_runtime, surrogate, _Keeps(), 2)["prediction"]["objective"]
+    quantity = _first(checked_runtime, surrogate, _Keeps(), 2)["prediction"][
+        "objective"
+    ]
     axis = 1 if shape[0] == 2 else 2
-    samples = np.moveaxis(channel.samples, axis, -1)
+    samples = np.moveaxis(quantity.samples, axis, -1)
     np.testing.assert_allclose(
-        samples, np.broadcast_to(channel.value[0], samples.shape)
+        samples, np.broadcast_to(quantity.value[0], samples.shape)
     )
 
 
@@ -141,10 +145,10 @@ def test_samples_are_rescaled_along_the_axis_of_the_objectives(
 def test_an_unknown_layout_names_the_component_to_switch_off(
     field: str, shape: tuple[int, ...], reader: str, checked_runtime: Any
 ) -> None:
-    def joint(rows: int) -> dict[str, PredictionChannel]:
-        channel = PredictionChannel(np.full((rows, 2), 0.5))
-        setattr(channel, field, np.ones((rows, *shape)))
-        return {"objective": channel}
+    def joint(rows: int) -> dict[str, PredictedQuantity]:
+        quantity = PredictedQuantity(np.full((rows, 2), 0.5))
+        setattr(quantity, field, np.ones((rows, *shape)))
+        return {"objective": quantity}
 
     surrogate, acquisition = _Predicts(joint), _Keeps()
     held = surrogate if reader == "surrogate" else acquisition
@@ -187,8 +191,8 @@ def test_a_comparison_surrogate_reads_no_objective_steps(
         events = list(held.surrogate.events)
     fit = next(event for event in events if event[0] == "fit")
     np.testing.assert_array_equal(fit[2][:, 0], [0.0, 10.0, 20.0])
-    assert prediction.channels["objective"].kind == kind
-    assert prediction.channels["objective"].value[0, 0] == 0.75
+    assert prediction.quantities["objective"].kind == kind
+    assert prediction.quantities["objective"].value[0, 0] == 0.75
 
     own = RecordingComparison().with_transform(f=RangeScaling())
     optimizer = probe_optimizer(manager=Global(own, training_set()))
@@ -196,13 +200,13 @@ def test_a_comparison_surrogate_reads_no_objective_steps(
     assert errors and "does not learn objective values" in errors[0].message
 
 
-class _TwoUnmarkedChannels(ProbeSurrogate):
+class _TwoUnmarkedQuantities(ProbeSurrogate):
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         half = np.full((len(test_x), 1), 0.5)
         return SurrogatePrediction(
             {
-                "objective": PredictionChannel(half),
-                "prob": PredictionChannel(half),
+                "objective": PredictedQuantity(half),
+                "prob": PredictedQuantity(half),
             }
         )
 
@@ -212,21 +216,21 @@ class _DeclaresProbScore(Global):
     provides_uncertainty = False
 
 
-def test_an_unmarked_auxiliary_channel_follows_the_manager_declaration(
+def test_an_unmarked_auxiliary_quantity_follows_the_manager_declaration(
     checked_runtime: Any,
 ) -> None:
     manager = _DeclaresProbScore(
-        _TwoUnmarkedChannels().with_transform(f=RangeScaling()),
+        _TwoUnmarkedQuantities().with_transform(f=RangeScaling()),
         ArchiveObjective(),
     )
     optimizer = probe_optimizer(manager=manager, acquisition=_Keeps())
     with checked_runtime(optimizer, seed=0) as run:
         run.run()
         seen = run.optimizer.strategy.acquisition.seen[0]
-    channels = seen["prediction"]
+    quantities = seen["prediction"]
     middle = (seen["f"].min() + seen["f"].max()) / 2.0
-    assert channels["objective"].value[0, 0] == pytest.approx(middle)
-    assert channels["prob"].value[0, 0] == 0.5
+    assert quantities["objective"].value[0, 0] == pytest.approx(middle)
+    assert quantities["prob"].value[0, 0] == 0.5
 
 
 class _NarrowedLocal(Local):
@@ -320,24 +324,24 @@ class _ScoreOutput(Global):
         prediction = super().predict(candidates_x, archive, **options)
         return SurrogatePrediction(
             {
-                name: PredictionChannel(channel.value, channel.std, kind="score")
-                for name, channel in prediction.channels.items()
+                name: PredictedQuantity(quantity.value, quantity.std, kind="score")
+                for name, quantity in prediction.quantities.items()
             }
         )
 
 
-def test_a_single_predicts_value_does_not_describe_unmarked_channels(
+def test_a_single_predicts_value_does_not_describe_unmarked_quantities(
     checked_runtime: Any,
 ) -> None:
     manager = _ScoreOutput(
-        _TwoUnmarkedChannels().with_transform(f=RangeScaling()),
+        _TwoUnmarkedQuantities().with_transform(f=RangeScaling()),
         ArchiveObjective(),
     )
     optimizer = probe_optimizer(manager=manager, acquisition=_KeepsScores())
     with checked_runtime(optimizer, seed=0) as run:
         run.run()
         seen = run.optimizer.strategy.acquisition.seen[0]
-    channels = seen["prediction"]
+    quantities = seen["prediction"]
     middle = (seen["f"].min() + seen["f"].max()) / 2.0
-    assert channels["objective"].value[0, 0] == pytest.approx(middle)
-    assert channels["prob"].value[0, 0] == pytest.approx(middle)
+    assert quantities["objective"].value[0, 0] == pytest.approx(middle)
+    assert quantities["prob"].value[0, 0] == pytest.approx(middle)

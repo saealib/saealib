@@ -31,19 +31,19 @@ _WORKING_PAIRS = {
 }
 _BUNDLED_SETS = {"score": "TopKBipartition", "constraint": "ConstraintObjective"}
 
-# The attributes an acquisition function uses to state its prediction channels.
-_CHANNEL_ATTRIBUTE = "channels"
+# The attributes an acquisition function uses to state its prediction quantities.
+_QUANTITY_ATTRIBUTE = "quantities"
 
 
-def _channels(acquisition: Any) -> tuple[str, ...]:
-    """Return the prediction channel names ``acquisition`` reads."""
+def _quantities(acquisition: Any) -> tuple[str, ...]:
+    """Return the prediction quantity names ``acquisition`` reads."""
     from saealib.exceptions import ConfigurationError
 
     try:
-        value = getattr(acquisition, _CHANNEL_ATTRIBUTE, ("objective",))
+        value = getattr(acquisition, _QUANTITY_ATTRIBUTE, ("objective",))
     except Exception as error:
         raise ConfigurationError(
-            f"{type(acquisition).__name__}.channels cannot be read "
+            f"{type(acquisition).__name__}.quantities cannot be read "
             f"({type(error).__name__}: {error})",
             code="unknown_declared_value",
         ) from error
@@ -54,16 +54,16 @@ def _channels(acquisition: Any) -> tuple[str, ...]:
         or any(not isinstance(name, str) or not name for name in value)
     ):
         raise ConfigurationError(
-            f"{type(acquisition).__name__}.channels must be a non-empty tuple "
+            f"{type(acquisition).__name__}.quantities must be a non-empty tuple "
             f"of distinct strings, or a property, not {value!r}",
             code="unknown_declared_value",
         )
     return value
 
 
-def _channel_read(acquisition: Any) -> str:
-    channels = _channels(acquisition)
-    return channels[0] if len(channels) == 1 else "objective"
+def _quantity_read(acquisition: Any) -> str:
+    quantities = _quantities(acquisition)
+    return quantities[0] if len(quantities) == 1 else "objective"
 
 
 def _declares(component: Any, flag: str, methods: tuple[str, ...]) -> bool:
@@ -79,32 +79,32 @@ def _declares(component: Any, flag: str, methods: tuple[str, ...]) -> bool:
     return cls is not None and vars(cls)[flag] is True
 
 
-def _accepts(acquisition: Any, channel: str | None = None) -> tuple[str, ...] | None:
-    """Return the kinds ``acquisition`` accepts for ``channel``, or ``None``."""
+def _accepts(acquisition: Any, quantity: str | None = None) -> tuple[str, ...] | None:
+    """Return the kinds ``acquisition`` accepts for ``quantity``, or ``None``."""
     try:
         value = acquisition.accepts
     except Exception:
         return None
     if isinstance(value, Mapping):
-        if channel is None:
-            names = _channels(acquisition)
-            channel = names[0] if names else None
-        if channel not in value:
+        if quantity is None:
+            names = _quantities(acquisition)
+            quantity = names[0] if names else None
+        if quantity not in value:
             return ()
-        value = value[channel]
+        value = value[quantity]
     if not isinstance(value, tuple):
         return None
     usable = type(value) is tuple and all(kind in _KIND_NAMES for kind in value)
     return value if usable else None
 
 
-def _reads(acquisition: Any, channel: str | None = None) -> tuple[str, ...] | None:
+def _reads(acquisition: Any, quantity: str | None = None) -> tuple[str, ...] | None:
     """Return the kinds ``acquisition`` declares to read, ``None`` if unusable."""
-    return _accepts(acquisition, channel)
+    return _accepts(acquisition, quantity)
 
 
 def _misreading(
-    acquisition: Any, kind: str | None, channel: str | None = None
+    acquisition: Any, kind: str | None, quantity: str | None = None
 ) -> tuple[str, tuple[str, ...]] | None:
     """Return how ``acquisition`` misreads predictions of ``kind``, if it does.
 
@@ -121,7 +121,7 @@ def _misreading(
         and _kind_is_read(("objective",), kind) is False
     ):
         return f"{type(acquisition).__name__} {_COMPARES}", ("objective",)
-    reads = _reads(acquisition, channel)
+    reads = _reads(acquisition, quantity)
     if reads is None or _kind_is_read(reads, kind) is not False:
         return None
     names = " and ".join(_KIND_NAMES[read] for read in reads)
@@ -147,21 +147,21 @@ def _advice(kind: str, reads: Sequence[str]) -> str:
     )
 
 
-def _channel_hint(acquisition: Any, reads: Sequence[str]) -> str:
-    """Return what to write when a user-written scoring reads another channel."""
+def _quantity_hint(acquisition: Any, reads: Sequence[str]) -> str:
+    """Return what to write when a user-written scoring reads another quantity."""
     for cls in type(acquisition).__mro__:
         if "score" in vars(cls) or "evaluate" in vars(cls):
             if cls.__module__.partition(".")[0] == __name__.partition(".")[0]:
                 return ""
             break
-    name = _channel_read(acquisition)
+    name = _quantity_read(acquisition)
     if name == "objective":
         return (
-            f" If {type(acquisition).__name__} reads another prediction channel, "
-            f"write {_CHANNEL_ATTRIBUTE} = ('<name>',) in it."
+            f" If {type(acquisition).__name__} reads another prediction quantity, "
+            f"write {_QUANTITY_ATTRIBUTE} = ('<name>',) in it."
         )
     return (
-        f" If channel {name!r} holds {_KIND_NAMES[reads[0]]}, write "
+        f" If quantity {name!r} holds {_KIND_NAMES[reads[0]]}, write "
         f"predicts = {{{name!r}: {reads[0]!r}, ...}} in the manager class that "
         "defines predict()."
     )

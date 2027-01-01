@@ -88,7 +88,7 @@ def _root(
         initializer = build_initializer(case.initializer)
     options: dict[str, Any] = {
         "seed": case.seed,
-        "history_channels": ("summary", "front"),
+        "record": ("summary", "front"),
         "recorder": recorder,
     }
     with checked_runtime(_optimizer(case, wrapped, initializer), **options) as runtime:

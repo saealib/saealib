@@ -41,17 +41,17 @@ from saealib.surrogate._prediction_meaning import (
     _KIND_NAMES,
     _accepts,
     _advice,
-    _channel_hint,
-    _channel_read,
-    _channels,
     _mismatch_message,
     _misreading,
+    _quantities,
+    _quantity_hint,
+    _quantity_read,
     _reads,
 )
 from saealib.surrogate.prediction import (
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,
-    _reading_channel,
+    _reading_quantity,
     _stored_kind,
     _target_kind_of_prediction,
 )
@@ -130,24 +130,24 @@ def _refuse_kind(text: str, kind: str, reads: tuple[str, ...], hint: str = "") -
 
 def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) -> None:
     """Refuse a prediction whose values ``acquisition`` would misread."""
-    if prediction is None or _hands_on_channels(acquisition):
+    if prediction is None or _hands_on_quantities(acquisition):
         return
 
-    for name in _channels(acquisition):
+    for name in _quantities(acquisition):
         if isinstance(acquisition, Composite) and name not in acquisition.acquisitions:
             continue
-        channel = prediction.channels.get(name)
-        if channel is None:
+        quantity = prediction.quantities.get(name)
+        if quantity is None:
             if _reads(acquisition, name) in (None, ()):
                 continue
             raise ConfigurationError(
-                f"{type(acquisition).__name__} reads prediction channel {name!r}, but "
-                f"the prediction has only {sorted(prediction.channels)}. Write "
-                "channels = ('<name>',) in the acquisition function to read "
+                f"{type(acquisition).__name__} reads prediction quantity {name!r}, but "
+                f"the prediction has only {sorted(prediction.quantities)}. Write "
+                "quantities = ('<name>',) in the acquisition function to read "
                 "another one",
-                code="missing_acquisition_channel",
+                code="missing_acquisition_quantity",
             )
-        kind = _stored_kind(channel)
+        kind = _stored_kind(quantity)
         if kind is None:
             continue
         misreading = _misreading(acquisition, kind, name)
@@ -156,7 +156,7 @@ def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) 
                 misreading[0],
                 kind,
                 misreading[1],
-                _channel_hint(acquisition, misreading[1]),
+                _quantity_hint(acquisition, misreading[1]),
             )
 
 
@@ -205,17 +205,17 @@ def _scoring(prediction: Any, readers: tuple[_Reader, ...]) -> Generator[None]:
         _SCORING.reset(token)
 
 
-def _reads_kind(acquisition: Any, kind: str, channel: str | None = None) -> bool:
-    reads = _reads(acquisition, channel)
+def _reads_kind(acquisition: Any, kind: str, quantity: str | None = None) -> bool:
+    reads = _reads(acquisition, quantity)
     return reads is not None and kind in reads
 
 
 def _scoring_kind(acquisition: Any, prediction: Any) -> str:
     """Return what the prediction handed to the scoring holds."""
-    channel = getattr(prediction, "channels", {}).get(
+    quantity = getattr(prediction, "quantities", {}).get(
         getattr(prediction, "_main", "objective")
     )
-    kind = None if channel is None else getattr(channel, "kind", None)
+    kind = None if quantity is None else getattr(quantity, "kind", None)
     if kind is not None:
         return kind
     active = _SCORING.get()
@@ -270,8 +270,8 @@ def _finite_prediction_rows(prediction: Any) -> np.ndarray:
     if std is not None:
         std_values = np.asarray(std, dtype=float).reshape(rows, -1)
         finite = finite & np.isfinite(std_values).all(axis=1)
-    channel = prediction.channels.get(getattr(prediction, "_main", "objective"))
-    covariance = None if channel is None else channel.covariance
+    quantity = prediction.quantities.get(getattr(prediction, "_main", "objective"))
+    covariance = None if quantity is None else quantity.covariance
     if covariance is not None:
         covariance_values = np.asarray(covariance, dtype=float)
         if covariance_values.ndim >= 2 and covariance_values.shape[0] == rows:
@@ -289,16 +289,16 @@ def _scores_without_reference(prediction: Any) -> np.ndarray:
 
 
 def _scoring_view(acquisition: Any, prediction: Any, direction: Any) -> Any:
-    """Return the view of the declared channel and check a passed direction."""
+    """Return the view of the declared quantity and check a passed direction."""
     if prediction is None:
         return None
-    name = _channel_read(acquisition)
-    channel = getattr(prediction, "channels", {}).get(name)
-    if channel is None:
+    name = _quantity_read(acquisition)
+    quantity = getattr(prediction, "quantities", {}).get(name)
+    if quantity is None:
         return prediction
-    view = _reading_channel(prediction, name)
+    view = _reading_quantity(prediction, name)
     if direction is not None and acquisition.direction_sensitive:
-        _checked_direction(direction, channel.value.shape[1])
+        _checked_direction(direction, quantity.value.shape[1])
     return view
 
 
@@ -347,7 +347,7 @@ class _Accepts(Declared):
         return ConfigurationError(
             f"{cls.__name__}.accepts {problem}; use a tuple of kinds from "
             f"{', '.join(map(repr, _KIND_NAMES))}, or a mapping from prediction "
-            "channel names to such tuples",
+            "quantity names to such tuples",
             code="unknown_declared_value",
         )
 
@@ -357,10 +357,12 @@ class _RequiresUncertainty(Declared):
         super().__init__(
             {
                 False: "works without uncertainty estimates",
-                True: "needs the standard deviation of its prediction channel",
+                True: "needs the standard deviation of its prediction quantity",
             },
             about=("evaluate", "score"),
-            meaning="whether it needs the standard deviation of its prediction channel",
+            meaning=(
+                "whether it needs the standard deviation of its prediction quantity"
+            ),
         )
 
     def accepts(self, value: Any) -> bool:
@@ -390,7 +392,7 @@ class _RequiresUncertainty(Declared):
     def _unusable(self, cls: type, problem: str) -> ConfigurationError:
         return ConfigurationError(
             f"{cls.__name__}.requires_uncertainty {problem}; use True, False, a "
-            "non-empty tuple of distinct kinds, or a mapping from channel names",
+            "non-empty tuple of distinct kinds, or a mapping from quantity names",
             code="unknown_declared_value",
         )
 
@@ -400,7 +402,7 @@ class _RequiresUncertainty(Declared):
         if not self.accepts(value):
             raise self._unusable(cls, f"is {value!r}")
         accepted = _declaration_value(cls, "accepts")
-        channels_value = _declaration_value(cls, "channels")
+        quantities_value = _declaration_value(cls, "quantities")
         if isinstance(accepted, Mapping):
             allowed = {
                 kind
@@ -408,25 +410,25 @@ class _RequiresUncertainty(Declared):
                 if isinstance(kinds, tuple)
                 for kind in kinds
             }
-            allowed_channels = set(accepted)
+            allowed_quantities = set(accepted)
         elif isinstance(accepted, tuple):
             allowed = set(accepted)
-            allowed_channels = (
-                set(channels_value)
-                if isinstance(channels_value, tuple)
+            allowed_quantities = (
+                set(quantities_value)
+                if isinstance(quantities_value, tuple)
                 else {"objective"}
             )
         else:
             allowed = set()
-            allowed_channels = (
-                set(channels_value)
-                if isinstance(channels_value, tuple)
+            allowed_quantities = (
+                set(quantities_value)
+                if isinstance(quantities_value, tuple)
                 else {"objective"}
             )
         named: list[str] = []
         if isinstance(value, Mapping):
             for name, held in value.items():
-                if name not in allowed_channels:
+                if name not in allowed_quantities:
                     named.append(name)
                 if isinstance(held, tuple):
                     named.extend(kind for kind in held if kind not in allowed)
@@ -454,7 +456,7 @@ def _computed_value(value: Any) -> bool:
     return isinstance(value, (property, cached_property))
 
 
-def _validate_channels_value(cls: type, value: Any) -> None:
+def _validate_quantities_value(cls: type, value: Any) -> None:
     if _computed_value(value):
         return
     if (
@@ -464,7 +466,7 @@ def _validate_channels_value(cls: type, value: Any) -> None:
         or any(not isinstance(name, str) or not name for name in value)
     ):
         raise ConfigurationError(
-            f"{cls.__name__}.channels must be a non-empty tuple of distinct "
+            f"{cls.__name__}.quantities must be a non-empty tuple of distinct "
             f"strings, or a property, not {value!r}",
             code="unknown_declared_value",
         )
@@ -472,26 +474,28 @@ def _validate_channels_value(cls: type, value: Any) -> None:
 
 def _validate_effective_acquisitions(cls: type) -> None:
     accepted = _effective_raw_declaration(cls, "accepts")
-    channels_value = _effective_raw_declaration(cls, "channels")
-    if _computed_value(channels_value):
+    quantities_value = _effective_raw_declaration(cls, "quantities")
+    if _computed_value(quantities_value):
         return
-    if channels_value is not None:
-        _validate_channels_value(cls, channels_value)
+    if quantities_value is not None:
+        _validate_quantities_value(cls, quantities_value)
     if isinstance(accepted, Mapping):
-        if isinstance(channels_value, tuple) and set(accepted) != set(channels_value):
+        if isinstance(quantities_value, tuple) and set(accepted) != set(
+            quantities_value
+        ):
             raise ConfigurationError(
-                f"{cls.__name__}.accepts names channels {sorted(accepted)}, but "
-                f"channels is {channels_value!r}",
+                f"{cls.__name__}.accepts names quantities {sorted(accepted)}, but "
+                f"quantities is {quantities_value!r}",
                 code="unknown_declared_value",
             )
     elif (
         isinstance(accepted, tuple)
-        and isinstance(channels_value, tuple)
-        and len(channels_value) > 1
+        and isinstance(quantities_value, tuple)
+        and len(quantities_value) > 1
     ):
         raise ConfigurationError(
-            f"{cls.__name__}.channels names {channels_value!r}; with more than "
-            "one channel, accepts must map each channel to its kinds",
+            f"{cls.__name__}.quantities names {quantities_value!r}; with more than "
+            "one quantity, accepts must map each quantity to its kinds",
             code="unknown_declared_value",
         )
     if (
@@ -510,46 +514,46 @@ def _validate_declaration_assignment(cls: type, name: str, value: Any) -> None:
     if name in ("reads_targets", "channel"):
         raise ConfigurationError(
             f"{cls.__name__} cannot assign the retired acquisition attribute "
-            f"{name!r}; use accepts = (kinds...) and channels = (names...)",
+            f"{name!r}; use accepts = (kinds...) and quantities = (names...)",
             code="unknown_declared_value",
         )
-    if name == "channels":
-        _validate_channels_value(cls, value)
+    if name == "quantities":
+        _validate_quantities_value(cls, value)
         accepted = _effective_raw_declaration(cls, "accepts")
         if _computed_value(value):
             return
         if isinstance(accepted, Mapping):
             if set(accepted) != set(value):
                 raise ConfigurationError(
-                    f"{cls.__name__}.accepts names channels {sorted(accepted)}, "
-                    f"but channels is {value!r}",
+                    f"{cls.__name__}.accepts names quantities {sorted(accepted)}, "
+                    f"but quantities is {value!r}",
                     code="unknown_declared_value",
                 )
         elif isinstance(accepted, tuple) and len(value) > 1:
             raise ConfigurationError(
-                f"{cls.__name__}.channels names {value!r}; with more than one "
-                "channel, accepts must map each channel to its kinds",
+                f"{cls.__name__}.quantities names {value!r}; with more than one "
+                "quantity, accepts must map each quantity to its kinds",
                 code="unknown_declared_value",
             )
     elif name == "accepts":
         if not isinstance(value, Declared) and not _computed_value(value):
             _ACCEPTS.check(cls, value)
-            channels_value = _effective_raw_declaration(cls, "channels")
-            if isinstance(value, Mapping) and isinstance(channels_value, tuple):
-                if set(value) != set(channels_value):
+            quantities_value = _effective_raw_declaration(cls, "quantities")
+            if isinstance(value, Mapping) and isinstance(quantities_value, tuple):
+                if set(value) != set(quantities_value):
                     raise ConfigurationError(
-                        f"{cls.__name__}.accepts names channels {sorted(value)}, "
-                        f"but channels is {channels_value!r}",
+                        f"{cls.__name__}.accepts names quantities {sorted(value)}, "
+                        f"but quantities is {quantities_value!r}",
                         code="unknown_declared_value",
                     )
             elif (
                 isinstance(value, tuple)
-                and isinstance(channels_value, tuple)
-                and len(channels_value) > 1
+                and isinstance(quantities_value, tuple)
+                and len(quantities_value) > 1
             ):
                 raise ConfigurationError(
-                    f"{cls.__name__}.channels names {channels_value!r}; with "
-                    "more than one channel, accepts must map each channel to "
+                    f"{cls.__name__}.quantities names {quantities_value!r}; with "
+                    "more than one quantity, accepts must map each quantity to "
                     "its kinds",
                     code="unknown_declared_value",
                 )
@@ -563,7 +567,7 @@ _ACCEPTS = _Accepts(
     about=("evaluate", "score"),
     meaning="which kinds of predictions it can handle",
     several=True,
-    by_channel=True,
+    by_quantity=True,
 )
 _REQUIRES_UNCERTAINTY = _RequiresUncertainty()
 
@@ -589,11 +593,11 @@ class AcquisitionFunction(_Directed, Component):
         The kinds of prediction values the scoring can handle: ``"objective"``
         for objective values, ``"score"`` for labels or ranks, and
         ``"constraint"`` for constraint values, or a mapping from prediction
-        channel names to such tuples. There is no default: a class that
+        quantity names to such tuples. There is no default: a class that
         defines ``evaluate()`` or ``score()`` states it.
-    channels : tuple of str
-        Prediction channel names the scoring reads; ``("objective",)`` by
-        default. When several are named, ``accepts`` maps each channel to the
+    quantities : tuple of str
+        Prediction quantity names the scoring reads; ``("objective",)`` by
+        default. When several are named, ``accepts`` maps each quantity to the
         kinds it handles.
     requires_uncertainty : bool, tuple of str, or mapping
         Whether the scoring needs uncertainty estimates.
@@ -603,7 +607,7 @@ class AcquisitionFunction(_Directed, Component):
     """
 
     accepts: tuple[str, ...] | Mapping[str, tuple[str, ...]] = cast(Any, _ACCEPTS)
-    channels: tuple[str, ...] = cast(Any, ("objective",))
+    quantities: tuple[str, ...] = cast(Any, ("objective",))
     requires_uncertainty: bool | tuple[str, ...] = cast(Any, _REQUIRES_UNCERTAINTY)
 
     direction_sensitive: bool = True
@@ -630,7 +634,7 @@ class AcquisitionFunction(_Directed, Component):
             names = ", ".join(repr(name) for name in retired)
             raise ConfigurationError(
                 f"{cls.__name__} declares the retired acquisition attribute(s) "
-                f"{names}; use accepts = (kinds...) and channels = (names...) on "
+                f"{names}; use accepts = (kinds...) and quantities = (names...) on "
                 "the class",
                 code="unknown_declared_value",
             )
@@ -673,11 +677,11 @@ class AcquisitionFunction(_Directed, Component):
         prediction = arguments["prediction"]
         if prediction is None:
             return _objective_columns(arguments["archive"])
-        name = _channel_read(self)
+        name = _quantity_read(self)
         if name != getattr(prediction, "_main", "objective"):
             return None
-        channel = getattr(prediction, "channels", {}).get(name)
-        return None if channel is None else channel.value.shape[1]
+        quantity = getattr(prediction, "quantities", {}).get(name)
+        return None if quantity is None else quantity.value.shape[1]
 
     def prepare(
         self,
@@ -931,20 +935,20 @@ class PointwiseAcquisition(AcquisitionFunction):
 
 class Composite(AcquisitionFunction):
     """
-    Combine per-channel acquisition scores from a multi-channel prediction.
+    Combine per-quantity acquisition scores from a multi-quantity prediction.
 
     Pairs with :class:`~saealib.surrogate.manager.Composite`
-    The manager only composes predictions (one named ``PredictionChannel`` per
+    The manager only composes predictions (one named ``PredictedQuantity`` per
     sub-manager); this acquisition composes the
     *scores*. It never stores or invokes a ``SurrogateManager`` -- it only
-    projects each configured channel out of an already-produced
-    ``SurrogatePrediction`` (via :meth:`SurrogatePrediction.select_channel`)
-    and hands it to that channel's child ``AcquisitionFunction``.
+    projects each configured quantity out of an already-produced
+    ``SurrogatePrediction`` (via :meth:`SurrogatePrediction.select_quantity`)
+    and hands it to that quantity's child ``AcquisitionFunction``.
 
     Parameters
     ----------
     acquisitions : dict[str, AcquisitionFunction]
-        Maps a prediction channel name to the acquisition function that
+        Maps a prediction quantity name to the acquisition function that
         scores it. Must be non-empty. Insertion order is the deterministic
         order of the score arrays passed to ``combine_fn``.
     combine_fn : callable(list[np.ndarray]) -> np.ndarray
@@ -968,16 +972,16 @@ class Composite(AcquisitionFunction):
         self.combine_fn = combine_fn
 
     @property
-    def channels(self) -> tuple[str, ...]:  # ty: ignore[incompatible-property-override]
-        """The prediction channel names of the parts of this composite."""
+    def quantities(self) -> tuple[str, ...]:  # ty: ignore[incompatible-property-override]
+        """The prediction quantity names of the parts of this composite."""
         return tuple(self.acquisitions)
 
     @property
     def accepts(self) -> Mapping[str, tuple[str, ...]]:  # ty: ignore[incompatible-property-override]
-        """The kinds each part accepts from the channel of its name."""
+        """The kinds each part accepts from the quantity of its name."""
         found: dict[str, tuple[str, ...]] = {}
         for name, part in self.acquisitions.items():
-            kinds = _accepts(part, _channel_read(part))
+            kinds = _accepts(part, _quantity_read(part))
             if kinds is None:
                 kinds = ()
             found[name] = kinds
@@ -1005,24 +1009,24 @@ class Composite(AcquisitionFunction):
         )
         if names:
             return names
-        channel_names = tuple(
+        quantity_names = tuple(
             dict.fromkeys(
-                f"{channel}.{name}"
+                f"{quantity}.{name}"
                 for value in held
                 if isinstance(value, Mapping)
-                for channel, item in value.items()
+                for quantity, item in value.items()
                 if isinstance(item, tuple)
                 for name in item
             )
         )
-        return channel_names if channel_names else False
+        return quantity_names if quantity_names else False
 
     def _direction_columns(
         self, method: str, arguments: Mapping[str, Any]
     ) -> int | None:
         if method == "prepare":
             return super()._direction_columns(method, arguments)
-        # Each part checks the length against its own channel.
+        # Each part checks the length against its own quantity.
         return None
 
     def _passed_on(self) -> dict[str, Any]:
@@ -1069,7 +1073,7 @@ class Composite(AcquisitionFunction):
         TypeError
             If ``prediction is None``.
         ValidationError
-            If a configured channel is missing from ``prediction.channels``,
+            If a configured quantity is missing from ``prediction.quantities``,
             a child acquisition returns no scores, a child's or the combined
             result's score shape is not ``(len(candidates_x),)``.
         """
@@ -1080,9 +1084,11 @@ class Composite(AcquisitionFunction):
         n = len(candidates_x)
         projections: dict[str, SurrogatePrediction] = {}
         for name in self.acquisitions:
-            if name not in prediction.channels:
-                raise ValidationError(f"Composite: missing configured channel {name!r}")
-            projections[name] = prediction.select_channel(name)
+            if name not in prediction.quantities:
+                raise ValidationError(
+                    f"Composite: missing configured quantity {name!r}"
+                )
+            projections[name] = prediction.select_quantity(name)
         passed = self._passed_on()
         prepared_map = prepared
         if prepared is _UNSET:
@@ -1126,8 +1132,8 @@ class Composite(AcquisitionFunction):
         return AcquisitionResult(scores=combined)
 
 
-def _hands_on_channels(acquisition: Any) -> bool:
-    """Return whether each part of ``acquisition`` gets the channel of its name."""
+def _hands_on_quantities(acquisition: Any) -> bool:
+    """Return whether each part of ``acquisition`` gets the quantity of its name."""
     return (
         isinstance(acquisition, Composite)
         and type(acquisition).evaluate is Composite.evaluate

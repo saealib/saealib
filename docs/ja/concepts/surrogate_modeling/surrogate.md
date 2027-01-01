@@ -32,12 +32,12 @@ page_type: concept
 
 | フィールド | 内容 |
 |---|---|
-| `channels` | 名前付き`PredictionChannel`の辞書。各チャンネルは形状`(n_samples, n_output)`の`value`と任意の`std`を保持します。省略できる`kind`は値の中身を表します |
+| `quantities` | 名前付き`PredictedQuantity`の辞書。各予測量は形状`(n_samples, n_output)`の`value`と任意の`std`を保持します。省略できる`kind`は値の中身を表します |
 | `label` | 分類モデルのみが持つクラスラベル |
 | `metadata` | SHAP値など実装固有の付加情報を格納する`dict` |
 | `x` | 任意のクエリ点。形状`(n_samples, n_features)` |
 
-`value`と`std`は、予測が指すチャンネル（既定は`"objective"`）の便利なプロパティです。`SurrogatePrediction.objective(value, std=None)`は単一目的の予測を作ります。獲得関数が宣言する[`channels`](acquisition_functions.md)が、読むチャンネルを決めます。
+`value`と`std`は、予測が指す予測量（既定は`"objective"`）の便利なプロパティです。`SurrogatePrediction.objective(value, std=None)`は単一目的の予測を作ります。獲得関数が宣言する[`quantities`](acquisition_functions.md)が、読む予測量を決めます。
 サロゲートの予測が目的関数値ではない量（新規性スコアなど）を表す場合、この仕組みによってpbestのような値が汚染されるのを防ぎます。
 `sl.acquisition.Novelty`などのアーカイブベースの基準は、候補とアーカイブの設計点を直接受け取ります。
 

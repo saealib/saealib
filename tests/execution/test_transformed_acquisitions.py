@@ -41,7 +41,7 @@ from saealib.strategy import (
 )
 from saealib.surrogate import (
     RBF,
-    PredictionChannel,
+    PredictedQuantity,
     SklearnGPR,
     SurrogatePrediction,
 )
@@ -307,19 +307,19 @@ def test_cors_distance_direct_score_still_requires_prediction_x() -> None:
     assert prediction.x is None
 
 
-class _BothChannels(ProbeSurrogate):
-    """Predict fixed objective and value channels with uncertainty."""
+class _BothQuantities(ProbeSurrogate):
+    """Predict fixed objective and value quantities with uncertainty."""
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         rows = len(test_x)
         return SurrogatePrediction(
             {
-                "objective": PredictionChannel(
+                "objective": PredictedQuantity(
                     np.full((rows, 1), 0.5),
                     np.full((rows, 1), 2.0),
                     kind="objective",
                 ),
-                "value": PredictionChannel(
+                "value": PredictedQuantity(
                     np.full((rows, 1), 1.5),
                     np.full((rows, 1), 4.0),
                     kind="objective",
@@ -329,7 +329,7 @@ class _BothChannels(ProbeSurrogate):
         )
 
 
-class _BothChannelManager(Global):
+class _BothQuantityManager(Global):
     predicts = {  # noqa: RUF012
         "objective": "objective",
         "value": "objective",
@@ -344,14 +344,14 @@ class _BothChannelManager(Global):
 
 
 class _DeclaredProbe(ProbeAcquisition):
-    channels = ("value",)
+    quantities = ("value",)
     accepts = ("objective",)
     requires_uncertainty = False
 
     def evaluate(
         self, candidates_x, prediction, archive, rng=None, **options
     ) -> AcquisitionResult:
-        objective = np.array(prediction.channels["objective"].value)
+        objective = np.array(prediction.quantities["objective"].value)
         result = super().evaluate(candidates_x, prediction, archive, rng, **options)
         self.seen[-1]["objective_value"] = objective
         return result
@@ -372,7 +372,7 @@ class _FixedRows(Algorithm):
         return population
 
 
-def test_a_value_transform_keeps_the_declared_channel(checked_runtime: Any) -> None:
+def test_a_value_transform_keeps_the_declared_quantity(checked_runtime: Any) -> None:
     def func(x: Any) -> float:
         return float(np.asarray(x, dtype=float)[0] ** 2)
 
@@ -384,13 +384,13 @@ def test_a_value_transform_keeps_the_declared_channel(checked_runtime: Any) -> N
         lb=[0.0],
         ub=[3.0],
     )
-    surrogate = _BothChannels().with_transform(f=None)
+    surrogate = _BothQuantities().with_transform(f=None)
     acquisition = _DeclaredProbe().with_transform(f=RangeScaling())
     strategy = PreSelection(
         2,
         1,
         algorithm=_FixedRows([[0.0], [1.0]]),
-        surrogate_manager=_BothChannelManager(surrogate),
+        surrogate_manager=_BothQuantityManager(surrogate),
         acquisition=acquisition,
     )
     root = Optimizer(

@@ -6,7 +6,7 @@ from saealib import (
     max_fe,
 )
 from saealib.surrogate import (
-    PredictionChannel,
+    PredictedQuantity,
     SurrogatePrediction,
 )
 
@@ -38,8 +38,8 @@ class CorrelatedQuadraticSurrogate(sl.surrogate.Surrogate):
         covariance = np.full((n, n), self.correlation * 0.25**2)
         np.fill_diagonal(covariance, 0.25**2)
         return SurrogatePrediction(
-            channels={
-                "objective": PredictionChannel(
+            quantities={
+                "objective": PredictedQuantity(
                     value=mean, std=std, covariance=covariance
                 )
             },

@@ -421,7 +421,7 @@ def _create_runtime(
     *,
     seed: Any = None,
     evaluator: Any = None,
-    history_channels: Any = None,
+    record: Any = None,
     on_rejection: str = "continue",
 ) -> Runtime:
     """Return a run over a prepared copy of ``optimizer``."""
@@ -442,7 +442,7 @@ def _create_runtime(
     if refusal is not None:
         raise refusal
     originals = _original_optimizations(optimizer, tree)
-    channels = ("summary",) if history_channels is None else history_channels
+    tables = ("summary",) if record is None else record
     callbacks = CallbackManager()
     callbacks.register(GenerationStartEvent, logging_generation)
     from saealib.execution._driver import _Runtime
@@ -454,7 +454,7 @@ def _create_runtime(
         seed=seed,
         on_rejection=on_rejection,
         callbacks=callbacks,
-        history_channels=channels,
+        record=tables,
         original_optimizations=originals,
         preparation_warnings=warnable,
     )

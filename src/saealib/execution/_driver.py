@@ -215,7 +215,7 @@ from saealib.execution.driving import (
     _intake,
 )
 from saealib.execution.history import (
-    SUPPORTED_HISTORY_CHANNELS,
+    SUPPORTED_HISTORY_TABLES,
     History,
     _evaluation_status_code,
 )
@@ -672,52 +672,50 @@ class _HistoryEntry:
 _PATTERN_HINT_CHARACTERS = "*+?^$|("
 
 
-def _checked_history_channels(channels: Any) -> tuple[str, ...]:
-    """Return checked channel names, refusing unknown or non-string names."""
+def _checked_record(tables: Any) -> tuple[str, ...]:
+    """Return checked table names, refusing unknown or non-string names."""
     try:
-        names = tuple(channels)
+        names = tuple(tables)
     except TypeError as error:
         raise ValidationError(
-            "history_channels values must be sequences of channel names"
+            "record values must be sequences of table names"
         ) from error
     unknown = sorted(
         {
             str(name)
             for name in names
-            if not isinstance(name, str) or name not in SUPPORTED_HISTORY_CHANNELS
+            if not isinstance(name, str) or name not in SUPPORTED_HISTORY_TABLES
         }
     )
     if unknown:
-        accepted = ", ".join(sorted(SUPPORTED_HISTORY_CHANNELS))
+        accepted = ", ".join(sorted(SUPPORTED_HISTORY_TABLES))
         raise ValidationError(
-            f"Unknown history channel(s): {', '.join(unknown)}. "
-            f"Accepted history channels: {accepted}."
+            f"Unknown history table(s): {', '.join(unknown)}. "
+            f"Accepted history tables: {accepted}."
         )
     return names
 
 
-def _parse_history_channels(
-    tree: Any, history_channels: Any
-) -> dict[Position, tuple[str, ...]]:
-    """Return the channel names each optimization position records."""
-    if history_channels is None:
+def _parse_record(tree: Any, record: Any) -> dict[Position, tuple[str, ...]]:
+    """Return the table names each optimization position records."""
+    if record is None:
         return {}
-    if isinstance(history_channels, str):
+    if isinstance(record, str):
         raise ValidationError(
-            "history_channels must be a sequence of channel names or a mapping "
-            "of positions to channel sequences, not a string; pass "
+            "record must be a sequence of table names or a mapping "
+            "of positions to table sequences, not a string; pass "
             "re.compile(...) for a pattern key."
         )
-    if not isinstance(history_channels, Mapping):
-        names = _checked_history_channels(history_channels)
+    if not isinstance(record, Mapping):
+        names = _checked_record(record)
         return {Position.root(): names} if names else {}
     positions = list(_optimization_parts(tree))
     texts = [str(position) for position in positions]
-    keys = list(history_channels.keys())
+    keys = list(record.keys())
     for key in keys:
         if not isinstance(key, (str, re.Pattern)):
             raise ValidationError(
-                "history_channels keys must be a position string or "
+                "record keys must be a position string or "
                 f"re.compile(...) pattern, not {type(key).__name__}"
             )
     selected: dict[Position, tuple[str, ...]] = {}
@@ -733,7 +731,7 @@ def _parse_history_channels(
                     matches = False
             if matches:
                 used.add(index)
-                selected[position] = _checked_history_channels(history_channels[key])
+                selected[position] = _checked_record(record[key])
                 break
     unused = [key for index, key in enumerate(keys) if index not in used]
     if unused:
@@ -749,7 +747,7 @@ def _parse_history_channels(
                 "for a pattern."
             )
         raise ValidationError(
-            f"Cannot apply history_channels: no optimization uses key(s) "
+            f"Cannot apply record: no optimization uses key(s) "
             f"{displayed}. Optimization positions: {texts}.{hint}"
         )
     return {position: names for position, names in selected.items() if names}
@@ -1026,7 +1024,7 @@ class _OptimizationTables:
             problem,
             completion=completion,
             refill=False,
-            history_channels=self.run._history_channels.get(position, ()),
+            record=self.run._record.get(position, ()),
             tables=self,
         )
         self.optimizations[position] = optimization
@@ -1040,7 +1038,7 @@ class _OptimizationTables:
         *,
         completion: Any,
         refill: Any,
-        history_channels: Sequence[str] | None = None,
+        record: Sequence[str] | None = None,
     ) -> _Optimization:
         """Bind the tree, create its root optimization, and route role calls."""
         self._register_problem(position, problem)
@@ -1064,7 +1062,7 @@ class _OptimizationTables:
             problem,
             completion=completion,
             refill=refill,
-            history_channels=history_channels,
+            record=record,
             tables=self,
         )
         self.optimization = optimization
@@ -1140,10 +1138,10 @@ class _Runtime:
         append-only: a rolled-back trial leaves the records it wrote in place.
     callbacks : CallbackManager, optional
         Manager that receives the run's events; a fresh one when omitted.
-    history_channels : sequence of str, mapping, or None, optional
-        Channels of the optimization's owned history.  A sequence records the
+    record : sequence of str, mapping, or None, optional
+        Tables of the optimization's owned history.  A sequence records the
         outermost optimization only; a mapping maps position strings or
-        ``re.compile(...)`` patterns (matched with ``fullmatch``) to channel
+        ``re.compile(...)`` patterns (matched with ``fullmatch``) to table
         sequences, first key wins, and refuses unused keys.  ``None`` and an
         empty sequence record no history.
     portable_checkpointing : bool, optional
@@ -1173,7 +1171,7 @@ class _Runtime:
         on_rejection: str = "continue",
         trace: bool = False,
         callbacks: CallbackManager | None = None,
-        history_channels: Any = None,
+        record: Any = None,
         portable_checkpointing: bool = False,
         original_optimizations: dict[int, tuple[Any, Any, Position]] | None = None,
         preparation_warnings: list[Any] | None = None,
@@ -1272,7 +1270,7 @@ class _Runtime:
                 warnings_out=preparation_warnings,
             )
         _check_initial_budgets(tree, problems_by_position, decided_only=True)
-        self._history_channels = _parse_history_channels(tree, history_channels)
+        self._record = _parse_record(tree, record)
         self._histories: list[_HistoryEntry] = []
         self._original_optimizations = (
             {} if original_optimizations is None else original_optimizations
@@ -1326,7 +1324,7 @@ class _Runtime:
                 problem,
                 completion=completion,
                 refill=refill,
-                history_channels=self._history_channels.get(Position.root(), ()),
+                record=self._record.get(Position.root(), ()),
             )
             if type(on_rejection) is not str or on_rejection not in _ON_REJECTION:
                 raise ValidationError(
@@ -2188,7 +2186,7 @@ class _Optimization:
         *,
         completion: Any,
         refill: Any,
-        history_channels: Sequence[str] | None = None,
+        record: Sequence[str] | None = None,
         tables: _OptimizationTables | None = None,
     ) -> None:
         self._run = run
@@ -2199,8 +2197,8 @@ class _Optimization:
         self._advancing = False
         self._branches: list[_OptimizationTables] = []
         self._used_keys: set[tuple[Position, str | int]] = set()
-        channels = None if history_channels is None else tuple(history_channels)
-        self.history = None if not channels else History(channels)
+        record_tables = None if record is None else tuple(record)
+        self.history = None if not record_tables else History(record_tables)
         self.refill = refill
         self.completion = completion
         self._facts = problem_facts(problem)
@@ -4448,7 +4446,7 @@ class _Optimization:
         record's rows therefore receive an ID of their own, allocated in
         delivery order, and the archived ID of each row is recorded.  The kept
         row keeps every column of the failed attempt's candidate row and takes
-        the arrival's evaluation channels.
+        the arrival's evaluation values.
         """
         ledger_ids, f, g, cv, request_id = rows
         source_rows = rows_for(owner.candidates, ledger_ids)

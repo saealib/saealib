@@ -235,7 +235,7 @@ def test_a_value_of_another_form_is_refused_at_its_place(
     path = f"strategy.{place}"
     with pytest.raises(ConfigurationError, match="needs") as refused:
         _optimizer(problem, strategy).create_runtime(seed=1)
-    # An unreadable manager also leaves the acquisition without its channel.
+    # An unreadable manager also leaves the acquisition without its quantity.
     found = {str(item.path) for item in refused.value.diagnostics}
     assert found - {"strategy.acquisition"} == {str(Position.parse(path))}
     if type(value) is object:

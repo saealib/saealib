@@ -55,9 +55,9 @@ build(
 目的値を必要とする部品と組み合わせると、`create_runtime()`は`ConfigurationError`を送出し、実行中の変更は拒否されます。該当するのは、`gen_ctrl > 0`の`sl.strategy.GenerationBased`、`sl.feedback.Predicted`、予測値をアーカイブの目的値と比べる獲得関数（`sl.acquisition.ExpectedImprovement`、`sl.acquisition.BatchExpectedImprovement`、`sl.acquisition.EHVI`、`sl.acquisition.SMSEGO`、`sl.acquisition.ParEGO`）です。
 `sl.strategy.PreSelection`または`sl.strategy.IndividualBased`と組み合わせ、ラベルには`sl.acquisition.MeanPrediction`などを、制約値には`sl.acquisition.ProbabilityOfFeasibility`または`sl.acquisition.ProductOfFeasibility`を使います。
 `sl.acquisition.MeanPrediction`、`sl.acquisition.CORSDistance`、`sl.acquisition.LowerConfidenceBound`と制約値の組み合わせは拒否されます。`sl.acquisition.MeanPrediction`が既定で使われる場合も同じです。目的の方向に従うため、最大化問題では違反が最も大きい候補を選んでしまうからです。
-`sl.acquisition.Composite`の中では、獲得関数ごとに、読むチャンネルとの組み合わせを確認します。目的値のチャンネルに`sl.acquisition.MeanPrediction`、制約値のチャンネルに`sl.acquisition.ProbabilityOfFeasibility`を使う組み合わせは動きます。
-独自の獲得関数は、読める種類を[`accepts`](acquisition_functions.md)で、読むチャンネルを`channels`で宣言し、それ以外の種類との組み合わせは拒否されます。制約値を読む場合は、小さい値ほど高いスコアを返すようにします。
-アーカイブと比べる獲得関数を継承したものは、組み込みの`score()`か、アーカイブから求める組み込みの基準値を使う限り、`super()`経由でも、`accepts`と`channels`の値にかかわらず拒否されます。`score()`と`compute_reference()`の両方を上書きし、組み込みの処理を呼ばなければ、独自の獲得関数として扱います。
+`sl.acquisition.Composite`の中では、獲得関数ごとに、読む予測量との組み合わせを確認します。目的値の予測量に`sl.acquisition.MeanPrediction`、制約値の予測量に`sl.acquisition.ProbabilityOfFeasibility`を使う組み合わせは動きます。
+独自の獲得関数は、読める種類を[`accepts`](acquisition_functions.md)で、読む予測量を`quantities`で宣言し、それ以外の種類との組み合わせは拒否されます。制約値を読む場合は、小さい値ほど高いスコアを返すようにします。
+アーカイブと比べる獲得関数を継承したものは、組み込みの`score()`か、アーカイブから求める組み込みの基準値を使う限り、`super()`経由でも、`accepts`と`quantities`の値にかかわらず拒否されます。`score()`と`compute_reference()`の両方を上書きし、組み込みの処理を呼ばなければ、独自の獲得関数として扱います。
 `predict()`を上書きした独自のサロゲートマネージャーは、返す予測の中身を`predicts`で宣言し、同じように確認されます。[sl.surrogate.manager.SurrogateManager](surrogate_manager.md)を参照してください。`predicts = "unknown"`の場合は、採点の前に確認し、実行中に`ConfigurationError`を送出します。
 
 ## 文献パターンとの対応

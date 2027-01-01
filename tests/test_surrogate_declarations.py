@@ -229,9 +229,9 @@ def _methods() -> dict[str, Any]:
     }
 
 
-def test_accepts_and_channels_declare_the_prediction_contract() -> None:
-    class TwoChannels(PointwiseAcquisition):
-        channels = ("objective", "constraint")
+def test_accepts_and_quantities_declare_the_prediction_contract() -> None:
+    class TwoQuantities(PointwiseAcquisition):
+        quantities = ("objective", "constraint")
         accepts = cast(
             Any,
             {
@@ -243,16 +243,16 @@ def test_accepts_and_channels_declare_the_prediction_contract() -> None:
         compute_reference = _methods()["compute_reference"]
         score = _methods()["score"]
 
-    two = TwoChannels()
+    two = TwoQuantities()
     assert two.accepts == {
         "objective": ("objective",),
         "constraint": ("constraint",),
     }
-    assert two.channels == ("objective", "constraint")
+    assert two.quantities == ("objective", "constraint")
     assert two.requires_uncertainty == ("objective",)
 
     class ConstraintOnly(PointwiseAcquisition):
-        channels = ("constraint",)
+        quantities = ("constraint",)
         accepts = ("constraint",)
         requires_uncertainty = True
         compute_reference = _methods()["compute_reference"]
@@ -260,7 +260,7 @@ def test_accepts_and_channels_declare_the_prediction_contract() -> None:
 
     constraint = ConstraintOnly()
     assert constraint.accepts == ("constraint",)
-    assert constraint.channels == ("constraint",)
+    assert constraint.quantities == ("constraint",)
     assert constraint.requires_uncertainty is True
 
 
@@ -352,21 +352,21 @@ def test_invalid_accepts_are_refused(value: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    ("channels", "accepts"),
+    ("quantities", "accepts"),
     [
         (("objective",), {"objective": ("objective",), "other": ("score",)}),
         (("objective", "constraint"), {"objective": ("objective",)}),
     ],
 )
-def test_accepts_mapping_must_match_channels(
-    channels: tuple[str, ...], accepts: dict[str, tuple[str, ...]]
+def test_accepts_mapping_must_match_quantities(
+    quantities: tuple[str, ...], accepts: dict[str, tuple[str, ...]]
 ) -> None:
     with pytest.raises(ConfigurationError, match="accepts"):
         type(
             "Mismatched",
             (PointwiseAcquisition,),
             {
-                "channels": channels,
+                "quantities": quantities,
                 "accepts": accepts,
                 "requires_uncertainty": False,
                 **_methods(),
@@ -375,7 +375,7 @@ def test_accepts_mapping_must_match_channels(
 
 
 @pytest.mark.parametrize(
-    "channels",
+    "quantities",
     [
         (),
         ("objective", "objective"),
@@ -385,13 +385,13 @@ def test_accepts_mapping_must_match_channels(
         ["objective"],
     ],
 )
-def test_invalid_channels_are_refused(channels: Any) -> None:
-    with pytest.raises(ConfigurationError, match="channels"):
+def test_invalid_quantities_are_refused(quantities: Any) -> None:
+    with pytest.raises(ConfigurationError, match="quantities"):
         type(
-            "BadChannels",
+            "BadQuantities",
             (PointwiseAcquisition,),
             {
-                "channels": channels,
+                "quantities": quantities,
                 "accepts": ("objective",),
                 "requires_uncertainty": False,
                 **_methods(),

@@ -156,7 +156,7 @@ class NestedRun:
         self.runtime = root.create_runtime(
             seed=1,
             evaluator=evaluator,
-            history_channels={re.compile(".*"): ("summary",)},
+            record={re.compile(".*"): ("summary",)},
         )
         live: Any = self.runtime.optimizer
         if shape == "islands":
@@ -441,4 +441,4 @@ def _generations(entry: Any) -> list[int]:
     history = entry.history
     if not history.is_enabled("summary"):
         return []
-    return np.asarray(history.channel("summary")["gen"]).tolist()
+    return np.asarray(history.table("summary")["gen"]).tolist()

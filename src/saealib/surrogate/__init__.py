@@ -16,7 +16,7 @@ from saealib.surrogate.base import (
     Surrogate,
 )
 from saealib.surrogate.per_objective import PerObjective
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.rbf import RBF
 from saealib.surrogate.sklearn_surrogate import (
     SklearnClassificationSurrogate,
@@ -38,7 +38,7 @@ __all__ = [
     "PerObjective",
     "PostFitComparison",
     "PostFitSurrogate",
-    "PredictionChannel",
+    "PredictedQuantity",
     "RegressionSurrogate",
     "SklearnClassificationSurrogate",
     "SklearnGPR",

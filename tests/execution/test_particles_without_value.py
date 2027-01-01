@@ -337,10 +337,10 @@ def test_rows_without_value_rank_after_infeasible_rows(checked_runtime: Any) -> 
 
 
 def test_history_summary_leaves_out_rows_without_value(checked_runtime: Any) -> None:
-    options = {"seed": 1, "history_channels": ("summary",)}
+    options = {"seed": 1, "record": ("summary",)}
     with checked_runtime(_optimizer(_swarm()), **options) as runtime:
         states = list(runtime.iterate())
-        summary = runtime.histories[0].history.channel("summary")
+        summary = runtime.histories[0].history.table("summary")
         for row, state in enumerate(states):
             cv = state.population.cv[~_without_value(state.population)]
             assert summary.get("min_cv")[row] == cv.min()

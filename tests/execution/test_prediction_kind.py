@@ -72,7 +72,7 @@ from saealib.strategy import (
 from saealib.surrogate import (
     RBF,
     ComparisonSurrogate,
-    PredictionChannel,
+    PredictedQuantity,
     SklearnGPR,
     Surrogate,
     SurrogatePrediction,
@@ -308,7 +308,7 @@ class _EvaluateNothing(EvaluationPlanner):
 
 
 class _KeepFeedback(Mixed):
-    """Record the channels a feedback builder can read."""
+    """Record the quantities a feedback builder can read."""
 
     def build(
         self,
@@ -321,7 +321,7 @@ class _KeepFeedback(Mixed):
         population,
         comparator,
     ):
-        self.channels = [*getattr(self, "channels", []), set(prediction.channels)]
+        self.quantities = [*getattr(self, "quantities", []), set(prediction.quantities)]
         return super().build(
             candidates,
             prediction,
@@ -431,14 +431,14 @@ def test_an_explicit_fallback_value_keeps_the_unevaluated_rows(
 @pytest.mark.parametrize(
     "manager, seen", [("top_k", set()), ("objective", {"objective"})]
 )
-def test_feedback_policy_sees_the_objective_channel_only_for_objectives(
+def test_feedback_policy_sees_the_objective_quantity_only_for_objectives(
     checked_runtime: Any, manager: str, seen: set
 ) -> None:
     _, builder = _told(
         checked_runtime, _recording_ga(), manager=manager, feedback=_KeepFeedback()
     )
-    assert builder.channels
-    assert all(channels == seen for channels in builder.channels)
+    assert builder.quantities
+    assert all(quantities == seen for quantities in builder.quantities)
 
 
 # ---------------------------------------------------------------------------
@@ -490,7 +490,7 @@ ADVICE = {
     "nested": "MeanPrediction",
     "constraints": "SklearnGPR, and ProbabilityOfFeasibility",
     "win_rate": "WinRate",
-    "no_objective_channel": "a manager named 'objective'",
+    "no_objective_quantity": "a manager named 'objective'",
 }
 
 
@@ -521,7 +521,7 @@ OTHER_VALUES = {
         }
     ),
     "win_rate": _pairwise,
-    "no_objective_channel": lambda: _sl_surrogate_manager.Composite(
+    "no_objective_quantity": lambda: _sl_surrogate_manager.Composite(
         {"other": _gpr(ArchiveObjective())}
     ),
 }
@@ -530,7 +530,7 @@ OTHER_VALUES = {
 def _reader_of(kind: str) -> Any:
     if kind == "win_rate":
         return WinRate()
-    if kind == "no_objective_channel":
+    if kind == "no_objective_quantity":
         return _sl_acquisition.Composite({"other": MeanPrediction()}, product_combine)
     if kind == "nested":
         return _sl_acquisition.Composite(
@@ -630,7 +630,7 @@ def test_the_advised_objective_manager_makes_a_composite_work() -> None:
         runtime.run()
 
 
-def test_an_incumbent_acquisition_is_checked_per_channel() -> None:
+def test_an_incumbent_acquisition_is_checked_per_quantity() -> None:
     def build(objective: Any, feasibility: Any) -> Optimizer:
         return _optimizer(
             PreSelection(
@@ -693,7 +693,7 @@ def test_the_default_acquisition_is_refused_for_constraint_values(
 
 
 @pytest.mark.parametrize("acquisition", DIRECTED)
-def test_a_directed_acquisition_is_checked_per_channel(acquisition: Any) -> None:
+def test_a_directed_acquisition_is_checked_per_quantity(acquisition: Any) -> None:
     def build(feasibility: Any) -> Optimizer:
         inner = _sl_surrogate_manager.Composite(
             {
@@ -1056,7 +1056,7 @@ def test_an_inner_run_reads_its_own_direction(mode: str) -> None:
     np.testing.assert_array_equal(after, [-1.0])
 
 
-def test_a_general_acquisition_in_a_composite_follows_its_channel() -> None:
+def test_a_general_acquisition_in_a_composite_follows_its_quantity() -> None:
     class Recording(_DirectedEvaluate):
         accepts = ("objective", "score")
         requires_uncertainty = False
@@ -1089,7 +1089,7 @@ def test_a_general_acquisition_in_a_composite_follows_its_channel() -> None:
     assert _Directed.seen == [("label", [1.0]), ("value", [-1.0])]
 
 
-def test_each_channel_of_nested_composites_has_its_own_direction() -> None:
+def test_each_quantity_of_nested_composites_has_its_own_direction() -> None:
     _drive(
         _sl_acquisition.Composite(
             {
@@ -1110,11 +1110,14 @@ def test_each_channel_of_nested_composites_has_its_own_direction() -> None:
     assert _Directed.seen == [("label", [1.0]), ("value", [-1.0])]
 
 
-def test_one_acquisition_on_two_channels_follows_each_channel() -> None:
-    label = PredictionChannel(np.array([[0.0], [1.0]]))
+def test_one_acquisition_on_two_quantities_follows_each_quantity() -> None:
+    label = PredictedQuantity(np.array([[0.0], [1.0]]))
     label.kind = "score"
     prediction = SurrogatePrediction(
-        channels={"label": label, "value": PredictionChannel(np.array([[1.0], [2.0]]))}
+        quantities={
+            "label": label,
+            "value": PredictedQuantity(np.array([[1.0], [2.0]])),
+        }
     )
     shared = _Directed()
     result = _sl_acquisition.Composite(
@@ -1629,7 +1632,7 @@ CONSTRAINT_SETS = pytest.mark.parametrize(
 
 @CONSTRAINT_SETS
 @pytest.mark.parametrize("nested", (False, True))
-def test_uncertainty_weights_on_a_constraint_channel_count_constraints(
+def test_uncertainty_weights_on_a_constraint_quantity_count_constraints(
     training_set: Any, nested: bool
 ) -> None:
     accepted = _weighing_constraints(training_set(), [2.0], nested)
@@ -1762,10 +1765,10 @@ def _label_and(value: Any) -> _sl_surrogate_manager.Composite:
 
 
 @pytest.mark.parametrize("composite", (_sl_acquisition.Composite, _OwnPrepare))
-def test_the_reference_of_each_channel_uses_its_own_direction(composite: Any) -> None:
-    channels = {name: _DirectedReference(name) for name in ("objective", "value")}
+def test_the_reference_of_each_quantity_uses_its_own_direction(composite: Any) -> None:
+    quantities = {name: _DirectedReference(name) for name in ("objective", "value")}
     _drive(
-        composite(channels, product_combine),
+        composite(quantities, product_combine),
         _label_and(Global(RBF(Gaussian()))),
     )
     assert _Directed.seen == [
@@ -1777,7 +1780,7 @@ def test_the_reference_of_each_channel_uses_its_own_direction(composite: Any) ->
 
 
 @pytest.mark.parametrize("sign", (1.0, -1.0), ids=("min", "max"))
-def test_a_label_channel_does_not_change_expected_improvement(
+def test_a_label_quantity_does_not_change_expected_improvement(
     checked_runtime: Any, sign: float
 ) -> None:
     alone, beside_labels = (
@@ -1835,17 +1838,17 @@ NESTED_MISMATCHES = {
 
 @pytest.mark.parametrize("depth", (1, 2, 3))
 @pytest.mark.parametrize("kind", tuple(NESTED_MISMATCHES))
-def test_a_nested_reader_is_checked_against_the_channel_it_reads(
+def test_a_nested_reader_is_checked_against_the_quantity_it_reads(
     kind: str, depth: int
 ) -> None:
-    manager, reader, channel = NESTED_MISMATCHES[kind]
+    manager, reader, quantity = NESTED_MISMATCHES[kind]
     _assert_refused(
         _optimizer(
             PreSelection(
                 6,
                 2,
                 surrogate_manager=manager(),
-                acquisition=_nest(reader(), channel, depth),
+                acquisition=_nest(reader(), quantity, depth),
             )
         ),
         reader.__name__,
@@ -1853,7 +1856,7 @@ def test_a_nested_reader_is_checked_against_the_channel_it_reads(
     )
 
 
-def test_a_nested_reader_of_an_objective_channel_is_accepted() -> None:
+def test_a_nested_reader_of_an_objective_quantity_is_accepted() -> None:
     strategy = PreSelection(
         6,
         2,
@@ -1920,7 +1923,7 @@ class _Holder(AcquisitionFunction):
         (ConstraintObjective, MeanPrediction),
     ],
 )
-def test_the_returned_channel_is_checked_when_the_manager_does_not_tell(
+def test_the_returned_quantity_is_checked_when_the_manager_does_not_tell(
     training_set: Any, acquisition: Any
 ) -> None:
     strategy = PreSelection(
@@ -2145,7 +2148,7 @@ def test_history_records_only_objective_predictions(
         6, 2, surrogate_manager=_gpr(training_set()), acquisition=acquisition()
     )
     with _optimizer(strategy).create_runtime(
-        seed=0, history_channels=["surrogate_accuracy", "decision_candidates"]
+        seed=0, record=["surrogate_accuracy", "decision_candidates"]
     ) as runtime:
         runtime.run()
         history = runtime.result().history

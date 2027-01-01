@@ -84,13 +84,11 @@ def _root(problem: Problem) -> Optimizer:
 def _run(
     checked_runtime,
     problem: Problem,
-    channels: tuple[str, ...],
+    tables: tuple[str, ...],
     evaluator: Evaluator | None = None,
 ):
     root = _root(problem)
-    with checked_runtime(
-        root, seed=17, evaluator=evaluator, history_channels=channels
-    ) as runtime:
+    with checked_runtime(root, seed=17, evaluator=evaluator, record=tables) as runtime:
         runtime.run()
         result = runtime.result()
         history = result.history
@@ -129,7 +127,7 @@ def test_summary_feasibility_matches_the_final_population(
     result, history = _run(checked_runtime, _problem(constraints=True), ("summary",))
 
     assert history is not None
-    summary = history.channel("summary")
+    summary = history.table("summary")
     cv = result.ctx.population.get_array("cv")
     assert summary["feasible_ratio"][-1] == pytest.approx(np.mean(cv <= 0.0))
     assert summary["min_cv"][-1] == pytest.approx(float(np.min(cv)))
@@ -144,7 +142,7 @@ def test_epsilon_summary_reports_strict_feasibility_and_relaxed_diagnostics(
     snapshots: dict[
         int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]
     ] = {}
-    with checked_runtime(root, seed=17, history_channels=("summary",)) as runtime:
+    with checked_runtime(root, seed=17, record=("summary",)) as runtime:
         runtime.add_controller(EpsilonSchedule(schedule))
 
         def record(event: Any) -> None:
@@ -163,7 +161,7 @@ def test_epsilon_summary_reports_strict_feasibility_and_relaxed_diagnostics(
         result = runtime.result()
 
     assert result.history is not None
-    summary = result.history.channel("summary")
+    summary = result.history.table("summary")
     assert set(snapshots) == set(summary["gen"][1:])
     relaxed_infeasible = False
     for gen, (
@@ -210,6 +208,6 @@ def test_history_recording_does_not_change_the_run_trajectory(
 
     assert_same_publication(recorded.ctx, unrecorded.ctx)
     assert history is not None
-    summary = history.channel("summary")
+    summary = history.table("summary")
     assert len(summary["gen"]) > 1
     assert np.all(np.isfinite(summary["best_f"]))

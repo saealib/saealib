@@ -135,7 +135,7 @@ def _run(
     with checked_runtime(
         optimizer,
         seed=seed,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
         policy=policy,
         evaluator=evaluator,
@@ -311,7 +311,7 @@ def test_different_points_with_equal_objectives_stay_in_both_archives(
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
     ) as runtime:
         runtime.run()
@@ -339,7 +339,7 @@ def test_a_repeated_evaluation_keeps_one_pareto_row_and_history_block(
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
     ) as runtime:
         runtime.run()
@@ -348,7 +348,7 @@ def test_a_repeated_evaluation_keeps_one_pareto_row_and_history_block(
         assert np.asarray(archive.get_array("id")[: len(archive)]).tolist() == [0]
         assert np.asarray(pareto.get_array("id")[: len(pareto)]).tolist() == [0]
         history = runtime.histories[0].history
-        summary = history.channel("summary")
+        summary = history.table("summary")
         assert np.all(np.asarray(summary["front_size"]) == 1)
         blocks = history.blocks("front", "f")
         assert blocks
@@ -370,7 +370,7 @@ def test_an_asynchronous_repeated_evaluation_keeps_one_pareto_row(
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
         evaluator=Async(Serial(), max_workers=2),
     ) as runtime:
@@ -397,7 +397,7 @@ def test_a_failed_retried_repeated_evaluation_keeps_one_pareto_row(
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
@@ -434,7 +434,7 @@ def test_a_changed_aggregator_derives_every_stored_violation_again(
     with checked_runtime(
         optimizer,
         seed=0,
-        history_channels=("summary", "front"),
+        record=("summary", "front"),
         recorder=recorder,
         aggregate=lambda violations, x, g: weight[0] * np.sum(violations, axis=1),
     ) as runtime:
@@ -569,7 +569,7 @@ def test_body_exception_is_not_replaced_by_value_checks(checked_runtime) -> None
         checked_runtime(
             optimizer,
             seed=0,
-            history_channels=("summary", "front"),
+            record=("summary", "front"),
             recorder=recorder,
         ),
     ):

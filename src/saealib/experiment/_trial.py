@@ -15,7 +15,7 @@ import numpy as np
 
 from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
-from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS
+from saealib.execution.history import SUPPORTED_HISTORY_TABLES
 
 if TYPE_CHECKING:
     from saealib.execution.driving import Optimizer
@@ -78,7 +78,7 @@ def run_trial(
     seed: int | None = None,
     output_dir: str | Path | None = None,
     labels: Mapping[str, str] | None = None,
-    history_channels: Sequence[str] | None = None,
+    record: Sequence[str] | None = None,
     checkpoint_interval: int | None = None,
     result_format: str = "csv",
 ) -> RunResult:
@@ -97,10 +97,10 @@ def run_trial(
         into, created if missing. ``None`` runs the trial without writing.
     labels : Mapping of str to str, optional
         Identifiers to carry on the result and into ``meta.json``.
-    history_channels : sequence of str or None, optional
-        History channels to record for the run, passed to
+    record : sequence of str or None, optional
+        History tables to record for the run, passed to
         :meth:`Optimizer.create_runtime`. ``None`` records the runtime's
-        default ``"summary"`` channel; an empty sequence records nothing.
+        default ``"summary"`` table; an empty sequence records nothing.
     checkpoint_interval : int or None, optional
         Refused when not ``None``: saving and resuming a run is not supported
         by the runtime in this version.
@@ -114,10 +114,10 @@ def run_trial(
 
     Notes
     -----
-    ``history.csv`` holds the ``summary`` channel alone. The ``front`` and
-    ``population`` channels record a variable-length block per generation,
+    ``history.csv`` holds the ``summary`` table alone. The ``front`` and
+    ``population`` tables record a variable-length block per generation,
     which a flat CSV cannot represent; they are not written to CSV. The HDF5
-    writer records every enabled channel, including those blocks.
+    writer records every enabled table, including those blocks.
     """
     if checkpoint_interval is not None:
         raise _checkpoint_unsupported("run_trial checkpoint_interval")
@@ -133,7 +133,7 @@ def run_trial(
     directory = None if output_dir is None else Path(output_dir)
     with optimizer.create_runtime(
         seed=seed,
-        history_channels=history_channels,
+        record=record,
     ) as runtime:
         runtime.run()
         result = runtime.result()
@@ -236,16 +236,16 @@ def _write_history(path: Path, result: Result) -> None:
     history = result.history
     if history is None or not history.is_enabled("summary"):
         return
-    channel = history.channel("summary")
-    columns = sorted(channel)
+    table = history.table("summary")
+    columns = sorted(table)
     if not columns:
         return
-    height = len(channel[columns[0]])
+    height = len(table[columns[0]])
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(columns)
         for row in range(height):
-            writer.writerow([channel[name][row] for name in columns])
+            writer.writerow([table[name][row] for name in columns])
 
 
 def _write_meta(
@@ -302,16 +302,14 @@ def trial_metadata(
         "direction": [float(value) for value in np.asarray(result.problem.direction)],
         "archive_size": len(result.archive),
         "pareto_size": len(result.pareto_archive),
-        "history_channels": _enabled_channels(history),
+        "record": _enabled_tables(history),
         "saealib_version": __version__,
         "finished_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
-def _enabled_channels(history: Any) -> list[str]:
-    """Return enabled channel names without reaching into History internals."""
+def _enabled_tables(history: Any) -> list[str]:
+    """Return enabled table names without reaching into History internals."""
     if history is None:
         return []
-    return sorted(
-        name for name in SUPPORTED_HISTORY_CHANNELS if history.is_enabled(name)
-    )
+    return sorted(name for name in SUPPORTED_HISTORY_TABLES if history.is_enabled(name))

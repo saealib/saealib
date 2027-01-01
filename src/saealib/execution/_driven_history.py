@@ -2,7 +2,7 @@
 
 The runtime owns a plain :class:`~saealib.execution.history.History` and calls
 the record functions here once a publication is committed and once a commit
-point's own evaluations are committed.  The functions fill the same channels
+point's own evaluations are committed.  The functions fill the same tables
 and columns as the standard history recorders, with charges read from the
 ledger arrival.
 """
@@ -49,7 +49,7 @@ def record_publication(
         Observation the publication committed.
     advances : bool
         Whether the publication advances the step.  A delivery that does not
-        advance records only the evaluation channels.
+        advance records only the evaluation tables.
     decision : _Plan or None, optional
         Plan of a newly counted decision.  ``None`` when the publication counted
         no decision.
@@ -115,7 +115,7 @@ def _record_decision(history: History, observation: Any, entry: Any) -> None:
         return
     if not entry.plan.requests:
         return
-    recorded = history.channel("decision_candidates").get("decision_count")
+    recorded = history.table("decision_candidates").get("decision_count")
     if (
         recorded is not None
         and len(recorded)
@@ -211,9 +211,9 @@ def _arrival_charged(history: History, arrival: Any, request_id: int) -> int:
         return 0
     before = int(arrival.charged_before)
     after = int(arrival.charged_after)
-    channel = history.channel("evaluation")
-    request_ids = channel.get("request_id")
-    fe_after = channel.get("fe_after")
+    table = history.table("evaluation")
+    request_ids = table.get("request_id")
+    fe_after = table.get("fe_after")
     recorded = before
     if request_ids is not None and fe_after is not None:
         prior = fe_after[request_ids == request_id]
@@ -253,11 +253,11 @@ def _arrival_surrogate_blocks(
     if predictions is None:
         return empty
     candidates = entry.candidates
-    objective_channel = predictions.channels.get("objective")
-    if objective_channel is None:
+    objective_quantity = predictions.quantities.get("objective")
+    if objective_quantity is None:
         return empty
     candidate_ids = np.asarray(candidates.get_array("id"))
-    predicted_values = np.asarray(objective_channel.value, dtype=np.float64)
+    predicted_values = np.asarray(objective_quantity.value, dtype=np.float64)
     if candidate_ids.ndim != 1 or predicted_values.shape != (len(candidate_ids), n_obj):
         return empty
     lookup = {

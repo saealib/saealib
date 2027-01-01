@@ -198,7 +198,7 @@ def _feature_encoder_default(space: object) -> tuple[object, str] | None:
         PermutationSpace,
         _PermutationFeatureEncoder,
     )
-    from saealib.space.sequence import SequenceSpace, _SequenceFeatureEncoder
+    from saealib.space._sequence import SequenceSpace, _SequenceFeatureEncoder
     from saealib.space.vector import VectorSpace, _VectorFeatureEncoder
 
     if isinstance(space, VectorSpace):

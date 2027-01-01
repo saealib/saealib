@@ -316,7 +316,7 @@ class VariableLengthBatch:
     """GenomeBatch implementation for arbitrary finite sequences.
 
     The batch owns an immutable tuple of tuple rows.  Elements are deliberately
-    left opaque; :class:`~saealib.space.sequence.SequenceSpace` supplies the
+    left opaque; :class:`~saealib.space._sequence.SequenceSpace` supplies the
     alphabet and validation policy.
     """
 

@@ -2,7 +2,7 @@
 
 from saealib.space._object_space import ObjectSpace
 from saealib.space._permutation import PermutationSpace
-from saealib.space.sequence import SequenceSpace
+from saealib.space._sequence import SequenceSpace
 from saealib.space.services import FeatureEncoder
 from saealib.space.space import SearchSpace
 from saealib.space.vector import VectorSpace

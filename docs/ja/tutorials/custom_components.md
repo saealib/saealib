@@ -45,6 +45,7 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 
 コンポーネントは`Component`を継承します。実行が予約済みの`rng`と`problem`を結び付け、`pending`はコミットポイントまで保留する変更に使います。
 コンポーネントは`Optimizer`コンストラクタ引数で渡すか、実行時に`ReplaceComponent`で置き換えます。
+0.1.0のコンポーネントを移植する場合、0.1.0のロールのシグネチャと0.2.0b1での置き換えは[ロールメソッドの引数](../migration.md#role-method-arguments)にあります。初期化器は`initial_candidates(...)`を実装します。以前の`initialize()`フックは動作せず、置き換え先を示す`NotImplementedError`になります。
 
 「引数が渡されなかった」ことを表す既定値には、`object()`ではなく`None`か`enum`のメンバーを使います。詳しくは[Component](../framework/component.md)の「構築時と利用時」を参照してください。
 

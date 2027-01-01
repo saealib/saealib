@@ -36,6 +36,12 @@ publication
 collection
     The population and named archives that make up the state of an optimization and are exposed through read-only views. `state.population`, `state.archive`, and `state.pareto_archive` are the published collections of an observation.
 
+named archive
+    One of the archives an optimization exposes through `self.archives` and `sl.core.OptimizationState.archives`: the library archives `main`, `pareto`, and `evaluations`, plus method archives declared by components. Components declare `archives.<name>` in `reads` and `writes`; library archives are read-only to them.
+
+method archive
+    A named archive owned by the components that declare it. It starts empty, holds copied rows and `objective_source`, and a component replaces it as a whole with `self.archives[name] = rows`.
+
 propose
     To choose the candidates and evaluation plan for the next step. `sl.strategy.OptimizationStrategy.propose()` returns a `Proposal`, and `apply_results()` receives the resulting `ProposalResults`.
 
@@ -53,6 +59,9 @@ boundary
 
 binding
     Linking a component to the problem, random stream, progress, shared values, and archives of a run. `sl.component.standalone()` binds a component and its children for a block outside a run.
+
+shared value
+    A named value that components of one optimization read and write through `self.shared[name]`. Start values are passed with `sl.Optimizer(shared=...)` or `standalone(..., shared=...)`, and components declare dotted `shared.<name>` names in `reads` and `writes`.
 
 provenance
     The record of whether a value or component setting came from the user or from a framework default. `sl.Optimizer.describe()` and `diagnose()` report framework-default provenance.

@@ -65,7 +65,7 @@ If the maximum number of evaluations `max_fe` is omitted, `200 * dim` is used as
 To explicitly limit the number of evaluations, specify it as follows.
 
 ```python
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, max_fe=500, seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, max_fe=500, seed=0)
 ```
 
 ## Switch components
@@ -86,7 +86,7 @@ The `algorithm` argument selects the evolutionary algorithm that generates candi
 | `'PSO'` | `sl.algorithm.PSO` | Search via particle velocity updates |
 
 ```python
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, algorithm="PSO", seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, algorithm="PSO", seed=0)
 ```
 
 ### Surrogate
@@ -98,7 +98,7 @@ The `surrogate` argument selects the surrogate model that approximates the objec
 | `'rbf'` | `sl.surrogate.RBF` + `sl.surrogate.manager.Local` (default) | Local fit over nearby points using a Gaussian RBF kernel |
 
 ```python
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, surrogate="rbf", seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, surrogate="rbf", seed=0)
 ```
 
 ### Evaluation strategy
@@ -112,7 +112,7 @@ The `strategy` argument selects the evaluation strategy that decides which of th
 | `'ps'` | `sl.strategy.PreSelection` | Narrows down a large pool of candidates with the surrogate and truly evaluates only the top `n_select` |
 
 ```python
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, strategy="ib", seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, strategy="ib", seed=0)
 ```
 
 When the default `minimize()` configuration is insufficient, configure components individually and register them with `Optimizer`. [Build an Optimizer with the low-level API](lowlevel_api.md) also covers multiple Termination conditions and per-generation progress through `iterate()`.

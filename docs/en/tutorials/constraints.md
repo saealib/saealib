@@ -114,6 +114,8 @@ The default criterion of `result.best()` and `result.front()` uses that decision
 When no solution is feasible, the default criterion uses the first row with the minimum `cv` for a single-objective problem, and `result.front()` for a multi-objective problem returns the non-dominated solutions among the rows with the minimum `cv`.
 A supplied criterion keeps its own constraint rule and ranks the rows with the smallest rule tier.
 
+`Problem.eps_cv` from 0.1.0 no longer exists; the constraint definitions decide reported feasibility (`result.feasible` or the per-constraint check above), and the search-side relaxation is `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)`.
+
 ## Customize violation aggregation and repair
 
 `Problem` evaluates constraints and decides feasibility from their definitions. It does not aggregate violations or correct objective values.

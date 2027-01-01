@@ -55,7 +55,7 @@ Optimizerコンストラクタは`algorithm`、`surrogate`、`acquisition`引数
 Plannerがスコアを必要とする場合（`sl.evaluation_planner.Ratio`、`sl.evaluation_planner.TopK`）や、FeedbackBuilderが予測を必要とする場合（`sl.feedback.Predicted`）、`sl.strategy.GenerationBased`は最後の世代の候補も予測します。スコアを付けるのは、Plannerが必要とする場合だけです。`gen_ctrl > 0`では、サロゲートがラベル、順位、制約値ではなく目的値を予測する必要があります（[sl.surrogate.training_set.TrainingSet](../surrogate_modeling/training_set.md)を参照）。`gen_ctrl=0`では先にサロゲートを学習します。スコアを必要とするPlannerには、サロゲートマネージャーと獲得関数が必要です。
 `Problem.hard_max_fe`は提出する評価行の上限です。戦略は、残りの予算に収めるために、アルゴリズムが作った候補やPlannerが選んだ計画を切り詰めません。計画を作った後、評価数（複製を含む）が残りの予算を超える場合は、その世代を評価せず、`hard_max_fe`で終了し、`tell`には値を渡しません。予算にちょうど収まる計画は全体を評価して課金します。そのため、`sl.strategy.GenerationBased`と`sl.evaluation_planner.TopK`や`sl.evaluation_planner.Ratio`の組み合わせでは、選んだ計画が収まらないときに予算が使われずに残ることがあります。
 `sl.strategy.Direct`はサロゲートを一切使わない比較対象です。
-定常状態の非同期実行では、`sl.strategy.SteadyState`と`sl.evaluator.Async`を組み合わせ、`Optimizer.create_runtime(evaluator=...)`に渡します。
+定常状態の非同期実行では、`sl.strategy.SteadyState`と`sl.evaluator.Async`を組み合わせ、`Optimizer.create_runtime(evaluator=...)`に渡します。`sl.strategy.SteadyState`は、保留中のaskが1つしかないアルゴリズムや作業中の個体群の全行を更新するアルゴリズム（`PSO`など）を拒否します。そのようなアルゴリズムには`sl.strategy.Direct()`と`sl.evaluator.Async`を使います。
 
 ## どのStrategyを選ぶか
 

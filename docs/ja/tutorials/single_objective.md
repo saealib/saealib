@@ -64,7 +64,7 @@ print(result.gen)  # completed generations
 評価回数を明示的に制限するには、次のように指定します。
 
 ```python
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, max_fe=500, seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, max_fe=500, seed=0)
 ```
 
 ## コンポーネントの切り替え
@@ -85,7 +85,7 @@ result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, max_fe=500, seed=0)
 | `'PSO'` | `sl.algorithm.PSO` | 粒子の速度更新による探索 |
 
 ```python
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, algorithm="PSO", seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, algorithm="PSO", seed=0)
 ```
 
 ### Surrogate
@@ -97,7 +97,7 @@ result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, algorithm="PSO", seed=0
 | `'rbf'` | `sl.surrogate.RBF` + `sl.surrogate.manager.Local`（既定） | ガウスRBFカーネルによる近傍点の局所フィット |
 
 ```python
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, surrogate="rbf", seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, surrogate="rbf", seed=0)
 ```
 
 ### 評価戦略
@@ -111,7 +111,7 @@ result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, surrogate="rbf", seed=0
 | `'ps'` | `sl.strategy.PreSelection` | 大量の候補をサロゲートで絞り込み、上位`n_select`個だけを真に評価する |
 
 ```python
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, strategy="ib", seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, strategy="ib", seed=0)
 ```
 
 `minimize()` の既定構成では足りない場合は、各コンポーネントを個別に構成して `Optimizer` に登録できます。[Optimizerを低レベルAPIで組み立てる](lowlevel_api.md) では、Terminationの複数条件や `iterate()` による世代ごとの進捗取得も扱います。

@@ -142,7 +142,11 @@ class MyCustomSurrogate(sl.surrogate.Surrogate):
     def __init__(self, alpha: float = 1.0):
         self.alpha = alpha
 
-    ...
+    def fit(self, train_x, train_y):
+        raise NotImplementedError
+
+    def predict(self, test_x):
+        raise NotImplementedError
 ```
 
 `get`, `build`, and `to_spec` are not exposed at the top level; use `sl.registry.get`, `sl.registry.build`, and `sl.registry.to_spec`.

@@ -6,76 +6,387 @@ page_type: guide
 
 # Migration guide
 
-This page maps the public API of earlier `0.2.0` betas (baseline commit
-`df97a8bb7`) to the current public API. Components, their base classes, and
-controllers now live in singular kind modules and are used through
-`import saealib as sl`, for example `sl.crossover.SBX` instead of
-`sl.CrossoverSBX` or `sl.crossover.CrossoverSBX`. Entry points, events,
-commands, problem definitions, termination conditions, exceptions, and shared
-data types remain at the root.
+This page helps users of saealib 0.1.0 upgrade to 0.2.0b1. It also retains the mapping tables for names used in earlier 0.2.0 development snapshots at the end.
 
-Old Python names have no working aliases. Importing a retired module path,
-including with `importlib.util.find_spec()`, raises `ModuleNotFoundError` whose
-message names the new location, or states that the name is no longer public when
-it has no replacement; a `from` import of a retired name fails the same way.
-Reading a retired attribute or method raises `AttributeError`, assigning or
-declaring a retired built-in component attribute raises `ConfigurationError`,
-and passing a retired constructor or function keyword such as
-`feedback_builder=`, `history_channels=`, or `channels=` raises `TypeError`;
-these name the current spelling. Registry lookups and spec building raise
-`ValidationError` with the current registry name or location. Names with no
-public replacement, such as the former `saealib.space.representation` names,
-report that they are no longer public instead of giving a destination. The 62
-short registry names that earlier `0.2.0` betas registered are historical built-in names:
-unqualified occurrences are converted only for those 62 names, and `register()`
-refuses them and points to their module-qualified built-in names. Custom
-components keep their own class names, module paths, parameters, and attributes.
+In a fresh environment, pin this beta first; an exact version installs without `--pre`: `pip install "saealib==0.2.0b1"`. Upgrade an existing 0.1.0 installation with `pip install --upgrade "saealib==0.2.0b1"`. The unpinned commands `pip install --pre saealib` and `pip install --upgrade --pre saealib` follow the latest eligible pre-release, but `--pre` also allows pre-releases of dependencies: at the time of writing it selected `scipy 2.0.0rc1` instead of the stable `scipy 1.18.1`. Running an unpinned `pip install --pre saealib` over an existing 0.1.0 installation can also leave 0.1.0 in place because it already satisfies the requirement.
 
-Built-in log messages use the public module logger names `saealib.surrogate`
-(surrogate numerical warnings and debug messages) and `saealib.callback`
-(generation progress and warning messages). Configure those loggers: settings
-on the earlier module names `saealib.surrogate.rbf` or
-`saealib.callback.handlers` have no effect.
+Python 3.10 support is dropped in 0.2.0 (Python 3.10 reached end of life in October 2026); 0.2.0 supports Python 3.11 through 3.15, and Python 3.10 users should stay on 0.1.0.
 
-Saved presets are different: `load_preset()`, `minimize()`, `maximize()`, and
-`Optimizer.from_problem_file(..., preset=...)` read preset documents with
-`schema_version` 1, 2, or 3 (an omitted version is read as 1) and convert them
-once to `schema_version: 4` at the read boundary, before validation. The
-conversion covers the names in the generated tables below and the moved
-`feedback_builder` key on the strategy constructors that renamed it; ordinary
-string values, `$literal` keys and bare string values, user module paths, and
-`shared` values are left as written.
-Unqualified component names are converted only for the 62 historical registry
-names, so user components whose names resemble renamed names keep their names.
-Schema version 4 documents are used as written, and registered custom components
-keep their names and parameters. Saving writes the current form with
-`schema_version: 4`. Only names are repaired: a changed argument or behaviour
-still raises its normal error. Random streams are derived from positions in the
-component tree, so custom feedback that draws random numbers can produce
-different values for the same seed because its position changed from
-`strategy.feedback_builder` to `strategy.feedback`.
+0.2.0b1 is a breaking release. It replaces the 0.1.0 pipeline and stage assembly with component roles, a constructor-based `Optimizer`, and a `Runtime` whose changes take effect at commit points. Components move from the root package to kind modules and use `import saealib as sl`; for example, `sl.algorithm.GA` replaces `sl.GA`, `sl.crossover.SBX` replaces `sl.CrossoverSBX`, and `sl.surrogate.RBF` replaces `sl.RBFSurrogate`. Entry points, events, commands, problem definitions, termination conditions, and exceptions remain at the root. Shared framework types live in `saealib.core` (for example `sl.core.OptimizationState`), evaluator interface types in `saealib.evaluator` (for example `sl.evaluator.EvaluationResult`), and transition types in `saealib.transition`. No working aliases are kept for retired Python names.
 
-Experiment configuration YAML read by `ExperimentConfig.from_yaml()` and HDF5
-trial metadata read by `read_hdf5_trial()` convert the earlier top-level
-`history_channels` key to `record` at the read boundary; both refuse a document
-that contains both `history_channels` and `record`. Preset files referenced by
-an experiment use the same preset conversion when the trial optimizer is
-built. New experiment configuration files, trial `meta.json` files, and HDF5
-metadata write `record`; the library does not read or convert existing
-`meta.json` files.
+## Start from the high-level API
 
-Standalone exports are not converted: `Configuration.to_spec()` and
-`registry.to_spec()` produce unversioned specs that use current public paths or
-names. `build_from_spec()`, `registry.build()`, and `registry.get()` do not
-convert earlier names; they raise `ValidationError` that names the current
-destination when the earlier name is known, and report an unknown name or path
-otherwise. String constants that were exported from the root are replaced by
-their literal values.
+`minimize()` and `maximize()` keep their call shape for ordinary problems. The 0.1.0 README Quick Start runs unchanged on 0.2.0b1, but the result for the same seed differs; see [Changes that do not raise an error](#changes-without-error):
 
-The tables below are generated from the public API of the baseline commit and
-the current source. They cover changed public modules, names, paths, registry
-names, signatures and keyword arguments, members and diagnostics, saved
-settings, and removed string constants. Old examples appear only on this page.
+```python
+import numpy as np
+from saealib import minimize
+
+
+def sphere(x):
+    return np.sum(x**2)
+
+
+result = minimize(
+    sphere,
+    dim=5,
+    lb=[-5.0] * 5,
+    ub=[5.0] * 5,
+    max_fe=500,
+    seed=0,
+)
+
+print(result.x, result.f)
+```
+
+Replace `history_channels=` with `record=`. `max_fe` is a soft limit checked between steps: a started step can exceed it, and all initial candidates are evaluated even when there are more than `max_fe`. Set `Problem.hard_max_fe` for a strict limit that is never exceeded. In 0.1.0, `saealib.FidelityEvaluation` and `saealib.FidelityPromotion` were exported from the root and `saealib.policies`; they are now `sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion`, which remain importable, but any configuration containing them is refused before a run with `ConfigurationError` (`fidelity_planner_unavailable`). Use a custom `sl.evaluation_planner.EvaluationPlanner` until they are replaced.
+
+## Optimizer and Runtime
+
+`Optimizer` takes components as constructor arguments and `create_runtime()` takes the run settings; the 0.1.0 methods that configured them on the optimizer are removed. Pass `strategy`, `algorithm`, `surrogate`, `acquisition`, `initializer`, `termination`, `comparator`, `repair`, `violation_aggregator`, and `shared` to `Optimizer(...)`, create a runtime with `create_runtime(seed=..., evaluator=..., record=...)`, and read results with `runtime.result()`. Use `saealib.save_preset(optimizer, path)` instead of the old method; load presets with `sl.load_preset(preset)` and pass the returned arguments to `Optimizer(...)`, or use `Optimizer.from_problem_file(path, preset=...)` for a problem file. The table maps each removed 0.1.0 method.
+
+| 0.1.0 method | 0.2.0b1 replacement |
+|---|---|
+| `set_algorithm()`, `set_surrogate_manager()`, `set_acquisition()`, `set_strategy()`, `set_initializer()`, `set_termination()` | Pass the component to `Optimizer(...)`: `strategy=`, `algorithm=`, `surrogate=`, `acquisition=`, `initializer=`, or `termination=` |
+| `set_surrogate(surrogate, n_neighbors=50)` | `Optimizer(..., surrogate=sl.surrogate.manager.Local(surrogate, training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=n_neighbors)), acquisition=sl.acquisition.MeanPrediction())`. In 0.1.0 this method installed both a `LocalSurrogateManager` and `MeanPrediction`. |
+| `set_evaluation_planner(planner)` | Pass `evaluation_planner=planner` to the strategy constructor |
+| `set_feedback_builder(builder)` | Pass `feedback=builder` to the strategy constructor |
+| `set_seed(seed)` | `optimizer.create_runtime(seed=seed)` |
+| `set_evaluator(evaluator)` | `optimizer.create_runtime(evaluator=evaluator)` |
+| `set_history(tables)` | `optimizer.create_runtime(record=tables)` |
+| `set_async_evaluation_scheduler(scheduler)` | Use a refilling strategy with `sl.evaluator.Async`, for example `Optimizer(problem, strategy=sl.strategy.SteadyState(...)).create_runtime(evaluator=sl.evaluator.Async(sl.evaluator.Serial(), max_workers=..., max_pending=...))`. A refilling `sl.strategy.SteadyState` refuses an algorithm that has a single pending ask or updates every row of the working population, such as `PSO`; the refusal points to `sl.strategy.Direct()`, which waits for its proposal and can run such an algorithm with `sl.evaluator.Async(...)` |
+| `set_preset(preset)` | `sl.load_preset(preset)` returns keyword arguments for `Optimizer(...)` (or `{"optimizer": ...}` for a top-level optimizer preset); use `Optimizer.from_problem_file(path, preset=...)` for a problem file |
+| `save_preset()` | `saealib.save_preset(optimizer, path)` |
+| `set_instance_name(name)` | Removed; there is no replacement |
+| `run()`, `iterate()` | `runtime.run()`, `runtime.iterate()`, and `runtime.step()` on the runtime from `create_runtime()` |
+| `run_from()`, `iterate_from()` | Removed with checkpoint save and resume; start a fresh run with `runtime.run()` or `runtime.iterate()` |
+| `resolve_defaults()` | Removed; `create_runtime()` fills defaults and prepares the configuration, and `Optimizer.validate()` and `diagnose()` report findings |
+
+For example, `optimizer.create_runtime(seed=0, evaluator=sl.evaluator.Serial(), record=["summary", "evaluation"])` replaces `set_seed(0)`, `set_evaluator(SerialEvaluator())`, and `set_history(["summary", "evaluation"])`.
+
+Before (0.1.0):
+
+```python
+import numpy as np
+from saealib import (
+    GA,
+    IndividualBasedStrategy,
+    MeanPrediction,
+    Optimizer,
+    Problem,
+    Termination,
+    max_fe,
+)
+from saealib.operators import (
+    CrossoverBLXAlpha,
+    MutationUniform,
+    SequentialSelection,
+    TruncationSelection,
+)
+from saealib.surrogate import GaussianKernel, LocalSurrogateManager, RBFSurrogate
+
+problem = Problem(
+    lambda x: np.sum(x**2),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+optimizer = (
+    Optimizer(problem, seed=0)
+    .set_algorithm(
+        GA(
+            crossover=CrossoverBLXAlpha(0.7, 0.4),
+            mutation=MutationUniform(0.3),
+            parent_selection=SequentialSelection(),
+            survivor_selection=TruncationSelection(),
+        )
+    )
+    .set_surrogate_manager(
+        LocalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
+    )
+    .set_acquisition(MeanPrediction())
+    .set_strategy(IndividualBasedStrategy(evaluation_ratio=0.1))
+    .set_termination(Termination(max_fe(500)))
+)
+state = optimizer.run()
+```
+
+After (0.2.0b1):
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: np.sum(x**2),
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-5.0] * 3,
+    ub=[5.0] * 3,
+)
+optimizer = sl.Optimizer(
+    problem,
+    algorithm=sl.algorithm.GA(
+        crossover=sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
+        mutation=sl.mutation.Uniform(prob=0.3),
+        parent_selection=sl.parent_selection.Sequential(),
+        survivor_selection=sl.survivor_selection.Truncation(),
+    ),
+    surrogate=sl.surrogate.manager.Local(
+        sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
+    ),
+    acquisition=sl.acquisition.MeanPrediction(),
+    strategy=sl.strategy.IndividualBased(evaluation_ratio=0.1),
+    termination=sl.Termination(sl.max_fe(500)),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+    result = runtime.result()
+print(result.fe, result.x, result.f)
+```
+
+`runtime.run()` returns the final observation, `runtime.iterate()` yields advancing observations, and `runtime.step()` advances once. Change components or parameters with `runtime.request(...)`, `runtime.optimizer.pending`, or a controller registered with `runtime.add_controller(...)`; the change applies at the next commit point.
+
+## Module paths from 0.1.0
+
+These 0.1.0 paths changed or were removed. Unless a row says the module remains, they are not importable in 0.2.0b1. The four 0.1.0 subtrees `saealib.operators`, `saealib.policies`, `saealib.execution.initializer`, and `saealib.execution.evaluator` are registered in the import finder, so importing any path in them, including the 61 0.1.0 class paths used by saved presets, raises `ModuleNotFoundError` naming the current public destinations. Other 0.1.0-only module paths in the table are not registered and raise a plain `ModuleNotFoundError` without a destination; use the current paths in the table. The tables later on this page also cover 0.1.0 names inside `saealib.acquisition`, `saealib.callback`, `saealib.surrogate`, `saealib.comparators`, `saealib.strategies`, and `saealib.operators`.
+
+| 0.1.0 path | Current path |
+|---|---|
+| `saealib.optimizer` | `saealib.Optimizer`, `saealib.execution.optimizer` |
+| `saealib.policies` | `saealib.evaluation_planner`, `saealib.feedback` |
+| `saealib.policies.evaluation` | `saealib.evaluation_planner` |
+| `saealib.policies.feedback` | `saealib.feedback` |
+| `saealib.stages`, `saealib.pipeline` | Removed; use component roles, strategies, controllers, transitions, and `Runtime` |
+| `saealib.context` | `saealib.core.OptimizationState` (also `Result.ctx`) |
+| `saealib.defaults` | `saealib.load_preset`, `saealib.save_preset`; bundled presets are internal |
+| `saealib.operators` | `saealib.crossover`, `saealib.mutation`, `saealib.parent_selection`, `saealib.survivor_selection`, `saealib.algorithm`, `saealib.repair` |
+| `saealib.operators.crossover`, `deap_crossover`, `pymoo_crossover` | `saealib.crossover` |
+| `saealib.operators.mutation`, `deap_mutation`, `pymoo_mutation`, `representation` | `saealib.mutation` |
+| `saealib.operators.selection` | `saealib.parent_selection`, `saealib.survivor_selection` |
+| `saealib.operators.dedup` | `saealib.algorithm` |
+| `saealib.operators.repair` | `saealib.repair` |
+| `saealib.islands` | `saealib.execution.Islands` (also `saealib.Islands`) |
+| `saealib.profiles`, `saealib.profiles.vector` | Removed; the standard vector behavior is built in |
+| `saealib.utils.indicators` | `saealib.indicators` (also root functions such as `saealib.hypervolume`) |
+| `saealib.utils.weight_vectors` | `saealib.indicators`, `saealib.uniform_weight_vectors` |
+| `saealib.core.contracts`, `saealib.core.compiler`, `saealib.core.state` | No longer public; use `saealib.component` roles and `saealib.core` shared types |
+| `saealib.checkpoint` | Module remains, but saving and resuming are unsupported |
+
+For example, `from saealib.operators import CrossoverSBX, MutationPolynomial, SequentialSelection, TruncationSelection` becomes `sl.crossover.SBX`, `sl.mutation.Polynomial`, `sl.parent_selection.Sequential`, and `sl.survivor_selection.Truncation`.
+
+## Remaining 0.1.0 API changes
+
+- `ConstraintHandler`, `StaticToleranceHandler`, `EpsilonConstraintHandler`, and `GradientRepairHandler` are removed. Passing `handler=`, `comparator=`, `eps_cv=`, or `eps_obj=` to `Problem` raises `ValidationError` naming the replacement. Assigning the same attributes on a `Problem` after construction (`problem.comparator = ...`, `problem.eps_cv = ...`, `problem.handler = ...`, `problem.eps_obj = ...`) is also refused with `ValidationError`; pass `comparator=`, `repair=`, or `violation_aggregator=` to `Optimizer(...)` or to `minimize()`/`maximize()` instead, and set `constraint_rule` and `eps_obj` on the comparator.
+
+| 0.1.0 | 0.2.0b1 |
+|---|---|
+| `ConstraintHandler`, `StaticToleranceHandler` | Omit the handler; constraints define their own tolerances (`EqualityConstraint(tolerance=...)` defaults to `1e-4`, was `1e-6`) and the comparator rule's `eps_cv` defaults to `0`, was `1e-6`. Configure extras with `Optimizer(repair=..., violation_aggregator=..., comparator=...)` |
+| `EpsilonConstraintHandler(schedule)` | `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=...)` on the comparator's `constraint_rule` and `sl.controller.EpsilonSchedule` registered with `runtime.add_controller()`; `linear_epsilon_schedule` and `exponential_epsilon_schedule` remain. For the old `|h|` / squared-`g` aggregation, use a `sl.problem.ViolationAggregator` reading raw `g` while keeping the equality tolerance |
+| `GradientRepairHandler()` | `Optimizer(repair=sl.repair.Gradient(...))` |
+| `Problem(comparator=..., eps_cv=..., eps_obj=...)` | `Optimizer(comparator=...)`, `minimize(comparator=...)`, or `maximize(comparator=...)`; set `constraint_rule` and `eps_obj` on that comparator |
+
+- Stage, pipeline, and graph-extension APIs (`Stage`, `Pipeline`, `Branch`, `Loop`, `Repeat`, `Condition`, `stage_component`, and the stage classes) are removed. Subclass `sl.component.Component` and implement role methods: `Algorithm.ask()`/`tell()`, `OptimizationStrategy.propose()`/`apply_results()`, `Initializer.initial_candidates()`, `Surrogate.fit()`/`predict()`, `AcquisitionFunction.prepare()`/`evaluate()`, `FeedbackBuilder.build()`, `EvaluationPlanner.plan()`, and `Repair.repair()`. Use `sl.transition` types and `Runtime` requests for mid-run changes. A custom initializer that still defines the 0.1.0 `initialize()` hook does not run; defining only that hook raises `NotImplementedError` naming `initialize()` and the replacement `initial_candidates(population, archive, *, limit) -> Population`. Implement `initial_candidates()` instead.
+- `IslandModel` is renamed `sl.execution.Islands` (also `sl.Islands`). `ThreadPoolEvaluator` is removed; use `sl.evaluator.Async(sl.evaluator.Serial())` or `sl.evaluator.Joblib`. The other evaluator names move to `saealib.evaluator` as listed in the tables below.
+- Evaluators return raw `f` and `g`; `EvaluationResult` no longer has `cv`, and the run derives `cv` with `violation_aggregator`. `Problem.evaluate()` returns raw objective values and `Problem.evaluate_constraints()` returns raw `g`.
+- `Problem.direction` is the only direction. Comparators, acquisition functions, and `default_comparator` no longer take `direction` in their constructors. Pass `direction=` to `sort_population()`, `rank_population()`, `compare_population()`, `prepare()`, and `evaluate()` for direct calls outside a run. `weights` are importance values for objectives and remain non-negative; replace `weights=[-2.0, 1.0]` with `weights=[2.0, 1.0]` and put the direction on the `Problem`.
+- For `sl.mutation.Uniform`, `sl.mutation.Gaussian`, `sl.mutation.Polynomial`, `sl.mutation.IntegerUniform`, and `sl.mutation.Categorical`, `prob` is keyword-only and `prob_var` is the chance per variable. Replace `MutationUniform(0.3)` with `sl.mutation.Uniform(prob=0.3)` or use `prob_var=` to change each variable with a chosen chance. `sl.mutation.Swap` and `sl.mutation.Sequence` still accept `prob` positionally and have no `prob_var` keyword.
+- `History(channels=)`, `History.channel()`, and `channel=` on history methods are `History(tables=)`, `History.table()`, and `table=`. `history_channels=` and saved experiment keys are `record`. `Result.history_series(channel=)` and `plot_history(channel=)` take `table=`.
+- Prediction `channels` are `quantities`, `PredictionChannel` is `PredictedQuantity`, and `SurrogatePrediction.select_channel()` is `select_quantity()`. The strategy argument `feedback_builder=` and position `strategy.feedback_builder` are `feedback=` and `strategy.feedback`.
+- Custom training sets declare `target_kind` (`"objective"`, `"score"`, or `"constraint"`). Custom acquisition functions declare `accepts` and `requires_uncertainty`, and `quantities` names the prediction quantities read (default `("objective",)`). Custom surrogate managers that define `predict()` declare `predicts` and `provides_uncertainty`. Custom comparators opt into extra constraint value columns with `accepts_extra_values = True`.
+- Surrogates, nearest-neighbor training sets, and acquisition functions read variables scaled by their bounds by default, and `sl.surrogate.SklearnGPR` and `sl.acquisition.ParEGO` read scaled objectives. `with_transform(x=None, f=None)` or `minimize(transform={"x": None, "f": None})` keeps the units of the problem.
+- Random streams are derived from component positions. The default results for the same seed also differ from 0.1.0; see [Changes that do not raise an error](#changes-without-error). Custom feedback that draws random numbers can produce different values for the same seed after moving from `strategy.feedback_builder` to `strategy.feedback`. Component `seed` values, controller `self.rng`, and wrapped pymoo engine seeds each affect their own stream.
+- New behavior in 0.2.0b1 includes named archives (`main`, `pareto`, evaluations, and method archives), shared values between components (`Optimizer(shared=...)`, `self.shared`), read-only component `self.progress` counters, constraint-aware acquisition references, computed constraints, `Result.feasible`, `Result.best()`/`front()`, and rollback of failed role calls and steps. See `CHANGELOG.md` for the full list.
+
+
+(changes-without-error)=
+## Changes that do not raise an error
+
+The following changes take effect without an error or warning. The values are for the same code and seed.
+
+| Change | 0.1.0 | 0.2.0b1 | Notes and reproduction |
+|---|---|---|---|
+| Same seed, README Quick Start | `0.0049` | `0.0029` | For the sphere with `dim=5`, `lb=[-5.0]*5`, `ub=[5.0]*5`, `max_fe=500`, `seed=0`, `result.f` is `[0.00492286]` in 0.1.0 and `[0.00288361]` in 0.2.0b1. Reproducibility is within a version; compare results with the same version. |
+| `EqualityConstraint` tolerance | `1e-6` | `1e-4` | `sl.EqualityConstraint(lambda x: x[0] - 0.5).tolerance` is `0.0001`; `violation_from_value(5e-5)` changes from `4.9e-5` to `0.0`. `sl.PymooProblem(..., eq_tolerance=...)` has the same default. Pass `tolerance=1e-6` or `eq_tolerance=1e-6` to keep 0.1.0 behavior. |
+| Constraint violation allowance `eps_cv` | `Problem.eps_cv = 1e-6` | `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=0.0)` | The value is now on the comparator's `constraint_rule`: `sl.comparator.constraint_rule.FeasibilityFirst().eps_cv == 0.0`. Pass `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=1e-6)` to keep 0.1.0 behavior. |
+| Function input for an integer-only problem | `float64` | `int64` | Objective and constraint functions receive integer arrays when every variable is an `IntegerVariable`. `x[0] = x[0] + 0.5` now truncates; the example below returns `x=[1., 0., 1.]`, `f=[2.]`, while the same point without truncation evaluates to `f=[3.25]`. Copy `x` to float when fractional arithmetic is needed, or use continuous variables. |
+| Default surrogate on a constrained problem | learns objective values only | learns objective and constraint values | The default `Optimizer`/`minimize` manager resolves `targets=['f', 'g']`. An explicit objective-only `sl.surrogate.manager.Local(...)` is honored, but preparation reports `constraints_not_learned`. Results and computation time change. |
+| Replacement for `EpsilonConstraintHandler` aggregation | equality `\|h\|`, inequality `max(0, g - threshold)**2`, summed | sum of per-constraint violations (`max(0, \|h\| - tolerance)` and `max(0, g - threshold)`) | For raw values `h=0.2` and `g=0.2`, the old aggregation is `0.24` and the new default sum is `0.3999` with tolerance `1e-4`. The same schedule now changes `comparator.constraint_rule.eps_cv` and relaxes differently. Use a `sl.problem.ViolationAggregator` over raw `g` to restore the old aggregation; the [Constraints concept](concepts/problem_and_ranking/constraints.md) has the example. |
+| Explicit `length_scale` units | problem variable units | variables scaled to unit range | `Gaussian(length_scale=2.0)` gives `f=[0.00051952]` in the new scaled units; in problem units (or with `transform={"x": None, "f": None}`) it gives `f=[0.01039741]`. `length_scale=0.2` in scaled units matches `2.0` on bounds of width 10. Saved 0.1.0 values are read in the new units without conversion. |
+| `f_target` and `stalled` | consider all archived rows | consider feasible rows only | On a constrained problem whose low-objective region is infeasible, `f_target(0.5) \| max_fe(100)` stopped at `fe=10` in 0.1.0 on an infeasible row and runs to `fe=100` in 0.2.0b1. `stalled` returns false and records no history until a feasible row appears; combine either condition with a limit such as `max_fe(...)`. |
+| Initial candidates with `RepeatedEvaluation(3)` | evaluated once | evaluated three times | With four initial candidates and `max_fe(4)`, `sl.evaluation_planner.Repeated(1)` charges `fe=4` and `Repeated(3)` charges `fe=12`; 0.1.0 charged `fe=4` for both. A hard budget smaller than the replicate count is refused. |
+| `MeanPrediction().score()` outside a run | `[1., 2., 3.]` | `[-1., -2., -3.]` | A direct `score()` treats a component without a direction as minimizing every objective: `SurrogatePrediction.objective(np.array([[1.], [2.], [3.]]))` scores as `[-1., -2., -3.]`. Inside a run the problem direction applies; for a direct call use `evaluate(..., direction=...)`. |
+
+Reproduce rows 2, 4, 7, and 10:
+
+```python
+import numpy as np
+import saealib as sl
+
+print(sl.EqualityConstraint(lambda x: x[0] - 0.5).tolerance)  # 0.0001
+
+
+def g(x):
+    x = x.copy()
+    x[0] = x[0] + 0.5
+    return float(np.sum(x**2))
+
+
+problem = sl.Problem(
+    g,
+    dim=3,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    variables=[sl.IntegerVariable(0, 10)] * 3,
+)
+result = sl.minimize(problem, max_fe=40, seed=0)
+print(result.x, result.f)  # [1. 0. 1.] [2.]
+
+
+def run(length_scale, **options):
+    problem = sl.Problem(
+        lambda x: np.sum(x**2),
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0] * 3,
+        ub=[5.0] * 3,
+    )
+    return sl.minimize(
+        problem,
+        max_fe=60,
+        seed=0,
+        surrogate=sl.surrogate.RBF(
+            kernel=sl.surrogate.rbf_kernel.Gaussian(length_scale=length_scale)
+        ),
+        **options,
+    ).f
+
+
+print(run(2.0))  # [0.00051952]
+print(run(2.0, transform={"x": None, "f": None}))  # [0.01039741]
+print(run(0.2))  # [0.01039741]
+
+prediction = sl.SurrogatePrediction.objective(np.array([[1.0], [2.0], [3.0]]))
+print(sl.acquisition.MeanPrediction().score(prediction))  # [-1. -2. -3.]
+```
+
+Reproduce rows 8 and 9:
+
+```python
+import numpy as np
+import saealib as sl
+
+problem = sl.Problem(
+    lambda x: float(np.sum(x**2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+    constraints=[sl.InequalityConstraint(lambda x: 1.0 - x[0])],
+)
+optimizer = sl.Optimizer(
+    problem,
+    initializer=sl.initializer.LHS(8, 4),
+    termination=sl.f_target(0.5) | sl.max_fe(100),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+    print(runtime.result().fe)  # 100
+
+for k in (1, 3):
+    problem = sl.Problem(
+        lambda x: float(np.sum(x**2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    optimizer = sl.Optimizer(
+        problem,
+        strategy=sl.strategy.Direct(
+            evaluation_planner=sl.evaluation_planner.Repeated(k)
+        ),
+        initializer=sl.initializer.LHS(4, 2),
+        termination=sl.max_fe(4),
+    )
+    with optimizer.create_runtime(seed=0) as runtime:
+        runtime.run()
+        print(k, runtime.result().fe)  # 1 4, then 3 12
+```
+
+## Changes that raise an error
+
+- An objective or constraint function that returns `NaN` now fails the evaluation with `ValueError` and follows `on_failure` and `retry_limit` when configured. In 0.1.0 `DirectStrategy` ran to the end and could return `nan`. A `NaN` constraint value no longer counts as satisfied; infinite values remain valid.
+
+## Replaced access paths
+
+These common 0.1.0 expressions now raise an error. Use the replacement path instead.
+
+| 0.1.0 usage | 0.2.0b1 error | Replacement |
+|---|---|---|
+| `optimizer.cbmanager.register(...)` | `'Optimizer' object has no attribute 'cbmanager'` | `runtime.callbacks.register(...)` |
+| `optimizer.surrogate_manager.last_accuracy` | `'Optimizer' object has no attribute 'surrogate_manager'` | `runtime.optimizer.strategy.surrogate_manager.last_accuracy` on a strategy that has that child, such as `sl.strategy.IndividualBased` |
+| A custom `Mutation` or `Crossover` that calls the `rng` argument directly | `'NoneType' object has no attribute 'random'` | Inside a run the operator role method receives `rng=None`; use `self.rng`, or `rng if rng is not None else self.rng` |
+| `IslandModel(...).run()` | `module 'saealib' has no attribute 'IslandModel'`; `'Islands' object has no attribute 'run'` | `islands = sl.Islands([...], problem=problem)`; run it with `with islands.create_runtime(seed=0) as runtime: runtime.run()` |
+| Reading `problem.eps_cv` | `'Problem' object has no attribute 'eps_cv'` | Report feasibility with `result.feasible` or per-constraint `violation_from_value()` as in the [constraints tutorial](tutorials/constraints.md); the search-side relaxation is `comparator.constraint_rule.eps_cv` |
+| Reading `ctx.lb`, `ctx.ub`, `ctx.dim`, `ctx.rng`, or `ctx.history` in a callback or component | `'OptimizationState' object has no attribute 'lb'` (and `ub`, `dim`, `rng`, `history`) | Use `state.problem.lb`, `state.problem.ub`, and `state.problem.dim`; in a component use `self.rng`; for history use `result.history`. Callback `event.ctx` is the same `OptimizationState` observation, and role methods no longer receive a `ctx` parameter |
+| `event.archive.delete(...)` in a callback | `a published collection view has no attribute 'delete'` | No replacement: observations and published collections are read-only. Change working collections through components, strategies, transitions, `runtime.request(...)`, or `pending` before publication |
+
+(role-method-arguments)=
+## Role method arguments
+
+A class that keeps a 0.1.0 role signature is refused at class definition with `ConfigurationError` (`role_signature_mismatch`). `ctx` was removed from role methods; use `self.problem`, `self.rng`, `self.progress`, `self.shared`, and `self.archives` instead. The table compares the 0.1.0 base-class signatures with the 0.2.0b1 ones; optional trailing parameters may be omitted or absorbed by `**kwargs` as described in [Custom components](tutorials/custom_components.md).
+
+| Role or method | 0.1.0 | 0.2.0b1 |
+|---|---|---|
+| `Algorithm.ask` | `ask(self, request, state)` | `ask(self, population, archive, *, n_offspring, comparator)` |
+| `Algorithm.tell` | `tell(self, feedback, state)` | `tell(self, population, offspring, feedback, *, comparator)` |
+| `Initializer` | `initialize(self, provider, problem)` | `initial_candidates(self, population, archive, *, limit)` |
+| `ParentSelection.select` | `select(self, ctx, population, n_pair, n_parents, rng=np.random.default_rng())` | `select(self, population, n_pair, n_parents, rng=None, *, comparator)` |
+| `SurvivorSelection.select` | `select(self, ctx, pool, n_survivors)` | `select(self, pool, n_survivors, rng=None, *, first_child=None, comparator)` |
+| `TrainingSet.build` | `build(self, archive, population, ctx, candidate_x=None)` | `build(self, archive, population, candidate_x=None, *, comparator=None, feature_encoder=None)` |
+| `FeedbackBuilder.build` | `build(self, candidates, prediction, evaluation, evaluated_indices, ctx)` | `build(self, candidates, prediction, evaluation, evaluated_indices, problem=None, *, population, comparator)` |
+| `EvaluationPlanner.plan` | `plan(self, candidates, acquisition, ctx)` | `plan(self, candidates, acquisition)` |
+| `Comparator` | `compare(self, fa, cv_a, fb, cv_b)`; `compare_population(self, population, idx_a, idx_b)`; constructor takes `weights`, `eps_cv`, `eps_obj`, and optional `direction` | `order(self, group)`; `compare(self, group, idx_a, idx_b)`; `compare_population(..., *, direction=None)`; `sort_population(..., *, direction=None)`; constructor takes `weights`, `eps_obj`, and keyword-only `constraint_rule`, with no `direction` or `eps_cv` |
+| `OptimizationStrategy` | `step(self, ctx, provider)`, `build_pipeline(provider)`, `build_graph(provider)` | `propose(self, population, archive, *, limit, comparator=None)`; `apply_results(self, results, population, archive, *, comparator=None)` |
+| `AcquisitionFunction` | `prepare(self, archive, ctx=None)`; `evaluate(self, candidates_x, prediction, archive, ctx=None, *, prepared=...)` | `prepare(self, archive, rng=None, *, direction=None)`; `evaluate(self, candidates_x, prediction, archive, rng=None, *, prepared=..., direction=None)`; declared attributes `accepts`, `requires_uncertainty`, and `quantities` |
+| `SurrogateManager` | `fit(self, archive, ctx=None)`; `predict(self, candidates_x, archive, ctx=None, *, refit=True)` | `fit(self, archive, *, population=None, comparator=None, feature_encoder=None)`; `predict(self, candidates_x, archive, *, refit=True, population=None, comparator=None, feature_encoder=None)` |
+| `Surrogate.post_fit` hook | third argument is `OptimizationState` (`ctx`) | third argument is `self.progress` (`Progress`) |
+| `Repair.repair` | handler classes such as `GradientRepairHandler` | `repair(self, x, *, constraints, lb, ub)` |
+| `TerminationCondition` | `__call__(self, ctx)` | `is_terminated(self, state)`; `condition(ctx)` remains an ordinary entry forwarding the state |
+| `Mutation` / `Crossover` `rng` parameter | default is a fresh `np.random.default_rng()` | default is `None`, which draws from `self.rng` bound to the operator |
+
+The following 0.1.0 public names are removed in 0.2.0b1: `AsyncEvaluationScheduler`, `AskTellAlgorithm`, `Proposer`, `ProposalRequest`, `FeedbackConsumer`, `PollResult`, `RuntimeFactory`, `RuntimeRegistry`, `EvaluationPlanState`, `StatePatch`, `dump_preset`, and `load_defaults`. Use `sl.evaluator.Async` with a refilling strategy for asynchronous evaluation (or `sl.strategy.Direct()` for an algorithm that the refilling strategy refuses, such as `PSO`), and `saealib.save_preset(optimizer, path)` to write a preset; the remaining names have no replacement, and the current role methods replace the removed base-class and protocol names.
+
+## Saved files, lookup errors, and logging
+
+Saved presets from 0.1.0 (`schema_version: 1`, or an omitted version) and earlier 0.2.0 development schema versions 2 and 3 are converted once at the read boundary to `schema_version: 4` before validation by `load_preset()`, `minimize()`, `maximize()`, and `Optimizer.from_problem_file(..., preset=...)`. Conversion covers the component names in the tables below and all 61 0.1.0 class paths under `saealib.operators`, `saealib.policies`, `saealib.execution.initializer`, and `saealib.execution.evaluator`, as well as the moved `feedback_builder` key on strategy constructors; ordinary strings, `$literal` keys and bare string values, user module paths, and `shared` values stay as written. Presets saved by 0.1.0 GA runs with typed integer or categorical operators therefore load in 0.2.0b1, and their argument values such as `prob` are preserved. A 0.1.0 preset that stores the removed `rng` argument on a training set, such as `PairwiseComparisonSet`, still fails validation with an error naming `rng`; remove the stored argument. Unqualified built-in names convert only for the historical short registry names listed below; registered custom components keep their own names and parameters. Saving writes `schema_version: 4`, and only names are repaired: changed arguments and behavior still raise their normal errors. Schema version 4 documents are used as written.
+
+`ExperimentConfig.from_yaml()` and `read_hdf5_trial()` convert the earlier top-level `history_channels` key to `record` at the read boundary and refuse a document that contains both. Preset files referenced by an experiment use the same preset conversion. New experiment configuration files, trial `meta.json` files, and HDF5 metadata write `record`; the library does not read or convert existing `meta.json` files.
+
+`saealib.core.Configuration.to_spec()` and `saealib.registry.to_spec()` produce unversioned specs using current public paths or names and do not convert earlier names. `saealib.core.build_from_spec()`, `saealib.registry.build()`, and `saealib.registry.get()` do not convert earlier names; they raise `ValidationError` naming the current destination when an earlier name is known. Retired names have no working aliases: for names from earlier 0.2.0 development snapshots listed in the generated tables below, importing a retired module path, including with `importlib.util.find_spec()`, raises `ModuleNotFoundError` naming the new location or stating that the name is no longer public, and reading a retired attribute or method raises `AttributeError`. The four 0.1.0 subtrees `saealib.operators`, `saealib.policies`, `saealib.execution.initializer`, and `saealib.execution.evaluator` are mapped by the import finder and raise `ModuleNotFoundError` naming their current destinations; the other 0.1.0 module paths in the table above are not mapped and raise plain `ModuleNotFoundError` without a destination. Assigning or declaring a retired built-in component attribute raises `ConfigurationError`, and passing a retired constructor or function keyword raises `TypeError`. Names without a public replacement, such as the former `saealib.space.representation` names, report that they are no longer public. `register()` refuses the historical short built-in names and points to their module-qualified names.
+
+Built-in log messages use the public module loggers `saealib.surrogate` (surrogate numerical warnings and debug messages) and `saealib.callback` (generation progress and warning messages). Configure those loggers; settings on `saealib.surrogate.rbf` or `saealib.callback.handlers` have no effect.
+
+## Limits in 0.2.0b1
+
+- `sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion` (renamed from the 0.1.0 root names `saealib.FidelityEvaluation` and `saealib.FidelityPromotion`) are exported, but any configuration containing them is refused before a run with `ConfigurationError` (`fidelity_planner_unavailable`). Use a custom `sl.evaluation_planner.EvaluationPlanner` until they are replaced.
+- Saving and resuming runs is not supported. `CheckpointCallback`, `experiment.latest_checkpoint()`, `experiment.resume_trial()`, and the `checkpoint_interval` option on `ExperimentConfig` and `run_trial()` raise `ConfigurationError`. The removed `OptimizationState.save()`/`load()` and `Optimizer.save_pickle()`/`load_pickle()` methods are absent and raise `AttributeError`. Checkpoint files from 0.1.0 are not migrated. `saealib --help` still lists a `resume` subcommand, but `saealib resume --run ...` exits with a configuration error saying that saving and resuming are not supported by the runtime in this version.
+- Public names and APIs may change across 0.2.0 beta releases.
+- `max_fe` is a soft limit checked between steps and can be exceeded by a started step; `Problem.hard_max_fe` is a strict limit that is never exceeded.
+- Runtime overhead: in an observed benchmark of a 5-variable sphere with `max_fe=100` (101 actual true evaluations in each version), the median CPU time across five runs was about 1.3–1.4 s compared with about 0.8 s in 0.1.0, about 1.7 times as long. The relative overhead is most visible with cheap objective functions; timing varies by machine and Python environment.
+
+## Earlier 0.2.0 development mappings
+
+The generated tables below map public modules, names, paths, registry names, signatures, members, saved keys, and removed constants from earlier 0.2.0 development snapshots to the current API. They also cover 0.1.0 names that were shortened or moved during those changes. Old examples appear only on this page.
+
+Earlier 0.2.0 development snapshots accepted `fidelity=` on `minimize()` and `maximize()`, and exported 15 string constants from the root (the constants listed in the generated table below). Neither was part of 0.1.0: its high-level functions did not take `fidelity=`, and it did not export those constants. In 0.2.0b1, `minimize(..., fidelity=...)` and `maximize(..., fidelity=...)` raise `ValidationError` naming the removal, and those constant names are not exported; use their literal values as listed in the table.
 
 Before:
 
@@ -1182,7 +1493,7 @@ Key and setting changes used by presets, the registry, experiment configuration,
 | preset | `schema_version: 1, 2, or 3 (or omitted)` | `schema_version: 4` | Saved presets from schema versions 1-3 are converted once after reading and before validation; saving always writes version 4. |
 | preset | `feedback_builder key in a saved preset` | `feedback key in a saved preset` | The same read boundary converts component names, the feedback_builder key, and older schema versions. Only names are repaired; changed arguments still raise their normal error. Random streams are derived from positions in the component tree, so custom feedback that draws random numbers can produce different values for the same seed because its position changed from strategy.feedback_builder to strategy.feedback. |
 | registry | `unqualified built-in registry name` | `module-qualified built-in registry name` | Built-in names resolve lazily to their public module on first lookup. Custom registrations keep their class name or explicit register(name=...) name. |
-| experiment | `history_channels key in experiment YAML, trial meta.json, and HDF5 attributes` | `record key` | Older experiment files are converted at the reading boundary; new files store record. ExperimentConfig exposes the record attribute. |
+| experiment | `history_channels key in experiment YAML, trial meta.json, and HDF5 attributes` | `record key` | `ExperimentConfig.from_yaml()` and `read_hdf5_trial()` convert the earlier top-level `history_channels` key to `record` at the read boundary and refuse a document that contains both. New experiment YAML, trial `meta.json`, and HDF5 metadata write `record`; existing `meta.json` files are not read or converted. ExperimentConfig exposes the record attribute. |
 | call | `strategy keyword feedback_builder=... and position strategy.feedback_builder` | `feedback=... and position strategy.feedback` | Strategy constructors, presets, diagnostics, and positions use feedback. |
 | method | `History(channels=...), History.channel(), and channel= on History records methods` | `History(tables=...), History.table(), and table= on History records methods` | The value argument of records, append, append_block, blocks, and get is the table name. |
 | method | `SurrogatePrediction(channels=...), SurrogatePrediction.channels, and select_channel()` | `SurrogatePrediction(quantities=...), SurrogatePrediction.quantities, and select_quantity()` | PredictionChannel is renamed PredictedQuantity; acquisition declarations use quantities for the prediction quantity names. |

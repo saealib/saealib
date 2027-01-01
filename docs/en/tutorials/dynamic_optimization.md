@@ -101,7 +101,7 @@ Register the controller before the run advances:
 
 ```python
 import saealib as sl
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=ib_strategy,
     initializer=sl.initializer.LHS(
@@ -109,7 +109,7 @@ optimizer = Optimizer(
         n_init_population=4 * DIM,
         seed=SEED,
     ),
-    termination=max_fe(120),
+    termination=sl.max_fe(120),
 )
 with optimizer.create_runtime(seed=SEED) as runtime:
     runtime.add_controller(

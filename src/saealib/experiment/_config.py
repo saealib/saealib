@@ -11,7 +11,8 @@ import yaml
 
 from saealib._migration import (
     _converted_saved_document,
-    _missing_member_attribute,
+    _install_retired_member_descriptors,
+    _visible_instance_dir,
     _wrap_keyword_member_check,
 )
 from saealib.checkpoint import _checkpoint_unsupported
@@ -133,8 +134,8 @@ class ExperimentConfig:
     checkpoint_interval: int | None = None
     result_format: str = "csv"
 
-    def __getattr__(self, name: str) -> Any:
-        return _missing_member_attribute(self, "record_option", name)
+    def __dir__(self) -> list[str]:
+        return _visible_instance_dir(self)
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -481,3 +482,4 @@ def _algorithm_data(entry: AlgorithmEntry, *, base: Path) -> dict[str, Any]:
 ExperimentConfig.__init__ = _wrap_keyword_member_check(
     ExperimentConfig.__init__, scope="record_option", owner="ExperimentConfig"
 )
+_install_retired_member_descriptors(ExperimentConfig, "record_option")

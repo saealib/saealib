@@ -23,11 +23,14 @@ from saealib._migration import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.component import Component
-from saealib.component.config import build_from_spec
+from saealib.component.config import build_from_spec, capture_configuration
+from saealib.component.tree import build_tree
+from saealib.evaluation_planner import EvaluateAll
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.history import History
 from saealib.execution.optimizer import Optimizer
 from saealib.experiment import AlgorithmEntry, ExperimentConfig, run_trial
+from saealib.feedback import TrueOnly
 from saealib.registry import _BUILTIN_REGISTRY, build, get
 from saealib.result import Result
 from saealib.strategy import (
@@ -505,7 +508,7 @@ def test_retired_names_in_moved_modules_keep_valid_destinations() -> None:
     assert "spea2_truncation_order" in comparator_message
 
 
-def test_retired_member_names_are_absent_from_dir_and_vars() -> None:
+def test_retired_member_names_are_absent_from_dir_and_vars(tmp_path: Path) -> None:
     old_names = (
         "channels",
         "channel",
@@ -517,21 +520,35 @@ def test_retired_member_names_are_absent_from_dir_and_vars() -> None:
         "select_channel",
         "writes_shared",
     )
-    for obj in (
-        MeanPrediction,
+    config = ExperimentConfig(
+        problems=[tmp_path / "problem.py"],
+        algorithms=[AlgorithmEntry(name="a")],
+        seeds=[0],
+        output_dir=tmp_path,
+    )
+    component_classes = (MeanPrediction, Direct)
+    retired_member_classes = (History, SurrogatePrediction, ExperimentConfig)
+    instances = (
         MeanPrediction(),
-        Direct,
         Direct(),
-        History,
         History(),
-        SurrogatePrediction,
         SurrogatePrediction({}),
-    ):
+        config,
+    )
+    for obj in (*component_classes, *instances):
         for old_name in old_names:
             assert old_name not in dir(obj)
             assert not hasattr(obj, old_name)
             if not isinstance(obj, type):
                 assert old_name not in vars(obj)
+                with pytest.raises(AttributeError):
+                    getattr(obj, old_name)
+    for cls in retired_member_classes:
+        for old_name in old_names:
+            assert not hasattr(cls, old_name)
+    for cls in component_classes:
+        member_names = {name for name, _ in inspect.getmembers(cls)}
+        assert not set(old_names) & member_names
 
 
 def test_acquisition_channel_names_guide_to_quantities() -> None:
@@ -558,13 +575,39 @@ def test_acquisition_channel_names_guide_to_quantities() -> None:
 
     for action in (
         lambda: MeanPrediction().channels,
-        lambda: MeanPrediction.channels,
+        lambda: MeanPrediction.channels,  # ty: ignore[missing-attribute]
         lambda: MeanPrediction().reads_targets,
         lambda: MeanPrediction().channel,
     ):
         with pytest.raises(AttributeError) as read:
             action()
         assert "quantities" in str(read.value)
+
+
+def test_retired_member_classes_accept_subclasses_with_custom_metaclass() -> None:
+    class CustomMeta(type):
+        pass
+
+    class CustomHistory(History, metaclass=CustomMeta):
+        pass
+
+    class CustomPrediction(SurrogatePrediction, metaclass=CustomMeta):
+        pass
+
+    history = CustomHistory()
+    assert not hasattr(CustomHistory, "channel")
+    assert "channel" not in dir(history)
+    with pytest.raises(AttributeError) as channel:
+        history.channel  # ty: ignore[missing-attribute]
+    assert "table" in str(channel.value)
+
+    prediction = CustomPrediction({})
+    assert not hasattr(CustomPrediction, "channels")
+    assert not hasattr(CustomPrediction, "select_channel")
+    assert "channels" not in dir(prediction)
+    with pytest.raises(AttributeError) as channels:
+        prediction.channels  # ty: ignore[missing-attribute]
+    assert "quantities" in str(channels.value)
 
 
 def test_property_attribute_error_message_survives_missing_lookup() -> None:
@@ -575,6 +618,62 @@ def test_property_attribute_error_message_survives_missing_lookup() -> None:
 
     with pytest.raises(AttributeError, match="the property could not be read"):
         BrokenProperty().value
+
+
+def test_property_attribute_error_is_evaluated_once() -> None:
+    class CountingProperty(Component):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        @property
+        def value(self) -> Any:
+            self.calls += 1
+            raise AttributeError(f"failed access {self.calls}")
+
+    component = CountingProperty()
+    with pytest.raises(AttributeError) as raised:
+        component.value
+    assert str(raised.value) == "failed access 1"
+    assert component.calls == 1
+    assert getattr(component, "value", "fallback") == "fallback"
+    assert component.calls == 2
+
+
+def test_retired_member_descriptors_leave_inspection_copy_and_configuration_intact(
+    tmp_path: Path,
+) -> None:
+    direct = Direct(feedback=TrueOnly(), evaluation_planner=EvaluateAll())
+    tree = build_tree(direct)
+    rows = tree.describe()
+    assert rows[0]["class"] == "saealib.strategy.Direct"
+    assert all("feedback_builder" not in str(row) for row in rows)
+    configuration = capture_configuration(tree)
+    assert configuration.fingerprint()
+    assert "feedback_builder" not in str(configuration.to_spec())
+
+    prediction = SurrogatePrediction({})
+    history = History()
+    config = ExperimentConfig(
+        problems=[tmp_path / "problem.py"],
+        algorithms=[AlgorithmEntry(name="a")],
+        seeds=[0],
+        output_dir=tmp_path,
+    )
+    for original, expected_type in (
+        (direct, Direct),
+        (prediction, SurrogatePrediction),
+        (history, History),
+        (config, ExperimentConfig),
+    ):
+        for copied in (
+            copy.copy(original),
+            copy.deepcopy(original),
+            pickle.loads(pickle.dumps(original)),
+        ):
+            assert type(copied) is expected_type
+            assert not hasattr(copied, "feedback_builder")
+            assert not hasattr(copied, "channels")
+            assert not hasattr(copied, "history_channels")
 
 
 def test_missing_component_attributes_keep_custom_lookup_copy_and_pickle() -> None:
@@ -588,7 +687,7 @@ def test_missing_component_attributes_keep_custom_lookup_copy_and_pickle() -> No
     assert getattr(incomplete, "missing", "fallback") == "fallback"
     assert not hasattr(incomplete, "feedback_builder")
     with pytest.raises(AttributeError) as read:
-        incomplete.feedback_builder
+        incomplete.feedback_builder  # ty: ignore[missing-attribute]
     assert "feedback_builder" in str(read.value)
     assert "use 'feedback' instead" in str(read.value)
     assert type(copy.copy(incomplete)) is Direct
@@ -673,12 +772,12 @@ def test_history_member_names_guide_to_table_and_append_stays_unwrapped() -> Non
 
     history = History()
     with pytest.raises(AttributeError) as channel_read:
-        history.channel  # type: ignore[attr-defined]
+        history.channel  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     assert "channel" in str(channel_read.value)
     assert "table" in str(channel_read.value)
 
     for action in (
-        lambda: history.channel("summary"),  # type: ignore[attr-defined]
+        lambda: history.channel("summary"),  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         lambda: _call_with_old_keyword(
             history.append_block, channel="summary", blocks={}
         ),
@@ -704,17 +803,17 @@ def test_surrogate_prediction_member_names_guide_to_quantities() -> None:
 
     prediction = SurrogatePrediction({})
     with pytest.raises(AttributeError) as read_channels:
-        prediction.channels
+        prediction.channels  # ty: ignore[missing-attribute]
     assert "channels" in str(read_channels.value)
     assert "quantities" in str(read_channels.value)
 
     with pytest.raises(AttributeError) as read_method:
-        prediction.select_channel("objective")  # type: ignore[attr-defined]
+        prediction.select_channel("objective")  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     assert "select_channel" in str(read_method.value)
     assert "select_quantity" in str(read_method.value)
 
     with pytest.raises(ConfigurationError) as write_channels:
-        prediction.channels = {}
+        prediction.channels = {}  # ty: ignore[missing-attribute]
     assert write_channels.value.code == "unknown_declared_value"
     assert "channels" in str(write_channels.value)
     assert "quantities" in str(write_channels.value)
@@ -767,7 +866,7 @@ def test_function_and_configuration_member_names_guide_to_record_and_table(
         output_dir=tmp_path,
     )
     with pytest.raises(AttributeError) as read_config:
-        config.history_channels  # type: ignore[attr-defined]
+        config.history_channels  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
     assert "history_channels" in str(read_config.value)
     assert "record" in str(read_config.value)
 

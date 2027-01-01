@@ -101,8 +101,9 @@ from saealib._migration import (
     _check_inherited_declarations,
     _check_member,
     _creation_member_scopes,
-    _missing_class_attribute,
-    _missing_member_attribute,
+    _retired_member_descriptors,
+    _visible_class_dir,
+    _visible_instance_dir,
 )
 from saealib.component._access import (
     clear_access_cache,
@@ -592,6 +593,10 @@ class ComponentMeta(ABCMeta):
             declarations.append((declared_name, marker))
         for declared_name, declared in declarations:
             namespace[declared_name] = declared.function
+        scope = namespace.get("_saealib_member_scope")
+        if isinstance(scope, str):
+            for old, descriptor in _retired_member_descriptors(scope).items():
+                namespace.setdefault(old, descriptor)
         cls = super().__new__(mcls, name, bases, namespace, **kwargs)
         _refuse_reserved_in_mro(cls, base=base)
         _check_retired_declarations(cls)
@@ -610,8 +615,8 @@ class ComponentMeta(ABCMeta):
         _mark_class_created(component_class)
         return cls
 
-    def __getattr__(cls, name: str) -> Any:
-        return _missing_class_attribute(cls, name)
+    def __dir__(cls) -> list[str]:
+        return _visible_class_dir(cls)
 
     def __setattr__(cls, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
@@ -698,15 +703,14 @@ class Component(metaclass=ComponentMeta):
     writes: tuple[str, ...] | property = ()
 
     default_transform: ClassVar[Mapping[str, Any]] = {}
+    _saealib_member_scope = "component"
 
-    def __getattr__(self, name: str) -> Any:
-        return _missing_member_attribute(self, None, name)
+    def __dir__(self) -> list[str]:
+        return _visible_instance_dir(self)
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
             _refuse_reserved("assign", self, name)
-        if name in _RENAMED_MEMBER_NAMES:
-            _check_member(self, name, "write")
         _invalidate_default_owner(self, name)
         if name == "quantities":
             from saealib.acquisition.base import (

@@ -1399,12 +1399,16 @@ _LITERAL_PREFIX = "literal:"
 _IMPORT_FINDER_MARK = "_saealib_name_migration_finder"
 
 
+_COMPONENT_MEMBER_SCOPES = frozenset({"component", "strategy", "acquisition"})
+
+
 def _component_member_scopes(cls: type) -> tuple[str, ...]:
     scopes = ["component"]
     for base in cls.__mro__:
         scope = base.__dict__.get("_saealib_member_scope")
         if isinstance(scope, str):
-            scopes.append(scope)
+            if scope != "component":
+                scopes.append(scope)
             break
     return tuple(scopes)
 
@@ -1414,6 +1418,8 @@ def _creation_member_scopes(
 ) -> tuple[str, ...]:
     declared = namespace.get("_saealib_member_scope")
     if isinstance(declared, str):
+        if declared == "component":
+            return ("component",)
         return ("component", declared)
     for base in bases:
         scopes = _component_member_scopes(base)
@@ -1503,36 +1509,102 @@ def _check_declared_members(
         _check_member(scopes, name, "declare", owner=owner)
 
 
+class _RetiredMember:
+    """A non-working data descriptor for a retired member name."""
+
+    __slots__ = ("_name", "_scope")
+
+    def __init__(self, name: str, scope: str) -> None:
+        self._name = name
+        self._scope = scope
+
+    def _raise(self, target: Any, cls: type, use: str) -> None:
+        if self._scope in _COMPONENT_MEMBER_SCOPES:
+            scopes = _component_member_scopes(cls)
+        else:
+            scopes = (self._scope,)
+        replacement = _member_replacement(scopes, self._name, use)
+        if replacement is None:
+            if use == "read":
+                raise AttributeError(
+                    f"'{cls.__name__}' object has no attribute {self._name!r}"
+                )
+            raise AttributeError(
+                f"{cls.__name__} attribute {self._name!r} cannot be changed"
+            )
+        if self._scope in _COMPONENT_MEMBER_SCOPES:
+            _check_member(target, self._name, use)
+        else:
+            _check_member(self._scope, self._name, use, owner=cls.__name__)
+
+    def __get__(self, instance: Any, owner: type | None = None) -> Any:
+        cls = type(instance) if instance is not None else owner
+        if cls is None:
+            return self
+        target = cls if instance is None else instance
+        self._raise(target, cls, "read")
+        raise AttributeError(f"'{cls.__name__}' object has no attribute {self._name!r}")
+
+    def __set__(self, instance: Any, value: Any) -> None:
+        del value
+        self._raise(instance, type(instance), "write")
+
+    def __delete__(self, instance: Any) -> None:
+        self._raise(instance, type(instance), "write")
+
+
+def _retired_member_descriptors(scope: str) -> dict[str, _RetiredMember]:
+    descriptors: dict[str, _RetiredMember] = {}
+    for name, scopes in _MEMBER_RENAMES.items():
+        rename = scopes.get(scope)
+        if rename is None or "read" not in rename.uses:
+            continue
+        descriptors[name] = _RetiredMember(name, scope)
+    return descriptors
+
+
+def _install_retired_member_descriptors(cls: type, scope: str) -> None:
+    for name, descriptor in _retired_member_descriptors(scope).items():
+        if name in cls.__dict__:
+            continue
+        type.__setattr__(cls, name, descriptor)
+
+
+def _retired_member_names(cls: type) -> set[str]:
+    hidden: set[str] = set()
+    seen: set[str] = set()
+    for base in cls.__mro__:
+        for name, value in base.__dict__.items():
+            if name in seen:
+                continue
+            seen.add(name)
+            if isinstance(value, _RetiredMember):
+                hidden.add(name)
+    return hidden
+
+
+def _visible_instance_dir(instance: Any) -> list[str]:
+    hidden = _retired_member_names(type(instance))
+    return sorted(name for name in object.__dir__(instance) if name not in hidden)
+
+
+def _visible_class_dir(cls: type) -> list[str]:
+    hidden = _retired_member_names(cls)
+    return sorted(name for name in type.__dir__(cls) if name not in hidden)
+
+
 def _check_inherited_declarations(cls: type) -> None:
     from saealib._component_names import _component_name
 
     owner = _component_name(cls)
     for old in _MEMBER_RENAMES:
         for base in cls.__mro__:
-            if old in base.__dict__:
-                _check_member(cls, old, "declare", owner=owner)
-                break
-
-
-def _missing_member_attribute(target: Any, scope: str | None, name: str) -> Any:
-    if name in _RENAMED_MEMBER_NAMES:
-        if scope is None:
-            _check_member(target, name, "read")
-        else:
-            _check_member(scope, name, "read", owner=type(target).__name__)
-    cls = type(target)
-    for base in cls.__mro__:
-        if name in base.__dict__:
-            return object.__getattribute__(target, name)
-    raise AttributeError(f"'{cls.__name__}' object has no attribute {name!r}")
-
-
-def _missing_class_attribute(cls: type, name: str) -> Any:
-    _check_member(cls, name, "read")
-    for base in type(cls).__mro__:
-        if name in base.__dict__:
-            return type.__getattribute__(cls, name)
-    raise AttributeError(f"type object '{cls.__name__}' has no attribute {name!r}")
+            if old not in base.__dict__:
+                continue
+            if isinstance(base.__dict__[old], _RetiredMember):
+                continue
+            _check_member(cls, old, "declare", owner=owner)
+            break
 
 
 _Function = TypeVar("_Function", bound=Callable[..., Any])

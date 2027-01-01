@@ -8,7 +8,11 @@ from typing import Any, cast
 
 import numpy as np
 
-from saealib._migration import _missing_member_attribute, _wrap_keyword_member_check
+from saealib._migration import (
+    _install_retired_member_descriptors,
+    _visible_instance_dir,
+    _wrap_keyword_member_check,
+)
 from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.feedback import (
@@ -107,8 +111,8 @@ class History:
         self._evaluation_keys: set[tuple[int, ...]] = set()
         self._surrogate_accuracy_keys: set[tuple[int, ...]] = set()
 
-    def __getattr__(self, name: str) -> Any:
-        return _missing_member_attribute(self, "history", name)
+    def __dir__(self) -> list[str]:
+        return _visible_instance_dir(self)
 
     def __setstate__(self, state: Mapping[str, Any]) -> None:
         """Restore a pickled recorder and add a missing ``origin_kind`` column.
@@ -716,3 +720,4 @@ History.get = _wrap_keyword_member_check(
 History.records = _wrap_keyword_member_check(
     History.records, scope="history", owner="History.records"
 )
+_install_retired_member_descriptors(History, "history")

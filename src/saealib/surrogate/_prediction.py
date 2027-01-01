@@ -10,9 +10,8 @@ from typing import Any
 import numpy as np
 
 from saealib._migration import (
-    _RENAMED_MEMBER_NAMES,
-    _check_member,
-    _missing_member_attribute,
+    _install_retired_member_descriptors,
+    _visible_instance_dir,
     _wrap_keyword_member_check,
 )
 from saealib.exceptions import ValidationError
@@ -153,15 +152,8 @@ class SurrogatePrediction:
                 raise ValidationError("prediction label must have shape (n,)")
             self.label = np.array(label, copy=True)
 
-    def __getattr__(self, name: str) -> Any:
-        return _missing_member_attribute(self, "surrogate_prediction", name)
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        if name in _RENAMED_MEMBER_NAMES:
-            _check_member(
-                "surrogate_prediction", name, "write", owner=type(self).__name__
-            )
-        super().__setattr__(name, value)
+    def __dir__(self) -> list[str]:
+        return _visible_instance_dir(self)
 
     @property
     def value(self) -> np.ndarray:
@@ -325,3 +317,4 @@ SurrogatePrediction.__init__ = _wrap_keyword_member_check(
     scope="surrogate_prediction",
     owner="SurrogatePrediction",
 )
+_install_retired_member_descriptors(SurrogatePrediction, "surrogate_prediction")

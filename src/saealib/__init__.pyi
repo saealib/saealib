@@ -230,10 +230,10 @@ from saealib import (
 from saealib import (
     viz as viz,
 )
-from saealib._defaults.presets import (
+from saealib._defaults._presets import (
     load_preset as load_preset,
 )
-from saealib._defaults.presets import (
+from saealib._defaults._presets import (
     save_preset as save_preset,
 )
 from saealib.acquisition import (

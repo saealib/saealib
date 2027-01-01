@@ -243,7 +243,7 @@ def _run(
         pop_size = _positive_int("pop_size", pop_size)
 
     from saealib._defaults._builtin import _default_composition
-    from saealib._defaults.presets import (
+    from saealib._defaults._presets import (
         _PRESET_TOP_LEVEL_KEYS,
         _bind_preset_optimizer,
         _load_preset_kwargs,

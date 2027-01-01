@@ -342,7 +342,7 @@ def test_private_module_boundaries_and_removed_public_modules():
                 importlib.util.find_spec(name)
             assert replacement in str(raised.value)
         assert not _removed_module_residue(name), name
-    allowed_private_lazy = {"saealib._observations", "saealib._defaults.presets"}
+    allowed_private_lazy = {"saealib._observations", "saealib._defaults._presets"}
     for name, module_name in saealib._LAZY_EXPORTS.items():
         if any(part.startswith("_") for part in module_name.split(".")[1:]):
             assert module_name in allowed_private_lazy, (name, module_name)

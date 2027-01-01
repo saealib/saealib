@@ -481,7 +481,7 @@ class Optimizer(Component):
     ) -> Optimizer:
         import importlib.util
 
-        from saealib._defaults.presets import (
+        from saealib._defaults._presets import (
             _bind_preset_optimizer,
             _load_preset_kwargs,
             _read_nested,

@@ -615,7 +615,6 @@ def _guard_inputs(
     if (
         contract.method not in ("tell", "apply_results")
         or contract.role not in ("algorithm", "strategy")
-        or module == "saealib"
         or module.startswith("saealib.")
     ):
         yield state

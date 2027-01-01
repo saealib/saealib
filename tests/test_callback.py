@@ -422,6 +422,15 @@ class TestLoggingGenerationHandler:
             logging_generation(event)
         assert "Best f" in caplog.text
 
+    def test_logging_generation_uses_public_module_logger(self, caplog) -> None:
+        ctx = self._make_1obj_ctx()
+        event = GenerationStartEvent(ctx=ctx)
+        with caplog.at_level(logging.INFO, logger="saealib.callback"):
+            logging_generation(event)
+        records = [r for r in caplog.records if "Generation" in r.getMessage()]
+        assert records
+        assert {record.name for record in records} == {"saealib.callback"}
+
     def test_logging_generation_multi_obj_does_not_raise(self, caplog) -> None:
         ctx = self._make_2obj_ctx()
         event = GenerationStartEvent(ctx=ctx)
@@ -435,7 +444,7 @@ class TestLoggingGenerationHandler:
         sort_spy = MagicMock()
         monkeypatch.setattr("saealib.callback._handlers._best_front_rows", sort_spy)
         event = GenerationStartEvent(ctx=self._make_2obj_ctx())
-        with caplog.at_level(logging.WARNING, logger="saealib.callback._handlers"):
+        with caplog.at_level(logging.WARNING, logger="saealib.callback"):
             logging_generation(event)
         sort_spy.assert_not_called()
 
@@ -446,7 +455,7 @@ class TestLoggingGenerationHandler:
         monkeypatch.setattr("saealib.callback._handlers.hypervolume", hypervolume_spy)
         handler = logging_generation_hv(np.array([10.0, 10.0]))
         event = GenerationStartEvent(ctx=self._make_2obj_ctx())
-        with caplog.at_level(logging.WARNING, logger="saealib.callback._handlers"):
+        with caplog.at_level(logging.WARNING, logger="saealib.callback"):
             handler(event)
         hypervolume_spy.assert_not_called()
 
@@ -805,6 +814,6 @@ def test_logging_generation_hv_does_nothing_when_info_logging_is_disabled(
     spy = MagicMock()
     monkeypatch.setattr("saealib.callback._handlers.hypervolume", spy)
     handler = log_hv(np.array([1.0, 2.0, 3.0]))
-    with caplog.at_level(logging.WARNING, logger="saealib.callback._handlers"):
+    with caplog.at_level(logging.WARNING, logger="saealib.callback"):
         handler(GenerationStartEvent(ctx=ctx))
     spy.assert_not_called()

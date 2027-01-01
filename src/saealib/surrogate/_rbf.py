@@ -22,7 +22,7 @@ from saealib.surrogate.base import (
 )
 from saealib.surrogate.rbf_kernel import RBFKernel
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("saealib.surrogate")
 
 
 def _resolve_polynomial_degree(

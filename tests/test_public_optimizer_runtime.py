@@ -275,7 +275,7 @@ def test_minimize_uses_evaluator_and_termination_arguments() -> None:
 def test_minimize_verbose_false_removes_generation_log(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level(logging.INFO, logger="saealib.callback._handlers"):
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
         minimize(
             lambda x: np.sum(np.asarray(x) ** 2),
             dim=2,
@@ -288,12 +288,11 @@ def test_minimize_verbose_false_removes_generation_log(
     assert not [
         record
         for record in caplog.records
-        if record.name == "saealib.callback._handlers"
-        and "Generation" in record.getMessage()
+        if record.name == "saealib.callback" and "Generation" in record.getMessage()
     ]
 
     caplog.clear()
-    with caplog.at_level(logging.INFO, logger="saealib.callback._handlers"):
+    with caplog.at_level(logging.INFO, logger="saealib.callback"):
         minimize(
             lambda x: np.sum(np.asarray(x) ** 2),
             dim=2,
@@ -304,8 +303,7 @@ def test_minimize_verbose_false_removes_generation_log(
             verbose=True,
         )
     assert any(
-        record.name == "saealib.callback._handlers"
-        and "Generation" in record.getMessage()
+        record.name == "saealib.callback" and "Generation" in record.getMessage()
         for record in caplog.records
     )
 

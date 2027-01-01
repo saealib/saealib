@@ -15,7 +15,7 @@ from opfunu.cec_based import cec2015
 import saealib as sl
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate").setLevel(logging.CRITICAL)
 
 
 def main():

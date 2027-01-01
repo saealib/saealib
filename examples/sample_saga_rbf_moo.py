@@ -22,7 +22,7 @@ import numpy as np
 import saealib as sl
 
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
+logging.getLogger("saealib.surrogate").setLevel(logging.CRITICAL)
 
 
 def zdt1(x: np.ndarray) -> np.ndarray:

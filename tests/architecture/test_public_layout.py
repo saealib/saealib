@@ -440,6 +440,22 @@ def test_private_module_boundaries_and_removed_public_modules():
             assert not any(name.startswith("_") for name in namespace)
 
 
+def test_literal_logger_names_use_public_module_paths():
+    pattern = re.compile(
+        r"""logging\.getLogger\(\s*["'](saealib(?:\.[^"']+)*)["']\s*\)"""
+    )
+    private: list[str] = []
+    for root in (SOURCE_ROOT, SOURCE_ROOT.parents[1] / "examples"):
+        for path in sorted(root.rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            for match in pattern.finditer(path.read_text(encoding="utf-8")):
+                name = match.group(1)
+                if any(part.startswith("_") for part in name.split(".")):
+                    private.append(f"{path}: {name}")
+    assert not private
+
+
 def test_old_public_names_live_only_in_the_migration_module():
     migration = importlib.import_module("saealib._migration")
     table = dict(migration._OLD_TO_NEW)

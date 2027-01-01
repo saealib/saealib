@@ -16,7 +16,7 @@ from saealib.result import (
     _selection_indices,
 )
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("saealib.callback")
 
 
 def _best_front_rows(archive: Any, problem: Any) -> np.ndarray:

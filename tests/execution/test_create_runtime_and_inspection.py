@@ -457,16 +457,12 @@ def test_generation_logging_without_a_comparator_logs_a_root_without_a_strategy(
     root = _StrategyLessRoot(child, problem)
 
     with (
-        caplog.at_level(logging.INFO, logger="saealib.callback._handlers"),
+        caplog.at_level(logging.INFO, logger="saealib.callback"),
         root.create_runtime(seed=1) as runtime,
     ):
         runtime.run()
 
-    records = [
-        record
-        for record in caplog.records
-        if record.name == "saealib.callback._handlers"
-    ]
+    records = [record for record in caplog.records if record.name == "saealib.callback"]
     assert any(
         "Generation" in record.getMessage() and "fe:" in record.getMessage()
         for record in records
@@ -483,16 +479,12 @@ def test_generation_logging_without_a_comparator_logs_islands(
     root._requested_problem = problem
 
     with (
-        caplog.at_level(logging.INFO, logger="saealib.callback._handlers"),
+        caplog.at_level(logging.INFO, logger="saealib.callback"),
         root.create_runtime(seed=1) as runtime,
     ):
         runtime.run()
 
-    records = [
-        record
-        for record in caplog.records
-        if record.name == "saealib.callback._handlers"
-    ]
+    records = [record for record in caplog.records if record.name == "saealib.callback"]
     assert any(
         "Generation" in record.getMessage() and "fe:" in record.getMessage()
         for record in records

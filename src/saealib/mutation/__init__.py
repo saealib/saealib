@@ -1,4 +1,4 @@
-from saealib.mutation.deap_mutation import Deap
+from saealib.mutation._deap_mutation import Deap
 from saealib.mutation.mutation import (
     Categorical,
     Gaussian,

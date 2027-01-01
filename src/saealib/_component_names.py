@@ -58,16 +58,16 @@ _NAMES: dict[int, tuple[Any, str]] = {}
 _MODULE_NAMES: dict[int, tuple[Any, str]] = {}
 
 
-def _cached(cache: dict[int, tuple[Any, str]], cls: type) -> str | None:
-    entry = cache.get(id(cls))
+def _cached(cache: dict[int, tuple[Any, str]], obj: Any) -> str | None:
+    entry = cache.get(id(obj))
     if entry is None:
         return None
     reference, value = entry
-    return value if reference() is cls else None
+    return value if reference() is obj else None
 
 
-def _store(cache: dict[int, tuple[Any, str]], cls: type, value: str) -> None:
-    key = id(cls)
+def _store(cache: dict[int, tuple[Any, str]], obj: Any, value: str) -> None:
+    key = id(obj)
 
     def discard(reference: Any) -> None:
         current = cache.get(key)
@@ -75,45 +75,65 @@ def _store(cache: dict[int, tuple[Any, str]], cls: type, value: str) -> None:
             cache.pop(key, None)
 
     with contextlib.suppress(TypeError):
-        cache[key] = (weakref.ref(cls, discard), value)
+        cache[key] = (weakref.ref(obj, discard), value)
 
 
-def _plain_name(cls: type) -> str:
+def _name_of(obj: Any) -> str:
+    if isinstance(obj, type):
+        try:
+            return str(_CLASS_NAME.__get__(obj, type))
+        except Exception:
+            return "Component"
     try:
-        return str(_CLASS_NAME.__get__(cls, type))
+        value = getattr(obj, "__name__", None)
     except Exception:
         return "Component"
+    return value if isinstance(value, str) else "Component"
 
 
-def _type_module(cls: type) -> str:
-    try:
-        value = _CLASS_MODULE.__get__(cls, type)
-    except Exception:
-        return ""
+def _module_of(obj: Any) -> str:
+    if isinstance(obj, type):
+        try:
+            value = _CLASS_MODULE.__get__(obj, type)
+        except Exception:
+            return ""
+    else:
+        try:
+            value = getattr(obj, "__module__", None)
+        except Exception:
+            return ""
     return value if isinstance(value, str) else ""
 
 
-def _type_qualname(cls: type) -> str:
-    try:
-        value = _CLASS_QUALNAME.__get__(cls, type)
-    except Exception:
-        value = _plain_name(cls)
-    return value if isinstance(value, str) else ""
+def _qualname_of(obj: Any) -> str:
+    if isinstance(obj, type):
+        try:
+            value = _CLASS_QUALNAME.__get__(obj, type)
+        except Exception:
+            value = _name_of(obj)
+    else:
+        try:
+            value = getattr(obj, "__qualname__", None)
+        except Exception:
+            value = None
+        if not isinstance(value, str):
+            value = _name_of(obj)
+    return value if isinstance(value, str) else _name_of(obj)
 
 
-def _exports_class(namespace: Any, cls: type) -> str | None:
+def _exports_object(namespace: Any, obj: Any) -> str | None:
     if not isinstance(namespace, dict):
         return None
     published = namespace.get("__all__")
     if not isinstance(published, (list, tuple)):
         return None
     for entry in published:
-        if isinstance(entry, str) and namespace.get(entry) is cls:
+        if isinstance(entry, str) and namespace.get(entry) is obj:
             return entry
     return None
 
 
-def _root_exports_class(cls: type) -> bool:
+def _root_exports_object(obj: Any) -> bool:
     root = sys.modules.get("saealib")
     if root is None:
         return False
@@ -123,7 +143,7 @@ def _root_exports_class(cls: type) -> bool:
     published = namespace.get("__all__")
     if not isinstance(published, (list, tuple)):
         return False
-    if _exports_class(namespace, cls) is not None:
+    if _exports_object(namespace, obj) is not None:
         return True
     lazy = namespace.get("_LAZY_EXPORTS")
     if not isinstance(lazy, dict):
@@ -137,7 +157,7 @@ def _root_exports_class(cls: type) -> bool:
         if source_module is None:
             continue
         source_namespace = getattr(source_module, "__dict__", None)
-        if _exports_class(source_namespace, cls) == entry:
+        if isinstance(source_namespace, dict) and source_namespace.get(entry) is obj:
             return True
     return False
 
@@ -159,19 +179,19 @@ def _core_module() -> tuple[Any | None, bool]:
     return importlib.import_module("saealib.core"), True
 
 
-def _public_module_name(cls: type) -> str | None:
-    cached = _cached(_MODULE_NAMES, cls)
+def _public_module_name(obj: Any) -> str | None:
+    cached = _cached(_MODULE_NAMES, obj)
     if cached is not None:
         return cached
-    if not _type_module(cls).startswith("saealib"):
+    if not _module_of(obj).startswith("saealib"):
         return None
-    if _root_exports_class(cls):
+    if _root_exports_object(obj):
         result = "saealib"
     else:
         core, core_ready = _core_module()
         if (
             core is not None
-            and _exports_class(getattr(core, "__dict__", None), cls) is not None
+            and _exports_object(getattr(core, "__dict__", None), obj) is not None
         ):
             result = "saealib.core"
         elif not core_ready:
@@ -184,32 +204,37 @@ def _public_module_name(cls: type) -> str | None:
                 parts = name.split(".")
                 if any(part.startswith("_") for part in parts[1:]):
                     continue
-                if _exports_class(getattr(module, "__dict__", None), cls) is not None:
+                if _exports_object(getattr(module, "__dict__", None), obj) is not None:
                     candidates.append((len(parts), name))
             if not candidates:
                 return None
             candidates.sort()
             result = candidates[0][1]
-    _store(_MODULE_NAMES, cls, result)
+    _store(_MODULE_NAMES, obj, result)
     return result
 
 
-def _public_class_path(cls: type) -> str | None:
-    module = _public_module_name(cls)
+def _public_object_path(obj: Any) -> str | None:
+    module = _public_module_name(obj)
     if module is None:
         return None
-    qualname = _type_qualname(cls)
+    qualname = _qualname_of(obj)
     return f"{module}.{qualname}" if qualname else module
+
+
+def _object_path(obj: Any) -> str:
+    """Return the public path of a class or function, or its defined path."""
+    public = _public_object_path(obj)
+    if public is not None:
+        return public
+    module = _module_of(obj)
+    qualname = _qualname_of(obj)
+    return f"{module}.{qualname}" if module else qualname
 
 
 def _class_path(cls: type) -> str:
     """Return the public path of a class, or its defining module and qualname."""
-    public = _public_class_path(cls)
-    if public is not None:
-        return public
-    module = _type_module(cls)
-    qualname = _type_qualname(cls)
-    return f"{module}.{qualname}" if module else qualname
+    return _object_path(cls)
 
 
 def _published_path(cls: type) -> str | None:
@@ -219,7 +244,7 @@ def _published_path(cls: type) -> str | None:
     relative = module.removeprefix("saealib.")
     if relative not in _PUBLIC_MODULES:
         return None
-    return f"{relative}.{_type_qualname(cls)}"
+    return f"{relative}.{_qualname_of(cls)}"
 
 
 def _component_name(value: object) -> str:
@@ -234,7 +259,7 @@ def _component_name(value: object) -> str:
     cached = _cached(_NAMES, cls)
     if cached is not None:
         return cached
-    name = _plain_name(cls)
+    name = _name_of(cls)
     path = _published_path(cls)
     result = path if path is not None else name
     if path is not None:

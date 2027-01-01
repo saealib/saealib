@@ -10,16 +10,27 @@ import json
 import pickle
 import pkgutil
 import re
+import subprocess
+import sys
 import textwrap
 import typing
 from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
 import saealib as sl
 import saealib.registry as registry
 from saealib.algorithm import GA
+from saealib.comparator import (
+    NSGA2,
+    NSGA3,
+    RNSGA2,
+    EpsilonDominance,
+    Hypervolume,
+    Pareto,
+)
 from saealib.core import (
     ProblemView,
     build_from_spec,
@@ -78,6 +89,25 @@ def _contains_private_module(text: str) -> bool:
     return False
 
 
+_ALLOWED_PRIVATE_SAVED_PATHS = frozenset(
+    {
+        "saealib.evaluation_planner._StrategyRatioPlanner",
+        "saealib.evaluation_planner._StrategyTopKPlanner",
+    }
+)
+_SAEALIB_PATH = re.compile(r"saealib(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
+
+
+def _forbidden_private_saved_paths(spec: object) -> list[str]:
+    found = set()
+    for path in _SAEALIB_PATH.findall(json.dumps(spec)):
+        if path in _ALLOWED_PRIVATE_SAVED_PATHS:
+            continue
+        if any(part.startswith("_") for part in path.split(".")[1:]):
+            found.add(path)
+    return sorted(found)
+
+
 def _public_modules() -> list[tuple[str, object]]:
     modules = [("saealib", sl)]
     for info in pkgutil.walk_packages(sl.__path__, "saealib."):
@@ -97,6 +127,43 @@ def _public_classes() -> list[type]:
             ).startswith("saealib"):
                 classes[value] = None
     return sorted(classes, key=lambda cls: (cls.__module__, cls.__qualname__))
+
+
+def _public_callables() -> list[tuple[str, str, typing.Any]]:
+    callables: dict[object, tuple[str, str, typing.Any]] = {}
+    for module_name, module in _public_modules():
+        for entry in getattr(module, "__all__", ()):
+            value = getattr(module, entry)
+            if not (inspect.isfunction(value) or inspect.isbuiltin(value)):
+                continue
+            if str(getattr(value, "__module__", "")).startswith("saealib"):
+                callables[value] = (module_name, entry, value)
+    return sorted(
+        callables.values(),
+        key=lambda item: (item[2].__module__, item[2].__qualname__),
+    )
+
+
+def _bundled_callable_defaults() -> list[tuple[str, str, typing.Any]]:
+    callables: dict[object, tuple[str, str, typing.Any]] = {}
+    for cls in _public_classes():
+        try:
+            parameters = inspect.signature(cls.__init__).parameters.values()
+        except (TypeError, ValueError):
+            continue
+        for parameter in parameters:
+            default = parameter.default
+            if default is inspect.Parameter.empty:
+                continue
+            if not (inspect.isfunction(default) or inspect.isbuiltin(default)):
+                continue
+            if not str(getattr(default, "__module__", "")).startswith("saealib"):
+                continue
+            callables[default] = (cls.__module__, cls.__qualname__, default)
+    return sorted(
+        callables.values(),
+        key=lambda item: (item[2].__module__, item[2].__qualname__),
+    )
 
 
 @pytest.mark.parametrize("cls", _public_classes(), ids=lambda cls: cls.__qualname__)
@@ -257,12 +324,71 @@ def test_saved_specs_of_every_registered_component_are_public_and_reload() -> No
     assert names
     for name in names:
         target = registry.get(name)
+        value = (
+            _registered_component(name, target) if isinstance(target, type) else target
+        )
+        spec = registry.to_spec(value)
+        assert not _contains_private_module(json.dumps(spec)), name
+        assert not _forbidden_private_saved_paths(spec), name
+        saved = yaml.safe_load(yaml.safe_dump(spec, sort_keys=False))
+        rebuilt = registry.build(saved)
         if isinstance(target, type):
-            spec = registry.to_spec(_registered_component(name, target))
-            assert not _contains_private_module(json.dumps(spec)), name
-            rebuilt = registry.build(spec)
             assert type(rebuilt) is target, name
         else:
-            spec = registry.to_spec(target)
-            assert not _contains_private_module(json.dumps(spec)), name
-            assert registry.build(spec) is target, name
+            assert rebuilt is target, name
+
+
+def test_saved_specs_of_every_bundled_callable_use_public_paths_and_reload() -> None:
+    callables = _public_callables()
+    assert any(
+        module_name == "saealib.benchmarks" and entry == "sphere"
+        for module_name, entry, _ in callables
+    )
+    for module_name, entry, value in callables:
+        spec = registry.to_spec(value)
+        assert set(spec) == {"callable"}, (module_name, entry, spec)
+        assert not _forbidden_private_saved_paths(spec), (module_name, entry, spec)
+        saved = yaml.safe_load(yaml.safe_dump(spec, sort_keys=False))
+        assert registry.build(saved) is value, (module_name, entry)
+
+
+def test_lazy_root_callable_uses_root_public_path_without_root_access() -> None:
+    script = (
+        "import importlib, sys\n"
+        "from saealib.registry import to_spec\n"
+        "module = importlib.import_module('saealib._defaults._presets')\n"
+        "load_preset = module.load_preset\n"
+        "assert 'load_preset' not in sys.modules['saealib'].__dict__\n"
+        "assert to_spec(load_preset) == {'callable': 'saealib.load_preset'}\n"
+    )
+    subprocess.run([sys.executable, "-B", "-c", script], check=True, timeout=60)
+
+
+def test_bundled_callable_defaults_use_public_paths_and_reload() -> None:
+    callables = _bundled_callable_defaults()
+    assert any(value is sl.non_dominated_sort for _, _, value in callables)
+    for module_name, class_name, value in callables:
+        spec = registry.to_spec(value)
+        assert not _forbidden_private_saved_paths(spec), (module_name, class_name)
+        saved = yaml.safe_load(yaml.safe_dump(spec, sort_keys=False))
+        assert registry.build(saved) is value, (module_name, class_name)
+
+
+def test_saved_comparator_specs_use_public_sorter_paths_and_reload() -> None:
+    reference_points = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
+    comparators = (
+        Pareto(),
+        NSGA2(),
+        Hypervolume(),
+        NSGA3(reference_points),
+        RNSGA2(reference_points),
+        EpsilonDominance(0.5),
+    )
+    for comparator in comparators:
+        spec = registry.to_spec(comparator)
+        assert not _forbidden_private_saved_paths(spec), type(comparator).__name__
+        assert spec["params"]["sorter"] == {"callable": "saealib.non_dominated_sort"}
+        saved = yaml.safe_load(yaml.safe_dump(spec, sort_keys=False))
+        rebuilt = registry.build(saved)
+        assert type(rebuilt) is type(comparator)
+        assert rebuilt.sorter is sl.non_dominated_sort

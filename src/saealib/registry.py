@@ -60,7 +60,7 @@ from typing import Any, Protocol, TypeVar, cast
 
 import numpy as np
 
-from saealib._component_names import _class_path, _component_name
+from saealib._component_names import _class_path, _component_name, _object_path
 from saealib._migration import _old_registered_guidance, _old_registered_replacement
 from saealib.component._direction import _Directed
 from saealib.component._transforms import _given_steps, _own_setting
@@ -435,9 +435,7 @@ def build(spec: Any) -> Any:
 
 
 def _dotted_path(obj: Any) -> str:
-    if isinstance(obj, type):
-        return _class_path(obj)
-    return f"{obj.__module__}.{obj.__qualname__}"
+    return _object_path(obj)
 
 
 def _find_registered_name(cls: Any) -> str | None:

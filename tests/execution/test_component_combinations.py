@@ -52,7 +52,7 @@ from _support.values import (
 from _support.values_recording import Published
 
 from saealib import Islands, Optimizer, Problem, max_steps
-from saealib.algorithm.deap_algorithm import DeapGenerateUpdate
+from saealib.algorithm import DeapGenerateUpdate
 from saealib.callback import (
     ConfigurationCommittedEvent,
     GenerationEndEvent,

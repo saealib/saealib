@@ -2022,7 +2022,7 @@ class _CommitPoint:
 
     def _pymoo_rule_refusals(self) -> list[_RejectionError]:
         """Return the refusals of ranking changes an external engine owns."""
-        from saealib.algorithm.deap_algorithm import DeapGenerateUpdate
+        from saealib.algorithm._deap_algorithm import DeapGenerateUpdate
         from saealib.algorithm.pymoo_algorithm import (
             Pymoo,
             _pymoo_rule_supported,

@@ -2181,7 +2181,7 @@ def _pymoo(partial: bool, count: int = 8) -> Any:
 
 def _deap(partial: bool, count: int = 8) -> Any:
     cma = pytest.importorskip("deap.cma")
-    from saealib.algorithm.deap_algorithm import DeapGenerateUpdate
+    from saealib.algorithm import DeapGenerateUpdate
 
     return DeapGenerateUpdate(
         cma.Strategy([0.0] * DIM, 1.0, lambda_=count, mu=max(1, count // 2)),

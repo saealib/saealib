@@ -35,9 +35,9 @@ from saealib.acquisition import (
 from saealib.algorithm import (
     GA,
     PSO,
+    DeapGenerateUpdate,
     DuplicateElimination,
 )
-from saealib.algorithm.deap_algorithm import DeapGenerateUpdate
 from saealib.comparator import (
     NSGA2,
     NSGA3,

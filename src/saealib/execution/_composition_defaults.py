@@ -194,7 +194,7 @@ def _feature_encoder_default_diagnostic(
 
 
 def _feature_encoder_default(space: object) -> tuple[object, str] | None:
-    from saealib.space.permutation import (
+    from saealib.space._permutation import (
         PermutationSpace,
         _PermutationFeatureEncoder,
     )

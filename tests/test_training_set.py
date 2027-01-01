@@ -20,7 +20,7 @@ from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import PermutationBatch, VariableLengthBatch
 from saealib.problem import EqualityConstraint, InequalityConstraint, Problem
 from saealib.space import PermutationSpace, SequenceSpace
-from saealib.space.permutation import _PermutationFeatureEncoder
+from saealib.space._permutation import _PermutationFeatureEncoder
 from saealib.space.sequence import _SequenceFeatureEncoder
 from saealib.surrogate.training_set import (
     ArchiveObjective,

@@ -366,7 +366,7 @@ def test_bundled_initializers_name_the_one_sided_infinite_variable(
 
 def test_genome_initializer_accepts_a_space_with_its_own_sampling(checked_runtime):
     from saealib.population.genome import DenseVectorBatch
-    from saealib.space.vector import VectorSpace
+    from saealib.space import VectorSpace
 
     class NormalSpace(VectorSpace):
         def sample(self, n, rng=None):

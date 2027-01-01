@@ -6785,7 +6785,7 @@ def _assignment_first_rows(
     if identity == "equivalence":
         genomes = source.genomes
         from saealib.population.genome import DenseVectorBatch
-        from saealib.space.vector import _VectorEquivalenceService
+        from saealib.space._vector import _VectorEquivalenceService
 
         service = getattr(result, "_equivalence_service", None)
         if isinstance(genomes, DenseVectorBatch) and isinstance(

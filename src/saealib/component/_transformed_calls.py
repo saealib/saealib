@@ -179,7 +179,7 @@ def _parts_of(component: Any, binding: Any, source: _Source | None) -> dict[str,
 
 
 def _has_bounds(problem: Any) -> bool:
-    from saealib.space.vector import VectorSpace
+    from saealib.space._vector import VectorSpace
 
     return isinstance(getattr(problem, "space", None), VectorSpace)
 

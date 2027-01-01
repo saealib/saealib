@@ -5,7 +5,7 @@ from saealib.space._permutation import PermutationSpace
 from saealib.space._sequence import SequenceSpace
 from saealib.space._services import FeatureEncoder
 from saealib.space._space import SearchSpace
-from saealib.space.vector import VectorSpace
+from saealib.space._vector import VectorSpace
 
 __all__ = [
     "FeatureEncoder",

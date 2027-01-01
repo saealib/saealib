@@ -16,7 +16,7 @@ from saealib.space._representation import (
     RepresentationSpec,
 )
 from saealib.space._services import BoundsService
-from saealib.space.vector import _require_finite_bounds
+from saealib.space._vector import _require_finite_bounds
 
 _MAX_QMC_SEED = int(np.iinfo(np.int64).max)
 

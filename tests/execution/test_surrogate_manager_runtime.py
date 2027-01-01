@@ -36,7 +36,7 @@ from saealib.population.genome import DenseVectorBatch, PermutationBatch
 from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
 from saealib.space import PermutationSpace
-from saealib.space.vector import _VectorFeatureEncoder
+from saealib.space._vector import _VectorFeatureEncoder
 from saealib.surrogate.accuracy_evaluator import (
     KFold,
     SurrogateAccuracy,

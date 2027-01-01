@@ -22,7 +22,7 @@ from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
 from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.preparation._declaration_helpers import _read_declaration
-from saealib.space.vector import VectorSpace
+from saealib.space._vector import VectorSpace
 from saealib.transform import Transform
 
 __all__ = ["_check_transforms", "_unused_settings"]

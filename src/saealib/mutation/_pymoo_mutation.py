@@ -9,7 +9,6 @@ import numpy as np
 from saealib._argument_checks import _probability
 from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
-from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng
 from saealib.mutation._mutation import Mutation
 
@@ -152,6 +151,3 @@ class Pymoo(Mutation):
         mutated = self.operator._do(problem, selected, random_state=rng)
         result[gate] = np.asarray(mutated, dtype=float)
         return result
-
-
-_publish_public_module("saealib.mutation", [Pymoo])

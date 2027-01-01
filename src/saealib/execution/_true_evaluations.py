@@ -24,6 +24,7 @@ from typing import Any, NoReturn
 
 import numpy as np
 
+from saealib._component_names import _class_path
 from saealib._observations import PortableValue
 from saealib.component.position import Position
 from saealib.evaluation_planner import (
@@ -853,9 +854,7 @@ class _EvaluationLedger:
         self._events: list[dict[str, Any]] = []
         self._fatal: EvaluationErrorInfo | None = None
         self._fatal_cause: BaseException | None = None
-        self._evaluator_identity = (
-            f"{type(evaluator).__module__}.{type(evaluator).__qualname__}"
-        )
+        self._evaluator_identity = _class_path(type(evaluator))
 
     # ------------------------------------------------------------------ API
 

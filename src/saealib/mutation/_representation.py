@@ -9,7 +9,6 @@ from typing import cast
 import numpy as np
 
 from saealib._argument_checks import _non_negative_int, _probability
-from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng
 from saealib.exceptions import ValidationError
 from saealib.mutation._mutation import Mutation
@@ -159,6 +158,3 @@ class Sequence(Mutation):
     def apply(self, candidates: GenomeBatch, rng=None) -> VariableLengthBatch:
         """Mutate candidate genomes and return variable-length sequences."""
         return self.mutate_batch(candidates, rng=rng)
-
-
-_publish_public_module("saealib.mutation", [Sequence, Swap])

@@ -17,6 +17,8 @@ from typing import Any
 __all__: list[str] = []
 
 _CLASS_NAME: Any = type.__dict__["__name__"]
+_CLASS_MODULE: Any = type.__dict__["__module__"]
+_CLASS_QUALNAME: Any = type.__dict__["__qualname__"]
 
 _PUBLIC_MODULES = (
     "acquisition",
@@ -51,7 +53,28 @@ _PUBLIC_MODULES = (
     "transform",
 )
 
-_NAMES: weakref.WeakKeyDictionary[type, str] = weakref.WeakKeyDictionary()
+_NAMES: dict[int, tuple[Any, str]] = {}
+_MODULE_NAMES: dict[int, tuple[Any, str]] = {}
+
+
+def _cached(cache: dict[int, tuple[Any, str]], cls: type) -> str | None:
+    entry = cache.get(id(cls))
+    if entry is None:
+        return None
+    reference, value = entry
+    return value if reference() is cls else None
+
+
+def _store(cache: dict[int, tuple[Any, str]], cls: type, value: str) -> None:
+    key = id(cls)
+
+    def discard(reference: Any) -> None:
+        current = cache.get(key)
+        if current is not None and current[0] is reference:
+            cache.pop(key, None)
+
+    with contextlib.suppress(TypeError):
+        cache[key] = (weakref.ref(cls, discard), value)
 
 
 def _plain_name(cls: type) -> str:
@@ -61,23 +84,122 @@ def _plain_name(cls: type) -> str:
         return "Component"
 
 
-def _published_path(cls: type) -> str | None:
-    for relative in _PUBLIC_MODULES:
-        module = sys.modules.get(f"saealib.{relative}")
-        if module is None:
-            continue
-        namespace = getattr(module, "__dict__", None)
-        if not isinstance(namespace, dict):
-            continue
-        published = namespace.get("__all__")
-        if not isinstance(published, (list, tuple)):
-            continue
-        for entry in published:
-            if not isinstance(entry, str):
-                continue
-            if namespace.get(entry) is cls:
-                return f"{relative}.{entry}"
+def _type_module(cls: type) -> str:
+    try:
+        value = _CLASS_MODULE.__get__(cls, type)
+    except Exception:
+        return ""
+    return value if isinstance(value, str) else ""
+
+
+def _type_qualname(cls: type) -> str:
+    try:
+        value = _CLASS_QUALNAME.__get__(cls, type)
+    except Exception:
+        value = _plain_name(cls)
+    return value if isinstance(value, str) else ""
+
+
+def _exports_class(namespace: Any, cls: type) -> str | None:
+    if not isinstance(namespace, dict):
+        return None
+    published = namespace.get("__all__")
+    if not isinstance(published, (list, tuple)):
+        return None
+    for entry in published:
+        if isinstance(entry, str) and namespace.get(entry) is cls:
+            return entry
     return None
+
+
+def _root_exports_class(cls: type) -> bool:
+    root = sys.modules.get("saealib")
+    if root is None:
+        return False
+    namespace = getattr(root, "__dict__", None)
+    if not isinstance(namespace, dict):
+        return False
+    published = namespace.get("__all__")
+    if not isinstance(published, (list, tuple)):
+        return False
+    if _exports_class(namespace, cls) is not None:
+        return True
+    lazy = namespace.get("_LAZY_EXPORTS")
+    if not isinstance(lazy, dict):
+        return False
+    for entry, source in lazy.items():
+        if not isinstance(entry, str) or not isinstance(source, str):
+            continue
+        if entry not in published:
+            continue
+        source_module = sys.modules.get(source)
+        if source_module is None:
+            continue
+        source_namespace = getattr(source_module, "__dict__", None)
+        if _exports_class(source_namespace, cls) == entry:
+            return True
+    return False
+
+
+def _public_module_name(cls: type) -> str | None:
+    cached = _cached(_MODULE_NAMES, cls)
+    if cached is not None:
+        return cached
+    if not _type_module(cls).startswith("saealib"):
+        return None
+    if _root_exports_class(cls):
+        result = "saealib"
+    else:
+        core = sys.modules.get("saealib.core")
+        if (
+            core is not None
+            and _exports_class(getattr(core, "__dict__", None), cls) is not None
+        ):
+            result = "saealib.core"
+        else:
+            candidates: list[tuple[int, str]] = []
+            for name, module in list(sys.modules.items()):
+                if module is None or not name.startswith("saealib."):
+                    continue
+                parts = name.split(".")
+                if any(part.startswith("_") for part in parts[1:]):
+                    continue
+                if _exports_class(getattr(module, "__dict__", None), cls) is not None:
+                    candidates.append((len(parts), name))
+            if not candidates:
+                return None
+            candidates.sort()
+            result = candidates[0][1]
+    _store(_MODULE_NAMES, cls, result)
+    return result
+
+
+def _public_class_path(cls: type) -> str | None:
+    module = _public_module_name(cls)
+    if module is None:
+        return None
+    qualname = _type_qualname(cls)
+    return f"{module}.{qualname}" if qualname else module
+
+
+def _class_path(cls: type) -> str:
+    """Return the public path of a class, or its defining module and qualname."""
+    public = _public_class_path(cls)
+    if public is not None:
+        return public
+    module = _type_module(cls)
+    qualname = _type_qualname(cls)
+    return f"{module}.{qualname}" if module else qualname
+
+
+def _published_path(cls: type) -> str | None:
+    module = _public_module_name(cls)
+    if module is None or not module.startswith("saealib."):
+        return None
+    relative = module.removeprefix("saealib.")
+    if relative not in _PUBLIC_MODULES:
+        return None
+    return f"{relative}.{_type_qualname(cls)}"
 
 
 def _component_name(value: object) -> str:
@@ -89,16 +211,12 @@ def _component_name(value: object) -> str:
     class, including a custom component, keeps its own class name.
     """
     cls = value if isinstance(value, type) else type(value)
-    try:
-        cached = _NAMES.get(cls)
-    except TypeError:
-        cached = None
+    cached = _cached(_NAMES, cls)
     if cached is not None:
         return cached
     name = _plain_name(cls)
     path = _published_path(cls)
     result = path if path is not None else name
     if path is not None:
-        with contextlib.suppress(TypeError):
-            _NAMES[cls] = result
+        _store(_NAMES, cls, result)
     return result

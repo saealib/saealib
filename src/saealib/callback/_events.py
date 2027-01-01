@@ -8,8 +8,6 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
-
 if TYPE_CHECKING:
     from saealib.acquisition.base import AcquisitionResult
     from saealib.evaluator import EvaluationStatus
@@ -394,29 +392,3 @@ class InitialEvaluationEndEvent(Event):
     """
 
     archive: Archive | None = None
-
-
-_publish_public_module(
-    "saealib",
-    [
-        AcquisitionEndEvent,
-        AcquisitionStartEvent,
-        ConfigurationChange,
-        ConfigurationCommittedEvent,
-        Event,
-        GenerationEndEvent,
-        GenerationStartEvent,
-        InitialEvaluationEndEvent,
-        InitialEvaluationStartEvent,
-        PostAskEvent,
-        PostCrossoverEvent,
-        PostEvaluationEvent,
-        PostEvaluationRequestEvent,
-        PostMutationEvent,
-        PostSurrogateFitEvent,
-        RunEndEvent,
-        RunStartEvent,
-        SurrogateEndEvent,
-        SurrogateStartEvent,
-    ],
-)

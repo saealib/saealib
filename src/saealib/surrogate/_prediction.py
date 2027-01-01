@@ -9,7 +9,6 @@ from typing import Any
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 
 _OBJECTIVE_TARGET = "objective"
@@ -303,6 +302,3 @@ def _owned_matrix(
             f"prediction {name} shape {arr.shape} does not match {expected}"
         )
     return np.array(arr, dtype=np.float64, order="C", copy=True)
-
-
-_publish_public_module("saealib", [PredictedQuantity, SurrogatePrediction])

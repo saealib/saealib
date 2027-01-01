@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import numpy.typing as npt
 
-from saealib._public_module import _publish_public_module
 from saealib.acquisition.base import (
     PointwiseAcquisition,
     _require_comparable,
@@ -167,6 +166,3 @@ class SMSEGO(PointwiseAcquisition):
             hvi[i] = max(hypervolume(combined, ref_point) - base_hv, 0.0)
 
         return hvi
-
-
-_publish_public_module("saealib.acquisition", [SMSEGO])

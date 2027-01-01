@@ -9,7 +9,6 @@ import numpy as np
 from saealib._argument_checks import _probability
 from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
-from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng
 from saealib.crossover._crossover import _CheckedProbabilityCrossover
 
@@ -184,6 +183,3 @@ class Pymoo(_CheckedProbabilityCrossover):
         x_pymoo_layout = np.swapaxes(parents, 0, 1)
         q_pymoo_layout = self.operator._do(problem, x_pymoo_layout, random_state=rng)
         return np.asarray(np.swapaxes(q_pymoo_layout, 0, 1), dtype=float)
-
-
-_publish_public_module("saealib.crossover", [Pymoo])

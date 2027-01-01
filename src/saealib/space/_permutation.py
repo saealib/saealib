@@ -7,7 +7,6 @@ from typing import Any, cast
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch, PermutationBatch
 from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec
@@ -208,6 +207,3 @@ class PermutationSpace:
         return ValidationResult(
             valid_mask=tuple(True for _ in range(len(genomes))), errors=()
         )
-
-
-_publish_public_module("saealib.space", [PermutationSpace])

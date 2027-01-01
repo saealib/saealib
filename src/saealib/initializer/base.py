@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from saealib._public_module import _publish_public_module
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -72,5 +71,3 @@ register_role(
         ),
     ),
 )
-
-_publish_public_module("saealib.initializer", [Initializer])

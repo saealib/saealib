@@ -57,8 +57,7 @@ import numpy as np
 # module: importing its names here would see it half initialized when a caller
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
-from saealib._component_names import _component_name
-from saealib._public_module import _publish_public_module
+from saealib._component_names import _class_path, _component_name
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.position import Attribute, Position
@@ -77,7 +76,6 @@ _MISSING: Final = object()
 
 _CLASS_NAMESPACE: Final = type.__dict__["__dict__"]
 _CLASS_MRO: Final = type.__dict__["__mro__"]
-_CLASS_QUALNAME: Final = type.__dict__["__qualname__"]
 _GETSET_DESCRIPTOR: Final = types.GetSetDescriptorType
 _MEMBER_DESCRIPTOR: Final = types.MemberDescriptorType
 _ARRAY_DTYPE: Final = np.ndarray.__dict__["dtype"]
@@ -128,11 +126,6 @@ def _mro_of(cls: type) -> tuple[type, ...]:
 def _type_name(cls: type) -> str:
     """Return the user-facing name of a type without a metaclass hook."""
     return _component_name(cls)
-
-
-def _type_qualname(cls: type) -> str:
-    """Return the qualified name of a type, without running a metaclass hook."""
-    return cast("str", _CLASS_QUALNAME.__get__(cls))
 
 
 def _namespace_entry(namespace: Mapping[str, Any], name: str) -> Any:
@@ -398,11 +391,7 @@ def _component_attributes(value: Component) -> tuple[dict[str, Any] | None, str 
 
 def _qualified_class_name(component: Component) -> str:
     """Return the qualified class name of a component, with its module."""
-    component_type = type(component)
-    module = _namespace_entry(_class_namespace(component_type), "__module__")
-    if type(module) is not str:
-        module = ""
-    return f"{module}.{_type_qualname(component_type)}"
+    return _class_path(type(component))
 
 
 def _name_label(name: object) -> str:
@@ -1146,6 +1135,3 @@ def build_tree(root: Component, *, at: Position = Position.root()) -> ComponentT
     if type(at) is not Position:
         raise ValidationError("A component tree root position must be a Position")
     return _Inference(root, at).build()
-
-
-_publish_public_module("saealib.core", [ComponentTree])

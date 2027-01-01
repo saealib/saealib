@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.acquisition._kernels import (
     probability_of_feasibility_kernel,
     product_of_feasibility_kernel,
@@ -484,12 +483,3 @@ class ProductOfFeasibility(PointwiseAcquisition):
         for column, item in enumerate(intervals):
             scores *= _probability(mu[:, column], sigma[:, column], item)
         return scores
-
-
-_publish_public_module(
-    "saealib.acquisition",
-    [
-        ProbabilityOfFeasibility,
-        ProductOfFeasibility,
-    ],
-)

@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng
 from saealib.acquisition._kernels import lower_confidence_bound_kernel
 from saealib.acquisition.base import (
@@ -252,6 +251,3 @@ def gp_ucb_beta_schedule(
         ``(0, 1)``.
     """
     return _GPUCBBetaSchedule(domain_size, delta)
-
-
-_publish_public_module("saealib.acquisition", [LowerConfidenceBound])

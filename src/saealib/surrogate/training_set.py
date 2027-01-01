@@ -43,7 +43,6 @@ from saealib._argument_checks import (
     _probability,
 )
 from saealib._component_names import _component_name
-from saealib._public_module import _publish_public_module
 from saealib.component._declared import Declared, _stating_class
 from saealib.component._transformed_calls import (
     _running_source,
@@ -988,8 +987,6 @@ __all__ = [
     "TrainingData",
     "TrainingSet",
 ]
-
-_publish_public_module("saealib", [TrainingData])
 
 
 def __getattr__(name: str) -> object:

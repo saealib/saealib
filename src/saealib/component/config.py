@@ -75,8 +75,7 @@ import numpy as np
 # module: importing its names here would see it half initialized when a caller
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
-from saealib._component_names import _component_name
-from saealib._public_module import _publish_public_module
+from saealib._component_names import _class_path, _component_name
 from saealib.component._bindings import _binding_of
 from saealib.component._direction import _DIRECTION
 from saealib.component._transforms import _given_steps, _own_setting, _store_setting
@@ -105,9 +104,7 @@ _REQUIRED_IMPORTABLE_ATTRIBUTE: Final = "_required_importable_parameters"
 _EXTERNAL_CONFIGURATION: Final = "_external_configuration"
 _NOT_CAPTURED: Final = "configuration_not_captured"
 _CLASS_NAMESPACE: Final = type.__dict__["__dict__"]
-_CLASS_MODULE: Final = type.__dict__["__module__"]
 _CLASS_MRO: Final = type.__dict__["__mro__"]
-_CLASS_QUALNAME: Final = type.__dict__["__qualname__"]
 _GETSET_DESCRIPTOR: Final = types.GetSetDescriptorType
 _FUNCTION_TYPES: Final = (types.FunctionType, types.BuiltinFunctionType)
 _MISSING: Final = object()
@@ -157,11 +154,7 @@ def _mro_has(cls: type, candidate: type) -> bool:
 
 def _type_name(cls: type) -> str:
     """Return the qualified name of a type, with its module."""
-    module = _CLASS_MODULE.__get__(cls)
-    if type(module) is not str or not module:
-        module = ""
-    qualname = _CLASS_QUALNAME.__get__(cls)
-    return f"{module}.{qualname}"
+    return _class_path(cls)
 
 
 def _namespace_entry(namespace: Mapping[str, Any], name: str) -> Any:
@@ -2260,15 +2253,3 @@ def build_from_spec(spec: Any) -> Component:
         is opaque or cannot be rebuilt.
     """
     return _build_component(spec)
-
-
-_publish_public_module(
-    "saealib.core",
-    [
-        ComponentReference,
-        Configuration,
-        ConfigurationEntry,
-        UnrecordedValue,
-        UnverifiedValue,
-    ],
-)

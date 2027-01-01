@@ -9,7 +9,6 @@ import numpy as np
 
 from saealib._argument_checks import _positive_int
 from saealib._component_names import _component_name
-from saealib._public_module import _publish_public_module
 from saealib.algorithm.base import (
     _population_size_of,
     _require_role,
@@ -546,6 +545,3 @@ def _offspring_for_feedback(
         )
     offspring.update_rows(np.arange(len(offspring)), values)
     return offspring
-
-
-_publish_public_module("saealib.strategy", [Direct, SteadyState])

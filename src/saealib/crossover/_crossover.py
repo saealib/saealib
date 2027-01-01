@@ -12,7 +12,6 @@ from typing_extensions import Self
 
 from saealib._argument_checks import _probability, _variable_probability
 from saealib._component_names import _component_name
-from saealib._public_module import _publish_public_module
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -1182,19 +1181,3 @@ class Post(Crossover):
     def __deepcopy__(self, memo: dict[int, Any]) -> Post:
         """Return a deep copy that keeps the hooks."""
         return _wrapper_deepcopy(self, memo)
-
-
-_publish_public_module(
-    "saealib.crossover",
-    [
-        BLXAlpha,
-        Categorical,
-        Crossover,
-        IntegerSBX,
-        OnePoint,
-        Post,
-        SBX,
-        TwoPoint,
-        Uniform,
-    ],
-)

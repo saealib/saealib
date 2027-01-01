@@ -1,18 +1,24 @@
-"""Public classes display, pickle, and save through their public modules."""
+"""Public classes can be inspected and saved through their public modules."""
 
 from __future__ import annotations
 
+import ast
 import copy
 import importlib
+import inspect
 import json
 import pickle
 import pkgutil
+import re
+import textwrap
+import typing
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 import saealib as sl
+import saealib.registry as registry
 from saealib.algorithm import GA
 from saealib.core import (
     ProblemView,
@@ -20,7 +26,7 @@ from saealib.core import (
     build_tree,
     capture_configuration,
 )
-from saealib.crossover import SBX
+from saealib.crossover import SBX, BLXAlpha
 from saealib.execution.optimizer import Optimizer
 from saealib.initializer import LHS
 from saealib.mutation import Uniform
@@ -28,8 +34,10 @@ from saealib.parent_selection import Sequential
 from saealib.population import Population
 from saealib.problem import Problem
 from saealib.strategy import Direct
+from saealib.surrogate import RBF
+from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.survivor_selection import Truncation
-from saealib.termination import max_gen
+from saealib.termination import max_fe, max_gen
 
 PUBLIC_CLASS_PATHS = (
     (sl.Optimizer, "saealib.Optimizer"),
@@ -43,6 +51,33 @@ PUBLIC_CLASS_PATHS = (
 )
 
 
+def _private_module_paths() -> tuple[str, ...]:
+    source_root = Path(sl.__file__).resolve().parent
+    paths: set[str] = set()
+    for path in source_root.rglob("*.py"):
+        relative = path.relative_to(source_root)
+        if "__pycache__" in relative.parts:
+            continue
+        parts = list(relative.parts)
+        module_parts = [*parts[:-1], path.stem]
+        if module_parts[-1] == "__init__":
+            module_parts.pop()
+        if not any(part.startswith("_") for part in module_parts):
+            continue
+        paths.add("saealib." + ".".join(module_parts))
+    return tuple(sorted(paths))
+
+
+def _contains_private_module(text: str) -> bool:
+    for module_path in _private_module_paths():
+        if re.search(
+            r"(?<![A-Za-z0-9_])" + re.escape(module_path) + r"(?![A-Za-z0-9_])",
+            text,
+        ):
+            return True
+    return False
+
+
 def _public_modules() -> list[tuple[str, object]]:
     modules = [("saealib", sl)]
     for info in pkgutil.walk_packages(sl.__path__, "saealib."):
@@ -52,40 +87,72 @@ def _public_modules() -> list[tuple[str, object]]:
     return modules
 
 
-def test_public_classes_name_one_of_their_public_modules() -> None:
-    exports: dict[type, set[str]] = {}
-    for module_name, module in _public_modules():
+def _public_classes() -> list[type]:
+    classes: dict[type, None] = {}
+    for _, module in _public_modules():
         for name in getattr(module, "__all__", ()):
             value = getattr(module, name)
-            if isinstance(value, type) and value.__module__.startswith("saealib"):
-                exports.setdefault(value, set()).add(module_name)
-    assert exports
-    wrong = {
-        f"{value.__module__}.{value.__qualname__}": sorted(modules)
-        for value, modules in exports.items()
-        if value.__module__ not in modules
-    }
-    assert not wrong
+            if isinstance(value, type) and str(
+                getattr(value, "__module__", "")
+            ).startswith("saealib"):
+                classes[value] = None
+    return sorted(classes, key=lambda cls: (cls.__module__, cls.__qualname__))
+
+
+@pytest.mark.parametrize("cls", _public_classes(), ids=lambda cls: cls.__qualname__)
+def test_every_public_python_class_source_starts_at_its_class_definition(
+    cls: type,
+) -> None:
+    source = textwrap.dedent(inspect.getsource(cls)).lstrip()
+    assert source.startswith(("class ", "@"))
+    tree = ast.parse(source)
+    assert len(tree.body) == 1
+    node = tree.body[0]
+    assert isinstance(node, ast.ClassDef)
+    assert node.name == cls.__name__
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        GA,
+        SBX,
+        Optimizer,
+        Problem,
+        ProblemView,
+        sl.strategy.Proposal,
+        sl.strategy.ProposalResults,
+        sl.comparator.Decomposition,
+    ],
+)
+def test_public_class_type_hints_resolve(cls: type) -> None:
+    assert isinstance(typing.get_type_hints(cls), dict)
+
+
+@pytest.mark.parametrize(
+    "cls",
+    [
+        SBX,
+        ProblemView,
+        sl.strategy.Proposal,
+        sl.strategy.ProposalResults,
+        sl.comparator.Decomposition,
+    ],
+)
+def test_public_constructor_type_hints_resolve(cls: type) -> None:
+    assert isinstance(typing.get_type_hints(cls.__init__), dict)
 
 
 @pytest.mark.parametrize(("cls", "expected"), PUBLIC_CLASS_PATHS)
-def test_representative_public_classes_show_their_canonical_path(
+def test_representative_public_classes_resolve_through_their_public_path(
     cls: type, expected: str
 ) -> None:
     module_name, _, public_name = expected.rpartition(".")
-    assert cls.__module__ == module_name
-    assert repr(cls) == f"<class '{expected}'>"
     assert getattr(importlib.import_module(module_name), public_name) is cls
-
-
-@pytest.mark.parametrize(("cls", "expected"), PUBLIC_CLASS_PATHS)
-def test_public_classes_pickle_through_their_canonical_path(
-    cls: type, expected: str
-) -> None:
     assert pickle.loads(pickle.dumps(cls)) is cls
 
 
-def test_public_component_instances_copy_and_pickle_by_canonical_class() -> None:
+def test_public_component_instances_copy_and_pickle_by_class() -> None:
     ga = GA(
         crossover=SBX(0.5, 2.0),
         mutation=Uniform(prob_var=0.3),
@@ -93,12 +160,11 @@ def test_public_component_instances_copy_and_pickle_by_canonical_class() -> None
         survivor_selection=Truncation(),
     )
     cases = (
-        (SBX(0.5, 2.0), SBX, "saealib.crossover"),
-        (ga, GA, "saealib.algorithm"),
-        (Population([]), Population, "saealib"),
+        (SBX(0.5, 2.0), SBX),
+        (ga, GA),
+        (Population([]), Population),
     )
-    for value, cls, module_name in cases:
-        assert cls.__module__ == module_name
+    for value, cls in cases:
         duplicates = (
             copy.copy(value),
             copy.deepcopy(value),
@@ -147,7 +213,7 @@ def test_saved_preset_writes_public_names_and_reloads(tmp_path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     assert "algorithm.GA" in text
     assert "crossover.SBX" in text
-    assert "saealib.algorithm._ga" not in text
+    assert not _contains_private_module(text)
     loaded = sl.load_preset(path)
     rebuilt = Optimizer(problem, **loaded)
     strategy = rebuilt.strategy
@@ -155,3 +221,48 @@ def test_saved_preset_writes_public_names_and_reloads(tmp_path: Path) -> None:
     assert type(strategy.algorithm) is GA
     assert type(strategy.algorithm.crossover) is SBX
     assert type(strategy.algorithm.mutation) is Uniform
+
+
+def _registered_component(name: str, target: type) -> object:
+    if name == "algorithm.GA":
+        return target(
+            crossover=BLXAlpha(0.5, 0.5),
+            mutation=Uniform(),
+            parent_selection=Sequential(),
+            survivor_selection=Truncation(),
+        )
+    if name == "crossover.BLXAlpha":
+        return target(prob=0.5, alpha=0.5)
+    if name == "evaluation_planner.Ratio":
+        return target(ratio=0.5)
+    if name == "evaluation_planner.TopK":
+        return target(k=2)
+    if name == "strategy.GenerationBased":
+        return target(gen_ctrl=1)
+    if name == "strategy.PreSelection":
+        return target(n_candidates=10, n_select=2)
+    if name == "surrogate.RBF":
+        return target(kernel=Gaussian())
+    if name == "surrogate.manager.Local":
+        return target(surrogate=RBF(kernel=Gaussian()))
+    if name == "surrogate.manager.Single":
+        return target(surrogate=RBF(kernel=Gaussian()), targets=("f",))
+    if name == "termination.Termination":
+        return target(max_fe(1))
+    return target()
+
+
+def test_saved_specs_of_every_registered_component_are_public_and_reload() -> None:
+    names = sorted(registry._BUILTIN_REGISTRY)
+    assert names
+    for name in names:
+        target = registry.get(name)
+        if isinstance(target, type):
+            spec = registry.to_spec(_registered_component(name, target))
+            assert not _contains_private_module(json.dumps(spec)), name
+            rebuilt = registry.build(spec)
+            assert type(rebuilt) is target, name
+        else:
+            spec = registry.to_spec(target)
+            assert not _contains_private_module(json.dumps(spec)), name
+            assert registry.build(spec) is target, name

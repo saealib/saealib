@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _integer_count
-from saealib._public_module import _publish_public_module
 from saealib.component._bindings import _binding_of, _BindingStore
 from saealib.surrogate.metric import (
     RMSE,
@@ -377,5 +376,3 @@ __all__ = [
     "KFold",
     "SurrogateAccuracy",
 ]
-
-_publish_public_module("saealib", [SurrogateAccuracy])

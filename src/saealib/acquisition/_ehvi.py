@@ -8,7 +8,6 @@ import numpy as np
 import numpy.typing as npt
 
 from saealib._argument_checks import _positive_int
-from saealib._public_module import _publish_public_module
 from saealib.acquisition.base import (
     PointwiseAcquisition,
     _require_comparable,
@@ -189,6 +188,3 @@ class EHVI(PointwiseAcquisition):
             ehvi[i] = hvi_sum / self.n_samples
 
         return ehvi
-
-
-_publish_public_module("saealib.acquisition", [EHVI])

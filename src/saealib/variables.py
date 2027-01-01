@@ -8,7 +8,6 @@ from abc import ABC, abstractmethod
 import numpy as np
 import numpy.typing as npt
 
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 
 __all__ = ["CategoricalVariable", "ContinuousVariable", "IntegerVariable", "Variable"]
@@ -257,14 +256,3 @@ class CategoricalVariable(Variable):
         if not (0 <= idx < self._n):
             raise ValidationError(f"index {idx} out of range [0, {self._n - 1}]")
         return self._categories[idx]
-
-
-_publish_public_module(
-    "saealib",
-    [
-        CategoricalVariable,
-        ContinuousVariable,
-        IntegerVariable,
-        Variable,
-    ],
-)

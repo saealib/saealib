@@ -15,7 +15,6 @@ from saealib._observations import (
     ObservationRecords,
     ObservationSchema,
 )
-from saealib._public_module import _publish_public_module
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -1097,6 +1096,3 @@ def __getattr__(name: str) -> object:
     from saealib._migration import _missing_attribute
 
     raise _missing_attribute(__name__, name)
-
-
-_publish_public_module("saealib", [FeedbackResult])

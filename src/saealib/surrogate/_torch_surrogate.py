@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
+from saealib._component_names import _class_path
 from saealib.component._bindings import _binding_of
 from saealib.exceptions import ValidationError
 from saealib.surrogate._prediction import SurrogatePrediction
@@ -150,7 +150,7 @@ class Torch(RegressionSurrogate):
         modules = [
             (
                 module_name,
-                f"{type(module).__module__}.{type(module).__qualname__}",
+                _class_path(type(module)),
                 module.extra_repr(),
             )
             for module_name, module in value.named_modules()
@@ -233,6 +233,3 @@ class Torch(RegressionSurrogate):
         if pred.ndim == 1:
             pred = pred.reshape(-1, 1)
         return SurrogatePrediction.objective(value=pred)
-
-
-_publish_public_module("saealib.surrogate", [Torch])

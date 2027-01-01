@@ -28,7 +28,6 @@ from typing import Any
 import numpy as np
 
 from saealib._component_names import _component_name
-from saealib._public_module import _publish_public_module
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.execution._random_streams import _DERIVATION_VERSION
@@ -724,6 +723,3 @@ def immutable_seed(seed: Any) -> Any:
         array becomes a tuple, and a numeric array becomes a frozen copy.
     """
     return _immutable_value(seed)
-
-
-_publish_public_module("saealib.core", [OptimizationState])

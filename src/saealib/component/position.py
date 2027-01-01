@@ -21,7 +21,6 @@ from dataclasses import dataclass
 from functools import total_ordering
 from typing import Any, Final
 
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 
 __all__ = ["Attribute", "Index", "Key", "Position", "PositionSegment"]
@@ -566,6 +565,3 @@ class Position:
         return tuple(map(_segment_order, self._segments)) < tuple(
             map(_segment_order, other._segments)
         )
-
-
-_publish_public_module("saealib.core", [Attribute, Index, Key, Position])

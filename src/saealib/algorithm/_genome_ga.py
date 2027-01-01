@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 
 from saealib._component_names import _component_name
-from saealib._public_module import _publish_public_module
 from saealib.algorithm._ga import _select_survivors
 from saealib.algorithm.base import (
     Algorithm,
@@ -252,6 +251,3 @@ def _require_genome_operator(
         f"algorithm.GenomeGA varies genomes with {genome_method}() or "
         f"apply(), and {_component_name(operator)} offers neither"
     )
-
-
-_publish_public_module("saealib.algorithm", [GenomeGA])

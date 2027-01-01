@@ -8,7 +8,6 @@ import numpy as np
 import scipy.stats
 
 from saealib._argument_checks import _non_negative_int
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 from saealib.initializer.base import Initializer
 from saealib.population import Population
@@ -237,6 +236,3 @@ class Sobol(Initializer):
             source = _qmc_seed(self.rng)
             candidates.extend({"x": _sobol_samples(self.problem, source, count)})
         return candidates
-
-
-_publish_public_module("saealib.initializer", [Genome, LHS, Random, Sobol])

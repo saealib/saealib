@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 from saealib.problem._problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
@@ -179,6 +178,3 @@ class PymooProblem(Problem):
             g_parts.append(np.asarray(out["H"], dtype=float))
         g_batch = np.hstack(g_parts) if g_parts else np.empty((n, 0), dtype=float)
         return f_batch, g_batch
-
-
-_publish_public_module("saealib", [PymooProblem])

@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._component_names import _component_name
-from saealib._public_module import _publish_public_module
 from saealib._weights import _validate_weights
 from saealib.comparator._nds import (
     NonDominatedSorter,
@@ -51,11 +50,11 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.decomposition import Decomposition as Scalarization
 from saealib.exceptions import ValidationError
 from saealib.population import PopulationAttribute
 
 if TYPE_CHECKING:
-    from saealib.decomposition import Decomposition as Scalarization
     from saealib.population import Population
     from saealib.problem import Problem
 
@@ -2520,21 +2519,3 @@ class Decomposition(Comparator):
         if sa > sb + self.eps_obj:
             return 1
         return 0
-
-
-_publish_public_module(
-    "saealib.comparator",
-    [
-        Comparator,
-        Decomposition,
-        EpsilonDominance,
-        Hypervolume,
-        NSGA2,
-        NSGA3,
-        Pareto,
-        RNSGA2,
-        SPEA2,
-        SingleObjective,
-        WeightedSum,
-    ],
-)

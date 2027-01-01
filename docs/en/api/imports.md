@@ -121,4 +121,6 @@ See the [Migration guide](../migration.md) for earlier names and settings.
 Paths below the public facades, such as `saealib.execution._step_execution`, are
 implementation paths. Modules beginning with an underscore are private and
 carry no compatibility guarantee; do not use them as the basis for application
-imports or extension documentation.
+imports or extension documentation. Python's own displays, such as a class
+`repr`, an object's default `repr`, and tracebacks, may show the implementation
+module of a public class.

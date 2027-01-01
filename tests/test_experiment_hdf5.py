@@ -15,7 +15,7 @@ from saealib.experiment import (
     read_hdf5_trial,
     run_trial,
 )
-from saealib.experiment._hdf5 import _require_h5py, write_trial
+from saealib.experiment._hdf5 import write_trial
 from saealib.space import PermutationSpace
 from saealib.termination import Termination, max_fe
 
@@ -160,7 +160,7 @@ def test_hdf5_omits_x_for_non_dense_space(tmp_path):
     assert "x" not in read_hdf5_trial(tmp_path / "run" / "trial.h5")["archive"]
 
 
-def test_hdf5_missing_dependency_message(monkeypatch):
+def test_hdf5_missing_dependency_message(monkeypatch, tmp_path):
     original_import = builtins.__import__
 
     def fail_h5py(name, *args, **kwargs):
@@ -170,7 +170,7 @@ def test_hdf5_missing_dependency_message(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", fail_h5py)
     with pytest.raises(ImportError, match=r"pip install saealib\[hdf5\]"):
-        _require_h5py()
+        read_hdf5_trial(tmp_path / "missing.h5")
 
 
 def test_invalid_result_format_is_rejected(tmp_path):

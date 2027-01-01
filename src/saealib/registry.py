@@ -60,7 +60,7 @@ from typing import Any, Protocol, TypeVar, cast
 
 import numpy as np
 
-from saealib._component_names import _component_name
+from saealib._component_names import _class_path, _component_name
 from saealib.component._direction import _Directed
 from saealib.component._transforms import _given_steps, _own_setting
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
@@ -159,9 +159,17 @@ T = TypeVar("T", bound=_Named)
 
 def _origin(target: Any) -> tuple[str, str]:
     """Return where a class or function is defined."""
+    qualname = str(getattr(target, "__qualname__", target.__name__))
+    if isinstance(target, type):
+        path = _class_path(target)
+        suffix = f".{qualname}"
+        if path.endswith(suffix):
+            return path[: -len(suffix)], qualname
+        module, separator, name = path.rpartition(".")
+        return (module if separator else "", name or qualname)
     return (
         str(getattr(target, "__module__", "")),
-        str(getattr(target, "__qualname__", target.__name__)),
+        qualname,
     )
 
 
@@ -418,6 +426,8 @@ def build(spec: Any) -> Any:
 
 
 def _dotted_path(obj: Any) -> str:
+    if isinstance(obj, type):
+        return _class_path(obj)
     return f"{obj.__module__}.{obj.__qualname__}"
 
 
@@ -467,7 +477,7 @@ def _numpy_scalar_value(
     if not _numpy_plain_kind(dtype):
         raise _UnrepresentableSpecError(
             f"Cannot serialize {_path_text(path, root)} "
-            f"({type(value).__module__}.{type(value).__qualname__}): a NumPy scalar "
+            f"({_class_path(type(value))}): a NumPy scalar "
             "must be a number, bool, or string"
         )
     kind = dtype.kind

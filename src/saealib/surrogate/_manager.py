@@ -38,7 +38,6 @@ import numpy as np
 
 from saealib._argument_checks import _positive_int
 from saealib._component_names import _component_name
-from saealib._public_module import _publish_public_module
 from saealib.algorithm.base import _require_role
 from saealib.component._declared import _MISSING_CODE, _UNKNOWN_CODE, Declared
 from saealib.component._transformed_calls import _search_transform
@@ -1610,15 +1609,3 @@ def _rank_normalize(scores: np.ndarray) -> np.ndarray:
     ranks = np.empty(n, dtype=float)
     ranks[order] = ranks_sorted
     return ranks / (n - 1)
-
-
-_publish_public_module(
-    "saealib.surrogate.manager",
-    [
-        Composite,
-        Global,
-        Local,
-        Pairwise,
-        SurrogateManager,
-    ],
-)

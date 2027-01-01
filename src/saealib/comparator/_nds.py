@@ -4,7 +4,6 @@ from typing import Protocol
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.comparator.dominator import (
     Dominator,
     Pareto,
@@ -537,6 +536,3 @@ def spea2_truncation_order(f: np.ndarray) -> np.ndarray:
 
     removed.append(remaining[0])
     return np.array(removed[::-1], dtype=int)
-
-
-_publish_public_module("saealib", [NonDominatedSorter])

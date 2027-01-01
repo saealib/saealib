@@ -6,7 +6,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterSpec,
@@ -80,5 +79,3 @@ register_role(
         ),
     ),
 )
-
-_publish_public_module("saealib.algorithm", [DuplicateElimination])

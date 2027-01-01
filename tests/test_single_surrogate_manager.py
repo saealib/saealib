@@ -93,7 +93,6 @@ def test_manager_imports_from_its_public_module_and_declares_models() -> None:
     import saealib.surrogate as surrogate
     import saealib.surrogate.manager as manager
 
-    assert Single.__module__ == "saealib.surrogate.manager"
     assert manager.Single is Single
     assert "Single" in manager.__all__
     assert "Single" not in surrogate.__all__

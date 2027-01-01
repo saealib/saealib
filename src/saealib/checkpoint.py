@@ -1,6 +1,5 @@
 """Checkpoint entry point refused by the runtime."""
 
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ConfigurationError
 
 
@@ -17,6 +16,3 @@ class CheckpointCallback:
 
     def __init__(self, *args: object, **kwargs: object) -> None:
         raise _checkpoint_unsupported("CheckpointCallback")
-
-
-_publish_public_module("saealib", [CheckpointCallback])

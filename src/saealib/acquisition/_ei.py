@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.acquisition._kernels import expected_improvement_kernel
 from saealib.acquisition.base import (
     PointwiseAcquisition,
@@ -126,6 +125,3 @@ class ExpectedImprovement(PointwiseAcquisition):
         f_best = float(ref.flat[self.obj_idx]) if ref.ndim > 0 else float(ref)
 
         return expected_improvement_kernel(mu, sigma, f_best, self.xi)
-
-
-_publish_public_module("saealib.acquisition", [ExpectedImprovement])

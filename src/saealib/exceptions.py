@@ -5,8 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from saealib._public_module import _publish_public_module
-
 if TYPE_CHECKING:
     from saealib.diagnostics import Diagnostic
 
@@ -220,20 +218,3 @@ class EvaluationSubmissionError(EvaluationProtocolError):
     def __init__(self, message: str, state: Any) -> None:
         super().__init__(message)
         self.state = state
-
-
-_publish_public_module(
-    "saealib",
-    [
-        CheckpointError,
-        ConfigurationError,
-        EvaluationError,
-        EvaluationFatalError,
-        EvaluationProtocolError,
-        EvaluationSubmissionError,
-        RejectedChange,
-        ReplacementRejectedError,
-        SaealibError,
-        ValidationError,
-    ],
-)

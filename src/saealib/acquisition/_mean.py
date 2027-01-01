@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.spatial import distance
 
-from saealib._public_module import _publish_public_module
 from saealib._weights import _validate_weights
 from saealib.acquisition._weights import _directed_mean
 from saealib.acquisition.base import _UNSET, PointwiseAcquisition
@@ -364,13 +363,3 @@ class CORSDistance(PointwiseAcquisition):
                 f"{prediction.value.shape[0]})."
             )
         return x
-
-
-_publish_public_module(
-    "saealib.acquisition",
-    [
-        CORSDistance,
-        CORSReference,
-        MeanPrediction,
-    ],
-)

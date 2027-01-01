@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 from scipy.stats import norm
 
-from saealib._public_module import _publish_public_module
 from saealib.acquisition.base import (
     PointwiseAcquisition,
     _require_comparable,
@@ -185,6 +184,3 @@ class ParEGO(PointwiseAcquisition):
         z = (f_best - mu_s) / sigma_s
         ei = (f_best - mu_s) * norm.cdf(z) + sigma_s * norm.pdf(z)
         return np.maximum(ei, 0.0)
-
-
-_publish_public_module("saealib.acquisition", [ParEGO])

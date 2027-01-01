@@ -16,7 +16,7 @@ from typing import Any, Literal, cast
 
 import numpy as np
 
-from saealib._component_names import _component_name
+from saealib._component_names import _class_path, _component_name
 from saealib._rng import _is_python_random
 from saealib.exceptions import ConfigurationError
 
@@ -1603,9 +1603,7 @@ def _hash_chunk(digest: Any, data: bytes) -> None:
 def _hash_type(digest: Any, cls: type) -> None:
     _hash_chunk(
         digest,
-        f"{getattr(cls, '__module__', '')}.{getattr(cls, '__qualname__', '')}".encode(
-            "utf-8", "surrogatepass"
-        ),
+        _class_path(cls).encode("utf-8", "surrogatepass"),
     )
 
 

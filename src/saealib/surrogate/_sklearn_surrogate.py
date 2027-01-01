@@ -8,7 +8,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
+from saealib._component_names import _class_path
 from saealib.component._bindings import _binding_of
 from saealib.component.config import _ExternalRebuild
 from saealib.surrogate._prediction import SurrogatePrediction
@@ -106,7 +106,7 @@ def _describe_estimator(
     value: Any, params: Mapping[str, Any], active: set[int]
 ) -> tuple[dict[str, Any], _ExternalRebuild]:
     """Return the comparison and rebuild descriptor of one estimator."""
-    identity = f"{type(value).__module__}.{type(value).__qualname__}"
+    identity = _class_path(type(value))
     comparison_params: dict[str, Any] = {}
     rebuild_params: dict[str, Any] = {}
     for name, param in params.items():
@@ -609,20 +609,3 @@ class SklearnRFCClassification(SklearnClassificationSurrogate):
 
         self.kwargs = kwargs
         super().__init__(RandomForestClassifier(**kwargs))
-
-
-_publish_public_module(
-    "saealib.surrogate",
-    [
-        SklearnClassificationSurrogate,
-        SklearnGPR,
-        SklearnLGBM,
-        SklearnNN,
-        SklearnRFCClassification,
-        SklearnRFR,
-        SklearnSVCClassification,
-        SklearnSVM,
-        SklearnSurrogate,
-        SklearnXGB,
-    ],
-)

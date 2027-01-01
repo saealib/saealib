@@ -54,7 +54,6 @@ import numpy as np
 
 from saealib._component_names import _component_name
 from saealib._identity import IDAllocator
-from saealib._public_module import _publish_public_module
 from saealib.component._bindings import (
     _binding_of,
     _TrialJournal,
@@ -1457,6 +1456,3 @@ def _id_snapshot(population: Population) -> np.ndarray:
     snapshot = np.array(population._data["id"][: len(population)], dtype=np.int64)
     snapshot.setflags(write=False)
     return snapshot
-
-
-_publish_public_module("saealib.core", [RoleCallEvent])

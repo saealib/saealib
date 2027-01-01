@@ -19,7 +19,6 @@ from _support.strategy_builders import (
     strategy_of_kind,
 )
 
-from saealib._component_names import _component_name
 from saealib.comparator import default_comparator
 from saealib.component._bindings import _binding_of
 from saealib.core import Position, build_tree, capture_configuration
@@ -154,17 +153,25 @@ def test_driven_strategies_record_default_planner_and_feedback(
         (Severity.INFO, feedback_path),
     ]
     by_path = {item.path: item for item in selected}
-    assert by_path[planner_path].message.startswith(
-        f"evaluation_planner selected {_component_name(tree[planner_path])} "
-        "from framework default: "
-    )
+    planner_name = type(tree[planner_path]).__name__
+    planner_message = by_path[planner_path].message
+    planner_label = planner_message.split(" selected ", 1)[1].split(
+        " from framework default:", 1
+    )[0]
+    assert planner_message.startswith("evaluation_planner selected ")
+    assert planner_label.endswith(planner_name)
+    assert " from framework default: " in planner_message
     assert by_path[planner_path].message.endswith(
         f"default evaluation planner for {strategy_name}."
     )
-    assert by_path[feedback_path].message.startswith(
-        f"feedback selected {_component_name(tree[feedback_path])} "
-        "from framework default: "
-    )
+    feedback_name = type(tree[feedback_path]).__name__
+    feedback_message = by_path[feedback_path].message
+    feedback_label = feedback_message.split(" selected ", 1)[1].split(
+        " from framework default:", 1
+    )[0]
+    assert feedback_message.startswith("feedback selected ")
+    assert feedback_label.endswith(feedback_name)
+    assert " from framework default: " in feedback_message
     assert by_path[feedback_path].message.endswith(
         f"default feedback builder for {strategy_name}."
     )

@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from saealib._argument_checks import _positive_int
-from saealib._public_module import _publish_public_module
 from saealib.component.parameters import updates
 from saealib.evaluation_planner import _StrategyTopKPlanner
 from saealib.feedback import TrueOnly
@@ -102,6 +101,3 @@ class PreSelection(_ScoredStrategyComponent):
                 k=min(self.n_select, len(candidates)),
             )
         return planner.plan(candidates, acquisition_result)
-
-
-_publish_public_module("saealib.strategy", [PreSelection])

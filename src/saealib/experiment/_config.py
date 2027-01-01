@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from saealib._migration import _converted_saved_document
-from saealib._public_module import _publish_public_module
 from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_TABLES
@@ -470,13 +469,3 @@ def _algorithm_data(entry: AlgorithmEntry, *, base: Path) -> dict[str, Any]:
     elif preset is not None:
         data["preset"] = preset
     return data
-
-
-_publish_public_module(
-    "saealib.experiment",
-    [
-        AlgorithmEntry,
-        ExperimentConfig,
-        TrialSpec,
-    ],
-)

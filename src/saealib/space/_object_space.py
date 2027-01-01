@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch, ObjectBatch
 from saealib.space._representation import RepresentationSpec
@@ -58,6 +57,3 @@ class ObjectSpace:
             valid_mask=tuple([True] * n),
             errors=(),
         )
-
-
-_publish_public_module("saealib.space", [ObjectSpace])

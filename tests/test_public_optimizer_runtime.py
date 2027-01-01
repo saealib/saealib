@@ -10,7 +10,6 @@ import numpy as np
 import pytest
 
 import saealib
-import saealib._defaults
 from saealib import (
     Optimizer,
     Problem,

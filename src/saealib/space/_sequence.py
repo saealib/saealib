@@ -7,7 +7,6 @@ from copy import deepcopy
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch, VariableLengthBatch
 from saealib.space._representation import Fixed, ParameterSpec, RepresentationSpec
@@ -298,6 +297,3 @@ class SequenceSpace:
             valid_mask=tuple(valid),
             errors=() if all(valid) else ("One or more sequences are invalid",),
         )
-
-
-_publish_public_module("saealib.space", [SequenceSpace])

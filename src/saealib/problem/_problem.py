@@ -13,7 +13,6 @@ if TYPE_CHECKING:
     from saealib.evaluator import EvaluationAdapter
     from saealib.space import SearchSpace
 
-from saealib._public_module import _publish_public_module
 from saealib.exceptions import ValidationError
 from saealib.problem._view import _unwrap_problem
 from saealib.problem.constraint import InequalityConstraint
@@ -538,6 +537,3 @@ class Problem:
         """
         result = self.func(_function_x(self, x))
         return np.atleast_1d(np.asarray(result, dtype=float))
-
-
-_publish_public_module("saealib", [Problem])

@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib._public_module import _publish_public_module
 from saealib.comparator import (
     Comparator,
     Pareto,
@@ -670,6 +669,3 @@ def _result_from_observation(
         ctx=observation,
     )
     return result._with_default_view(cause)
-
-
-_publish_public_module("saealib", [Result])

@@ -183,16 +183,18 @@ def test_old_module_paths_report_their_target_to_find_spec(old: str, new: str) -
 def test_ga_public_path_is_the_algorithm_module() -> None:
     from saealib.algorithm import GA
 
-    assert GA.__module__ == "saealib.algorithm"
-    assert repr(GA) == "<class 'saealib.algorithm.GA'>"
     assert _resolve_public("saealib.algorithm.GA") is GA
+    source = inspect.getsource(GA)
+    assert source.startswith("@") or source.startswith("class GA")
 
 
 def test_current_imports_pickle_and_inspection_still_work() -> None:
     module = importlib.import_module("saealib.crossover")
     assert module.SBX is saealib.crossover.SBX
     assert pickle.loads(pickle.dumps(module.SBX)) is module.SBX
-    assert inspect.signature(module.SBX) == inspect.signature(module.SBX)
+    assert "prob" in inspect.signature(module.SBX).parameters
+    source = inspect.getsource(module.SBX)
+    assert source.startswith("class SBX")
     component = module.SBX(0.5, 2.0)
     assert type(copy.copy(component)) is module.SBX
     assert type(copy.deepcopy(component)) is module.SBX

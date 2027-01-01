@@ -6,13 +6,11 @@ from __future__ import annotations
 
 import numbers
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from saealib.evaluation_planner import EvaluationPlan
 from saealib.exceptions import ConfigurationError, ValidationError
-
-if TYPE_CHECKING:
-    from saealib.population._population import Population
+from saealib.population import Population
 
 
 @dataclass(frozen=True, kw_only=True)

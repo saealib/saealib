@@ -14,7 +14,6 @@ from saealib._external import (
     _external_settings,
     _pristine_copy_diagnostic,
 )
-from saealib._public_module import _publish_public_module
 from saealib.algorithm.base import (
     Algorithm,
     _copy_population_rows,
@@ -736,6 +735,3 @@ def _population_size_mismatch_error(
     return ConfigurationError(
         message, code="pymoo_pop_size_mismatch", diagnostics=(diagnostic,)
     )
-
-
-_publish_public_module("saealib.algorithm", [Pymoo])

@@ -15,7 +15,8 @@ commands, problem definitions, termination conditions, exceptions, and shared
 data types remain at the root.
 
 Old Python names have no working aliases: importing or reading one raises an
-error naming the new location. Saved presets are different: schema versions 1
+error naming the new location, or stating that the name is no longer public when
+it has no replacement. Saved presets are different: schema versions 1
 to 3 are converted once at the read boundary before validation, including the
 component names used in those versions and the moved `feedback_builder`
 parameter on the strategy constructors that renamed it; earlier experiment
@@ -125,7 +126,7 @@ Earlier public module paths that are no longer public modules, and their current
 | `saealib.selection.selection` | `saealib.parent_selection`<br>`saealib.survivor_selection` |
 | `saealib.space.object_space` | `saealib.space` |
 | `saealib.space.permutation` | `saealib.space` |
-| `saealib.space.representation` | `saealib.space` |
+| `saealib.space.representation` | No longer public |
 | `saealib.space.sequence` | `saealib.space` |
 | `saealib.space.services` | `saealib.core`<br>`saealib.space` |
 | `saealib.space.space` | `saealib.core`<br>`saealib.space` |

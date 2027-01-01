@@ -379,7 +379,11 @@ def test_private_module_boundaries_and_removed_public_modules():
     migration = importlib.import_module("saealib._migration")
     for name in REMOVED_PUBLIC_MODULES:
         replacement = migration._replacement_for(name)
-        if replacement is None:
+        if name in migration._NO_LONGER_PUBLIC:
+            assert replacement is None
+            with pytest.raises(ImportError, match="no longer public"):
+                importlib.util.find_spec(name)
+        elif replacement is None:
             assert not _is_importable_module(name), name
         else:
             with pytest.raises(ImportError) as raised:

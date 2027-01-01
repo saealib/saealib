@@ -14,6 +14,7 @@ import pytest
 import saealib
 from saealib._migration import (
     _LITERAL_PREFIX,
+    _NO_LONGER_PUBLIC,
     _OLD_TO_NEW,
     _replacement_for,
 )
@@ -215,7 +216,6 @@ def test_current_imports_pickle_and_inspection_still_work() -> None:
         ("saealib.surrogate.accuracy.RMSE", "saealib.surrogate.metric.RMSE"),
         ("saealib.space.vector", "saealib.space.VectorSpace"),
         ("saealib.space.space", "saealib.space"),
-        ("saealib.space.representation", "saealib.space"),
         ("saealib.space.services", "saealib.core"),
         ("saealib.acquisition.ehvi", "saealib.acquisition.EHVI"),
         ("saealib.crossover.order", "saealib.crossover.Order"),
@@ -280,3 +280,136 @@ def test_retired_attributes_on_existing_modules_name_their_current_location(
     with pytest.raises(ImportError) as imported:
         exec(f"from {module_name} import {old_name}", {})
     assert new in str(imported.value)
+
+
+_REPRESENTATION_NAMES = (
+    "Contained",
+    "Fixed",
+    "ParameterSpec",
+    "Product",
+    "REPRESENTATION_KINDS",
+    "RepresentationKind",
+    "RepresentationSpec",
+    "SCHEMA_CONFLICT_REASONS",
+    "SCHEMA_VARIABLES",
+    "SchemaBinding",
+    "SchemaConstraint",
+    "Substitution",
+    "UnificationResult",
+    "Var",
+    "is_set_like",
+    "unify_bindings",
+    "unify_representation_specs",
+)
+_NO_DESTINATION_PATHS = tuple(
+    sorted(
+        [
+            (
+                f"saealib.space.representation.{name}",
+                f"saealib.space.{name}",
+            )
+            for name in _REPRESENTATION_NAMES
+        ]
+        + [
+            (
+                "saealib.space.space.encode_features",
+                "saealib.space.encode_features",
+            ),
+            (
+                "saealib.space.services.ServiceDescriptor",
+                "saealib.space.ServiceDescriptor",
+            ),
+            (
+                "saealib.comparators.nds.spea2_truncation_order",
+                "saealib.comparator.spea2_truncation_order",
+            ),
+        ]
+    )
+)
+
+
+def test_names_without_a_destination_are_not_published() -> None:
+    assert len(_NO_DESTINATION_PATHS) == 20
+    for old_path, current_path in _NO_DESTINATION_PATHS:
+        name = old_path.rsplit(".", 1)[1]
+        assert old_path in _NO_LONGER_PUBLIC
+        assert current_path in _NO_LONGER_PUBLIC
+        assert _replacement_for(old_path) is None
+        assert _replacement_for(current_path) is None
+        module_name = current_path.rpartition(".")[0]
+        module = importlib.import_module(module_name)
+        assert name not in getattr(module, "__all__", ())
+        assert not hasattr(module, name)
+
+
+@pytest.mark.parametrize(("old_path", "current_path"), _NO_DESTINATION_PATHS)
+def test_names_without_a_destination_report_no_longer_public(
+    old_path: str, current_path: str
+) -> None:
+    name = old_path.rsplit(".", 1)[1]
+    for path in (old_path, current_path):
+        with pytest.raises(ImportError) as imported:
+            importlib.import_module(path)
+        message = str(imported.value)
+        assert "no longer public" in message
+        assert name in message
+    old_module_name = old_path.rpartition(".")[0]
+    with pytest.raises(ImportError) as imported:
+        exec(f"from {old_module_name} import {name}", {})
+    message = str(imported.value)
+    assert "no longer public" in message
+    assert name in message
+    module_name = current_path.rpartition(".")[0]
+    parent = importlib.import_module(module_name)
+    with pytest.raises(AttributeError) as attribute:
+        getattr(parent, name)
+    message = str(attribute.value)
+    assert "no longer public" in message
+    assert name in message
+    with pytest.raises(ImportError) as imported:
+        exec(f"from {module_name} import {name}", {})
+    message = str(imported.value)
+    assert "no longer public" in message
+    assert name in message
+
+
+def test_retired_representation_module_reports_no_destination() -> None:
+    old_module = "saealib.space.representation"
+    assert _replacement_for(old_module) is None
+    with pytest.raises(ImportError) as raised:
+        importlib.import_module(old_module)
+    message = str(raised.value)
+    assert f"{old_module!r} is no longer public" in message
+    assert "use 'saealib.space' instead" not in message
+    for name in _REPRESENTATION_NAMES:
+        assert name in message
+    with pytest.raises(ImportError) as inspected:
+        importlib.util.find_spec(old_module)
+    assert str(inspected.value) == message
+
+
+def test_retired_names_in_moved_modules_keep_valid_destinations() -> None:
+    with pytest.raises(ImportError) as services:
+        exec("from saealib.space.services import FeatureEncoder", {})
+    assert "saealib.space.FeatureEncoder" in str(services.value)
+    with pytest.raises(ImportError) as services_retired:
+        exec("from saealib.space.services import ServiceDescriptor", {})
+    services_message = str(services_retired.value)
+    assert "no longer public" in services_message
+    assert "ServiceDescriptor" in services_message
+    with pytest.raises(ImportError) as service_space:
+        exec("from saealib.space.space import SearchSpace", {})
+    assert "saealib.space.SearchSpace" in str(service_space.value)
+    with pytest.raises(ImportError) as service_space_retired:
+        exec("from saealib.space.space import encode_features", {})
+    space_message = str(service_space_retired.value)
+    assert "no longer public" in space_message
+    assert "encode_features" in space_message
+    with pytest.raises(ImportError) as comparator:
+        exec("from saealib.comparators.nds import spea2_fitness", {})
+    assert "saealib.spea2_fitness" in str(comparator.value)
+    with pytest.raises(ImportError) as comparator_retired:
+        exec("from saealib.comparators.nds import spea2_truncation_order", {})
+    comparator_message = str(comparator_retired.value)
+    assert "no longer public" in comparator_message
+    assert "spea2_truncation_order" in comparator_message

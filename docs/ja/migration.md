@@ -8,7 +8,7 @@ page_type: guide
 
 このページは、以前の`0.2.0`ベータ（基準コミット`df97a8bb7`）の公開APIと現在の公開APIの対応を示します。コンポーネント、基底クラス、コントローラーは単数形の種類モジュールに置かれ、`import saealib as sl`を使って`sl.crossover.SBX`のように参照します（以前の`sl.CrossoverSBX`や`sl.crossover.CrossoverSBX`の代わりです）。入口、イベント、コマンド、問題定義、終了条件、例外、共有データ型はルートに残ります。
 
-Pythonの旧名には動作するエイリアスがありません。旧名をimportしたり属性として読んだりすると、新しい場所を名前で示すエラーになります。保存済みプリセットは別で、スキーマバージョン1〜3は検証の前に読み込み境界で一度だけ変換され、そのバージョンで使われていたコンポーネント名が現在の形になり、引数を改名した戦略のコンストラクタでは移動した`feedback_builder`引数も現在の形になります。以前の実験設定の`history_channels`キーも同じ読み込み境界で変換されます。スキーマバージョン4の文書は書かれたまま使われ、登録した独自コンポーネントは自分の名前と引数を保ちます。保存時は現在の形と`schema_version: 4`を書きます。単独の`Configuration.to_spec()`出力はスキーマバージョンを持たず、`build_from_spec()`は現在の公開クラスパスだけを読むため変換されず、以前の名前では現在の移動先を示すエラーになります。ルートから公開されていた文字列定数は、それぞれの文字列リテラルに置き換わります。
+Pythonの旧名には動作するエイリアスがありません。旧名をimportしたり属性として読んだりすると、新しい場所を名前で示すエラー、移動先がない場合は公開をやめたことを示すエラーになります。保存済みプリセットは別で、スキーマバージョン1〜3は検証の前に読み込み境界で一度だけ変換され、そのバージョンで使われていたコンポーネント名が現在の形になり、引数を改名した戦略のコンストラクタでは移動した`feedback_builder`引数も現在の形になります。以前の実験設定の`history_channels`キーも同じ読み込み境界で変換されます。スキーマバージョン4の文書は書かれたまま使われ、登録した独自コンポーネントは自分の名前と引数を保ちます。保存時は現在の形と`schema_version: 4`を書きます。単独の`Configuration.to_spec()`出力はスキーマバージョンを持たず、`build_from_spec()`は現在の公開クラスパスだけを読むため変換されず、以前の名前では現在の移動先を示すエラーになります。ルートから公開されていた文字列定数は、それぞれの文字列リテラルに置き換わります。
 
 下の表は基準コミットの公開APIと現在のソースから生成しています。変更された公開モジュール、名前、パス、レジストリ名、シグネチャとキーワード引数、メンバーと診断、保存設定、削除された文字列定数を扱います。旧形式の例はこのページにだけ置いています。
 
@@ -105,7 +105,7 @@ algorithm = sl.algorithm.GA(
 | `saealib.selection.selection` | `saealib.parent_selection`<br>`saealib.survivor_selection` |
 | `saealib.space.object_space` | `saealib.space` |
 | `saealib.space.permutation` | `saealib.space` |
-| `saealib.space.representation` | `saealib.space` |
+| `saealib.space.representation` | 公開をやめた |
 | `saealib.space.sequence` | `saealib.space` |
 | `saealib.space.services` | `saealib.core`<br>`saealib.space` |
 | `saealib.space.space` | `saealib.core`<br>`saealib.space` |

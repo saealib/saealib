@@ -879,7 +879,6 @@ _OLD_TO_NEW: dict[str, str] = {
     ),
     "saealib.comparators.nds.non_dominated_sort": "saealib.non_dominated_sort",
     "saealib.comparators.nds.spea2_fitness": "saealib.spea2_fitness",
-    "saealib.comparators.nds.spea2_truncation_order": "saealib.comparator",
     "saealib.comparators.rules.ConstraintRule": (
         "saealib.comparator.constraint_rule.ConstraintRule"
     ),
@@ -1003,20 +1002,6 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.space.object_space.ObjectSpace": "saealib.space.ObjectSpace",
     "saealib.space.permutation": "saealib.space.PermutationSpace",
     "saealib.space.permutation.PermutationSpace": ("saealib.space.PermutationSpace"),
-    "saealib.space.representation": "saealib.space",
-    "saealib.space.representation.Contained": "saealib.space",
-    "saealib.space.representation.Fixed": "saealib.space",
-    "saealib.space.representation.ParameterSpec": "saealib.space",
-    "saealib.space.representation.Product": "saealib.space",
-    "saealib.space.representation.RepresentationKind": "saealib.space",
-    "saealib.space.representation.RepresentationSpec": "saealib.space",
-    "saealib.space.representation.SchemaConstraint": "saealib.space",
-    "saealib.space.representation.Substitution": "saealib.space",
-    "saealib.space.representation.UnificationResult": "saealib.space",
-    "saealib.space.representation.Var": "saealib.space",
-    "saealib.space.representation.is_set_like": "saealib.space",
-    "saealib.space.representation.unify_bindings": "saealib.space",
-    "saealib.space.representation.unify_representation_specs": "saealib.space",
     "saealib.space.sequence": "saealib.space.SequenceSpace",
     "saealib.space.sequence.SequenceSpace": "saealib.space.SequenceSpace",
     "saealib.space.services": "saealib.core",
@@ -1030,7 +1015,6 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.space.services.FingerprintService": ("saealib.core.FingerprintService"),
     "saealib.space.services.GenomeCodec": "saealib.core.GenomeCodec",
     "saealib.space.services.SamplingService": "saealib.core.SamplingService",
-    "saealib.space.services.ServiceDescriptor": "saealib.space",
     "saealib.space.services.ValidationService": ("saealib.core.ValidationService"),
     "saealib.space.space": "saealib.space",
     "saealib.space.space.DerivedSamplingService": (
@@ -1042,7 +1026,6 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.space.space.SearchSpace": "saealib.space.SearchSpace",
     "saealib.space.space.ServiceRegistry": "saealib.core.ServiceRegistry",
     "saealib.space.space.ValidationResult": "saealib.core.ValidationResult",
-    "saealib.space.space.encode_features": "saealib.space",
     "saealib.space.vector": "saealib.space.VectorSpace",
     "saealib.space.vector.VectorSpace": "saealib.space.VectorSpace",
     "saealib.strategies.base.OptimizationStrategy": (
@@ -1282,6 +1265,52 @@ _OLD_REGISTERED_NAMES = frozenset(
     }
 )
 
+_NO_LONGER_PUBLIC = frozenset(
+    {
+        "saealib.comparator.spea2_truncation_order",
+        "saealib.comparators.nds.spea2_truncation_order",
+        "saealib.space.Contained",
+        "saealib.space.Fixed",
+        "saealib.space.ParameterSpec",
+        "saealib.space.Product",
+        "saealib.space.REPRESENTATION_KINDS",
+        "saealib.space.RepresentationKind",
+        "saealib.space.RepresentationSpec",
+        "saealib.space.SCHEMA_CONFLICT_REASONS",
+        "saealib.space.SCHEMA_VARIABLES",
+        "saealib.space.SchemaBinding",
+        "saealib.space.SchemaConstraint",
+        "saealib.space.ServiceDescriptor",
+        "saealib.space.Substitution",
+        "saealib.space.UnificationResult",
+        "saealib.space.Var",
+        "saealib.space.encode_features",
+        "saealib.space.is_set_like",
+        "saealib.space.representation",
+        "saealib.space.representation.Contained",
+        "saealib.space.representation.Fixed",
+        "saealib.space.representation.ParameterSpec",
+        "saealib.space.representation.Product",
+        "saealib.space.representation.REPRESENTATION_KINDS",
+        "saealib.space.representation.RepresentationKind",
+        "saealib.space.representation.RepresentationSpec",
+        "saealib.space.representation.SCHEMA_CONFLICT_REASONS",
+        "saealib.space.representation.SCHEMA_VARIABLES",
+        "saealib.space.representation.SchemaBinding",
+        "saealib.space.representation.SchemaConstraint",
+        "saealib.space.representation.Substitution",
+        "saealib.space.representation.UnificationResult",
+        "saealib.space.representation.Var",
+        "saealib.space.representation.is_set_like",
+        "saealib.space.representation.unify_bindings",
+        "saealib.space.representation.unify_representation_specs",
+        "saealib.space.services.ServiceDescriptor",
+        "saealib.space.space.encode_features",
+        "saealib.space.unify_bindings",
+        "saealib.space.unify_representation_specs",
+    }
+)
+
 _LITERAL_PREFIX = "literal:"
 _IMPORT_FINDER_MARK = "_saealib_name_migration_finder"
 
@@ -1292,8 +1321,26 @@ def _old_registered_replacement(name: str) -> str | None:
     return _OLD_TO_NEW.get(f"saealib.{name}")
 
 
+def _retired_descendant_names(old: str) -> list[str]:
+    prefix = f"{old}."
+    names = {
+        key[len(prefix) :].rsplit(".", 1)[-1]
+        for key in _NO_LONGER_PUBLIC
+        if key.startswith(prefix)
+    }
+    return sorted(names)
+
+
+def _no_longer_public_message(old: str) -> str:
+    names = _retired_descendant_names(old)
+    if not names:
+        return f"{old!r} is no longer public."
+    listed = ", ".join(repr(name) for name in names)
+    return f"{old!r} is no longer public. These names are no longer public: {listed}."
+
+
 def _replacement_for(name: str) -> str | None:
-    if not name:
+    if not name or name in _NO_LONGER_PUBLIC:
         return None
     if not name.startswith("saealib."):
         return _old_registered_replacement(name)
@@ -1321,25 +1368,36 @@ def _migrated_path(name: str) -> str | None:
 
 
 def _migration_message(old: str, replacement: str) -> str:
+    if old in _NO_LONGER_PUBLIC:
+        return _no_longer_public_message(old)
     if replacement.startswith(_LITERAL_PREFIX):
         value = replacement.removeprefix(_LITERAL_PREFIX)
-        return f"{old!r} was removed; use the string literal {value!r} instead."
-    targets = [replacement]
-    prefix = f"{old}."
-    for key, value in _OLD_TO_NEW.items():
-        if not key.startswith(prefix) or "." in key[len(prefix) :]:
-            continue
-        if value.startswith(_LITERAL_PREFIX) or value in targets:
-            continue
-        targets.append(value)
-    if len(targets) == 1:
-        return f"{old!r} is no longer available; use {replacement!r} instead."
-    choices = ", ".join(repr(target) for target in targets)
-    return f"{old!r} is no longer available; use one of {choices} instead."
+        message = f"{old!r} was removed; use the string literal {value!r} instead."
+    else:
+        targets = [replacement]
+        prefix = f"{old}."
+        for key, value in _OLD_TO_NEW.items():
+            if not key.startswith(prefix) or "." in key[len(prefix) :]:
+                continue
+            if value.startswith(_LITERAL_PREFIX) or value in targets:
+                continue
+            targets.append(value)
+        if len(targets) == 1:
+            message = f"{old!r} is no longer available; use {replacement!r} instead."
+        else:
+            choices = ", ".join(repr(target) for target in targets)
+            message = f"{old!r} is no longer available; use one of {choices} instead."
+    names = _retired_descendant_names(old)
+    if names:
+        listed = ", ".join(repr(name) for name in names)
+        message = f"{message} These names are no longer public: {listed}."
+    return message
 
 
 def _missing_attribute(module_name: str, name: str) -> AttributeError:
     old = f"{module_name}.{name}"
+    if old in _NO_LONGER_PUBLIC:
+        return AttributeError(_no_longer_public_message(old))
     replacement = _replacement_for(old)
     if replacement is not None:
         return AttributeError(_migration_message(old, replacement))
@@ -1352,6 +1410,8 @@ class _NameMigrationFinder:
     def find_spec(self, fullname: str, path: Any = None, target: Any = None):
         if not fullname.startswith("saealib."):
             return None
+        if fullname in _NO_LONGER_PUBLIC:
+            raise ImportError(_no_longer_public_message(fullname))
         replacement = _replacement_for(fullname)
         if replacement is None:
             return None

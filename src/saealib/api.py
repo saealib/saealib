@@ -24,7 +24,7 @@ from saealib.initializer import LHS
 from saealib.problem import Problem
 from saealib.result import Result
 from saealib.strategy._gb import GenerationBased
-from saealib.strategy.ib import IndividualBased
+from saealib.strategy._ib import IndividualBased
 from saealib.strategy.ps import PreSelection
 from saealib.surrogate.manager import SurrogateManager
 from saealib.termination import max_fe as max_fe_cond

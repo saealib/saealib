@@ -189,8 +189,8 @@ from saealib.strategy._direct import (
     SteadyState,
 )
 from saealib.strategy._gb import GenerationBased
+from saealib.strategy._ib import IndividualBased
 from saealib.strategy.base import OptimizationStrategy
-from saealib.strategy.ib import IndividualBased
 from saealib.strategy.ps import PreSelection
 
 __all__ = [

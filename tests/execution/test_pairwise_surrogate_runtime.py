@@ -26,7 +26,7 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
 from saealib.initializer import Random
-from saealib.strategy.ib import IndividualBased
+from saealib.strategy import IndividualBased
 from saealib.surrogate.manager import Pairwise
 from saealib.surrogate.training_set import PairwiseComparison
 from saealib.termination import max_gen

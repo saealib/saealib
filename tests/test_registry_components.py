@@ -12,8 +12,7 @@ from saealib.exceptions import ValidationError
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.registry import build, get
-from saealib.strategy import GenerationBased
-from saealib.strategy.ib import IndividualBased
+from saealib.strategy import GenerationBased, IndividualBased
 from saealib.strategy.ps import PreSelection
 from saealib.surrogate.manager import Local
 from saealib.surrogate.rbf import RBF

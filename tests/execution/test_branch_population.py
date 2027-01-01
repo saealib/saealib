@@ -54,7 +54,7 @@ from saealib.strategy import (
     OptimizationStrategy,
     Proposal,
 )
-from saealib.strategy.ib import _apply_completed_results
+from saealib.strategy._ib import _apply_completed_results
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global
 from saealib.surrogate.rbf_kernel import Gaussian

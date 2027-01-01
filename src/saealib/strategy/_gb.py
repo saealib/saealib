@@ -30,16 +30,16 @@ from saealib.strategy._direct import (
     _requires_full_population,
     _tell_algorithm,
 )
+from saealib.strategy._ib import (
+    _apply_completed_results,
+    _feature_encoder_diagnostics,
+    _select_feature_encoder,
+)
 from saealib.strategy._predicted_constraints import (
     _score_candidates,
     _with_predicted_constraints,
 )
 from saealib.strategy.base import OptimizationStrategy
-from saealib.strategy.ib import (
-    _apply_completed_results,
-    _feature_encoder_diagnostics,
-    _select_feature_encoder,
-)
 from saealib.surrogate._manager import _predicted_for_candidates
 from saealib.surrogate._prediction_meaning import _quantity_read
 from saealib.surrogate.prediction import _objective_values_only, _reading_quantity

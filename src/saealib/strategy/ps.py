@@ -9,7 +9,7 @@ from saealib.component.parameters import updates
 from saealib.evaluation_planner import _StrategyTopKPlanner
 from saealib.feedback import TrueOnly
 from saealib.registry import register
-from saealib.strategy.ib import _ScoredStrategyComponent
+from saealib.strategy._ib import _ScoredStrategyComponent
 
 _OWNER = "a driven strategy.PreSelection"
 

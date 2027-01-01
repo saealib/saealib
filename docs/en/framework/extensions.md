@@ -40,8 +40,8 @@ Do not keep a reference to a published collection across steps: use the working 
 A `sl.controller.Controller.decide(state)` runs once per committed step and returns commands such as `SetParameter(position, name, value)` or `ReplaceComponent(position, component, transition)`.
 Use positions shown by `Optimizer.describe()`, such as `"strategy.algorithm.crossover"`.
 
-A `Transition.apply(tctx)` can stage column additions or drops on `tctx.population`, `tctx.archive`, and `tctx.pareto_archive` with `add_columns()` / `drop_columns()`, and can yield `EvaluateRequest(candidate_ids)` to evaluate population rows at the commit point.
-The runtime returns an `EvaluationOutcome` into the generator.
+A `Transition.apply(tctx)` can stage column additions or drops on `tctx.population`, `tctx.archive`, and `tctx.pareto_archive` with `add_columns()` / `drop_columns()`, and can yield `EvaluateRows(candidate_ids)` to evaluate population rows at the commit point.
+The runtime returns an `EvaluatedRows` into the generator.
 Use `Transition.from_function(fn)` for a plain function and `Chain(*parts)` or `chain(*parts)` to combine transitions.
 
 ## Verification checklist

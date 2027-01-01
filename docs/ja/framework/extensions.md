@@ -40,8 +40,8 @@ page_type: guide
 `sl.controller.Controller.decide(state)`はコミット済みステップごとに1回実行され、`SetParameter(position, name, value)`や`ReplaceComponent(position, component, transition)`のようなコマンドを返します。
 位置には`Optimizer.describe()`が示す`"strategy.algorithm.crossover"`のようなパスを使います。
 
-`Transition.apply(tctx)`は`tctx.population`、`tctx.archive`、`tctx.pareto_archive`に対して`add_columns()` / `drop_columns()`で列の追加や削除を準備でき、`EvaluateRequest(candidate_ids)`をyieldしてコミットポイントでPopulationの行を真に評価させられます。
-ランタイムはジェネレーターに`EvaluationOutcome`を返します。
+`Transition.apply(tctx)`は`tctx.population`、`tctx.archive`、`tctx.pareto_archive`に対して`add_columns()` / `drop_columns()`で列の追加や削除を準備でき、`EvaluateRows(candidate_ids)`をyieldしてコミットポイントでPopulationの行を真に評価させられます。
+ランタイムはジェネレーターに`EvaluatedRows`を返します。
 単純な関数には`Transition.from_function(fn)`、複数の遷移の合成には`Chain(*parts)`または`chain(*parts)`を使います。
 
 ## 確認チェックリスト

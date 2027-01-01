@@ -4,9 +4,9 @@
 :class:`Transition` to one structural change.  The commit point applies the
 structure of its records and the values they change, then runs each attached
 transition once, for real, in the order the records arrived.  A transition is a
-generator: it yields an :class:`EvaluateRequest` to have population rows
+generator: it yields an :class:`EvaluateRows` to have population rows
 evaluated with the true objective, and the commit point sends the resulting
-:class:`EvaluationOutcome` back into it.  Anything else it yields is refused.
+:class:`EvaluatedRows` back into it.  Anything else it yields is refused.
 
 A transition changes the run only through two operations: requesting true
 evaluations and staging column additions and drops for the population, archive,
@@ -52,8 +52,8 @@ from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
 __all__ = [
     "Chain",
-    "EvaluateRequest",
-    "EvaluationOutcome",
+    "EvaluateRows",
+    "EvaluatedRows",
     "StagedColumns",
     "Transition",
     "TransitionContext",
@@ -213,7 +213,7 @@ class TransitionContext:
 
 
 @dataclass(frozen=True)
-class EvaluateRequest:
+class EvaluateRows:
     """A transition's request to evaluate population rows with the true objective.
 
     The commit point evaluates the rows of the run's population whose candidate
@@ -238,13 +238,13 @@ class EvaluateRequest:
     def __post_init__(self) -> None:
         ids = np.array(self.candidate_ids, dtype=np.int64, copy=True)
         if ids.ndim != 1:
-            raise ValidationError("EvaluateRequest candidate_ids must be 1-D")
+            raise ValidationError("EvaluateRows candidate_ids must be 1-D")
         if len(np.unique(ids)) != len(ids):
-            raise ValidationError("EvaluateRequest candidate_ids must be unique")
+            raise ValidationError("EvaluateRows candidate_ids must be unique")
         metadata = dict(self.metadata)
         for key in metadata:
             if not isinstance(key, str):
-                raise ValidationError("EvaluateRequest metadata keys must be strings")
+                raise ValidationError("EvaluateRows metadata keys must be strings")
         pickle.dumps(metadata)
         ids.flags.writeable = False
         object.__setattr__(self, "candidate_ids", ids)
@@ -252,8 +252,8 @@ class EvaluateRequest:
 
 
 @dataclass(frozen=True)
-class EvaluationOutcome:
-    """What the commit point evaluated for one :class:`EvaluateRequest`.
+class EvaluatedRows:
+    """What the commit point evaluated for one :class:`EvaluateRows`.
 
     Attributes
     ----------
@@ -281,9 +281,9 @@ class Transition:
     """A change applied at a component replacement's commit point.
 
     ``apply`` is a generator: yield nothing to change the run, record collection
-    writes on the context, and yield an :class:`EvaluateRequest` to evaluate
+    writes on the context, and yield an :class:`EvaluateRows` to evaluate
     population rows at the commit point.  The runtime evaluates the request and
-    sends an :class:`EvaluationOutcome` back into the generator, so the
+    sends an :class:`EvaluatedRows` back into the generator, so the
     transition can continue with the true values.  Any other yielded value is
     refused.
 
@@ -304,9 +304,9 @@ class Transition:
 
         Yields
         ------
-        EvaluateRequest
+        EvaluateRows
             Rows to evaluate with the true objective before the transition
-            continues.  The runtime sends an :class:`EvaluationOutcome` back
+            continues.  The runtime sends an :class:`EvaluatedRows` back
             into the generator.
 
         Returns
@@ -458,14 +458,14 @@ def _iter_applied(transition: Transition, tctx: TransitionContext) -> Iterator[o
             close()
 
 
-def _request_rows(population: Any, request: EvaluateRequest) -> np.ndarray:
+def _request_rows(population: Any, request: EvaluateRows) -> np.ndarray:
     """Return the requested candidate IDs, refused unless the population holds them.
 
     Parameters
     ----------
     population : Population
         Population of the run's root.
-    request : EvaluateRequest
+    request : EvaluateRows
         Request being answered.
 
     Returns
@@ -481,13 +481,11 @@ def _request_rows(population: Any, request: EvaluateRequest) -> np.ndarray:
     try:
         ids = np.array(request.candidate_ids, dtype=np.int64, copy=True)
     except (TypeError, ValueError) as error:
-        raise ValidationError(
-            "EvaluateRequest candidate_ids must be integers"
-        ) from error
+        raise ValidationError("EvaluateRows candidate_ids must be integers") from error
     if ids.ndim != 1:
-        raise ValidationError("EvaluateRequest candidate_ids must be 1-D")
+        raise ValidationError("EvaluateRows candidate_ids must be 1-D")
     if len(np.unique(ids)) != len(ids):
-        raise ValidationError("EvaluateRequest candidate_ids must be unique")
+        raise ValidationError("EvaluateRows candidate_ids must be unique")
     if "id" not in population.schema:
         raise ValidationError("an evaluation request needs a population with IDs")
     known = np.asarray(population.get_array("id")[: len(population)], dtype=np.int64)
@@ -607,9 +605,9 @@ def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> N
         values["evaluations"] = evaluations
 
 
-def _empty_outcome(problem: Any, *, refused: bool) -> EvaluationOutcome:
+def _empty_outcome(problem: Any, *, refused: bool) -> EvaluatedRows:
     """Return the outcome of a request that evaluated nothing."""
-    return EvaluationOutcome(
+    return EvaluatedRows(
         candidate_ids=np.empty(0, dtype=np.int64),
         f=np.empty((0, int(problem.n_obj))),
         g=np.empty((0, int(problem.n_constraints))),
@@ -618,7 +616,7 @@ def _empty_outcome(problem: Any, *, refused: bool) -> EvaluationOutcome:
     )
 
 
-def _outcome(population: Any, candidate_ids: np.ndarray) -> EvaluationOutcome:
+def _outcome(population: Any, candidate_ids: np.ndarray) -> EvaluatedRows:
     """Read the true values of the evaluated rows as an outcome."""
     rows = rows_for(population, candidate_ids)
     evaluated = ~_not_true(population, rows)
@@ -632,7 +630,7 @@ def _outcome(population: Any, candidate_ids: np.ndarray) -> EvaluationOutcome:
         values = np.asarray(population.get_array(name))[rows]
         return np.array(values, dtype=np.float64, copy=True)
 
-    return EvaluationOutcome(
+    return EvaluatedRows(
         candidate_ids=candidate_ids,
         f=column("f", np.empty((width, 0))),
         g=column("g", np.empty((width, 0))),
@@ -760,10 +758,10 @@ def _issue_and_wait(
 def _evaluate_request(
     optimization: Any,
     position: Position,
-    request: EvaluateRequest,
+    request: EvaluateRows,
     values: dict[str, Any],
     tickets: list[Any],
-) -> EvaluationOutcome:
+) -> EvaluatedRows:
     """Evaluate one transition request at the commit point.
 
     The request is answered from one budget hold and one ticket.  Every final
@@ -778,7 +776,7 @@ def _evaluate_request(
         Optimization whose commit point asks for the evaluation.
     position : Position
         Position of the record whose transition asked.
-    request : EvaluateRequest
+    request : EvaluateRows
         Request to evaluate.
     values : dict
         Values copies of this commit point; filled in place on the first issued
@@ -789,7 +787,7 @@ def _evaluate_request(
 
     Returns
     -------
-    EvaluationOutcome
+    EvaluatedRows
         The rows that were truly evaluated, or an empty outcome when the
         request had nothing left or the hard budget refused it.
 

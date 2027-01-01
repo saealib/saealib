@@ -54,7 +54,7 @@ The public namespaces are `saealib.acquisition`, `saealib.algorithm`,
 `saealib.initializer`, `saealib.mutation`, `saealib.evaluation_planner`,
 `saealib.population`, `saealib.problem`, `saealib.repair`, `saealib.parent_selection`,
 `saealib.space`, `saealib.strategy`, `saealib.surrogate`,
-`saealib.termination`, and `saealib.variables`.
+`saealib.termination`, `saealib.transition`, and `saealib.variables`.
 
 Use the kind module for components and the root or execution namespace for
 entry points, events, commands, and data types.
@@ -86,9 +86,20 @@ from saealib.execution import (
 )
 ```
 
-`Transition`, `TransitionContext`, `Chain`, `EvaluateRequest`,
-`EvaluationOutcome`, and `StagedColumns` are available from the root package
-and `saealib.execution.transition` when implementing a replacement transition.
+Use `saealib.transition` for replacement-transition base types and helpers:
+
+```python
+from saealib.transition import (
+    Chain,
+    EvaluateRows,
+    EvaluatedRows,
+    StagedColumns,
+    Transition,
+    TransitionContext,
+    chain,
+)
+```
+
 `Runtime` is created by `Optimizer.create_runtime()`, not constructed directly.
 
 ## 4. Deep implementation paths

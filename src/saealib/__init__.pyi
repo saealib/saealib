@@ -40,7 +40,6 @@ __all__ = [
     "CORSDistance",
     "CallbackManager",
     "CategoricalVariable",
-    "Chain",
     "CheckpointCallback",
     "CheckpointError",
     "Comparator",
@@ -61,10 +60,8 @@ __all__ = [
     "EpsilonSchedule",
     "EqualityConstraint",
     "EvaluateAll",
-    "EvaluateRequest",
     "EvaluationError",
     "EvaluationFatalError",
-    "EvaluationOutcome",
     "EvaluationPlan",
     "EvaluationPlanner",
     "EvaluationProtocolError",
@@ -140,7 +137,6 @@ __all__ = [
     "SklearnClassificationSurrogate",
     "SklearnSurrogate",
     "SpearmanCorrelation",
-    "StagedColumns",
     "StandardScaling",
     "StochasticRanking",
     "Surrogate",
@@ -155,8 +151,6 @@ __all__ = [
     "TerminationCondition",
     "TrainingData",
     "TrainingSet",
-    "Transition",
-    "TransitionContext",
     "ValidationError",
     "Variable",
     "ViolationAggregator",
@@ -165,7 +159,6 @@ __all__ = [
     "algorithm",
     "benchmarks",
     "callback",
-    "chain",
     "comparator",
     "component",
     "controller",
@@ -222,6 +215,7 @@ __all__ = [
     "surrogate",
     "survivor_selection",
     "transform",
+    "transition",
     "uniform_weight_vectors",
     "variables",
     "viz",
@@ -309,6 +303,9 @@ from saealib import (
 )
 from saealib import (
     transform as transform,
+)
+from saealib import (
+    transition as transition,
 )
 from saealib import (
     variables as variables,
@@ -639,27 +636,6 @@ from saealib.execution.observation import (
 )
 from saealib.execution.runtime import (
     Runtime as Runtime,
-)
-from saealib.execution.transition import (
-    Chain as Chain,
-)
-from saealib.execution.transition import (
-    EvaluateRequest as EvaluateRequest,
-)
-from saealib.execution.transition import (
-    EvaluationOutcome as EvaluationOutcome,
-)
-from saealib.execution.transition import (
-    StagedColumns as StagedColumns,
-)
-from saealib.execution.transition import (
-    Transition as Transition,
-)
-from saealib.execution.transition import (
-    TransitionContext as TransitionContext,
-)
-from saealib.execution.transition import (
-    chain as chain,
 )
 from saealib.feedback import (
     ComparatorWorstFallback as ComparatorWorstFallback,

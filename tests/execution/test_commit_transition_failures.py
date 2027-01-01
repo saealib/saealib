@@ -36,15 +36,15 @@ from saealib.execution import commit as commit_module
 from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent, _AppendUnevaluatedRows
 from saealib.execution.driving import StepStatus
-from saealib.execution.transition import (
-    EvaluateRequest,
-    EvaluationOutcome,
-    Transition,
-    TransitionContext,
-)
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
+from saealib.transition import (
+    EvaluatedRows,
+    EvaluateRows,
+    Transition,
+    TransitionContext,
+)
 
 
 class LiveEvents:
@@ -68,12 +68,12 @@ class AskThen(Transition):
     def __init__(self, ids: Any, action: Any) -> None:
         self.ids = np.asarray(ids, dtype=np.int64)
         self.action = action
-        self.outcomes: list[EvaluationOutcome] = []
+        self.outcomes: list[EvaluatedRows] = []
         self.finished: list[str] = []
 
     def apply(self, tctx: TransitionContext) -> Any:
         try:
-            outcome = yield EvaluateRequest(self.ids)
+            outcome = yield EvaluateRows(self.ids)
             self.outcomes.append(outcome)
             self.action()
         finally:
@@ -85,14 +85,14 @@ class TwoAsks(Transition):
 
     def __init__(self, ids: Any) -> None:
         self.ids = np.asarray(ids, dtype=np.int64)
-        self.outcomes: list[EvaluationOutcome] = []
+        self.outcomes: list[EvaluatedRows] = []
         self.finished: list[str] = []
 
     def apply(self, tctx: TransitionContext) -> Any:
         try:
-            first = yield EvaluateRequest(self.ids[:1])
+            first = yield EvaluateRows(self.ids[:1])
             self.outcomes.append(first)
-            second = yield EvaluateRequest(self.ids[1:2])
+            second = yield EvaluateRows(self.ids[1:2])
             self.outcomes.append(second)
         finally:
             self.finished.append("closed")
@@ -103,12 +103,12 @@ class Asker(Transition):
 
     def __init__(self, ids: Any) -> None:
         self.ids = np.asarray(ids, dtype=np.int64)
-        self.outcomes: list[EvaluationOutcome] = []
+        self.outcomes: list[EvaluatedRows] = []
         self.finished: list[str] = []
 
     def apply(self, tctx: TransitionContext) -> Any:
         try:
-            outcome = yield EvaluateRequest(self.ids)
+            outcome = yield EvaluateRows(self.ids)
             self.outcomes.append(outcome)
         finally:
             self.finished.append("closed")

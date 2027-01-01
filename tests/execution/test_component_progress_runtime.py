@@ -48,7 +48,6 @@ from saealib.evaluator import (
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution import ReplaceComponent, SetParameter
 from saealib.execution.driving import Progress, StepStatus
-from saealib.execution.transition import EvaluateRequest, Transition
 from saealib.initializer import (
     LHS,
     Random,
@@ -67,6 +66,7 @@ from saealib.surrogate.metric import RMSE
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import ArchiveObjective
 from saealib.survivor_selection import Truncation
+from saealib.transition import EvaluateRows, Transition
 
 
 def _problem(dim: int = 3) -> Problem:
@@ -960,7 +960,7 @@ def test_progress_max_fe_does_not_come_from_the_remaining_budget(
             self.outcomes: list[Any] = []
 
         def apply(self, tctx: Any) -> Any:
-            outcome = yield EvaluateRequest(self.ids)
+            outcome = yield EvaluateRows(self.ids)
             self.outcomes.append(outcome)
 
     class ReadingEvaluator(Evaluator):

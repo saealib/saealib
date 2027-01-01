@@ -45,6 +45,7 @@ SCANNED_SUBPACKAGES = [
     "saealib.surrogate",
     "saealib.survivor_selection",
     "saealib.transform",
+    "saealib.transition",
     "saealib.variables",
 ]
 
@@ -130,6 +131,7 @@ def test_root_subpackages_are_explicit_and_resolvable():
         "surrogate",
         "survivor_selection",
         "transform",
+        "transition",
         "variables",
         "viz",
     }

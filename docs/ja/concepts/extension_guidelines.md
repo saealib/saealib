@@ -88,7 +88,7 @@ class MySelection(sl.parent_selection.ParentSelection):
 位置は`Optimizer.describe()`が示し、例えば`"strategy.algorithm.crossover"`です。
 
 一度だけの変更には`runtime.request(SetParameter(...))`や`runtime.request(ReplaceComponent(...))`、保留値には`component.pending.name = value`を使います。
-置換時の遷移はPopulation、Archive、ParetoArchiveの列を準備でき、`EvaluateRequest`で真の評価を要求できます。
+置換時の遷移はPopulation、Archive、ParetoArchiveの列を準備でき、`EvaluateRows`で真の評価を要求できます。
 置き換えるアルゴリズムが`sl.algorithm.PSO`のとき、値のない粒子は遷移の後にpbestの位置と値で渡されます。遷移が評価した行は、新しい値のまま渡されます。
 
 ```python
@@ -194,4 +194,4 @@ to_spec(obj)  # -> {"type": "MyCustomSurrogate", "params": {"alpha": 2.0}}
 
 - {py:func}`saealib.register`
 - {py:class}`sl.controller.Controller`
-- {py:class}`saealib.Transition`
+- {py:class}`saealib.transition.Transition`

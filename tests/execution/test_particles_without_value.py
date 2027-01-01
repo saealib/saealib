@@ -20,14 +20,12 @@ from _support.strategy_builders import baseline_ga, rbf_surrogate_manager
 
 from saealib import (
     PSO,
-    EvaluateRequest,
     InequalityConstraint,
     MeanPrediction,
     Optimizer,
     PostAskEvent,
     Problem,
     ReplaceComponent,
-    Transition,
     max_gen,
 )
 from saealib.evaluation_planner import (
@@ -60,6 +58,10 @@ from saealib.surrogate.training_set import (
     LevelBased,
     ReferencePointComparison,
     TopKBipartition,
+)
+from saealib.transition import (
+    EvaluateRows,
+    Transition,
 )
 
 N = 8
@@ -629,7 +631,7 @@ def test_a_row_evaluated_by_the_transition_keeps_its_new_value(
     def evaluate_one(context: Any) -> Any:
         rows = context.observation.population
         asked.append(int(np.flatnonzero(_without_value(rows))[0]))
-        yield EvaluateRequest(rows.get_array("id")[asked])
+        yield EvaluateRows(rows.get_array("id")[asked])
 
     before, after = _replace_after_two_steps(
         checked_runtime,

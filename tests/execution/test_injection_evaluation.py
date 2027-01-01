@@ -56,17 +56,17 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
-from saealib.execution.transition import (
-    EvaluateRequest,
-    Transition,
-    TransitionContext,
-)
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     TRUE,
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.transition import (
+    EvaluateRows,
+    Transition,
+    TransitionContext,
+)
 
 _UNKNOWN_CANDIDATE = 10_000
 
@@ -301,7 +301,7 @@ class Asker(Transition):
 
     def apply(self, tctx: TransitionContext) -> Any:
         try:
-            outcome = yield EvaluateRequest(self.ids, metadata=self.metadata)
+            outcome = yield EvaluateRows(self.ids, metadata=self.metadata)
             self.outcomes.append(outcome)
         finally:
             self.finished.append("closed")

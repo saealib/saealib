@@ -20,10 +20,10 @@ page_type: reference
    saealib.SetParameter
    saealib.ReplaceComponent
    saealib.ReplaceInPopulation
-   saealib.Transition
-   saealib.TransitionContext
-   saealib.Chain
-   saealib.EvaluateRequest
-   saealib.EvaluationOutcome
-   saealib.StagedColumns
+   saealib.transition.Transition
+   saealib.transition.TransitionContext
+   saealib.transition.Chain
+   saealib.transition.EvaluateRows
+   saealib.transition.EvaluatedRows
+   saealib.transition.StagedColumns
 ```

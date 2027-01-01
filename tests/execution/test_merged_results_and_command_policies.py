@@ -20,7 +20,6 @@ from saealib import (
     ReplaceInPopulation,
     ReplacementRejectedError,
     SetParameter,
-    Transition,
     ValidationError,
     max_gen,
     minimize,
@@ -37,6 +36,9 @@ from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSp
 from saealib.initializer import Random
 from saealib.population import DenseVectorBatch, Population
 from saealib.strategy import OptimizationStrategy
+from saealib.transition import (
+    Transition,
+)
 
 
 def _sphere(x: np.ndarray) -> float:

@@ -83,7 +83,7 @@ For independent streams in each branch, leave out both the component `seed` and 
 Changes made while a run is active are applied at the next commit point, after the current step completes and before the next proposal:
 
 - `runtime.request(SetParameter(position, name, value))` queues a parameter write.
-- `runtime.request(ReplaceComponent(position, component, transition=None))` queues a structural replacement. A `Transition` can stage population, archive, or Pareto-archive column changes and request true evaluation of population rows with `EvaluateRequest`.
+- `runtime.request(ReplaceComponent(position, component, transition=None))` queues a structural replacement. A `Transition` can stage population, archive, or Pareto-archive column changes and request true evaluation of population rows with `EvaluateRows`.
 - `runtime.add_controller(controller)` registers a `sl.controller.Controller` whose `decide(state)` returns `SetParameter` and `ReplaceComponent` commands once per committed step. Built-in controllers include `sl.controller.FixedSchedule`, `sl.controller.Threshold`, `sl.controller.Smoothed`, `sl.controller.Stagnation`, `sl.controller.EpsilonSchedule`, and `sl.controller.ParameterSchedule`.
 - `component.pending.name = value` and `del component.pending.name` hold or cancel a change on a bound component. For the root, use `runtime.optimizer.pending.name`. For a descendant, use a positioned command so the target path is explicit.
 
@@ -239,4 +239,4 @@ See the [API reference](../api/index.md) for public import paths.
 - {py:class}`saealib.SetParameter`
 - {py:class}`saealib.ReplaceComponent`
 - {py:class}`sl.controller.Controller`
-- {py:class}`saealib.Transition`
+- {py:class}`saealib.transition.Transition`

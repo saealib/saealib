@@ -24,11 +24,11 @@ from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._derivation import aggregate_violations
 from saealib.execution.commit import RejectedParameterChange, ReplaceComponent
-from saealib.execution.transition import EvaluateRequest, Transition
 from saealib.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.initializer import LHS
 from saealib.population import Population, PopulationAttribute
 from saealib.strategy import Direct
+from saealib.transition import EvaluateRows, Transition
 
 
 def _problem(*, equality: bool = False, constrained: bool = True) -> Problem:
@@ -646,7 +646,7 @@ class _Asker(Transition):
 
         def body():
             try:
-                yield EvaluateRequest(np.empty(0, dtype=np.int64))
+                yield EvaluateRows(np.empty(0, dtype=np.int64))
             finally:
                 self.closed.append("closed")
 

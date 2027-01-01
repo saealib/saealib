@@ -1278,7 +1278,7 @@ def test_failed_step_after_a_branch_retries_to_the_uninterrupted_result() -> Non
 
 def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
     from saealib.execution.commit import ReplaceComponent
-    from saealib.execution.transition import Transition
+    from saealib.transition import Transition
 
     class Look(Transition):
         def __init__(self) -> None:

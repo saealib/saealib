@@ -41,7 +41,7 @@ evaluator = sl.evaluator.Async(sl.evaluator.Serial())
 strategy = sl.strategy.IndividualBased(0.1)
 ```
 
-公開名前空間には、`saealib.acquisition`、`saealib.algorithm`、`saealib.benchmarks`、`saealib.callback`、`saealib.comparator`、`saealib.component`、`saealib.controller`、`saealib.crossover`、`saealib.evaluator`、`saealib.execution`、`saealib.feedback`、`saealib.indicators`、`saealib.initializer`、`saealib.mutation`、`saealib.evaluation_planner`、`saealib.population`、`saealib.problem`、`saealib.repair`、`saealib.parent_selection`、`saealib.space`、`saealib.strategy`、`saealib.surrogate`、`saealib.termination`、`saealib.variables`があります。
+公開名前空間には、`saealib.acquisition`、`saealib.algorithm`、`saealib.benchmarks`、`saealib.callback`、`saealib.comparator`、`saealib.component`、`saealib.controller`、`saealib.crossover`、`saealib.evaluator`、`saealib.execution`、`saealib.feedback`、`saealib.indicators`、`saealib.initializer`、`saealib.mutation`、`saealib.evaluation_planner`、`saealib.population`、`saealib.problem`、`saealib.repair`、`saealib.parent_selection`、`saealib.space`、`saealib.strategy`、`saealib.surrogate`、`saealib.termination`、`saealib.transition`、`saealib.variables`があります。
 
 コンポーネントには種類のモジュールを、入口・イベント・コマンド・データ型にはルートまたは実行名前空間を使ってください。
 
@@ -71,7 +71,21 @@ from saealib.execution import (
 )
 ```
 
-置換時の遷移を実装するときは、`Transition`、`TransitionContext`、`Chain`、`EvaluateRequest`、`EvaluationOutcome`、`StagedColumns`をルートパッケージまたは`saealib.execution.transition`から取得できます。`Runtime`は`Optimizer.create_runtime()`が返すもので、直接構築しません。
+置換時の遷移に使う基底クラスと補助関数には`saealib.transition`を使います。
+
+```python
+from saealib.transition import (
+    Chain,
+    EvaluateRows,
+    EvaluatedRows,
+    StagedColumns,
+    Transition,
+    TransitionContext,
+    chain,
+)
+```
+
+`Runtime`は`Optimizer.create_runtime()`が返すもので、直接構築しません。
 
 ## 4. 深い実装パス
 

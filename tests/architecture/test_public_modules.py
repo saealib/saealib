@@ -223,3 +223,39 @@ def test_evaluator_types_are_public_only_from_the_evaluator_module():
         assert name in evaluator.__all__
         assert name not in saealib.__all__
         assert not hasattr(saealib, name)
+
+
+def test_transition_names_are_public_only_from_the_transition_module():
+    import importlib
+
+    import saealib
+
+    transition = importlib.import_module("saealib.transition")
+    names = (
+        "Chain",
+        "EvaluateRows",
+        "EvaluatedRows",
+        "StagedColumns",
+        "Transition",
+        "TransitionContext",
+        "chain",
+    )
+    for name in names:
+        assert name in transition.__all__
+        assert name not in saealib.__all__
+        assert not hasattr(saealib, name)
+    for old_name in ("EvaluateRequest", "EvaluationOutcome"):
+        assert old_name not in transition.__all__
+        assert not hasattr(transition, old_name)
+        assert old_name not in saealib.__all__
+        assert not hasattr(saealib, old_name)
+    execution = importlib.import_module("saealib.execution")
+    assert all(not hasattr(execution, name) for name in names)
+    assert (
+        saealib.ReplaceComponent
+        is importlib.import_module("saealib.execution.commit").ReplaceComponent
+    )
+    assert (
+        saealib.SetParameter
+        is importlib.import_module("saealib.execution.commit").SetParameter
+    )

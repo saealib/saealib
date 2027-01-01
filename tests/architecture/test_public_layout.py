@@ -43,6 +43,7 @@ PUBLIC_PACKAGES = {
     "surrogate": "RBF",
     "survivor_selection": "Truncation",
     "transform": "BoundsScaling",
+    "transition": "Transition",
     "variables": "ContinuousVariable",
     "viz": "plot_result",
 }

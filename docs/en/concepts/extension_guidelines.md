@@ -88,7 +88,7 @@ Use a `sl.controller.Controller` when a step needs to decide a parameter write o
 Positions are shown by `Optimizer.describe()`, for example `"strategy.algorithm.crossover"`.
 
 Use `runtime.request(SetParameter(...))` or `runtime.request(ReplaceComponent(...))` for a one-off change, or `component.pending.name = value` for a pending value.
-A replacement transition can stage population, archive, and Pareto-archive columns and request true evaluations with `EvaluateRequest`.
+A replacement transition can stage population, archive, and Pareto-archive columns and request true evaluations with `EvaluateRows`.
 When the replaced algorithm is a `sl.algorithm.PSO`, a particle without a value is handed over as its personal best after the transition; a row the transition evaluated keeps its new value.
 
 ```python
@@ -195,4 +195,4 @@ to_spec(obj)  # -> {"type": "MyCustomSurrogate", "params": {"alpha": 2.0}}
 
 - {py:func}`saealib.register`
 - {py:class}`sl.controller.Controller`
-- {py:class}`saealib.Transition`
+- {py:class}`saealib.transition.Transition`

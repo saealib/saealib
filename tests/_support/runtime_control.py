@@ -11,9 +11,9 @@ from _support.component_fixtures import WriteRecordingComponent
 from _support.sticky import StickyList
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
-from saealib.execution.transition import (
-    EvaluateRequest,
-    EvaluationOutcome,
+from saealib.transition import (
+    EvaluatedRows,
+    EvaluateRows,
     Transition,
     TransitionContext,
 )
@@ -95,12 +95,12 @@ class MetadataAskingTransition(Transition):
     def __init__(self, ids: Any, metadata: Any = None) -> None:
         self.ids = np.asarray(ids, dtype=np.int64)
         self.metadata = {} if metadata is None else dict(metadata)
-        self.outcomes: list[EvaluationOutcome] = StickyList()
+        self.outcomes: list[EvaluatedRows] = StickyList()
         self.observations: list[Any] = StickyList()
 
     def apply(self, tctx: TransitionContext) -> Any:
         self.observations.append(tctx.observation)
-        outcome = yield EvaluateRequest(self.ids, metadata=self.metadata)
+        outcome = yield EvaluateRows(self.ids, metadata=self.metadata)
         self.outcomes.append(outcome)
 
 

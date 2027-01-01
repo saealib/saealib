@@ -11,14 +11,10 @@ from saealib import (
     GA,
     Controller,
     EvaluateAll,
-    EvaluationOutcome,
     Optimizer,
     Problem,
     ReplaceComponent,
     SetParameter,
-    StagedColumns,
-    Transition,
-    TransitionContext,
     execution,
     max_gen,
 )
@@ -33,6 +29,15 @@ from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.strategy import Direct
 from saealib.survivor_selection import Truncation
+from saealib.transition import (
+    Chain,
+    EvaluatedRows,
+    EvaluateRows,
+    StagedColumns,
+    Transition,
+    TransitionContext,
+    chain,
+)
 
 
 def _problem() -> Problem:
@@ -101,24 +106,32 @@ def _optimizer() -> Optimizer:
 
 def test_the_public_command_and_transition_families_are_the_driven_ones() -> None:
     import saealib
-    from saealib.execution import (
-        commit,
-        transition,
-    )
+    from saealib import transition as transition_module
+    from saealib.execution import commit
 
     assert saealib.ReplaceComponent is commit.ReplaceComponent
     assert saealib.SetParameter is commit.SetParameter
     assert execution.ReplaceComponent is commit.ReplaceComponent
     assert execution.SetParameter is commit.SetParameter
-    assert saealib.Transition is transition.Transition
-    assert saealib.Chain is transition.Chain
-    assert saealib.chain is transition.chain
-    assert saealib.EvaluateRequest is transition.EvaluateRequest
-    assert saealib.TransitionContext is transition.TransitionContext
-    assert (
-        saealib.EvaluationOutcome is transition.EvaluationOutcome is EvaluationOutcome
-    )
-    assert saealib.StagedColumns is transition.StagedColumns is StagedColumns
+    assert saealib.transition is transition_module
+    assert transition_module.Transition is Transition
+    assert transition_module.TransitionContext is TransitionContext
+    assert transition_module.Chain is Chain
+    assert transition_module.chain is chain
+    assert transition_module.EvaluateRows is EvaluateRows
+    assert transition_module.EvaluatedRows is EvaluatedRows
+    assert transition_module.StagedColumns is StagedColumns
+    for name in (
+        "Transition",
+        "TransitionContext",
+        "Chain",
+        "chain",
+        "EvaluateRows",
+        "EvaluatedRows",
+        "StagedColumns",
+    ):
+        assert name not in saealib.__all__
+        assert not hasattr(saealib, name)
     assert not hasattr(saealib, "AlignColumns")
     command = ReplaceComponent("strategy", "value")
     assert command.component == "value"

@@ -83,7 +83,7 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 実行中の変更は、現在のステップが完了して次の提案が始まるまでのコミットポイントで適用されます。
 
 - `runtime.request(SetParameter(position, name, value))`はパラメータ書き込みを予約します。
-- `runtime.request(ReplaceComponent(position, component, transition=None))`は構造置換を予約します。`Transition`はPopulation、Archive、ParetoArchiveの列変更を準備し、`EvaluateRequest`でPopulationの行の真の評価を要求できます。
+- `runtime.request(ReplaceComponent(position, component, transition=None))`は構造置換を予約します。`Transition`はPopulation、Archive、ParetoArchiveの列変更を準備し、`EvaluateRows`でPopulationの行の真の評価を要求できます。
 - `runtime.add_controller(controller)`は`sl.controller.Controller`を登録し、その`decide(state)`がコミット済みステップごとに`SetParameter`と`ReplaceComponent`コマンドを返します。組み込みコントローラーには`sl.controller.FixedSchedule`、`sl.controller.Threshold`、`sl.controller.Smoothed`、`sl.controller.Stagnation`、`sl.controller.EpsilonSchedule`、`sl.controller.ParameterSchedule`があります。
 - `component.pending.name = value`と`del component.pending.name`は、結び付け済みコンポーネントの変更を保留または取消します。ルートでは`runtime.optimizer.pending.name`を使います。子では、対象パスを明示する位置付きコマンドを使います。
 
@@ -239,4 +239,4 @@ with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
 - {py:class}`saealib.SetParameter`
 - {py:class}`saealib.ReplaceComponent`
 - {py:class}`sl.controller.Controller`
-- {py:class}`saealib.Transition`
+- {py:class}`saealib.transition.Transition`

@@ -227,7 +227,6 @@ from saealib.execution.observation import (
     problem_facts,
 )
 from saealib.execution.preparation._components import _required_component_diagnostics
-from saealib.execution.transition import _issue_and_wait, _outcome, _split_request
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     TRUE,
@@ -248,6 +247,7 @@ from saealib.population.population import (
 from saealib.problem.problem import _problem_identity
 from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
 from saealib.termination import _known_max_fe
+from saealib.transition import _issue_and_wait, _outcome, _split_request
 
 _ROLE = "optimization"
 _MISSING = object()

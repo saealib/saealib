@@ -42,16 +42,16 @@ from saealib.evaluation_planner import Repeated
 from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.driving import StepStatus
-from saealib.execution.transition import (
-    EvaluateRequest,
-    Transition,
-    TransitionContext,
-)
 from saealib.initializer import Random
 from saealib.result import _result_from_observation
 from saealib.strategy import GenerationBased
 from saealib.strategy.direct import SteadyState
 from saealib.termination import max_gen
+from saealib.transition import (
+    EvaluateRows,
+    Transition,
+    TransitionContext,
+)
 
 _ALL_CHANNELS = (
     "summary",
@@ -80,7 +80,7 @@ class RaisesAfterEvaluation(Transition):
 
     def apply(self, tctx: TransitionContext) -> Any:
         del tctx
-        self.outcome = yield EvaluateRequest(self.ids)
+        self.outcome = yield EvaluateRows(self.ids)
         raise RuntimeError("the transition refused after evaluating")
 
 

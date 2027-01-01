@@ -16,8 +16,6 @@ from saealib import (
     Problem,
     ReplaceComponent,
     SetParameter,
-    Transition,
-    TransitionContext,
     max_gen,
 )
 from saealib.component import Component
@@ -30,6 +28,10 @@ from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.strategy import Direct
 from saealib.survivor_selection import Truncation
+from saealib.transition import (
+    Transition,
+    TransitionContext,
+)
 
 
 class _Sibling(Component):

@@ -23,7 +23,6 @@ from saealib import (
     max_gen,
 )
 from saealib.execution.driving import Proposal, StepStatus
-from saealib.execution.transition import EvaluateRequest, Transition
 from saealib.feedback import ComparatorWorstFallback
 from saealib.initializer import Initializer
 from saealib.population import Population
@@ -35,6 +34,7 @@ from saealib.surrogate import RBF
 from saealib.surrogate.manager import Global
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import TopKBipartition
+from saealib.transition import EvaluateRows, Transition
 
 
 def _best_side_infinity_problem() -> Problem:
@@ -533,7 +533,7 @@ class _EvaluateAllTransition(Transition):
     def apply(self, tctx):
         population = tctx.observation.population
         ids = np.asarray(population.get_array("id")[: len(population)], dtype=np.int64)
-        yield EvaluateRequest(ids)
+        yield EvaluateRows(ids)
 
 
 def test_transition_arrival_warns_best_side(checked_runtime) -> None:

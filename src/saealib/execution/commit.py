@@ -114,10 +114,14 @@ from saealib.execution._optimization_parts import (
     position_problems,
 )
 from saealib.execution._random_streams import _normalize_seed
-from saealib.execution.transition import (
+from saealib.population.population import _same_column_spec
+from saealib.problem.problem import _problem_identity
+from saealib.problem.view import ProblemView, _unwrap_problem
+from saealib.termination import _MaxFe
+from saealib.transition import (
     _ADD,
-    EvaluateRequest,
-    EvaluationOutcome,
+    EvaluatedRows,
+    EvaluateRows,
     StagedColumns,
     Transition,
     TransitionContext,
@@ -126,10 +130,6 @@ from saealib.execution.transition import (
     _rebuild_values,
     _stage_at,
 )
-from saealib.population.population import _same_column_spec
-from saealib.problem.problem import _problem_identity
-from saealib.problem.view import ProblemView, _unwrap_problem
-from saealib.termination import _MaxFe
 
 _VALUE = "value"
 _PLACE = "place"
@@ -927,7 +927,7 @@ class _PreparedOptimization:
         self.generator = iterator
         self.generator_position = record.position
         sender = getattr(iterator, "send", None)
-        outcome: EvaluationOutcome | None = None
+        outcome: EvaluatedRows | None = None
         while True:
 
             def advance() -> Any:
@@ -939,10 +939,10 @@ class _PreparedOptimization:
             value = self.commit._user_call(record.position, advance)
             if value is _END:
                 break
-            if not isinstance(value, EvaluateRequest):
+            if not isinstance(value, EvaluateRows):
                 error = ConfigurationError(
                     f"Transition {type(transition).__name__} yielded {value!r}; a "
-                    "transition may yield only an EvaluateRequest"
+                    "transition may yield only an EvaluateRows"
                 )
                 raise _RejectionError(record.position, error) from error
             if self.commit._changed_aggregators:

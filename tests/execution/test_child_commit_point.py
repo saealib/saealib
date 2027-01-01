@@ -29,7 +29,6 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
-from saealib.execution.transition import EvaluateRequest, Transition, TransitionContext
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     SURROGATE,
@@ -37,6 +36,7 @@ from saealib.feedback import (
 from saealib.initializer import Random
 from saealib.population import PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.transition import EvaluateRows, Transition, TransitionContext
 
 
 class _Column(ColumnSource):
@@ -68,7 +68,7 @@ class _Ask(Transition):
         self.contexts.append(tctx)
         if self.fail:
             raise RuntimeError("child transition failed")
-        yield EvaluateRequest(self.ids)
+        yield EvaluateRows(self.ids)
 
 
 class _TransitionParent(Optimizer):

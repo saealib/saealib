@@ -35,13 +35,13 @@ from saealib.acquisition import (
     ParEGO,
     ProbabilityOfFeasibility,
     ProductOfFeasibility,
+    WinRate,
 )
 from saealib.acquisition.base import (
     AcquisitionFunction,
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.winrate import WinRate
 from saealib.component._bindings import (
     _binding_of,
     _BindingStore,

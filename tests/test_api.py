@@ -11,7 +11,7 @@ from saealib import (
     maximize,
     minimize,
 )
-from saealib.acquisition.winrate import WinRate
+from saealib.acquisition import WinRate
 from saealib.algorithm.pso import PSO
 from saealib.api import _UNSET, _UnsetType
 from saealib.comparator import SingleObjective

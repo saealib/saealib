@@ -20,13 +20,13 @@ from saealib.acquisition._parego import ParEGO
 from saealib.acquisition._pof import ProbabilityOfFeasibility, ProductOfFeasibility
 from saealib.acquisition._smsego import SMSEGO
 from saealib.acquisition._uncertainty import MaxUncertainty
+from saealib.acquisition._winrate import WinRate
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.winrate import WinRate
 
 __all__ = [
     "EHVI",

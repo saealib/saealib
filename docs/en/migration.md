@@ -14,21 +14,57 @@ controllers now live in singular kind modules and are used through
 commands, problem definitions, termination conditions, exceptions, and shared
 data types remain at the root.
 
-Old Python names have no working aliases: importing or reading one raises an
-error naming the new location, or stating that the name is no longer public when
-it has no replacement. Old attributes, methods, constructor and function
-keywords, and registry names likewise raise an error naming the current
-spelling. Saved presets are different: schema versions 1
-to 3 are converted once at the read boundary before validation, including the
-component names used in those versions and the moved `feedback_builder`
-parameter on the strategy constructors that renamed it; earlier experiment
-`history_channels` keys are converted at the same read boundary. Schema version
-4 documents are used as written, and registered custom components keep their
-own names and parameters. Saving writes the current form and `schema_version: 4`.
-A standalone `Configuration.to_spec()` export has no schema version and
-`build_from_spec()` reads only current public class paths, so it is not converted
-and reports the current destination for an earlier name. String constants that
-were exported from the root are replaced by their literal values.
+Old Python names have no working aliases. Importing a retired module path,
+including with `importlib.util.find_spec()`, raises `ModuleNotFoundError` whose
+message names the new location, or states that the name is no longer public when
+it has no replacement; a `from` import of a retired name fails the same way.
+Reading a retired attribute or method raises `AttributeError`, assigning or
+declaring a retired built-in component attribute raises `ConfigurationError`,
+and passing a retired constructor or function keyword such as
+`feedback_builder=`, `history_channels=`, or `channels=` raises `TypeError`;
+these name the current spelling. Registry lookups and spec building raise
+`ValidationError` with the current registry name or location. Names with no
+public replacement, such as the former `saealib.space.representation` names,
+report that they are no longer public instead of giving a destination. The 62
+short registry names that the baseline registered are historical built-in names:
+unqualified occurrences are converted only for those 62 names, and `register()`
+refuses them and points to their module-qualified built-in names. Custom
+components keep their own class names, module paths, parameters, and attributes.
+
+Saved presets are different: `load_preset()`, `minimize()`, `maximize()`, and
+`Optimizer.from_problem_file(..., preset=...)` read preset documents with
+`schema_version` 1, 2, or 3 (an omitted version is read as 1) and convert them
+once to `schema_version: 4` at the read boundary, before validation. The
+conversion covers the names in the generated tables below and the moved
+`feedback_builder` key on the strategy constructors that renamed it; ordinary
+string values, `$literal` keys and bare string values, user module paths, and
+`shared` values are left as written.
+Unqualified component names are converted only for the 62 historical registry
+names, so user components whose names resemble renamed names keep their names.
+Schema version 4 documents are used as written, and registered custom components
+keep their names and parameters. Saving writes the current form with
+`schema_version: 4`. Only names are repaired: a changed argument or behaviour
+still raises its normal error. Random streams are derived from positions in the
+component tree, so custom feedback that draws random numbers can produce
+different values for the same seed because its position changed from
+`strategy.feedback_builder` to `strategy.feedback`.
+
+Experiment configuration YAML read by `ExperimentConfig.from_yaml()` and HDF5
+trial metadata read by `read_hdf5_trial()` convert the earlier top-level
+`history_channels` key to `record` at the read boundary; both refuse a document
+that contains both `history_channels` and `record`. Preset files referenced by
+an experiment use the same preset conversion when the trial optimizer is
+built. New experiment configuration files, trial `meta.json` files, and HDF5
+metadata write `record`; the library does not read or convert existing
+`meta.json` files.
+
+Standalone exports are not converted: `Configuration.to_spec()` and
+`registry.to_spec()` produce unversioned specs that use current public paths or
+names. `build_from_spec()`, `registry.build()`, and `registry.get()` do not
+convert earlier names; they raise `ValidationError` that names the current
+destination when the earlier name is known, and report an unknown name or path
+otherwise. String constants that were exported from the root are replaced by
+their literal values.
 
 The tables below are generated from the public API of the baseline commit and
 the current source. They cover changed public modules, names, paths, registry

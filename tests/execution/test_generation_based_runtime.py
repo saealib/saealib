@@ -84,9 +84,14 @@ from saealib.acquisition import (
     ProductOfFeasibility,
     WinRateAcquisition,
 )
-from saealib.comparators import FeasibilityFirst
+from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
+from saealib.evaluation_planner import (
+    EvaluateAll,
+    RatioEvaluation,
+    TopKEvaluation,
+)
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -106,28 +111,30 @@ from saealib.feedback import (
     PredictedFeedback,
     TrueOnlyFeedback,
 )
-from saealib.initializers import GenomeInitializer
-from saealib.planning import (
-    EvaluateAll,
-    RatioEvaluation,
-    TopKEvaluation,
-)
+from saealib.initializer import GenomeInitializer
 from saealib.population import Population, PopulationAttribute
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    CompositeSurrogateManager,
-    ConstraintObjectiveSet,
-    GlobalSurrogateManager,
-    KNNObjectiveSet,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
     RBFSurrogate,
     SklearnGPRSurrogate,
 )
-from saealib.surrogate.accuracy import KFoldAccuracyEvaluator, LOOAccuracyEvaluator
-from saealib.surrogate.manager import product_combine
+from saealib.surrogate.accuracy_evaluator import (
+    KFoldAccuracyEvaluator,
+    LOOAccuracyEvaluator,
+)
+from saealib.surrogate.manager import (
+    CompositeSurrogateManager,
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+    PairwiseSurrogateManager,
+    product_combine,
+)
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
+    ConstraintObjectiveSet,
+    KNNObjectiveSet,
+)
 
 
 class _RecordingAcquisition(AcquisitionFunction):
@@ -2544,8 +2551,9 @@ def test_generation_strategy_repairs_candidates_before_inner_prediction(
         Repair,
         max_gen,
     )
-    from saealib.surrogate import ArchiveObjectiveSet, RBFSurrogate
-    from saealib.surrogate.rbf_kernels import GaussianKernel
+    from saealib.surrogate import RBFSurrogate
+    from saealib.surrogate.rbf_kernel import GaussianKernel
+    from saealib.surrogate.training_set import ArchiveObjectiveSet
 
     seen: list[np.ndarray] = []
 

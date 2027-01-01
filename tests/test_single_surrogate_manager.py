@@ -47,18 +47,22 @@ from saealib import (
     standalone,
 )
 from saealib.surrogate import (
-    AllRows,
-    FitScope,
-    NearestRows,
-    PerCandidate,
     PerObjectiveSurrogate,
     PostFitSurrogate,
     RBFSurrogate,
-    Shared,
-    SingleSurrogateManager,
     SklearnGPRSurrogate,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.fit_scope import (
+    FitScope,
+    PerCandidate,
+    Shared,
+)
+from saealib.surrogate.manager import SingleSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.rows import (
+    AllRows,
+    NearestRows,
+)
 
 ARCHIVE_X = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [0.5, 0.5]])
 ARCHIVE_F = np.array([[1.0], [2.0], [3.0], [4.0]])
@@ -86,10 +90,13 @@ def _model() -> RBFSurrogate:
 
 def test_manager_imports_from_its_public_module_and_declares_models() -> None:
     import saealib.surrogate as surrogate
+    import saealib.surrogate.manager as manager
 
-    assert SingleSurrogateManager.__module__ == "saealib.surrogate.single"
-    assert surrogate.SingleSurrogateManager is SingleSurrogateManager
-    assert "SingleSurrogateManager" in surrogate.__all__
+    assert SingleSurrogateManager.__module__ == "saealib.surrogate.manager"
+    assert manager.SingleSurrogateManager is SingleSurrogateManager
+    assert "SingleSurrogateManager" in manager.__all__
+    assert "SingleSurrogateManager" not in surrogate.__all__
+    assert not hasattr(surrogate, "SingleSurrogateManager")
     assert "F" not in surrogate.__all__ and not hasattr(surrogate, "F")
     assert "G" not in surrogate.__all__ and not hasattr(surrogate, "G")
     assert not hasattr(sl, "SingleSurrogateManager")
@@ -125,7 +132,10 @@ def test_manager_imports_from_its_public_module_and_declares_models() -> None:
 
 
 def test_accuracy_evaluator_checks_the_accuracy_target_flag(monkeypatch: Any) -> None:
-    from saealib.surrogate.learning import F, G
+    from saealib.surrogate.training_set import (
+        F,
+        G,
+    )
 
     evaluator = FixedAccuracyEvaluator(0.8)
     monkeypatch.setattr(G, "accuracy_target", True)
@@ -593,7 +603,7 @@ def test_local_accuracy_fit_excludes_computed_constraint_columns() -> None:
 def test_shared_g_manager_with_only_computed_constraints_reports_empty_accuracy(
     monkeypatch: Any,
 ) -> None:
-    from saealib.surrogate.learning import G
+    from saealib.surrogate.training_set import G
 
     monkeypatch.setattr(G, "accuracy_target", True)
     problem = Problem(

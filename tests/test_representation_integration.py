@@ -10,7 +10,10 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib.algorithms import GA, GenomeGA
+from saealib.algorithm import (
+    GA,
+    GenomeGA,
+)
 from saealib.crossover import (
     CrossoverSBX,
     OrderCrossover,
@@ -23,13 +26,10 @@ from saealib.mutation import (
     SwapMutation,
 )
 from saealib.mutation.mutation import Mutation
+from saealib.parent_selection import SequentialSelection
 from saealib.population import ObjectBatch
 from saealib.population.genome import GenomeBatch, PermutationBatch, VariableLengthBatch
 from saealib.problem import Problem
-from saealib.selection.selection import (
-    SequentialSelection,
-    TruncationSelection,
-)
 from saealib.space import (
     PermutationSpace,
     SequenceSpace,
@@ -45,6 +45,7 @@ from saealib.space.representation import (
     RepresentationSpec,
 )
 from saealib.space.space import encode_features
+from saealib.survivor_selection import TruncationSelection
 
 
 def test_permutation_profile_sampling_validation_codec_and_variation() -> None:

@@ -25,11 +25,12 @@ from saealib import (
     max_fe,
 )
 from saealib.callback import PostEvaluationRequestEvent
-from saealib.evaluators import (
+from saealib.evaluator import (
     AsyncEvaluator,
     SerialEvaluator,
 )
-from saealib.surrogate import ArchiveObjectiveSet, Surrogate
+from saealib.surrogate import Surrogate
+from saealib.surrogate.training_set import ArchiveObjectiveSet
 
 
 def reference_problem(dim=2, shift=0.0):

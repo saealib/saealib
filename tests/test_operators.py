@@ -28,7 +28,7 @@ from saealib import (
     TruncationSelection,
     minimize,
 )
-from saealib.comparators import NSGA2Comparator
+from saealib.comparator import NSGA2Comparator
 from saealib.crossover.crossover import (
     Crossover,
     CrossoverBLXAlpha,
@@ -47,12 +47,12 @@ from saealib.mutation.mutation import (
     MutationPolynomial,
     MutationUniform,
 )
-from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
-from saealib.problem import Problem
-from saealib.selection.selection import (
+from saealib.parent_selection import (
     LinearRankSelection,
     TournamentSelection,
 )
+from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
+from saealib.problem import Problem
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -2215,7 +2215,7 @@ class TestMutationDiscreteUniformBatch:
 
 class TestDuplicateElimination:
     def test_exact_duplicate_detected(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm.duplicate_elimination import DuplicateElimination
 
         de = DuplicateElimination(atol=1e-16, rtol=0.0)
         pop = np.array([[0.1, 0.2], [0.3, 0.4]])
@@ -2225,7 +2225,7 @@ class TestDuplicateElimination:
         assert not mask[1]
 
     def test_within_tolerance_detected(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm.duplicate_elimination import DuplicateElimination
 
         de = DuplicateElimination(atol=1e-6, rtol=0.0)
         pop = np.array([[0.1, 0.2]])
@@ -2234,7 +2234,7 @@ class TestDuplicateElimination:
         assert mask[0]
 
     def test_outside_tolerance_not_detected(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm.duplicate_elimination import DuplicateElimination
 
         de = DuplicateElimination(atol=1e-10, rtol=0.0)
         pop = np.array([[0.1, 0.2]])
@@ -2243,7 +2243,7 @@ class TestDuplicateElimination:
         assert not mask[0]
 
     def test_empty_offspring_returns_empty_mask(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm.duplicate_elimination import DuplicateElimination
 
         de = DuplicateElimination()
         pop = np.array([[0.1, 0.2]])
@@ -2253,7 +2253,7 @@ class TestDuplicateElimination:
         assert mask.dtype == bool
 
     def test_no_duplicates_all_false(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm.duplicate_elimination import DuplicateElimination
 
         de = DuplicateElimination()
         pop = np.array([[0.1, 0.2], [0.3, 0.4]])
@@ -2262,7 +2262,7 @@ class TestDuplicateElimination:
         assert not mask.any()
 
     def test_ga_stores_duplicate_elimination_attribute(self):
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm.duplicate_elimination import DuplicateElimination
 
         de = DuplicateElimination(atol=1e-10, rtol=0.0, max_retries=5)
         ga = GA(
@@ -2276,7 +2276,7 @@ class TestDuplicateElimination:
 
     def test_ga_with_dedup_returns_correct_count(self):
         """GA with duplicate_elimination set produces expected offspring count."""
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm.duplicate_elimination import DuplicateElimination
 
         de = DuplicateElimination()
         ga = GA(
@@ -2293,7 +2293,7 @@ class TestDuplicateElimination:
 
     def test_ga_dedup_retries_when_offspring_are_copies(self):
         """With no-op crossover and no-op mutation, retries exhaust without crash."""
-        from saealib.selection.dedup import DuplicateElimination
+        from saealib.algorithm.duplicate_elimination import DuplicateElimination
 
         # prob=0.0 crossover → offspring = parent copies (always duplicates)
         # prob_var=0.0 mutation → no variables mutated → still copies after each retry

@@ -33,7 +33,8 @@ from saealib import (
     SerialEvaluator,
 )
 from saealib.callback import PostEvaluationRequestEvent
-from saealib.evaluators import (
+from saealib.evaluation_planner import RepeatedEvaluation
+from saealib.evaluator import (
     EvaluationLimits,
     EvaluationRequest,
     EvaluationResult,
@@ -53,14 +54,16 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
-from saealib.initializers import (
+from saealib.initializer import (
     LHSInitializer,
     RandomInitializer,
 )
-from saealib.planning import RepeatedEvaluation
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
-from saealib.strategies.direct import DirectStrategy, SteadyStateStrategy
+from saealib.strategy.direct import (
+    DirectStrategy,
+    SteadyStateStrategy,
+)
 from saealib.termination import max_fe, max_gen
 
 
@@ -577,7 +580,7 @@ def test_close_and_interpreter_exit_do_not_wait_for_detached_hung_work() -> None
     script = (
         "import threading, numpy as np\n"
         "from saealib import AsyncEvaluator, Problem, SerialEvaluator\n"
-        "from saealib.evaluators import EvaluationRequest\n"
+        "from saealib.evaluator import EvaluationRequest\n"
         "from saealib.population.genome import DenseVectorBatch\n"
         "started = threading.Event()\n"
         "release = threading.Event()\n"
@@ -777,7 +780,7 @@ def test_failed_step_retry_reuses_rows_and_restarts_the_retry_count() -> None:
             ]
 
     def _error_info(message: str) -> Any:
-        from saealib.evaluators import EvaluationErrorInfo
+        from saealib.evaluator import EvaluationErrorInfo
 
         return EvaluationErrorInfo("Boom", message)
 
@@ -1230,7 +1233,7 @@ def test_a_child_receive_row_failure_retries_on_the_next_step() -> None:
     from _support.driven_runtimes import open_relay_runtime
     from _support.problems import callable_sphere_problem as _receive_problem
 
-    from saealib.evaluators import (
+    from saealib.evaluator import (
         ORIGIN_KIND_APPENDED_ROWS,
         ORIGIN_KIND_METADATA,
         EvaluationErrorInfo,

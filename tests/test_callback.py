@@ -34,12 +34,12 @@ from saealib.callback import (
     logging_generation,
     logging_generation_hv,
 )
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 # ---------------------------------------------------------------------------
 # Shared helpers

@@ -26,7 +26,7 @@ from saealib.callback import InitialEvaluationStartEvent
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._optimization_parts import _explicit_problem
 from saealib.execution.commit import ReplaceComponent
@@ -37,7 +37,7 @@ from saealib.execution.driving import (
 from saealib.execution.observation import OptimizationState
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.problem import ProblemView
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.direct import DirectStrategy
 
 
 def _with_inner(

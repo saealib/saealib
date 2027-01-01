@@ -106,7 +106,10 @@ Subclass `Transform` for a function of one value, and `Scaling` for a shift and 
 
 ```python
 import numpy as np
-from saealib.transforms import Scaling, Transform
+from saealib.transform import (
+    Scaling,
+    Transform,
+)
 
 
 class SquareRoot(Transform):
@@ -133,5 +136,5 @@ With a `feature_encoder`, `archive.x` holds the encoded rows, also when the tran
 - {py:class}`saealib.RangeScaling`
 - {py:class}`saealib.StandardScaling`
 - {py:class}`saealib.LogTransform`
-- {py:class}`saealib.transforms.Transform`
-- {py:class}`saealib.transforms.Scaling`
+- {py:class}`saealib.transform.Transform`
+- {py:class}`saealib.transform.Scaling`

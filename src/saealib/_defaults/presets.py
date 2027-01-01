@@ -93,7 +93,7 @@ class _PresetWritePolicy:
         cls = type(value)
         if _find_registered_name(cls) is not None:
             return True
-        from saealib.comparators import Comparator
+        from saealib.comparator import Comparator
 
         return isinstance(value, Comparator)
 
@@ -801,7 +801,7 @@ def _serialize_flat_components(
 
 def _refuse_unavailable_fidelity(value: Any) -> None:
     """Refuse a loaded configuration that contains a fidelity planner."""
-    from saealib.planning import _fidelity_planner_error
+    from saealib.evaluation_planner import _fidelity_planner_error
 
     error = _fidelity_planner_error(value)
     if error is not None:

@@ -127,8 +127,8 @@ result = minimize(
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.problems import get_problem
 from saealib import minimize, PymooProblem
-from saealib.algorithms import PymooAlgorithm
-from saealib.strategies import DirectStrategy
+from saealib.algorithm import PymooAlgorithm
+from saealib.strategy import DirectStrategy
 
 problem = PymooProblem(get_problem("zdt1"))
 result = minimize(
@@ -164,5 +164,5 @@ These adapters require the `deap` extra.
 - {py:class}`saealib.PymooAlgorithm`
 - {py:class}`saealib.PymooProblem`
 - {py:class}`saealib.crossover.DeapCrossover` / {py:class}`saealib.mutation.DeapMutation`
-- {py:class}`saealib.algorithms.DeapGenerateUpdateAlgorithm`
+- {py:class}`saealib.algorithm.DeapGenerateUpdateAlgorithm`
 - {py:func}`saealib.minimize`

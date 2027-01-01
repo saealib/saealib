@@ -698,3 +698,14 @@ def stalled(window: int | float, tol: float = 1e-8) -> TerminationCondition:
     >>> termination = Termination(max_fe(2000), stalled(20))
     """
     return _Stalled(window, tol)
+
+
+__all__ = [
+    "Termination",
+    "TerminationCondition",
+    "f_target",
+    "max_fe",
+    "max_gen",
+    "max_steps",
+    "stalled",
+]

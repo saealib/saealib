@@ -93,7 +93,7 @@ from saealib.acquisition import (
     WinRateAcquisition,
     gp_ucb_beta_schedule,
 )
-from saealib.comparators import (
+from saealib.comparator.constraint_rule import (
     ConstraintRule,
     FeasibilityFirst,
     Penalty,
@@ -101,6 +101,7 @@ from saealib.comparators import (
 )
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
+from saealib.evaluation_planner import EvaluateAll
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -121,31 +122,34 @@ from saealib.feedback import (
     PredictedFeedback,
     TrueOnlyFeedback,
 )
-from saealib.initializers import GenomeInitializer
-from saealib.initializers import RandomInitializer as DrivenRandom
-from saealib.planning import EvaluateAll
+from saealib.initializer import GenomeInitializer
+from saealib.initializer import RandomInitializer as DrivenRandom
 from saealib.population import Population, PopulationAttribute
 from saealib.space import ObjectSpace
 from saealib.space.space import RepresentationSpec
 from saealib.surrogate import (
-    CompositeSurrogateManager,
-    ConstraintObjectiveSet,
-    FeasibilityClassificationSet,
-    GlobalSurrogateManager,
-    KNNObjectiveSet,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
     PredictionChannel,
     RBFSurrogate,
     SklearnGPRSurrogate,
     SklearnRFCClassificationSurrogate,
-    SurrogateManager,
-    TopKBipartitionSet,
 )
 from saealib.surrogate.base import RegressionSurrogate
-from saealib.surrogate.manager import product_combine
+from saealib.surrogate.manager import (
+    CompositeSurrogateManager,
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+    PairwiseSurrogateManager,
+    SurrogateManager,
+    product_combine,
+)
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import (
+    ConstraintObjectiveSet,
+    FeasibilityClassificationSet,
+    KNNObjectiveSet,
+    TopKBipartitionSet,
+)
 
 
 def _object_problem() -> Problem:
@@ -348,7 +352,7 @@ def _fixed(monkeypatch) -> list[Any]:
         captured.append(copy.deepcopy(rng.bit_generator.state))
         return SAMPLE_GENOMES[:count].copy()
 
-    monkeypatch.setattr("saealib.initializers.initializer._uniform_samples", sample)
+    monkeypatch.setattr("saealib.initializer.initializer._uniform_samples", sample)
     return captured
 
 

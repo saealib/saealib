@@ -29,21 +29,23 @@ from saealib import (
     non_dominated_sort,
     spea2_fitness,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     Comparator,
-    Dominator,
     EpsilonDominanceComparator,
-    EpsilonDominator,
     HypervolumeComparator,
     NSGA2Comparator,
     NSGA3Comparator,
     ParetoComparator,
-    ParetoDominator,
     RNSGA2Comparator,
     SingleObjectiveComparator,
     SPEA2Comparator,
 )
-from saealib.comparators.comparators import _normalize_objectives
+from saealib.comparator._comparator import _normalize_objectives
+from saealib.comparator.dominator import (
+    Dominator,
+    EpsilonDominator,
+    ParetoDominator,
+)
 from saealib.decomposition import (
     Decomposition,
     DecompositionComparator,
@@ -881,7 +883,7 @@ class TestComparatorDefaultRankingHooks:
             SingleObjectiveComparator(eps_cv=0.5)  # type: ignore[call-arg]
 
     def test_feasibility_first_rule_tolerance_moves_with_its_parameter(self) -> None:
-        from saealib.comparators import FeasibilityFirst
+        from saealib.comparator.constraint_rule import FeasibilityFirst
 
         rule = FeasibilityFirst(eps_cv=0.0)
         comp = SingleObjectiveComparator(constraint_rule=rule)
@@ -919,7 +921,7 @@ class TestComparatorRuleBase:
         assert comparator.compare_population(pop, 0, 0) == 0
 
     def test_rule_result_is_applied_once_and_reused_for_compare(self) -> None:
-        from saealib.comparators import ConstraintRule
+        from saealib.comparator.constraint_rule import ConstraintRule
 
         calls: list[int] = []
 
@@ -938,7 +940,7 @@ class TestComparatorRuleBase:
         assert calls == [3]
 
     def test_rule_shape_and_nan_errors_name_the_rule(self) -> None:
-        from saealib.comparators import ConstraintRule
+        from saealib.comparator.constraint_rule import ConstraintRule
 
         class BadShape(ConstraintRule):
             def apply(self, population):
@@ -2159,7 +2161,7 @@ class TestSPEA2Comparator:
     # -----------------------------------------------------------------------
     def test_compare_group_uses_fitness(self) -> None:
         """compare() compares rows of one tier group by SPEA2 fitness."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         comp = SPEA2Comparator()
         group = _make_pop(np.array([[0.0, 0.0], [1.0, 1.0]]))
@@ -2172,7 +2174,7 @@ class TestSPEA2Comparator:
     # -----------------------------------------------------------------------
     def test_sort_population_dominance_chain(self) -> None:
         """A dominates B dominates C → A first, then B, then C."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         # 2-obj minimization: A=[0,0] dom B=[1,1] dom C=[2,2]
         f = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
@@ -2189,7 +2191,7 @@ class TestSPEA2Comparator:
     # -----------------------------------------------------------------------
     def test_sort_population_infeasible_last(self) -> None:
         """Infeasible individuals appear after all feasible ones."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         f = np.array([[10.0, 10.0], [0.0, 0.0], [1.0, 1.0]])
         cv = np.array([1.0, 0.0, 0.0])  # idx=0 infeasible
@@ -2200,7 +2202,7 @@ class TestSPEA2Comparator:
 
     def test_sort_population_infeasible_by_ascending_cv(self) -> None:
         """Multiple infeasible individuals are sorted by ascending cv."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         f = np.array([[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]])
         cv = np.array([2.0, 0.5, 1.0])  # all infeasible
@@ -2212,7 +2214,7 @@ class TestSPEA2Comparator:
 
     def test_sort_population_feasible_before_infeasible(self) -> None:
         """Feasible individuals always appear before infeasible ones."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         f = np.array([[5.0, 5.0], [0.0, 0.0], [3.0, 3.0]])
         cv = np.array([0.0, 1.0, 0.0])  # idx=1 infeasible
@@ -2228,7 +2230,7 @@ class TestSPEA2Comparator:
     # -----------------------------------------------------------------------
     def test_compare_population_dominant_wins(self) -> None:
         """A dominating point has lower SPEA2 fitness → compare returns -1."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         f = np.array([[0.0, 0.0], [1.0, 1.0]])  # idx 0 dominates idx 1
         pop = _make_pop(f)
@@ -2238,7 +2240,7 @@ class TestSPEA2Comparator:
 
     def test_compare_population_feasible_beats_infeasible(self) -> None:
         """Feasible always beats infeasible regardless of objectives."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         f = np.array([[100.0, 100.0], [0.0, 0.0]])
         # idx=0 feasible (bad obj), idx=1 infeasible (good obj)
@@ -2250,7 +2252,7 @@ class TestSPEA2Comparator:
 
     def test_compare_population_both_infeasible_lower_cv_wins(self) -> None:
         """Both infeasible: lower constraint violation wins."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         f = np.array([[0.0, 0.0], [0.0, 0.0]])
         cv = np.array([0.5, 2.0])
@@ -2264,7 +2266,7 @@ class TestSPEA2Comparator:
     # -----------------------------------------------------------------------
     def test_compare_population_no_exception_all_pairs(self) -> None:
         """compare_population works for all index pairs without raising."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         rng = np.random.default_rng(0)
         n = 10
@@ -2292,14 +2294,14 @@ class TestSPEA2Comparator:
     # -----------------------------------------------------------------------
     def test_dominator_property_default(self) -> None:
         """Default dominator is ParetoDominator."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         comp = SPEA2Comparator()
         assert isinstance(comp.dominator, ParetoDominator)
 
     def test_weights_direction_maximize(self) -> None:
         """direction with +1 interpret objectives as maximize."""
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         # f[0]=[3,3] is best under maximization; f[1]=[1,1] is dominated
         f = np.array([[3.0, 3.0], [1.0, 1.0]])
@@ -2309,7 +2311,10 @@ class TestSPEA2Comparator:
 
     def test_is_subclass_of_comparator(self) -> None:
         """SPEA2Comparator is a direct subclass of Comparator (not ParetoComparator)."""
-        from saealib.comparators import Comparator, SPEA2Comparator
+        from saealib.comparator import (
+            Comparator,
+            SPEA2Comparator,
+        )
 
         assert issubclass(SPEA2Comparator, Comparator)
         assert not issubclass(SPEA2Comparator, ParetoComparator)
@@ -2329,7 +2334,7 @@ class TestSPEA2Comparator:
         every step and, per the tie-break rule, prefers to remove crowded
         interior points before boundary ones -- keeps both extremes instead.
         """
-        from saealib.comparators import SPEA2Comparator
+        from saealib.comparator import SPEA2Comparator
 
         f = np.array(
             [
@@ -2548,7 +2553,7 @@ class TestHypervolumeComparator:
     # -----------------------------------------------------------------------
     def test_compare_group_uses_rank_and_contribution(self) -> None:
         """compare() compares rows of one tier group by rank and HV contribution."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         comp = HypervolumeComparator()
         group = _make_pop(np.array([[0.0, 0.0], [1.0, 1.0]]))
@@ -2562,7 +2567,7 @@ class TestHypervolumeComparator:
     # -----------------------------------------------------------------------
     def test_sort_population_front_rank_ordering(self) -> None:
         """Dominated point (front 1) sorts after the non-dominated point."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         # idx 0 = [0,0] is non-dominated (Pareto front 0);
         # idx 1 = [2,1] and idx 2 = [1,2] are in front 1 (both dominated by idx 0).
@@ -2599,7 +2604,7 @@ class TestHypervolumeComparator:
 
     def test_sort_population_hv_contribution_within_front(self) -> None:
         """Within front 0, the point with smallest HV contribution sorts last."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         # Three non-dominated points (minimize).
         # [0,4] and [4,0] are extreme; [3.9, 0.1] is very close to [4,0]
@@ -2620,7 +2625,7 @@ class TestHypervolumeComparator:
     # -----------------------------------------------------------------------
     def test_sort_population_infeasible_last(self) -> None:
         """Infeasible individuals appear after all feasible ones."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         f = np.array([[10.0, 10.0], [0.0, 0.0], [1.0, 1.0]])
         cv = np.array([1.0, 0.0, 0.0])  # idx=0 infeasible
@@ -2631,7 +2636,7 @@ class TestHypervolumeComparator:
 
     def test_sort_population_infeasible_by_ascending_cv(self) -> None:
         """Multiple infeasible individuals are sorted by ascending cv."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         f = np.array([[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]])
         cv = np.array([2.0, 0.5, 1.0])  # all infeasible
@@ -2646,7 +2651,7 @@ class TestHypervolumeComparator:
     # -----------------------------------------------------------------------
     def test_compare_population_first_front_beats_second_front(self) -> None:
         """A first-front point compares < 0 against a second-front point."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         # idx 0 is non-dominated; idx 1 is dominated
         f = np.array([[0.0, 0.0], [1.0, 1.0]])
@@ -2657,7 +2662,7 @@ class TestHypervolumeComparator:
 
     def test_compare_population_same_front_higher_contrib_wins(self) -> None:
         """Within the same front, the higher-contribution point wins."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         # Three non-dominated points; idx 0 [0,4] has the highest HV contribution
         # (~3.9); idx 2 [4,0] has the smallest (~0.1) because [3.9,0.1] is nearby.
@@ -2672,7 +2677,7 @@ class TestHypervolumeComparator:
 
     def test_compare_population_feasible_beats_infeasible(self) -> None:
         """Feasible always beats infeasible regardless of objectives."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         f = np.array([[100.0, 100.0], [0.0, 0.0]])
         cv = np.array([0.0, 1.0])  # idx=0 feasible (bad obj), idx=1 infeasible
@@ -2683,7 +2688,7 @@ class TestHypervolumeComparator:
 
     def test_compare_population_both_infeasible_lower_cv_wins(self) -> None:
         """Both infeasible: lower constraint violation wins."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         f = np.array([[0.0, 0.0], [0.0, 0.0]])
         cv = np.array([0.5, 2.0])
@@ -2697,7 +2702,7 @@ class TestHypervolumeComparator:
     # -----------------------------------------------------------------------
     def test_compare_population_no_exception_all_pairs(self) -> None:
         """compare_population works for all index pairs without raising."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         rng = np.random.default_rng(42)
         n = 10
@@ -2716,7 +2721,7 @@ class TestHypervolumeComparator:
     # -----------------------------------------------------------------------
     def test_custom_reference_point_honored(self) -> None:
         """A custom reference_point is stored and used during ranking."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         f = np.array([[0.0, 3.0], [1.5, 1.5], [3.0, 0.0]])
         ref = np.array([5.0, 5.0])
@@ -2731,7 +2736,7 @@ class TestHypervolumeComparator:
 
     def test_custom_reference_point_affects_ranking(self) -> None:
         """Custom reference point runs without error and produces valid ranking."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         # Two non-dominated points: [0.0, 2.0] and [2.0, 0.0]
         # With ref=[3.0, 3.0] both extreme points have equal-ish contributions;
@@ -2763,7 +2768,7 @@ class TestHypervolumeComparator:
         point as the vector of the currently worst objective values
         increased by 1.0, not the old margin-scaled relative padding.
         """
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
         from saealib.indicators import hypervolume_contributions
 
         f = np.array([[0.0, 4.0], [3.9, 0.1], [4.0, 0.0]])
@@ -2776,7 +2781,7 @@ class TestHypervolumeComparator:
 
     def test_margin_is_inert_for_default_reference_point(self) -> None:
         """margin= no longer affects the default (reference_point=None) ranking."""
-        from saealib.comparators import HypervolumeComparator
+        from saealib.comparator import HypervolumeComparator
 
         f = np.array([[0.0, 4.0], [3.9, 0.1], [4.0, 0.0]])
         pop_a = _make_pop(f)
@@ -3336,7 +3341,7 @@ class TestComparatorCacheCriterionKeys:
         order2 = comparator.sort_population(pop)
         assert order2 is not order1
         assert list(order2) == [0, 1]
-        from saealib.comparators import FeasibilityFirst
+        from saealib.comparator.constraint_rule import FeasibilityFirst
 
         cold = DecompositionComparator(
             TchebycheffDecomposition(),
@@ -3442,7 +3447,7 @@ class TestComparatorCacheCriterionKeys:
         c1.prepare_population(pop)
         assert list(c1.sort_population(pop)) == [1, 0]
 
-        from saealib.comparators import FeasibilityFirst
+        from saealib.comparator.constraint_rule import FeasibilityFirst
 
         c2 = SPEA2Comparator(constraint_rule=FeasibilityFirst(eps_cv=1.0))
         order2 = c2.sort_population(pop)
@@ -3456,7 +3461,7 @@ class TestComparatorCacheCriterionKeys:
         f = np.array([[0.0, 0.0], [1.0, 1.0]])
         cv = np.array([0.5, 0.0])
         pop = _make_pop(f, cv)
-        from saealib.comparators import FeasibilityFirst
+        from saealib.comparator.constraint_rule import FeasibilityFirst
 
         comp = SPEA2Comparator(constraint_rule=FeasibilityFirst(eps_cv=0.0))
         order1 = comp.sort_population(pop)

@@ -32,12 +32,10 @@ from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.mutation import SequenceMutation, SwapMutation
 from saealib.mutation.mutation import Mutation
-from saealib.strategies.direct import DirectStrategy
-from saealib.surrogate import (
-    GlobalSurrogateManager,
-    RBFSurrogate,
-)
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.strategy.direct import DirectStrategy
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.termination import max_gen
 
 GA_OPERATOR_FIELDS = (

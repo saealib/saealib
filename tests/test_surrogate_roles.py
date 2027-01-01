@@ -25,7 +25,7 @@ from saealib.repair import GradientRepair, Repair
 from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate, Surrogate
 from saealib.surrogate.per_objective import PerObjectiveSurrogate
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.surrogate.sklearn_surrogate import (
     SklearnClassificationSurrogate,
     SklearnGPRSurrogate,

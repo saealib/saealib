@@ -44,11 +44,11 @@ from saealib import (
     max_gen,
 )
 from saealib.callback import GenerationStartEvent
-from saealib.controllers import SmoothedController
+from saealib.controller import SmoothedController
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
-from saealib.surrogate import ArchiveObjectiveSet
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import ArchiveObjectiveSet
 
 
 def _problem() -> Problem:

@@ -10,7 +10,7 @@ import numpy as np
 import numpy.typing as npt
 
 if TYPE_CHECKING:
-    from saealib.evaluators import EvaluationAdapter
+    from saealib.evaluator import EvaluationAdapter
     from saealib.space import SearchSpace
 
 from saealib.exceptions import ValidationError

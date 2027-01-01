@@ -29,7 +29,7 @@ from saealib.callback import (
     PostEvaluationRequestEvent,
 )
 from saealib.component.position import Position
-from saealib.evaluators import (
+from saealib.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
     ORIGIN_KIND_TRANSITION,

@@ -7,7 +7,7 @@ This module provides:
 - :class:`WeightedSumDecomposition` — linear weighted sum.
 - :class:`TchebycheffDecomposition` — Tchebycheff (Chebyshev) scalarization.
 - :class:`PBIDecomposition` — Penalty-Based Boundary Intersection.
-- :class:`DecompositionComparator` — :class:`~saealib.comparators.Comparator`
+- :class:`DecompositionComparator` — :class:`~saealib.comparator.Comparator`
   that ranks solutions by their decomposition score.
 
 References
@@ -27,8 +27,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from saealib._weights import _validate_weights
-from saealib.comparators import Comparator
-from saealib.comparators.rules import ConstraintRule
+from saealib.comparator import Comparator
+from saealib.comparator.constraint_rule import ConstraintRule
 from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 
@@ -389,3 +389,12 @@ class DecompositionComparator(Comparator):
         if sa > sb + self.eps_obj:
             return 1
         return 0
+
+
+__all__ = [
+    "Decomposition",
+    "DecompositionComparator",
+    "PBIDecomposition",
+    "TchebycheffDecomposition",
+    "WeightedSumDecomposition",
+]

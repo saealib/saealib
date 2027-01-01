@@ -36,6 +36,12 @@ from saealib import (
     Transition,
     max_gen,
 )
+from saealib.evaluation_planner import (
+    EvaluationPlan,
+    EvaluationPlanner,
+    RatioEvaluation,
+    TopKEvaluation,
+)
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.execution.islands import Islands
@@ -46,14 +52,8 @@ from saealib.feedback import (
     NoFeedback,
     TrueOnlyFeedback,
 )
-from saealib.planning import (
-    EvaluationPlan,
-    EvaluationPlanner,
-    RatioEvaluation,
-    TopKEvaluation,
-)
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 from saealib.surrogate.training_set import (
     LevelBasedSet,
     ReferencePointComparisonSet,
@@ -559,7 +559,7 @@ class _Forgetful(PSO):
 def test_a_particle_without_personal_best_adds_no_attraction(
     known: int, checked_runtime: Any, monkeypatch: Any
 ) -> None:
-    from saealib.algorithms import pso
+    from saealib.algorithm import pso
 
     seen: list[tuple[np.ndarray, np.ndarray]] = []
     original = pso._moved_positions

@@ -39,7 +39,7 @@ from saealib.callback import (
     RunEndEvent,
     RunStartEvent,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationStatus,
 )

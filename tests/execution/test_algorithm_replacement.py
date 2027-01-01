@@ -17,14 +17,14 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError
 from saealib.execution import driving
 from saealib.execution._bindings import _fill_defaults
 from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus
-from saealib.initializers import RandomInitializer
+from saealib.initializer import RandomInitializer
 
 
 class _CountingSelection(SequentialSelection):

@@ -39,7 +39,7 @@ from saealib import (
     max_gen,
 )
 from saealib._rng import seeded_global_numpy_random, seeded_global_random
-from saealib.algorithms import DeapGenerateUpdateAlgorithm
+from saealib.algorithm import DeapGenerateUpdateAlgorithm
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.crossover import DeapCrossover
@@ -61,12 +61,12 @@ from saealib.execution.preparation import (
     preparation_diagnostics,
     validate_preparation,
 )
-from saealib.initializers import RandomInitializer as DrivenRandom
+from saealib.initializer import RandomInitializer as DrivenRandom
 from saealib.mutation import DeapMutation
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.direct import DirectStrategy
 
 
 class _RecordingCma(cma.Strategy):
@@ -1323,7 +1323,7 @@ def test_portable_saving_refuses_a_deap_replacement() -> None:
 
 def test_deap_tell_updates_strategy_with_repaired_variables(checked_runtime) -> None:
     from saealib import DirectStrategy, Repair, max_gen
-    from saealib.initializers import RandomInitializer
+    from saealib.initializer import RandomInitializer
 
     class ZeroRepair(Repair):
         def repair(self, x, *, constraints, lb, ub):

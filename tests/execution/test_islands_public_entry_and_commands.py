@@ -23,7 +23,7 @@ from saealib.execution.commit import _AppendUnevaluatedRows
 from saealib.execution.driving import Proposal
 from saealib.population import DenseVectorBatch, Population, PopulationAttribute
 from saealib.registry import register
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 def _sphere(x: Any) -> Any:

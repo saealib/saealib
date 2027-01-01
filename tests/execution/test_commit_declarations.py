@@ -23,7 +23,7 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_nodes import ScaledStrategy
 
 from saealib.component.parameters import runtime_parameters
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
@@ -422,7 +422,7 @@ def test_an_unsupported_deap_problem_is_refused_at_run_initialization() -> None:
     pytest.importorskip("deap")
     from deap import cma
 
-    from saealib.algorithms import DeapGenerateUpdateAlgorithm
+    from saealib.algorithm import DeapGenerateUpdateAlgorithm
 
     problem = sphere_problem_bounded_by_five()
     constrained = type(problem)(

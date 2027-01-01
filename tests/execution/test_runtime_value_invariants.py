@@ -45,11 +45,14 @@ from saealib import (
     max_gen,
     runtime_parameters,
 )
-from saealib.evaluators import EvaluationResult, JoblibEvaluator
+from saealib.evaluator import (
+    EvaluationResult,
+    JoblibEvaluator,
+)
 from saealib.execution.driving import StepStatus
 from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.space import VectorSpace
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _sphere(x: Any) -> float:

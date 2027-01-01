@@ -1,1599 +1,1053 @@
-"""Surrogate managers for fitting models and producing predictions.
-
-Responsibility split:
-  Surrogate           -- fits a model and predicts SurrogatePrediction
-  AcquisitionFunction -- converts SurrogatePrediction to scalar scores
-  SurrogateManager    -- coordinates training and prediction; exposes predict()
-
-Classes
--------
-GlobalSurrogateManager
-    Fits once on the full archive; batch predict.
-LocalSurrogateManager
-    Fits a local KNN model per candidate.
-CompositeSurrogateManager
-    Composes named predictions from multiple sub-managers.
-PairwiseSurrogateManager
-    Fits a pairwise classifier and predicts per-candidate win rates.
-
-Combine functions
------------------
-product_combine
-    Element-wise product of score arrays (e.g. EI x PoF).
-rank_weighted_combine
-    Returns a combine function that rank-normalises then takes a weighted average.
-"""
+"""Fit every target column and predict candidates for one model."""
 
 from __future__ import annotations
 
-import copy
+import contextlib
+import warnings
+import weakref
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import contextmanager
-from contextvars import ContextVar
-from dataclasses import dataclass
-from inspect import getattr_static
-from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
+from typing import Any, ClassVar, NamedTuple, cast
 
 import numpy as np
 
-from saealib._argument_checks import _positive_int
-from saealib.algorithms.base import _require_role
-from saealib.component._declared import _MISSING_CODE, _UNKNOWN_CODE, Declared
+from saealib.algorithm.base import _require_role
 from saealib.component._transformed_calls import _search_transform
-from saealib.component.base import Component, _role_context
-from saealib.component.roles import (
-    ParameterKind,
-    ParameterSpec,
-    Role,
-    RoleMethod,
-    register_role,
-)
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.population.population import _in_bounds_rows
 from saealib.registry import register
-from saealib.surrogate._prediction_meaning import _KIND_NAMES
-from saealib.surrogate.accuracy import (
+from saealib.surrogate._learning import (
+    _checked_groups,
+    _checked_rows,
+    _split,
+)
+from saealib.surrogate._learning import _distances as _array_distances
+from saealib.surrogate._learning_state import (
+    _channel_joints,
+    _Learned,
+    _PredictionShapeError,
+    _take_state,
+)
+from saealib.surrogate._manager import (
+    _MANAGER_OWNER,
+    CompositeSurrogateManager,
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+    PairwiseSurrogateManager,
+    SurrogateManager,
+    _call_post_fit,
+    _has_post_fit,
+    product_combine,
+    rank_weighted_combine,
+)
+from saealib.surrogate.accuracy_evaluator import (
     AccuracyEvaluator,
     SurrogateAccuracy,
-    _accuracy_copy,
-    _pooled_accuracy,
-    _readable_values,
 )
-from saealib.surrogate.base import ComparisonSurrogate, PostFitSurrogate, Surrogate
+from saealib.surrogate.base import Surrogate
+from saealib.surrogate.fit_scope import (
+    FitScope,
+    PerCandidate,
+    Shared,
+)
 from saealib.surrogate.prediction import (
     _CONSTRAINT_TARGET,
     _OBJECTIVE_TARGET,
-    _SCORE_TARGET,
     PredictionChannel,
     SurrogatePrediction,
-    _stored_kind,
-    _with_kinds,
+)
+from saealib.surrogate.rows import (
+    AllRows,
+    RowSelector,
 )
 from saealib.surrogate.training_set import (
-    ArchiveObjectiveSet,
-    KNNConstraintObjectiveSet,
-    KNNObjectiveSet,
-    PairwiseComparisonSet,
-    TrainingData,
-    TrainingSet,
+    Data,
+    F,
+    G,
     _collection_features,
-    _finite_training_data,
-    _learned_constraint_columns,
-    _require_archive_rows,
-    _require_finite_training_rows,
-    _target_kind_of,
-    _uses_bundled_objective_kind,
+    _learned_constraint_indices,
+    _warn_excluded_target_rows,
 )
 
-if TYPE_CHECKING:
-    from saealib.population import Archive
+
+class _TargetSpec(NamedTuple):
+    channel: str
+    kind: str
+    quantity: Callable[[int], Any]
+    count: Callable[[Any], int]
+    indices: Callable[[Any], tuple[int, ...]]
+    column: str
+    objective: bool
 
 
-def product_combine(scores: list[np.ndarray]) -> np.ndarray:
-    """Combine scores by element-wise product.
-
-    Parameters
-    ----------
-    scores : list[np.ndarray]
-        Score arrays, each shape ``(n_candidates,)``.
-
-    Returns
-    -------
-    np.ndarray
-        Element-wise product. shape: ``(n_candidates,)``.
-    """
-    return np.prod(np.stack(scores, axis=0), axis=0)
+class _Column(NamedTuple):
+    name: str
+    channel: str
+    kind: str
+    quantity: Any
+    objective: int | None
+    constraint: int | None
 
 
-def rank_weighted_combine(
-    weights: np.ndarray | None = None,
-) -> Callable[[list[np.ndarray]], np.ndarray]:
-    """Return a combine function that rank-normalises then takes a weighted average.
-
-    Parameters
-    ----------
-    weights : np.ndarray or None
-        Weights for each manager. If None, uniform weights are used.
-        Need not sum to 1; they are normalised internally.
-
-    Returns
-    -------
-    callable
-        A function ``(list[np.ndarray]) -> np.ndarray`` suitable for
-        ``CompositeAcquisition``.
-    """
-    if weights is not None:
-        w = np.asarray(weights, dtype=float)
-        w = w / w.sum()
-    else:
-        w = None  # resolved lazily to uniform at call time
-
-    def _combine(score_list: list[np.ndarray]) -> np.ndarray:
-        normalized = [_rank_normalize(s) for s in score_list]
-        _w = w if w is not None else np.full(len(normalized), 1.0 / len(normalized))
-        return (np.stack(normalized, axis=0) * _w[:, None]).sum(axis=0)
-
-    return _combine
+class _TargetInfo(NamedTuple):
+    name: str
+    levels: Any = None
 
 
-_MANAGER_OWNER = "a driven surrogate manager"
-
-_DEFAULT_MANAGER_MARKER = "_default_surrogate_manager"
-_DEFAULT_OWNER_MARKER = "_default_owner_marker"
-_DEFAULT_TARGETS_MARKER = "_default_surrogate_targets"
-_LIBRARY_TARGETS = ["f", "g"]
-
-
-class _DefaultManagerToken:
-    """Shared validity token of an untouched default surrogate manager."""
-
-    __slots__ = ("active",)
-
-    def __init__(self) -> None:
-        self.active = True
-
-    def __deepcopy__(self, memo: dict[int, Any]) -> _DefaultManagerToken:
-        copied = type(self)()
-        memo[id(self)] = copied
-        copied.active = self.active
-        return copied
+class _Table(NamedTuple):
+    specs: tuple[_TargetSpec, ...]
+    columns: tuple[_Column, ...]
+    names: list[str]
+    kinds: list[str]
+    accuracy: list[bool]
+    column_objectives: tuple[int | None, ...]
+    constraint_indices: tuple[int | None, ...]
+    x: np.ndarray
+    f: np.ndarray
+    y: np.ndarray
+    in_bounds: np.ndarray
+    population_x: np.ndarray | None
 
 
-def _mark_default_manager(manager: Any) -> None:
-    """Record that ``manager`` was created by a framework default."""
-    token = _DefaultManagerToken()
-    object.__setattr__(manager, _DEFAULT_OWNER_MARKER, token)
-    object.__setattr__(manager, _DEFAULT_MANAGER_MARKER, token)
-    for name in ("training_set", "rows", "fit_scope"):
-        child = getattr(manager, name, None)
-        if child is not None and hasattr(child, "__dict__"):
-            object.__setattr__(child, _DEFAULT_OWNER_MARKER, token)
+def _objective_count(problem: Any) -> int:
+    return int(problem.n_obj)
 
 
-def _is_default_manager(manager: Any) -> bool:
-    """Return whether ``manager`` is still an untouched framework default."""
-    token = getattr(manager, _DEFAULT_MANAGER_MARKER, None)
-    if not (isinstance(token, _DefaultManagerToken) and token.active):
-        return False
-    for name in ("training_set", "rows", "fit_scope"):
-        child = getattr(manager, name, None)
-        if (
-            child is not None
-            and hasattr(child, "__dict__")
-            and getattr(child, _DEFAULT_OWNER_MARKER, None) is not token
-        ):
-            return False
-    return True
+def _constraint_count(problem: Any) -> int:
+    return len(problem.constraints or ())
 
 
-def _mark_library_targets(manager: Any) -> None:
-    """Record that ``manager`` received its target list from the library."""
-    object.__setattr__(manager, _DEFAULT_TARGETS_MARKER, True)
+def _objective_indices(problem: Any) -> tuple[int, ...]:
+    return tuple(range(int(problem.n_obj)))
 
 
-def _matches_library_targets(manager: Any) -> bool:
-    """Return whether ``manager`` still holds the library's target list."""
-    return (
-        isinstance(manager, SurrogateManager)
-        and getattr(manager, "_target_declarations", None) is not None
-        and getattr(manager, "targets", None) == _LIBRARY_TARGETS
-    )
+_TARGETS: Mapping[str, _TargetSpec] = {
+    "f": _TargetSpec(
+        "objective",
+        _OBJECTIVE_TARGET,
+        F,
+        _objective_count,
+        _objective_indices,
+        "f",
+        True,
+    ),
+    "g": _TargetSpec(
+        "constraint",
+        _CONSTRAINT_TARGET,
+        G,
+        _constraint_count,
+        _learned_constraint_indices,
+        "g",
+        False,
+    ),
+}
 
 
-def _has_library_targets(manager: Any) -> bool:
-    """Return whether ``manager``'s targets were chosen by the library."""
-    return getattr(
-        manager, _DEFAULT_TARGETS_MARKER, None
-    ) is True and _matches_library_targets(manager)
+def _fit_scope_of(value: Any) -> FitScope:
+    if value is None or value == "shared":
+        return Shared()
+    if value == "candidate":
+        return PerCandidate()
+    return cast(FitScope, _require_role(value, "fit_scope", owner=_MANAGER_OWNER))
 
 
-def _matches_default_manager_settings(manager: Any) -> bool:
-    """Return whether ``manager``'s own settings match a framework default.
-
-    The surrogate is deliberately ignored: changing its kernel or parameters
-    keeps the manager a default manager.  This check is only used for a manager
-    whose serialized specification carries the default marker.
-    """
-    from saealib._defaults.builtin import _default_composition
-    from saealib.component._transforms import _own_setting
-    from saealib.surrogate.base import ComparisonSurrogate
-    from saealib.surrogate.learning import NearestRows, PerCandidate
-
-    if not isinstance(manager, SurrogateManager):
-        return False
-    if _own_setting(manager) is not None:
-        return False
-    if getattr(manager, "accuracy_evaluator", None) is not None:
-        return False
-    surrogate = getattr(manager, "surrogate", None)
-    if surrogate is None or isinstance(surrogate, ComparisonSurrogate):
-        return False
-    default = _default_composition().get("surrogate_manager")
-    if not isinstance(default, Mapping) or not isinstance(default.get("type"), str):
-        return False
-    if type(manager).__name__ != default["type"]:
-        return False
-    declarations = getattr(manager, "_target_declarations", None)
-    if declarations is not None:
-        rows = getattr(manager, "rows", None)
-        scope = getattr(manager, "fit_scope", None)
-        return (
-            getattr(manager, "targets", None) == ["f", "g"]
-            and isinstance(rows, NearestRows)
-            and getattr(rows, "k", None) == 50
-            and getattr(rows, "around", None) is None
-            and _own_setting(rows) is None
-            and isinstance(scope, PerCandidate)
-            and _own_setting(scope) is None
-        )
-    params = default.get("params")
-    if not isinstance(params, Mapping):
-        return False
-    default_set = params.get("training_set")
-    if not isinstance(default_set, Mapping):
-        return False
-    training_set = getattr(manager, "training_set", None)
-    if type(training_set).__name__ != default_set.get("type"):
-        return False
-    default_params = default_set.get("params")
-    if not isinstance(default_params, Mapping):
-        return False
-    if getattr(training_set, "n_neighbors", None) != default_params.get("n_neighbors"):
-        return False
-    if _own_setting(training_set) is not None:
-        return False
-    return (
-        getattr(manager, "targets", None) is None
-        and getattr(manager, "rows", None) is None
-        and getattr(manager, "fit_scope", None) is None
-    )
+def _row_selector_of(value: Any) -> RowSelector:
+    if value is None:
+        return AllRows()
+    return cast(RowSelector, _require_role(value, "row_selector", owner=_MANAGER_OWNER))
 
 
-def _has_post_fit(surrogate: Surrogate) -> bool:
-    """Return whether ``surrogate`` overrides or carries a post-fit hook."""
-    if "post_fit" in vars(surrogate):
-        return True
-    method = type(surrogate).post_fit
-    if method is Surrogate.post_fit:
-        return False
-    if method is PostFitSurrogate.post_fit and isinstance(surrogate, PostFitSurrogate):
-        return _has_post_fit(surrogate.inner)
-    return True
-
-
-def _call_post_fit(
-    surrogate: Surrogate, train_x: np.ndarray, train_y: np.ndarray, ctx: Any
-) -> None:
-    """Call the surrogate's post-fit hook inside the surrogate's role."""
-    with _role_context(surrogate):
-        surrogate.post_fit(train_x, train_y, ctx)
-
-
-def _loo_accuracy(
-    surrogate: Surrogate,
-    rows_x: np.ndarray,
-    rows_y: np.ndarray,
-    n_neighbors: int,
-    accuracy_evaluator: AccuracyEvaluator,
-    search_x: np.ndarray,
-) -> SurrogateAccuracy:
-    """Compute leave-one-out accuracy with self-exclusion.
-
-    ``search_x`` holds the rows in the coordinates neighbours are searched in.
-    """
-    rows_y = np.atleast_2d(rows_y.T).T
-    n = len(rows_x)
-    if n < 2:
-        return SurrogateAccuracy()
-    k = min(n_neighbors, n - 1)
-    pairs: list[tuple[np.ndarray, np.ndarray]] = []
-    for i in range(n):
-        mask = np.ones(n, dtype=bool)
-        mask[i] = False
-        loo_x = rows_x[mask]
-        loo_y = rows_y[mask]
-        dists = np.sum((search_x[mask] - search_x[i]) ** 2, axis=1)
-        idx = np.argsort(dists)[:k]
-        with _accuracy_copy(surrogate, i) as surrogate_copy:
-            surrogate_copy.fit(loo_x[idx], loo_y[idx])
-            prediction = surrogate_copy.predict(rows_x[i : i + 1])
-        predicted = _readable_values(prediction, rows_y[i : i + 1])
-        if predicted is not None:
-            pairs.append((rows_y[i : i + 1], predicted))
-    return _pooled_accuracy(pairs, accuracy_evaluator.metrics)
-
-
-def _held_out_row(kind: str, train_x: np.ndarray, x: np.ndarray) -> int:
-    """Return the training row a local model leaves out for the candidate ``x``.
-
-    Objective values leave out the first row.  Rows of labels are sorted by label,
-    so the first one would always hold the same label; they leave out the closest.
-    """
-    if kind == _OBJECTIVE_TARGET:
-        return 0
-    if train_x.shape[1:] != np.shape(x):
-        return 0
-    return int(np.argmin(np.sum((train_x - x) ** 2, axis=1)))
-
-
-def _local_predict(
-    surrogate: Surrogate,
-    candidates_x: np.ndarray,
-    build_data: Callable[[np.ndarray], TrainingData],
-    after_fit: Callable[[np.ndarray, np.ndarray], None],
-    held_out_row: Callable[[np.ndarray, np.ndarray], int],
+def _configure_targeted(
+    manager: Any,
+    surrogate: Any,
+    targets: Any,
+    *,
+    rows: RowSelector,
+    fit_scope: FitScope,
     accuracy_evaluator: AccuracyEvaluator | None,
-) -> tuple[SurrogatePrediction, SurrogateAccuracy | None]:
-    """Fit one local model per candidate and predict each candidate.
-
-    The accuracy is ``None`` without an evaluator.  With one, each model is
-    fitted without one row, which it then predicts.
-    """
-    predictions: list[SurrogatePrediction] = []
-    pairs: list[tuple[np.ndarray, np.ndarray]] = []
-    for x in candidates_x:
-        data = build_data(x)
-        train_x, train_y = data.train_x, data.train_y
-        held: tuple[np.ndarray, np.ndarray] | None = None
-        if accuracy_evaluator is not None and len(train_x) >= 2:
-            row = held_out_row(train_x, x)
-            held = (
-                train_x[row : row + 1],
-                np.atleast_2d(train_y[row : row + 1].T).T,
-            )
-            train_x = np.delete(train_x, row, axis=0)
-            train_y = np.delete(train_y, row, axis=0)
-        surrogate.fit(train_x, train_y)
-        after_fit(train_x, train_y)
-        predictions.append(surrogate.predict(np.asarray(x)[None, :]))
-        if held is not None:
-            predicted = _readable_values(surrogate.predict(held[0]), held[1])
-            if predicted is not None:
-                pairs.append((held[1], predicted))
-    accuracy = (
-        None
-        if accuracy_evaluator is None
-        else _pooled_accuracy(pairs, accuracy_evaluator.metrics)
-        if pairs
-        else SurrogateAccuracy()
+) -> None:
+    manager.surrogate = cast(
+        Surrogate, _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
     )
-    return _stack_predictions(predictions), accuracy
-
-
-def _pairwise_win_rates(
-    surrogate: ComparisonSurrogate,
-    candidates_x: np.ndarray,
-    archive_x: np.ndarray,
-    n_ref: int,
-    rng: np.random.Generator,
-) -> np.ndarray:
-    """Return per-candidate mean win rate against sampled archive references."""
-    n_archive = len(archive_x)
-    n_ref = min(n_ref, n_archive)
-    if n_ref < n_archive:
-        ref_idx = rng.choice(n_archive, size=n_ref, replace=False)
-        ref_x = archive_x[ref_idx]
-    else:
-        ref_x = archive_x
-    win_rates = np.empty(len(candidates_x))
-    for i, x_c in enumerate(candidates_x):
-        pairs = np.stack([np.concatenate([x_c, x_r]) for x_r in ref_x])
-        pred = surrogate.predict_proba(pairs)
-        win_rates[i] = float(np.mean(pred.value[:, 0]))
-    return win_rates
-
-
-_FROM_TRAINING_SET = "training_set"
-_NOT_STATED = "unknown"
-
-
-@dataclass(frozen=True)
-class _StatedKind:
-    kind: str | None = None
-    needs_mark: bool = False
-    named: bool | None = None
-
-
-def _stated_kind(
-    stated: Any, name: str, channel_kind: str | None = None
-) -> _StatedKind:
-    """Interpret ``predicts`` for one channel ``name``."""
-    if isinstance(stated, Mapping):
-        if name not in stated:
-            return _StatedKind(named=False)
-        value = stated[name]
-        if value == _NOT_STATED:
-            return _StatedKind(needs_mark=True, named=True)
-        return _StatedKind(kind=value, named=True)
-    if name == "objective":
-        if stated == _NOT_STATED:
-            return _StatedKind(needs_mark=True, named=True)
-        return _StatedKind(kind=stated, named=True)
-    if channel_kind is None:
-        if stated == _NOT_STATED:
-            return _StatedKind(needs_mark=True, named=None)
-        return _StatedKind(kind=stated, named=None)
-    return _StatedKind(named=None)
-
-
-_PREDICTS = Declared(
-    {
-        _FROM_TRAINING_SET: "what the training set holds",
-        **_KIND_NAMES,
-        _NOT_STATED: "each PredictionChannel states its kind",
-    },
-    about=("predict",),
-    meaning="what its predictions hold",
-    by_channel=True,
-    derived=True,
-)
-_PROVIDES_UNCERTAINTY = Declared(
-    {
-        True: "returns uncertainty estimates (std)",
-        False: "returns none",
-        _NOT_STATED: "not known in advance",
-    },
-    about=("predict",),
-    meaning="whether it returns uncertainty estimates",
-    by_channel=True,
-    derived=True,
-)
-
-
-class SurrogateManager(Component):
-    """Fit surrogates and predict candidates for a driven run.
-
-    Attributes
-    ----------
-    reports_surrogate_accuracy : bool
-        Declaration that the component reports a surrogate accuracy.  A
-        component that sets it to ``True`` exposes its last accuracy as
-        ``last_accuracy``, and the run's observation publishes that value at
-        the component's position.
-    last_accuracy : SurrogateAccuracy or None
-        Accuracy metrics computed after the most recent fit or prediction.
-    predicts : str or mapping
-        What the predictions hold: ``"objective"``, ``"score"``, or
-        ``"constraint"``, ``"training_set"`` for the ``target_kind`` of the
-        training set, ``"unknown"`` when every returned channel states its
-        ``kind``, or a mapping from the names of the returned channels to these. A
-        class that defines ``predict()`` states it. ``None`` as long as ``predict()``
-        is the one of this class: the value follows from the parts.
-    provides_uncertainty : bool, str, or mapping
-        Whether the predictions have uncertainty estimates: ``True``, ``False``,
-        ``"unknown"``, or a mapping from channel names. Stated like ``predicts``.
-    """
-
-    reads = (
-        "progress.step",
-        "progress.fe",
-        "progress.gen",
-        "progress.decision_count",
-    )
-    reports_surrogate_accuracy: ClassVar[bool] = True
-    last_accuracy: SurrogateAccuracy | None = None
-    surrogate: Any
-    training_set: Any
-    predicts: str | Mapping[str, str] | None = cast(Any, _PREDICTS)
-    provides_uncertainty: bool | str | Mapping[str, bool | str] | None = cast(
-        Any, _PROVIDES_UNCERTAINTY
-    )
-
-    def fit(
-        self,
-        archive: Archive,
-        *,
-        population: Any = None,
-        comparator: Any = None,
-        feature_encoder: Any = None,
-    ) -> None:
-        """Fit the manager's surrogate on the archive."""
-        self._fit(archive, population, comparator, feature_encoder)
-
-    def _fit(self, archive, population, comparator, feature_encoder):
-        raise NotImplementedError
-
-    def _training_data(
-        self, archive, population, candidate_x, comparator, feature_encoder
-    ):
-        data = self.training_set.build(
-            archive,
-            population,
-            candidate_x=candidate_x,
-            comparator=comparator,
-            feature_encoder=feature_encoder,
+    if targets is None:
+        raise ValidationError(f"{type(manager).__name__} needs targets")
+    specs = []
+    for target in targets:
+        try:
+            spec = _TARGETS[target]
+        except (KeyError, TypeError) as error:
+            raise ValidationError(
+                f"targets currently accepts 'f' and 'g', got {target!r}"
+            ) from error
+        specs.append(spec)
+    if not specs:
+        raise ValidationError(f"{type(manager).__name__} needs at least one target")
+    manager.targets = list(targets)
+    if len(set(manager.targets)) != len(manager.targets):
+        raise ValidationError(
+            f"targets must not repeat an entry, got {manager.targets!r}"
         )
-        kind = _target_kind_of(self.training_set)
-        if kind in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
-            built = len(data.train_x)
-            data = _finite_training_data(data)
-        if len(data.train_x) == 0:
-            if kind in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
-                _require_finite_training_rows(
-                    archive, type(self.training_set).__name__, kind, built > 0
-                )
-            _require_archive_rows(archive, type(self.training_set).__name__)
-        return data
-
-    def _fit_batch(self, archive, population, comparator, feature_encoder):
-        data = self._training_data(
-            archive, population, None, comparator, feature_encoder
-        )
-        self.surrogate.fit(data.train_x, data.train_y)
-        if _has_post_fit(self.surrogate):
-            _call_post_fit(self.surrogate, data.train_x, data.train_y, self.progress)
-        return data
-
-    def _maybe_fit(self, refit, archive, population, comparator, enc):
-        if refit:
-            self.fit(
-                archive,
-                population=population,
-                comparator=comparator,
-                feature_encoder=enc,
-            )
-
-    def predict(
-        self,
-        candidates_x: np.ndarray,
-        archive: Archive,
-        *,
-        refit: bool = True,
-        population: Any = None,
-        comparator: Any = None,
-        feature_encoder: Any = None,
-    ) -> SurrogatePrediction:
-        """Predict the candidates from the archive."""
-        prediction = self._predict(
-            candidates_x,
-            archive,
-            refit,
-            population,
-            comparator,
-            feature_encoder,
-        )
-        from saealib.component._bindings import _binding_of
-
-        binding = _binding_of(self)
-        problem = None if binding is None else binding.problem
-        if problem is not None and not _DEFER_COMPUTED_CONSTRAINTS.get():
-            prediction = _with_computed_constraints(
-                problem, candidates_x, prediction, feature_encoder=feature_encoder
-            )
-        return prediction
-
-    def _predict(self, xs, archive, refit, population, comparator, encoder):
-        raise NotImplementedError
-
-    def on_generation_end(self, gen: int, archive: Archive) -> None:
-        """End-of-generation hook; subclasses may forward or update state."""
-
-    def _finished_call(self, method: str, result: Any) -> Any:
-        return _recorded(self, result) if method == "predict" else result
-
-    def _channel_kind(self, name: str = "objective") -> str | None:
-        """Return what the prediction channel ``name`` will hold.
-
-        ``None`` means that the manager does not tell, and ``""`` that it
-        returns no ``"objective"`` channel.
-        """
-        stated = _PREDICTS.read(self)
-        if stated is None:
-            return self._derived_channel_kind(name)
-        statement = _stated_kind(stated, name)
-        if statement.named is False:
-            return "" if name == "objective" else None
-        if statement.named is None or statement.needs_mark:
-            return None
-        if statement.kind == _FROM_TRAINING_SET:
-            return self._prediction_kind()
-        return statement.kind
-
-    def _derived_channel_kind(self, name: str) -> str | None:
-        """Return the kind of ``name`` when only the parts tell it."""
-        del name
-        return None
-
-    def _prediction_kind(self) -> str:
-        """Return what a surrogate fitted on the training set predicts."""
-        training_set = getattr(self, "training_set", None)
-        if training_set is None:
-            raise ConfigurationError(
-                f"{type(self).__name__}.{_PREDICTS.name} is {_FROM_TRAINING_SET!r}, "
-                "but the manager holds no training set. State 'unknown' if it returns "
-                "the predictions of another manager",
-                code=_UNKNOWN_CODE,
-            )
-        return _target_kind_of(training_set)
-
-
-_DEFER_COMPUTED_CONSTRAINTS: Final[ContextVar[bool]] = ContextVar(
-    "saealib_defer_computed_constraints", default=False
-)
-
-
-@contextmanager
-def _defer_computed_constraints():
-    token = _DEFER_COMPUTED_CONSTRAINTS.set(True)
-    try:
-        yield
-    finally:
-        _DEFER_COMPUTED_CONSTRAINTS.reset(token)
-
-
-def _evaluation_payload_rows(
-    problem: Any,
-    candidates_x: Any,
-    *,
-    genomes: Any = None,
-    feature_encoder: Any = None,
-    candidate_ids: Any = None,
-) -> list[Any] | None:
-    """Return the rows the evaluator gives to constraint functions."""
-    from saealib.population.genome import DenseVectorBatch, GenomeBatch
-    from saealib.problem.problem import _function_x
-
-    if genomes is None:
-        from saealib.surrogate.training_set import (
-            _dense_feature_path,
-            _effective_feature_encoder,
-        )
-
-        space = getattr(problem, "space", None)
-        if space is None or not _dense_feature_path(
-            space, _effective_feature_encoder(space, feature_encoder)
-        ):
-            return None
-        points = np.atleast_2d(np.asarray(candidates_x, dtype=float))
-        genomes = DenseVectorBatch(points)
-    if not isinstance(genomes, GenomeBatch):
-        return None
-    from saealib.evaluators import EvaluationQuery, _payload_value
-
-    if candidate_ids is None:
-        ids = np.arange(len(genomes), dtype=np.int64)
-    else:
-        ids = np.asarray(candidate_ids, dtype=np.int64)
-        if ids.shape != (len(genomes),):
-            ids = np.arange(len(genomes), dtype=np.int64)
-    query = EvaluationQuery(request_id=np.int64(0), candidate_ids=ids)
-    adapter = getattr(problem, "evaluation_adapter", None)
-    if adapter is not None:
-        payload = adapter.transform(genomes, query)
-        convert = False
-    elif isinstance(genomes, DenseVectorBatch):
-        payload = _function_x(problem, genomes.array)
-        convert = False
-    else:
-        payload = genomes
-        convert = True
-    rows = []
-    for index in range(len(genomes)):
-        row = _payload_value(payload, index)
-        rows.append(_function_x(problem, row) if convert else row)
-    return rows
-
-
-def _with_computed_constraints(
-    problem: Any,
-    candidates_x: Any,
-    prediction: SurrogatePrediction,
-    *,
-    genomes: Any = None,
-    feature_encoder: Any = None,
-    candidate_ids: Any = None,
-) -> SurrogatePrediction:
-    """Fill the constraints marked ``computed=True`` with direct values."""
-    if getattr(prediction, "_computed_constraints_filled", False):
-        return prediction
-    constraints = tuple(getattr(problem, "constraints", None) or ())
-    computed = [
-        (index, constraint)
-        for index, constraint in enumerate(constraints)
-        if getattr(constraint, "computed", False)
-    ]
-    if not computed:
-        return prediction
-    learned = [
-        index
-        for index, constraint in enumerate(constraints)
-        if not getattr(constraint, "computed", False)
-    ]
-    all_computed = len(computed) == len(constraints)
-    channels = [
-        (name, channel)
-        for name, channel in prediction.channels.items()
-        if _stored_kind(channel) == _CONSTRAINT_TARGET
-        and channel.value.ndim == 2
-        and channel.value.shape[1] in (len(constraints), len(learned))
-    ]
-    if not channels and not all_computed:
-        return prediction
-    rows = _evaluation_payload_rows(
-        problem,
-        candidates_x,
-        genomes=genomes,
-        feature_encoder=feature_encoder,
-        candidate_ids=candidate_ids,
-    )
-    if rows is None:
-        if _DEFER_COMPUTED_CONSTRAINTS.get():
-            return prediction
+    manager._target_declarations = tuple(specs)
+    manager.rows = rows
+    manager.fit_scope = fit_scope
+    if accuracy_evaluator is not None and not manager.fit_scope.one_fit:
         raise ConfigurationError(
-            "computed constraints cannot be evaluated from encoded feature "
-            "coordinates; use the optimizer runtime or pass the candidate genomes"
+            f"{type(manager.fit_scope).__name__} does not have one_fit=True, so "
+            "accuracy_evaluator cannot be used with it; use a fit_scope with "
+            "one_fit=True or omit accuracy_evaluator"
         )
-    if not rows:
-        return prediction
-    values = np.empty((len(rows), len(computed)), dtype=float)
-    for row_index, evaluated in enumerate(rows):
-        for column, (_index, constraint) in enumerate(computed):
-            values[row_index, column] = float(constraint.evaluate(evaluated))
-    updated = dict(prediction.channels)
-    if all_computed and not channels:
-        updated["constraint"] = PredictionChannel(
-            value=values.copy(),
-            std=np.zeros_like(values),
-            kind=_CONSTRAINT_TARGET,
+    if accuracy_evaluator is not None and not any(
+        spec.quantity(0).accuracy_target for spec in specs
+    ):
+        raise ConfigurationError(
+            f"{type(manager).__name__} cannot use accuracy_evaluator: "
+            f"targets={manager.targets!r} have no accuracy target; "
+            "include 'f' or omit accuracy_evaluator"
         )
-    for name, channel in channels:
-        if channel.value.shape[0] != len(rows):
-            continue
-        if all_computed and channel.std is None:
-            std = np.zeros((len(rows), channel.value.shape[1]), dtype=float)
-        else:
-            std = (
-                None
-                if channel.std is None
-                else np.array(channel.std, dtype=float, copy=True)
+    manager.accuracy_evaluator = accuracy_evaluator
+    manager.predicts = {
+        spec.channel: spec.kind for spec in manager._target_declarations
+    }
+
+
+def _channel_kind_of(manager: Any, name: str) -> str | None:
+    kinds = {spec.channel: spec.kind for spec in manager._target_declarations}
+    if name in kinds:
+        return kinds[name]
+    if name == "objective":
+        return ""
+    return None
+
+
+def _columns_for_specs(specs: Sequence[_TargetSpec], problem: Any) -> list[_Column]:
+    columns: list[_Column] = []
+    for spec in specs:
+        for index in spec.indices(problem):
+            columns.append(
+                _Column(
+                    f"{spec.column}[{index}]",
+                    spec.channel,
+                    spec.kind,
+                    spec.quantity(index),
+                    index if spec.objective else None,
+                    None if spec.objective else index,
+                )
             )
-        if channel.value.shape[1] == len(constraints):
-            value = np.array(channel.value, dtype=float, copy=True)
-            for column, (index, _constraint) in enumerate(computed):
-                value[:, index] = values[:, column]
-                if std is not None:
-                    std[:, index] = 0.0
+    return columns
+
+
+def _target_columns(
+    manager: Any, problem: Any
+) -> tuple[tuple[str, str, str, bool], ...]:
+    columns: list[tuple[str, str, str, bool]] = []
+    for spec in manager._target_declarations:
+        for index in spec.indices(problem):
+            columns.append(
+                (
+                    f"{spec.column}[{index}]",
+                    spec.channel,
+                    spec.kind,
+                    bool(spec.quantity(index).accuracy_target),
+                )
+            )
+    return tuple(columns)
+
+
+def _target_channel_counts(manager: Any, problem: Any) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for spec in manager._target_declarations:
+        counts[spec.channel] = counts.get(spec.channel, 0) + spec.count(problem)
+    return counts
+
+
+def _accepted_fit_answer(answer: Any) -> bool:
+    return answer is True or answer is None
+
+
+def _refused_fit_answer(answer: Any) -> bool:
+    return isinstance(answer, str) and bool(answer)
+
+
+class _FitDecision(NamedTuple):
+    kind: str
+    answer: Any = None
+    reason: str | None = None
+    error: BaseException | None = None
+    fallback: bool = False
+
+
+class _ConstraintShapeFallbackError(Exception):
+    """The default manager saw objective-only predictions for constrained targets."""
+
+
+_CONSTRAINT_FALLBACK_ADVICE = (
+    "Use LocalSurrogateManager(model) to keep objective-only learning without the "
+    "warning, or PerObjectiveSurrogate([...]) to learn the constraints too."
+)
+
+
+def _allows_constraint_fallback(manager: Any) -> bool:
+    from saealib.surrogate._manager import _has_library_targets
+
+    return _has_library_targets(manager)
+
+
+def _check_fit_targets(
+    surrogate: Any,
+    items: Sequence[Any],
+    objective_items: Sequence[Any],
+    n_features: int | None,
+    *,
+    allow_fallback: bool,
+) -> _FitDecision:
+    try:
+        answer = surrogate.check_fit(Data(n_features=n_features, targets=tuple(items)))
+    except Exception as error:
+        return _FitDecision("error", error=error)
+    if _accepted_fit_answer(answer):
+        return _FitDecision("accepted", answer=answer)
+    if not _refused_fit_answer(answer):
+        return _FitDecision("invalid", answer=answer)
+    fallback = False
+    if allow_fallback and objective_items:
+        try:
+            objective_answer = surrogate.check_fit(
+                Data(n_features=n_features, targets=tuple(objective_items))
+            )
+        except Exception:
+            objective_answer = None
         else:
-            value = np.full((len(rows), len(constraints)), np.nan, dtype=float)
-            for position, target in enumerate(learned):
-                value[:, target] = channel.value[:, position]
-            std = None
-            if channel.std is not None:
-                std = np.full((len(rows), len(constraints)), np.nan, dtype=float)
-                for position, target in enumerate(learned):
-                    std[:, target] = channel.std[:, position]
-            for column, (index, _constraint) in enumerate(computed):
-                value[:, index] = values[:, column]
-                if std is not None:
-                    std[:, index] = 0.0
-        covariance = channel.covariance
-        samples = channel.samples
-        if channel.value.shape[1] != len(constraints):
-            covariance = samples = None
-        updated[name] = PredictionChannel(
-            value=value,
-            std=std,
+            fallback = _accepted_fit_answer(objective_answer)
+    return _FitDecision("refused", answer=answer, reason=str(answer), fallback=fallback)
+
+
+def _rows_fit_reason(surrogate: Any, train_x: np.ndarray, n_columns: int) -> str | None:
+    """Return why ``surrogate`` cannot fit these rows, or None when it can."""
+    answer = surrogate._check_training_rows(train_x, n_columns)
+    if answer is True or answer is None:
+        return None
+    if isinstance(answer, str) and answer:
+        return answer
+    return None
+
+
+def _selection_data(
+    x: np.ndarray,
+    f: np.ndarray,
+    indexes: np.ndarray,
+    candidates: Any,
+    population_x: np.ndarray | None,
+) -> Data:
+    """Return the data a row selector sees on ``indexes``."""
+    here = x[indexes]
+
+    def distances_to(points: Any) -> np.ndarray:
+        return _array_distances(here, points)
+
+    return Data(
+        x=here,
+        f=f[indexes],
+        distances=distances_to,
+        candidates=candidates,
+        population_x=population_x,
+    )
+
+
+def _fit_plan(
+    manager: Any, table: _Table, candidates: Any
+) -> list[tuple[list[int], np.ndarray, np.ndarray]]:
+    """Return the output groups and the rows the model would fit for each."""
+    x = np.asarray(table.x, dtype=float)
+    y = table.y
+    ok = np.isfinite(y) & np.all(np.isfinite(x), axis=1)[:, None]
+    groups = _split(
+        ok, not bool(getattr(manager.surrogate, "independent_outputs", False))
+    )
+    planned: list[tuple[list[int], np.ndarray, np.ndarray]] = []
+    for cols, usable in groups:
+        at = np.flatnonzero(usable)
+        data = _selection_data(x, table.f, at, candidates, table.population_x)
+        local = _checked_rows(manager.rows.select(data), len(at))
+        planned.append((list(cols), at, at[local]))
+    return planned
+
+
+def _unlearnable_constraints_reason(
+    surrogate: Any,
+    columns: Sequence[_Column],
+    x: np.ndarray,
+    y: np.ndarray,
+    plans: Sequence[Sequence[tuple[list[int], np.ndarray, np.ndarray]]],
+) -> str | None:
+    """Return why the constraint columns cannot be fitted from selected rows."""
+    constraint_positions = [
+        index
+        for index, column in enumerate(columns)
+        if column.channel == _CONSTRAINT_TARGET
+    ]
+    if not constraint_positions:
+        return None
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    ok = np.isfinite(y) & np.all(np.isfinite(x), axis=1)[:, None]
+    together = not bool(getattr(surrogate, "independent_outputs", False))
+    no_finite_constraint = all(
+        not bool(np.any(ok[:, index])) for index in constraint_positions
+    )
+    for cols, usable in _split(ok, together):
+        if not any(columns[index].channel == _CONSTRAINT_TARGET for index in cols):
+            continue
+        rows = np.flatnonzero(usable)
+        if not len(rows):
+            if no_finite_constraint:
+                return "the constraint targets contain no finite values"
+            if together and len(constraint_positions) > 1:
+                return "no rows have finite values in every learned target column"
+            names = ", ".join(columns[index].name for index in cols)
+            return f"no finite rows are available for {names}"
+    for planned in plans:
+        for cols, _at, pick in planned:
+            if not any(columns[index].channel == _CONSTRAINT_TARGET for index in cols):
+                continue
+            if not len(pick):
+                continue
+            reason = _rows_fit_reason(surrogate, x[pick], len(cols))
+            if reason is not None:
+                return reason
+    return None
+
+
+def _target_decision(
+    surrogate: Any,
+    columns: Sequence[_Column],
+    n_features: int | None,
+    *,
+    allow_fallback: bool,
+) -> _FitDecision:
+    """Decide whether the target columns can be fitted by shape and kind."""
+    items = tuple(_TargetInfo(column.name) for column in columns)
+    objective_columns = [
+        column for column in columns if column.channel == _OBJECTIVE_TARGET
+    ]
+    constraint_columns = [
+        column for column in columns if column.channel == _CONSTRAINT_TARGET
+    ]
+    objective_items = tuple(_TargetInfo(column.name) for column in objective_columns)
+    decision = _check_fit_targets(
+        surrogate,
+        items,
+        objective_items,
+        n_features,
+        allow_fallback=allow_fallback,
+    )
+    if decision.kind in ("error", "invalid"):
+        return decision
+    if decision.kind == "refused":
+        if (
+            allow_fallback
+            and decision.fallback
+            and objective_items
+            and constraint_columns
+        ):
+            return _FitDecision(
+                "fallback",
+                answer=decision.answer,
+                reason=decision.reason,
+                fallback=True,
+            )
+        if not allow_fallback and objective_items and constraint_columns:
+            return _FitDecision(
+                "refused",
+                answer=decision.answer,
+                reason=f"{decision.reason}. {_CONSTRAINT_FALLBACK_ADVICE}",
+            )
+        return decision
+    return decision
+
+
+def _warn_constraint_fallback(manager: Any, reason: str) -> None:
+    memory = getattr(manager, "_constraint_fallback_warning_memory", None)
+    if memory is not None and memory.matches(manager.surrogate):
+        return
+    manager._constraint_fallback_warning_memory = _FallbackModelMemory(
+        manager.surrogate
+    )
+    warnings.warn(
+        f"{type(manager).__name__} cannot learn the problem's constraints with "
+        f"{type(manager.surrogate).__name__}: {reason}; learning objective values "
+        f"only. {_CONSTRAINT_FALLBACK_ADVICE}",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
+class _FallbackModelMemory:
+    """Identify the surrogate a default manager stopped fitting constraints for."""
+
+    __slots__ = ("_identifier", "_reference")
+
+    def __init__(self, model: Any) -> None:
+        self._identifier = id(model)
+        try:
+            self._reference: weakref.ReferenceType[Any] | None = weakref.ref(model)
+        except TypeError:
+            self._reference = None
+
+    def matches(self, model: Any) -> bool:
+        if self._reference is not None:
+            return self._reference() is model
+        return self._identifier == id(model)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _FallbackModelMemory:
+        memo[id(self)] = self
+        return self
+
+    def __reduce__(self) -> tuple[Any, tuple[None]]:
+        return (type(self), (None,))
+
+
+def _remember_constraint_fallback(manager: Any, reason: str) -> None:
+    manager._constraint_fallback_memory = _FallbackModelMemory(manager.surrogate)
+    _warn_constraint_fallback(manager, reason)
+
+
+def _warn_constraint_fit_failure(manager: Any, error: Exception) -> None:
+    with contextlib.suppress(Warning):
+        warnings.warn(
+            f"{type(manager).__name__} could not fit the problem's constraints with "
+            f"{type(manager.surrogate).__name__}: {error}; "
+            f"{_CONSTRAINT_FALLBACK_ADVICE}",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+
+
+def _rows_objectives(rows: Any, n_rows: int) -> np.ndarray:
+    getter = getattr(rows, "get_array", None)
+    if callable(getter):
+        schema = getattr(rows, "schema", None)
+        if schema is None or "f" in schema:
+            try:
+                values = np.asarray(getter("f"), dtype=float)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                values = None
+            if values is not None:
+                if values.ndim == 1:
+                    values = values[:, None]
+                return values
+    return np.empty((n_rows, 0), dtype=float)
+
+
+def _objective_only_prediction_reason(
+    columns: Sequence[_Column], cols: Sequence[int], error: _PredictionShapeError
+) -> str | None:
+    """Return why ``error`` means the model returned only the objective columns."""
+    requested = [columns[index] for index in cols]
+    objective_count = sum(column.channel == _OBJECTIVE_TARGET for column in requested)
+    constraint_count = len(requested) - objective_count
+    if not objective_count or not constraint_count:
+        return None
+    got, expected = error.got, error.expected
+    if (
+        len(got) == 2
+        and len(expected) == 2
+        and got[0] == expected[0]
+        and got[1] == objective_count
+        and got != expected
+    ):
+        return (
+            f"{error.model_name}.predict returned {got[1]} objective columns "
+            f"although {len(requested)} objective and constraint columns were "
+            "requested"
+        )
+    return None
+
+
+def _shape_error_with_advice(error: _PredictionShapeError) -> ValidationError:
+    return ValidationError(f"{error} {_CONSTRAINT_FALLBACK_ADVICE}")
+
+
+def _without_constraints(table: _Table) -> _Table:
+    """Return ``table`` with its constraint target columns removed."""
+    keep = [
+        index
+        for index, column in enumerate(table.columns)
+        if column.channel == _OBJECTIVE_TARGET
+    ]
+    specs = tuple(spec for spec in table.specs if spec.channel != _CONSTRAINT_TARGET)
+    columns = tuple(table.columns[index] for index in keep)
+    return _Table(
+        specs,
+        columns,
+        [column.channel for column in columns],
+        [column.kind for column in columns],
+        [bool(column.quantity.accuracy_target) for column in columns],
+        tuple(column.objective for column in columns),
+        tuple(column.constraint for column in columns),
+        table.x,
+        table.f,
+        table.y[:, keep],
+        table.in_bounds,
+        table.population_x,
+    )
+
+
+def _table_of(manager: Any, archive, population, encoder) -> _Table:
+    problem = manager.problem
+    space = problem.space
+    rows = manager.rows.source(Data(archive=archive, population=population))
+    x = np.asarray(_collection_features(rows, space, encoder), dtype=float)
+    declarations = tuple(manager._target_declarations)
+    columns = _columns_for_specs(declarations, problem)
+    if columns:
+        y = np.column_stack(
+            [
+                np.asarray(column.quantity.values(Data(rows=rows)), dtype=float)
+                for column in columns
+            ]
+        )
+    else:
+        y = np.empty((len(rows), 0), dtype=float)
+    has_constraints = any(column.channel == _CONSTRAINT_TARGET for column in columns)
+    has_objectives = any(column.channel == _OBJECTIVE_TARGET for column in columns)
+    if columns and len(y) and has_constraints and has_objectives:
+        decision = _target_decision(
+            manager.surrogate,
+            columns,
+            x.shape[1] if x.ndim == 2 else None,
+            allow_fallback=_allows_constraint_fallback(manager),
+        )
+        if decision.kind == "error" and decision.error is not None:
+            raise decision.error
+        if decision.fallback:
+            _warn_constraint_fallback(
+                manager, decision.reason or "the constraints cannot be fitted"
+            )
+            keep = [
+                index
+                for index, column in enumerate(columns)
+                if column.channel == _OBJECTIVE_TARGET
+            ]
+            columns = [columns[index] for index in keep]
+            declarations = tuple(
+                spec for spec in declarations if spec.channel != _CONSTRAINT_TARGET
+            )
+            y = y[:, keep]
+    specs = declarations
+    f = _rows_objectives(rows, len(rows))
+    names = [column.channel for column in columns]
+    kinds = [column.kind for column in columns]
+    accuracy = [bool(column.quantity.accuracy_target) for column in columns]
+    column_objectives = tuple(column.objective for column in columns)
+    constraint_indices = tuple(column.constraint for column in columns)
+    in_bounds = _in_bounds_rows(rows)
+    population_x = (
+        None
+        if population is None
+        else np.asarray(_collection_features(population, space, encoder), dtype=float)
+    )
+    return _Table(
+        specs,
+        tuple(columns),
+        names,
+        kinds,
+        accuracy,
+        column_objectives,
+        constraint_indices,
+        x,
+        f,
+        y,
+        in_bounds,
+        population_x,
+    )
+
+
+def _objective_fallback_accepted(
+    surrogate: Any,
+    columns: Sequence[_Column],
+    n_features: int | None,
+) -> bool:
+    """Return whether ``surrogate`` accepts the objective-only target columns."""
+    objectives = tuple(
+        _TargetInfo(column.name)
+        for column in columns
+        if column.channel == _OBJECTIVE_TARGET
+    )
+    if not objectives:
+        return False
+    try:
+        answer = surrogate.check_fit(Data(n_features=n_features, targets=objectives))
+    except Exception:
+        return False
+    return _accepted_fit_answer(answer)
+
+
+def _apply_row_constraint_fallback(
+    manager: Any,
+    table: _Table,
+    candidate_batches: Sequence[Any],
+) -> tuple[_Table, list[list[tuple[list[int], np.ndarray, np.ndarray]]] | None]:
+    """Fall back to objective-only learning when selected rows cannot fit them."""
+    has_constraints = any(
+        column.channel == _CONSTRAINT_TARGET for column in table.columns
+    )
+    has_objectives = any(
+        column.channel == _OBJECTIVE_TARGET for column in table.columns
+    )
+    if not (
+        has_constraints
+        and has_objectives
+        and len(table.y)
+        and _allows_constraint_fallback(manager)
+    ):
+        return table, None
+    memory = getattr(manager, "_constraint_fallback_memory", None)
+    if memory is not None and memory.matches(manager.surrogate):
+        return _without_constraints(table), None
+    plans = [_fit_plan(manager, table, candidates) for candidates in candidate_batches]
+    reason = _unlearnable_constraints_reason(
+        manager.surrogate, table.columns, table.x, table.y, plans
+    )
+    if reason is None:
+        return table, plans
+    n_features = table.x.shape[1] if table.x.ndim == 2 else None
+    if not _objective_fallback_accepted(manager.surrogate, table.columns, n_features):
+        return table, plans
+    _warn_constraint_fallback(manager, reason)
+    return _without_constraints(table), None
+
+
+def _learn_with(
+    manager: Any,
+    table: _Table,
+    candidates,
+    *,
+    keep: bool,
+    query: np.ndarray | None = None,
+    planned: list[tuple[list[int], np.ndarray, np.ndarray]] | None = None,
+):
+    accuracy = table.accuracy
+    column_objectives = table.column_objectives
+    x = np.asarray(table.x, dtype=float)
+    f, y = table.f, table.y
+    in_bounds, population_x = table.in_bounds, table.population_x
+    constraint_columns = [
+        index
+        for index, column in enumerate(table.columns)
+        if column.channel == _CONSTRAINT_TARGET
+    ]
+    if constraint_columns and len(y):
+        constraint_values = y[:, constraint_columns]
+        infinite = np.isinf(constraint_values).any(axis=1)
+        count = int(np.count_nonzero(infinite))
+        if (
+            count
+            and np.any(np.isfinite(constraint_values))
+            and not getattr(manager, "_constraint_rows_warned", False)
+        ):
+            manager._constraint_rows_warned = True
+            _warn_excluded_target_rows(count)
+    if y.shape[1] == 0:
+        if keep:
+            if manager.accuracy_evaluator is not None:
+                manager.last_accuracy = SurrogateAccuracy()
+            return _Learned(manager.surrogate, [], 0)
+        if query is None:
+            raise ValidationError("candidate learning needs rows to predict")
+        return np.empty((len(query), 0), dtype=float), None, {}
+    ok = np.isfinite(y) & np.all(np.isfinite(x), axis=1)[:, None]
+    parts: list[tuple[Any, Any]] = []
+    value = std = None
+    joints: dict[tuple[int, ...], tuple[Any, Any]] = {}
+    if not keep:
+        if query is None:
+            raise ValidationError("candidate learning needs rows to predict")
+        value = np.full((len(query), y.shape[1]), np.nan, dtype=float)
+    source, _scale = _search_transform(manager.rows, x.shape[1])
+
+    def data_at(indexes: np.ndarray) -> Data:
+        return _selection_data(x, f, indexes, candidates, population_x)
+
+    def learn(at: np.ndarray, cols: Any, pick: np.ndarray) -> None:
+        if source is not None:
+            source.learn(
+                y[np.ix_(at[in_bounds[at]], cols)],
+                tuple(cols),
+                tuple(column_objectives[column] for column in cols),
+            )
+        targets = y[np.ix_(pick, cols)]
+        try:
+            manager.surrogate.fit(x[pick], targets)
+        except Exception as error:
+            if _allows_constraint_fallback(manager) and any(
+                column.channel == _CONSTRAINT_TARGET for column in table.columns
+            ):
+                _warn_constraint_fit_failure(manager, error)
+            raise
+        if _has_post_fit(manager.surrogate):
+            _call_post_fit(manager.surrogate, x[pick], targets, manager.progress)
+
+    if planned is None:
+        planned = _fit_plan(manager, table, candidates)
+    missing: list[int] = []
+    last_cols: list[int] = []
+    last_pick = np.empty(0, dtype=np.intp)
+    for cols, at, pick in planned:
+        if not len(pick):
+            missing.extend(cols)
+            continue
+        learn(at, cols, pick)
+        last_cols, last_pick = cols, pick
+        if keep:
+            parts.append((cols, _take_state(manager.surrogate)))
+        else:
+            assert value is not None
+            try:
+                one_value, one_std, one_joint = _Learned(
+                    manager.surrogate, [(cols, None)], y.shape[1]
+                )(query)
+            except _PredictionShapeError as error:
+                reason = _objective_only_prediction_reason(table.columns, cols, error)
+                if reason is None:
+                    raise
+                if _allows_constraint_fallback(manager):
+                    raise _ConstraintShapeFallbackError(reason) from error
+                raise _shape_error_with_advice(error) from error
+            value[:, cols] = one_value[:, cols]
+            if one_std is not None:
+                if std is None:
+                    std = np.full_like(value, np.nan)
+                std[:, cols] = one_std[:, cols]
+            joints.update(one_joint)
+    if missing:
+        columns = ", ".join(str(column) for column in sorted(set(missing)))
+        raise ValidationError(
+            f"target columns {columns} cannot be predicted because the row "
+            "selector returned no rows"
+        )
+    if keep:
+        learned = _Learned(manager.surrogate, parts, y.shape[1])
+        if manager.accuracy_evaluator is not None:
+            cols = [column for column, used in enumerate(accuracy) if used]
+            manager.last_accuracy = SurrogateAccuracy()
+            if cols:
+                at = np.flatnonzero(ok[:, cols].all(axis=1))
+                local = _checked_rows(manager.rows.select(data_at(at)), len(at))
+                pick = at[local]
+                if len(pick):
+                    targets = y[np.ix_(pick, cols)]
+                    if last_cols != cols or not np.array_equal(last_pick, pick):
+                        learn(at, cols, pick)
+                    manager.last_accuracy = manager.accuracy_evaluator.evaluate(
+                        manager.surrogate, x[pick], targets
+                    )
+        return learned
+    return value, std, joints
+
+
+def _fit_targeted(manager: Any, archive, population, comparator, feature_encoder):
+    del comparator
+    if not manager.fit_scope.one_fit:
+        return
+    if manager.rows.needs_candidates:
+        raise ConfigurationError(
+            f"{type(manager.rows).__name__} needs candidates; give "
+            'fit_scope="candidate"'
+        )
+    table = _table_of(manager, archive, population, feature_encoder)
+    table, plans = _apply_row_constraint_fallback(manager, table, [None])
+    manager._names, manager._kinds = table.names, table.kinds
+    manager._fit_specs = table.specs
+    manager._fit_columns = table.columns
+    manager._fit_constraint_indices = table.constraint_indices
+    manager._learned = _learn_with(
+        manager,
+        table,
+        None,
+        keep=True,
+        planned=None if plans is None else plans[0],
+    )
+
+
+def _prediction_channels(
+    manager: Any,
+    specs: Sequence[_TargetSpec],
+    names: list[str],
+    constraint_indices: tuple[int | None, ...],
+    value: np.ndarray,
+    std: np.ndarray | None,
+    joints: dict[str, tuple[Any, Any]],
+    n_rows: int,
+) -> dict[str, PredictionChannel]:
+    channels: dict[str, PredictionChannel] = {}
+    problem = manager.problem
+    constraint_width = len(problem.constraints or ())
+    order = list(dict.fromkeys(spec.channel for spec in specs))
+    kinds = {spec.channel: spec.kind for spec in specs}
+    for channel_name in order:
+        positions = [index for index, name in enumerate(names) if name == channel_name]
+        covariance, samples = joints.get(channel_name, (None, None))
+        if channel_name == _CONSTRAINT_TARGET:
+            if constraint_width == 0:
+                continue
+            channel_value = np.full((n_rows, constraint_width), np.nan, dtype=float)
+            for position in positions:
+                target = constraint_indices[position]
+                if target is not None:
+                    channel_value[:, target] = value[:, position]
+            channel_std = None
+            if std is not None:
+                channel_std = np.full((n_rows, constraint_width), np.nan, dtype=float)
+                for position in positions:
+                    target = constraint_indices[position]
+                    if target is not None:
+                        channel_std[:, target] = std[:, position]
+            if len(positions) != constraint_width:
+                covariance = samples = None
+            if channel_std is not None:
+                for target, constraint in enumerate(problem.constraints or ()):
+                    if getattr(constraint, "computed", False):
+                        channel_std[:, target] = 0.0
+            channels[channel_name] = PredictionChannel(
+                value=channel_value,
+                std=channel_std,
+                covariance=covariance,
+                samples=samples,
+                kind=kinds[channel_name],
+            )
+            continue
+        if not positions:
+            continue
+        channel_value = value[:, positions]
+        channel_std = None if std is None else std[:, positions]
+        channels[channel_name] = PredictionChannel(
+            value=channel_value,
+            std=channel_std,
             covariance=covariance,
             samples=samples,
-            metadata=channel.metadata,
-            kind=_stored_kind(channel),
+            kind=kinds[channel_name],
         )
-    changed = copy.copy(prediction)
-    changed.channels = updated
-    setattr(changed, "_computed_constraints_filled", True)
-    return changed
+    return channels
 
 
-def _predicted(manager: Any, *arguments: Any, **options: Any) -> SurrogatePrediction:
-    """Return what ``manager`` predicts, with the kinds it declares recorded."""
-    return _recorded(manager, manager.predict(*arguments, **options))
-
-
-def _predicted_for_candidates(
-    manager: Any,
-    problem: Any,
-    candidates: Any,
-    candidates_x: Any,
-    *arguments: Any,
-    **options: Any,
-) -> SurrogatePrediction:
-    """Predict candidates and fill computed constraints from their genomes."""
-    with _defer_computed_constraints():
-        prediction = _predicted(manager, candidates_x, *arguments, **options)
-    candidate_ids = None
-    if "id" in getattr(candidates, "schema", {}):
-        ids = np.asarray(candidates.get_array("id")[: len(candidates)], dtype=np.int64)
-        if (
-            ids.shape == (len(candidates),)
-            and np.all(ids >= 0)
-            and len(np.unique(ids)) == len(ids)
-        ):
-            candidate_ids = ids
-    return _with_computed_constraints(
-        problem,
-        candidates_x,
-        prediction,
-        genomes=candidates.genomes,
-        feature_encoder=options.get("feature_encoder"),
-        candidate_ids=candidate_ids,
+def _predict_targeted(
+    manager: Any, xs, archive, refit, population, comparator, encoder
+):
+    q = np.asarray(xs, dtype=float)
+    if manager.fit_scope.one_fit:
+        if refit or getattr(manager, "_learned", None) is None:
+            _fit_targeted(manager, archive, population, comparator, encoder)
+        specs = manager._fit_specs
+        names = manager._names
+        constraint_indices = manager._fit_constraint_indices
+        try:
+            value, std, found = manager._learned(q)
+        except _PredictionShapeError as error:
+            columns = getattr(manager, "_fit_columns", ())
+            reason = _objective_only_prediction_reason(
+                columns, list(range(len(columns))), error
+            )
+            if reason is not None:
+                raise _shape_error_with_advice(error) from error
+            raise
+        joints = _channel_joints(manager.surrogate, names, found)
+    else:
+        table = _table_of(manager, archive, population, encoder)
+        groups = _checked_groups(manager.fit_scope.groups(Data(candidates=q)), len(q))
+        while True:
+            table, plans = _apply_row_constraint_fallback(
+                manager, table, [q[group] for group in groups]
+            )
+            specs = table.specs
+            names = table.names
+            constraint_indices = table.constraint_indices
+            value = np.full((len(q), len(names)), np.nan, dtype=float)
+            std = None
+            joints: dict[str, tuple[Any, Any]] = {}
+            retry = False
+            for index, group in enumerate(groups):
+                try:
+                    values, deviations, found = _learn_with(
+                        manager,
+                        table,
+                        q[group],
+                        keep=False,
+                        query=q[group],
+                        planned=None if plans is None else plans[index],
+                    )
+                except _ConstraintShapeFallbackError as fallback:
+                    _remember_constraint_fallback(manager, str(fallback))
+                    table = _without_constraints(table)
+                    retry = True
+                    break
+                channel_joints = _channel_joints(manager.surrogate, names, found)
+                value[group] = values
+                if deviations is not None:
+                    if std is None:
+                        std = np.full_like(value, np.nan)
+                    std[group] = deviations
+                if len(group) == len(q):
+                    joints = channel_joints
+            if not retry:
+                break
+    channels = _prediction_channels(
+        manager, specs, names, constraint_indices, value, std, joints, len(q)
     )
+    return SurrogatePrediction(channels=channels)
 
 
-def _is_exact_computed_constraint_channel(
-    manager: Any, name: str, channel: PredictionChannel
-) -> bool:
-    if name != "constraint" or _stored_kind(channel) != _CONSTRAINT_TARGET:
-        return False
-    from saealib.component._bindings import _binding_of
+@register()
+class SingleSurrogateManager(SurrogateManager):
+    """Fit one model on full ``"f"`` and ``"g"`` targets and predict channels.
 
-    binding = _binding_of(manager) if isinstance(manager, SurrogateManager) else None
-    problem = None if binding is None else binding.problem
-    constraints = tuple(getattr(problem, "constraints", None) or ())
-    if not constraints or not all(
-        getattr(constraint, "computed", False) for constraint in constraints
-    ):
-        return False
-    return channel.value.ndim == 2 and channel.value.shape[1] == len(constraints)
-
-
-def _recorded(manager: Any, prediction: Any) -> Any:
-    """Record the kinds ``manager`` declares on ``prediction``.
-
-    A single declared kind describes ``"objective"`` and every other channel that
-    does not state its own.
+    ``rows`` selects the learning rows and ``fit_scope`` sets ``"shared"`` or
+    ``"candidate"`` learning. Custom ``RowSelector``, ``FitScope``, and
+    ``check_fit`` models are accepted; custom target types and nesting in
+    another manager are not supported yet.
     """
-    stated = _PREDICTS.read(manager) if isinstance(manager, SurrogateManager) else None
-    if stated is None or not isinstance(prediction, SurrogatePrediction):
-        return prediction
-    kinds: dict[str, str] = {}
-    for name, channel in prediction.channels.items():
-        if _is_exact_computed_constraint_channel(manager, name, channel):
-            continue
-        channel_kind = _stored_kind(channel)
-        statement = _stated_kind(stated, name, channel_kind)
-        if statement.named is False:
-            raise ConfigurationError(
-                f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
-                f"but returns prediction channel {name!r}, which the mapping does "
-                f"not name. Add {name!r} with what it holds: "
-                f"{', '.join(map(repr, _KIND_NAMES))}",
-                code="prediction_kind_mismatch",
-            )
-        if statement.needs_mark:
-            if channel_kind is None:
-                raise ConfigurationError(
-                    f"{type(manager).__name__} declares {_PREDICTS.name} = "
-                    f"{stated!r}, but its channel {name!r} does not state what it "
-                    "holds. Return PredictionChannel(value, kind=...) with one of "
-                    f"{', '.join(map(repr, _KIND_NAMES))}",
-                    code=_MISSING_CODE,
-                )
-            continue
-        kind = statement.kind
-        if kind is None:
-            continue
-        if kind == _FROM_TRAINING_SET:
-            kind = manager._prediction_kind()
-        if channel_kind not in (None, kind) and (
-            kind == _OBJECTIVE_TARGET or channel_kind != _OBJECTIVE_TARGET
-        ):
-            raise ConfigurationError(
-                f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
-                f"but its channel {name!r} holds {_KIND_NAMES[channel_kind]}. Write "
-                f"{_PREDICTS.name} = {_FROM_TRAINING_SET!r} if predict() passes on "
-                "a prediction, or return a new PredictionChannel if it converts one",
-                code="prediction_kind_mismatch",
-            )
-        kinds[name] = kind
-    return _with_kinds(prediction, kinds)
-
-
-_KW = ParameterKind.KEYWORD_ONLY
-
-register_role(
-    SurrogateManager,
-    Role(
-        name="surrogate_manager",
-        methods=(
-            RoleMethod(
-                name="fit",
-                parameters=(
-                    ParameterSpec("archive"),
-                    ParameterSpec("population", kind=_KW, default=None),
-                    ParameterSpec("comparator", kind=_KW, default=None),
-                    ParameterSpec("feature_encoder", kind=_KW, default=None),
-                ),
-                returns="nothing; the surrogate is fitted in place",
-            ),
-            RoleMethod(
-                name="predict",
-                parameters=(
-                    ParameterSpec("candidates_x"),
-                    ParameterSpec("archive"),
-                    ParameterSpec("refit", kind=_KW, default=True),
-                    ParameterSpec("population", kind=_KW, default=None),
-                    ParameterSpec("comparator", kind=_KW, default=None),
-                    ParameterSpec("feature_encoder", kind=_KW, default=None),
-                ),
-                returns="one prediction per candidate",
-            ),
-            RoleMethod(
-                name="on_generation_end",
-                parameters=(ParameterSpec("gen"), ParameterSpec("archive")),
-                returns="nothing",
-            ),
-        ),
-    ),
-)
-
-
-class _SingleSurrogateManagerComponent(SurrogateManager):
-    """Hold one surrogate and one training set at their child positions."""
 
     _child_roles: ClassVar[Mapping[str, str]] = {
         "surrogate": "surrogate",
-        "training_set": "training_set",
         "rows": "row_selector",
         "fit_scope": "fit_scope",
     }
 
-    reads = (
-        "progress.step",
-        "progress.fe",
-        "progress.gen",
-        "progress.decision_count",
-    )
-
     def __init__(
         self,
+        surrogate: Surrogate,
         *,
-        surrogate: Surrogate,
-        training_set: TrainingSet,
-        accuracy_evaluator: AccuracyEvaluator | None,
-    ) -> None:
-        self.surrogate = cast(
-            Surrogate, _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
-        )
-        self.training_set = cast(
-            TrainingSet,
-            _require_role(training_set, "training_set", owner=_MANAGER_OWNER),
-        )
-        self.accuracy_evaluator = accuracy_evaluator
-
-    def _prediction_kind(self) -> str:
-        """Return what the fitted surrogate predicts."""
-        kind = _target_kind_of(self.training_set)
-        if isinstance(
-            self.surrogate, ComparisonSurrogate
-        ) and _uses_bundled_objective_kind(self.training_set):
-            return _SCORE_TARGET
-        return kind
-
-    def _derived_channel_kind(self, name: str) -> str | None:
-        if getattr(self, "_target_declarations", None) is not None:
-            from saealib.surrogate.single import _channel_kind_of
-
-            return _channel_kind_of(self, name)
-        own = type(self)
-        if (
-            name != "objective"
-            or own.predict is not SurrogateManager.predict
-            or own._predict
-            not in (GlobalSurrogateManager._predict, LocalSurrogateManager._predict)
-        ):
-            return None
-        return self._prediction_kind()
-
-
-class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
-    """Fit once on the full archive and predict all candidates in one batch."""
-
-    def __init__(
-        self,
-        surrogate: Surrogate,
-        training_set: TrainingSet | None = None,
+        targets: Sequence[Any],
+        rows: RowSelector | None = None,
+        fit_scope: Any = "shared",
         accuracy_evaluator: AccuracyEvaluator | None = None,
-        *,
-        targets: Sequence[Any] | None = None,
     ) -> None:
-        if targets is not None:
-            if training_set is not None:
-                raise ValidationError(
-                    "GlobalSurrogateManager cannot use targets and "
-                    "training_set together"
-                )
-            from saealib.surrogate.learning import AllRows, Shared
-            from saealib.surrogate.single import _configure_targeted
-
-            _configure_targeted(
-                self,
-                surrogate,
-                targets,
-                rows=AllRows(),
-                fit_scope=Shared(),
-                accuracy_evaluator=accuracy_evaluator,
-            )
-            return
-        super().__init__(
-            surrogate=surrogate,
-            training_set=training_set
-            if training_set is not None
-            else ArchiveObjectiveSet(),
+        _configure_targeted(
+            self,
+            surrogate,
+            targets,
+            rows=_row_selector_of(rows),
+            fit_scope=_fit_scope_of(fit_scope),
             accuracy_evaluator=accuracy_evaluator,
         )
 
-    def _fit(self, archive, population, comparator, feature_encoder):
-        if getattr(self, "_target_declarations", None) is not None:
-            from saealib.surrogate.single import _fit_targeted
-
-            return _fit_targeted(self, archive, population, comparator, feature_encoder)
-        data = self._fit_batch(archive, population, comparator, feature_encoder)
-        if self.accuracy_evaluator is not None:
-            self.last_accuracy = self.accuracy_evaluator.evaluate(
-                self.surrogate, data.train_x, data.train_y
-            )
-
-    def _predict(self, xs, archive, refit, population, comparator, encoder):
-        if getattr(self, "_target_declarations", None) is not None:
-            from saealib.surrogate.single import _predict_targeted
-
-            return _predict_targeted(
-                self, xs, archive, refit, population, comparator, encoder
-            )
-        self._maybe_fit(refit, archive, population, comparator, encoder)
-        return _with_kinds(
-            self.surrogate.predict(xs), {"objective": self._prediction_kind()}
-        )
-
-
-@register()
-class LocalSurrogateManager(_SingleSurrogateManagerComponent):
-    """Fit one local model per candidate and predict each individually.
-
-    ``n_neighbors`` (default 50) sets the default ``KNNObjectiveSet`` or the
-    ``NearestRows`` with ``targets``; it cannot be given with ``training_set``.
-    """
-
-    def __init__(
-        self,
-        surrogate: Surrogate,
-        training_set: TrainingSet | None = None,
-        accuracy_evaluator: AccuracyEvaluator | None = None,
-        *,
-        targets: Sequence[Any] | None = None,
-        n_neighbors: int | None = None,
-    ) -> None:
-        neighbors = 50 if n_neighbors is None else n_neighbors
-        if targets is not None:
-            if training_set is not None:
-                raise ValidationError(
-                    "LocalSurrogateManager cannot use targets and training_set together"
-                )
-            from saealib.surrogate.learning import NearestRows, PerCandidate
-            from saealib.surrogate.single import _configure_targeted
-
-            _configure_targeted(
-                self,
-                surrogate,
-                targets,
-                rows=NearestRows(neighbors),
-                fit_scope=PerCandidate(),
-                accuracy_evaluator=accuracy_evaluator,
-            )
-            return
-        if training_set is not None and n_neighbors is not None:
-            raise ValidationError(
-                "LocalSurrogateManager cannot use n_neighbors and training_set together"
-            )
-        super().__init__(
-            surrogate=surrogate,
-            training_set=training_set
-            if training_set is not None
-            else KNNObjectiveSet(n_neighbors=neighbors),
-            accuracy_evaluator=accuracy_evaluator,
-        )
-
-    def _fit(self, archive, population, comparator, feature_encoder):
-        if getattr(self, "_target_declarations", None) is not None:
-            from saealib.surrogate.single import _fit_targeted
-
-            return _fit_targeted(self, archive, population, comparator, feature_encoder)
-        if self.accuracy_evaluator is not None:
-            rows_x, rows_y, n_neighbors = self._accuracy_rows(
-                archive, population, comparator, feature_encoder
-            )
-            _, search = _search_transform(self.training_set, np.shape(rows_x)[-1])
-            self.last_accuracy = _loo_accuracy(
-                self.surrogate,
-                rows_x,
-                rows_y,
-                n_neighbors,
-                self.accuracy_evaluator,
-                rows_x if search is None else search.forward(rows_x),
-            )
-
-    def _accuracy_rows(self, archive, population, comparator, feature_encoder):
-        """Return the rows left out one by one, and how many others train."""
-        kind = _target_kind_of(self.training_set)
-        if kind != _OBJECTIVE_TARGET and not (
-            kind == _CONSTRAINT_TARGET
-            and isinstance(self.training_set, KNNConstraintObjectiveSet)
-        ):
-            data = self._training_data(
-                archive, population, None, comparator, feature_encoder
-            )
-            return data.train_x, data.train_y, len(data.train_x)
-        rows_x = _collection_features(archive, self.problem.space, feature_encoder)
-        rows_y = archive.f if kind == _OBJECTIVE_TARGET else archive.g
-        if kind == _CONSTRAINT_TARGET:
-            columns = _learned_constraint_columns(
-                self.problem, rows_y.shape[1], type(self.training_set).__name__
-            )
-            rows_y = rows_y[:, columns]
-        data = _finite_training_data(TrainingData(train_x=rows_x, train_y=rows_y))
-        return (
-            data.train_x,
-            data.train_y,
-            getattr(self.training_set, "n_neighbors", len(data.train_x)),
-        )
-
-    def _predict(self, xs, archive, refit, population, comparator, encoder):
-        if getattr(self, "_target_declarations", None) is not None:
-            from saealib.surrogate.single import _predict_targeted
-
-            return _predict_targeted(
-                self, xs, archive, refit, population, comparator, encoder
-            )
-
-        def build_data(x):
-            return self._training_data(archive, population, x, comparator, encoder)
-
-        def held_out_row(train_x, x):
-            search = None
-            if train_x.shape[1:] == np.shape(x):
-                _, search = _search_transform(self.training_set, len(x))
-            if search is not None:
-                train_x, x = search.forward(train_x), search.forward(x)
-            return _held_out_row(self._prediction_kind(), train_x, x)
-
-        prediction, accuracy = _local_predict(
-            self.surrogate,
-            xs,
-            build_data,
-            lambda tx, ty: _call_post_fit(self.surrogate, tx, ty, self.progress)
-            if _has_post_fit(self.surrogate)
-            else None,
-            held_out_row,
-            self.accuracy_evaluator if refit else None,
-        )
-        if accuracy is not None:
-            self.last_accuracy = accuracy
-        return _with_kinds(prediction, {"objective": self._prediction_kind()})
-
-
-class CompositeSurrogateManager(SurrogateManager):
-    """Compose named prediction channels from several child managers."""
-
-    _child_roles: ClassVar[Mapping[str, str]] = {"managers": "surrogate_manager"}
-    _child_collections: ClassVar[Mapping[str, type]] = {"managers": dict}
-
-    def __init__(self, managers: dict[str, SurrogateManager]) -> None:
-        if not managers:
-            raise ValidationError(
-                "CompositeSurrogateManager requires at least one manager."
-            )
-        self.managers = {
-            name: cast(
-                SurrogateManager,
-                _require_role(manager, "surrogate_manager", owner=_MANAGER_OWNER),
-            )
-            for name, manager in managers.items()
-        }
-
-    def _fit(self, archive, population, comparator, feature_encoder):
-        for manager in self.managers.values():
-            manager.fit(
-                archive,
-                population=population,
-                comparator=comparator,
-                feature_encoder=feature_encoder,
-            )
-        self.last_accuracy = next(iter(self.managers.values())).last_accuracy
-
-    def _predict(self, xs, archive, refit, population, comparator, encoder):
-        channels: dict[str, PredictionChannel] = {}
-        for name, manager in self.managers.items():
-            child_pred = _predicted(
-                manager,
-                xs,
-                archive,
-                refit=refit,
-                population=population,
-                comparator=comparator,
-                feature_encoder=encoder,
-            )
-            channels[name] = PredictionChannel(
-                value=child_pred.value,
-                std=child_pred.std,
-                kind=_stored_kind(child_pred.channels["objective"]),
-            )
-        return SurrogatePrediction(channels=channels)
-
     def _derived_channel_kind(self, name: str) -> str | None:
-        own = type(self)
-        if (
-            own.predict is not SurrogateManager.predict
-            or own._predict is not CompositeSurrogateManager._predict
-        ):
-            return None
-        managers = self.managers
-        if not isinstance(managers, Mapping):
-            return None
-        if name not in managers:
-            return "" if name == "objective" else None
-        manager = managers[name]
-        return (
-            manager._channel_kind() if isinstance(manager, SurrogateManager) else None
-        )
-
-    def on_generation_end(self, gen: int, archive: Archive) -> None:
-        """Notify each child manager after a generation."""
-        for manager in self.managers.values():
-            manager.on_generation_end(gen, archive)
-
-
-class PairwiseSurrogateManager(SurrogateManager):
-    """Fit a pairwise comparison surrogate and predict mean win rates."""
-
-    _child_roles: ClassVar[Mapping[str, str]] = {
-        "surrogate": "comparison_surrogate",
-        "training_set": "training_set",
-    }
-
-    def __init__(
-        self,
-        surrogate: ComparisonSurrogate,
-        training_set: TrainingSet | None = None,
-        n_ref: int | float = 10,
-    ) -> None:
-        if training_set is None:
-            training_set = PairwiseComparisonSet()
-        checked = _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
-        self.surrogate = cast(
-            ComparisonSurrogate,
-            _require_role(checked, "comparison_surrogate", owner=_MANAGER_OWNER),
-        )
-        self.training_set = cast(
-            TrainingSet,
-            _require_role(training_set, "training_set", owner=_MANAGER_OWNER),
-        )
-        self.n_ref = _positive_int("n_ref", n_ref)
+        return _channel_kind_of(self, name)
 
     def _fit(self, archive, population, comparator, feature_encoder):
-        self._fit_batch(archive, population, comparator, feature_encoder)
+        return _fit_targeted(self, archive, population, comparator, feature_encoder)
 
     def _predict(self, xs, archive, refit, population, comparator, encoder):
-        self._maybe_fit(refit, archive, population, comparator, encoder)
-        archive_x = _collection_features(archive, self.problem.space, encoder)
-        win_rates = _pairwise_win_rates(
-            self.surrogate, xs, archive_x, self.n_ref, self.rng
-        )
-        channel = PredictionChannel(value=win_rates[:, None], kind=_SCORE_TARGET)
-        return SurrogatePrediction(channels={"win_rate": channel})
-
-    def _derived_channel_kind(self, name: str) -> str | None:
-        own = type(self)
-        if (
-            own.predict is not SurrogateManager.predict
-            or own._predict is not PairwiseSurrogateManager._predict
-        ):
-            return None
-        return {"objective": "", "win_rate": _SCORE_TARGET}.get(name)
-
-
-_MISSING_FIELD = object()
-
-
-@dataclass(frozen=True)
-class _ChannelStep:
-    """What one level of a composite manager says about a channel."""
-
-    channel: str
-    manager: Any
-    provider: Any
-    present: bool | None
-    whole: bool
-    kind: str | None
-    uncertainty: bool | None
-    uncertainty_from: str
-    providers: Mapping[str, Any] | None
-    lacks_objective: Any
-
-
-def _field(component: Any, name: str) -> tuple[Any, BaseException | None]:
-    """Read ``name`` from ``component`` without running a failing descriptor."""
-    try:
-        getattr_static(component, name)
-    except AttributeError:
-        return _MISSING_FIELD, None
-    except Exception as error:
-        return _MISSING_FIELD, error
-    try:
-        return getattr(component, name), None
-    except Exception as error:
-        return _MISSING_FIELD, error
-
-
-def _predicts_declared(manager: Any) -> Any:
-    """Return what ``manager`` declares to predict, ``None`` if not a manager."""
-    try:
-        return _PREDICTS.read(manager)
-    except Exception:
-        return None
-
-
-def _providers_of(manager: Any) -> Mapping[str, Any] | None:
-    """Return who provides each channel of ``manager``, if the names are known."""
-    predicts = _predicts_declared(manager)
-    if isinstance(predicts, Mapping):
-        return {
-            name: manager
-            for name in predicts
-            if _stated_kind(predicts, name).named is True
-        }
-    if predicts is not None:
-        return None
-    managers, error = _field(manager, "managers")
-    if error is None and isinstance(managers, Mapping):
-        return managers
-    return None
-
-
-def _uncertainty_of_provider(
-    provider: Any, channel: str = "objective"
-) -> tuple[bool | None, str]:
-    """Return whether ``provider`` gives uncertainty and which class says so."""
-    declared, error = _field(provider, "provides_uncertainty")
-    if isinstance(declared, Mapping):
-        if channel not in declared:
-            return None, type(provider).__name__
-        declared = declared[channel]
-    if error is not None or (declared is not _MISSING_FIELD and declared is not None):
-        known = declared if isinstance(declared, bool) else None
-        return known, type(provider).__name__
-    surrogate, error = _field(provider, "surrogate")
-    if error is None and surrogate is not _MISSING_FIELD:
-        declared, _ = _field(surrogate, "provides_uncertainty")
-        return (declared if isinstance(declared, bool) else None), type(
-            surrogate
-        ).__name__
-    managers, error = _field(provider, "managers")
-    if error is None and isinstance(managers, Mapping) and "objective" in managers:
-        return _uncertainty_of_provider(managers["objective"])
-    return None, type(provider).__name__
-
-
-def _lacking_objective_in(manager: Any) -> Any:
-    """Return a manager inside ``manager`` that has no objective channel."""
-    providers = _providers_of(manager)
-    if providers is None:
-        return None
-    if "objective" not in providers:
-        return manager
-    inner = providers["objective"]
-    return None if inner is manager else _lacking_objective_in(inner)
-
-
-def _channel_walk(manager: Any, channel: str = "objective", *, kind_known: bool = True):
-    """Yield channel, provider, kind and uncertainty from a manager inward."""
-    current, name = manager, channel
-    while True:
-        predicts = _predicts_declared(current)
-        providers = _providers_of(current)
-        kind = (
-            current._channel_kind(name)
-            if kind_known and isinstance(current, SurrogateManager)
-            else None
-        )
-        chosen = {"objective": current} if providers is None else providers
-        if providers is None and kind:
-            chosen = {name: current}
-        if (
-            providers is None
-            and isinstance(current, PairwiseSurrogateManager)
-            and isinstance(predicts, str)
-            and name == "objective"
-        ):
-            chosen = {}
-        if name not in chosen:
-            yield _ChannelStep(
-                name,
-                current,
-                current,
-                None if providers is None else False,
-                True,
-                None,
-                None,
-                "",
-                providers,
-                None,
-            )
-        else:
-            provider = chosen[name]
-            whole = provider is current
-            uncertainty, source = _uncertainty_of_provider(
-                provider, name if whole else "objective"
-            )
-            yield _ChannelStep(
-                name,
-                current,
-                provider,
-                True,
-                whole,
-                kind,
-                uncertainty,
-                source,
-                providers,
-                None if whole else _lacking_objective_in(provider),
-            )
-        if not (isinstance(current, CompositeSurrogateManager) and predicts is None):
-            return
-        if name not in current.managers:
-            return
-        child = current.managers[name]
-        current, name = child, "objective"
-
-
-def _split_prediction(prediction: SurrogatePrediction) -> list[SurrogatePrediction]:
-    """Split a batch SurrogatePrediction into per-sample SurrogatePrediction objects.
-
-    Inverse of :func:`_stack_predictions`. Every named channel in
-    ``prediction.channels`` is sliced per row; ``covariance``/``samples`` are
-    implementation-specific joint quantities and are carried over unsliced
-    (reused, not copied) on each per-sample channel, matching how ``x``/
-    ``label``/``metadata`` are handled below.
-    """
-    if prediction.channels:
-        n = next(iter(prediction.channels.values())).value.shape[0]
-    elif prediction.x is not None:
-        n = prediction.x.shape[0]
-    else:
-        n = 0
-
-    result = []
-    for i in range(n):
-        channels_i = {
-            name: PredictionChannel(
-                value=channel.value[i : i + 1],
-                std=channel.std[i : i + 1] if channel.std is not None else None,
-                covariance=channel.covariance,
-                samples=channel.samples,
-                metadata=channel.metadata,
-                kind=_stored_kind(channel),
-            )
-            for name, channel in prediction.channels.items()
-        }
-        label_i = prediction.label[i : i + 1] if prediction.label is not None else None
-        x_i = prediction.x[i : i + 1] if prediction.x is not None else None
-        result.append(
-            SurrogatePrediction(
-                channels=channels_i, x=x_i, label=label_i, metadata=prediction.metadata
-            )
-        )
-    return result
-
-
-def _stack_predictions(predictions: list[SurrogatePrediction]) -> SurrogatePrediction:
-    """Stack per-sample SurrogatePrediction objects into one batched prediction.
-
-    Inverse of :func:`_split_prediction`. Every prediction in *predictions*
-    must share the same channel names (e.g. ``LocalSurrogateManager`` always
-    predicts through the same ``self.surrogate.predict()``, so this always
-    holds in practice). ``covariance``/``samples`` are not stacked (they are
-    implementation-specific joint quantities that do not concatenate
-    meaningfully row-by-row); only ``value``/``std`` are stacked per channel.
-    ``label`` is stacked the same way ``std`` is (all-or-nothing).
-
-    Parameters
-    ----------
-    predictions : list[SurrogatePrediction]
-        Per-sample predictions, each with ``value``/``std`` shaped
-        ``(1, n_output)`` per channel.
-
-    Returns
-    -------
-    SurrogatePrediction
-        One batched prediction with ``value``/``std`` shaped
-        ``(n, n_output)`` per channel. Returns an empty-channels prediction
-        for an empty input list.
-
-    Raises
-    ------
-    ValidationError
-        If a channel's ``std`` is present (non-``None``) on some but not all
-        predictions -- a partial ``std`` cannot be stacked without silently
-        fabricating missing values. The same rule applies to ``label``.
-    """
-    if not predictions:
-        return SurrogatePrediction(channels={})
-
-    channel_names = predictions[0].channels.keys()
-    channels: dict[str, PredictionChannel] = {}
-    for name in channel_names:
-        values = [p.channels[name].value for p in predictions]
-        stds = [p.channels[name].std for p in predictions]
-        if all(s is None for s in stds):
-            std = None
-        elif all(s is not None for s in stds):
-            std = np.concatenate(stds, axis=0)  # type: ignore  # narrowed by all() check above
-        else:
-            raise ValidationError(
-                f"Cannot stack channel {name!r}: std is present on some "
-                "predictions but not others."
-            )
-        channels[name] = PredictionChannel(
-            value=np.concatenate(values, axis=0),
-            std=std,
-            kind=_stored_kind(predictions[0].channels[name]),
+        return _predict_targeted(
+            self, xs, archive, refit, population, comparator, encoder
         )
 
-    x = None
-    if all(p.x is not None for p in predictions):
-        x = np.concatenate([p.x for p in predictions], axis=0)
 
-    labels = [p.label for p in predictions]
-    if all(label is None for label in labels):
-        label = None
-    elif all(label is not None for label in labels):
-        label = np.concatenate(labels, axis=0)  # type: ignore  # narrowed by all() check above
-    else:
-        raise ValidationError(
-            "Cannot stack predictions: label is present on some but not others."
-        )
-
-    return SurrogatePrediction(channels=channels, x=x, label=label)
-
-
-def _rank_normalize(scores: np.ndarray) -> np.ndarray:
-    """
-    Normalize scores to [0, 1] via rank transform with tied scores equal.
-
-    The lowest score maps to 0.0 and the highest to 1.0; tied scores receive
-    the same average rank. NaN scores are treated as the lowest rank so that
-    candidates with failed surrogate predictions are never selected.
-    """
-    n = len(scores)
-    if n == 1:
-        return np.ones(1)
-    safe = np.where(np.isnan(scores), -np.inf, scores)
-    order = np.argsort(safe, kind="stable")
-    sorted_scores = safe[order]
-    ranks_sorted = np.empty(n, dtype=float)
-    starts = np.flatnonzero(
-        np.concatenate(([True], sorted_scores[1:] != sorted_scores[:-1]))
-    )
-    ends = np.concatenate((starts[1:], [n]))
-    for start, end in zip(starts, ends):
-        ranks_sorted[start:end] = (start + end - 1) / 2.0
-    ranks = np.empty(n, dtype=float)
-    ranks[order] = ranks_sorted
-    return ranks / (n - 1)
+__all__ = [
+    "CompositeSurrogateManager",
+    "GlobalSurrogateManager",
+    "LocalSurrogateManager",
+    "PairwiseSurrogateManager",
+    "SingleSurrogateManager",
+    "SurrogateManager",
+    "product_combine",
+    "rank_weighted_combine",
+]

@@ -68,12 +68,10 @@ foldまたは抜いた行ごとの写しでは`self.rng`、`self.problem`、`sel
 ```python
 import numpy as np
 from saealib import Optimizer, Problem, ThresholdController, max_fe
-from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GlobalSurrogateManager,
-    KFoldAccuracyEvaluator,
-    SklearnGPRSurrogate,
-)
+from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.accuracy_evaluator import KFoldAccuracyEvaluator
+from saealib.surrogate import SklearnGPRSurrogate
 
 problem = Problem(
     lambda x: np.sum(x**2),

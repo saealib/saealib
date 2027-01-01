@@ -16,7 +16,11 @@ import numpy as np
 
 from saealib.component._transforms import _choose, _Chosen, _used_columns
 from saealib.exceptions import ValidationError
-from saealib.transforms import BoundsScaling, Scaling, Transform
+from saealib.transform import (
+    BoundsScaling,
+    Scaling,
+    Transform,
+)
 
 _NOT_APPLICABLE: Final = "transform_not_applicable"
 _ENCODED_TEXT: Final = (

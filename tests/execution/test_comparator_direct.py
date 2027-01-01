@@ -20,10 +20,10 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib.comparators import NSGA3Comparator
+from saealib.comparator import NSGA3Comparator
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus

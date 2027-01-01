@@ -12,7 +12,7 @@ Pass it with `Optimizer(problem, comparator=...)` or replace it at runtime with 
 ```python
 import numpy as np
 from saealib import Optimizer, Problem, max_fe
-from saealib.comparators import HypervolumeComparator
+from saealib.comparator import HypervolumeComparator
 
 problem = Problem(
     lambda x: np.array([x[0], 1.0 - x[0]]),
@@ -80,7 +80,7 @@ A `Comparator` that derives its full ranking from the population currently being
 ```python
 import numpy as np
 from saealib import Population, PopulationAttribute
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 
 population = Population(
     [PopulationAttribute("f", float, (1,)), PopulationAttribute("cv", float, ())], 3
@@ -173,7 +173,7 @@ from saealib import (
     Problem,
     max_fe,
 )
-from saealib.comparators import Comparator
+from saealib.comparator import Comparator
 
 
 class FirstObjectiveComparator(Comparator):
@@ -233,4 +233,4 @@ print(len(state.archive))
 - {py:func}`saealib.hypervolume`
 - {py:class}`saealib.ConstraintRule`
 - {py:class}`saealib.FeasibilityFirst`
-- {py:func}`saealib.comparators.default_comparator`
+- {py:func}`saealib.comparator.default_comparator`

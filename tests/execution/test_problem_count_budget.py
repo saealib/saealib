@@ -35,7 +35,7 @@ from saealib.execution.observation import OptimizationState
 from saealib.problem import InequalityConstraint, Problem
 from saealib.space import SearchSpace, ServiceRegistry, VectorSpace
 from saealib.space.representation import RepresentationSpec
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.direct import DirectStrategy
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,

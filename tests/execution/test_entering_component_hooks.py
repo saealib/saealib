@@ -28,7 +28,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.problem import ProblemView
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 class HookRecorder(Component):

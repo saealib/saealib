@@ -41,13 +41,13 @@ from saealib import (
     max_gen,
 )
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.controllers import SmoothedController
-from saealib.surrogate import ArchiveObjectiveSet
-from saealib.surrogate.switching import (
+from saealib.controller import SmoothedController
+from saealib.surrogate.switcher import (
     GenCtrlSwitcher,
     ManagerSwitcher,
     StrategySwitcher,
 )
+from saealib.surrogate.training_set import ArchiveObjectiveSet
 
 
 def _sphere(x: Any) -> float:

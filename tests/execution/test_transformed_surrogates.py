@@ -18,14 +18,14 @@ from _support.transform_probes import (
 )
 
 from saealib import ConfigurationError, PreSelectionStrategy, ValidationError
-from saealib.surrogate import (
+from saealib.surrogate.base import ComparisonSurrogate
+from saealib.surrogate.manager import (
     GlobalSurrogateManager,
-    PairwiseComparisonSet,
     PairwiseSurrogateManager,
 )
-from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.transforms import (
+from saealib.surrogate.training_set import PairwiseComparisonSet
+from saealib.transform import (
     BoundsScaling,
     LogTransform,
     RangeScaling,

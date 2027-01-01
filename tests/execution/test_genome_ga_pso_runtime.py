@@ -45,12 +45,19 @@ from saealib import (
     TruncationSelection,
 )
 from saealib._observations import TRUE
-from saealib.algorithms.base import Algorithm
-from saealib.algorithms.genome_ga import GenomeGA
-from saealib.algorithms.pso import PSO, _particle_columns
+from saealib.algorithm.base import Algorithm
+from saealib.algorithm.genome_ga import GenomeGA
+from saealib.algorithm.pso import (
+    PSO,
+    _particle_columns,
+)
 from saealib.component.position import Position
 from saealib.crossover import OrderCrossover
-from saealib.evaluators import EvaluationResult, SerialEvaluator
+from saealib.evaluation_planner import EvaluationPlanner
+from saealib.evaluator import (
+    EvaluationResult,
+    SerialEvaluator,
+)
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
@@ -63,7 +70,7 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     NoFeedback,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer,
     RandomInitializer,
 )
@@ -71,7 +78,6 @@ from saealib.mutation import (
     SequenceMutation,
     SwapMutation,
 )
-from saealib.planning import EvaluationPlanner
 from saealib.population import (
     DenseVectorBatch,
     ObjectBatch,
@@ -87,7 +93,7 @@ from saealib.problem.constraint import (
 )
 from saealib.space import ObjectSpace, PermutationSpace
 from saealib.space.space import RepresentationSpec
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.direct import DirectStrategy
 from saealib.termination import max_gen
 from saealib.variables import CategoricalVariable
 

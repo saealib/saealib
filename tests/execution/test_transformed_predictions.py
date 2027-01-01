@@ -21,14 +21,16 @@ from _support.transform_probes import (
 from saealib import KNNObjectiveSet, LocalSurrogateManager, ValidationError
 from saealib.acquisition import MeanPrediction
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GlobalSurrogateManager,
     PredictionChannel,
     SurrogatePrediction,
+)
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
     TrainingData,
     TrainingSet,
 )
-from saealib.transforms import RangeScaling
+from saealib.transform import RangeScaling
 
 
 class _Predicts(ProbeSurrogate):

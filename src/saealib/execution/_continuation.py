@@ -15,7 +15,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from saealib.evaluators import EvaluationUpdate
+from saealib.evaluator import EvaluationUpdate
 from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,

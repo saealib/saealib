@@ -10,7 +10,10 @@ from typing import Any
 import numpy as np
 
 from saealib import RoleCallEvent
-from saealib.evaluators import AsyncEvaluator, JoblibEvaluator
+from saealib.evaluator import (
+    AsyncEvaluator,
+    JoblibEvaluator,
+)
 from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.problem import Problem
 

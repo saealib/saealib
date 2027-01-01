@@ -26,7 +26,7 @@ import numpy as np
 
 from saealib._observations import PortableValue
 from saealib.component.position import Position
-from saealib.evaluators import (
+from saealib.evaluator import (
     _STOP_AT_FIRST_ROW_FAILURE,
     EvaluationErrorInfo,
     EvaluationHandle,

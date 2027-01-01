@@ -16,7 +16,7 @@ from saealib.problem.constraint import InequalityConstraint
 from saealib.repair import GradientRepair
 from saealib.surrogate.per_objective import PerObjectiveSurrogate
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.surrogate.sklearn_surrogate import SklearnSVCClassificationSurrogate
 
 X = np.array(

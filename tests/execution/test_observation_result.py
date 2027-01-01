@@ -21,11 +21,11 @@ from saealib import (
     max_gen,
 )
 from saealib.callback import InitialEvaluationStartEvent
-from saealib.comparators import (
-    FeasibilityFirst,
+from saealib.comparator import (
     ParetoComparator,
     WeightedSumComparator,
 )
+from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.component.position import Position
 from saealib.execution.history import History
 from saealib.execution.observation import OptimizationState, _ReadOnlyCollection

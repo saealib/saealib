@@ -20,13 +20,13 @@ from _support.strategy_builders import (
 
 from saealib import Problem, max_gen
 from saealib.acquisition import MeanPrediction
-from saealib.comparators import (
+from saealib.comparator import (
     NSGA3Comparator,
     SingleObjectiveComparator,
 )
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Severity
-from saealib.evaluators import (
+from saealib.evaluator import (
     Evaluator,
     SerialEvaluator,
 )
@@ -34,8 +34,8 @@ from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import (
     validate_preparation,
 )
-from saealib.initializers import RandomInitializer as DrivenRandom
-from saealib.strategies import OptimizationStrategy
+from saealib.initializer import RandomInitializer as DrivenRandom
+from saealib.strategy import OptimizationStrategy
 
 
 class _PartialEvaluator(Evaluator):

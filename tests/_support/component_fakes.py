@@ -11,19 +11,19 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib import GA
 from saealib.acquisition.base import CompositeAcquisition
 from saealib.acquisition.mean import MeanPrediction
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.crossover import CrossoverBLXAlpha, PostCrossover
 from saealib.mutation import MutationUniform, PostMutation
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate import (
-    GlobalSurrogateManager,
     PostFitSurrogate,
     RBFSurrogate,
     RegressionSurrogate,
 )
 from saealib.surrogate.base import ComparisonSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 class EmptyGA(GA):

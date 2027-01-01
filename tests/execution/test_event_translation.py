@@ -66,18 +66,18 @@ from saealib.execution.driving import (
     Optimizer,
     StepStatus,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer,
     RandomInitializer,
 )
 from saealib.mutation.mutation import Mutation
-from saealib.surrogate import (
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import (
     CompositeSurrogateManager,
     GlobalSurrogateManager,
     LocalSurrogateManager,
-    RBFSurrogate,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.termination import max_gen
 
 

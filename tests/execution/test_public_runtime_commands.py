@@ -256,7 +256,7 @@ def test_a_refused_controller_parameter_path_reports_its_diagnostic(
 def test_a_public_comparator_enters_as_an_explicit_comparator_component(
     path: str,
 ) -> None:
-    from saealib.comparators.comparators import _is_framework_default_comparator
+    from saealib.comparator._comparator import _is_framework_default_comparator
 
     runtime = _optimizer().create_runtime(seed=1)
     replacement = SingleObjectiveComparator()

@@ -28,10 +28,10 @@ from _support.strategy_builders import (
 from saealib import GA, CrossoverBLXAlpha, MutationUniform, max_gen
 from saealib._observations import SURROGATE, TRUE
 from saealib.acquisition import MeanPrediction
-from saealib.algorithms.base import Algorithm
-from saealib.algorithms.genome_ga import GenomeGA
+from saealib.algorithm.base import Algorithm
+from saealib.algorithm.genome_ga import GenomeGA
 from saealib.component.parameters import runtime_parameters
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ValidationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import (
@@ -42,7 +42,7 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     MixedFeedback,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer,
     RandomInitializer,
 )
@@ -55,12 +55,10 @@ from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem, ProblemView
 from saealib.space import SequenceSpace
 from saealib.space.services import BoundsService
-from saealib.strategies.direct import DirectStrategy
-from saealib.surrogate import (
-    GlobalSurrogateManager,
-    RBFSurrogate,
-)
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.strategy.direct import DirectStrategy
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.surrogate.training_set import ArchiveObjectiveSet
 
 _TRUE = int(OBJECTIVE_SOURCE_CODES[TRUE])

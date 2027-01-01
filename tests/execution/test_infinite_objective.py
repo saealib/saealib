@@ -27,14 +27,12 @@ from saealib import (
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.execution.transition import EvaluateRequest, Transition
 from saealib.feedback import ComparatorWorstFallback
-from saealib.initializers import Initializer
+from saealib.initializer import Initializer
 from saealib.population import Population
-from saealib.surrogate import (
-    GlobalSurrogateManager,
-    RBFSurrogate,
-    TopKBipartitionSet,
-)
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import TopKBipartitionSet
 
 
 def _best_side_infinity_problem() -> Problem:

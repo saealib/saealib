@@ -32,11 +32,11 @@ from saealib import (
     minimize,
 )
 from saealib.acquisition.mean import MeanPrediction
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.observation import OptimizationState as DrivenObservation
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _problem(dim: int = 3, n_obj: int = 1) -> Problem:

@@ -15,14 +15,16 @@ from saealib.acquisition import MeanPrediction
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GaussianKernel,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
     RBFSurrogate,
     RegressionSurrogate,
     SurrogatePrediction,
 )
+from saealib.surrogate.manager import (
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+)
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import ArchiveObjectiveSet
 
 
 class PlainModel(RegressionSurrogate):

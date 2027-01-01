@@ -14,6 +14,6 @@ related_layers: [layer3]
    saealib.RangeScaling
    saealib.StandardScaling
    saealib.LogTransform
-   saealib.transforms.Transform
-   saealib.transforms.Scaling
+   saealib.transform.Transform
+   saealib.transform.Scaling
 ```

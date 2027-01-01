@@ -23,7 +23,7 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     TRUE,
 )
-from saealib.initializers import Initializer
+from saealib.initializer import Initializer
 from saealib.population import Population
 
 

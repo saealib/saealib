@@ -96,7 +96,7 @@ from saealib.component.tree import (
     build_tree,
 )
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.evaluators import request_origin_kind
+from saealib.evaluator import request_origin_kind
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -1220,7 +1220,7 @@ class _CommitPoint:
                 )
                 self.current = []
                 self.refusals = []
-                from saealib.controllers import _drawing
+                from saealib.controller import _drawing
 
                 stream = self.tables.streams.stream(Position.root().child_index(index))
                 with _drawing(stream):
@@ -1735,7 +1735,7 @@ class _CommitPoint:
                         "binds",
                     )
                 )
-        from saealib.comparators.comparators import _FRAMEWORK_DEFAULT_MARK
+        from saealib.comparator._comparator import _FRAMEWORK_DEFAULT_MARK
 
         cleared: set[int] = set()
         for position in sorted(self.entering):
@@ -2018,12 +2018,12 @@ class _CommitPoint:
 
     def _pymoo_rule_refusals(self) -> list[_RejectionError]:
         """Return the refusals of ranking changes an external engine owns."""
-        from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
-        from saealib.algorithms.pymoo_algorithm import (
+        from saealib.algorithm.deap_algorithm import DeapGenerateUpdateAlgorithm
+        from saealib.algorithm.pymoo_algorithm import (
             PymooAlgorithm,
             _pymoo_rule_supported,
         )
-        from saealib.comparators.rules import ConstraintRule
+        from saealib.comparator.constraint_rule import ConstraintRule
         from saealib.component.base import Component
 
         parts = self._applied_parts

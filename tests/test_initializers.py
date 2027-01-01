@@ -7,7 +7,7 @@ import pickle
 import numpy as np
 import pytest
 
-import saealib.initializers.initializer as initializer_module
+import saealib.initializer.initializer as initializer_module
 from saealib import (
     GA,
     CrossoverBLXAlpha,
@@ -23,7 +23,7 @@ from saealib import (
 )
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Proposal
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer,
     Initializer,
     RandomInitializer,
@@ -136,13 +136,13 @@ def test_sobol_initializer_importable_from_top_level():
 
 
 def test_random_initializer_importable_from_initializers():
-    import saealib.initializers as m
+    import saealib.initializer as m
 
     assert m.RandomInitializer is RandomInitializer
 
 
 def test_sobol_initializer_importable_from_initializers():
-    import saealib.initializers as m
+    import saealib.initializer as m
 
     assert m.SobolInitializer is SobolInitializer
 
@@ -174,7 +174,7 @@ def test_a_builtin_initializer_round_trips_through_a_spec_and_a_pickle(initializ
     )
     payload = pickle.dumps(initializer)
     restored = pickle.loads(payload)
-    assert b"saealib.initializers" in payload
+    assert b"saealib.initializer" in payload
     assert type(initializer).__name__.encode() in payload
     assert type(restored) is type(initializer)
     assert (restored.n_init_archive, restored.n_init_population, restored.seed) == (
@@ -189,7 +189,7 @@ def test_a_builtin_initializer_round_trips_through_a_spec_and_a_pickle(initializ
 )
 def test_driven_initializer_sizes_and_bounds(checked_runtime, initializer_type):
     from saealib.execution.driving import Optimizer
-    from saealib.strategies import IndividualBasedStrategy
+    from saealib.strategy import IndividualBasedStrategy
 
     algorithm = GA(
         CrossoverBLXAlpha(0.9, 0.4),
@@ -215,7 +215,7 @@ def test_driven_initializer_sizes_and_bounds(checked_runtime, initializer_type):
 
 def test_driven_initializer_seed_reproducibility(checked_runtime):
     from saealib.execution.driving import Optimizer
-    from saealib.strategies import IndividualBasedStrategy
+    from saealib.strategy import IndividualBasedStrategy
 
     def run_once():
         algorithm = GA(

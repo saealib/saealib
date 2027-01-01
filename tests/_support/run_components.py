@@ -20,14 +20,14 @@ from saealib import (
     ValidationError,
     max_gen,
 )
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
+from saealib.evaluation_planner import EvaluationPlan
 from saealib.execution.driving import Proposal
 from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES
-from saealib.planning import EvaluationPlan
 from saealib.problem import InequalityConstraint
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 GUESS = 9.0
 

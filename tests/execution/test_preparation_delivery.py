@@ -15,20 +15,20 @@ from _support.strategy_builders import (
     strategy_of_kind,
 )
 
-from saealib.algorithms.base import Algorithm
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.algorithm.base import Algorithm
+from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
-from saealib.execution.preparation import preparation_diagnostics, validate_preparation
-from saealib.planning import (
+from saealib.evaluation_planner import (
     EvaluationPlanner,
     RepeatedEvaluation,
 )
-from saealib.strategies import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
+from saealib.execution.preparation import preparation_diagnostics, validate_preparation
+from saealib.strategy import OptimizationStrategy
+from saealib.strategy.direct import DirectStrategy
 from saealib.surrogate import PostFitSurrogate, RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 _CODES = frozenset(
     {

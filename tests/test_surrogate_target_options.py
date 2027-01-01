@@ -20,23 +20,29 @@ from saealib.acquisition import MeanPrediction
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.surrogate import (
-    AllRows,
-    ConstraintObjectiveSet,
-    Data,
-    GaussianKernel,
-    GlobalSurrogateManager,
-    KNNObjectiveSet,
-    LocalSurrogateManager,
-    NearestRows,
     PerObjectiveSurrogate,
     PostFitSurrogate,
     RBFSurrogate,
     RegressionSurrogate,
-    SingleSurrogateManager,
     Surrogate,
     SurrogatePrediction,
 )
-from saealib.transforms import StandardScaling
+from saealib.surrogate.manager import (
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+    SingleSurrogateManager,
+)
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.rows import (
+    AllRows,
+    NearestRows,
+)
+from saealib.surrogate.training_set import (
+    ConstraintObjectiveSet,
+    Data,
+    KNNObjectiveSet,
+)
+from saealib.transform import StandardScaling
 
 
 def _errors(manager: Any, problem: Any, **options: Any) -> list[Any]:

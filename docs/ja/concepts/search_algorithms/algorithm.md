@@ -28,7 +28,7 @@ page_type: concept
 | `PSO` | 速度と位置の更新による粒子群最適化 |
 | `GenomeGA` | `SearchSpace`のGenomeを直接扱う遺伝的アルゴリズム |
 | `PymooAlgorithm` | pymooアルゴリズムのアダプター |
-| `saealib.algorithms.DeapGenerateUpdateAlgorithm` | DEAPのgenerate/update戦略のアダプター |
+| `saealib.algorithm.DeapGenerateUpdateAlgorithm` | DEAPのgenerate/update戦略のアダプター |
 
 `GenomeGA`は`GenomeBatch`と`SearchSpace`の契約を使い、固定幅のdense vectorを前提とする`GA`の`x`列経路へ変換せず、Genomeの表現を維持します。
 

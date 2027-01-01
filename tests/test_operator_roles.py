@@ -18,6 +18,7 @@ from _support.component_doubles import SingleObjectiveProblemStub
 from _support.narrowing import require
 from _support.operator_fixtures import single_objective_comparator
 
+from saealib.algorithm import DuplicateElimination
 from saealib.component._bindings import (
     _binding_of,
     _BindingStore,
@@ -40,15 +41,16 @@ from saealib.mutation import (
     MutationUniform,
     PymooMutation,
 )
-from saealib.population import Population, PopulationAttribute
-from saealib.registry import to_spec
-from saealib.selection import (
-    DuplicateElimination,
+from saealib.parent_selection import (
     LinearRankSelection,
     ParentSelection,
     SequentialSelection,
-    SurvivorSelection,
     TournamentSelection,
+)
+from saealib.population import Population, PopulationAttribute
+from saealib.registry import to_spec
+from saealib.survivor_selection import (
+    SurvivorSelection,
     TruncationSelection,
 )
 

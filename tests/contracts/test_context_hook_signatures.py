@@ -6,8 +6,7 @@ from typing import cast
 import pytest
 
 import saealib
-from saealib.exceptions import ValidationError
-from saealib.planning import (
+from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlanner,
     FidelityEvaluation,
@@ -16,15 +15,14 @@ from saealib.planning import (
     RepeatedEvaluation,
     TopKEvaluation,
 )
-from saealib.population import Archive, Population
-from saealib.selection.selection import (
+from saealib.exceptions import ValidationError
+from saealib.parent_selection import (
     LinearRankSelection,
     ParentSelection,
     SequentialSelection,
-    SurvivorSelection,
     TournamentSelection,
-    TruncationSelection,
 )
+from saealib.population import Archive, Population
 from saealib.surrogate.manager import (
     CompositeSurrogateManager,
     GlobalSurrogateManager,
@@ -43,6 +41,10 @@ from saealib.surrogate.training_set import (
     ReferencePointComparisonSet,
     TopKBipartitionSet,
     TrainingSet,
+)
+from saealib.survivor_selection import (
+    SurvivorSelection,
+    TruncationSelection,
 )
 
 # (hook owner class, hook method name) pairs for every built-in override.

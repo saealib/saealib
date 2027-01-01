@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationRequest,
     EvaluationResult,
 )

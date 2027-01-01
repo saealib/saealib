@@ -71,13 +71,12 @@ from saealib import (
 from saealib.acquisition import MeanPrediction
 from saealib.crossover import CrossoverBLXAlpha
 from saealib.mutation import MutationUniform
-from saealib.selection import SequentialSelection, TruncationSelection
-from saealib.surrogate import (
-    GaussianKernel,
-    KNNObjectiveSet,
-    LocalSurrogateManager,
-    RBFSurrogate,
-)
+from saealib.parent_selection import SequentialSelection
+from saealib.survivor_selection import TruncationSelection
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import KNNObjectiveSet
+from saealib.surrogate.manager import LocalSurrogateManager
+from saealib.surrogate import RBFSurrogate
 
 DIM = 10
 

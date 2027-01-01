@@ -39,9 +39,12 @@ from saealib import (
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.preparation import preparation_diagnostics
-from saealib.surrogate import ArchiveObjectiveSet, TopKBipartitionSet
 from saealib.surrogate.manager import SurrogateManager
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
+    TopKBipartitionSet,
+)
 
 _CODES = {
     "cannot_verify_acquisition_channel",

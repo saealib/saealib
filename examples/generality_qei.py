@@ -9,8 +9,8 @@ from saealib import (
     PreSelectionStrategy,
     max_fe,
 )
+from saealib.surrogate.training_set import ArchiveObjectiveSet
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
     PredictionChannel,
     Surrogate,
     SurrogatePrediction,

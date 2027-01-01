@@ -33,10 +33,11 @@ from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate import (
     PredictionChannel,
     RegressionSurrogate,
-    SurrogateManager,
     SurrogatePrediction,
 )
-from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
+from saealib.surrogate.accuracy_evaluator import KFoldAccuracyEvaluator
+from saealib.surrogate.manager import SurrogateManager
+from saealib.surrogate.metric import RMSE
 
 
 class _FixedObjectiveManager(SurrogateManager):

@@ -10,7 +10,7 @@ from _support.run_copies import run_copy
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_gen
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import (
@@ -20,7 +20,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.islands import Islands
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 class _Branching(Caller):

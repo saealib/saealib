@@ -15,18 +15,25 @@ from _support.transform_probes import (
 
 from saealib import InequalityConstraint, Problem
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    CompositeSurrogateManager,
-    ConstraintObjectiveSet,
-    GlobalSurrogateManager,
-    LevelBasedSet,
-    LocalSurrogateManager,
     PerObjectiveSurrogate,
     PredictionChannel,
     SurrogatePrediction,
 )
-from saealib.surrogate.training_set import KNNObjectiveSet
-from saealib.transforms import RangeScaling, StandardScaling
+from saealib.surrogate.manager import (
+    CompositeSurrogateManager,
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+)
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
+    ConstraintObjectiveSet,
+    KNNObjectiveSet,
+    LevelBasedSet,
+)
+from saealib.transform import (
+    RangeScaling,
+    StandardScaling,
+)
 
 
 def _run(checked_runtime: Any, optimizer: Any):

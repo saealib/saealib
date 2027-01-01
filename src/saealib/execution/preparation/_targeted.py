@@ -191,7 +191,7 @@ def _fit_diagnostic(
     n_features: int | None,
     position: Any,
 ) -> Diagnostic | None:
-    from saealib.surrogate.single import _check_fit_targets
+    from saealib.surrogate.manager import _check_fit_targets
 
     decision = _check_fit_targets(
         surrogate, items, (), n_features, allow_fallback=False
@@ -210,11 +210,11 @@ def _manager_learns_constraints(component: Any, problem: Any) -> bool | None:
     declarations = _declarations_of(component)
     if declarations is not None:
         return any(spec.channel == "constraint" for spec in declarations)
-    from saealib.surrogate.manager import (
+    from saealib.surrogate._manager import (
         _FROM_TRAINING_SET,
         _PREDICTS,
-        CompositeSurrogateManager,
     )
+    from saealib.surrogate.manager import CompositeSurrogateManager
     from saealib.surrogate.prediction import _SCORE_TARGET
     from saealib.surrogate.training_set import _target_kind_of
 
@@ -305,7 +305,7 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         declarations = _declarations_of(component)
         if declarations is None:
             continue
-        from saealib.surrogate.single import (
+        from saealib.surrogate.manager import (
             _columns_for_specs,
             _target_channel_counts,
         )
@@ -336,7 +336,7 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         found.extend(_selection_diagnostics(component, position))
         if not columns:
             continue
-        from saealib.surrogate.single import (
+        from saealib.surrogate.manager import (
             _allows_constraint_fallback,
             _target_decision,
         )
@@ -364,7 +364,7 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
         )
         diagnostic = _diagnostic_from_fit_decision(decision, surrogate, items, position)
         if decision.fallback and objective_items and constraint_items:
-            from saealib.surrogate.single import _CONSTRAINT_FALLBACK_ADVICE
+            from saealib.surrogate.manager import _CONSTRAINT_FALLBACK_ADVICE
 
             found.append(
                 _diagnostic(

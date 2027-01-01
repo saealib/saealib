@@ -31,13 +31,15 @@ from _support.problems import (
 
 from saealib import ValidationError, standalone
 from saealib.surrogate import (
-    AllRows,
-    NearestRows,
     PerObjectiveSurrogate,
     PostFitSurrogate,
     RegressionSurrogate,
-    SingleSurrogateManager,
     SurrogatePrediction,
+)
+from saealib.surrogate.manager import SingleSurrogateManager
+from saealib.surrogate.rows import (
+    AllRows,
+    NearestRows,
 )
 
 X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])

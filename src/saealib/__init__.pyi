@@ -279,19 +279,20 @@ __all__ = [
     "WinRateAcquisition",
     "acquisition",
     "aggregate_replicates",
-    "algorithms",
+    "algorithm",
     "benchmarks",
     "callback",
     "chain",
-    "comparators",
+    "comparator",
     "component",
-    "controllers",
+    "controller",
     "crossover",
     "crowding_distance",
     "crowding_distance_all_fronts",
     "dda_non_dominated_sort",
     "decomposition",
-    "evaluators",
+    "evaluation_planner",
+    "evaluator",
     "execution",
     "experiment",
     "exponential_epsilon_schedule",
@@ -305,7 +306,7 @@ __all__ = [
     "igd",
     "igd_plus",
     "indicators",
-    "initializers",
+    "initializer",
     "linear_epsilon_schedule",
     "load_preset",
     "logging_generation",
@@ -317,7 +318,7 @@ __all__ = [
     "minimize",
     "mutation",
     "non_dominated_sort",
-    "planning",
+    "parent_selection",
     "population",
     "problem",
     "product_combine",
@@ -328,16 +329,16 @@ __all__ = [
     "repair_clipping",
     "runtime_parameters",
     "save_preset",
-    "selection",
     "space",
     "spacing",
     "spea2_fitness",
     "spread",
     "stalled",
     "standalone",
-    "strategies",
+    "strategy",
     "surrogate",
-    "transforms",
+    "survivor_selection",
+    "transform",
     "uniform_weight_vectors",
     "variables",
     "viz",
@@ -349,7 +350,7 @@ from saealib import (
     acquisition as acquisition,
 )
 from saealib import (
-    algorithms as algorithms,
+    algorithm as algorithm,
 )
 from saealib import (
     benchmarks as benchmarks,
@@ -358,13 +359,13 @@ from saealib import (
     callback as callback,
 )
 from saealib import (
-    comparators as comparators,
+    comparator as comparator,
 )
 from saealib import (
     component as component,
 )
 from saealib import (
-    controllers as controllers,
+    controller as controller,
 )
 from saealib import (
     crossover as crossover,
@@ -373,7 +374,10 @@ from saealib import (
     decomposition as decomposition,
 )
 from saealib import (
-    evaluators as evaluators,
+    evaluation_planner as evaluation_planner,
+)
+from saealib import (
+    evaluator as evaluator,
 )
 from saealib import (
     execution as execution,
@@ -388,13 +392,13 @@ from saealib import (
     indicators as indicators,
 )
 from saealib import (
-    initializers as initializers,
+    initializer as initializer,
 )
 from saealib import (
     mutation as mutation,
 )
 from saealib import (
-    planning as planning,
+    parent_selection as parent_selection,
 )
 from saealib import (
     population as population,
@@ -409,19 +413,19 @@ from saealib import (
     repair as repair,
 )
 from saealib import (
-    selection as selection,
-)
-from saealib import (
     space as space,
 )
 from saealib import (
-    strategies as strategies,
+    strategy as strategy,
 )
 from saealib import (
     surrogate as surrogate,
 )
 from saealib import (
-    transforms as transforms,
+    survivor_selection as survivor_selection,
+)
+from saealib import (
+    transform as transform,
 )
 from saealib import (
     variables as variables,
@@ -540,19 +544,22 @@ from saealib.acquisition import (
 from saealib.acquisition import (
     gp_ucb_beta_schedule as gp_ucb_beta_schedule,
 )
-from saealib.algorithms import (
+from saealib.algorithm import (
     GA as GA,
 )
-from saealib.algorithms import (
+from saealib.algorithm import (
     PSO as PSO,
 )
-from saealib.algorithms import (
+from saealib.algorithm import (
     Algorithm as Algorithm,
 )
-from saealib.algorithms import (
+from saealib.algorithm import (
+    DuplicateElimination as DuplicateElimination,
+)
+from saealib.algorithm import (
     GenomeGA as GenomeGA,
 )
-from saealib.algorithms import (
+from saealib.algorithm import (
     PymooAlgorithm as PymooAlgorithm,
 )
 from saealib.api import (
@@ -627,98 +634,106 @@ from saealib.callback import (
 from saealib.callback import (
     logging_generation_hv as logging_generation_hv,
 )
-from saealib.checkpoint import CheckpointCallback as CheckpointCallback
-from saealib.comparators import (
+from saealib.checkpoint import (
+    CheckpointCallback as CheckpointCallback,
+)
+from saealib.comparator import (
     Comparator as Comparator,
 )
-from saealib.comparators import (
-    ConstraintRule as ConstraintRule,
-)
-from saealib.comparators import (
-    Dominator as Dominator,
-)
-from saealib.comparators import (
+from saealib.comparator import (
     EpsilonDominanceComparator as EpsilonDominanceComparator,
 )
-from saealib.comparators import (
-    EpsilonDominator as EpsilonDominator,
-)
-from saealib.comparators import (
-    FeasibilityFirst as FeasibilityFirst,
-)
-from saealib.comparators import (
+from saealib.comparator import (
     HypervolumeComparator as HypervolumeComparator,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     NonDominatedSorter as NonDominatedSorter,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     NSGA2Comparator as NSGA2Comparator,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     NSGA3Comparator as NSGA3Comparator,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     ParetoComparator as ParetoComparator,
 )
-from saealib.comparators import (
-    ParetoDominator as ParetoDominator,
-)
-from saealib.comparators import (
-    Penalty as Penalty,
-)
-from saealib.comparators import (
+from saealib.comparator import (
     RNSGA2Comparator as RNSGA2Comparator,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     SingleObjectiveComparator as SingleObjectiveComparator,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     SPEA2Comparator as SPEA2Comparator,
 )
-from saealib.comparators import (
-    StochasticRanking as StochasticRanking,
-)
-from saealib.comparators import (
+from saealib.comparator import (
     WeightedSumComparator as WeightedSumComparator,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     crowding_distance as crowding_distance,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     crowding_distance_all_fronts as crowding_distance_all_fronts,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     dda_non_dominated_sort as dda_non_dominated_sort,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     non_dominated_sort as non_dominated_sort,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     spea2_fitness as spea2_fitness,
 )
-from saealib.component import runtime_parameters as runtime_parameters
-from saealib.component import standalone as standalone
-from saealib.component.boundary import RoleCallEvent as RoleCallEvent
-from saealib.controllers import (
+from saealib.comparator.constraint_rule import (
+    ConstraintRule as ConstraintRule,
+)
+from saealib.comparator.constraint_rule import (
+    FeasibilityFirst as FeasibilityFirst,
+)
+from saealib.comparator.constraint_rule import (
+    Penalty as Penalty,
+)
+from saealib.comparator.constraint_rule import (
+    StochasticRanking as StochasticRanking,
+)
+from saealib.comparator.dominator import (
+    Dominator as Dominator,
+)
+from saealib.comparator.dominator import (
+    EpsilonDominator as EpsilonDominator,
+)
+from saealib.comparator.dominator import (
+    ParetoDominator as ParetoDominator,
+)
+from saealib.component import (
+    runtime_parameters as runtime_parameters,
+)
+from saealib.component import (
+    standalone as standalone,
+)
+from saealib.component.boundary import (
+    RoleCallEvent as RoleCallEvent,
+)
+from saealib.controller import (
     Controller as Controller,
 )
-from saealib.controllers import (
+from saealib.controller import (
     EpsilonSchedule as EpsilonSchedule,
 )
-from saealib.controllers import (
+from saealib.controller import (
     FixedSchedule as FixedSchedule,
 )
-from saealib.controllers import (
+from saealib.controller import (
     ParameterSchedule as ParameterSchedule,
 )
-from saealib.controllers import (
+from saealib.controller import (
     SmoothedController as SmoothedController,
 )
-from saealib.controllers import (
+from saealib.controller import (
     StagnationController as StagnationController,
 )
-from saealib.controllers import (
+from saealib.controller import (
     ThresholdController as ThresholdController,
 )
 from saealib.crossover import (
@@ -775,46 +790,76 @@ from saealib.diagnostics import (
 from saealib.diagnostics import (
     Severity as Severity,
 )
-from saealib.evaluators import (
+from saealib.evaluation_planner import (
+    EvaluateAll as EvaluateAll,
+)
+from saealib.evaluation_planner import (
+    EvaluationPlan as EvaluationPlan,
+)
+from saealib.evaluation_planner import (
+    EvaluationPlanner as EvaluationPlanner,
+)
+from saealib.evaluation_planner import (
+    FidelityEvaluation as FidelityEvaluation,
+)
+from saealib.evaluation_planner import (
+    FidelityPromotion as FidelityPromotion,
+)
+from saealib.evaluation_planner import (
+    RatioEvaluation as RatioEvaluation,
+)
+from saealib.evaluation_planner import (
+    RepeatedEvaluation as RepeatedEvaluation,
+)
+from saealib.evaluation_planner import (
+    ReplicateSummary as ReplicateSummary,
+)
+from saealib.evaluation_planner import (
+    TopKEvaluation as TopKEvaluation,
+)
+from saealib.evaluation_planner import (
+    aggregate_replicates as aggregate_replicates,
+)
+from saealib.evaluator import (
     AsyncEvaluator as AsyncEvaluator,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationAdapter as EvaluationAdapter,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationErrorInfo as EvaluationErrorInfo,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationHandle as EvaluationHandle,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationLimits as EvaluationLimits,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationQuery as EvaluationQuery,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationRequest as EvaluationRequest,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationResult as EvaluationResult,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationStatus as EvaluationStatus,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationUpdate as EvaluationUpdate,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     Evaluator as Evaluator,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     JoblibEvaluator as JoblibEvaluator,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     PendingEvaluation as PendingEvaluation,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     SerialEvaluator as SerialEvaluator,
 )
 from saealib.exceptions import (
@@ -856,10 +901,18 @@ from saealib.execution.commit import (
 from saealib.execution.commit import (
     SetParameter as SetParameter,
 )
-from saealib.execution.driving import Optimizer as Optimizer
-from saealib.execution.islands import Islands as Islands
-from saealib.execution.observation import OptimizationState as OptimizationState
-from saealib.execution.runtime import Runtime as Runtime
+from saealib.execution.driving import (
+    Optimizer as Optimizer,
+)
+from saealib.execution.islands import (
+    Islands as Islands,
+)
+from saealib.execution.observation import (
+    OptimizationState as OptimizationState,
+)
+from saealib.execution.runtime import (
+    Runtime as Runtime,
+)
 from saealib.execution.transition import (
     Chain as Chain,
 )
@@ -929,19 +982,19 @@ from saealib.indicators import (
 from saealib.indicators import (
     uniform_weight_vectors as uniform_weight_vectors,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer as GenomeInitializer,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     Initializer as Initializer,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     LHSInitializer as LHSInitializer,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     RandomInitializer as RandomInitializer,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     SobolInitializer as SobolInitializer,
 )
 from saealib.mutation import (
@@ -974,35 +1027,17 @@ from saealib.mutation import (
 from saealib.mutation import (
     SwapMutation as SwapMutation,
 )
-from saealib.planning import (
-    EvaluateAll as EvaluateAll,
+from saealib.parent_selection import (
+    LinearRankSelection as LinearRankSelection,
 )
-from saealib.planning import (
-    EvaluationPlan as EvaluationPlan,
+from saealib.parent_selection import (
+    ParentSelection as ParentSelection,
 )
-from saealib.planning import (
-    EvaluationPlanner as EvaluationPlanner,
+from saealib.parent_selection import (
+    SequentialSelection as SequentialSelection,
 )
-from saealib.planning import (
-    FidelityEvaluation as FidelityEvaluation,
-)
-from saealib.planning import (
-    FidelityPromotion as FidelityPromotion,
-)
-from saealib.planning import (
-    RatioEvaluation as RatioEvaluation,
-)
-from saealib.planning import (
-    RepeatedEvaluation as RepeatedEvaluation,
-)
-from saealib.planning import (
-    ReplicateSummary as ReplicateSummary,
-)
-from saealib.planning import (
-    TopKEvaluation as TopKEvaluation,
-)
-from saealib.planning import (
-    aggregate_replicates as aggregate_replicates,
+from saealib.parent_selection import (
+    TournamentSelection as TournamentSelection,
 )
 from saealib.population import (
     Archive as Archive,
@@ -1049,117 +1084,47 @@ from saealib.problem import (
 from saealib.problem import (
     linear_epsilon_schedule as linear_epsilon_schedule,
 )
-from saealib.registry import register as register
-from saealib.repair import BoundReflect as BoundReflect
-from saealib.repair import BoundReinit as BoundReinit
-from saealib.repair import GradientRepair as GradientRepair
-from saealib.repair import Repair as Repair
-from saealib.repair import repair_clipping as repair_clipping
-from saealib.result import Result as Result
-from saealib.selection import (
-    DuplicateElimination as DuplicateElimination,
+from saealib.registry import (
+    register as register,
 )
-from saealib.selection import (
-    LinearRankSelection as LinearRankSelection,
+from saealib.repair import (
+    BoundReflect as BoundReflect,
 )
-from saealib.selection import (
-    ParentSelection as ParentSelection,
+from saealib.repair import (
+    BoundReinit as BoundReinit,
 )
-from saealib.selection import (
-    SequentialSelection as SequentialSelection,
+from saealib.repair import (
+    GradientRepair as GradientRepair,
 )
-from saealib.selection import (
-    SurvivorSelection as SurvivorSelection,
+from saealib.repair import (
+    Repair as Repair,
 )
-from saealib.selection import (
-    TournamentSelection as TournamentSelection,
+from saealib.repair import (
+    repair_clipping as repair_clipping,
 )
-from saealib.selection import (
-    TruncationSelection as TruncationSelection,
+from saealib.result import (
+    Result as Result,
 )
-from saealib.strategies import (
+from saealib.strategy import (
     DirectStrategy as DirectStrategy,
 )
-from saealib.strategies import (
+from saealib.strategy import (
     GenerationBasedStrategy as GenerationBasedStrategy,
 )
-from saealib.strategies import (
+from saealib.strategy import (
     IndividualBasedStrategy as IndividualBasedStrategy,
 )
-from saealib.strategies import (
+from saealib.strategy import (
     OptimizationStrategy as OptimizationStrategy,
 )
-from saealib.strategies import (
+from saealib.strategy import (
     PreSelectionStrategy as PreSelectionStrategy,
 )
-from saealib.strategies import (
+from saealib.strategy import (
     SteadyStateStrategy as SteadyStateStrategy,
 )
 from saealib.surrogate import (
-    RMSE as RMSE,
-)
-from saealib.surrogate import (
-    AccuracyBasedSurrogateSwitcher as AccuracyBasedSurrogateSwitcher,
-)
-from saealib.surrogate import (
-    AccuracyEvaluator as AccuracyEvaluator,
-)
-from saealib.surrogate import (
-    ArchiveObjectiveSet as ArchiveObjectiveSet,
-)
-from saealib.surrogate import (
     ComparisonSurrogate as ComparisonSurrogate,
-)
-from saealib.surrogate import (
-    CompositeSurrogateManager as CompositeSurrogateManager,
-)
-from saealib.surrogate import (
-    ConstraintObjectiveSet as ConstraintObjectiveSet,
-)
-from saealib.surrogate import (
-    FeasibilityClassificationSet as FeasibilityClassificationSet,
-)
-from saealib.surrogate import (
-    GenCtrlSwitcher as GenCtrlSwitcher,
-)
-from saealib.surrogate import (
-    GlobalSurrogateManager as GlobalSurrogateManager,
-)
-from saealib.surrogate import (
-    HeldOutAccuracyEvaluator as HeldOutAccuracyEvaluator,
-)
-from saealib.surrogate import (
-    KFoldAccuracyEvaluator as KFoldAccuracyEvaluator,
-)
-from saealib.surrogate import (
-    KNNConstraintObjectiveSet as KNNConstraintObjectiveSet,
-)
-from saealib.surrogate import (
-    KNNObjectiveSet as KNNObjectiveSet,
-)
-from saealib.surrogate import (
-    LevelBasedSet as LevelBasedSet,
-)
-from saealib.surrogate import (
-    LocalSurrogateManager as LocalSurrogateManager,
-)
-from saealib.surrogate import (
-    LOOAccuracyEvaluator as LOOAccuracyEvaluator,
-)
-from saealib.surrogate import (
-    ManagerSwitcher as ManagerSwitcher,
-)
-from saealib.surrogate import (
-    NearestRows as NearestRows,
-)
-from saealib.surrogate import (
-    PairwiseComparisonSet as PairwiseComparisonSet,
-)
-from saealib.surrogate import (
-    PairwiseSurrogateManager as PairwiseSurrogateManager,
-)
-from saealib.surrogate import (
-    PerCandidate as PerCandidate,
 )
 from saealib.surrogate import (
     PerObjectiveSurrogate as PerObjectiveSurrogate,
@@ -1174,13 +1139,7 @@ from saealib.surrogate import (
     PredictionChannel as PredictionChannel,
 )
 from saealib.surrogate import (
-    R2Score as R2Score,
-)
-from saealib.surrogate import (
     RBFSurrogate as RBFSurrogate,
-)
-from saealib.surrogate import (
-    ReferencePointComparisonSet as ReferencePointComparisonSet,
 )
 from saealib.surrogate import (
     RegressionSurrogate as RegressionSurrogate,
@@ -1216,64 +1175,139 @@ from saealib.surrogate import (
     SklearnXGBSurrogate as SklearnXGBSurrogate,
 )
 from saealib.surrogate import (
-    SpearmanCorrelation as SpearmanCorrelation,
-)
-from saealib.surrogate import (
-    StrategySwitcher as StrategySwitcher,
-)
-from saealib.surrogate import (
     Surrogate as Surrogate,
-)
-from saealib.surrogate import (
-    SurrogateAccuracy as SurrogateAccuracy,
-)
-from saealib.surrogate import (
-    SurrogateAccuracyMetric as SurrogateAccuracyMetric,
-)
-from saealib.surrogate import (
-    SurrogateManager as SurrogateManager,
 )
 from saealib.surrogate import (
     SurrogatePrediction as SurrogatePrediction,
 )
 from saealib.surrogate import (
-    TopKBipartitionSet as TopKBipartitionSet,
-)
-from saealib.surrogate import (
     TorchSurrogate as TorchSurrogate,
 )
-from saealib.surrogate import (
-    TrainingData as TrainingData,
+from saealib.surrogate.accuracy_evaluator import (
+    AccuracyEvaluator as AccuracyEvaluator,
 )
-from saealib.surrogate import (
-    TrainingSet as TrainingSet,
+from saealib.surrogate.accuracy_evaluator import (
+    HeldOutAccuracyEvaluator as HeldOutAccuracyEvaluator,
 )
-from saealib.surrogate import (
+from saealib.surrogate.accuracy_evaluator import (
+    KFoldAccuracyEvaluator as KFoldAccuracyEvaluator,
+)
+from saealib.surrogate.accuracy_evaluator import (
+    LOOAccuracyEvaluator as LOOAccuracyEvaluator,
+)
+from saealib.surrogate.accuracy_evaluator import (
+    SurrogateAccuracy as SurrogateAccuracy,
+)
+from saealib.surrogate.fit_scope import (
+    PerCandidate as PerCandidate,
+)
+from saealib.surrogate.manager import (
+    CompositeSurrogateManager as CompositeSurrogateManager,
+)
+from saealib.surrogate.manager import (
+    GlobalSurrogateManager as GlobalSurrogateManager,
+)
+from saealib.surrogate.manager import (
+    LocalSurrogateManager as LocalSurrogateManager,
+)
+from saealib.surrogate.manager import (
+    PairwiseSurrogateManager as PairwiseSurrogateManager,
+)
+from saealib.surrogate.manager import (
+    SurrogateManager as SurrogateManager,
+)
+from saealib.surrogate.manager import (
     product_combine as product_combine,
 )
-from saealib.surrogate import (
+from saealib.surrogate.manager import (
     rank_weighted_combine as rank_weighted_combine,
 )
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.metric import (
+    RMSE as RMSE,
+)
+from saealib.surrogate.metric import (
+    R2Score as R2Score,
+)
+from saealib.surrogate.metric import (
+    SpearmanCorrelation as SpearmanCorrelation,
+)
+from saealib.surrogate.metric import (
+    SurrogateAccuracyMetric as SurrogateAccuracyMetric,
+)
+from saealib.surrogate.rbf_kernel import (
     CubicKernel as CubicKernel,
 )
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.rbf_kernel import (
     GaussianKernel as GaussianKernel,
 )
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.rbf_kernel import (
     LinearKernel as LinearKernel,
 )
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.rbf_kernel import (
     MaternKernel as MaternKernel,
 )
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.rbf_kernel import (
     MultiquadricKernel as MultiquadricKernel,
 )
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.rbf_kernel import (
     RBFKernel as RBFKernel,
 )
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.rbf_kernel import (
     ThinPlateSplineKernel as ThinPlateSplineKernel,
+)
+from saealib.surrogate.rows import (
+    NearestRows as NearestRows,
+)
+from saealib.surrogate.switcher import (
+    AccuracyBasedSurrogateSwitcher as AccuracyBasedSurrogateSwitcher,
+)
+from saealib.surrogate.switcher import (
+    GenCtrlSwitcher as GenCtrlSwitcher,
+)
+from saealib.surrogate.switcher import (
+    ManagerSwitcher as ManagerSwitcher,
+)
+from saealib.surrogate.switcher import (
+    StrategySwitcher as StrategySwitcher,
+)
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet as ArchiveObjectiveSet,
+)
+from saealib.surrogate.training_set import (
+    ConstraintObjectiveSet as ConstraintObjectiveSet,
+)
+from saealib.surrogate.training_set import (
+    FeasibilityClassificationSet as FeasibilityClassificationSet,
+)
+from saealib.surrogate.training_set import (
+    KNNConstraintObjectiveSet as KNNConstraintObjectiveSet,
+)
+from saealib.surrogate.training_set import (
+    KNNObjectiveSet as KNNObjectiveSet,
+)
+from saealib.surrogate.training_set import (
+    LevelBasedSet as LevelBasedSet,
+)
+from saealib.surrogate.training_set import (
+    PairwiseComparisonSet as PairwiseComparisonSet,
+)
+from saealib.surrogate.training_set import (
+    ReferencePointComparisonSet as ReferencePointComparisonSet,
+)
+from saealib.surrogate.training_set import (
+    TopKBipartitionSet as TopKBipartitionSet,
+)
+from saealib.surrogate.training_set import (
+    TrainingData as TrainingData,
+)
+from saealib.surrogate.training_set import (
+    TrainingSet as TrainingSet,
+)
+from saealib.survivor_selection import (
+    SurvivorSelection as SurvivorSelection,
+)
+from saealib.survivor_selection import (
+    TruncationSelection as TruncationSelection,
 )
 from saealib.termination import (
     Termination as Termination,
@@ -1296,16 +1330,16 @@ from saealib.termination import (
 from saealib.termination import (
     stalled as stalled,
 )
-from saealib.transforms import (
+from saealib.transform import (
     BoundsScaling as BoundsScaling,
 )
-from saealib.transforms import (
+from saealib.transform import (
     LogTransform as LogTransform,
 )
-from saealib.transforms import (
+from saealib.transform import (
     RangeScaling as RangeScaling,
 )
-from saealib.transforms import (
+from saealib.transform import (
     StandardScaling as StandardScaling,
 )
 from saealib.variables import (

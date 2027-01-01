@@ -77,6 +77,11 @@ from saealib.acquisition import (
 )
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
+from saealib.evaluation_planner import (
+    EvaluateAll,
+    TopKEvaluation,
+    _StrategyTopKPlanner,
+)
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -94,30 +99,29 @@ from saealib.feedback import (
     NoFeedback,
     TrueOnlyFeedback,
 )
-from saealib.initializers import GenomeInitializer
-from saealib.initializers import RandomInitializer as DrivenRandom
-from saealib.planning import (
-    EvaluateAll,
-    TopKEvaluation,
-    _StrategyTopKPlanner,
-)
+from saealib.initializer import GenomeInitializer
+from saealib.initializer import RandomInitializer as DrivenRandom
 from saealib.population import Population, PopulationAttribute
 from saealib.surrogate import (
-    CompositeSurrogateManager,
-    ConstraintObjectiveSet,
-    FeasibilityClassificationSet,
-    GlobalSurrogateManager,
-    KNNObjectiveSet,
-    LocalSurrogateManager,
-    PairwiseSurrogateManager,
     RBFSurrogate,
     SklearnGPRSurrogate,
     SklearnRFCClassificationSurrogate,
+)
+from saealib.surrogate.manager import (
+    CompositeSurrogateManager,
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+    PairwiseSurrogateManager,
+    product_combine,
+)
+from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import (
+    ConstraintObjectiveSet,
+    FeasibilityClassificationSet,
+    KNNObjectiveSet,
     TopKBipartitionSet,
 )
-from saealib.surrogate.manager import product_combine
-from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
 class _ScoreAcquisition(AcquisitionFunction):

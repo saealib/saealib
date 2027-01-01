@@ -32,7 +32,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.evaluators import EvaluationResult
+from saealib.evaluator import EvaluationResult
 from saealib.exceptions import ValidationError
 from saealib.population.population import (
     _CONSTRAINT_SOURCE_CODES,
@@ -43,7 +43,7 @@ from saealib.population.population import (
 from saealib.registry import register
 
 if TYPE_CHECKING:
-    from saealib.comparators import Comparator
+    from saealib.comparator import Comparator
     from saealib.population import Population
     from saealib.problem import Problem
 

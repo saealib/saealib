@@ -293,13 +293,13 @@ def _measured(
 
 def _declared_channel_kind(outer: Any, name: str) -> str | None:
     """Return what the manager around the surrogate explicitly declares for ``name``."""
-    from saealib.surrogate.manager import (
+    from saealib.surrogate._manager import (
         _FROM_TRAINING_SET,
         _KIND_NAMES,
         _PREDICTS,
-        SurrogateManager,
         _stated_kind,
     )
+    from saealib.surrogate.manager import SurrogateManager
 
     frame = outer
     while frame is not None and getattr(frame, "_open", False):
@@ -437,7 +437,8 @@ def _select_rows(
     run: Any, component: Any, binding: Any, call: _Arguments, outer: Any
 ) -> Any:
     """Give one row selector its own distances in its own coordinates."""
-    from saealib.surrogate.learning import Data, _distances
+    from saealib.surrogate._learning import _distances
+    from saealib.surrogate.training_set import Data
 
     data = call.get("data")
     if not isinstance(data, Data):

@@ -21,7 +21,7 @@ from saealib.callback import ConfigurationCommittedEvent
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.position import Position
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus

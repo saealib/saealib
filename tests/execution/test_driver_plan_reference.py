@@ -23,7 +23,7 @@ from _support.polling_evaluators import PollEvaluator
 from _support.strategy_nodes import RefillingStrategy
 from _support.warnings import allows_skipped_evaluation
 
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,

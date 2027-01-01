@@ -10,12 +10,14 @@ from saealib import RBFSurrogate, SklearnGPRSurrogate, ValidationError
 from saealib.component.config import build_from_spec, capture_configuration
 from saealib.component.tree import build_tree
 from saealib.registry import build, to_spec
-from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GaussianKernel,
-    GlobalSurrogateManager,
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.transform import (
+    BoundsScaling,
+    LogTransform,
+    StandardScaling,
 )
-from saealib.transforms import BoundsScaling, LogTransform, StandardScaling
 
 
 def _surrogate(**setting: Any) -> RBFSurrogate:

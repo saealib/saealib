@@ -96,7 +96,7 @@ Comparatorは`Optimizer(problem, comparator=...)`で渡します。
 
 ```python
 from saealib import Optimizer, max_fe
-from saealib.comparators import HypervolumeComparator
+from saealib.comparator import HypervolumeComparator
 
 optimizer = Optimizer(
     problem,
@@ -125,7 +125,8 @@ front_f = result.f
 最終結果にはParetoArchiveを直接読むのではなく`result.x`/`result.f`または`result.front()`を使います。
 
 ```python
-from saealib.comparators import FeasibilityFirst, ParetoComparator
+from saealib.comparator.constraint_rule import FeasibilityFirst
+from saealib.comparator import ParetoComparator
 
 front_x, front_f = result.front()
 relaxed_x, relaxed_f = result.front(
@@ -136,7 +137,7 @@ relaxed_x, relaxed_f = result.front(
 任意の目的値配列からParetoフロントを計算するには、`non_dominated_sort`を直接使えます。
 
 ```python
-from saealib.comparators import non_dominated_sort
+from saealib.comparator import non_dominated_sort
 
 archive_f = result.ctx.archive.get_array("f")
 ranks, fronts = non_dominated_sort(archive_f, direction=problem.direction)

@@ -22,11 +22,15 @@ from saealib import (
     SerialEvaluator,
     max_fe,
 )
+from saealib.evaluation_planner import (
+    EvaluateAll,
+    RatioEvaluation,
+    TopKEvaluation,
+)
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import StepStatus
-from saealib.planning import EvaluateAll, RatioEvaluation, TopKEvaluation
 from saealib.population import Population, PopulationAttribute
-from saealib.surrogate import SurrogateManager
+from saealib.surrogate.manager import SurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 
 

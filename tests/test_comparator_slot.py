@@ -6,10 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from saealib.comparators import (
-    FeasibilityFirst,
-    SingleObjectiveComparator,
-)
+from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.registry import build, to_spec
 
 _SRC = Path(__file__).parents[1] / "src" / "saealib"

@@ -54,7 +54,12 @@ from saealib import (
     max_gen,
 )
 from saealib.component.position import Position
-from saealib.evaluators import (
+from saealib.evaluation_planner import (
+    FidelityEvaluation,
+    FidelityPromotion,
+    RepeatedEvaluation,
+)
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationResult,
     EvaluationStatus,
@@ -69,11 +74,6 @@ from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus
-from saealib.planning import (
-    FidelityEvaluation,
-    FidelityPromotion,
-    RepeatedEvaluation,
-)
 
 
 class _RequestOffsetMixin(ScriptedEvaluator):

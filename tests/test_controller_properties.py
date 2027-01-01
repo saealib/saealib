@@ -23,7 +23,7 @@ from saealib import (
     ThresholdController,
     linear_epsilon_schedule,
 )
-from saealib.surrogate.accuracy import SurrogateAccuracy
+from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
 
 _METRICS = ("spearman", "r2", "rmse")
 _VALUES = (-1.5, -0.2, 0.0, 0.25, 0.5, 0.9, 1.0, 2.0)

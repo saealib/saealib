@@ -13,7 +13,7 @@ from saealib._observations import (
     ObservationRecords,
     ObservationSchema,
 )
-from saealib.evaluators import EvaluationResult
+from saealib.evaluator import EvaluationResult
 from saealib.feedback import (
     MISSING_VALUE_FALLBACK_POLICY,
     ComparatorWorstFallback,

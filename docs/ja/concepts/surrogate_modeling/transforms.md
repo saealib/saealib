@@ -106,7 +106,10 @@ class ScaledRBF(RBFSurrogate):
 
 ```python
 import numpy as np
-from saealib.transforms import Scaling, Transform
+from saealib.transform import (
+    Scaling,
+    Transform,
+)
 
 
 class SquareRoot(Transform):
@@ -133,5 +136,5 @@ class MedianScaling(Scaling):
 - {py:class}`saealib.RangeScaling`
 - {py:class}`saealib.StandardScaling`
 - {py:class}`saealib.LogTransform`
-- {py:class}`saealib.transforms.Transform`
-- {py:class}`saealib.transforms.Scaling`
+- {py:class}`saealib.transform.Transform`
+- {py:class}`saealib.transform.Scaling`

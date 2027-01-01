@@ -29,17 +29,21 @@ from saealib import (
 )
 from saealib.acquisition import WinRateAcquisition
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
     ComparisonSurrogate,
-    GaussianKernel,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
-    PairwiseComparisonSet,
-    PairwiseSurrogateManager,
-    SurrogateManager,
     SurrogatePrediction,
 )
-from saealib.transforms import RangeScaling
+from saealib.surrogate.manager import (
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+    PairwiseSurrogateManager,
+    SurrogateManager,
+)
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
+    PairwiseComparisonSet,
+)
+from saealib.transform import RangeScaling
 
 SCALE = np.array([3.0, 1.0])
 COUNTED: list[np.ndarray] = []

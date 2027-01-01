@@ -15,12 +15,12 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib.algorithms.genome_ga import GenomeGA
-from saealib.algorithms.pso import PSO
+from saealib.algorithm.genome_ga import GenomeGA
+from saealib.algorithm.pso import PSO
 from saealib.crossover import OrderCrossover
 from saealib.execution.driving import Optimizer
 from saealib.execution.observation import OptimizationState
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer,
     RandomInitializer,
 )
@@ -119,7 +119,7 @@ def test_genome_initializer_uses_genome_storage(
 
 def test_public_initializer_supplies_the_initial_rows(checked_runtime):
     from saealib import Initializer
-    from saealib.initializers import Initializer as ExecutionInitializer
+    from saealib.initializer import Initializer as ExecutionInitializer
 
     assert Initializer is ExecutionInitializer
 

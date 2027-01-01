@@ -21,16 +21,23 @@ from saealib import (
     InequalityConstraint,
     Problem,
 )
-from saealib.surrogate import (
+from saealib.surrogate import SurrogatePrediction
+from saealib.surrogate.accuracy_evaluator import (
     KFoldAccuracyEvaluator,
-    LocalSurrogateManager,
     LOOAccuracyEvaluator,
-    SurrogatePrediction,
+)
+from saealib.surrogate.manager import LocalSurrogateManager
+from saealib.surrogate.training_set import (
+    KNNConstraintObjectiveSet,
+    KNNObjectiveSet,
     TrainingData,
     TrainingSet,
 )
-from saealib.surrogate.training_set import KNNConstraintObjectiveSet, KNNObjectiveSet
-from saealib.transforms import BoundsScaling, LogTransform, StandardScaling
+from saealib.transform import (
+    BoundsScaling,
+    LogTransform,
+    StandardScaling,
+)
 
 
 def _optimizer(training_set: TrainingSet, **options: Any) -> Any:

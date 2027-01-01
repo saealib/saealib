@@ -12,8 +12,6 @@ from saealib.acquisition import PointwiseAcquisition
 from saealib.exceptions import ConfigurationError
 from saealib.surrogate import (
     ComparisonSurrogate,
-    Data,
-    GaussianKernel,
     PerObjectiveSurrogate,
     PostFitSurrogate,
     RBFSurrogate,
@@ -23,6 +21,8 @@ from saealib.surrogate import (
     SurrogatePrediction,
     TorchSurrogate,
 )
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import Data
 
 
 def _target(name: str = "f[0]", levels: Any = None) -> SimpleNamespace:

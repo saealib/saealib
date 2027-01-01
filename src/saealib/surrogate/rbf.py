@@ -20,7 +20,7 @@ from saealib.surrogate.base import (
     _regression_targets_check,
 )
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf_kernels import RBFKernel
+from saealib.surrogate.rbf_kernel import RBFKernel
 
 logger = logging.getLogger(__name__)
 

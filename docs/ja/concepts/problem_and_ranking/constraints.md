@@ -31,7 +31,10 @@ Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`�
 ```python
 import numpy as np
 from saealib import GlobalSurrogateManager, SklearnRFCClassificationSurrogate
-from saealib.surrogate import TrainingData, TrainingSet
+from saealib.surrogate.training_set import (
+    TrainingData,
+    TrainingSet,
+)
 
 
 class ConstraintFeasibilitySet(TrainingSet):

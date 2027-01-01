@@ -20,20 +20,20 @@ from saealib.execution._bindings import (
     _strategy_accepts_slot,
 )
 from saealib.execution.driving import Optimizer
-from saealib.initializers import LHSInitializer
+from saealib.initializer import LHSInitializer
 from saealib.problem import Problem
 from saealib.result import Result
-from saealib.strategies.gb import GenerationBasedStrategy
-from saealib.strategies.ib import IndividualBasedStrategy
-from saealib.strategies.ps import PreSelectionStrategy
+from saealib.strategy.gb import GenerationBasedStrategy
+from saealib.strategy.ib import IndividualBasedStrategy
+from saealib.strategy.ps import PreSelectionStrategy
 from saealib.surrogate.manager import SurrogateManager
 from saealib.termination import max_fe as max_fe_cond
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from saealib.algorithms.base import Algorithm
-    from saealib.strategies.base import OptimizationStrategy
+    from saealib.algorithm.base import Algorithm
+    from saealib.strategy.base import OptimizationStrategy
     from saealib.surrogate.base import Surrogate
     from saealib.termination import Termination, TerminationCondition
 

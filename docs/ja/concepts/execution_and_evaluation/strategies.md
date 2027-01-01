@@ -73,7 +73,7 @@ Plannerがスコアを必要とする場合（`RatioEvaluation`、`TopKEvaluatio
 ## 独自Strategyの実装方法
 
 `OptimizationStrategy`を継承し、`propose()`と`apply_results()`を実装します。
-`Proposal`、`ProposalResults`、`Progress`は`saealib.execution.driving`で定義されています。公開パッケージは`OptimizationStrategy`をルートと`saealib.strategies`から公開します。
+`Proposal`、`ProposalResults`、`Progress`は`saealib.execution.driving`で定義されています。公開パッケージは`OptimizationStrategy`をルートと`saealib.strategy`から公開します。
 
 ```python
 import numpy as np

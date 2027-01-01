@@ -51,16 +51,17 @@ from saealib.acquisition import (
     ProbabilityOfFeasibility,
 )
 from saealib.acquisition.ehvi import EHVIAcquisition
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
 from saealib.component import Component
 from saealib.crossover import CrossoverCategorical, CrossoverIntegerSBX
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution import driving
 from saealib.execution.driving import StepStatus
 from saealib.registry import build, register, to_spec
-from saealib.strategies import OptimizationStrategy
-from saealib.surrogate import KNNObjectiveSet, PerObjectiveSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.strategy import OptimizationStrategy
+from saealib.surrogate import PerObjectiveSurrogate
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import KNNObjectiveSet
 from saealib.termination import max_gen
 
 
@@ -765,7 +766,7 @@ def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
     assert (
         saved["strategy"]["params"].get("evaluation_planner") is None
         or saved["strategy"]["params"]["evaluation_planner"]["type"]
-        == "saealib.planning._StrategyRatioPlanner"
+        == "saealib.evaluation_planner._StrategyRatioPlanner"
     )
 
 
@@ -1242,7 +1243,7 @@ def test_problem_file_seed_is_refused_but_components_merge_with_preset(
         problem_only
         + textwrap.dedent(
             """
-            from saealib.strategies.gb import GenerationBasedStrategy
+            from saealib.strategy.gb import GenerationBasedStrategy
             from saealib.termination import Termination, max_fe
             strategy = GenerationBasedStrategy(gen_ctrl=7)
             termination = Termination(max_fe(30))

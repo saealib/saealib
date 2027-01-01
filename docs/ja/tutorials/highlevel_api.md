@@ -82,7 +82,7 @@ print(archive.get_array("x"))
 `result.best()` は1つの解を、`result.front()` は非劣解の集合を返します。どちらも `criterion` に `Comparator` を受け取り、省略時は既定の基準を使います。既定の基準は実行可能解を優先し、実行可能性は制約ごとの違反量（不等式は`0.0`、等式はその`tolerance`）で判定したうえでPareto支配を使います。実行可能な解が1つもない場合、既定の基準では単目的は`cv`が最小の最初の行を、多目的は`cv`が最小の行のうち非劣な解を使います。明示した基準では独自の制約規則を保ち、規則の段が最小の行をその基準で順位付けします。どちらの基準も、結果のProblemの方向に従います。
 
 ```python
-from saealib.comparators import ParetoComparator
+from saealib.comparator import ParetoComparator
 
 best_x, best_f = result.best()
 front_x, front_f = result.front()

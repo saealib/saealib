@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from _support.runtime_control import run_runtime_to_end
 
-import saealib.strategies.direct as direct_module
+import saealib.strategy.direct as direct_module
 from saealib import (
     GA,
     PSO,
@@ -26,10 +26,10 @@ from saealib import (
     max_gen,
     minimize,
 )
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.strategies import OptimizationStrategy as DrivingOptimizationStrategy
-from saealib.strategies.base import OptimizationStrategy as BaseOptimizationStrategy
+from saealib.strategy import OptimizationStrategy as DrivingOptimizationStrategy
+from saealib.strategy.base import OptimizationStrategy as BaseOptimizationStrategy
 
 
 def _sphere_problem() -> Problem:

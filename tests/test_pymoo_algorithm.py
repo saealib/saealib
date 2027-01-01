@@ -21,24 +21,22 @@ from saealib import (
     max_fe,
     minimize,
 )
-from saealib.algorithms.pymoo_algorithm import (
+from saealib.algorithm.pymoo_algorithm import (
     PymooAlgorithm,
     _assign_objectives,
     _build_pymoo_problem,
     _candidate_ids,
     _mirror_engine_population,
 )
-from saealib.comparators import (
-    FeasibilityFirst,
-    SingleObjectiveComparator,
-)
+from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.exceptions import ConfigurationError
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
-from saealib.strategies.direct import DirectStrategy
-from saealib.strategies.ps import PreSelectionStrategy
+from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.ps import PreSelectionStrategy
 
 DIM = 5
 N_POP = 10

@@ -17,8 +17,8 @@ from saealib._observations import (
     ObservationRecords,
     ObservationSchema,
 )
-from saealib.comparators import SingleObjectiveComparator
-from saealib.evaluators import (
+from saealib.comparator import SingleObjectiveComparator
+from saealib.evaluator import (
     EvaluationResult,
     SerialEvaluator,
 )

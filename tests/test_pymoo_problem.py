@@ -8,7 +8,7 @@ from pymoo.core.problem import Problem as PmProb
 from pymoo.problems import get_problem
 
 from saealib import minimize
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ValidationError
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
 from saealib.problem.pymoo_problem import PymooProblem

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from saealib.planning import (
+from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlanner,
     FidelityEvaluation,

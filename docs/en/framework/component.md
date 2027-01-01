@@ -239,7 +239,7 @@ The library copies the values of custom columns declared by components into `mai
 ```python
 import numpy as np
 import saealib as sl
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 
 
 class TwoArchives(Algorithm):

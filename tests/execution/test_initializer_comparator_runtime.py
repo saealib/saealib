@@ -20,18 +20,18 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.sticky import StickyList
 from _support.warnings import allows_skipped_evaluation
 
-import saealib.initializers.initializer as initializer_module
-from saealib.comparators import (
-    FeasibilityFirst,
+import saealib.initializer.initializer as initializer_module
+from saealib.comparator import (
     NSGA3Comparator,
     SingleObjectiveComparator,
     SPEA2Comparator,
 )
+from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.component._bindings import _BindingStore
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationResult,
     SerialEvaluator,
 )
@@ -42,7 +42,7 @@ from saealib.execution.driving import (
     Optimizer,
     StepStatus,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer,
     Initializer,
     LHSInitializer,

@@ -27,7 +27,10 @@ from saealib.callback import (
     GenerationEndEvent,
     GenerationStartEvent,
 )
-from saealib.comparators import ConstraintRule, FeasibilityFirst
+from saealib.comparator.constraint_rule import (
+    ConstraintRule,
+    FeasibilityFirst,
+)
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.registry import build, to_spec
 

@@ -21,15 +21,15 @@ from saealib.component.position import Position
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.surrogate import (
-    CompositeSurrogateManager,
     RBFSurrogate,
     SklearnGPRSurrogate,
 )
 from saealib.surrogate.manager import (
+    CompositeSurrogateManager,
     SurrogateManager,
     product_combine,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 _CODES = frozenset(
     {

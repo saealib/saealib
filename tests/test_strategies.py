@@ -1,7 +1,7 @@
 """Independent strategy configuration checks."""
 
-from saealib.strategies.gb import GenerationBasedStrategy
-from saealib.strategies.ps import PreSelectionStrategy
+from saealib.strategy.gb import GenerationBasedStrategy
+from saealib.strategy.ps import PreSelectionStrategy
 
 
 def test_gen_ctrl_stored() -> None:

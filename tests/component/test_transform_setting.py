@@ -11,8 +11,8 @@ from typing import Any, ClassVar
 import pytest
 
 from saealib import ConfigurationError, RBFSurrogate, ValidationError
-from saealib.surrogate import GaussianKernel
-from saealib.transforms import (
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.transform import (
     BoundsScaling,
     LogTransform,
     RangeScaling,

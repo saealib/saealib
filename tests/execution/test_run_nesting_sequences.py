@@ -35,8 +35,8 @@ from saealib import (
     ReplaceComponent,
     SerialEvaluator,
 )
+from saealib.evaluation_planner import EvaluationPlan
 from saealib.execution.driving import StepStatus
-from saealib.planning import EvaluationPlan
 
 PROBLEMS = st.sampled_from(("shared", "derived", "other"))
 

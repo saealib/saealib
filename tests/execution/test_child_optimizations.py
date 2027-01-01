@@ -22,7 +22,7 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 class _NoOp(OptimizationStrategy):

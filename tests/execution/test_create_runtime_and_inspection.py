@@ -23,7 +23,7 @@ from saealib.component import Component
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.parameters import runtime_parameters
 from saealib.diagnostics import Severity
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError
 from saealib.execution import Runtime as ExecutionRuntime
 from saealib.execution.commit import ReplaceComponent, SetParameter

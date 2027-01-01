@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from saealib.comparators import ParetoDominator
+from saealib.comparator.dominator import ParetoDominator
 from saealib.exceptions import ValidationError
 from saealib.indicators.weight_vectors import uniform_weight_vectors
 
@@ -387,7 +387,7 @@ def hypervolume_contributions(
         Per-objective optimisation direction: ``+1`` to maximise, ``-1``
         to minimise.  ``None`` defaults to all-minimise (equivalent to
         ``np.full(n_obj, -1.0)``).  Same convention as
-        :func:`saealib.comparators.spea2_fitness`.
+        :func:`saealib.comparator.spea2_fitness`.
     margin : float, optional
         Fractional padding used when auto-computing the reference point.
         For each objective axis the auto reference is placed at

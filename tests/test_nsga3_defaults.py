@@ -2,7 +2,7 @@ import inspect
 
 import numpy as np
 
-from saealib.comparators.comparators import (
+from saealib.comparator import (
     Comparator,
     NSGA3Comparator,
     RNSGA2Comparator,

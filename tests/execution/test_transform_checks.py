@@ -11,11 +11,9 @@ from _support.transform_probes import probe_optimizer, probe_problem
 
 from saealib import ConfigurationError
 from saealib.acquisition import WinRateAcquisition
-from saealib.surrogate import (
-    PairwiseComparisonSet,
-    PairwiseSurrogateManager,
-)
-from saealib.transforms import (
+from saealib.surrogate.manager import PairwiseSurrogateManager
+from saealib.surrogate.training_set import PairwiseComparisonSet
+from saealib.transform import (
     BoundsScaling,
     LogTransform,
     RangeScaling,

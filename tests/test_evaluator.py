@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from saealib import EvaluationResult, Evaluator, SerialEvaluator
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationQuery,
     EvaluationRequest,
     EvaluationStatus,
@@ -482,7 +482,7 @@ def test_joblib_adapter_retries_and_async_match_serial(checked_runtime) -> None:
         TruncationSelection,
         max_gen,
     )
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     results = []
     for kind in ("serial", "joblib", "async"):

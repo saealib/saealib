@@ -18,7 +18,7 @@ from saealib.surrogate.base import (
     _regression_targets_check,
 )
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.transforms import StandardScaling
+from saealib.transform import StandardScaling
 
 
 def _estimator_params(value: Any, *, deep: bool) -> Mapping[str, Any] | None:

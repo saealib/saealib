@@ -25,11 +25,14 @@ from saealib import (
     max_gen,
 )
 from saealib.component.position import Position
-from saealib.controllers import SmoothedController, StagnationController
+from saealib.controller import (
+    SmoothedController,
+    StagnationController,
+)
 from saealib.exceptions import ValidationError
 from saealib.execution.observation import OptimizationState
 from saealib.registry import build, to_spec
-from saealib.surrogate.accuracy import SurrogateAccuracy
+from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
 
 
 def _measured(state: Any) -> float:

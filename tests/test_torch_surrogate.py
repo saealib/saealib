@@ -33,8 +33,9 @@ from saealib.execution._random_streams import (
 )
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
-from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
+from saealib.surrogate.accuracy_evaluator import KFoldAccuracyEvaluator
 from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.metric import RMSE
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.torch_surrogate import TorchSurrogate
 

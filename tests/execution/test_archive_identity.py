@@ -19,13 +19,13 @@ from saealib import (
     max_gen,
 )
 from saealib.crossover.crossover import Crossover
-from saealib.evaluators import EvaluationQuery
+from saealib.evaluator import EvaluationQuery
 from saealib.exceptions import ValidationError
 from saealib.execution._driver import _copy_collection
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import StepStatus
-from saealib.initializers import GenomeInitializer
-from saealib.initializers import RandomInitializer as DrivenRandomInitializer
+from saealib.initializer import GenomeInitializer
+from saealib.initializer import RandomInitializer as DrivenRandomInitializer
 from saealib.mutation.mutation import Mutation
 from saealib.population.genome import (
     DenseVectorBatch,
@@ -34,7 +34,7 @@ from saealib.population.genome import (
 )
 from saealib.space import ObjectSpace, VectorSpace
 from saealib.space.space import RepresentationSpec, ValidationResult
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.direct import DirectStrategy
 
 
 def _vector_problem(atol: float, rtol: float = 0.0) -> Problem:

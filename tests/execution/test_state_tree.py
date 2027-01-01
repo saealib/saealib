@@ -27,7 +27,7 @@ from saealib import (
     SerialEvaluator,
     max_gen,
 )
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.component.position import Position
 from saealib.component.tree import ComponentTree
 from saealib.execution.driving import StepStatus

@@ -148,7 +148,7 @@ def test_multi_objective_best_uses_the_first_row_of_the_default_front():
 
 
 def test_front_uses_the_criterion_sorter_like_best():
-    from saealib.comparators import ParetoComparator
+    from saealib.comparator import ParetoComparator
 
     def inverted_sorter(f, direction=None, *, dominator=None):
         ranks = np.arange(len(f), dtype=int)[::-1]
@@ -195,7 +195,10 @@ def test_multi_objective_without_feasible_rows_uses_the_minimum_cv_front():
 
 
 def test_front_accepts_a_custom_criterion():
-    from saealib.comparators import ParetoComparator, WeightedSumComparator
+    from saealib.comparator import (
+        ParetoComparator,
+        WeightedSumComparator,
+    )
 
     state = _state(
         [[1, 9], [9, 1], [2, 2]],
@@ -204,7 +207,7 @@ def test_front_accepts_a_custom_criterion():
     )
     result = _result_from_observation(state)
 
-    from saealib.comparators import FeasibilityFirst
+    from saealib.comparator.constraint_rule import FeasibilityFirst
 
     _, relaxed = result.front(
         ParetoComparator(
@@ -220,11 +223,13 @@ def test_front_accepts_a_custom_criterion():
 
 
 def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
-    from saealib.comparators import (
-        ConstraintRule,
-        FeasibilityFirst,
+    from saealib.comparator import (
         ParetoComparator,
         SingleObjectiveComparator,
+    )
+    from saealib.comparator.constraint_rule import (
+        ConstraintRule,
+        FeasibilityFirst,
     )
 
     class IgnoreViolation(ConstraintRule):
@@ -285,7 +290,10 @@ def test_single_objective_without_feasible_rows_keeps_the_first_minimum_cv_row()
 
 
 def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
-    from saealib.comparators import SingleObjectiveComparator, WeightedSumComparator
+    from saealib.comparator import (
+        SingleObjectiveComparator,
+        WeightedSumComparator,
+    )
 
     state = _state([[100], [1]], [0.2, 0.2], [-1])
     result = _result_from_observation(state)

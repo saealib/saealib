@@ -6,10 +6,11 @@ import numpy as np
 import pytest
 from _support.component_fixtures import SlotComponent as _Undeclared
 
-from saealib.algorithms import (
+from saealib.algorithm import (
     GA,
     PSO,
     DeapGenerateUpdateAlgorithm,
+    DuplicateElimination,
     PymooAlgorithm,
 )
 from saealib.component import Component
@@ -29,7 +30,7 @@ from saealib.crossover import (
     PostCrossover,
 )
 from saealib.exceptions import ValidationError
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer,
     LHSInitializer,
     RandomInitializer,
@@ -45,12 +46,8 @@ from saealib.mutation import (
     SequenceMutation,
     SwapMutation,
 )
+from saealib.parent_selection import SequentialSelection
 from saealib.problem import Problem
-from saealib.selection import DuplicateElimination
-from saealib.selection.selection import (
-    SequentialSelection,
-    TruncationSelection,
-)
 from saealib.space import PermutationSpace, SequenceSpace, VectorSpace
 from saealib.space.representation import (
     Contained,
@@ -61,6 +58,7 @@ from saealib.space.representation import (
 from saealib.surrogate import PostFitComparisonSurrogate, PostFitSurrogate
 from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.survivor_selection import TruncationSelection
 
 
 class _NoneRequirement(Component):

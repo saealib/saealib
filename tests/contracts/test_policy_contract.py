@@ -5,16 +5,7 @@ from _support.feedback_fixtures import feedback_call_arguments
 
 from saealib.acquisition import AcquisitionResult
 from saealib.acquisition.mean import MeanPrediction
-from saealib.evaluators import EvaluationResult
-from saealib.exceptions import ValidationError
-from saealib.feedback import (
-    ComparatorWorstFallback,
-    MixedFeedback,
-    NoFeedback,
-    PredictedFeedback,
-    TrueOnlyFeedback,
-)
-from saealib.planning import (
+from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlan,
     FidelityEvaluation,
@@ -26,15 +17,24 @@ from saealib.planning import (
     select_ratio,
     select_top_k,
 )
+from saealib.evaluator import EvaluationResult
+from saealib.exceptions import ValidationError
+from saealib.feedback import (
+    ComparatorWorstFallback,
+    MixedFeedback,
+    NoFeedback,
+    PredictedFeedback,
+    TrueOnlyFeedback,
+)
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.strategies.direct import DirectStrategy
-from saealib.strategies.gb import GenerationBasedStrategy
-from saealib.strategies.ib import IndividualBasedStrategy
-from saealib.strategies.ps import PreSelectionStrategy
+from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.gb import GenerationBasedStrategy
+from saealib.strategy.ib import IndividualBasedStrategy
+from saealib.strategy.ps import PreSelectionStrategy
 from saealib.surrogate import PredictionChannel, SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _state() -> StandaloneState:

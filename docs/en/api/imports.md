@@ -39,19 +39,22 @@ from saealib.surrogate import RBFSurrogate
 from saealib.acquisition import MeanPrediction
 from saealib.mutation import MutationPolynomial
 from saealib.crossover import CrossoverSBX
-from saealib.selection import TournamentSelection
-from saealib.controllers import ThresholdController
-from saealib.evaluators import AsyncEvaluator, SerialEvaluator
-from saealib.strategies import IndividualBasedStrategy
+from saealib.parent_selection import TournamentSelection
+from saealib.controller import ThresholdController
+from saealib.evaluator import (
+    AsyncEvaluator,
+    SerialEvaluator,
+)
+from saealib.strategy import IndividualBasedStrategy
 ```
 
-The public namespaces are `saealib.acquisition`, `saealib.algorithms`,
-`saealib.benchmarks`, `saealib.callback`, `saealib.comparators`,
-`saealib.component`, `saealib.controllers`, `saealib.crossover`,
-`saealib.evaluators`, `saealib.execution`, `saealib.feedback`, `saealib.indicators`,
-`saealib.initializers`, `saealib.mutation`, `saealib.planning`,
-`saealib.population`, `saealib.problem`, `saealib.repair`, `saealib.selection`,
-`saealib.space`, `saealib.strategies`, `saealib.surrogate`,
+The public namespaces are `saealib.acquisition`, `saealib.algorithm`,
+`saealib.benchmarks`, `saealib.callback`, `saealib.comparator`,
+`saealib.component`, `saealib.controller`, `saealib.crossover`,
+`saealib.evaluator`, `saealib.execution`, `saealib.feedback`, `saealib.indicators`,
+`saealib.initializer`, `saealib.mutation`, `saealib.evaluation_planner`,
+`saealib.population`, `saealib.problem`, `saealib.repair`, `saealib.parent_selection`,
+`saealib.space`, `saealib.strategy`, `saealib.surrogate`,
 `saealib.termination`, and `saealib.variables`.
 
 Prefer the namespace or root export over a deeper module path when both are

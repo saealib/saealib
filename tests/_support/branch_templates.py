@@ -14,7 +14,7 @@ from saealib.component import Component
 from saealib.execution.driving import Optimizer, Proposal
 from saealib.population import Population
 from saealib.problem import Problem
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 class Caller(OptimizationStrategy):

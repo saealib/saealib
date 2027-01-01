@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from saealib.strategies.base import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.base import OptimizationStrategy
+from saealib.strategy.direct import DirectStrategy
 
 
 class TestDirectStrategy:
@@ -22,6 +22,6 @@ def test_importable_from_top_level():
 
 
 def test_importable_from_strategies():
-    import saealib.strategies as m
+    import saealib.strategy as m
 
     assert m.DirectStrategy is DirectStrategy

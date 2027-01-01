@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from saealib.evaluators import request_origin_kind
+from saealib.evaluator import request_origin_kind
 from saealib.execution.history import (
     History,
     _arrival_record_key,

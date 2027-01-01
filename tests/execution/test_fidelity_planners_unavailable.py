@@ -32,6 +32,9 @@ from saealib import (
     minimize,
 )
 from saealib.component.position import Position
+from saealib.evaluation_planner import EvaluationPlanner
+from saealib.evaluation_planner import FidelityEvaluation as PlanningFidelityEvaluation
+from saealib.evaluation_planner import FidelityPromotion as PlanningFidelityPromotion
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -41,15 +44,6 @@ from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
-from saealib.planning import (
-    EvaluationPlanner,
-)
-from saealib.planning import (
-    FidelityEvaluation as PlanningFidelityEvaluation,
-)
-from saealib.planning import (
-    FidelityPromotion as PlanningFidelityPromotion,
-)
 from saealib.registry import build, to_spec
 
 _MESSAGE_PARTS = (

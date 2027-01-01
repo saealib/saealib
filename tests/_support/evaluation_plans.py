@@ -6,8 +6,8 @@ from typing import Any
 
 import numpy as np
 
+from saealib.evaluation_planner import EvaluationPlanner
 from saealib.execution._ledger import EvaluationPlan, PlannedEvaluation
-from saealib.planning import EvaluationPlanner
 from saealib.population import Population
 
 

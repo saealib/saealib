@@ -54,7 +54,7 @@ PERMANENT: dict[tuple[str, str, str], AllowlistEntry] = {
         runtime_only=True,
     ),
     (
-        "algorithms/pymoo_algorithm.py",
+        "algorithm/pymoo_algorithm.py",
         "_initialize_engine",
         "runtime-creation",
     ): AllowlistEntry(
@@ -63,7 +63,7 @@ PERMANENT: dict[tuple[str, str, str], AllowlistEntry] = {
         runtime_only=True,
     ),
     (
-        "algorithms/pymoo_algorithm.py",
+        "algorithm/pymoo_algorithm.py",
         "_simulated_population_size",
         "runtime-creation",
     ): AllowlistEntry(

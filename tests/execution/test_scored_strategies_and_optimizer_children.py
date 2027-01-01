@@ -26,9 +26,9 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _sphere_problem() -> Problem:

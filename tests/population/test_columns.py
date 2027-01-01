@@ -7,7 +7,7 @@ import pickle
 import numpy as np
 import pytest
 
-from saealib.comparators import NSGA2Comparator
+from saealib.comparator import NSGA2Comparator
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 

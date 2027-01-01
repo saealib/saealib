@@ -83,7 +83,8 @@ from saealib import (
 from saealib.benchmarks import zdt1
 from saealib.crossover import CrossoverSBX
 from saealib.mutation import MutationPolynomial
-from saealib.selection import TournamentSelection, TruncationSelection
+from saealib.parent_selection import TournamentSelection
+from saealib.survivor_selection import TruncationSelection
 from saealib.termination import max_fe
 
 

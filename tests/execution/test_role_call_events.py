@@ -39,7 +39,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.islands import Islands
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 def test_role_call_events_reach_the_root_with_positions() -> None:

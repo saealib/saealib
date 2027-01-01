@@ -20,12 +20,12 @@ from saealib import (
     ReplaceComponent,
     max_gen,
 )
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.callback import PostAskEvent
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import StepStatus
-from saealib.initializers import GenomeInitializer
+from saealib.initializer import GenomeInitializer
 from saealib.population import (
     PermutationBatch,
     Population,

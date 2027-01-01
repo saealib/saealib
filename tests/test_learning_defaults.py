@@ -58,28 +58,36 @@ from saealib.execution.preparation import preparation_diagnostics
 from saealib.registry import to_spec
 from saealib.space import PermutationSpace
 from saealib.surrogate import (
-    AllRows,
-    ArchiveObjectiveSet,
-    CompositeSurrogateManager,
-    NearestRows,
-    PerCandidate,
     PerObjectiveSurrogate,
     PostFitSurrogate,
     PredictionChannel,
     RegressionSurrogate,
-    Shared,
-    SingleSurrogateManager,
     SklearnGPRSurrogate,
     SklearnLGBMSurrogate,
-    SurrogateManager,
     SurrogatePrediction,
-    TrainingData,
-    TrainingSet,
 )
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.fit_scope import (
+    PerCandidate,
+    Shared,
+)
+from saealib.surrogate.manager import (
+    CompositeSurrogateManager,
+    SingleSurrogateManager,
+    SurrogateManager,
+)
+from saealib.surrogate.rbf_kernel import (
     CubicKernel,
     GaussianKernel,
     ThinPlateSplineKernel,
+)
+from saealib.surrogate.rows import (
+    AllRows,
+    NearestRows,
+)
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
+    TrainingData,
+    TrainingSet,
 )
 from saealib.variables import (
     CategoricalVariable,

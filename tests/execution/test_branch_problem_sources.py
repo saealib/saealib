@@ -35,7 +35,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.population import Population, PopulationAttribute
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 def _problem_with_func(func: Any, **kwargs: Any) -> Problem:

@@ -13,17 +13,15 @@ import numpy as np
 from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 
-from saealib.algorithms.ga import GA
-from saealib.algorithms.pso import PSO
+from saealib.algorithm.ga import GA
+from saealib.algorithm.pso import PSO
 from saealib.crossover.crossover import CrossoverSBX
 from saealib.mutation.mutation import MutationPolynomial
+from saealib.parent_selection import TournamentSelection
 from saealib.population import PopulationAttribute
 from saealib.problem.problem import Problem
-from saealib.selection.selection import (
-    TournamentSelection,
-    TruncationSelection,
-)
 from saealib.space import BoundsService, VectorSpace
+from saealib.survivor_selection import TruncationSelection
 
 
 def dummy_func(x: np.ndarray) -> float:

@@ -49,7 +49,7 @@ from saealib.component import (
     register_role,
 )
 from saealib.component.parameters import runtime_parameters
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,

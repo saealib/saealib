@@ -6,7 +6,7 @@ from _support.problems import optional_constraint_sphere_problem
 from _support.strategy_builders import diagnostics_root, individual_strategy
 
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.preparation import (
     _checks,

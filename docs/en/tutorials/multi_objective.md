@@ -96,7 +96,7 @@ An explicitly passed comparator takes precedence over the default, and the compa
 
 ```python
 from saealib import Optimizer, max_fe
-from saealib.comparators import HypervolumeComparator
+from saealib.comparator import HypervolumeComparator
 
 optimizer = Optimizer(
     problem,
@@ -125,7 +125,8 @@ The search-side `result.ctx.pareto_archive` is a separate archive, pruned as row
 Use `result.x`/`result.f` or `result.front()` for final results rather than reading the Pareto archive directly.
 
 ```python
-from saealib.comparators import FeasibilityFirst, ParetoComparator
+from saealib.comparator.constraint_rule import FeasibilityFirst
+from saealib.comparator import ParetoComparator
 
 front_x, front_f = result.front()
 relaxed_x, relaxed_f = result.front(
@@ -136,7 +137,7 @@ relaxed_x, relaxed_f = result.front(
 To compute the Pareto front from an arbitrary array of objective values, you can use `non_dominated_sort` directly.
 
 ```python
-from saealib.comparators import non_dominated_sort
+from saealib.comparator import non_dominated_sort
 
 archive_f = result.ctx.archive.get_array("f")
 ranks, fronts = non_dominated_sort(archive_f, direction=problem.direction)

@@ -72,7 +72,9 @@ For example, `surrogate=` and `acquisition=` are separate arguments; `surrogate`
 ```python
 import numpy as np
 from saealib import MeanPrediction, Optimizer, Problem, max_fe
-from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate import RBFSurrogate
 
 
 def objective(x):

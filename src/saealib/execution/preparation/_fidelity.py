@@ -47,7 +47,7 @@ def _iter_configured(
     value: object, path: Position, seen: set[int]
 ) -> Iterator[tuple[object, Position]]:
     """Yield reachable configured values with their positions."""
-    from saealib.planning import _fidelity_planner_name
+    from saealib.evaluation_planner import _fidelity_planner_name
 
     if value is None or isinstance(value, _LEAVES):
         return
@@ -85,7 +85,10 @@ def _iter_configured(
 
 def _fidelity_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     """Refuse configurations that contain a fidelity planner unavailable in beta."""
-    from saealib.planning import _fidelity_planner_message, _fidelity_planner_name
+    from saealib.evaluation_planner import (
+        _fidelity_planner_message,
+        _fidelity_planner_name,
+    )
 
     root = part.tree[part.root]
     seen: set[int] = set()

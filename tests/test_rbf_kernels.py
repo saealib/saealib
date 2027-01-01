@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from saealib.exceptions import ValidationError
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.rbf_kernel import (
     CubicKernel,
     GaussianKernel,
     LinearKernel,

@@ -33,7 +33,7 @@ from _support.narrowing import require
 from _support.problems import constrained_sphere_problem, symbol_sequence_problem
 
 from saealib.component.position import Position
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,

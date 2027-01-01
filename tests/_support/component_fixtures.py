@@ -8,7 +8,7 @@ import numpy as np
 
 from _support.sticky import StickyList
 from saealib import RandomInitializer
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.component import (
     Component,
     ParameterSpec,
@@ -18,10 +18,10 @@ from saealib.component import (
 )
 from saealib.component.parameters import runtime_parameters, updates
 from saealib.exceptions import ConfigurationError
-from saealib.initializers import Initializer
+from saealib.initializer import Initializer
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 class CandidateSource(Component):

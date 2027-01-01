@@ -10,8 +10,8 @@ from _support.runtime_control import drive_limited
 from _support.strategy_builders import baseline_ga, individual_strategy
 
 from saealib.acquisition import MeanPrediction, WinRateAcquisition
-from saealib.comparators import SingleObjectiveComparator
-from saealib.evaluators import SerialEvaluator
+from saealib.comparator import SingleObjectiveComparator
+from saealib.evaluator import SerialEvaluator
 from saealib.execution._bindings import _fill_defaults
 from saealib.execution.driving import (
     Optimizer,
@@ -21,9 +21,10 @@ from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     TRUE,
 )
-from saealib.initializers import RandomInitializer
-from saealib.strategies.ib import IndividualBasedStrategy
-from saealib.surrogate import PairwiseComparisonSet, PairwiseSurrogateManager
+from saealib.initializer import RandomInitializer
+from saealib.strategy.ib import IndividualBasedStrategy
+from saealib.surrogate.manager import PairwiseSurrogateManager
+from saealib.surrogate.training_set import PairwiseComparisonSet
 from saealib.termination import max_gen
 
 

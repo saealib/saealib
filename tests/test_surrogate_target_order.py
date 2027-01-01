@@ -24,14 +24,14 @@ from saealib import (
     standalone,
 )
 from saealib.population import Archive, PopulationAttribute
-from saealib.surrogate import (
-    AllRows,
-    ConstraintObjectiveSet,
+from saealib.surrogate import SklearnGPRSurrogate
+from saealib.surrogate.manager import (
     GlobalSurrogateManager,
     SingleSurrogateManager,
-    SklearnGPRSurrogate,
 )
-from saealib.transforms import StandardScaling
+from saealib.surrogate.rows import AllRows
+from saealib.surrogate.training_set import ConstraintObjectiveSet
+from saealib.transform import StandardScaling
 
 X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
 F = np.array([[10.0, 1000.0], [20.0, 2000.0], [30.0, 3000.0], [40.0, 4000.0]])

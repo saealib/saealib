@@ -33,7 +33,7 @@ from saealib.callback import (
 )
 from saealib.component import Component
 from saealib.component.position import Position
-from saealib.evaluators import ORIGIN_KIND_APPENDED_ROWS
+from saealib.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import (
@@ -41,12 +41,13 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
-from saealib.initializers import GenomeInitializer
+from saealib.initializer import GenomeInitializer
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
-from saealib.strategies.direct import DirectStrategy
-from saealib.surrogate import GlobalSurrogateManager, RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.strategy.direct import DirectStrategy
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _rows(collection: Any, name: str) -> list[Any]:
@@ -1060,7 +1061,7 @@ def test_receive_warns_when_a_received_row_repeats_an_archived_point(
     from _support.strategy_builders import baseline_ga
 
     from saealib import DirectStrategy, Problem, max_fe
-    from saealib.initializers import Initializer
+    from saealib.initializer import Initializer
 
     calls = [0]
 

@@ -1096,7 +1096,7 @@ class PostCrossover(Crossover):
         inner: Crossover,
         hooks: Sequence[_CrossoverHook] = (),
     ) -> None:
-        from saealib.algorithms.base import _require_role
+        from saealib.algorithm.base import _require_role
 
         if "post_crossover" in vars(inner):
             from saealib.exceptions import ConfigurationError

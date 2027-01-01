@@ -19,12 +19,17 @@ from _support.strategy_builders import (
     strategy_of_kind,
 )
 
-from saealib.comparators import default_comparator
+from saealib.comparator import default_comparator
 from saealib.component._bindings import _binding_of
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
+from saealib.evaluation_planner import (
+    EvaluateAll,
+    RatioEvaluation,
+    TopKEvaluation,
+)
 from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import (
     preparation_diagnostics,
@@ -35,13 +40,8 @@ from saealib.feedback import (
     PredictedFeedback,
     TrueOnlyFeedback,
 )
-from saealib.planning import (
-    EvaluateAll,
-    RatioEvaluation,
-    TopKEvaluation,
-)
-from saealib.strategies import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy import OptimizationStrategy
+from saealib.strategy.direct import DirectStrategy
 
 
 def _binding_diagnostics(root: Optimizer, problem: Any) -> list[Any]:

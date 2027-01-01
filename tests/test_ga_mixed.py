@@ -33,7 +33,7 @@ from saealib import (
     TrueOnlyFeedback,
     max_fe,
 )
-from saealib.algorithms.ga import (
+from saealib.algorithm.ga import (
     _crossover_pairs,
     _mutate_candidates,
     _route_crossover,
@@ -54,11 +54,9 @@ from saealib.mutation import (
     MutationPolynomial,
     MutationUniform,
 )
+from saealib.parent_selection import TournamentSelection
 from saealib.registry import build, to_spec
-from saealib.selection import (
-    TournamentSelection,
-    TruncationSelection,
-)
+from saealib.survivor_selection import TruncationSelection
 
 
 def _make_ga(**kwargs):
@@ -1068,7 +1066,7 @@ def test_inner_lifecycle_hooks_cannot_be_hidden_by_wrapper(role):
 
 
 def test_ga_construction_decides_user_probabilities_once(monkeypatch) -> None:
-    import saealib.algorithms.ga as ga_module
+    import saealib.algorithm.ga as ga_module
 
     calls: list[str] = []
     real_probability = ga_module._probability

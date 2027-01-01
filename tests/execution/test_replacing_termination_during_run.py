@@ -23,7 +23,7 @@ from saealib.execution.driving import (
 )
 from saealib.population import Population
 from saealib.registry import build, to_spec
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 from saealib.termination import Termination, max_gen
 
 

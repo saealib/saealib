@@ -239,7 +239,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 ```python
 import numpy as np
 import saealib as sl
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 
 
 class TwoArchives(Algorithm):

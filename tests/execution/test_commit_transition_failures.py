@@ -19,7 +19,7 @@ from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
 )
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationRequest,
     EvaluationStatus,

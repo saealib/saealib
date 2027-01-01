@@ -27,10 +27,13 @@ from _support.strategy_nodes import (
 )
 from saealib import RandomInitializer, max_gen
 from saealib.component import Component
-from saealib.evaluators import Evaluator, SerialEvaluator
+from saealib.evaluator import (
+    Evaluator,
+    SerialEvaluator,
+)
 from saealib.execution.driving import Optimizer
 from saealib.problem import Problem
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.direct import DirectStrategy
 
 
 class ScriptedOptimizer(Optimizer):

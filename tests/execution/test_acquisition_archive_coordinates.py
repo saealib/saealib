@@ -20,7 +20,8 @@ from saealib import (
     RBFSurrogate,
     max_gen,
 )
-from saealib.surrogate import GaussianKernel, GlobalSurrogateManager
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 SCALE = np.array([100.0, 1.0])
 

@@ -34,9 +34,7 @@ from saealib.component.config import capture_configuration
 from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.position import Position
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.evaluators import (
-    SerialEvaluator,
-)
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,

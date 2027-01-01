@@ -24,12 +24,10 @@ from saealib import (
     runtime_parameters,
 )
 from saealib.execution.driving import StepStatus
-from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GlobalSurrogateManager,
-    KFoldAccuracyEvaluator,
-)
-from saealib.transforms import BoundsScaling
+from saealib.surrogate.accuracy_evaluator import KFoldAccuracyEvaluator
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.transform import BoundsScaling
 
 
 def _is_unit(rows: np.ndarray) -> bool:

@@ -276,8 +276,8 @@ def _objective_reader_diagnostics(
     part: _OptimizationPart, flow: _Flow, kind: str
 ) -> Iterator[Diagnostic]:
     """Check the strategy and the feedback, which read objective values only."""
-    from saealib.strategies.gb import GenerationBasedStrategy
-    from saealib.strategies.ib import (
+    from saealib.strategy.gb import GenerationBasedStrategy
+    from saealib.strategy.ib import (
         IndividualBasedStrategy,
         _needs_every_candidate,
         _unevaluated_rows_message,

@@ -36,7 +36,7 @@ from saealib.surrogate import (
 )
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _records(runtime: Any, role: str) -> list[tuple[str, str, str]]:

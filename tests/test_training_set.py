@@ -12,7 +12,7 @@ from _support.component_fakes import archive_from_rows
 from _support.surrogate_fixtures import acquisition_call_arguments, score_in_direction
 
 from saealib import standalone
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.exceptions import ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, Population, PopulationAttribute

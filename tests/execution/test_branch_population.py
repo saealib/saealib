@@ -31,8 +31,8 @@ from saealib import (
     max_gen,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.algorithms import pso as pso_module
-from saealib.comparators import SPEA2Comparator
+from saealib.algorithm import pso as pso_module
+from saealib.comparator import SPEA2Comparator
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import EvaluationPlan
@@ -43,13 +43,21 @@ from saealib.execution.driving import (
 )
 from saealib.execution.islands import Islands
 from saealib.feedback import TrueOnlyFeedback
-from saealib.initializers import GenomeInitializer, Initializer
+from saealib.initializer import (
+    GenomeInitializer,
+    Initializer,
+)
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.strategies import GenerationBasedStrategy, OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
-from saealib.strategies.ib import _apply_completed_results
-from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
+from saealib.strategy import (
+    GenerationBasedStrategy,
+    OptimizationStrategy,
+)
+from saealib.strategy.direct import DirectStrategy
+from saealib.strategy.ib import _apply_completed_results
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 @contextmanager
@@ -824,13 +832,13 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit(
     local: bool,
 ) -> None:
     from saealib.acquisition import MeanPrediction
-    from saealib.strategies import GenerationBasedStrategy
-    from saealib.surrogate import (
-        GaussianKernel,
+    from saealib.strategy import GenerationBasedStrategy
+    from saealib.surrogate import RBFSurrogate
+    from saealib.surrogate.manager import (
         GlobalSurrogateManager,
         LocalSurrogateManager,
-        RBFSurrogate,
     )
+    from saealib.surrogate.rbf_kernel import GaussianKernel
 
     manager = LocalSurrogateManager if local else GlobalSurrogateManager
     algorithm = DirectStrategy(n_offspring=2, algorithm=PSO()).algorithm

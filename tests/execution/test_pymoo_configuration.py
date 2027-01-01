@@ -14,7 +14,7 @@ from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 
 from saealib._external import _external_settings
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
 from saealib.component import Component, build_tree, capture_configuration
 from saealib.crossover import PymooCrossover
 from saealib.exceptions import ValidationError

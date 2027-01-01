@@ -21,14 +21,14 @@ from _support.strategy_builders import (
     sequence_genome_algorithm,
 )
 
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ValidationError
 from saealib.execution._ledger import _EvaluationLedger
 from saealib.execution._random_streams import _RandomStreams
 from saealib.execution.driving import StepStatus
-from saealib.initializers import GenomeInitializer
+from saealib.initializer import GenomeInitializer
 from saealib.population.genome import DenseVectorBatch, VariableLengthBatch
-from saealib.strategies.direct import SteadyStateStrategy
+from saealib.strategy.direct import SteadyStateStrategy
 from saealib.termination import max_gen
 
 

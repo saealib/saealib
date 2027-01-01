@@ -37,9 +37,9 @@ from saealib.component import Component
 from saealib.execution._bindings import _fill_defaults
 from saealib.execution.driving import Optimizer as DrivingOptimizer
 from saealib.execution.islands import Islands
-from saealib.surrogate import ArchiveObjectiveSet
-from saealib.surrogate.accuracy import SurrogateAccuracy
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import ArchiveObjectiveSet
 
 
 class _Reported(Component):

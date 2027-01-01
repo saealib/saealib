@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
-from saealib.comparators import Comparator
+from saealib.comparator import Comparator
 from saealib.component.base import Component, _suspended_role_context
 from saealib.component.position import Position
 from saealib.component.roles import (
@@ -46,6 +46,10 @@ from saealib.component.roles import (
 )
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.diagnostics import Diagnostic, Severity
+from saealib.evaluation_planner import (
+    FidelityPromotion,
+    RepeatedEvaluation,
+)
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._active import _current_optimization
 from saealib.execution._archive_rows import (
@@ -64,7 +68,6 @@ from saealib.feedback import (
     _set_constraints_true,
     _set_objectives_true,
 )
-from saealib.planning import FidelityPromotion, RepeatedEvaluation
 from saealib.population import DenseVectorBatch, Population
 from saealib.population.genome import genome_value
 from saealib.population.population import (
@@ -592,7 +595,7 @@ class Optimizer(Component):
             Seed of the run's stream table.
         evaluator : Evaluator or None, optional
             Evaluator the run submits to.  ``None`` uses a
-            :class:`~saealib.evaluators.SerialEvaluator`.
+            :class:`~saealib.evaluator.SerialEvaluator`.
         history_channels : sequence of str, mapping, or None, optional
             History channels to record.  ``None`` records ``"summary"`` for the
             outermost optimization; an empty sequence records nothing.  A
@@ -681,11 +684,11 @@ class Optimizer(Component):
             _load_preset_kwargs,
             _read_nested,
         )
-        from saealib.algorithms.base import Algorithm
+        from saealib.algorithm.base import Algorithm
+        from saealib.evaluation_planner import EvaluationPlanner
         from saealib.feedback import FeedbackBuilder
-        from saealib.planning import EvaluationPlanner
         from saealib.problem import Problem
-        from saealib.strategies.base import OptimizationStrategy
+        from saealib.strategy.base import OptimizationStrategy
         from saealib.surrogate.manager import SurrogateManager
         from saealib.termination import Termination
 
@@ -752,7 +755,7 @@ class Optimizer(Component):
         ----------
         evaluator : Evaluator or None, optional
             Evaluator checked with the configuration.  ``None`` uses a
-            :class:`~saealib.evaluators.SerialEvaluator`.
+            :class:`~saealib.evaluator.SerialEvaluator`.
 
         Returns
         -------
@@ -776,7 +779,7 @@ class Optimizer(Component):
         ----------
         evaluator : Evaluator or None, optional
             Evaluator checked with the configuration.  ``None`` uses a
-            :class:`~saealib.evaluators.SerialEvaluator`.
+            :class:`~saealib.evaluator.SerialEvaluator`.
 
         Returns
         -------
@@ -1031,7 +1034,7 @@ class Optimizer(Component):
                 raise ConfigurationError(
                     "the optimizer has no strategy to apply results with"
                 )
-            from saealib.strategies.direct import _require_next_population
+            from saealib.strategy.direct import _require_next_population
 
             result = self.strategy.apply_results(
                 results,

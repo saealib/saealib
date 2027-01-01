@@ -27,7 +27,11 @@ from _support.population_builders import (
     typed_population,
 )
 
-from saealib.comparators import Dominator, EpsilonDominator, ParetoDominator
+from saealib.comparator.dominator import (
+    Dominator,
+    EpsilonDominator,
+    ParetoDominator,
+)
 from saealib.exceptions import ValidationError
 from saealib.population import (
     Archive,

@@ -905,7 +905,7 @@ class PostMutation(Mutation):
         inner: Mutation,
         hooks: Sequence[_MutationHook] = (),
     ) -> None:
-        from saealib.algorithms.base import _require_role
+        from saealib.algorithm.base import _require_role
 
         if "post_mutation" in vars(inner):
             from saealib.exceptions import ConfigurationError

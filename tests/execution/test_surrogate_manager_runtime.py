@@ -18,7 +18,7 @@ from _support.driven_runtimes import probe_context
 from _support.problems import sphere_problem_bounded_by_five
 from _support.sticky import StickyList
 
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.component import Component, register_role
 from saealib.component.roles import roles_of
 from saealib.exceptions import (
@@ -37,10 +37,8 @@ from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
 from saealib.space import PermutationSpace
 from saealib.space.vector import _VectorFeatureEncoder
-from saealib.surrogate.accuracy import (
-    RMSE,
+from saealib.surrogate.accuracy_evaluator import (
     KFoldAccuracyEvaluator,
-    SpearmanCorrelation,
     SurrogateAccuracy,
 )
 from saealib.surrogate.base import ComparisonSurrogate, Surrogate
@@ -51,9 +49,13 @@ from saealib.surrogate.manager import (
     PairwiseSurrogateManager,
     SurrogateManager,
 )
+from saealib.surrogate.metric import (
+    RMSE,
+    SpearmanCorrelation,
+)
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.surrogate.training_set import (
     ArchiveObjectiveSet,
     ConstraintObjectiveSet,

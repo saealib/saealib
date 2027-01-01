@@ -29,14 +29,14 @@ from saealib import (
     save_preset,
 )
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.component.position import Position
 from saealib.execution import same_evaluated_problem
 from saealib.execution.commit import _AppendUnevaluatedRows
 from saealib.execution.driving import Proposal
 from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSpec
 from saealib.population import DenseVectorBatch, Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 def _sphere(x: np.ndarray) -> float:

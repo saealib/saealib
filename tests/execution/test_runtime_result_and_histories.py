@@ -25,7 +25,7 @@ from saealib.callback import (
     PostEvaluationRequestEvent,
     logging_generation,
 )
-from saealib.evaluators import EvaluationStatus
+from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import (
     Proposal,
@@ -33,7 +33,7 @@ from saealib.execution.driving import (
 )
 from saealib.population import Population
 from saealib.result import Result
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 _STATUS_CODES = {
     EvaluationStatus.PENDING: 0,

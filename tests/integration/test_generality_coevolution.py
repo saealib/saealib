@@ -8,9 +8,9 @@ import numpy as np
 import pytest
 
 from saealib import DirectStrategy, Problem, max_fe
-from saealib.algorithms.pso import PSO
+from saealib.algorithm.pso import PSO
 from saealib.execution.driving import Optimizer
-from saealib.initializers import LHSInitializer
+from saealib.initializer import LHSInitializer
 
 DIMENSION = 4
 COORDINATE_BLOCKS = ((0, 1), (2, 3))

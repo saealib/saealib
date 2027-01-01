@@ -10,7 +10,7 @@ from _support.strategy_builders import GA_OPERATOR_FIELDS, plain_ga
 from saealib import GA, PSO
 from saealib.execution.driving import Proposal
 from saealib.problem import Problem
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 class RecordingStepStrategy(OptimizationStrategy):

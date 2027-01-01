@@ -114,7 +114,8 @@ print(result.archive.get_array("f").shape[1], result.archive.get_array("g").shap
 
 ```python
 from saealib import GaussianKernel, RBFSurrogate
-from saealib.surrogate import NearestRows, SingleSurrogateManager
+from saealib.surrogate.rows import NearestRows
+from saealib.surrogate.manager import SingleSurrogateManager
 
 local = SingleSurrogateManager(
     RBFSurrogate(GaussianKernel()),
@@ -154,7 +155,11 @@ Every call of `predict()` during a run applies the declaration to what it return
 ```python
 import numpy as np
 from saealib import AcquisitionFunction, AcquisitionResult
-from saealib.surrogate import PredictionChannel, SurrogateManager, SurrogatePrediction
+from saealib.surrogate import (
+    PredictionChannel,
+    SurrogatePrediction,
+)
+from saealib.surrogate.manager import SurrogateManager
 
 
 class NearestRankManager(SurrogateManager):
@@ -198,7 +203,7 @@ class RankAcquisition(AcquisitionFunction):
 A manager that wraps another manager and returns its predictions unchanged states `"unknown"` for both declarations; every channel the inner manager returns then carries its own `kind`.
 
 ```python
-from saealib.surrogate import SurrogateManager
+from saealib.surrogate.manager import SurrogateManager
 
 
 class CachedManager(SurrogateManager):
@@ -249,7 +254,7 @@ With managers that use `targets`, the same extension points cover rows, models, 
 
 ```python
 import numpy as np
-from saealib.surrogate import RowSelector
+from saealib.surrogate.rows import RowSelector
 
 
 class CenterRows(RowSelector):
@@ -328,9 +333,9 @@ class PenalizedMean(PointwiseAcquisition):
 - {py:class}`saealib.LocalSurrogateManager`
 - {py:class}`saealib.CompositeSurrogateManager`
 - {py:class}`saealib.PairwiseSurrogateManager`
-- {py:class}`saealib.surrogate.SingleSurrogateManager`
-- {py:class}`saealib.surrogate.RowSelector`
-- {py:class}`saealib.surrogate.FitScope`
+- {py:class}`saealib.surrogate.manager.SingleSurrogateManager`
+- {py:class}`saealib.surrogate.rows.RowSelector`
+- {py:class}`saealib.surrogate.fit_scope.FitScope`
 - {py:func}`saealib.product_combine`
 - {py:func}`saealib.rank_weighted_combine`
 - {py:class}`saealib.NoveltyAcquisition`

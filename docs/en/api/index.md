@@ -26,7 +26,7 @@ Use the following public layers when choosing an import path.
   ```python
   from saealib.surrogate import RBFSurrogate
   from saealib.mutation import MutationPolynomial
-  from saealib.controllers import ThresholdController
+  from saealib.controller import ThresholdController
   ```
 
 - **Framework extension API**: components, roles, configuration, and runtime

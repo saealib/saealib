@@ -31,7 +31,10 @@ Per-constraint classification models are not bundled; write a `TrainingSet` for 
 ```python
 import numpy as np
 from saealib import GlobalSurrogateManager, SklearnRFCClassificationSurrogate
-from saealib.surrogate import TrainingData, TrainingSet
+from saealib.surrogate.training_set import (
+    TrainingData,
+    TrainingSet,
+)
 
 
 class ConstraintFeasibilitySet(TrainingSet):

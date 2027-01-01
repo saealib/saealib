@@ -13,7 +13,7 @@ pytest.importorskip("deap")
 from _support.operator_fixtures import identity_operator
 from deap import cma
 
-from saealib.algorithms import DeapGenerateUpdateAlgorithm
+from saealib.algorithm import DeapGenerateUpdateAlgorithm
 from saealib.component import Component, build_tree, capture_configuration
 from saealib.crossover import DeapCrossover
 from saealib.exceptions import ValidationError

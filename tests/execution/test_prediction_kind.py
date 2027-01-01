@@ -51,6 +51,12 @@ from saealib.acquisition import (
     SMSEGOAcquisition,
     WinRateAcquisition,
 )
+from saealib.evaluation_planner import (
+    EvaluateAll,
+    EvaluationPlanner,
+    RatioEvaluation,
+    TopKEvaluation,
+)
 from saealib.exceptions import ConfigurationError
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
@@ -61,34 +67,32 @@ from saealib.feedback import (
     PredictedFeedback,
     TrueOnlyFeedback,
 )
-from saealib.planning import (
-    EvaluateAll,
-    EvaluationPlanner,
-    RatioEvaluation,
-    TopKEvaluation,
-)
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
     ComparisonSurrogate,
+    PredictionChannel,
+    Surrogate,
+    SurrogatePrediction,
+)
+from saealib.surrogate.manager import (
     CompositeSurrogateManager,
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+    PairwiseSurrogateManager,
+    product_combine,
+)
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
     ConstraintObjectiveSet,
     FeasibilityClassificationSet,
-    GaussianKernel,
-    GlobalSurrogateManager,
     KNNConstraintObjectiveSet,
     KNNObjectiveSet,
     LevelBasedSet,
-    LocalSurrogateManager,
     PairwiseComparisonSet,
-    PairwiseSurrogateManager,
-    PredictionChannel,
     ReferencePointComparisonSet,
-    Surrogate,
-    SurrogatePrediction,
     TopKBipartitionSet,
     TrainingData,
     TrainingSet,
-    product_combine,
 )
 
 DIM = 3
@@ -2190,7 +2194,7 @@ def test_history_records_only_objective_predictions(
 
 def _pymoo(partial: bool, count: int = 8) -> Any:
     ga = pytest.importorskip("pymoo.algorithms.soo.nonconvex.ga")
-    from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+    from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
 
     return PymooAlgorithm(
         ga.GA(pop_size=8, n_offsprings=count), allow_partial_tell=partial
@@ -2199,7 +2203,7 @@ def _pymoo(partial: bool, count: int = 8) -> Any:
 
 def _deap(partial: bool, count: int = 8) -> Any:
     cma = pytest.importorskip("deap.cma")
-    from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
+    from saealib.algorithm.deap_algorithm import DeapGenerateUpdateAlgorithm
 
     return DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.0] * DIM, 1.0, lambda_=count, mu=max(1, count // 2)),

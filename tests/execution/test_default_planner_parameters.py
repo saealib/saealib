@@ -22,10 +22,13 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
+from saealib.evaluation_planner import (
+    RatioEvaluation,
+    TopKEvaluation,
+)
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
-from saealib.planning import RatioEvaluation, TopKEvaluation
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _problem(*, hard_max_fe: int | None = None) -> Problem:

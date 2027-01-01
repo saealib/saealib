@@ -16,7 +16,7 @@ from saealib.component.config import _CONSTRUCTION_KEY, _ConstructionRecord
 from saealib.component.position import Attribute, Index, Key, Position
 from saealib.component.tree import _instance_dictionary, _slot_values, build_tree
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._bindings import _fill_defaults
 from saealib.execution._optimization_parts import (

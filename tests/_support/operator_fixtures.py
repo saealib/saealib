@@ -7,12 +7,13 @@ from typing import Any
 import numpy as np
 
 from _support.sticky import StickyList
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.crossover import OrderCrossover
 from saealib.crossover.crossover import Crossover
 from saealib.mutation.mutation import Mutation
+from saealib.parent_selection import SequentialSelection
 from saealib.repair import Repair
-from saealib.selection import SequentialSelection, TruncationSelection
+from saealib.survivor_selection import TruncationSelection
 
 
 class MeanCrossover(Crossover):

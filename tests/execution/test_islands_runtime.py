@@ -34,8 +34,9 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib.algorithms.pso import PSO
-from saealib.comparators import ConstraintRule, SingleObjectiveComparator
+from saealib.algorithm.pso import PSO
+from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator.constraint_rule import ConstraintRule
 from saealib.component import (
     Component,
     Role,
@@ -57,7 +58,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.islands import Islands
 from saealib.execution.preparation import validate_preparation
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer,
     RandomInitializer,
 )
@@ -68,7 +69,7 @@ from saealib.population.population import (
     UNKNOWN_SOURCE_CODE,
 )
 from saealib.space import PermutationSpace, SequenceSpace
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.direct import DirectStrategy
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,

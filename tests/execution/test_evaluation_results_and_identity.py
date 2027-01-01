@@ -44,10 +44,13 @@ from saealib import (
     maximize,
     minimize,
 )
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import Proposal, StepStatus
-from saealib.initializers import GenomeInitializer, Initializer
+from saealib.initializer import (
+    GenomeInitializer,
+    Initializer,
+)
 from saealib.population import (
     ObjectBatch,
     Population,
@@ -56,7 +59,7 @@ from saealib.population import (
 )
 from saealib.space import ObjectSpace
 from saealib.space.space import RepresentationSpec
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 def _sphere_problem(*, hard_max_fe: int | None = None) -> Problem:

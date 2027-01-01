@@ -41,19 +41,26 @@ from saealib import (
 )
 from saealib.component import roles_of
 from saealib.execution.preparation import preparation_diagnostics
-from saealib.surrogate import (
-    AllRows,
-    Data,
+from saealib.surrogate.fit_scope import (
     FitScope,
-    NearestRows,
     PerCandidate,
-    PopulationRows,
-    PredictionTarget,
-    RowSelector,
     Shared,
-    SingleSurrogateManager,
 )
-from saealib.transforms import BoundsScaling, StandardScaling
+from saealib.surrogate.manager import SingleSurrogateManager
+from saealib.surrogate.rows import (
+    AllRows,
+    NearestRows,
+    PopulationRows,
+    RowSelector,
+)
+from saealib.surrogate.training_set import (
+    Data,
+    PredictionTarget,
+)
+from saealib.transform import (
+    BoundsScaling,
+    StandardScaling,
+)
 from saealib.variables import CategoricalVariable, ContinuousVariable, IntegerVariable
 
 X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 2.0], [2.0, 2.0]])
@@ -381,20 +388,23 @@ def test_roles_cover_the_three_component_kinds_and_refuse_changed_signatures() -
 
 
 def test_learning_helpers_are_private_and_state_names_are_not_reimported() -> None:
-    import saealib.surrogate.learning as learning
+    import saealib.surrogate.fit_scope as fit_scope_module
+    import saealib.surrogate.rows as rows_module
+    import saealib.surrogate.training_set as training_set_module
 
-    for name in (
-        "readonly",
-        "distances",
-        "nearest",
-        "split",
-        "checked_groups",
-        "checked_rows",
-        "_Learned",
-        "_take_state",
-        "_with_state",
-    ):
-        assert not hasattr(learning, name), name
+    for module in (rows_module, fit_scope_module, training_set_module):
+        for name in (
+            "readonly",
+            "distances",
+            "nearest",
+            "split",
+            "checked_groups",
+            "checked_rows",
+            "_Learned",
+            "_take_state",
+            "_with_state",
+        ):
+            assert not hasattr(module, name), (module.__name__, name)
 
 
 class _LowestObjectiveRows(RowSelector):

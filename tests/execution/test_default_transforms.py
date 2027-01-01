@@ -17,11 +17,11 @@ from saealib import (
     SklearnGPRSurrogate,
     max_fe,
 )
-from saealib.surrogate import (
+from saealib.surrogate.manager import (
     GlobalSurrogateManager,
-    KNNObjectiveSet,
     LocalSurrogateManager,
 )
+from saealib.surrogate.training_set import KNNObjectiveSet
 
 
 def _bundled() -> dict[str, Any]:

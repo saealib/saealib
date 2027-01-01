@@ -6,22 +6,20 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib.algorithms.ga import GA
-from saealib.algorithms.pso import PSO
+from saealib.algorithm.ga import GA
+from saealib.algorithm.pso import PSO
 from saealib.crossover.crossover import CrossoverBLXAlpha
 from saealib.mutation.mutation import MutationUniform
+from saealib.parent_selection import SequentialSelection
 from saealib.registry import build, get
-from saealib.selection.selection import (
-    SequentialSelection,
-    TruncationSelection,
-)
-from saealib.strategies.gb import GenerationBasedStrategy
-from saealib.strategies.ib import IndividualBasedStrategy
-from saealib.strategies.ps import PreSelectionStrategy
+from saealib.strategy.gb import GenerationBasedStrategy
+from saealib.strategy.ib import IndividualBasedStrategy
+from saealib.strategy.ps import PreSelectionStrategy
 from saealib.surrogate.manager import LocalSurrogateManager
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.surrogate.training_set import KNNObjectiveSet
+from saealib.survivor_selection import TruncationSelection
 
 
 class TestBuiltinComponentsRegistered:
@@ -181,8 +179,8 @@ class TestSklearnSurrogateRoundTrip:
 
 class TestNSGA3ComparatorRoundTrip:
     def test_nsga3_round_trip_keeps_seed_and_dominator(self):
-        from saealib.comparators.comparators import NSGA3Comparator
-        from saealib.comparators.dominance import ParetoDominator
+        from saealib.comparator import NSGA3Comparator
+        from saealib.comparator.dominator import ParetoDominator
         from saealib.registry import to_spec
 
         reference_points = np.eye(3)

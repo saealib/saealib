@@ -40,7 +40,7 @@ from saealib.population import Population
 from saealib.problem import ProblemView
 from saealib.space import PermutationSpace
 from saealib.space.representation import RepresentationSpec
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 class _Holder(OptimizationStrategy):

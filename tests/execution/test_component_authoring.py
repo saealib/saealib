@@ -48,23 +48,23 @@ from saealib.acquisition import (
     MeanPrediction,
     PointwiseAcquisition,
 )
-from saealib.algorithms import PSO
-from saealib.comparators import SingleObjectiveComparator
+from saealib.algorithm import PSO
+from saealib.comparator import SingleObjectiveComparator
 from saealib.component import Component, Position, register_role, roles_of
 from saealib.component.roles import ParameterSpec, Role, RoleMethod
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.population import Population, PopulationAttribute
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 from saealib.surrogate import (
-    GlobalSurrogateManager,
     PredictionChannel,
     RBFSurrogate,
     RegressionSurrogate,
     SurrogatePrediction,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _problem() -> Problem:

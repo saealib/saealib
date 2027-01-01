@@ -46,7 +46,10 @@ Evaluatorは`Optimizer.create_runtime(evaluator=...)`で選択します。
 
 ```python
 from saealib import Optimizer, Problem, max_fe
-from saealib.evaluators import AsyncEvaluator, SerialEvaluator
+from saealib.evaluator import (
+    AsyncEvaluator,
+    SerialEvaluator,
+)
 
 problem = Problem(
     lambda x: float((x[0] - 1.0) ** 2),

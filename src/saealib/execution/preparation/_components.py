@@ -170,7 +170,7 @@ def _protocol_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                 component = part.tree[position]
                 if not _carries_role(component, _SLOT_ROLES[name]):
                     diagnostics.append(_protocol_diagnostic(component, name, position))
-    from saealib.comparators.rules import ConstraintRule
+    from saealib.comparator.constraint_rule import ConstraintRule
 
     for comparator_position in _root_attribute_positions(part, "comparator"):
         comparator = part.tree[comparator_position]
@@ -462,7 +462,7 @@ def _pymoo_constraint_rule_diagnostics(
     part: _OptimizationPart,
 ) -> tuple[Diagnostic, ...]:
     """Refuse a constraint rule a pymoo algorithm cannot rank with."""
-    from saealib.algorithms.pymoo_algorithm import (
+    from saealib.algorithm.pymoo_algorithm import (
         PymooAlgorithm,
         _pymoo_rule_error,
         _pymoo_rule_supported,

@@ -99,7 +99,7 @@ When no solution is feasible, the default criterion uses the first row with the 
 Either criterion works in the direction of the result's problem.
 
 ```python
-from saealib.comparators import ParetoComparator
+from saealib.comparator import ParetoComparator
 
 best_x, best_f = result.best()
 front_x, front_f = result.front()

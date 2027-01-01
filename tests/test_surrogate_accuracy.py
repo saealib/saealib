@@ -30,21 +30,23 @@ from saealib import (
 from saealib.component import Component, standalone
 from saealib.exceptions import ConfigurationError
 from saealib.execution._component_streams import _standalone
-from saealib.surrogate.accuracy import (
-    RMSE,
+from saealib.surrogate.accuracy_evaluator import (
     AccuracyEvaluator,
     HeldOutAccuracyEvaluator,
     KFoldAccuracyEvaluator,
     LOOAccuracyEvaluator,
-    R2Score,
-    SpearmanCorrelation,
     SurrogateAccuracy,
 )
 from saealib.surrogate.base import Surrogate
 from saealib.surrogate.manager import GlobalSurrogateManager, LocalSurrogateManager
+from saealib.surrogate.metric import (
+    RMSE,
+    R2Score,
+    SpearmanCorrelation,
+)
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.surrogate.training_set import KNNObjectiveSet
 
 # ---------------------------------------------------------------------------

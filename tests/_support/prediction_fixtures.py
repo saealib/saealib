@@ -6,7 +6,11 @@ import numpy as np
 
 from _support.sticky import StickyList
 from saealib.acquisition import AcquisitionFunction, AcquisitionResult
-from saealib.surrogate import PredictionChannel, SurrogateManager, SurrogatePrediction
+from saealib.surrogate import (
+    PredictionChannel,
+    SurrogatePrediction,
+)
+from saealib.surrogate.manager import SurrogateManager
 
 
 class FixedChannelManager(SurrogateManager):

@@ -28,7 +28,7 @@ The decision about which candidates receive expensive true evaluations belongs o
 | `PSO` | Particle swarm optimization via velocity and position updates |
 | `GenomeGA` | Genetic algorithm that handles the `SearchSpace` Genome directly |
 | `PymooAlgorithm` | Adapter around a pymoo algorithm |
-| `saealib.algorithms.DeapGenerateUpdateAlgorithm` | Adapter around a DEAP generate/update strategy |
+| `saealib.algorithm.DeapGenerateUpdateAlgorithm` | Adapter around a DEAP generate/update strategy |
 
 `GenomeGA` uses the `GenomeBatch` and `SearchSpace` contracts and preserves the Genome representation instead of converting it to the dense `x` column path used by `GA`.
 

@@ -34,17 +34,19 @@ from saealib import (
     standalone,
 )
 from saealib.acquisition import CompositeAcquisition, CORSReference
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.exceptions import ValidationError
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GaussianKernel,
-    GlobalSurrogateManager,
     PredictionChannel,
     SurrogatePrediction,
+)
+from saealib.surrogate.manager import (
+    GlobalSurrogateManager,
     product_combine,
 )
-from saealib.transforms import (
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import ArchiveObjectiveSet
+from saealib.transform import (
     BoundsScaling,
     RangeScaling,
 )

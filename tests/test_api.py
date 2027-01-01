@@ -15,7 +15,7 @@ from saealib import (
     minimize,
 )
 from saealib.acquisition.winrate import WinRateAcquisition
-from saealib.algorithms.pso import PSO
+from saealib.algorithm.pso import PSO
 from saealib.api import _UNSET, _UnsetType
 from saealib.exceptions import ValidationError
 from saealib.problem import Problem
@@ -24,9 +24,9 @@ from saealib.surrogate.manager import (
     PairwiseSurrogateManager,
 )
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.surrogate.sklearn_surrogate import SklearnRFCClassificationSurrogate
-from saealib.transforms import BoundsScaling
+from saealib.transform import BoundsScaling
 
 
 class _ResolvedConfigurationError(Exception):
@@ -373,9 +373,9 @@ class TestResolvedConfiguration:
     def test_api_and_optimizer_bundle_inject_problem_params(self, monkeypatch):
         import saealib._defaults.builtin as bundled
         import saealib.registry as registry
-        from saealib.algorithms.base import Algorithm
+        from saealib.algorithm.base import Algorithm
         from saealib.registry import register
-        from saealib.strategies.gb import GenerationBasedStrategy
+        from saealib.strategy.gb import GenerationBasedStrategy
 
         previous = {
             name: registry._REGISTRY.pop(name)

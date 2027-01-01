@@ -38,7 +38,8 @@ from _support.strategy_nodes import ScriptedStrategy
 import saealib.execution._driver as driver_module
 from saealib import GenerationBasedStrategy, MeanPrediction, RandomInitializer
 from saealib.callback import GenerationEndEvent
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluation_planner import RepeatedEvaluation
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.driving import StepStatus
 from saealib.execution.transition import (
@@ -46,9 +47,8 @@ from saealib.execution.transition import (
     Transition,
     TransitionContext,
 )
-from saealib.planning import RepeatedEvaluation
 from saealib.result import _result_from_observation
-from saealib.strategies.direct import SteadyStateStrategy
+from saealib.strategy.direct import SteadyStateStrategy
 from saealib.termination import max_gen
 
 _ALL_CHANNELS = (

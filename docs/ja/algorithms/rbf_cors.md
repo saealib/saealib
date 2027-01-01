@@ -73,8 +73,9 @@ from saealib import (
 from saealib.acquisition import CORSDistance
 from saealib.crossover import CrossoverBLXAlpha
 from saealib.mutation import MutationUniform
-from saealib.selection import SequentialSelection, TruncationSelection
-from saealib.surrogate import GlobalSurrogateManager
+from saealib.parent_selection import SequentialSelection
+from saealib.survivor_selection import TruncationSelection
+from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.termination import max_fe
 
 

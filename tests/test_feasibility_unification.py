@@ -11,7 +11,7 @@ from saealib import (
     Problem,
     linear_epsilon_schedule,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     NSGA2Comparator,
     SingleObjectiveComparator,
 )
@@ -19,7 +19,7 @@ from saealib.decomposition import (
     DecompositionComparator,
     TchebycheffDecomposition,
 )
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.execution._derivation import aggregate_violations, violation_amounts
 from saealib.population import ParetoArchive, PopulationAttribute
 from saealib.problem import PymooProblem

@@ -48,14 +48,14 @@ from saealib.acquisition import (
     ProbabilityOfFeasibility,
     ProductOfFeasibility,
 )
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
 from saealib.component._bindings import _observe
 from saealib.component.base import Component
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._optimization_parts import _optimization_parts
 from saealib.execution.commit import ReplaceComponent
@@ -64,14 +64,14 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.preparation import _problem_checks, preparation_diagnostics
-from saealib.initializers import GenomeInitializer
-from saealib.initializers import RandomInitializer as DrivenRandom
+from saealib.initializer import GenomeInitializer
+from saealib.initializer import RandomInitializer as DrivenRandom
 from saealib.space import PermutationSpace
-from saealib.surrogate import (
+from saealib.surrogate import SklearnGPRSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.training_set import (
     ConstraintObjectiveSet,
     FeasibilityClassificationSet,
-    GlobalSurrogateManager,
-    SklearnGPRSurrogate,
 )
 
 

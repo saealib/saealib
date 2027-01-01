@@ -26,8 +26,13 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.population import Population
-from saealib.strategies import DirectStrategy, OptimizationStrategy
-from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
+from saealib.strategy import (
+    DirectStrategy,
+    OptimizationStrategy,
+)
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _search(size: int, generations: int, problem: Problem | None = None) -> Optimizer:

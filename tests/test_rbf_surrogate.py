@@ -6,7 +6,7 @@ import pytest
 from saealib.exceptions import ValidationError
 from saealib.registry import build, to_spec
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import (
+from saealib.surrogate.rbf_kernel import (
     CubicKernel,
     GaussianKernel,
     LinearKernel,

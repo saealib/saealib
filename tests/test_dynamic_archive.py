@@ -7,10 +7,10 @@ import logging
 import numpy as np
 
 from saealib import DirectStrategy, Problem, max_fe, max_gen
-from saealib.algorithms.pso import PSO
+from saealib.algorithm.pso import PSO
 from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.execution.driving import Optimizer
-from saealib.initializers import RandomInitializer
+from saealib.initializer import RandomInitializer
 
 
 def _environment_optimizer(shift: float) -> Optimizer:

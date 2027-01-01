@@ -31,15 +31,14 @@ from saealib import (
     TruncationSelection,
 )
 from saealib._observations import TRUE
-from saealib.algorithms.genome_ga import GenomeGA
-from saealib.algorithms.pso import PSO
+from saealib.algorithm.genome_ga import GenomeGA
+from saealib.algorithm.pso import PSO
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.crossover import OrderCrossover
-from saealib.evaluators import (
-    SerialEvaluator,
-)
+from saealib.evaluation_planner import EvaluateAll
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -60,16 +59,15 @@ from saealib.feedback import (
     NoFeedback,
     TrueOnlyFeedback,
 )
-from saealib.initializers import (
+from saealib.initializer import (
     GenomeInitializer,
     RandomInitializer,
 )
 from saealib.mutation import SwapMutation
-from saealib.planning import EvaluateAll
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.space import PermutationSpace
-from saealib.strategies.direct import (
+from saealib.strategy.direct import (
     DirectStrategy,
     SteadyStateStrategy,
 )

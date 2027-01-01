@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from saealib.transforms import (
+from saealib.transform import (
     BoundsScaling,
     LogTransform,
     RangeScaling,

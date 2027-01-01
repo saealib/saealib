@@ -31,7 +31,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
-from saealib.initializers import Initializer
+from saealib.initializer import Initializer
 from saealib.population import Population
 from saealib.problem import Problem
 
@@ -107,8 +107,8 @@ def test_a_strategy_that_proposes_candidates_from_an_empty_population_runs(
 ) -> None:
     from _support.run_components import Source
 
-    from saealib.planning import EvaluateAll
-    from saealib.strategies import OptimizationStrategy
+    from saealib.evaluation_planner import EvaluateAll
+    from saealib.strategy import OptimizationStrategy
 
     class FromNothing(OptimizationStrategy):
         _required_children = ("algorithm",)
@@ -277,9 +277,12 @@ def test_an_unstarted_empty_proposal_with_population_only_is_refused(
 def test_an_idle_inner_optimization_does_not_refuse_the_outer_run(
     checked_runtime, mode: str
 ) -> None:
-    from saealib.algorithms.base import Algorithm
-    from saealib.planning import EvaluateAll
-    from saealib.strategies import DirectStrategy, OptimizationStrategy
+    from saealib.algorithm.base import Algorithm
+    from saealib.evaluation_planner import EvaluateAll
+    from saealib.strategy import (
+        DirectStrategy,
+        OptimizationStrategy,
+    )
 
     class Idle(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):

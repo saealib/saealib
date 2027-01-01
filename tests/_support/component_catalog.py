@@ -81,12 +81,12 @@ from saealib import (
     WeightedSumComparator,
     WinRateAcquisition,
 )
-from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
+from saealib.algorithm.deap_algorithm import DeapGenerateUpdateAlgorithm
 from saealib.component.roles import roles_of
 from saealib.crossover.deap_crossover import DeapCrossover
 from saealib.mutation.deap_mutation import DeapMutation
 from saealib.problem import Problem
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
     "acquisition": (
@@ -232,18 +232,32 @@ def _iter_public_classes() -> set[type]:
 
     names: set[type] = set()
     for module_name in (
-        "algorithms",
-        "crossover",
-        "mutation",
-        "selection",
-        "strategies",
-        "surrogate",
+        "algorithm",
         "acquisition",
-        "planning",
+        "comparator",
+        "comparator.constraint_rule",
+        "comparator.dominator",
+        "controller",
+        "crossover",
+        "evaluation_planner",
+        "evaluator",
         "feedback",
-        "comparators",
-        "initializers",
+        "initializer",
+        "mutation",
+        "parent_selection",
         "repair",
+        "strategy",
+        "surrogate",
+        "surrogate.accuracy_evaluator",
+        "surrogate.fit_scope",
+        "surrogate.manager",
+        "surrogate.metric",
+        "surrogate.rbf_kernel",
+        "surrogate.rows",
+        "surrogate.switcher",
+        "surrogate.training_set",
+        "survivor_selection",
+        "transform",
     ):
         module = importlib.import_module(f"saealib.{module_name}")
         for item in getattr(module, "__all__", ()):
@@ -369,7 +383,7 @@ def _ga_discrete() -> GA:
 # ---------------------------------------------------------------------------
 
 
-from saealib.evaluators import (  # noqa: E402
+from saealib.evaluator import (  # noqa: E402
     AsyncEvaluator,
     JoblibEvaluator,
     SerialEvaluator,

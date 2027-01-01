@@ -43,9 +43,10 @@ from saealib.callback import (
     SurrogateStartEvent,
 )
 from saealib.execution.driving import Optimizer as DrivenOptimizer
-from saealib.initializers import RandomInitializer as DrivenRandom
-from saealib.surrogate import LocalSurrogateManager, RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.initializer import RandomInitializer as DrivenRandom
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import LocalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 _EVENT_TYPES = (
     RunStartEvent,

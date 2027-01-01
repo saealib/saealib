@@ -22,12 +22,14 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.crossover import OrderCrossover
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluation_planner import EvaluateAll
+from saealib.evaluator import SerialEvaluator
 from saealib.mutation import SwapMutation
-from saealib.planning import EvaluateAll
 from saealib.space import PermutationSpace
-from saealib.surrogate import ArchiveObjectiveSet, GlobalSurrogateManager, RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.training_set import ArchiveObjectiveSet
 
 
 def _problem() -> Problem:

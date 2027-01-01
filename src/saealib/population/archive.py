@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial import cKDTree  # type: ignore  # cKDTree has no bundled type stubs
 
 from saealib._deprecation import deprecated_argument_alias
-from saealib.comparators.dominance import Dominator
+from saealib.comparator.dominator import Dominator
 from saealib.exceptions import ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
 from saealib.population.population import (
@@ -1191,7 +1191,7 @@ class ParetoMixin:
             raise ValidationError(f"key_attr '{key_attr}' is not defined in attrs")
 
         # Import here to avoid circular imports at module load time.
-        from saealib.comparators import ParetoDominator
+        from saealib.comparator.dominator import ParetoDominator
 
         self.direction = direction
         self.dominator: Dominator = (

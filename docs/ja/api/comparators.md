@@ -80,5 +80,5 @@ related_layers: [layer3]
 ```
 
 ```{eval-rst}
-.. autofunction:: saealib.comparators.default_comparator
+.. autofunction:: saealib.comparator.default_comparator
 ```

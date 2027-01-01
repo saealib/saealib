@@ -17,10 +17,10 @@ from saealib import (
     max_gen,
 )
 from saealib.surrogate import (
-    GlobalSurrogateManager,
     RegressionSurrogate,
     SurrogatePrediction,
 )
+from saealib.surrogate.manager import GlobalSurrogateManager
 
 LOWER = np.array([10.0, -200.0])
 UPPER = np.array([14.0, 200.0])

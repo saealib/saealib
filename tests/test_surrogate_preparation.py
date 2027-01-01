@@ -32,24 +32,32 @@ from saealib.acquisition import (
 from saealib.diagnostics import Severity
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.surrogate import (
-    AllRows,
-    ArchiveObjectiveSet,
-    CompositeSurrogateManager,
-    Data,
-    GaussianKernel,
-    GlobalSurrogateManager,
-    LocalSurrogateManager,
-    NearestRows,
-    PerCandidate,
     PerObjectiveSurrogate,
-    PopulationRows,
     RBFSurrogate,
     RegressionSurrogate,
-    Shared,
-    SingleSurrogateManager,
     SklearnGPRSurrogate,
-    SurrogateManager,
     SurrogatePrediction,
+)
+from saealib.surrogate.fit_scope import (
+    PerCandidate,
+    Shared,
+)
+from saealib.surrogate.manager import (
+    CompositeSurrogateManager,
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+    SingleSurrogateManager,
+    SurrogateManager,
+)
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.rows import (
+    AllRows,
+    NearestRows,
+    PopulationRows,
+)
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
+    Data,
 )
 
 

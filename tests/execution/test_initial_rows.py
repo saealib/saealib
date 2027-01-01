@@ -73,7 +73,7 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import StepStatus
 from saealib.experiment import read_hdf5_trial, run_trial
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,

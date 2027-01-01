@@ -107,14 +107,18 @@ from saealib.acquisition import (
     ExpectedImprovement,
     ProductOfFeasibility,
 )
-from saealib.surrogate import (
+from saealib.surrogate.training_set import (
     ArchiveObjectiveSet,
-    CompositeSurrogateManager,
     ConstraintObjectiveSet,
+)
+from saealib.surrogate.manager import (
+    CompositeSurrogateManager,
     GlobalSurrogateManager,
+    product_combine,
+)
+from saealib.surrogate import (
     PerObjectiveSurrogate,
     SklearnGPRSurrogate,
-    product_combine,
 )
 
 problem = Problem(

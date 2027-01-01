@@ -60,8 +60,8 @@ from saealib import (
     runtime_parameters,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
-from saealib.comparators import SingleObjectiveComparator
+from saealib.algorithm.pymoo_algorithm import PymooAlgorithm
+from saealib.comparator import SingleObjectiveComparator
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.crossover import PymooCrossover
@@ -85,7 +85,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.feedback import FeedbackResult, MixedFeedback
-from saealib.initializers import RandomInitializer as DrivenRandom
+from saealib.initializer import RandomInitializer as DrivenRandom
 from saealib.mutation import PymooMutation
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
@@ -94,7 +94,7 @@ from saealib.problem.constraint import (
     EqualityConstraint,
     InequalityConstraint,
 )
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.direct import DirectStrategy
 from saealib.variables import ContinuousVariable, IntegerVariable
 
 _DIM = 2
@@ -1717,7 +1717,7 @@ def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
 
 
 def test_penalty_run_mirrors_raw_values_not_penalized_channels() -> None:
-    from saealib.comparators import SingleObjectiveComparator
+    from saealib.comparator import SingleObjectiveComparator
 
     problem = _threshold_constrained_problem()
     component = _pymoo(problem, PymooGA(pop_size=4))
@@ -1988,9 +1988,10 @@ def test_pymoo_full_and_partial_tell_receive_repaired_variables(
         max_gen,
     )
     from saealib.acquisition import MeanPrediction
-    from saealib.initializers import RandomInitializer
-    from saealib.surrogate import ArchiveObjectiveSet, RBFSurrogate
-    from saealib.surrogate.rbf_kernels import GaussianKernel
+    from saealib.initializer import RandomInitializer
+    from saealib.surrogate import RBFSurrogate
+    from saealib.surrogate.rbf_kernel import GaussianKernel
+    from saealib.surrogate.training_set import ArchiveObjectiveSet
 
     class RecordingEngine(PymooGA):
         def __init__(self, *args, **kwargs):

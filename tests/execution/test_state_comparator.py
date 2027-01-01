@@ -11,7 +11,7 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import RandomInitializer, SetParameter, max_fe, max_gen
-from saealib.comparators import (
+from saealib.comparator import (
     NSGA2Comparator,
     ParetoComparator,
     SingleObjectiveComparator,

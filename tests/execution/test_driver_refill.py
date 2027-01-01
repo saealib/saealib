@@ -35,7 +35,8 @@ from saealib.component import (
     RoleMethod,
     register_role,
 )
-from saealib.evaluators import (
+from saealib.evaluation_planner import FidelityPromotion
+from saealib.evaluator import (
     EvaluationHandle,
     EvaluationRequest,
     EvaluationUpdate,
@@ -54,7 +55,6 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
-from saealib.planning import FidelityPromotion
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem

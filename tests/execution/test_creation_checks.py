@@ -32,12 +32,13 @@ from saealib import (
 from saealib.acquisition import LowerConfidenceBound
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
+from saealib.evaluation_planner import EvaluationPlan
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import Proposal
-from saealib.planning import EvaluationPlan
-from saealib.surrogate import CompositeSurrogateManager, RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import CompositeSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _optimizer(problem: Any, strategy: Any, **options: Any) -> Optimizer:

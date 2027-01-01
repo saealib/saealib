@@ -42,11 +42,17 @@ from saealib import (
 )
 from saealib._observations import IMPUTED, TRUE
 from saealib._rng import _operator_rng
+from saealib.algorithm.duplicate_elimination import DuplicateElimination
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.crossover.crossover import Crossover
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluation_planner import (
+    EvaluateAll,
+    EvaluationPlanner,
+    TopKEvaluation,
+)
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
@@ -63,21 +69,18 @@ from saealib.feedback import (
     NoFeedback,
     TrueOnlyFeedback,
 )
-from saealib.initializers import Initializer, RandomInitializer
-from saealib.mutation.mutation import Mutation
-from saealib.planning import (
-    EvaluateAll,
-    EvaluationPlanner,
-    TopKEvaluation,
+from saealib.initializer import (
+    Initializer,
+    RandomInitializer,
 )
+from saealib.mutation.mutation import Mutation
 from saealib.problem import Problem
 from saealib.problem.constraint import (
     InequalityConstraint,
 )
 from saealib.repair import Repair
-from saealib.selection.dedup import DuplicateElimination
 from saealib.space import PermutationSpace, ServiceRegistry, VectorSpace
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy.direct import DirectStrategy
 from saealib.termination import max_gen
 from saealib.variables import CategoricalVariable, ContinuousVariable, IntegerVariable
 

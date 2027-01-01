@@ -111,7 +111,11 @@ from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.component.tree import ComponentTree, build_tree
 from saealib.diagnostics import Severity
-from saealib.evaluators import (
+from saealib.evaluation_planner import (
+    _aggregate_repeated_updates,
+    _combine_plan_updates,
+)
+from saealib.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
     EvaluationResult,
@@ -229,10 +233,6 @@ from saealib.feedback import (
     TRUE,
 )
 from saealib.identity import IDAllocator
-from saealib.planning import (
-    _aggregate_repeated_updates,
-    _combine_plan_updates,
-)
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.archive import _validate_column_data
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
@@ -246,7 +246,7 @@ from saealib.population.population import (
     _same_column_spec,
 )
 from saealib.problem.problem import _problem_identity
-from saealib.surrogate.accuracy import SurrogateAccuracy
+from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
 from saealib.termination import _known_max_fe
 
 _ROLE = "optimization"
@@ -1210,7 +1210,7 @@ class _Runtime:
         self.failed_trial_results = failed_trial_results
         self.data: dict[str, Any] = {}
         self.portable_checkpointing = bool(portable_checkpointing)
-        from saealib.planning import _fidelity_planner_error
+        from saealib.evaluation_planner import _fidelity_planner_error
 
         fidelity_refusal = _fidelity_planner_error(root)
         if fidelity_refusal is not None:
@@ -1984,7 +1984,7 @@ class _Runtime:
                 f"{type(controller).__name__}"
             )
         from saealib.component.parameters import settable_parameters
-        from saealib.controllers import EpsilonSchedule
+        from saealib.controller import EpsilonSchedule
 
         if isinstance(controller, EpsilonSchedule):
             rule_position = Position.parse("comparator.constraint_rule")
@@ -3702,7 +3702,7 @@ class _Optimization:
 
     def _apply(self, trial: _Trial, results: ProposalResults) -> None:
         """Call the root's ``apply_results`` once and keep the next population."""
-        from saealib.strategies.direct import _require_next_population
+        from saealib.strategy.direct import _require_next_population
 
         population = trial.population
         result = self._parent_call(

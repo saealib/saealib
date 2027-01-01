@@ -11,16 +11,20 @@ from saealib import AcquisitionFunction, AcquisitionResult
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
 from saealib.surrogate import (
-    Data,
-    FitScope,
-    NearestRows,
-    PredictionTarget,
     RegressionSurrogate,
-    RowSelector,
     SklearnGPRSurrogate,
 )
+from saealib.surrogate.fit_scope import FitScope
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
-from saealib.transforms import StandardScaling
+from saealib.surrogate.rows import (
+    NearestRows,
+    RowSelector,
+)
+from saealib.surrogate.training_set import (
+    Data,
+    PredictionTarget,
+)
+from saealib.transform import StandardScaling
 
 
 class RowCollection:

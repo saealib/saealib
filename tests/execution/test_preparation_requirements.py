@@ -25,7 +25,13 @@ from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.crossover import PostCrossover
 from saealib.diagnostics import ContractPath, Severity
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluation_planner import (
+    EvaluationPlanner,
+    RatioEvaluation,
+    RepeatedEvaluation,
+    TopKEvaluation,
+)
+from saealib.evaluator import SerialEvaluator
 from saealib.execution.preparation import (
     preparation_diagnostics,
     validate_preparation,
@@ -37,17 +43,11 @@ from saealib.feedback import (
     PredictedFeedback,
 )
 from saealib.mutation import PostMutation
-from saealib.planning import (
-    EvaluationPlanner,
-    RatioEvaluation,
-    RepeatedEvaluation,
-    TopKEvaluation,
-)
-from saealib.strategies import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy import OptimizationStrategy
+from saealib.strategy.direct import DirectStrategy
 from saealib.surrogate import PostFitSurrogate
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 _CODES = (
     "missing_surrogate_manager",

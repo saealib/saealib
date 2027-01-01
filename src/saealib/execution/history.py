@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from saealib.evaluators import EvaluationStatus
+from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,

@@ -27,7 +27,7 @@ from saealib.component._bindings import (
 )
 from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
-from saealib.evaluators import EvaluationResult
+from saealib.evaluator import EvaluationResult
 from saealib.exceptions import ConfigurationError
 from saealib.feedback import (
     ComparatorWorstFallback,

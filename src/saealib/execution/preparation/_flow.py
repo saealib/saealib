@@ -14,12 +14,12 @@ from saealib.execution._optimization_parts import _carries_role, _OptimizationPa
 from saealib.execution.preparation._common import (
     _read_declaration,
 )
-from saealib.surrogate._prediction_meaning import _channel_read, _channels, _reads
-from saealib.surrogate.manager import (
+from saealib.surrogate._manager import (
     _PREDICTS,
     _channel_walk,
     _predicts_declared,
 )
+from saealib.surrogate._prediction_meaning import _channel_read, _channels, _reads
 from saealib.surrogate.training_set import (
     ArchiveObjectiveSet,
     ConstraintObjectiveSet,

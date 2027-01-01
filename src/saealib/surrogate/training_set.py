@@ -65,6 +65,7 @@ from saealib.problem.constraint import _feasible_rows
 from saealib.registry import register
 from saealib.space.space import _encode_features
 from saealib.space.vector import VectorSpace, _VectorFeatureEncoder
+from saealib.surrogate._learning import _role
 from saealib.surrogate.prediction import (
     _CONSTRAINT_TARGET,
     _OBJECTIVE_TARGET,
@@ -73,6 +74,93 @@ from saealib.surrogate.prediction import (
 
 if TYPE_CHECKING:
     from saealib.population import Archive, Population
+
+
+_MISSING_DATA = "data has no {name!r}; available: {available}"
+
+
+def _readonly(array: Any) -> np.ndarray | None:
+    """Return a read-only view that cannot become writable again."""
+    if array is None:
+        return None
+    value = np.asarray(array)
+    try:
+        return np.asarray(memoryview(cast(Any, value)).toreadonly())
+    except (TypeError, ValueError):
+        copied = np.array(value, copy=True)
+        copied.setflags(write=False)
+        return copied
+
+
+class Data:
+    """Read-only attribute container for the prediction roles.
+
+    Missing attributes report the available names; arrays are read-only.
+    """
+
+    def __init__(self, **values: Any) -> None:
+        for name, value in values.items():
+            self.__dict__[name] = (
+                _readonly(value) if isinstance(value, np.ndarray) else value
+            )
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("data is read-only")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("data is read-only")
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__"):
+            raise AttributeError(name)
+        available = ", ".join(sorted(self.__dict__))
+        raise AttributeError(_MISSING_DATA.format(name=name, available=available))
+
+
+class PredictionTarget(Component):
+    """A quantity predicted for every row of the selected collection."""
+
+    direction: float | None = None
+    levels: tuple[Any, ...] | None = None
+    accuracy_target = False
+
+    def values(self, data: Data) -> np.ndarray:
+        """Return one value for every row of ``data.rows``."""
+        raise NotImplementedError
+
+
+_role(PredictionTarget, "prediction_target", ("values", "one value per row"))
+
+
+@register()
+class F(PredictionTarget):
+    """The ``i``-th objective column of the selected rows."""
+
+    accuracy_target = True
+
+    def __init__(self, i: int = 0) -> None:
+        self.i = _non_negative_int("i", i)
+
+    @property
+    def direction(self) -> float:  # ty: ignore[incompatible-property-override]
+        """Return the direction of objective ``i``."""
+        return float(self.problem.direction[self.i])
+
+    def values(self, data: Data) -> np.ndarray:
+        """Return objective column ``i``, one value per selected row."""
+        return np.asarray(data.rows.get_array("f"), dtype=float)[:, self.i]
+
+
+@register()
+class G(PredictionTarget):
+    """The ``i``-th constraint column of the selected rows."""
+
+    def __init__(self, i: int = 0) -> None:
+        self.i = _non_negative_int("i", i)
+
+    def values(self, data: Data) -> np.ndarray:
+        """Return constraint column ``i``, one value per selected row."""
+        return np.asarray(data.rows.get_array("g"), dtype=float)[:, self.i]
 
 
 @dataclass
@@ -869,3 +957,22 @@ class ReferencePointComparisonSet(TrainingSet):
         return _reference_point_data(
             archive, train_x, population, self.ref_source, comparator
         )
+
+
+__all__ = [
+    "ArchiveObjectiveSet",
+    "ConstraintObjectiveSet",
+    "Data",
+    "F",
+    "FeasibilityClassificationSet",
+    "G",
+    "KNNConstraintObjectiveSet",
+    "KNNObjectiveSet",
+    "LevelBasedSet",
+    "PairwiseComparisonSet",
+    "PredictionTarget",
+    "ReferencePointComparisonSet",
+    "TopKBipartitionSet",
+    "TrainingData",
+    "TrainingSet",
+]

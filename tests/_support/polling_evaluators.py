@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from _support.sticky import StickyDict, StickyList, StickySet
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,

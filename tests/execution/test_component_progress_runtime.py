@@ -43,16 +43,24 @@ from saealib import (
     stalled,
     standalone,
 )
-from saealib.algorithms import Algorithm
+from saealib.algorithm import Algorithm
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.evaluators import EvaluationLimits, Evaluator, SerialEvaluator
+from saealib.evaluation_planner import (
+    EvaluationPlan,
+    EvaluationPlanner,
+)
+from saealib.evaluator import (
+    EvaluationLimits,
+    Evaluator,
+    SerialEvaluator,
+)
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution import ReplaceComponent, SetParameter
 from saealib.execution.driving import Progress, StepStatus
 from saealib.execution.transition import EvaluateRequest, Transition
-from saealib.planning import EvaluationPlan, EvaluationPlanner
-from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.accuracy_evaluator import KFoldAccuracyEvaluator
+from saealib.surrogate.metric import RMSE
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _problem(dim: int = 3) -> Problem:

@@ -40,7 +40,7 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.exceptions import (
     ConfigurationError,

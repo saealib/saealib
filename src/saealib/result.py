@@ -11,13 +11,13 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib.comparators import (
+from saealib.comparator import (
     Comparator,
-    Dominator,
     ParetoComparator,
     non_dominated_sort,
 )
-from saealib.comparators.comparators import _extended_direction
+from saealib.comparator._comparator import _extended_direction
+from saealib.comparator.dominator import Dominator
 from saealib.component._direction import _passing
 from saealib.exceptions import ValidationError
 from saealib.population import population as _population
@@ -288,7 +288,7 @@ class Result:
             archive = self.ctx.archive.extract(inside)
             rule = getattr(criterion, "constraint_rule", None)
             if rule is not None:
-                from saealib.comparators.rules import _rule_binding
+                from saealib.comparator.constraint_rule import _rule_binding
                 from saealib.component._bindings import _binding_of
 
                 with (
@@ -383,7 +383,10 @@ class Result:
         return self._archive_rows(indices)
 
     def _resolve_criterion(self, criterion: Comparator | None) -> Comparator:
-        from saealib.comparators import Comparator, ParetoComparator
+        from saealib.comparator import (
+            Comparator,
+            ParetoComparator,
+        )
 
         if criterion is None:
             return ParetoComparator()

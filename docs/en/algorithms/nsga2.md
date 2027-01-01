@@ -76,8 +76,9 @@ from saealib import GA, NSGA2Comparator, Optimizer
 from saealib.benchmarks import zdt1
 from saealib.crossover import CrossoverSBX
 from saealib.mutation import MutationPolynomial
-from saealib.selection import TournamentSelection, TruncationSelection
-from saealib.strategies import DirectStrategy
+from saealib.parent_selection import TournamentSelection
+from saealib.survivor_selection import TruncationSelection
+from saealib.strategy import DirectStrategy
 from saealib.termination import max_fe
 
 

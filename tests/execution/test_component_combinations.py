@@ -52,7 +52,7 @@ from _support.values import (
 from _support.values_recording import Published
 
 from saealib import Islands, Optimizer, Problem, max_steps
-from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
+from saealib.algorithm.deap_algorithm import DeapGenerateUpdateAlgorithm
 from saealib.callback import (
     ConfigurationCommittedEvent,
     GenerationEndEvent,
@@ -60,7 +60,7 @@ from saealib.callback import (
 )
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 from saealib.surrogate import Surrogate
 from saealib.surrogate.base import ComparisonSurrogate
 
@@ -557,7 +557,7 @@ def _run_root(case: CaseConfig, checked_runtime: Any) -> None:
 
 
 def _empty_initializer() -> Any:
-    from saealib.initializers import Initializer
+    from saealib.initializer import Initializer
 
     class Empty(Initializer):
         def initial_candidates(

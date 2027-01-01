@@ -13,7 +13,7 @@ import pytest
 from _support.surrogate_fixtures import acquisition_call_arguments, score_in_direction
 
 import saealib.acquisition as acquisitions
-import saealib.comparators as comparators
+import saealib.comparator as comparators
 from saealib import (
     ArchiveObjectiveSet,
     DirectStrategy,
@@ -39,30 +39,32 @@ from saealib.acquisition import (
     PointwiseAcquisition,
     SMSEGOAcquisition,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     Comparator,
     EpsilonDominanceComparator,
-    FeasibilityFirst,
     HypervolumeComparator,
     NSGA2Comparator,
     NSGA3Comparator,
     ParetoComparator,
-    Penalty,
     RNSGA2Comparator,
     SingleObjectiveComparator,
     SPEA2Comparator,
     WeightedSumComparator,
     default_comparator,
 )
+from saealib.comparator.constraint_rule import (
+    FeasibilityFirst,
+    Penalty,
+)
 from saealib.decomposition import DecompositionComparator, TchebycheffDecomposition
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.surrogate import (
-    GaussianKernel,
     PredictionChannel,
     RBFSurrogate,
     SurrogatePrediction,
 )
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 REFS = np.array([[1.0, 0.0], [0.5, 0.5], [0.0, 1.0]])
 WEIGHTS = np.array([0.4, 0.6])

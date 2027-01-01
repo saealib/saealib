@@ -61,7 +61,7 @@ from saealib.component._transforms import _given_steps, _own_setting
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.transforms import (
+from saealib.transform import (
     BoundsScaling,
     LogTransform,
     RangeScaling,
@@ -277,7 +277,7 @@ def build(spec: Any) -> Any:
             _restore_metadata(result, restore, type_name), spec
         )
         if marked:
-            from saealib.surrogate.manager import (
+            from saealib.surrogate._manager import (
                 _mark_default_manager,
                 _matches_default_manager_settings,
             )
@@ -285,7 +285,7 @@ def build(spec: Any) -> Any:
             if _matches_default_manager_settings(result):
                 _mark_default_manager(result)
         if marked_targets:
-            from saealib.surrogate.manager import (
+            from saealib.surrogate._manager import (
                 _mark_library_targets,
                 _matches_library_targets,
             )
@@ -943,7 +943,7 @@ def _constructor_spec(
         )
     spec = _with_setting_spec(spec, obj, path, active, seen, root)
     try:
-        from saealib.surrogate.manager import (
+        from saealib.surrogate._manager import (
             _has_library_targets,
             _is_default_manager,
         )

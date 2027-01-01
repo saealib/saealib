@@ -36,7 +36,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 def test_solve_without_evaluator_uses_run_ledger_and_counts_problem() -> None:
@@ -686,7 +686,7 @@ def test_run_ledger_branch_refuses_problem_counted_by_given_evaluator() -> None:
 
 
 def test_async_evaluator_waits_for_branch_run_requests() -> None:
-    from saealib.evaluators import AsyncEvaluator
+    from saealib.evaluator import AsyncEvaluator
 
     problem, calls = counting_branch_problem()
     inner = branch_template(1, 1)

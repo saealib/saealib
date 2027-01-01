@@ -17,8 +17,8 @@ from saealib import (
 )
 from saealib.component import Component
 from saealib.crossover import CrossoverSBX
+from saealib.evaluation_planner import RatioEvaluation
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.planning import RatioEvaluation
 from saealib.registry import (
     _REGISTRY,
     _inject_params,

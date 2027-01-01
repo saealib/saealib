@@ -14,7 +14,7 @@ from _support.state_checks import observation_state
 from _support.strategy_builders import individual_strategy
 
 from saealib import IndividualBasedStrategy, Problem
-from saealib.evaluators import EvaluationStatus
+from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.execution._driven_history import (
     record_commit_point,

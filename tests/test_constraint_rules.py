@@ -27,7 +27,7 @@ from saealib import (
     WeightedSumComparator,
     max_gen,
 )
-from saealib.comparators import (
+from saealib.comparator import (
     Comparator,
     EpsilonDominanceComparator,
     HypervolumeComparator,
@@ -1047,7 +1047,7 @@ def _labels_by_pair_loop(comparator, population, pairs):
 
 @pytest.mark.parametrize("n_obj", [2, 3, 4])
 def test_vectorized_pairwise_labels_match_the_pair_loop(n_obj: int) -> None:
-    from saealib.comparators import (
+    from saealib.comparator import (
         EpsilonDominanceComparator,
         HypervolumeComparator,
         RNSGA2Comparator,
@@ -1089,7 +1089,7 @@ def test_vectorized_pairwise_labels_match_the_pair_loop(n_obj: int) -> None:
 
 
 def test_epsilon_dominance_refuses_extra_columns() -> None:
-    from saealib.comparators import EpsilonDominanceComparator
+    from saealib.comparator import EpsilonDominanceComparator
 
     comparator = EpsilonDominanceComparator(0.1, constraint_rule=_ViolationColumn())
     pop = _population([1.0, 2.0], [0.0, 1.0])

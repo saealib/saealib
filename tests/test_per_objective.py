@@ -26,7 +26,7 @@ from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.per_objective import PerObjectiveSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.surrogate.sklearn_surrogate import SklearnRFRSurrogate, SklearnSVMSurrogate
 
 # ---------------------------------------------------------------------------

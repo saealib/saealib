@@ -44,15 +44,18 @@ from saealib import (
     standalone,
 )
 from saealib.execution.driving import StepStatus
-from saealib.surrogate import (
-    NearestRows,
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.fit_scope import (
     PerCandidate,
-    RBFSurrogate,
     Shared,
-    SingleSurrogateManager,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.transforms import BoundsScaling, StandardScaling
+from saealib.surrogate.manager import SingleSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
+from saealib.surrogate.rows import NearestRows
+from saealib.transform import (
+    BoundsScaling,
+    StandardScaling,
+)
 
 
 def _strategy(problem: Any, manager: Any, kind: str = "IB", **options: Any) -> Any:

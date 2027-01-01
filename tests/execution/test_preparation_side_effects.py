@@ -17,7 +17,7 @@ from saealib.component._bindings import (
 )
 from saealib.component.config import capture_configuration
 from saealib.component.tree import build_tree
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.execution.preparation import preparation_diagnostics
 
 _COLUMNS = ("x", "f", "g", "cv", "id", "objective_source")

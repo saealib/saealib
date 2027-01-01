@@ -4,7 +4,7 @@ from typing import Any
 
 from _support.sticky import StickyDict, StickyList
 
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationHandle,
     EvaluationRequest,
     EvaluationStatus,

@@ -33,16 +33,15 @@ from saealib.acquisition.archive_based import (
 )
 from saealib.acquisition.base import AcquisitionResult
 from saealib.acquisition.winrate import WinRateAcquisition
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
-from saealib.surrogate.accuracy import (
-    RMSE,
+from saealib.surrogate import _manager
+from saealib.surrogate.accuracy_evaluator import (
     KFoldAccuracyEvaluator,
     LOOAccuracyEvaluator,
-    SpearmanCorrelation,
     SurrogateAccuracy,
 )
 from saealib.surrogate.base import PostFitSurrogate, Surrogate
@@ -51,15 +50,16 @@ from saealib.surrogate.manager import (
     GlobalSurrogateManager,
     LocalSurrogateManager,
     PairwiseSurrogateManager,
-    _rank_normalize,
-    _split_prediction,
-    _stack_predictions,
     product_combine,
     rank_weighted_combine,
 )
+from saealib.surrogate.metric import (
+    RMSE,
+    SpearmanCorrelation,
+)
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 from saealib.surrogate.sklearn_surrogate import SklearnRFCClassificationSurrogate
 from saealib.surrogate.training_set import (
     ArchiveObjectiveSet,
@@ -69,6 +69,10 @@ from saealib.surrogate.training_set import (
     TrainingData,
     TrainingSet,
 )
+
+_rank_normalize = _manager._rank_normalize
+_split_prediction = _manager._split_prediction
+_stack_predictions = _manager._stack_predictions
 
 # ---------------------------------------------------------------------------
 # Fixtures

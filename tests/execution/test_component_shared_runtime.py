@@ -41,13 +41,13 @@ from saealib.exceptions import (
 from saealib.execution import ReplaceComponent, SetParameter
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
-from saealib.surrogate.accuracy import (
-    RMSE,
+from saealib.strategy import OptimizationStrategy
+from saealib.surrogate.accuracy_evaluator import (
     KFoldAccuracyEvaluator,
     LOOAccuracyEvaluator,
 )
 from saealib.surrogate.manager import GlobalSurrogateManager, LocalSurrogateManager
+from saealib.surrogate.metric import RMSE
 from saealib.surrogate.training_set import KNNObjectiveSet
 
 

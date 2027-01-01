@@ -22,15 +22,19 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GlobalSurrogateManager,
-    LevelBasedSet,
-    LocalSurrogateManager,
     PerObjectiveSurrogate,
     PostFitSurrogate,
     SurrogatePrediction,
 )
-from saealib.transforms import (
+from saealib.surrogate.manager import (
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+)
+from saealib.surrogate.training_set import (
+    ArchiveObjectiveSet,
+    LevelBasedSet,
+)
+from saealib.transform import (
     BoundsScaling,
     LogTransform,
     RangeScaling,

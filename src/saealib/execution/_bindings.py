@@ -62,7 +62,7 @@ def _build_components_from_spec_static(
 ) -> tuple[Any, Any]:
     """Build a surrogate manager and its paired acquisition from a spec."""
     from saealib.registry import _inject_params, build
-    from saealib.surrogate.rbf_kernels import GaussianKernel
+    from saealib.surrogate.rbf_kernel import GaussianKernel
 
     manager_spec = deepcopy(spec)
     params = manager_spec.setdefault("params", {})
@@ -93,11 +93,11 @@ def _build_components_from_spec_static(
     acquisition_spec = _inject_params(acquisition_spec, dim=dim)
     manager = build(manager_spec)
     if default:
-        from saealib.surrogate.manager import _mark_default_manager
+        from saealib.surrogate._manager import _mark_default_manager
 
         _mark_default_manager(manager)
     if library_targets:
-        from saealib.surrogate.manager import _mark_library_targets
+        from saealib.surrogate._manager import _mark_library_targets
 
         _mark_library_targets(manager)
     return manager, build(acquisition_spec)
@@ -105,7 +105,7 @@ def _build_components_from_spec_static(
 
 def _default_comparator(problem: object) -> object:
     """Build the comparator chosen by the problem's objective count."""
-    from saealib.comparators import default_comparator
+    from saealib.comparator import default_comparator
 
     return default_comparator(int(getattr(problem, "n_obj")))
 
@@ -248,7 +248,7 @@ def _resolve_composition(
     comparator: object,
 ) -> dict[str, _Candidate]:
     from saealib._defaults.builtin import _default_composition
-    from saealib.initializers import LHSInitializer
+    from saealib.initializer import LHSInitializer
     from saealib.termination import Termination, max_fe
 
     preset = _default_composition()
@@ -340,7 +340,7 @@ def _origin_record(
 
 def _ensure_comparator(component: Any, problem: Any) -> None:
     """Ensure an optimizer component carries its own Comparator."""
-    from saealib.comparators.comparators import (
+    from saealib.comparator._comparator import (
         _is_framework_default_comparator,
         _mark_framework_default_comparator,
     )
@@ -434,7 +434,7 @@ def _place_strategy_children(
     bare ``Surrogate`` instances are deferred when ``problem`` is ``None`` so
     the default manager can be built during preparation.
     """
-    from saealib.algorithms.base import _require_role
+    from saealib.algorithm.base import _require_role
     from saealib.surrogate.base import Surrogate
     from saealib.surrogate.manager import SurrogateManager
 
@@ -495,7 +495,7 @@ def _strategy_slots(
 
 def _is_untouched_default_manager(manager: Any) -> bool:
     """Return whether ``manager`` is an untouched framework default."""
-    from saealib.surrogate.manager import _is_default_manager
+    from saealib.surrogate._manager import _is_default_manager
 
     return _is_default_manager(manager)
 
@@ -614,7 +614,7 @@ def _fill_optimization_defaults(
             object.__setattr__(component, "_pending_strategy_children", remaining)
             component.strategy = strategy
             pending = remaining
-        from saealib.strategies.base import OptimizationStrategy
+        from saealib.strategy.base import OptimizationStrategy
 
         if isinstance(strategy, OptimizationStrategy) and getattr(
             strategy, "_required_children", ()

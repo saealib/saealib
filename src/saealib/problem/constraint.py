@@ -514,7 +514,7 @@ class ViolationAggregator(Component):
 
     def _criterion_key(self) -> tuple:
         """Return a hashable key of this aggregator's type and parameters."""
-        from saealib.comparators.rules import _value_key
+        from saealib.comparator.constraint_rule import _value_key
 
         kind = type(self)
         parameters = []

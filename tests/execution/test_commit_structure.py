@@ -481,7 +481,7 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
     from _support.problems import sphere_problem_bounded_by_five
     from _support.strategy_nodes import ScaledStrategy
 
-    from saealib.evaluators import SerialEvaluator
+    from saealib.evaluator import SerialEvaluator
 
     accepted: list[bool] = []
 

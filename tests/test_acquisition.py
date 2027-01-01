@@ -48,7 +48,8 @@ from saealib.acquisition import (
     gp_ucb_beta_schedule,
 )
 from saealib.acquisition.mean import CORSDistance
-from saealib.comparators import FeasibilityFirst, SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
+from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute

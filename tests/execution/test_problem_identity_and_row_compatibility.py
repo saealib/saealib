@@ -37,11 +37,11 @@ from saealib.execution.driving import (
     Proposal,
 )
 from saealib.execution.islands import Islands
-from saealib.initializers import GenomeInitializer
+from saealib.initializer import GenomeInitializer
 from saealib.population import Population
 from saealib.space import PermutationSpace
-from saealib.strategies import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
+from saealib.strategy import OptimizationStrategy
+from saealib.strategy.direct import DirectStrategy
 
 
 def _sphere(x: Any) -> np.ndarray:

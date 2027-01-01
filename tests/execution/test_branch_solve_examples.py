@@ -27,9 +27,11 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.population import Population
-from saealib.strategies import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
-from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
+from saealib.strategy import OptimizationStrategy
+from saealib.strategy.direct import DirectStrategy
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _problem(dim: int = 2) -> Problem:

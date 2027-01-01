@@ -20,9 +20,9 @@ from saealib import (
     max_fe,
     max_gen,
 )
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.component import Component, runtime_parameters
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluator import SerialEvaluator
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._derivation import aggregate_violations
 from saealib.execution.commit import RejectedParameterChange, ReplaceComponent
@@ -719,7 +719,7 @@ def test_a_rejected_aggregator_change_undoes_every_parameter_write(
 ) -> None:
     comparator = SingleObjectiveComparator(
         constraint_rule=__import__(
-            "saealib.comparators", fromlist=["FeasibilityFirst"]
+            "saealib.comparator.constraint_rule", fromlist=["FeasibilityFirst"]
         ).FeasibilityFirst(eps_cv=0.0),
     )
     old = _Scaled(1.0)
@@ -804,7 +804,7 @@ def test_temporary_binding_covers_aggregator_child_components() -> None:
 
 
 def test_rederivation_keeps_personal_bests_from_predicted_rows() -> None:
-    from saealib.algorithms import PSO
+    from saealib.algorithm import PSO
     from saealib.execution._derivation import rederive_collection_cv
     from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 

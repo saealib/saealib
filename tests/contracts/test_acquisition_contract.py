@@ -50,7 +50,7 @@ def test_prediction_rejects_channel_row_mismatch() -> None:
 
 def test_manager_does_not_own_acquisition_and_provider_can_exchange_it() -> None:
     from saealib.surrogate import RBFSurrogate
-    from saealib.surrogate.rbf_kernels import GaussianKernel
+    from saealib.surrogate.rbf_kernel import GaussianKernel
 
     manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
     assert not hasattr(manager, "acquisition")

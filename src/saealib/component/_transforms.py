@@ -14,7 +14,11 @@ import numpy as np
 
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.transforms import BoundsScaling, Scaling, _Step
+from saealib.transform import (
+    BoundsScaling,
+    Scaling,
+    _Step,
+)
 
 _KEY: Final = "_transform_setting"
 _ABOVE: Final = None
@@ -159,13 +163,13 @@ def _invalidate_default_owner(component: Any, name: str | None = None) -> None:
     if held is None:
         return
     if name == "targets":
-        from saealib.surrogate.manager import _DEFAULT_TARGETS_MARKER
+        from saealib.surrogate._manager import _DEFAULT_TARGETS_MARKER
 
         held.pop(_DEFAULT_TARGETS_MARKER, None)
     token = held.get("_default_owner_marker")
     if token is None:
         return
-    from saealib.surrogate.manager import (
+    from saealib.surrogate._manager import (
         _DEFAULT_MANAGER_MARKER,
         _DEFAULT_OWNER_MARKER,
         _DefaultManagerToken,

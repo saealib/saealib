@@ -47,7 +47,7 @@ from _support.strategy_nodes import ScriptedStrategy
 from _support.warnings import allows_skipped_evaluation
 
 import saealib.execution._driver as driver_module
-from saealib.comparators import SingleObjectiveComparator
+from saealib.comparator import SingleObjectiveComparator
 from saealib.component import (
     Component,
     Role,
@@ -59,7 +59,8 @@ from saealib.component.boundary import _assign_ids
 from saealib.component.config import _construction_of
 from saealib.component.parameters import runtime_parameters
 from saealib.component.roles import roles_of
-from saealib.evaluators import (
+from saealib.evaluation_planner import _aggregate_repeated_updates
+from saealib.evaluator import (
     EvaluationHandle,
     EvaluationRequest,
     EvaluationResult,
@@ -89,8 +90,7 @@ from saealib.execution.driving import (
     StepStatus,
     _intake,
 )
-from saealib.initializers import Initializer
-from saealib.planning import _aggregate_repeated_updates
+from saealib.initializer import Initializer
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.termination import (
@@ -2529,7 +2529,7 @@ def test_a_reevaluated_candidate_keeps_the_archived_value() -> None:
 def _reevaluated_point_run(checked_runtime, mode: str):
     from saealib import Algorithm, RandomInitializer
     from saealib.problem import InequalityConstraint
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2621,7 +2621,7 @@ def test_a_reevaluated_point_with_equal_values_does_not_warn(
     checked_runtime,
 ) -> None:
     from saealib import Algorithm, RandomInitializer
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2661,7 +2661,7 @@ def test_a_reevaluated_point_with_a_tiny_value_difference_warns(
     checked_runtime,
 ) -> None:
     from saealib import Algorithm, RandomInitializer
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2719,7 +2719,7 @@ def test_a_reevaluated_near_point_with_rounding_values_does_not_warn(
 ) -> None:
     from saealib import Algorithm
     from saealib.problem import InequalityConstraint
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     class Shifted(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2778,7 +2778,7 @@ def test_a_reevaluated_identical_point_with_noisy_values_warns(
 ) -> None:
     from saealib import Algorithm
     from saealib.problem import InequalityConstraint
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2835,9 +2835,9 @@ def test_a_reevaluated_identical_permutation_point_with_noisy_value_warns(
     checked_runtime,
 ) -> None:
     from saealib import Algorithm
-    from saealib.initializers import GenomeInitializer
+    from saealib.initializer import GenomeInitializer
     from saealib.space import PermutationSpace
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -2895,7 +2895,7 @@ def test_a_reevaluated_point_with_unusable_fingerprints_does_not_warn(
 
     from saealib import Algorithm
     from saealib.space import VectorSpace
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     class UnusableFingerprints:
         def fingerprint(self, genomes):
@@ -2960,7 +2960,7 @@ def test_a_reevaluated_identical_point_without_fingerprint_service_warns(
     checked_runtime,
 ) -> None:
     from saealib import Algorithm
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     class Again(Algorithm):
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -3170,7 +3170,7 @@ def test_a_strategy_coordinate_update_refreshes_archive_in_bounds(
 ) -> None:
     from _support.strategy_builders import baseline_ga
 
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     problem = sphere_problem_bounded_by_five()
 
@@ -3210,7 +3210,7 @@ def test_a_strategy_narrowing_archive_space_restores_problem_bounds(
     from _support.strategy_builders import baseline_ga
 
     from saealib.space import VectorSpace
-    from saealib.strategies import DirectStrategy
+    from saealib.strategy import DirectStrategy
 
     problem = sphere_problem_bounded_by_five()
     narrower = VectorSpace(2, [-1.0, -1.0], [1.0, 1.0])

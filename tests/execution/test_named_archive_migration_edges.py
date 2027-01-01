@@ -24,7 +24,7 @@ from saealib import (
     SerialEvaluator,
     max_gen,
 )
-from saealib.algorithms.base import Algorithm
+from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution.driving import StepStatus

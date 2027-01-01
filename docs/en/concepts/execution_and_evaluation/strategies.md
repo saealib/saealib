@@ -73,7 +73,7 @@ Use `Optimizer.describe()` to inspect the component positions of a prepared conf
 ## Implementing a custom Strategy
 
 Subclass `OptimizationStrategy` and implement `propose()` and `apply_results()`.
-`Proposal`, `ProposalResults`, and `Progress` are defined in `saealib.execution.driving`; the public package exposes `OptimizationStrategy` from the root and `saealib.strategies`.
+`Proposal`, `ProposalResults`, and `Progress` are defined in `saealib.execution.driving`; the public package exposes `OptimizationStrategy` from the root and `saealib.strategy`.
 
 ```python
 import numpy as np

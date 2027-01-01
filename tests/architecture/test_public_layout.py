@@ -17,31 +17,32 @@ SOURCE_ROOT = Path(saealib.__file__).resolve().parent
 
 PUBLIC_PACKAGES = {
     "acquisition": "ExpectedImprovement",
-    "algorithms": "GA",
+    "algorithm": "GA",
     "benchmarks": "sphere",
     "callback": "CallbackManager",
-    "comparators": "Comparator",
+    "comparator": "Comparator",
     "component": "Component",
-    "controllers": "Controller",
+    "controller": "Controller",
     "crossover": "CrossoverSBX",
     "decomposition": "Decomposition",
-    "evaluators": "SerialEvaluator",
+    "evaluation_planner": "EvaluateAll",
+    "evaluator": "SerialEvaluator",
     "execution": "Runtime",
     "experiment": "ExperimentConfig",
     "feedback": "TrueOnlyFeedback",
     "indicators": "hypervolume",
-    "initializers": "LHSInitializer",
+    "initializer": "LHSInitializer",
     "mutation": "MutationUniform",
-    "planning": "EvaluateAll",
+    "parent_selection": "TournamentSelection",
     "population": "Population",
     "problem": "Problem",
     "registry": "register",
     "repair": "repair_clipping",
-    "selection": "TournamentSelection",
     "space": "VectorSpace",
-    "strategies": "DirectStrategy",
+    "strategy": "DirectStrategy",
     "surrogate": "RBFSurrogate",
-    "transforms": "BoundsScaling",
+    "survivor_selection": "TruncationSelection",
+    "transform": "BoundsScaling",
     "variables": "ContinuousVariable",
     "viz": "plot_result",
 }
@@ -56,6 +57,8 @@ PRIVATE_MODULES = (
     "saealib.component._bindings",
     "saealib.component._pending",
     "saealib.component._representation",
+    "saealib.comparator._comparator",
+    "saealib.comparator._nds",
     "saealib.execution._archive_rows",
     "saealib.execution._bindings",
     "saealib.execution._branch",
@@ -75,10 +78,26 @@ PRIVATE_MODULES = (
     "saealib.execution.preparation._report",
     "saealib.execution.preparation._representation",
     "saealib.execution.preparation._requirements",
+    "saealib.surrogate._learning",
+    "saealib.surrogate._manager",
 )
 
 REMOVED_PUBLIC_MODULES = (
     "saealib.operators",
+    "saealib.algorithms",
+    "saealib.comparators",
+    "saealib.controllers",
+    "saealib.evaluators",
+    "saealib.initializers",
+    "saealib.planning",
+    "saealib.selection",
+    "saealib.strategies",
+    "saealib.transforms",
+    "saealib.surrogate.accuracy",
+    "saealib.surrogate.learning",
+    "saealib.surrogate.rbf_kernels",
+    "saealib.surrogate.single",
+    "saealib.surrogate.switching",
     "saealib.policies",
     "saealib.utils",
     "saealib.defaults",
@@ -252,18 +271,16 @@ def test_single_public_path_and_removed_alias_routes():
 
 
 def test_base_classes_live_beside_their_concrete_components():
-    import saealib.algorithms.base as algorithms_base
-    import saealib.initializers.base as initializers_base
-    import saealib.strategies.base as strategies_base
+    import saealib.algorithm.base as algorithm_base
+    import saealib.initializer.base as initializer_base
+    import saealib.strategy.base as strategy_base
 
-    assert saealib.Algorithm is algorithms_base.Algorithm
-    assert saealib.algorithms.Algorithm is algorithms_base.Algorithm
-    assert saealib.OptimizationStrategy is strategies_base.OptimizationStrategy
-    assert (
-        saealib.strategies.OptimizationStrategy is strategies_base.OptimizationStrategy
-    )
-    assert saealib.Initializer is initializers_base.Initializer
-    assert saealib.initializers.Initializer is initializers_base.Initializer
+    assert saealib.Algorithm is algorithm_base.Algorithm
+    assert saealib.algorithm.Algorithm is algorithm_base.Algorithm
+    assert saealib.OptimizationStrategy is strategy_base.OptimizationStrategy
+    assert saealib.strategy.OptimizationStrategy is strategy_base.OptimizationStrategy
+    assert saealib.Initializer is initializer_base.Initializer
+    assert saealib.initializer.Initializer is initializer_base.Initializer
     assert issubclass(saealib.GA, saealib.Algorithm)
     assert issubclass(saealib.DirectStrategy, saealib.OptimizationStrategy)
     for name in (

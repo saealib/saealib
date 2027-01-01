@@ -18,7 +18,7 @@ from _support.ledger_helpers import (
 from _support.problems import constrained_sphere_problem
 from _support.scripted_evaluators import FidelityOffsetEvaluator
 
-from saealib.evaluators import (
+from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationRequest,
     EvaluationResult,

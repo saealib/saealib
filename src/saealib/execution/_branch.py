@@ -12,7 +12,7 @@ from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
-from saealib.evaluators import (
+from saealib.evaluator import (
     Evaluator,
     _read_evaluation_limits,
 )

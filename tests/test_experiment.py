@@ -7,16 +7,16 @@ from _support.builders import sphere_optimizer
 from _support.component_fixtures import FixedRows
 
 from saealib import Initializer, Optimizer, Problem
-from saealib.algorithms import GenomeGA
+from saealib.algorithm import GenomeGA
 from saealib.crossover import OrderCrossover
 from saealib.exceptions import ValidationError
 from saealib.experiment import RunResult, run_trial
-from saealib.initializers import GenomeInitializer
+from saealib.initializer import GenomeInitializer
 from saealib.mutation import SwapMutation
-from saealib.selection import SequentialSelection
-from saealib.selection.selection import TruncationSelection
+from saealib.parent_selection import SequentialSelection
 from saealib.space import PermutationSpace
-from saealib.strategies import DirectStrategy
+from saealib.strategy import DirectStrategy
+from saealib.survivor_selection import TruncationSelection
 from saealib.termination import Termination, max_gen
 
 

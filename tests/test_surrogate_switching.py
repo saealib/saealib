@@ -4,8 +4,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from saealib.surrogate.accuracy import SurrogateAccuracy
-from saealib.surrogate.switching import (
+from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
+from saealib.surrogate.switcher import (
     AccuracyBasedSurrogateSwitcher,
     GenCtrlSwitcher,
     ManagerSwitcher,

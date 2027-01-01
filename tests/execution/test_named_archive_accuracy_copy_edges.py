@@ -22,9 +22,10 @@ from saealib import (
 )
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError
-from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
+from saealib.surrogate.accuracy_evaluator import KFoldAccuracyEvaluator
 from saealib.surrogate.base import Surrogate
 from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.metric import RMSE
 from saealib.surrogate.prediction import SurrogatePrediction
 
 

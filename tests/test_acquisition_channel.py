@@ -36,16 +36,16 @@ from saealib.acquisition import (
     WinRateAcquisition,
 )
 from saealib.acquisition import base as acquisition_base
+from saealib.evaluation_planner import TopKEvaluation
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.planning import TopKEvaluation
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate import (
-    ArchiveObjectiveSet,
-    GlobalSurrogateManager,
     PredictionChannel,
     Surrogate,
     SurrogatePrediction,
 )
+from saealib.surrogate.manager import GlobalSurrogateManager
+from saealib.surrogate.training_set import ArchiveObjectiveSet
 
 OBJECTIVE_VALUES = np.array([[1.0], [2.0], [3.0], [4.0]])
 REVERSED_VALUES = np.array([[4.0], [3.0], [2.0], [1.0]])

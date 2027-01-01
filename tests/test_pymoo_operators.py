@@ -24,12 +24,12 @@ from saealib import (
     TruncationSelection,
     minimize,
 )
+from saealib.algorithm.duplicate_elimination import DuplicateElimination
 from saealib.crossover import PymooCrossover
 from saealib.mutation import PymooMutation
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.selection import SurvivorSelection
-from saealib.selection.dedup import DuplicateElimination
+from saealib.survivor_selection import SurvivorSelection
 
 DIM = 6
 

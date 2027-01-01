@@ -8,7 +8,11 @@ import pytest
 from _support.strategy_builders import baseline_ga
 from _support.transform_probes import ProbeSurrogate, probe_optimizer
 
-from saealib.transforms import BoundsScaling, RangeScaling, StandardScaling
+from saealib.transform import (
+    BoundsScaling,
+    RangeScaling,
+    StandardScaling,
+)
 
 
 def _found(optimizer: Any, code: str) -> list[tuple[str, str]]:

@@ -34,7 +34,7 @@ from saealib.space.representation import (
     RepresentationSpec,
     Var,
 )
-from saealib.strategies import OptimizationStrategy
+from saealib.strategy import OptimizationStrategy
 
 
 class _Strategy(OptimizationStrategy):

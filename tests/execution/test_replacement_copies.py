@@ -38,13 +38,14 @@ from saealib import (
     max_gen,
 )
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.comparators import EpsilonDominator, NSGA2Comparator
+from saealib.comparator import NSGA2Comparator
+from saealib.comparator.dominator import EpsilonDominator
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus
 from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.rbf_kernel import GaussianKernel
 
 
 def _optimizer(strategy: Any = None) -> Optimizer:

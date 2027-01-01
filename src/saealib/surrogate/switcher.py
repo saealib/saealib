@@ -97,7 +97,9 @@ class Manager(AccuracyBasedSurrogateSwitcher["SurrogateManager"]):
         warn_deprecated(
             "Manager",
             since="0.2.0",
-            replacement="Threshold(position='surrogate_manager', levels=...)",
+            replacement=(
+                "controller.Threshold(position='surrogate_manager', levels=...)"
+            ),
             stacklevel=_stacklevel_outside_package(),
         )
         self.primary = primary
@@ -206,7 +208,7 @@ class Strategy(AccuracyBasedSurrogateSwitcher["OptimizationStrategy"]):
         warn_deprecated(
             "Strategy",
             since="0.2.0",
-            replacement="Threshold(position='strategy', levels=...)",
+            replacement="controller.Threshold(position='strategy', levels=...)",
             stacklevel=_stacklevel_outside_package(),
         )
         self.primary = primary
@@ -291,7 +293,7 @@ class GenCtrl(AccuracyBasedSurrogateSwitcher[int]):
         warn_deprecated(
             "surrogate.switcher.GenCtrl",
             since="0.2.0",
-            replacement="Smoothed(position='strategy', name='gen_ctrl')",
+            replacement="controller.Smoothed(position='strategy', name='gen_ctrl')",
             stacklevel=_stacklevel_outside_package(),
         )
         self.gm_max = checked_max

@@ -268,20 +268,21 @@ class TestGenCtrlSwitcherSwitch:
 @pytest.mark.parametrize(
     ("constructor", "replacement"),
     [
-        (lambda: Manager(MagicMock(), MagicMock()), "Threshold"),
+        (lambda: Manager(MagicMock(), MagicMock()), "controller.Threshold"),
         (
             lambda: Strategy(MagicMock(), MagicMock()),
-            "Threshold",
+            "controller.Threshold",
         ),
-        (lambda: GenCtrl(), "Smoothed"),
+        (lambda: GenCtrl(), "controller.Smoothed"),
     ],
     ids=["manager", "strategy", "gen-ctrl"],
 )
 def test_the_concrete_switchers_name_their_controller_replacement(
     constructor, replacement: str
 ) -> None:
-    with pytest.warns(DeprecationWarning, match=replacement):
+    with pytest.warns(DeprecationWarning) as caught:
         constructor()
+    assert replacement in str(caught[0].message)
 
 
 @pytest.mark.parametrize(

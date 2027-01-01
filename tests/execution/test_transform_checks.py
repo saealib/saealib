@@ -61,7 +61,12 @@ def test_steps_that_do_not_suit_the_bounds_are_refused(
 def test_bounds_scaling_of_encoded_variables_is_refused() -> None:
     optimizer = probe_optimizer(feature_encoder=ScalingEncoder([1.0, 2.0]))
     optimizer.strategy.surrogate_manager.with_transform(x=BoundsScaling())
-    assert "needs the bounds of the variables" in _refusal(optimizer)
+    text = _refusal(optimizer)
+    assert "needs the bounds of the variables" in text
+    assert (
+        "Apply transform.Transform inside the feature_encoder, or use "
+        "transform.RangeScaling() or transform.StandardScaling()"
+    ) in text
 
 
 def test_objective_steps_for_a_surrogate_that_learns_labels_are_refused() -> None:

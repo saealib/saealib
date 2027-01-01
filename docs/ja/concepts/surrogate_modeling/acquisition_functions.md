@@ -201,7 +201,7 @@ class ThresholdAcquisition(sl.acquisition.PointwiseAcquisition):
 `Optimizer(problem, acquisition=ThresholdAcquisition())`に渡すか、`ReplaceComponent`でacquisitionの子を置き換えて組み込みます。
 
 ```{note}
-`Optimizer.validate()`は予測チャネルごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、ERROR診断を報告します。
+`Optimizer.validate()`は予測量ごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、ERROR診断を報告します。
 ```
 
 ## 関連コンポーネント

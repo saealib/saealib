@@ -170,7 +170,7 @@ class NearestNeighborSurrogate(sl.surrogate.RegressionSurrogate):
 | `sl.surrogate.RBF` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
 | `sl.surrogate.PerObjective` | 構成する全サロゲートが`True`の場合のみ`True` |
 
-`Optimizer.validate()`は予測チャネルごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、エラー診断を報告します。
+`Optimizer.validate()`は{term}`予測量 <predicted quantity>`ごとに不確実性の対応を確認します。獲得関数が不確実性を必要とし、対応するサロゲートが不確実性を提供しない場合、エラー診断を報告します。
 
 ## 関連コンポーネント
 

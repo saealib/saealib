@@ -1024,7 +1024,8 @@ class Global(_SingleSurrogateManagerComponent):
         if targets is not None:
             if training_set is not None:
                 raise ValidationError(
-                    "Global cannot use targets and training_set together"
+                    f"{_component_name(self)} cannot use targets and "
+                    "training_set together"
                 )
             from saealib.surrogate.fit_scope import Shared
             from saealib.surrogate.manager import _configure_targeted
@@ -1092,7 +1093,8 @@ class Local(_SingleSurrogateManagerComponent):
         if targets is not None:
             if training_set is not None:
                 raise ValidationError(
-                    "Local cannot use targets and training_set together"
+                    f"{_component_name(self)} cannot use targets and "
+                    "training_set together"
                 )
             from saealib.surrogate.fit_scope import PerCandidate
             from saealib.surrogate.manager import _configure_targeted
@@ -1109,7 +1111,8 @@ class Local(_SingleSurrogateManagerComponent):
             return
         if training_set is not None and n_neighbors is not None:
             raise ValidationError(
-                "Local cannot use n_neighbors and training_set together"
+                f"{_component_name(self)} cannot use n_neighbors and training_set "
+                "together"
             )
         super().__init__(
             surrogate=surrogate,

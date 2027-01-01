@@ -25,8 +25,9 @@ from saealib.transform import (
 _NOT_APPLICABLE: Final = "transform_not_applicable"
 _ENCODED_TEXT: Final = (
     "{steps} needs the bounds of the variables, but the component reads encoded "
-    "variables, which have none. transform.Transform inside the feature_encoder, "
-    "or use transform.RangeScaling() or transform.StandardScaling()"
+    "variables, which have none. Apply transform.Transform inside the "
+    "feature_encoder, or use transform.RangeScaling() or "
+    "transform.StandardScaling()"
 )
 _NO_OBJECTIVE_TEXT: Final = (
     "does not learn objective values, so with_transform(f=...) cannot be applied to it"

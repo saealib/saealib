@@ -36,6 +36,7 @@ from saealib.surrogate.rows import (
     Nearest,
 )
 from saealib.surrogate.training_set import (
+    ArchiveObjective,
     ConstraintObjective,
     Data,
     KNNObjective,
@@ -93,12 +94,47 @@ def test_local_manager_uses_n_neighbors_without_training_set() -> None:
     assert nearby.training_set.n_neighbors == 7
     default = Local(RBF(Gaussian()))
     assert default.training_set.n_neighbors == 50
-    with pytest.raises(ValidationError, match="n_neighbors and training_set"):
+    with pytest.raises(ValidationError) as raised:
         Local(
             RBF(Gaussian()),
             training_set=KNNObjective(10),
             n_neighbors=7,
         )
+    assert str(raised.value) == (
+        "surrogate.manager.Local cannot use n_neighbors and training_set together"
+    )
+
+
+@pytest.mark.parametrize(
+    ("factory", "expected"),
+    [
+        (
+            lambda: Global(
+                RBF(Gaussian()),
+                training_set=ArchiveObjective(),
+                targets=["f"],
+            ),
+            "surrogate.manager.Global",
+        ),
+        (
+            lambda: Local(
+                RBF(Gaussian()),
+                training_set=KNNObjective(10),
+                targets=["f"],
+            ),
+            "surrogate.manager.Local",
+        ),
+    ],
+    ids=["global", "local"],
+)
+def test_targeted_managers_refuse_training_set_with_public_name(
+    factory: Any, expected: str
+) -> None:
+    with pytest.raises(ValidationError) as raised:
+        factory()
+    assert str(raised.value) == (
+        f"{expected} cannot use targets and training_set together"
+    )
 
 
 @pytest.mark.parametrize(

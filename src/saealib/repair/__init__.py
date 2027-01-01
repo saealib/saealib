@@ -1,4 +1,4 @@
-from saealib.repair.repair import (
+from saealib.repair._repair import (
     BoundReflect,
     BoundReinit,
     Gradient,

@@ -291,7 +291,7 @@ class Optimizer(Component):
             _FunctionViolationAggregator,
         )
         from saealib.repair import Repair
-        from saealib.repair.repair import _repair_parts
+        from saealib.repair._repair import _repair_parts
 
         if repair is None:
             repair_value = None

@@ -1956,6 +1956,9 @@ def _converted_saved_document(document: Mapping[str, Any]) -> dict[str, Any]:
     for key, value in document.items():
         moved = _moved_key(key)
         if moved != key and moved in document:
-            continue
+            raise ValidationError(
+                f"Saved experiment document has both {key!r} and {moved!r}; "
+                f"remove {key!r} and keep only {moved!r}."
+            )
         converted[moved] = value
     return converted

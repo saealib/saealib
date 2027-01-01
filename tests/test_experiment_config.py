@@ -85,6 +85,26 @@ def test_saved_config_with_history_channels_key_loads_the_record(tmp_path):
     assert config.record == ("front", "summary")
 
 
+def test_config_with_history_channels_and_record_is_refused(tmp_path):
+    (tmp_path / "problems").mkdir()
+    (tmp_path / "problems" / "sphere.py").write_text(PROBLEM_SOURCE, encoding="utf-8")
+    path = tmp_path / "both.yaml"
+    path.write_text(
+        CONFIG_SOURCE.replace(
+            "record: [summary]",
+            "record: [summary]\nhistory_channels: [front]",
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError) as raised:
+        ExperimentConfig.from_yaml(path)
+
+    message = str(raised.value)
+    assert "history_channels" in message
+    assert "record" in message
+
+
 def test_to_yaml_adds_the_suffix_and_writes_relative_paths(experiment_dir):
     config = ExperimentConfig.from_yaml(experiment_dir / "experiment.yaml")
 

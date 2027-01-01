@@ -227,6 +227,26 @@ def test_read_hdf5_trial_converts_saved_history_channels_metadata(tmp_path):
     assert "history_channels" not in loaded["meta"]
 
 
+@requires_h5py
+def test_read_hdf5_trial_refuses_both_history_channels_and_record(tmp_path):
+    import h5py
+
+    path = tmp_path / "both.h5"
+    with h5py.File(path, "w") as handle:
+        handle.create_group("archive")
+        handle.create_group("history")
+        handle.attrs["history_channels"] = json.dumps(["front"])
+        handle.attrs["record"] = json.dumps(["summary"])
+        handle.attrs["_json_attrs"] = json.dumps(["history_channels", "record"])
+
+    with pytest.raises(ValidationError) as raised:
+        read_hdf5_trial(path)
+
+    message = str(raised.value)
+    assert "history_channels" in message
+    assert "record" in message
+
+
 def test_run_trial_rejects_an_unknown_result_format_before_running(tmp_path):
     calls = []
 

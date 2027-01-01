@@ -706,9 +706,23 @@ def test_saved_experiment_key_conversion_is_owned_by_migration_module() -> None:
     source = _migration._converted_saved_document(
         {"history_channels": ["front", "summary"], "n_workers": 2}
     )
-    both = _migration._converted_saved_document(
-        {"history_channels": ["front"], "record": ["summary"]}
-    )
 
     assert source == {"record": ["front", "summary"], "n_workers": 2}
-    assert both == {"record": ["summary"]}
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        {"history_channels": ["front"], "record": ["summary"]},
+        {"record": ["summary"], "history_channels": ["front"]},
+    ],
+    ids=["earlier-first", "current-first"],
+)
+def test_saved_experiment_document_refuses_both_earlier_and_current_keys(
+    document: dict[str, list[str]],
+) -> None:
+    with pytest.raises(ValidationError) as raised:
+        _migration._converted_saved_document(document)
+    message = str(raised.value)
+    assert "history_channels" in message
+    assert "record" in message

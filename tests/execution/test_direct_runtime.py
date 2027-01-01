@@ -43,12 +43,12 @@ from saealib.crossover.crossover import Crossover
 from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlanner,
+    PlannedEvaluation,
     TopK,
 )
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.optimizer import (
     Optimizer,

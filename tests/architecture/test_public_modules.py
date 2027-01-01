@@ -559,3 +559,11 @@ def test_strategy_and_evaluation_planner_types_are_public_only_from_their_kind()
         assert name not in saealib.__all__
         assert name not in saealib._LAZY_EXPORTS
         assert not hasattr(saealib, name)
+    assert planner.EvaluationPlan.__module__ == planner.__name__
+    assert planner.PlannedEvaluation.__module__ == planner.__name__
+    assert repr(planner.EvaluationPlan) == (
+        f"<class '{planner.__name__}.EvaluationPlan'>"
+    )
+    assert repr(planner.PlannedEvaluation) == (
+        f"<class '{planner.__name__}.PlannedEvaluation'>"
+    )

@@ -23,6 +23,7 @@ from _support.polling_evaluators import PollEvaluator
 from _support.strategy_nodes import RefillingStrategy
 from _support.warnings import allows_skipped_evaluation
 
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
 from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationHandle,
@@ -30,10 +31,6 @@ from saealib.evaluator import (
     EvaluationStatus,
     EvaluationUpdate,
     Serial,
-)
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
 )
 from saealib.execution.step_status import StepStatus
 from saealib.problem import Problem

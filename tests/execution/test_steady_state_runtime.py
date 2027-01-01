@@ -28,7 +28,7 @@ from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import PSO
 from saealib.core import Position, build_tree, capture_configuration
 from saealib.crossover import BLXAlpha, Order
-from saealib.evaluation_planner import EvaluateAll
+from saealib.evaluation_planner import EvaluateAll, EvaluationPlan, PlannedEvaluation
 from saealib.evaluator import Serial
 from saealib.exceptions import (
     ConfigurationError,
@@ -36,10 +36,6 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution._driver import _Runtime
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
-)
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.optimizer import (
     Optimizer,

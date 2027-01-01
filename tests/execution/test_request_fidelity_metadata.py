@@ -11,10 +11,10 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib import max_gen
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
+from saealib.evaluation_planner import PlannedEvaluation
 from saealib.exceptions import ValidationError
 from saealib.execution._driver import _Runtime
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.optimizer import (
     Optimizer,
 )

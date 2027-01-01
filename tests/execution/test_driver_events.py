@@ -49,6 +49,7 @@ from saealib.component import (
     register_role,
 )
 from saealib.component.parameters import runtime_parameters
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
 from saealib.evaluator import (
     EvaluationResult,
     EvaluationStatus,
@@ -61,10 +62,6 @@ from saealib.execution._events import (
     borrow_array,
     register_role_event,
     unregister_role_event,
-)
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
 )
 from saealib.execution.commit import _CloseRequestedError
 from saealib.execution.observation import _ReadOnlyCollection

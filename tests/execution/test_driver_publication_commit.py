@@ -39,6 +39,7 @@ from saealib.callback import (
     RunEndEvent,
     RunStartEvent,
 )
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
 from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationStatus,
@@ -46,8 +47,6 @@ from saealib.evaluator import (
 from saealib.exceptions import EvaluationError, EvaluationFatalError
 from saealib.execution._driver import _Plan, _Publication, _Runtime
 from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
     _ClosingReason,
     _EvaluationLedger,
     _PlanTicket,

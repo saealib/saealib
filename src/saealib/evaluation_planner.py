@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import numbers
+import pickle
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
 from saealib._argument_checks import _integer_count, _non_negative_int, _positive_int
 from saealib._component_names import _component_name
+from saealib._observations import PortableValue
 from saealib.acquisition.base import AcquisitionResult
 from saealib.component.base import Component
 from saealib.component.parameters import updates
@@ -25,7 +27,6 @@ from saealib.evaluator import (
     EvaluationUpdate,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._ledger import EvaluationPlan
 from saealib.registry import register
 
 if TYPE_CHECKING:
@@ -34,6 +35,201 @@ if TYPE_CHECKING:
         _Request,
     )
     from saealib.population import Population
+
+
+_FIDELITY_METADATA = "fidelity"
+
+
+def _reject_fidelity_metadata(metadata: Mapping[str, Any]) -> None:
+    """Refuse a request that gives its fidelity in metadata."""
+    if _FIDELITY_METADATA in metadata:
+        raise ValidationError(
+            "a request's fidelity belongs in the dedicated fidelity field, "
+            "not in metadata"
+        )
+
+
+def _read_only(values: Any, *, dtype: np.dtype, ndim: int, name: str) -> np.ndarray:
+    """Return an owned, read-only copy of *values* with the given dtype."""
+    array = np.asarray(values)
+    if array.dtype != dtype or array.ndim != ndim:
+        raise ValidationError(f"{name} must have dtype {dtype} and ndim {ndim}")
+    owned = np.array(array, dtype=dtype, order="C", copy=True)
+    owned.flags.writeable = False
+    return owned
+
+
+def _portable_copy(value: Any, *, where: str, error: type[Exception]) -> Any:
+    """Return a portable copy of *value* keeping its sequence shapes."""
+    if value is None or type(value) in (bool, int, float, str):
+        return value
+    if isinstance(value, np.generic):
+        return _portable_copy(value.item(), where=where, error=error)
+    if isinstance(value, np.ndarray):
+        if value.dtype == object:
+            raise error(f"{where} must not use object dtype")
+        array = np.array(value, copy=True)
+        array.flags.writeable = False
+        return array
+    if isinstance(value, Mapping):
+        copied: dict[str, Any] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise error(f"{where} keys must be strings")
+            copied[key] = _portable_copy(item, where=f"{where}[{key!r}]", error=error)
+        return copied
+    if isinstance(value, tuple):
+        return tuple(
+            _portable_copy(item, where=f"{where}[{index}]", error=error)
+            for index, item in enumerate(value)
+        )
+    if isinstance(value, list):
+        return [
+            _portable_copy(item, where=f"{where}[{index}]", error=error)
+            for index, item in enumerate(value)
+        ]
+    raise error(f"{where} must be a primitive, a NumPy array, a mapping, or a sequence")
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlannedEvaluation:
+    """One request of an evaluation plan.
+
+    Attributes
+    ----------
+    candidate_ids : numpy.ndarray
+        Candidate rows the request evaluates, int64, 1-D, and unique; owned as
+        a read-only copy.  An empty array is a request with nothing to
+        evaluate: it is never submitted and settles at once with an empty
+        final arrival.
+    replicates : int, optional
+        Independent re-evaluations of the same rows.  Each replicate is its
+        own physical request and is charged on its own.
+    fidelity : int, float, str or None, optional
+        Fidelity level of the request.  It is the only place a request carries
+        its fidelity; the evaluator receives it as ``metadata["fidelity"]``
+        only when the request is submitted or reattached.
+    metadata : Mapping[str, PortableValue], optional
+        Values the ledger returns with the request's arrivals and uses in the
+        logical identity.  They must be portable and picklable; sequence
+        shapes are kept.  The key ``"fidelity"`` is refused, because fidelity
+        belongs in the dedicated field.
+    """
+
+    candidate_ids: np.ndarray
+    replicates: int = 1
+    fidelity: int | float | str | None = None
+    metadata: Mapping[str, PortableValue] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Validate and own the candidate IDs and metadata."""
+        ids = _read_only(
+            self.candidate_ids,
+            dtype=np.dtype(np.int64),
+            ndim=1,
+            name="candidate_ids",
+        )
+        if len(np.unique(ids)) != len(ids):
+            raise ValidationError("planned evaluation candidate_ids must be unique")
+        object.__setattr__(self, "candidate_ids", ids)
+        if (
+            isinstance(self.replicates, bool)
+            or not isinstance(self.replicates, (int, np.integer))
+            or int(self.replicates) < 1
+        ):
+            raise ValidationError("replicates must be a positive integer")
+        object.__setattr__(self, "replicates", int(self.replicates))
+        if self.fidelity is not None and (
+            isinstance(self.fidelity, bool)
+            or not isinstance(self.fidelity, (int, float, str))
+        ):
+            raise ValidationError("fidelity must be an int, a float, a str, or None")
+        if isinstance(self.fidelity, float) and not np.isfinite(self.fidelity):
+            raise ValidationError("fidelity must be finite")
+        metadata = _portable_copy(
+            dict(self.metadata), where="metadata", error=ValidationError
+        )
+        _reject_fidelity_metadata(metadata)
+        try:
+            pickle.dumps(metadata)
+        except (TypeError, pickle.PickleError) as exc:
+            raise ValidationError(
+                "planned evaluation metadata must be picklable"
+            ) from exc
+        object.__setattr__(self, "metadata", metadata)
+
+
+@dataclass(frozen=True, kw_only=True)
+class EvaluationPlan:
+    """The work one component asks the runtime to issue.
+
+    Attributes
+    ----------
+    requests : tuple of PlannedEvaluation
+        Requests in the order the component produced them.  The tuple may be
+        empty when there is nothing to evaluate.
+    completion_rule : str, optional
+        Planner vocabulary the component uses to continue the plan once all
+        requests settled, ``"all_requests_completed"`` or
+        ``"fidelity_promotion"``.  The ledger carries the rule without acting
+        on it.
+    """
+
+    requests: tuple[PlannedEvaluation, ...] = ()
+    completion_rule: str = "all_requests_completed"
+
+    def __post_init__(self) -> None:
+        """Validate the requests and the completion rule."""
+        requests = tuple(self.requests)
+        seen: set[int] = set()
+        for request in requests:
+            if not isinstance(request, PlannedEvaluation):
+                raise ValidationError("a plan contains a non-PlannedEvaluation")
+            candidate_ids = set(map(int, request.candidate_ids))
+            if seen.intersection(candidate_ids):
+                raise ValidationError(
+                    "a candidate appears in more than one request of a plan"
+                )
+            seen.update(candidate_ids)
+        if not isinstance(self.completion_rule, str) or not self.completion_rule:
+            raise ValidationError("completion_rule must be a non-empty string")
+        object.__setattr__(self, "requests", requests)
+
+    @classmethod
+    def of(
+        cls,
+        candidate_ids: Any,
+        *,
+        completion_rule: str = "all_requests_completed",
+        **request: Any,
+    ) -> EvaluationPlan:
+        """Return a plan with one request for *candidate_ids*.
+
+        Parameters
+        ----------
+        candidate_ids : array-like
+            Rows of the single request.
+        completion_rule : str, optional
+            Planner vocabulary carried with the plan.
+        **request
+            Further :class:`PlannedEvaluation` fields, such as ``replicates``,
+            ``fidelity``, and ``metadata``.
+
+        Returns
+        -------
+        EvaluationPlan
+            The single-request plan.
+        """
+        if "fidelity" in request:
+            raise ValidationError(
+                "fidelity= is not accepted; "
+                "evaluation_planner.EvaluationPlan.of does not carry a fidelity "
+                "level"
+            )
+        return cls(
+            requests=(PlannedEvaluation(candidate_ids=candidate_ids, **request),),
+            completion_rule=completion_rule,
+        )
 
 
 class EvaluationPlanner(Component):
@@ -88,8 +284,6 @@ def _all_plan(candidates: Population, **request: Any) -> EvaluationPlan:
     ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
     if not len(ids):
         return EvaluationPlan()
-    from saealib.execution._ledger import PlannedEvaluation
-
     completion_rule = request.pop("completion_rule", "all_requests_completed")
     return EvaluationPlan(
         requests=(PlannedEvaluation(candidate_ids=ids, **request),),

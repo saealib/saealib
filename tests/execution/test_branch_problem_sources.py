@@ -21,11 +21,10 @@ from saealib import (
 )
 from saealib.component import Component
 from saealib.core import Position
-from saealib.evaluation_planner import EvaluateAll
+from saealib.evaluation_planner import EvaluateAll, EvaluationPlan
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._ledger import (
-    EvaluationPlan,
     _EvaluationLedger,
 )
 from saealib.execution.optimizer import (

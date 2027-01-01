@@ -18,11 +18,11 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib import max_gen
 from saealib.callback import InitialEvaluationStartEvent
 from saealib.core import Position
+from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.exceptions import ValidationError
 from saealib.execution._driver import _StepMemory
 from saealib.execution._ledger import (
-    EvaluationPlan,
     _EvaluationLedger,
 )
 from saealib.execution.commit import _AppendUnevaluatedRows

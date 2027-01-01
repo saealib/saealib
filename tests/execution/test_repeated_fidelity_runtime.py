@@ -51,9 +51,11 @@ from saealib import (
     max_gen,
 )
 from saealib.core import Position
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
 from saealib.evaluation_planner import (
     Fidelity,
     FidelityPromotion,
+    PlannedEvaluation,
     Repeated,
 )
 from saealib.evaluator import (
@@ -67,8 +69,6 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.step_status import StepStatus
 from saealib.strategy import (

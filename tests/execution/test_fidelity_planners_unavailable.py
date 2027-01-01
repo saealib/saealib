@@ -33,7 +33,9 @@ from saealib.evaluation_planner import (
     EvaluationPlanner,
     Fidelity,
     FidelityPromotion,
+    PlannedEvaluation,
 )
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
 from saealib.evaluation_planner import Fidelity as PlanningFidelityEvaluation
 from saealib.evaluation_planner import FidelityPromotion as PlanningFidelityPromotion
 from saealib.exceptions import (
@@ -41,8 +43,6 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.step_status import StepStatus
 from saealib.registry import build, to_spec

@@ -59,7 +59,11 @@ from saealib.component.boundary import _assign_ids
 from saealib.component.config import _construction_of
 from saealib.component.parameters import runtime_parameters
 from saealib.component.roles import roles_of
-from saealib.evaluation_planner import _aggregate_repeated_updates
+from saealib.evaluation_planner import (
+    EvaluationPlan,
+    PlannedEvaluation,
+    _aggregate_repeated_updates,
+)
 from saealib.evaluator import (
     EvaluationHandle,
     EvaluationRequest,
@@ -77,8 +81,6 @@ from saealib.exceptions import (
 )
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
     _PlanTicket,
     _TicketState,
 )

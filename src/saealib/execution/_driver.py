@@ -114,6 +114,8 @@ from saealib.component.roles import roles_of
 from saealib.component.tree import ComponentTree, build_tree
 from saealib.diagnostics import Severity
 from saealib.evaluation_planner import (
+    EvaluationPlan,
+    PlannedEvaluation,
     _aggregate_repeated_updates,
     _combine_plan_updates,
 )
@@ -156,8 +158,6 @@ from saealib.execution._events import (
 from saealib.execution._ledger import (
     _COUNT_GIVEN,
     _COUNT_RUN,
-    EvaluationPlan,
-    PlannedEvaluation,
     _Arrival,
     _ClosingReason,
     _EvaluationLedger,

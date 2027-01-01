@@ -31,6 +31,7 @@ from typing import Any, Final
 import numpy as np
 
 from saealib.component.position import Position
+from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
@@ -42,7 +43,6 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution._archive_rows import rows_for
-from saealib.execution._ledger import EvaluationPlan
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )

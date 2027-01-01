@@ -18,6 +18,7 @@ from _support.ledger_helpers import (
 from _support.problems import constrained_sphere_problem
 from _support.scripted_evaluators import FidelityOffsetEvaluator
 
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
 from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationRequest,
@@ -27,8 +28,6 @@ from saealib.evaluator import (
 )
 from saealib.exceptions import CheckpointError, ValidationError
 from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
     _EvaluationLedger,
 )
 from saealib.problem import Problem

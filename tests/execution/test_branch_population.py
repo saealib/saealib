@@ -28,11 +28,10 @@ from saealib.algorithm import (
 )
 from saealib.algorithm import pso as pso_module
 from saealib.comparator import SPEA2
-from saealib.evaluation_planner import EvaluateAll
+from saealib.evaluation_planner import EvaluateAll, EvaluationPlan
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
-from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.islands import Islands
 from saealib.execution.optimizer import (
     Optimizer,

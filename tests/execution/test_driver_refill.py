@@ -35,7 +35,11 @@ from saealib.component import (
     RoleMethod,
     register_role,
 )
-from saealib.evaluation_planner import FidelityPromotion
+from saealib.evaluation_planner import (
+    EvaluationPlan,
+    FidelityPromotion,
+    PlannedEvaluation,
+)
 from saealib.evaluator import (
     EvaluationHandle,
     EvaluationRequest,
@@ -45,10 +49,6 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import (
     _Optimization,
     _Runtime,
-)
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
 )
 from saealib.execution.step_status import StepStatus
 from saealib.population import Population

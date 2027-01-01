@@ -45,15 +45,14 @@ from saealib.algorithm.pso import (
 )
 from saealib.core import Position
 from saealib.crossover import BLXAlpha, Order
-from saealib.evaluation_planner import EvaluationPlanner
+from saealib.evaluation_planner import EvaluationPlan as LedgerEvaluationPlan
+from saealib.evaluation_planner import EvaluationPlanner, PlannedEvaluation
 from saealib.evaluator import (
     EvaluationResult,
     Serial,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
-from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.step_status import (
     StepStatus,

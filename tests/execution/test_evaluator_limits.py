@@ -372,10 +372,7 @@ def test_timeout_starts_when_work_starts_and_waiting_work_never_times_out(
 
 
 def _one_row_requests(strategy: ScriptedStrategy, offspring: Any) -> Any:
-    from saealib.execution._ledger import (
-        EvaluationPlan,
-        PlannedEvaluation,
-    )
+    from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
 
     ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
     return EvaluationPlan(

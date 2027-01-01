@@ -41,6 +41,7 @@ from saealib.component.roles import (
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.evaluation_planner import (
+    EvaluationPlan,
     FidelityPromotion,
     Repeated,
 )
@@ -51,7 +52,6 @@ from saealib.execution._archive_rows import (
     _validate_true_provenance,
     add_owner_rows,
 )
-from saealib.execution._ledger import EvaluationPlan
 from saealib.execution._row_recording import _intake, _warn_infinite_best_side
 from saealib.execution.observation import OptimizationState, _StopPredicate
 from saealib.execution.step_status import StepStatus

@@ -15,11 +15,8 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
 from saealib.evaluator import EvaluationUpdate
-from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
-)
 
 _PROMOTION = "fidelity_promotion"
 

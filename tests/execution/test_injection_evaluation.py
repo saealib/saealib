@@ -29,6 +29,7 @@ from saealib.callback import (
     PostEvaluationRequestEvent,
 )
 from saealib.core import Position
+from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
@@ -45,7 +46,6 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution._ledger import EvaluationPlan
 from saealib.execution.commit import (
     ReplaceComponent,
     SetParameter,

@@ -14,6 +14,7 @@ from _support.state_checks import observation_state
 from _support.strategy_builders import individual_strategy
 
 from saealib import Problem
+from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.execution._driven_history import (
@@ -21,7 +22,6 @@ from saealib.execution._driven_history import (
     record_publication,
 )
 from saealib.execution._ledger import (
-    EvaluationPlan,
     _Arrival,
     _ProblemRecord,
 )

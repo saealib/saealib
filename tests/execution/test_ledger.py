@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ast
 import math
+import pickle
+from copy import copy as shallow_copy
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,6 +35,7 @@ from _support.narrowing import require
 from _support.problems import constrained_sphere_problem, symbol_sequence_problem
 
 from saealib.core import Position
+from saealib.evaluation_planner import EvaluationPlan, PlannedEvaluation
 from saealib.evaluator import (
     EvaluationErrorInfo,
     EvaluationHandle,
@@ -51,8 +54,6 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution._ledger import (
-    EvaluationPlan,
-    PlannedEvaluation,
     _EvaluationLedger,
     _PlanTicket,
     _TicketState,
@@ -143,6 +144,33 @@ def _completed_update(request: EvaluationRequest, problem: Problem) -> Evaluatio
         None,
         0,
     )
+
+
+def test_evaluation_plan_roundtrips_copy_and_pickle() -> None:
+    plan = EvaluationPlan(
+        requests=(
+            PlannedEvaluation(
+                candidate_ids=np.array([3, 5], dtype=np.int64),
+                replicates=2,
+                metadata={"source": ["docs"]},
+            ),
+        ),
+        completion_rule="fidelity_promotion",
+    )
+    for clone in (
+        shallow_copy(plan),
+        deepcopy(plan),
+        pickle.loads(pickle.dumps(plan)),
+    ):
+        assert type(clone) is EvaluationPlan
+        assert clone.completion_rule == plan.completion_rule
+        request = clone.requests[0]
+        assert type(request) is PlannedEvaluation
+        np.testing.assert_array_equal(request.candidate_ids, [3, 5])
+        assert request.candidate_ids.dtype == np.int64
+        assert request.replicates == 2
+        assert request.fidelity is None
+        assert request.metadata == {"source": ["docs"]}
 
 
 def test_invalid_issues_register_nothing() -> None:

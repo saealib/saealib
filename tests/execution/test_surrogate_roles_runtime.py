@@ -14,7 +14,7 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib.execution.step_status import StepStatus
 from saealib.problem.constraint import InequalityConstraint
 from saealib.repair import Gradient
-from saealib.surrogate.per_objective import PerObjective as _SurrogatePerObjective
+from saealib.surrogate import PerObjective as _SurrogatePerObjective
 from saealib.surrogate.rbf import RBF
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.sklearn_surrogate import SklearnSVCClassification

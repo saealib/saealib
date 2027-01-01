@@ -166,10 +166,10 @@ def _core_module() -> tuple[Any | None, bool]:
     core = sys.modules.get("saealib.core")
     if core is not None:
         namespace = getattr(core, "__dict__", None)
-        ready = isinstance(namespace, dict) and isinstance(
+        if isinstance(namespace, dict) and isinstance(
             namespace.get("__all__"), (list, tuple)
-        )
-        return (core if ready else None), ready
+        ):
+            return core, True
     root = sys.modules.get("saealib")
     namespace = getattr(root, "__dict__", None)
     if not isinstance(namespace, dict) or not isinstance(

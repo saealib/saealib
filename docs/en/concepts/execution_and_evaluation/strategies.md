@@ -10,8 +10,8 @@ page_type: concept
 
 ## OptimizationStrategy's role
 
-A strategy describes each step's proposal and how evaluation results update the working collections.
-It implements two role methods:
+A strategy describes each step's proposal and how evaluation results update the working {term}`collections <collection>`.
+It implements two {term}`role <role>` methods:
 
 **`propose(population, archive, *, limit, comparator=None) -> Proposal`**: Builds the candidates, evaluation plan, predictions, and number of generations advanced by one step. The strategy receives the working population and archive for reading and does not modify them here.
 
@@ -19,11 +19,11 @@ It implements two role methods:
 
 A strategy reads the counters of the step through `self.progress`.
 
-`completion` declares whether the strategy wants one delivery per plan (`"complete_batch"`) or allows partial delivery of a single-request plan (`"partial_allowed"`).
+`completion` declares whether the strategy wants one {term}`delivery <delivery>` per plan (`"complete_batch"`) or allows partial delivery of a single-request plan (`"partial_allowed"`).
 `supports_async_refill` declares whether the strategy can let a plan outlive the step that proposed it; `sl.strategy.SteadyState` enables this for asynchronous evaluation.
 `requires_surrogate` declares whether the strategy expects a surrogate manager and acquisition; `sl.strategy.Direct` and `sl.strategy.SteadyState` set it to `False`, `sl.strategy.IndividualBased` and `sl.strategy.PreSelection` to `True`, and `sl.strategy.GenerationBased` derives it from whether `gen_ctrl > 0`.
 
-The Optimizer constructor places `algorithm`, `surrogate`, and `acquisition` arguments into the matching position of the strategy.
+The Optimizer constructor places `algorithm`, `surrogate`, and `acquisition` arguments into the matching {term}`position <position>` of the strategy.
 A strategy that already holds one of those children refuses the same argument, and a strategy without that position refuses placement.
 Check errors and warnings with `Optimizer.validate()` or `Optimizer.diagnose()`.
 
@@ -31,21 +31,21 @@ Check errors and warnings with `Optimizer.validate()` or `Optimizer.diagnose()`.
 
 The built-in constructors are shorthand for a strategy combined with default policy components:
 
-- `sl.strategy.IndividualBased(evaluation_ratio)` bundles `sl.evaluation_planner.Ratio(evaluation_ratio)` and a default feedback builder.
+- `sl.strategy.IndividualBased(evaluation_ratio)` bundles `sl.evaluation_planner.Ratio(evaluation_ratio)` and a default {term}`feedback <feedback>` builder.
 - `sl.strategy.PreSelection(n_candidates, n_select)` bundles `sl.evaluation_planner.TopK(min(n_select, n_candidates))` and a default feedback builder.
 - `sl.strategy.Direct`, `sl.strategy.SteadyState`, and `sl.strategy.GenerationBased` bundle `sl.evaluation_planner.EvaluateAll()` and `sl.feedback.TrueOnly()` where applicable.
 
-Explicit `algorithm`, `surrogate_manager`, `acquisition`, `evaluation_planner`, `feedback`, and `feature_encoder` constructor arguments take precedence over the strategy defaults and are recorded in provenance.
+Explicit `algorithm`, `surrogate_manager`, `acquisition`, `evaluation_planner`, `feedback`, and `feature_encoder` constructor arguments take precedence over the strategy defaults and are recorded in {term}`provenance <provenance>`.
 The number of candidates (`n_candidates`, `n_offspring`) and inner generations (`gen_ctrl`) stay constructor arguments because they shape the proposal.
 
-A runtime-parameter change such as `strategy.evaluation_ratio` through `pending`, `SetParameter`, or a controller takes effect at the next commit point and never affects an explicitly supplied policy component.
+A runtime-parameter change such as `strategy.evaluation_ratio` through `pending`, `SetParameter`, or a controller takes effect at the next {term}`commit point <commit point>` and never affects an explicitly supplied policy component.
 
 ## Built-in Strategies
 
 | Class | Parameters | Approach |
 |---|---|---|
 | `sl.strategy.Direct` | `n_offspring: int \| None = None` | Uses no surrogate; truly evaluates every generated candidate |
-| `sl.strategy.SteadyState` | none | Proposes one candidate per step and supports asynchronous refill |
+| `sl.strategy.SteadyState` | none | {term}`Proposes <propose>` one candidate per step and supports asynchronous refill |
 | `sl.strategy.IndividualBased` | `evaluation_ratio: float = 0.1` | Scores every candidate with the surrogate, and truly evaluates top `evaluation_ratio` fraction |
 | `sl.strategy.PreSelection` | `n_candidates: int, n_select: int` (both required) | Generates `n_candidates`, scores them, and truly evaluates top `n_select` |
 | `sl.strategy.GenerationBased` | `gen_ctrl: int` (required) | Advances `gen_ctrl` surrogate-only generations, then truly evaluates one generation |
@@ -67,7 +67,7 @@ For problems where the surrogate's approximation error itself is unacceptable, o
 
 While a run is active, do not write directly to a bound strategy or its children.
 Queue a change with `runtime.request(ReplaceComponent("strategy", replacement))`, `runtime.request(SetParameter("strategy", "evaluation_ratio", 0.5))`, or `component.pending.name = value`, or register a `sl.controller.Controller` with `runtime.add_controller()`.
-The runtime applies accepted changes at the next commit point and publishes a new binding version when the structure changes.
+The runtime applies accepted changes at the next commit point and publishes a new {term}`binding <binding>` version when the structure changes.
 Use `Optimizer.describe()` to inspect the component positions of a prepared configuration.
 
 ## Implementing a custom Strategy
@@ -151,7 +151,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(result.fe)
 ```
 
-`Proposal.candidates` must be a `Population` with an `id` column. The example returns candidates from `self.algorithm.ask()`, whose role boundary assigns a fresh candidate ID to every row, so `propose()` can name those IDs in its `EvaluationPlan`. Rows a custom `propose()` builds itself with the unassigned sentinel `-1` receive IDs only after `propose()` returns; a plan that requests evaluation must therefore name IDs the candidate rows already carry, as rows from `sl.algorithm.Algorithm.ask()` do.
+`Proposal.candidates` must be a `Population` with an `id` column. The example returns candidates from `self.algorithm.ask()`, whose {term}`role boundary <boundary>` assigns a fresh candidate ID to every row, so `propose()` can name those IDs in its `EvaluationPlan`. Rows a custom `propose()` builds itself with the unassigned sentinel `-1` receive IDs only after `propose()` returns; a plan that requests evaluation must therefore name IDs the candidate rows already carry, as rows from `sl.algorithm.Algorithm.ask()` do.
 
 ## Related components
 

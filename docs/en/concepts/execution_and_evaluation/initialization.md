@@ -32,7 +32,7 @@ Components read the step counters of step 0 as `self.progress`.
 
 | Class | Sampling method |
 |---|---|
-| `sl.initializer.Genome` | Samples Genomes with `Problem.space.sample()` and validates them |
+| `sl.initializer.Genome` | Samples {term}`Genomes <genome>` with `Problem.space.sample()` and validates them |
 | `sl.initializer.LHS` | `scipy.stats.qmc.LatinHypercube` samples in vector `x` form |
 | `sl.initializer.Random` | `rng.uniform` samples in vector `x` form |
 | `sl.initializer.Sobol` | `scipy.stats.qmc.Sobol(scramble=True)` samples in vector `x` form |
@@ -141,7 +141,7 @@ optimizer = sl.Optimizer(
 ## Related components
 
 - [OptimizationState](../observation_and_state/optimization_state.md): The state the run publishes after each step
-- [Population](../observation_and_state/population.md): The `Population`/`Archive`/`ParetoArchive` collections
+- [Population](../observation_and_state/population.md): The `Population`/`Archive`/`ParetoArchive` {term}`collections <collection>`
 - [sl.evaluator.Evaluator](evaluation.md): Evaluates the initial candidates
 - [CallbackManager](../observation_and_state/callbacks.md): Observing `InitialEvaluationStartEvent`/`InitialEvaluationEndEvent`
 - [sl.comparator.Comparator](../problem_and_ranking/comparators.md): Ranks the initial archive

@@ -7,7 +7,7 @@ page_type: concept
 # CallbackManager
 
 `Runtime` exposes a `CallbackManager` that notifies external code about execution progress.
-CallbackManager supports observation such as logging, collecting convergence history, and making conditional decisions.
+CallbackManager supports {term}`observation <observation>` such as logging, collecting convergence history, and making conditional decisions.
 Events observe execution boundaries; changing an Event field does not change the run's inputs.
 
 ## CallbackManager's role
@@ -23,7 +23,7 @@ Events observe execution boundaries; changing an Event field does not change the
 
 An Event's `ctx` is a read-only observation protocol exposing values such as `archive`, `comparator`, `n_obj`, `gen`, `fe`, `problem`, and `population`.
 Its concrete value is an `OptimizationState` for runtime events.
-Published collections are read-only views: `ctx.population`, `ctx.archive`, and `ctx.pareto_archive` refuse item assignment and iteration, and arrays returned by `get_array()` are read-only.
+Published {term}`collections <collection>` are read-only views: `ctx.population`, `ctx.archive`, and `ctx.pareto_archive` refuse item assignment and iteration, and arrays returned by `get_array()` are read-only.
 Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.request` to change behavior.
 
 ## List of available events
@@ -40,23 +40,23 @@ Treat `ctx` as read-only; use `with_post`, a controller, `pending`, or `runtime.
 | `PostMutationEvent` | After mutation, before repair | `candidates` |
 | `PostAskEvent` | After all of `ask()` (crossover and mutation) | `candidates` |
 | `PostSurrogateFitEvent` | After the surrogate is fitted | `surrogate`; `train_x` and `train_f` are optional |
-| `PostEvaluationEvent` | Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a commit point fire `PostEvaluationRequestEvent` instead | `offspring`, optional `request_id`, `candidate_ids`, `status` |
+| `PostEvaluationEvent` | Once per evaluation plan, after true evaluation of the chosen candidates; evaluations a transition requests at a {term}`commit point <commit point>` fire `PostEvaluationRequestEvent` instead | `offspring`, optional `request_id`, `candidate_ids`, `status` |
 | `PostEvaluationRequestEvent` | Once for every evaluation request whose results are counted, including initial evaluation and transition requests | `request_id`, `candidate_ids`, `size`, `status`, `origin_kind` |
 | `InitialEvaluationStartEvent` | After initial sampling and repair, before initial evaluation | `candidates_x` |
 | `InitialEvaluationEndEvent` | After initial evaluation, before the archive is sorted | `archive` |
-| `ConfigurationCommittedEvent` | After a publication raises the binding version | `version`, `changes` |
-| `RoleCallEvent` | Before and after a role-method call of a bound component | `position`, `role`, `method`, `phase`, `inputs`, `output`, `component`, `progress` |
+| `ConfigurationCommittedEvent` | After a {term}`publication <publication>` raises the {term}`binding <binding>` version | `version`, `changes` |
+| `RoleCallEvent` | Before and after a {term}`role <role>`-method call of a bound component | `position`, `role`, `method`, `phase`, `inputs`, `output`, `component`, `progress` |
 
-`PostEvaluationRequestEvent` reports each confirmed evaluation request with its request ID, candidate IDs, size, status, and `origin_kind` (`0` for a request of the flow, `1` for a transition request).
-`ConfigurationCommittedEvent.changes` holds `ConfigurationChange(slot, previous, current, source, position)` entries for the replaced positions.
+`PostEvaluationRequestEvent` reports each confirmed evaluation request with its request ID, candidate IDs, size, status, and `origin_kind` (`0` for a request of the {term}`flow <flow>`, `1` for a transition request).
+`ConfigurationCommittedEvent.changes` holds `ConfigurationChange(slot, previous, current, source, position)` entries for the replaced {term}`positions <position>`.
 A commit point that leaves the configuration unchanged publishes nothing and fires no configuration event.
 
 `RunStartEvent` and `RunEndEvent` fire once per run.
 `InitialEvaluationStartEvent` and `InitialEvaluationEndEvent` fire once around the initial evaluation when initial candidates need evaluation.
-Each later step around a strategy fires `GenerationStartEvent` before proposing and `GenerationEndEvent` after publishing: `sl.strategy.Direct`, `sl.strategy.SteadyState`, `sl.strategy.IndividualBased`, and `sl.strategy.PreSelection` advance one counted generation per step, while `sl.strategy.GenerationBased(gen_ctrl)` advances `gen_ctrl + 1` counted generations per step and still fires both events once per step.
+Each later step around a strategy fires `GenerationStartEvent` before {term}`proposing <propose>` and `GenerationEndEvent` after publishing: `sl.strategy.Direct`, `sl.strategy.SteadyState`, `sl.strategy.IndividualBased`, and `sl.strategy.PreSelection` advance one counted generation per step, while `sl.strategy.GenerationBased(gen_ctrl)` advances `gen_ctrl + 1` counted generations per step and still fires both events once per step.
 `sl.strategy.Direct` and `sl.strategy.SteadyState` fire no surrogate or acquisition events.
 `sl.strategy.IndividualBased` and `sl.strategy.PreSelection` fire `PostSurrogateFitEvent` once per step and `SurrogateStartEvent` and `SurrogateEndEvent` once per surrogate prediction and `AcquisitionStartEvent` and `AcquisitionEndEvent` once per acquisition evaluation.
-`sl.strategy.GenerationBased(gen_ctrl)` with `gen_ctrl > 0` fits once per step, predicts and evaluates the acquisition once for each of its `gen_ctrl` inner generations, and does so once more for the last generation when it predicts or scores it; with `gen_ctrl = 0` it fits, predicts, or scores only when its planner, feedback builder, or accuracy measurement needs it. `PostSurrogateFitEvent` also fires after a prediction that refits.
+`sl.strategy.GenerationBased(gen_ctrl)` with `gen_ctrl > 0` fits once per step, predicts and evaluates the acquisition once for each of its `gen_ctrl` inner generations, and does so once more for the last generation when it predicts or scores it; with `gen_ctrl = 0` it fits, predicts, or scores only when its planner, {term}`feedback <feedback>` builder, or accuracy measurement needs it. `PostSurrogateFitEvent` also fires after a prediction that refits.
 `PostAskEvent` fires once per `sl.algorithm.Algorithm.ask()` call that returns dense `x` candidates, so `sl.strategy.GenerationBased(gen_ctrl)` fires it `gen_ctrl + 1` times per step; `PostCrossoverEvent` and `PostMutationEvent` fire once per crossover or mutation call, so `sl.algorithm.GA` fires them with `PostAskEvent`, while `sl.algorithm.PSO` fires only `PostAskEvent`.
 `PostEvaluationEvent` fires once per published evaluation plan and not for evaluations a transition requests; `PostEvaluationRequestEvent` fires once for every counted evaluation request, including the initial request and transition requests.
 `ConfigurationCommittedEvent` fires only on a publication that changes the configuration, and `RoleCallEvent` fires before and after each observed role-method call.
@@ -68,14 +68,14 @@ Each later step around a strategy fires `GenerationStartEvent` before proposing 
 Events delivered after a publication keep their order when a handler fails.
 This covers a generation publication, the initial publication, child publication events before their parent, a commit point's evaluation-request events and `ConfigurationCommittedEvent`, queued `RoleCallEvent` notifications, and the end of the run.
 When a handler raises an exception or `KeyboardInterrupt`, the later handlers of the same event and the remaining events of that sequence still run, then the first exception is raised unchanged.
-Later failures are collected during delivery and attached as notes to the first exception afterwards (`__notes__` on Python 3.10). If the exception cannot carry notes, a `RuntimeWarning` reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. `SystemExit` and `GeneratorExit` propagate immediately.
+Later failures are collected during {term}`delivery <delivery>` and attached as notes to the first exception afterwards (`__notes__` on Python 3.10). If the exception cannot carry notes, a `RuntimeWarning` reports the later failures; neither that warning nor a warning turned into an error replaces the first exception or stops delivery. `SystemExit` and `GeneratorExit` propagate immediately.
 The published state stays published, the run stays usable, and the next `step()` advances.
 Registration changes made during delivery affect later handlers as they do in direct `CallbackManager.dispatch(event)`: unregistering a handler before its turn prevents its call.
 
 During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in delivery order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.
 
 A handler that calls `runtime.close()` stops the later handlers of that event and the remaining events. With an ordinary first failure, the caller receives `runtime_closed` with that failure as its cause; if the first failure is a `KeyboardInterrupt` (including a deferred SIGINT), the run still closes but the interrupt propagates unchanged instead of `runtime_closed`.
-Events sent before a publication (for example a translated role event during a trial, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
+Events sent before a publication (for example a translated role event during a {term}`trial <trial>`, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.
 When a transition fails after its evaluation, the caller receives the error of the transition, and a failure of a `PostEvaluationRequestEvent` handler for that evaluation is reported with a `RuntimeWarning`.
 Direct `CallbackManager.dispatch(event)` also stops at the first handler exception.
 

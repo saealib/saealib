@@ -23,7 +23,7 @@ Defines the objective function, variables, objective directions, constraints, an
 :::{grid-item-card} {fa}`square-root-variable;sd-mr-1` SearchSpace
 :link: problem_and_ranking/search_space
 :link-type: doc
-Defines candidate representation and the services needed for sampling and validation.
+Defines candidate {term}`representation <representation>` and the services needed for sampling and validation.
 :::
 
 :::{grid-item-card} {fa}`filter;sd-mr-1` Constraint handling

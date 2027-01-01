@@ -9,9 +9,9 @@ page_type: concept
 `Problem` brings the objective function, objective directions, constraints, and SearchSpace together.
 `Optimizer` and each component use this `Problem` to refer to the same optimization target.
 
-For a vector representation, `VectorSpace` is created from `lb`, `ub`, or `variables`.
+For a vector {term}`representation <representation>`, `VectorSpace` is created from `lb`, `ub`, or `variables`.
 For a non-vector representation, pass a `SearchSpace` to `space`.
-The design of `SearchSpace` and Genomes is covered in [SearchSpace](search_space.md).
+The design of `SearchSpace` and {term}`Genomes <genome>` is covered in [SearchSpace](search_space.md).
 
 ## Problem's role
 
@@ -97,7 +97,7 @@ The optimizer owns the three choices that used to sit on `Problem`:
 - **`violation_aggregator=`**: the function or [sl.problem.ViolationAggregator](constraints.md) that turns per-constraint violations into `cv`.
 - **`repair=`**: one repair part or a sequence of parts applied to each candidate before bounds clipping and rounding.
 
-All three are accepted by `Optimizer`, `minimize`, and `maximize`, can be saved in presets, and have runtime positions (`comparator`, `violation_aggregator`, `repair`, or `repair[0]`, `islands[0].repair`, and so on).
+All three are accepted by `Optimizer`, `minimize`, and `maximize`, can be saved in presets, and have runtime {term}`positions <position>` (`comparator`, `violation_aggregator`, `repair`, or `repair[0]`, `islands[0].repair`, and so on).
 
 `direction` is a `±1` array, unified across all of saealib, representing sign only.
 No comparator or acquisition function stores a direction of its own; see [sl.comparator.Comparator](comparators.md).
@@ -108,9 +108,9 @@ To adjust the scale of objective values for a comparator, scale them inside `fun
 
 ## Read-only problem views
 
-Runs expose a `ProblemView` as a component's `problem` and as an observation's `problem`.
+Runs expose a `ProblemView` as a component's `problem` and as an {term}`observation <observation>`'s `problem`.
 It reads attributes and ordinary methods live from the wrapped `Problem`, freezes `direction` and `n_obj`, and makes arrays read-only.
-Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch`, or `func` raises `AttributeError` naming the counted route, `self.solve(template, key=..., problem=...)` from an active component role with the default evaluator. Passing `problem=self.problem` makes the child share this problem's evaluation count, so give the child a condition such as `max_gen` rather than its own `max_fe`; to give the child its own `max_fe` budget, pass `problem=self.problem.derive()`.
+Direct objective entry points are refused: accessing `evaluate`, `evaluate_batch`, or `func` raises `AttributeError` naming the counted route, `self.solve(template, key=..., problem=...)` from an active component {term}`role <role>` with the default evaluator. Passing `problem=self.problem` makes the child share this problem's evaluation count, so give the child a condition such as `max_gen` rather than its own `max_fe`; to give the child its own `max_fe` budget, pass `problem=self.problem.derive()`.
 `constraints` is a tuple of read-only references.
 Each reference refuses assignment and deletion while still exposing ordinary public methods and members (values, violations, gradients, custom constraint members) and the wrapped constraint class for `isinstance` checks, including `EqualityConstraint` discrimination in custom aggregators and the pymoo adapter. Copying or deep-copying a reference returns the reference itself, so a component that stores one can be copied by `branch()`. Special methods such as `__call__`, equality between two reads, and pickling are not supported.
 `evaluate_constraints`, `space`, `source`, and `derive` keep their usual behavior; `source` and derived problems are ordinary `Problem` values.

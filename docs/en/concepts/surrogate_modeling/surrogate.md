@@ -170,7 +170,7 @@ To use an uncertainty-based [sl.acquisition.AcquisitionFunction](acquisition_fun
 | `sl.surrogate.RBF` / `sl.surrogate.SklearnRFR` / `sl.surrogate.SklearnSVM` / `sl.surrogate.SklearnNN` / `sl.surrogate.SklearnXGB` / `sl.surrogate.SklearnLGBM` / `sl.surrogate.Torch` | `False` |
 | `sl.surrogate.PerObjective` | `True` only if every constituent surrogate is `True` |
 
-`Optimizer.validate()` checks uncertainty support per prediction quantity. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.
+`Optimizer.validate()` checks uncertainty support per {term}`prediction quantity <predicted quantity>`. If an acquisition requires uncertainty and its matching surrogate does not provide it, validation reports an ERROR diagnostic.
 
 ## Related components
 

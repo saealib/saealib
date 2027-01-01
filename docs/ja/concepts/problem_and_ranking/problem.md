@@ -8,7 +8,7 @@ page_type: concept
 
 `Problem`は、目的関数、目的方向、制約、SearchSpaceを一つにまとめます。`Optimizer`と各コンポーネントは、この`Problem`を使って同じ最適化対象を参照します。
 
-ベクトル表現では、`lb`、`ub`、または`variables`から`VectorSpace`が作られます。非ベクトル表現では、`space`に`SearchSpace`を渡します。`SearchSpace`とGenomeの設計は[SearchSpace](search_space.md)で説明します。
+ベクトル{term}`表現 <representation>`では、`lb`、`ub`、または`variables`から`VectorSpace`が作られます。非ベクトル表現では、`space`に`SearchSpace`を渡します。`SearchSpace`と{term}`Genome <genome>`の設計は[SearchSpace](search_space.md)で説明します。
 
 ## Problemの役割
 
@@ -73,7 +73,7 @@ Problem(
 - **`violation_aggregator=`**：制約ごとの違反量から`cv`を作る関数または[sl.problem.ViolationAggregator](constraints.md)。
 - **`repair=`**：各候補に適用する修復部品1つ、または部品の並び。すべての部品の後に境界への切り詰めと丸めが入ります。
 
-3つとも`Optimizer`、`minimize`、`maximize`が受け取り、presetに保存でき、実行時の位置（`comparator`、`violation_aggregator`、`repair`、または`repair[0]`、`islands[0].repair`など）から`SetParameter`と`ReplaceComponent`で変更できます。
+3つとも`Optimizer`、`minimize`、`maximize`が受け取り、presetに保存でき、実行時の{term}`位置 <position>`（`comparator`、`violation_aggregator`、`repair`、または`repair[0]`、`islands[0].repair`など）から`SetParameter`と`ReplaceComponent`で変更できます。
 
 `direction`は、符号だけを表すsaealib全体で統一された`±1`配列です。
 `sl.comparator.Decomposition`が受け取る`weights`は、複数の目的をスカラー値へ集約する非負の重みであり、方向とは独立しています。
@@ -85,9 +85,9 @@ Problem(
 
 ## 読み取り専用のProblemビュー
 
-実行は、コンポーネントの`problem`および観測の`problem`として`ProblemView`を公開します。
+実行は、コンポーネントの`problem`および{term}`観測 <observation>`の`problem`として`ProblemView`を公開します。
 ラップした`Problem`の属性と通常のメソッドをライブに読み取り、`direction`と`n_obj`を固定し、配列を読み取り専用にします。
-目的評価の直接入口は拒否されます。`evaluate`、`evaluate_batch`、`func`へのアクセスは`AttributeError`を送出し、アクティブなコンポーネントのロールから既定の評価器で呼ぶ計上の経路`self.solve(template, key=..., problem=...)`を案内します。`problem=self.problem`を渡すと子はこの問題の評価件数を共有するため、子には独自の`max_fe`ではなく`max_gen`などの条件を与えてください。子に独自の`max_fe`予算を与えるには`problem=self.problem.derive()`を渡します。
+目的評価の直接入口は拒否されます。`evaluate`、`evaluate_batch`、`func`へのアクセスは`AttributeError`を送出し、アクティブなコンポーネントの{term}`ロール <role>`から既定の評価器で呼ぶ計上の経路`self.solve(template, key=..., problem=...)`を案内します。`problem=self.problem`を渡すと子はこの問題の評価件数を共有するため、子には独自の`max_fe`ではなく`max_gen`などの条件を与えてください。子に独自の`max_fe`予算を与えるには`problem=self.problem.derive()`を渡します。
 `constraints`は読み取り専用参照のタプルです。
 各参照は代入と削除を拒否しつつ、通常の公開メソッドとメンバー（値、違反量、勾配、独自の制約メンバー）および`isinstance`判定用のラップした制約クラスを公開します。これには独自の違反集約とpymooアダプターでの`EqualityConstraint`の判別も含まれます。参照のコピーとディープコピーは参照自身を返すため、参照を属性に保持するコンポーネントも`branch()`でコピーできます。`__call__`のような特殊メソッド、2度の読み取り同士の等価判定、pickle化には対応しません。
 `evaluate_constraints`、`space`、`source`、`derive`は従来どおり動作し、`source`と派生問題は通常の`Problem`値です。

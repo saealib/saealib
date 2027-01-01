@@ -6,7 +6,7 @@ page_type: entry
 
 # 実行と評価
 
-Initializerがステップ0の候補を提案し、OptimizationStrategyが各ステップの流れを記述します。
+Initializerがステップ0の候補を{term}`提案 <propose>`し、OptimizationStrategyが各ステップの流れを記述します。
 Algorithmが候補を生成し、サロゲートを使う場合はSurrogateManagerとAcquisitionFunctionが予測とスコア計算を行い、Evaluatorが高コストな真の評価を実行します。
 結果は作業中のPopulationとArchiveを更新し、Terminationが停止を求めるまで実行を繰り返します。
 
@@ -33,8 +33,8 @@ flowchart TD
     ARC -. "Training data" .-> PREDICT
 ```
 
-各コンポーネントのロール呼び出しとライフサイクルイベントは、ランタイムの`CallbackManager`で観測できます。
-`runtime.request`、コントローラー、`pending`による構成変更は、次のコミットポイントで適用されます。
+各コンポーネントの{term}`ロール <role>`呼び出しとライフサイクルイベントは、ランタイムの`CallbackManager`で観測できます。
+`runtime.request`、コントローラー、`pending`による構成変更は、次の{term}`コミットポイント <commit point>`で適用されます。
 
 ## コンポーネントの役割
 

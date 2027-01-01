@@ -6,14 +6,14 @@ page_type: concept
 
 # SearchSpace
 
-`SearchSpace` は候補の表現と、その表現を扱うためのサービスを定義します。 アルゴリズムや代理モデルは空間の内部表現を直接変更せず、空間が提供する `GenomeBatch` とサービスを利用します。
+`SearchSpace` は候補の{term}`表現 <representation>`と、その表現を扱うためのサービスを定義します。 アルゴリズムや代理モデルは空間の内部表現を直接変更せず、空間が提供する `GenomeBatch` とサービスを利用します。
 
 ## SearchSpaceの役割
 
 `SearchSpace` は `representation`、`services`、`sample()`、`validate()` を提供します。 `GenomeBatch` は候補を行方向にまとめた値であり、候補IDや目的値を直接所有するデータ構造ではありません。 `validate()` は各行の妥当性とバッチ全体のエラーを `ValidationResult` で返します。
 
 `ServiceRegistry` は空間が提供するサービスを名前で登録します。
-サンプリング、検証、複製、同値性、距離、ゲノムのシリアライズなどはSearchSpace servicesとして、必要な空間が公開します。
+サンプリング、検証、複製、同値性、距離、{term}`ゲノム <genome>`のシリアライズなどはSearchSpace servicesとして、必要な空間が公開します。
 `EvaluationAdapter` は評価境界で`GenomeBatch`を評価要求のデータへ変換するAdapterです。
 `FeatureEncoder` は `saealib.space.FeatureEncoder` として公開される `Protocol` です。
 `FeatureEncoder` は `SearchSpace.services` にサービスとして登録・解決され、代理モデルが学習できる特徴を決めます。
@@ -35,7 +35,7 @@ page_type: concept
 
 `RepresentationSpec` はパラメータの種類、形状、表現種別を記述します。 表現の記述は、候補をどのように保存するかを示すものであり、サンプリングや特徴量化の実装そのものではありません。
 
-`FeatureEncoder`を使う戦略では、実行準備時に明示設定の有無を確認してエンコーダを選びます。
+`FeatureEncoder`を使う戦略では、{term}`実行準備 <preparation>`時に明示設定の有無を確認してエンコーダを選びます。
 `SearchSpace.services`に明示登録されたエンコーダは常に既定値より優先されます。
 `VectorSpace`は恒等エンコーディングを既定にし、選択元と理由をINFOで報告します。
 `PermutationSpace`と`SequenceSpace`は組み込みの既定エンコーダを使い、エンコーディングがサロゲートの学習対象を決めることを示して、明示選択を勧めるWARNINGを報告します。
@@ -47,7 +47,7 @@ page_type: concept
 ## SearchSpaceの拡張
 
 `SearchSpace`は候補の表現、候補生成サービス、表現の妥当性を管理します。
-候補の目的関数値、観測の由来、コンポーネント状態、実行順序は管理しません。
+候補の目的関数値、{term}`観測 <observation>`の由来、コンポーネント状態、実行順序は管理しません。
 空間は`GenomeBatch`値の表現規則とサービスを管理し、`Population`は実行中のゲノム格納領域を管理します。
 `Population.genomes`はその格納領域を読み取り専用ビューとして公開しますが、不変スナップショットではありません。後続のPopulation更新で内容が変わることがあります。
 候補IDやFeedback結果を暗黙に追加することもありません。

@@ -7,9 +7,9 @@ page_type: concept
 
 `Population`は、個体と評価結果を扱うドメインデータ構造です。
 旧来のベクトル経路では、`x`、`f`、`g`、`cv`列を持つ構造化配列です。
-現在のグラフネイティブ経路では、`GenomeBatch`と`SearchSpace`が個体の表現を定義し、`Population.x`は可能な場合にだけ利用できる互換性ビューです。
+現在のグラフネイティブ経路では、`GenomeBatch`と`SearchSpace`が個体の{term}`表現 <representation>`を定義し、`Population.x`は可能な場合にだけ利用できる互換性ビューです。
 
-`sl.initializer.Initializer` はProblemのSearchSpaceからGenomeを生成し、候補IDとともに状態やArchiveへ登録します。
+`sl.initializer.Initializer` はProblemのSearchSpaceから{term}`Genome <genome>`を生成し、候補IDとともに状態やArchiveへ登録します。
 したがって、すべてのProblemを浮動小数点の `x` 配列へ変換できるとは限りません。
 
 ## Populationの役割
@@ -49,7 +49,7 @@ Genome-native経路では、GenomeBatchとSearchSpaceの契約が表現の構造
 | `pop[i]` / `pop[a:b]` | 単一intなら`Individual`を、sliceなら部分集合の`Population`を返す |
 | `len(pop)` | 個体数 |
 
-`objective_source`は個体群とアーカイブが持つ`uint8`列です。値はその行の目的値の出所を表します。`0`は真の評価、`1`はサロゲート予測、`2`は利用できる観測がなかったときに使う補完値（固有のコードを持たないフィードバック元にも使う）、`255`は不明または未記録の出所です。`Result.population`は公開された読み取り専用の個体群なので、`result.population.get_array("objective_source")`でその行のコードを読めます。
+`objective_source`は個体群とアーカイブが持つ`uint8`列です。値はその行の目的値の出所を表します。`0`は真の評価、`1`はサロゲート予測、`2`は利用できる{term}`観測 <observation>`がなかったときに使う補完値（固有のコードを持たない{term}`フィードバック <feedback>`元にも使う）、`255`は不明または未記録の出所です。`Result.population`は{term}`公開 <publication>`された読み取り専用の個体群なので、`result.population.get_array("objective_source")`でその行のコードを読めます。
 
 PopulationとArchiveには真偽値の`in_bounds`列もあります。受け取る最適化の探索範囲に対して各行を判定し、行の到着時、点の移住時、範囲の変更時に判定し直します。移住した行は送り元の候補IDを保って受け手のPopulationに入り、受け手に同じ点があれば受け手の行を残し、送り元IDを別名として記録します。`resolve(ids)`は候補IDごとに残っている行IDを返し、この別名と再評価の別名をたどります。mainとParetoのArchiveには真の評価だけが入り、予測された行はPopulationだけに残ります。名前付きアーカイブは`main`、`pareto`、`evaluations`と手法が持つアーカイブを加えます。`evaluations`は失敗した行を含むすべての評価を残し、手法のアーカイブは写した独立の行を持ち、予測を含む任意の`objective_source`を保持できます。各最適化、島、別の写しは自分の手法アーカイブを持ちます。候補IDは実行に1つの番号係が振り、実行の外から来た行には新しいIDを振ります。別の実行に属する行は`ReplaceInPopulation`が拒否します。`extract()`や`empty_like()`で作った写しと、外側の結果のためにまとめたArchiveは、元の集まりの別名を保ちます。まとめた答えは点ごとに1行だけを持ち、重複した行IDを受け手に残った行へ対応づけます。移住した行の`cv`は、受け手の制約と違反集約で`g`と`x`から計算し直します。
 

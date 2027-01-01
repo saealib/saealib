@@ -61,6 +61,11 @@ Browse the public API.
 :link-type: doc
 Map earlier names, arguments, and settings to the current API.
 :::
+:::{grid-item-card} {fa}`book;sd-mr-1` Glossary
+:link: glossary
+:link-type: doc
+Look up words specific to saealib and its development.
+:::
 ::::
 
 ## Minimal example
@@ -87,6 +92,7 @@ concepts/index
 framework/index
 algorithms/index
 migration
+glossary
 references
 api/index
 ```

@@ -6,7 +6,7 @@ page_type: entry
 
 # Execution and evaluation
 
-The Initializer proposes the candidates of step 0, and the OptimizationStrategy describes each step's flow.
+The Initializer {term}`proposes <propose>` the candidates of step 0, and the OptimizationStrategy describes each step's {term}`flow <flow>`.
 The Algorithm generates candidates, the SurrogateManager and AcquisitionFunction predict and score them when a surrogate is used, and the Evaluator performs the expensive true evaluation.
 The results update the working Population and Archive, and the run repeats until Termination asks it to stop.
 
@@ -33,8 +33,8 @@ flowchart TD
     ARC -. "Training data" .-> PREDICT
 ```
 
-Each component's role calls and lifecycle events are observable through the runtime's `CallbackManager`.
-Configuration changes requested with `runtime.request`, controllers, or `pending` are applied at the next commit point.
+Each component's {term}`role <role>` calls and lifecycle events are observable through the runtime's `CallbackManager`.
+Configuration changes requested with `runtime.request`, controllers, or `pending` are applied at the next {term}`commit point <commit point>`.
 
 ## Component roles
 

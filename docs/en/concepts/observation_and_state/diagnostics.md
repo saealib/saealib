@@ -7,15 +7,15 @@ page_type: concept
 # Diagnostics and observation
 
 Different kinds of problems and runtime information belong to different reporting mechanisms.
-The following boundaries keep programming errors, user-actionable notices, runtime messages, structured data, and preparation diagnostics distinct.
+The following boundaries keep programming errors, user-actionable notices, runtime messages, structured data, and {term}`preparation <preparation>` diagnostics distinct.
 
 | Purpose | Owner |
 |---|---|
 | Incorrect usage or an invalid configuration that indicates the developer should fix the code | Exception |
 | Notice of a problem that the user should fix in code or configuration | `warnings.warn` |
 | Diagnosis, progress, and numerical anomalies during execution | Standard `logging` with `saealib.*` loggers |
-| Structured per-generation numerical records for analysis and visualization | History tables |
-| Execution observation and extension points | `CallbackManager` |
+| Structured per-generation numerical records for analysis and visualization | {term}`History tables <history table>` |
+| Execution {term}`observation <observation>` and extension points | `CallbackManager` |
 | Preparation findings with severity, code, path, and resolutions | `Diagnostic` / `Severity` |
 
 ## Runtime logging

@@ -6,13 +6,13 @@ page_type: concept
 
 # Feedback
 
-Feedback is the value that passes observations associated with candidates in a form the Algorithm can use.
+{term}`Feedback <feedback>` is the value that passes {term}`observations <observation>` associated with candidates in a form the Algorithm can use.
 It matches records by candidate ID and keeps the source and evaluated mask of each row, rather than assuming that a result row corresponds to a proposal row by position.
 
 ## Feedback's role
 
 `sl.feedback.FeedbackBuilder` builds a `FeedbackResult` from the candidates of a proposal, the surrogate prediction (when one exists), and the true evaluation result (when one exists).
-The builder does not generate candidate representations or reevaluate the objective; it selects and materializes the values the algorithm's `tell()` call consumes.
+The builder does not generate candidate {term}`representations <representation>` or reevaluate the objective; it selects and materializes the values the algorithm's `tell()` call consumes.
 
 The build boundary is:
 
@@ -29,7 +29,7 @@ build(
 ) -> FeedbackResult
 ```
 
-`candidates` carries candidate IDs, `evaluation` carries true values with their own candidate IDs, and `evaluated_indices` names rows with true results. `population` and `comparator` give the builder access to the working collection and the active comparison when a fallback needs them.
+`candidates` carries candidate IDs, `evaluation` carries true values with their own candidate IDs, and `evaluated_indices` names rows with true results. `population` and `comparator` give the builder access to the working {term}`collection <collection>` and the active comparison when a fallback needs them.
 
 ## FeedbackResult
 
@@ -51,7 +51,7 @@ Each row is identified by `candidate_ids`; IDs are unique, and `f`, `g`, `cv`, `
 
 `sl.feedback.TrueOnly` returns only rows completed by true evaluation.
 A true evaluation that returns `+inf` or `-inf` is a value: `sl.feedback.TrueOnly` and `sl.feedback.Mixed` keep it with `evaluated_mask` true and the true source, and only NaN makes a true value unusable.
-`sl.feedback.Predicted` returns the objective prediction quantity for all candidates with `evaluated_mask` false for every row, and requires an `"objective"` quantity in the prediction. A run whose surrogate predicts labels, ranks, or constraint values is refused with it.
+`sl.feedback.Predicted` returns the objective {term}`prediction quantity <predicted quantity>` for all candidates with `evaluated_mask` false for every row, and requires an `"objective"` quantity in the prediction. A run whose surrogate predicts labels, ranks, or constraint values is refused with it.
 `sl.feedback.Mixed` gives priority to true evaluation and fills the remaining rows with objective predictions. An infinite prediction remains unusable, so `sl.feedback.Mixed` does not use it; `sl.feedback.Predicted` still returns predictions as they are.
 When the surrogate predicts something other than objective values, a builder receives a prediction without the `"objective"` quantity. `sl.strategy.IndividualBased` then passes only the rows that have a value to `sl.algorithm.Algorithm.tell()`, and calls it for no row if none was evaluated.
 `sl.algorithm.PSO` receives a row for every particle from every strategy and every builder; a particle the builder gives no value has NaN in `f` and `g` and an infinite `cv` (see [sl.algorithm.Algorithm](../search_algorithms/algorithm.md)).
@@ -65,7 +65,7 @@ Sources such as `true`, `surrogate`, `human`, and `simulator` remain on the obse
 
 ## Policies
 
-`SelectionPolicy` orders competing records for the same quantity by source priority, fidelity, sequence, status, and batch index.
+`SelectionPolicy` orders competing records for the same quantity by source priority, {term}`fidelity <fidelity>`, sequence, status, and batch index.
 `FallbackPolicy` decides the value, source label, and evaluated mask for a candidate with no usable observation.
 
 ## Invariants

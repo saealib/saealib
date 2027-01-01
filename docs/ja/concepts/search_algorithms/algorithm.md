@@ -5,17 +5,17 @@ page_type: concept
 
 # 探索アルゴリズム
 
-`saealib`は候補生成とフィードバックの消費を分離し、その契約を`sl.algorithm.Algorithm`にまとめます。
+`saealib`は候補生成と{term}`フィードバック <feedback>`の消費を分離し、その契約を`sl.algorithm.Algorithm`にまとめます。
 `sl.algorithm.Algorithm`は`Optimizer(problem, algorithm=algorithm)`に渡すか、実行時に`ReplaceComponent("strategy.algorithm", algorithm)`で置き換えます。
 
 ## Algorithmの役割
 
-`sl.algorithm.Algorithm`は作業コレクションと比較器を2つのロールメソッドで受け取ります。
+`sl.algorithm.Algorithm`は作業{term}`コレクション <collection>`と比較器を2つの{term}`ロール <role>`メソッドで受け取ります。
 
 **`ask(population, archive, *, n_offspring, comparator) -> Population`**：作業用PopulationとArchiveから新しい候補を生成します。
-`n_offspring`は実行が要求する件数、またはアルゴリズム自身が件数を決める場合は`None`です。返す行は親Populationのスキーマを持ち、候補IDは持ちません。ロール境界がIDを割り当てます。アルゴリズムはここで候補を評価したり作業用Populationを変更したりしません。
+`n_offspring`は実行が要求する件数、またはアルゴリズム自身が件数を決める場合は`None`です。返す行は親Populationのスキーマを持ち、候補IDは持ちません。{term}`ロール境界 <boundary>`がIDを割り当てます。アルゴリズムはここで候補を評価したり作業用Populationを変更したりしません。
 
-**`tell(population, offspring, feedback, *, comparator) -> Population`**：候補IDと届いた目的値、制約値、違反値を持つ`feedback`を使って、次のPopulationを返します。渡された`population`、`offspring`、配列は変更せず、`None`を返すと拒否されます。同じ解の複数の席はPopulationの重複行ではなく、手法の状態として持ちます。
+**`tell(population, offspring, feedback, *, comparator) -> Population`**：候補IDと届いた目的値、制約値、{term}`違反値 <violation values>`を持つ`feedback`を使って、次のPopulationを返します。渡された`population`、`offspring`、配列は変更せず、`None`を返すと拒否されます。同じ解の複数の席はPopulationの重複行ではなく、手法の状態として持ちます。
 
 どの候補を高コストな真の評価へ送るかは`sl.algorithm.Algorithm`の外側の責務です。`sl.evaluation_planner.EvaluationPlanner`が`EvaluationPlan`を作り、Evaluatorが評価し、フィードバックビルダーが`tell()`用の`FeedbackResult`を実体化します。
 `ask()`と`tell()`は有効な比較器をキーワード専用の必須引数として受け取ります。
@@ -25,12 +25,12 @@ page_type: concept
 | クラス | 探索手法 |
 |---|---|
 | `sl.algorithm.GA` | 交叉と変異による遺伝的アルゴリズム |
-| `sl.algorithm.PSO` | 速度と位置の更新による粒子群最適化 |
-| `sl.algorithm.GenomeGA` | `SearchSpace`のGenomeを直接扱う遺伝的アルゴリズム |
+| `sl.algorithm.PSO` | 速度と{term}`位置 <position>`の更新による粒子群最適化 |
+| `sl.algorithm.GenomeGA` | `SearchSpace`の{term}`Genome <genome>`を直接扱う遺伝的アルゴリズム |
 | `sl.algorithm.Pymoo` | pymooアルゴリズムのアダプター |
 | `saealib.algorithm.DeapGenerateUpdate` | DEAPのgenerate/update戦略のアダプター |
 
-`sl.algorithm.GenomeGA`は`GenomeBatch`と`SearchSpace`の契約を使い、固定幅のdense vectorを前提とする`sl.algorithm.GA`の`x`列経路へ変換せず、Genomeの表現を維持します。
+`sl.algorithm.GenomeGA`は`GenomeBatch`と`SearchSpace`の契約を使い、固定幅のdense vectorを前提とする`sl.algorithm.GA`の`x`列経路へ変換せず、Genomeの{term}`表現 <representation>`を維持します。
 
 ### GA：演算子を組み合わせるコンテナ
 
@@ -89,9 +89,9 @@ sl.algorithm.GA(crossover, mutation, parent_selection, survivor_selection, *,
 修復した子個体の行を`ask()`の中で現在の個体群と比べ、重複する行を`ask()`が返る前に再生成して置き換えます。そのため`ask()`の結果を加工するサブクラスは、置き換え後の行を処理します。照合の前に全子個体の行を1回だけ修復し、再試行で作り直した行だけを修復します。照合では`Optimizer(repair=...)`の部品と最終的な境界切り詰め・丸めをコピーに適用し、返す行は修復しないままにします。実行側はこの照合の後にask出口で修復部品と最終的な射影を1回適用します。照合と出口で同じ修復を使うため、ask出口の修復で親の行へ動く候補も重複として除去されます。重複が残るのは、`sl.repair.BoundReinit`のような乱数を使う修復部品で照合時と返す行の修復結果が異なる場合、サブクラスが重複除去の後に行を変えた場合、`max_retries`を使い切った場合です。照合のために修復するので、`sl.repair.Gradient`では制約の評価を含む修復の呼び出しが増えます。照合には`ask()`を実行する最適化自身の修復部品と変数型を使い、`solve()`のコピーや島でも同じです。
 非常に小さな探索空間では効果がありません。すべての候補が個体群と重複するようになると、子個体ごとに最大`max_retries`回まで新しい候補を探し続けるため、実行時間が長くなります。
 
-`population_size`は`sl.algorithm.GA`の省略可能な正の整数の実行中パラメータです。指定すると、戦略が別の数を頼まない限り`ask()`はその数の候補を作り、`tell()`はその数の生存個体を残します。省略すると、どちらも現在の集団の大きさに従います。初期化子の`n_init_population`はステップ0の後に残す行の数だけを決めるため、初期化の数と実行中の集団の大きさは別々に設定します。`population_size`は`SetParameter`または`sl.controller.ParameterSchedule`で変更でき、無効な値は確定点で拒否され、公開済みの構成が残ります。`sl.parent_selection.Tournament.tournament_size`も正の整数の実行中パラメータで、実行中に変更できます。`sl.parent_selection.Tournament`では`population_size`をトーナメントの大きさより小さくしてはいけません。小さくすると選択時に両方の数を示す`ValidationError`を送出します。`sl.parent_selection.Sequential`と`sl.parent_selection.LinearRank`は現在の集団が小さくても動きます。エラーの後は`tournament_size`を現在の集団の大きさ以下に下げると実行を続けられますが、`population_size`を戻すだけでは、すでに縮んだ集団は元に戻らないため再開できません。
+`population_size`は`sl.algorithm.GA`の省略可能な正の整数の実行中パラメータです。指定すると、戦略が別の数を頼まない限り`ask()`はその数の候補を作り、`tell()`はその数の生存個体を残します。省略すると、どちらも現在の集団の大きさに従います。初期化子の`n_init_population`はステップ0の後に残す行の数だけを決めるため、初期化の数と実行中の集団の大きさは別々に設定します。`population_size`は`SetParameter`または`sl.controller.ParameterSchedule`で変更でき、無効な値は{term}`確定点 <commit point>`で拒否され、{term}`公開 <publication>`済みの構成が残ります。`sl.parent_selection.Tournament.tournament_size`も正の整数の実行中パラメータで、実行中に変更できます。`sl.parent_selection.Tournament`では`population_size`をトーナメントの大きさより小さくしてはいけません。小さくすると選択時に両方の数を示す`ValidationError`を送出します。`sl.parent_selection.Sequential`と`sl.parent_selection.LinearRank`は現在の集団が小さくても動きます。エラーの後は`tournament_size`を現在の集団の大きさ以下に下げると実行を続けられますが、`population_size`を戻すだけでは、すでに縮んだ集団は元に戻らないため再開できません。
 
-修復は3段です。演算子が範囲の扱いを自分で行い、いちばん外側の`ask()`の出口で実行側が`Optimizer(repair=...)`の部品を各候補に1回適用し、最後に境界への切り詰めと整数・カテゴリ変数の丸めを行います。ask出口の段は、`algorithm.ask()`を自分で呼ぶ独自の戦略を含むすべての戦略で動くため、評価計画と目的関数は修復・射影後の候補だけを受け取ります。すでに`f`を持つ行は修復せず、あるアルゴリズムの`ask()`の中から別のアルゴリズムの`ask()`を呼んだ場合も内側では修復しません。`standalone`の`ask()`にも最終的な射影が掛かります。`sl.algorithm.GA`は交叉と突然変異の間で最適化の修復を呼びません。`sl.algorithm.PSO`、`pymoo`、DEAP、独自アルゴリズムも同じask出口の段を使い、非ベクトルゲノムでは準備時に`repair=`が拒否されます。`saealib.repair_clipping(candidates, bounds)`は、候補集合を`(lb, ub)`に単純に`np.clip`する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。`sl.algorithm.GA`の交叉・突然変異・親選択・生存選択の位置は、組み立て時に別のロールの部品を拒否します。
+修復は3段です。演算子が範囲の扱いを自分で行い、いちばん外側の`ask()`の出口で実行側が`Optimizer(repair=...)`の部品を各候補に1回適用し、最後に境界への切り詰めと整数・カテゴリ変数の丸めを行います。ask出口の段は、`algorithm.ask()`を自分で呼ぶ独自の戦略を含むすべての戦略で動くため、評価計画と目的関数は修復・射影後の候補だけを受け取ります。すでに`f`を持つ行は修復せず、あるアルゴリズムの`ask()`の中から別のアルゴリズムの`ask()`を呼んだ場合も内側では修復しません。`standalone`の`ask()`にも最終的な射影が掛かります。`sl.algorithm.GA`は交叉と突然変異の間で最適化の修復を呼びません。`sl.algorithm.PSO`、`pymoo`、DEAP、独自アルゴリズムも同じask出口の段を使い、非ベクトルゲノムでは{term}`準備時 <preparation>`に`repair=`が拒否されます。`saealib.repair_clipping(candidates, bounds)`は、候補集合を`(lb, ub)`に単純に`np.clip`する独立したユーティリティ関数のままで、最適化の内部処理には接続されません。`sl.algorithm.GA`の交叉・突然変異・親選択・生存選択の位置は、組み立て時に別のロールの部品を拒否します。
 
 `sl.algorithm.GA.ask()`が返す`x`は修復前で、ask出口で修復されます。`super().ask()`の後に返された行から独自の列を計算する`sl.algorithm.GA`の派生クラスは、`self.repair_candidate(x)`から列を計算して返す`x`は変えないか、`tell()`の中で列を書いてください。`self.repair_candidate(x)`から計算した列は決まった手順の修復には一致しますが、`sl.repair.BoundReinit`のように乱数で値を引く修復には一致しません。
 
@@ -101,7 +101,7 @@ sl.algorithm.GA(crossover, mutation, parent_selection, survivor_selection, *,
 
 `sl.algorithm.GA`と異なり、演算子を注入して組み立てるものではありません。`ask()`/`tell()`が速度と位置の更新を直接行い、各粒子のpbestを追跡します。群最良値（リーダー）は、ロールメソッドに渡された比較器を使って全粒子のpbestから選ぶため、任意の単目的`sl.comparator.Comparator`を自動的に利用できます。多目的PSO（MOPSO）には、非劣解集合を管理する専用サブクラスが必要です。組み込みの`sl.algorithm.PSO`は単目的の連続問題を対象とします。
 
-評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`テーブルには入ることがあります。多くの戦略の既定である`sl.feedback.TrueOnly`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback=sl.feedback.Mixed()`を渡します。`gen_ctrl > 0`の`sl.strategy.GenerationBased`は例外です。内側の世代が予測値を`tell()`に渡すため、フィードバックビルダーに関係なく、pbestに予測値が入ることがあります。
+評価されなかった粒子も動きます。Plannerが選ばなかった粒子と、評価に失敗した粒子がこれに当たります。pbestが変わるのは、その粒子の値をアルゴリズムが受け取ったときだけです。値のない粒子の行は、`f`と`g`がNaN、`cv`が無限大になり、順位は最後になります。`Result`の解とアーカイブにこの行は入りませんが、`Result.population`と履歴の`population`{term}`テーブル <history table>`には入ることがあります。多くの戦略の既定である`sl.feedback.TrueOnly`では、真の評価だけがpbestに反映されます。予測値も反映させるには`feedback=sl.feedback.Mixed()`を渡します。`gen_ctrl > 0`の`sl.strategy.GenerationBased`は例外です。内側の世代が予測値を`tell()`に渡すため、フィードバックビルダーに関係なく、pbestに予測値が入ることがあります。
 
 別のアルゴリズムが`sl.algorithm.PSO`を置き換えるとき、島の間で行が移住するとき、`branch()`や`solve()`がその行から始めるときは、値のない粒子をpbestの位置と値で渡します。同じ粒子を続ける群には、そのまま渡します。
 

@@ -49,13 +49,13 @@ build(
 抽象クラス（`@abstractmethod`の付いたメソッドが残るクラス）は、宣言を最初の具象サブクラスに任せられます。
 これ以外の値は、クラスを定義した時点で拒否されます。その時点で分からないものは、`create_runtime()`と、実行中の変更の適用時に確認されます。プロパティで計算する値、インスタンスに設定した値、dataclassの`field()`で与えた値、後からクラスに代入した`build()`が該当します。`AttributeError`を送出するプロパティのように、`target_kind`を読めない場合も、ここで拒否されます。
 `sl.surrogate.training_set.ArchiveObjective`と`sl.surrogate.training_set.KNNObjective`を`sl.surrogate.ComparisonSurrogate`と組み合わせた場合は、ラベルとして扱います。0か1の値をとる目的のように、このサロゲートで目的そのものを予測する場合は、サブクラスかインスタンスに`target_kind = "objective"`と設定します。
-`"score"`の学習データ集合は、ラベルまたは順位が問題の制約を使うとき`learns_constraints = True`も宣言します。組み込みのスコアの集合は`True`にしています。目的値だけを読む独自のスコアの集合は`False`のままにし、その集合を使う明示した管理部品では準備時に`constraints_not_learned`が報告されます。
+`"score"`の学習データ集合は、ラベルまたは順位が問題の制約を使うとき`learns_constraints = True`も宣言します。組み込みのスコアの集合は`True`にしています。目的値だけを読む独自のスコアの集合は`False`のままにし、その集合を使う明示した管理部品では{term}`準備時 <preparation>`に`constraints_not_learned`が報告されます。
 
 ラベルと制約値は、どの候補を評価するかを決めるために使い、目的値としては保存しません。
 目的値を必要とする部品と組み合わせると、`create_runtime()`は`ConfigurationError`を送出し、実行中の変更は拒否されます。該当するのは、`gen_ctrl > 0`の`sl.strategy.GenerationBased`、`sl.feedback.Predicted`、予測値をアーカイブの目的値と比べる獲得関数（`sl.acquisition.ExpectedImprovement`、`sl.acquisition.BatchExpectedImprovement`、`sl.acquisition.EHVI`、`sl.acquisition.SMSEGO`、`sl.acquisition.ParEGO`）です。
 `sl.strategy.PreSelection`または`sl.strategy.IndividualBased`と組み合わせ、ラベルには`sl.acquisition.MeanPrediction`などを、制約値には`sl.acquisition.ProbabilityOfFeasibility`または`sl.acquisition.ProductOfFeasibility`を使います。
 `sl.acquisition.MeanPrediction`、`sl.acquisition.CORSDistance`、`sl.acquisition.LowerConfidenceBound`と制約値の組み合わせは拒否されます。`sl.acquisition.MeanPrediction`が既定で使われる場合も同じです。目的の方向に従うため、最大化問題では違反が最も大きい候補を選んでしまうからです。
-`sl.acquisition.Composite`の中では、獲得関数ごとに、読む予測量との組み合わせを確認します。目的値の予測量に`sl.acquisition.MeanPrediction`、制約値の予測量に`sl.acquisition.ProbabilityOfFeasibility`を使う組み合わせは動きます。
+`sl.acquisition.Composite`の中では、獲得関数ごとに、読む{term}`予測量 <predicted quantity>`との組み合わせを確認します。目的値の予測量に`sl.acquisition.MeanPrediction`、制約値の予測量に`sl.acquisition.ProbabilityOfFeasibility`を使う組み合わせは動きます。
 独自の獲得関数は、読める種類を[`accepts`](acquisition_functions.md)で、読む予測量を`quantities`で宣言し、それ以外の種類との組み合わせは拒否されます。制約値を読む場合は、小さい値ほど高いスコアを返すようにします。
 アーカイブと比べる獲得関数を継承したものは、組み込みの`score()`か、アーカイブから求める組み込みの基準値を使う限り、`super()`経由でも、`accepts`と`quantities`の値にかかわらず拒否されます。`score()`と`compute_reference()`の両方を上書きし、組み込みの処理を呼ばなければ、独自の獲得関数として扱います。
 `predict()`を上書きした独自のサロゲートマネージャーは、返す予測の中身を`predicts`で宣言し、同じように確認されます。[sl.surrogate.manager.SurrogateManager](surrogate_manager.md)を参照してください。`predicts = "unknown"`の場合は、採点の前に確認し、実行中に`ConfigurationError`を送出します。

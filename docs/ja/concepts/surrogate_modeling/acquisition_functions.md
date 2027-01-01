@@ -28,7 +28,7 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 
 `evaluate()`か`score()`を定義するクラスは、クラス属性を2つ宣言します。宣言がなければ、クラスを定義した時点で`ConfigurationError`になり、選べる行がメッセージに表示されます。どちらのメソッドも上書きしないサブクラスは、値を継承します。
 
-- `accepts`：採点で読める予測の種類のタプルです。`"objective"`は目的値、`"score"`は大きいほど良いラベルや順位、`"constraint"`は制約値です。予測を読まない場合は`()`にします。複数予測量を読む場合は予測量名ごとに種類を対応付けたマッピングにします。予測の種類は[sl.surrogate.training_set.TrainingSet](training_set.md)の`target_kind`で決まります。
+- `accepts`：採点で読める予測の種類のタプルです。`"objective"`は目的値、`"score"`は大きいほど良いラベルや順位、`"constraint"`は制約値です。予測を読まない場合は`()`にします。複数{term}`予測量 <predicted quantity>`を読む場合は予測量名ごとに種類を対応付けたマッピングにします。予測の種類は[sl.surrogate.training_set.TrainingSet](training_set.md)の`target_kind`で決まります。
 - `requires_uncertainty`：採点に`SurrogatePrediction.std`が必要かどうかです。
 
 読めない種類の予測が届く構成と、必要な不確実性が届かない構成は、`create_runtime()`と実行中の変更で拒否されます。`sl.acquisition.Composite`は、2つの値を中の獲得関数から求めます。`evaluate()`を上書きしたサブクラスでは宣言が必要で、その予測量と各部品の両方で検査されます。
@@ -209,7 +209,7 @@ class ThresholdAcquisition(sl.acquisition.PointwiseAcquisition):
 - [sl.surrogate.Surrogate](surrogate.md)：`SurrogatePrediction`の提供元。不確実性対応表もこちらを参照する
 - [sl.surrogate.manager.SurrogateManager](surrogate_manager.md)：`sl.acquisition.AcquisitionFunction`へ予測を提供する
 - [sl.surrogate.training_set.TrainingSet](training_set.md)：`sl.acquisition.ProbabilityOfFeasibility`/`sl.acquisition.ProductOfFeasibility`と組み合わせる制約用データ抽出
-- [sl.strategy.OptimizationStrategy](../execution_and_evaluation/strategies.md)：acquisitionを戦略のスコアリングフローに配置します
+- [sl.strategy.OptimizationStrategy](../execution_and_evaluation/strategies.md)：acquisitionを戦略のスコアリング{term}`フロー <flow>`に配置します
 
 ## 参照
 

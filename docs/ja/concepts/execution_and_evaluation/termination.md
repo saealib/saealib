@@ -8,7 +8,7 @@ page_type: concept
 
 `Optimizer`は、交換可能なトップレベルコンポーネントである`sl.termination.Termination`に、最適化をいつ停止するかの判断を委譲します。
 `Optimizer(problem, termination=...)`または`minimize(..., termination=...)`で渡します。
-プレーンなcallableはスロットに入るときに`sl.termination.Termination`でラップされます。Runtimeは実行がまだ提案できる間、公開された各観測で条件を評価します。
+プレーンなcallableはスロットに入るときに`sl.termination.Termination`でラップされます。Runtimeは実行がまだ{term}`提案 <propose>`できる間、{term}`公開 <publication>`された各{term}`観測 <observation>`で条件を評価します。
 
 ## Terminationの役割
 
@@ -64,7 +64,7 @@ termination = sl.termination.Termination(sl.max_fe(2000), sl.max_gen(100))
 
 コンポーネントは実行中または`standalone`ブロックの中で`self.progress.max_fe`と`self.progress.ratio`を読みます。`max_fe`は、終了条件が決める数と、その最適化の問題およびその`source`の連鎖にあるすべての問題の`hard_max_fe`のうち最小のものです。終了条件では`max_fe(...)`がその値を与え、複数の`sl.termination.Termination.conditions`と`|`は既知の最小値を、`&`は両辺が既知のときだけ大きい方を与えます。`~`、独自の条件、それ以外の組み込み条件、および`is_terminated`を上書きした派生（条件・`sl.termination.Termination`のどちらも）は不明で、`max_fe`は`Optimizer`の派生が`should_stop`を上書きしても終了条件から決まります。
 
-`ratio`は`min(1, fe / max_fe)`で、`max_fe`が`0`のときは`1`です。上限が不明なときにどちらかのプロパティを読むと、`unknown_max_fe`コードの`ConfigurationError`になります。これらを読むコンポーネントには`reads = ("progress.max_fe",)`を宣言します（計算する宣言にはプロパティも使えます）。そうすると、`create_runtime()`、コンポーネントや終了条件の置き換えまたは上限を不明にするパラメータ変更の確定点、および問題が呼び出し前に決まっていない`solve()`/`branch()`の雛形をコピーする呼び出しで拒否されます。ドット付きの名前のtupleでもプロパティでもない宣言はクラス定義時に`unknown_declared_value`になり、プロパティが返す無効な値は実行前に拒否されます。各島は自分の終了条件と問題の連鎖を読みます。`source`の問題の予算を共有する島はそれぞれratioが1に届かないため、島ごとに独自の`max_fe`を付けてください。
+`ratio`は`min(1, fe / max_fe)`で、`max_fe`が`0`のときは`1`です。上限が不明なときにどちらかのプロパティを読むと、`unknown_max_fe`コードの`ConfigurationError`になります。これらを読むコンポーネントには`reads = ("progress.max_fe",)`を宣言します（計算する宣言にはプロパティも使えます）。そうすると、`create_runtime()`、コンポーネントや終了条件の置き換えまたは上限を不明にするパラメータ変更の{term}`確定点 <commit point>`、および問題が呼び出し前に決まっていない`solve()`/`branch()`の雛形をコピーする呼び出しで拒否されます。ドット付きの名前のtupleでもプロパティでもない宣言はクラス定義時に`unknown_declared_value`になり、プロパティが返す無効な値は実行前に拒否されます。各島は自分の終了条件と問題の連鎖を読みます。`source`の問題の予算を共有する島はそれぞれratioが1に届かないため、島ごとに独自の`max_fe`を付けてください。
 
 ```python
 import numpy as np

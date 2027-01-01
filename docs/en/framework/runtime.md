@@ -7,15 +7,15 @@ page_type: concept
 # Runtime
 
 `Optimizer.create_runtime()` prepares a run and returns a `Runtime`.
-The runtime advances the optimization one step at a time and exposes the published observation, callbacks, and result.
+The runtime advances the optimization one step at a time and exposes the published {term}`observation <observation>`, callbacks, and result.
 
 ## Runtime's role
 
-`Runtime` owns the executing copy of the optimizer, the evaluation record, the published `OptimizationState`, and the callback manager.
-It advances the component tree: the root optimizer holds a strategy, initializer, termination, comparator and child components; the runtime calls the role methods, evaluates proposals through the selected evaluator, and publishes an observation at every boundary.
+`Runtime` owns the executing copy of the optimizer, the {term}`evaluation record <evaluation record>`, the published `OptimizationState`, and the callback manager.
+It advances the component tree: the root optimizer holds a strategy, initializer, termination, comparator and child components; the runtime calls the {term}`role <role>` methods, evaluates proposals through the selected evaluator, and publishes an observation at every boundary.
 
 A `Runtime` does not evaluate anything until `step()`, `iterate()`, or `run()` asks it to advance.
-Use it as a context manager so resources and bindings are closed:
+Use it as a context manager so resources and {term}`bindings <binding>` are closed:
 
 ```python
 import numpy as np
@@ -47,7 +47,7 @@ print(result.fe, len(seen) > 0)
 | Call | What it does |
 |---|---|
 | `runtime.step()` | Advances one step and returns a `StepStatus`: `ADVANCED`, `WAITING`, or `FINISHED`. |
-| `runtime.iterate()` | Yields the `OptimizationState` observation of every advancing publication until the run ends. |
+| `runtime.iterate()` | Yields the `OptimizationState` observation of every advancing {term}`publication <publication>` until the run ends. |
 | `runtime.run()` | Runs to the end and returns the last observation. |
 | `runtime.result()` | Returns the current `Result` of the outermost optimization or another long-lived optimization given by argument. |
 | `runtime.close()` | Releases the run's resources and bindings. The context manager calls it. An evaluator passed to `create_runtime(evaluator=...)` stays open; close an `sl.evaluator.Async` with its own `close()` when no run needs it any more. |
@@ -70,11 +70,11 @@ A component's own explicit `seed` replaces its derived stream, so the component 
 Copies that one optimization makes in one step with `branch()` or `solve()` and the same `common` value also draw the same random numbers, whatever their template and key.
 For independent streams in each branch, leave out both the component `seed` and `common`, and give the branches different keys.
 
-`Optimizer.validate()` returns formatted ERROR findings for a prepared copy; `Optimizer.diagnose()` returns every diagnostic severity; `Optimizer.describe()` lists the prepared component tree with positions, classes, and parents.
+`Optimizer.validate()` returns formatted ERROR findings for a prepared copy; `Optimizer.diagnose()` returns every diagnostic severity; `Optimizer.describe()` lists the prepared component tree with {term}`positions <position>`, classes, and parents.
 
 ## Changing configuration at runtime
 
-Changes made while a run is active are applied at the next commit point, after the current step completes and before the next proposal:
+Changes made while a run is active are applied at the next {term}`commit point <commit point>`, after the current step completes and before the next proposal:
 
 - `runtime.request(SetParameter(position, name, value))` queues a parameter write.
 - `runtime.request(ReplaceComponent(position, component, transition=None))` queues a structural replacement. A `Transition` can stage population, archive, or Pareto-archive column changes and request true evaluation of population rows with `EvaluateRows`.
@@ -155,7 +155,7 @@ A component taken from the optimizer that created the run is a new component to 
 
 `on_rejection` chooses what happens when a commit point refuses a change. Either way the published configuration stays in effect, every change of that commit point leaves the queue, and changes that wait for a running evaluation stay queued.
 
-- `"continue"` warns with the reasons and runs the next trial.
+- `"continue"` warns with the reasons and runs the next {term}`trial <trial>`.
 - `"stop"` raises `ReplacementRejectedError`. The next `step()` goes on with the published configuration.
 
 `diagnostics` of the error holds every reason that can be found before the refused configuration has to be used: a structural error hides the errors that depend on the structure, and applying parameter values stops at the first failure. `commands` holds the `SetParameter` and `ReplaceComponent` commands of the commit point with the objects you passed. A write through `pending` appears as the command with the same meaning. Correct the wrong command and request all of them again in the same order:
@@ -207,7 +207,7 @@ An explicit assignment to a component attribute from outside its role method is 
 `runtime.callbacks.register(EventType, handler)` receives lifecycle events such as `RunStartEvent`, `RunEndEvent`, `GenerationStartEvent`, `GenerationEndEvent`, `PostEvaluationEvent`, `PostEvaluationRequestEvent`, and `ConfigurationCommittedEvent`.
 Handlers receive an event with `event.ctx`, a read-only observation protocol exposing `archive`, `comparator`, `n_obj`, `gen`, `fe`, `problem`, and `population`.
 Observation fields such as `state.population`, `state.archive`, and `state.pareto_archive` are read-only views; read arrays with `get_array()`.
-After a publication, a handler exception or `KeyboardInterrupt` is re-raised after the remaining handlers and events of that publication, keeping the published state and the run usable; later failures are attached to it after delivery or reported with a warning when notes cannot be attached. A deferred SIGINT from publication through delivery joins failures in delivery order and a second SIGINT stops immediately; a handler that closes stops the remaining handlers and events, and events sent before publication and role-method errors keep fail-fast behavior. See [CallbackManager](../concepts/observation_and_state/callbacks.md) for details.
+After a publication, a handler exception or `KeyboardInterrupt` is re-raised after the remaining handlers and events of that publication, keeping the published state and the run usable; later failures are attached to it after {term}`delivery <delivery>` or reported with a warning when notes cannot be attached. A deferred SIGINT from publication through delivery joins failures in delivery order and a second SIGINT stops immediately; a handler that closes stops the remaining handlers and events, and events sent before publication and role-method errors keep fail-fast behavior. See [CallbackManager](../concepts/observation_and_state/callbacks.md) for details.
 
 ## Related pages
 

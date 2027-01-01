@@ -8,7 +8,7 @@ page_type: concept
 
 `Optimizer` delegates the decision of when to stop optimizing to `sl.termination.Termination`, a swappable top-level component.
 Pass it via `Optimizer(problem, termination=...)` or `minimize(..., termination=...)`.
-A plain callable is wrapped in `sl.termination.Termination` when it enters the slot. The runtime evaluates the condition on each published observation while the run may still propose.
+A plain callable is wrapped in `sl.termination.Termination` when it enters the slot. The runtime evaluates the condition on each published {term}`observation <observation>` while the run may still {term}`propose <propose>`.
 
 ## Termination's role
 
@@ -30,7 +30,7 @@ Class methods are also available.
 | `sl.termination.Termination.not_(condition)` | Doesn't stop as long as the condition is not met |
 
 `sl.termination.Termination` and every condition are components.
-A condition reads the current `OptimizationState` through its role method `is_terminated(state)`, which is what a run calls; the `condition(ctx)` call form is an ordinary entry that forwards the same state to it.
+A condition reads the current `OptimizationState` through its {term}`role <role>` method `is_terminated(state)`, which is what a run calls; the `condition(ctx)` call form is an ordinary entry that forwards the same state to it.
 `sl.termination.Termination.conditions` holds the children in the order they were given, the run evaluates them left to right, and it stops at the first one that holds.
 The read-only `condition` property returns that one child, or, with several conditions, an equivalent left-associative OR view built when it is read; its value and type are stable, but each read returns a new view.
 
@@ -64,7 +64,7 @@ After 100 consecutive committed steps of the outermost optimization with no new 
 
 A component reads `self.progress.max_fe` and `self.progress.ratio` inside a run or a `standalone` block. `max_fe` is the smallest of the number the termination determines and the `hard_max_fe` of the optimization's problem and every problem in its `source` chain. In a termination, `max_fe(...)` gives its value; several `sl.termination.Termination.conditions` and `|` give the smallest known number; `&` gives the larger number only when both sides are known; `~`, custom conditions, other built-in conditions, and any subclass that overrides `is_terminated` (of a condition or of `sl.termination.Termination`) are unknown, and `max_fe` comes from the termination also when an `Optimizer` subclass overrides `should_stop`.
 
-`ratio` is `min(1, fe / max_fe)`, and `1` when `max_fe` is `0`. Reading either property when the bound is unknown raises `ConfigurationError` with code `unknown_max_fe`. Declare `reads = ("progress.max_fe",)` on a component that reads them (or use a property for a computed declaration), to have the run refused at `create_runtime()`, at a commit point that replaces the component or the termination or changes a parameter to make the bound unknown, and at the call that copies a `solve()` or `branch()` template whose problem is not known before the call. A declaration that is not a tuple of dotted names or a property raises `unknown_declared_value` when the class is defined; an invalid property value is refused before the run. Each island uses its own termination and problem chain; islands that share the budget of a `source` problem do not reach ratio 1 each, so give each island its own `max_fe`.
+`ratio` is `min(1, fe / max_fe)`, and `1` when `max_fe` is `0`. Reading either property when the bound is unknown raises `ConfigurationError` with code `unknown_max_fe`. Declare `reads = ("progress.max_fe",)` on a component that reads them (or use a property for a computed declaration), to have the run refused at `create_runtime()`, at a {term}`commit point <commit point>` that replaces the component or the termination or changes a parameter to make the bound unknown, and at the call that copies a `solve()` or `branch()` template whose problem is not known before the call. A declaration that is not a tuple of dotted names or a property raises `unknown_declared_value` when the class is defined; an invalid property value is refused before the run. Each island uses its own termination and problem chain; islands that share the budget of a `source` problem do not reach ratio 1 each, so give each island its own `max_fe`.
 
 ```python
 import numpy as np

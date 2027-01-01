@@ -33,7 +33,7 @@ A class that defines `evaluate()` or `score()` declares two class attributes. Wi
 
 `create_runtime()` and changes during a run refuse an acquisition function that would get a kind it does not read, or no uncertainty when it needs it. `sl.acquisition.Composite` takes both values from its parts; a subclass with its own `evaluate()` declares them and is checked on its own quantity as well as on its parts.
 
-The optional `quantities` tuple names the prediction quantities an acquisition function reads and defaults to `("objective",)`. An acquisition function whose quantity the surrogate manager is known not to provide is refused. Quantity names and their contents never change. Every other quantity stays readable by name. The bundled `evaluate()` methods read the declared quantity wherever they are called. A user's own `evaluate()` reads the quantity the prediction it is given points at. A direct call of `score()` also reads that quantity. In a `sl.acquisition.Composite`, each part receives its quantity under the name `"objective"`. A part that declares another quantity is refused.
+The optional `quantities` tuple names the {term}`prediction quantities <predicted quantity>` an acquisition function reads and defaults to `("objective",)`. An acquisition function whose quantity the surrogate manager is known not to provide is refused. Quantity names and their contents never change. Every other quantity stays readable by name. The bundled `evaluate()` methods read the declared quantity wherever they are called. A user's own `evaluate()` reads the quantity the prediction it is given points at. A direct call of `score()` also reads that quantity. In a `sl.acquisition.Composite`, each part receives its quantity under the name `"objective"`. A part that declares another quantity is refused.
 
 A prediction built inside `score()` with `SurrogatePrediction(...)`, `dataclasses.replace(...)`, or `select_quantity()` is a new prediction. Its `value` reads `"objective"` of that new prediction. Set `kind=` on a built quantity when its values differ in kind from what is being scored.
 
@@ -209,7 +209,7 @@ Combine it by passing it to `Optimizer(problem, acquisition=ThresholdAcquisition
 - [sl.surrogate.Surrogate](surrogate.md): The source of `SurrogatePrediction`. See here also for the uncertainty-support table
 - [sl.surrogate.manager.SurrogateManager](surrogate_manager.md): Provides predictions to `sl.acquisition.AcquisitionFunction`
 - [sl.surrogate.training_set.TrainingSet](training_set.md): Constraint data extraction paired with `sl.acquisition.ProbabilityOfFeasibility`/`sl.acquisition.ProductOfFeasibility`
-- [sl.strategy.OptimizationStrategy](../execution_and_evaluation/strategies.md): Places the acquisition in a strategy's scored flow
+- [sl.strategy.OptimizationStrategy](../execution_and_evaluation/strategies.md): Places the acquisition in a strategy's scored {term}`flow <flow>`
 
 ## References
 

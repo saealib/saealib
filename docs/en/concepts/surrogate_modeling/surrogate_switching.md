@@ -11,7 +11,7 @@ Dynamic switching of a `sl.surrogate.manager.SurrogateManager`, an `sl.strategy.
 - **Accuracy evaluation method** (`sl.surrogate.accuracy_evaluator.AccuracyEvaluator`): Decides how to measure the surrogate's generalization performance using the accuracy metric (cross-validation, held-out, etc.)
 - **Switching decision**: A `sl.controller.Controller` such as `sl.controller.Threshold` or `sl.controller.Smoothed`, or a custom `sl.controller.Controller` that reads the reported accuracy
 
-The accuracy evaluation method is injected as the `accuracy_evaluator` argument on a manager such as `sl.surrogate.manager.Global`. Its result is available in the observation's `surrogate_accuracy` mapping and on the manager's `last_accuracy`.
+The accuracy evaluation method is injected as the `accuracy_evaluator` argument on a manager such as `sl.surrogate.manager.Global`. Its result is available in the {term}`observation <observation>`'s `surrogate_accuracy` mapping and on the manager's `last_accuracy`.
 A run publishes `surrogate_accuracy` at generation end when controllers are registered, so a controller can read the latest fit before its decision.
 
 ## Accuracy metric: SurrogateAccuracyMetric
@@ -131,7 +131,7 @@ class SpearmanIntController(sl.controller.Controller):
         return (sl.ReplaceComponent(self.position, chosen),)
 ```
 
-`sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher` remains available as a base for a reusable `switch(accuracy)` policy; the controller is the boundary that applies the result at a commit point.
+`sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher` remains available as a base for a reusable `switch(accuracy)` policy; the controller is the boundary that applies the result at a {term}`commit point <commit point>`.
 
 ## Related components
 

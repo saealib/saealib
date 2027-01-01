@@ -6,7 +6,7 @@ page_type: concept
 
 # SearchSpace
 
-`SearchSpace` defines candidate representation and the services that operate on that representation.
+`SearchSpace` defines candidate {term}`representation <representation>` and the services that operate on that representation.
 Algorithms and surrogates use the `GenomeBatch` and services provided by the space instead of changing its internal representation directly.
 
 ## SearchSpace's role
@@ -16,7 +16,7 @@ Algorithms and surrogates use the `GenomeBatch` and services provided by the spa
 `validate()` returns per-row validity and batch-wide errors in a `ValidationResult`.
 
 `ServiceRegistry` registers the services provided by a space by name.
-The space that needs them exposes sampling, validation, cloning, equivalence, distance, genome serialization, and other capabilities as SearchSpace services.
+The space that needs them exposes sampling, validation, cloning, equivalence, distance, {term}`genome <genome>` serialization, and other capabilities as SearchSpace services.
 `EvaluationAdapter` is an Adapter at the evaluation boundary that converts a `GenomeBatch` into evaluation request data.
 `FeatureEncoder` is a `Protocol` exposed as `saealib.space.FeatureEncoder`.
 `FeatureEncoder` is registered and resolved as a service in `SearchSpace.services`, and determines the features the surrogate can learn.
@@ -41,7 +41,7 @@ For example, `ObjectSpace` does not register default services, so the configurat
 This description says how candidates are stored; it is not itself an implementation of sampling or feature encoding.
 
 Services are the executable boundaries that fill this gap.
-When a prepared strategy consumes `FeatureEncoder`, execution preparation selects an encoder after checking for an explicit setting.
+When a prepared strategy consumes `FeatureEncoder`, execution {term}`preparation <preparation>` selects an encoder after checking for an explicit setting.
 An encoder explicitly registered in `SearchSpace.services` always takes precedence over the default.
 `VectorSpace` uses identity encoding and reports INFO with the selection source and reason; `PermutationSpace` and `SequenceSpace` use their built-in default encodings and report a non-blocking WARNING recommending explicit selection because encoding shapes what the surrogate learns.
 This WARNING does not prevent execution.
@@ -52,10 +52,10 @@ Use `optimizer.diagnose()` to inspect the structured stream. `Optimizer.validate
 ## Extending SearchSpace
 
 `SearchSpace` owns candidate representation, candidate-generation services, and representation validity.
-It does not own candidate objective values, observation provenance, component state, or execution order.
+It does not own candidate objective values, {term}`observation <observation>` {term}`provenance <provenance>`, component state, or execution order.
 The space owns the representation rules and services for `GenomeBatch` values, while `Population` owns the live genome storage.
 `Population.genomes` exposes that storage as a read-only view, not an immutable snapshot; subsequent Population updates may change its contents.
-It does not implicitly add candidate IDs or Feedback results.
+It does not implicitly add candidate IDs or {term}`Feedback <feedback>` results.
 
 When adding a new candidate representation, define its `RepresentationSpec`, sampling, validation, and required services within one `SearchSpace` boundary.
 Components request registered services through `SearchSpace.services`; runtime preparation checks required services and representation rules against the problem's space.

@@ -11,8 +11,8 @@ page_type: concept
 - **精度評価方法**（`sl.surrogate.accuracy_evaluator.AccuracyEvaluator`）：精度指標を使ってサロゲートの汎化性能をどう測るか（交差検証、held-outなど）を決める
 - **切り替え判断**：`sl.controller.Threshold`や`sl.controller.Smoothed`のような`sl.controller.Controller`、または報告された精度を読む独自の`sl.controller.Controller`
 
-精度評価方法は`sl.surrogate.manager.Global`などのマネージャーの`accuracy_evaluator`引数として注入されます。その結果は観測の`surrogate_accuracy`マップとマネージャーの`last_accuracy`から参照できます。
-コントローラーが登録されている実行では、世代末に`surrogate_accuracy`が公開されるため、コントローラーは判断前に直近のfit結果を読めます。
+精度評価方法は`sl.surrogate.manager.Global`などのマネージャーの`accuracy_evaluator`引数として注入されます。その結果は{term}`観測 <observation>`の`surrogate_accuracy`マップとマネージャーの`last_accuracy`から参照できます。
+コントローラーが登録されている実行では、世代末に`surrogate_accuracy`が{term}`公開 <publication>`されるため、コントローラーは判断前に直近のfit結果を読めます。
 
 ## 精度指標：SurrogateAccuracyMetric
 
@@ -132,7 +132,7 @@ class SpearmanIntController(sl.controller.Controller):
         return (sl.ReplaceComponent(self.position, chosen),)
 ```
 
-`sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher`は再利用可能な`switch(accuracy)`方針の基底として引き続き利用できます。結果をコミットポイントで適用する境界はコントローラーです。
+`sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher`は再利用可能な`switch(accuracy)`方針の基底として引き続き利用できます。結果を{term}`コミットポイント <commit point>`で適用する境界はコントローラーです。
 
 ## 関連コンポーネント
 

@@ -31,7 +31,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(state.comparator is not None)
 ```
 
-The comparator is an optimizer binding slot, not part of the problem.
+The comparator is an optimizer {term}`binding <binding>` slot, not part of the problem.
 When no comparator is set, `Optimizer` selects one from the number of objectives (`sl.comparator.SingleObjective` when `n_obj == 1`, `sl.comparator.NSGA2` when `n_obj > 1`) and records that origin as a framework default; a comparator set explicitly always wins.
 The comparator ranks in the problem's `direction`; see [Direction](#comparator-direction).
 A comparator whose per-objective weights or reference points do not match the problem's objective count is reported by `Optimizer.validate()` or `Optimizer.diagnose()` with diagnostic codes `objective_count_mismatch` and `reference_points_dimension_mismatch`.
@@ -112,7 +112,7 @@ A comparator that holds another comparator passes `direction=self.direction` on.
 `sl.comparator.WeightedSum(weights=None, *, eps_obj=1e-6, constraint_rule=None)` ranks by the sum over the objectives of direction × weight × value, higher being better.
 `weights` is the importance of each objective, with the same rules as the `weights` of the [acquisition functions](../surrogate_modeling/acquisition_functions.md): finite and non-negative, at least one positive, one per objective. An objective with weight `0` is ignored, and omitting `weights` weighs all objectives equally.
 
-The relaxation tolerance `eps_cv` belongs to the constraint rule: `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=0.0)` defaults to `0.0`, so `cv == 0` marks a feasible solution. `sl.controller.EpsilonSchedule` writes `comparator.constraint_rule.eps_cv` at every commit point, and that rule must declare `eps_cv`. Pass `eps_cv` to the rule when the comparator is constructed. A rule decides the tiers and values, so changing its parameters changes the comparator's cache key.
+The relaxation tolerance `eps_cv` belongs to the constraint rule: `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=0.0)` defaults to `0.0`, so `cv == 0` marks a feasible solution. `sl.controller.EpsilonSchedule` writes `comparator.constraint_rule.eps_cv` at every {term}`commit point <commit point>`, and that rule must declare `eps_cv`. Pass `eps_cv` to the rule when the comparator is constructed. A rule decides the tiers and values, so changing its parameters changes the comparator's cache key.
 
 `sl.comparator.Pareto(*, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)` ranks the population by dominance relation alone inside each rule tier.
 It's the common base of `sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`, and can also be used standalone as a concrete class.
@@ -158,7 +158,7 @@ Subclass `sl.comparator.Comparator`, call `super().__init__(...)`, and implement
 The base class applies the comparator's constraint rule, splits the population
 into tiers, sorts each tier with `order`, and derives `compare_population` and
 the default pairwise `compare` from the order. Override `compare(group, idx_a,
-idx_b)` only when the pairwise result cannot be read from the positions in
+idx_b)` only when the pairwise result cannot be read from the {term}`positions <position>` in
 `order`.
 
 ```python

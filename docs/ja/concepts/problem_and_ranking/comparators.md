@@ -49,7 +49,7 @@ comparatorはProblemの`direction`に従って順位を付けます。詳しく�
 - **`sort_population(population, *, direction=None) -> np.ndarray`**: 個体群全体を最良から最悪へ並べます
 - **`compare_population(population, idx_a, idx_b, *, direction=None) -> int`**: 個体群内の2行を比較します（`-1`: aがより良い、`1`: bがより良い、`0`: 同等）
 - **`order(group) -> np.ndarray`**: 1つの段の`group`を最良から最悪へ並べます。`group.f`に規則が返した比較値が入ります
-- **`compare(group, idx_a, idx_b) -> int`**: 同じ段の2行を比較します。既定は`order`での位置です
+- **`compare(group, idx_a, idx_b) -> int`**: 同じ段の2行を比較します。既定は`order`での{term}`位置 <position>`です
 
 1行だけの段では`order`を呼びません。`order`だけを実装した自作comparatorはどの規則でも動きます。自作規則は`apply(population)`で`(tier, values)`を返すだけで、先頭`n_obj`列より右の列は小さいほど良い値です。基底のキャッシュ鍵はcomparator自身の属性と制約規則を含むため、`self.k`のような属性を変えると`_criterion_key`を上書きせずに新しい順位になります。目的列より右の追加の比較列は既定では拒否され、`order`や`compare`で使う自作comparatorはクラス属性`accepts_extra_values = True`を設定します。`f`にNaNがある行は、値のあるすべての行より後ろに並びます。規則には値のある行だけを渡し、残りの行を最後の段に置きます。値のある行が1つもないときは、すべての行を規則に渡します。
 

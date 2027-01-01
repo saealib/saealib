@@ -6,13 +6,13 @@ page_type: concept
 
 # フィードバック
 
-フィードバックは、候補に対応する観測をアルゴリズムが利用できる形で渡す値です。
+{term}`フィードバック <feedback>`は、候補に対応する{term}`観測 <observation>`をアルゴリズムが利用できる形で渡す値です。
 行位置を前提にせず、候補IDでレコードを対応付け、各行の出所と評価済みマスクを保持します。
 
 ## Feedbackの役割
 
-`sl.feedback.FeedbackBuilder`は、提案の候補、サロゲート予測（存在する場合）、真の評価結果（存在する場合）から`FeedbackResult`を構築します。
-候補の表現を生成したり目的関数を再評価したりせず、アルゴリズムの`tell()`呼び出しが消費する値を選択して実体化します。
+`sl.feedback.FeedbackBuilder`は、{term}`提案 <propose>`の候補、サロゲート予測（存在する場合）、真の評価結果（存在する場合）から`FeedbackResult`を構築します。
+候補の{term}`表現 <representation>`を生成したり目的関数を再評価したりせず、アルゴリズムの`tell()`呼び出しが消費する値を選択して実体化します。
 
 構築の境界は次のとおりです。
 
@@ -29,7 +29,7 @@ build(
 ) -> FeedbackResult
 ```
 
-`candidates`は候補IDを持ち、`evaluation`は独自の候補IDと真の値を持ち、`evaluated_indices`は真の結果を持つ行を指定します。`population`と`comparator`は、フォールバックが必要なときにビルダーが作業コレクションと有効な比較器へアクセスするために渡されます。
+`candidates`は候補IDを持ち、`evaluation`は独自の候補IDと真の値を持ち、`evaluated_indices`は真の結果を持つ行を指定します。`population`と`comparator`は、フォールバックが必要なときにビルダーが作業{term}`コレクション <collection>`と有効な比較器へアクセスするために渡されます。
 
 ## FeedbackResult
 
@@ -51,7 +51,7 @@ build(
 
 `sl.feedback.TrueOnly`は真の評価で完了した行だけを返します。
 `+inf`または`-inf`を返す真の評価も値として扱われます。`sl.feedback.TrueOnly`と`sl.feedback.Mixed`はその行を`evaluated_mask`がtrue、出所が真の値として保持し、真の値を利用できなくするのはNaNだけです。
-`sl.feedback.Predicted`は候補全体に目的の予測量を返し、各行の`evaluated_mask`はfalseです。予測に`"objective"`予測量が必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
+`sl.feedback.Predicted`は候補全体に目的の{term}`予測量 <predicted quantity>`を返し、各行の`evaluated_mask`はfalseです。予測に`"objective"`予測量が必要です。サロゲートがラベル、順位、制約値を予測する構成では、実行の開始時に拒否されます。
 `sl.feedback.Mixed`は真の評価を優先し、残りの行を目的予測で補います。無限大の予測は利用できない値のままなので`sl.feedback.Mixed`は使いません。`sl.feedback.Predicted`は予測値をそのまま返します。
 サロゲートが目的値以外を予測する場合、ビルダーが受け取る予測に`"objective"`予測量はありません。このとき`sl.strategy.IndividualBased`は、値を持つ行だけを`sl.algorithm.Algorithm.tell()`へ渡し、評価した行がなければ呼び出しません。
 `sl.algorithm.PSO`には、どの戦略とビルダーでも、すべての粒子の行を渡します。ビルダーが値を返さなかった粒子の行は、`f`と`g`がNaN、`cv`が無限大です（[sl.algorithm.Algorithm](../search_algorithms/algorithm.md)を参照）。
@@ -65,7 +65,7 @@ build(
 
 ## 方針
 
-`SelectionPolicy`は同じ量に対する競合レコードを、出所の優先度、忠実度、順序、状態、バッチ位置で順序付けます。
+`SelectionPolicy`は同じ量に対する競合レコードを、出所の優先度、{term}`忠実度 <fidelity>`、順序、状態、バッチ位置で順序付けます。
 `FallbackPolicy`は利用できる観測がない候補の値、出所ラベル、評価済みマスクを決めます。
 
 ## 不変条件

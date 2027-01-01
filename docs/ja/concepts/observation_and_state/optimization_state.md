@@ -6,8 +6,8 @@ page_type: concept
 
 # OptimizationState
 
-`OptimizationState`は、`Runtime`がステップ後に公開する読み取り専用の観測です。
-実行のカウンター、作業コレクション、問題のビュー、比較器、診断用のメタデータを保持し、コールバック、終了条件、コントローラーが利用します。
+`OptimizationState`は、`Runtime`がステップ後に公開する読み取り専用の{term}`観測 <observation>`です。
+実行のカウンター、作業{term}`コレクション <collection>`、問題のビュー、比較器、診断用のメタデータを保持し、コールバック、終了条件、コントローラーが利用します。
 
 ## OptimizationStateの役割
 
@@ -15,7 +15,7 @@ page_type: concept
 すべての属性は読み取り専用で、フィールドへの代入や削除は`AttributeError`になります。`population`、`archive`、`pareto_archive`、`archives`の値のようなコレクションも読み取り専用ビューであり、配列は`get_array()`で読みます。`archives`はライブラリの`main`、`pareto`、`evaluations`とその最適化が宣言した手法のアーカイブを公開し、スナップショットは凍結した行と配列を保持します。
 コンポーネントは状態全体を変更可能なストアとして受け取りません。戦略は作業用PopulationとArchiveを引数として受け取り、コントローラーはコマンドを決めるためだけに観測を受け取ります。
 
-Runtimeは各公開境界で新しい観測を作ります。現在の観測を`x`、`f`、`fe`、`gen`、`history`、`ctx`を持つ`Result`に変換するには`runtime.result()`を使います。
+Runtimeは各{term}`公開 <publication>`境界で新しい観測を作ります。現在の観測を`x`、`f`、`fe`、`gen`、`history`、`ctx`を持つ`Result`に変換するには`runtime.result()`を使います。
 
 ## OptimizationStateが保持する値
 
@@ -35,7 +35,7 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 | `n_obj` | 目的数 |
 | `comparator` | 最適化向けに解決された`sl.comparator.Comparator` |
 | `tree` | 最適化の読み取り専用コンポーネントツリー |
-| `surrogate_accuracy` | コンポーネント位置から報告精度への読み取り専用マップ |
+| `surrogate_accuracy` | コンポーネント{term}`位置 <position>`から報告精度への読み取り専用マップ |
 | `key` | 最適化のbranch/solveキー、なければ`None` |
 | `position` | 実行内での最適化の型付き位置 |
 | `seed` | 不変のシードビュー |
@@ -52,7 +52,7 @@ Runtimeは各公開境界で新しい観測を作ります。現在の観測を`
 |---|---|
 | `"termination"` | 終了条件が成り立った |
 | `"hard_max_fe"` | 評価回数の上限`Problem.hard_max_fe`により、次のステップの評価が残っていない |
-| `"empty_proposal"` | 戦略が何も提案せず、内側の最適化も進まなかった |
+| `"empty_proposal"` | 戦略が何も{term}`提案 <propose>`せず、内側の最適化も進まなかった |
 | `"children_finished"` | 自身の戦略を持たない最適化で、内側の最適化がすべて終了した |
 | `"enclosing_finished"` | この最適化を囲む最適化が先に終了した |
 
@@ -103,11 +103,11 @@ print(final.fe, result.x.shape, len(counts) > 0)
 | 境界 | 渡す値 | 利用者 |
 |---|---|---|
 | コールバックと終了条件への観測 | 読み取り専用の`OptimizationState` | `CallbackManager`ハンドラー、終了条件、コントローラー |
-| 戦略のロール | 作業用の`Population`と`Archive`引数 | `sl.strategy.OptimizationStrategy.propose()` / `apply_results()` |
+| 戦略の{term}`ロール <role>` | 作業用の`Population`と`Archive`引数 | `sl.strategy.OptimizationStrategy.propose()` / `apply_results()` |
 | アルゴリズムのロール | 作業コレクションと`FeedbackResult` | `sl.algorithm.Algorithm.ask()` / `tell()` |
 | 公開コレクション | `get_array()`、`get()`、`extract()`を持つ読み取り専用ビュー | 利用者の確認と結果選択 |
 
-実行時の変更は`runtime.request(SetParameter(...))`、`runtime.request(ReplaceComponent(...))`、`sl.controller.Controller`、`component.pending.name = value`で行い、公開状態を変更するのではなく次のコミットポイントで適用します。
+実行時の変更は`runtime.request(SetParameter(...))`、`runtime.request(ReplaceComponent(...))`、`sl.controller.Controller`、`component.pending.name = value`で行い、公開状態を変更するのではなく次の{term}`コミットポイント <commit point>`で適用します。
 
 ## 関連コンポーネント
 

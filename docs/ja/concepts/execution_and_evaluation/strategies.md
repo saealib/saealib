@@ -10,8 +10,8 @@ page_type: concept
 
 ## OptimizationStrategyの役割
 
-戦略は各ステップの提案と、評価結果による作業コレクションの更新を記述します。
-2つのロールメソッドを実装します。
+戦略は各ステップの{term}`提案 <propose>`と、評価結果による作業{term}`コレクション <collection>`の更新を記述します。
+2つの{term}`ロール <role>`メソッドを実装します。
 
 **`propose(population, archive, *, limit, comparator=None) -> Proposal`**：1ステップが進める候補、評価計画、予測、世代数を組み立てます。作業用PopulationとArchiveは読み取りのために受け取り、ここでは変更しません。
 
@@ -19,11 +19,11 @@ page_type: concept
 
 戦略はステップのカウンターを`self.progress`から読みます。
 
-`completion`は計画ごとに1回の配送を求めるか（`"complete_batch"`）、単一リクエスト計画の部分配送を許すか（`"partial_allowed"`）を宣言します。
+`completion`は計画ごとに1回の{term}`配送 <delivery>`を求めるか（`"complete_batch"`）、単一リクエスト計画の部分配送を許すか（`"partial_allowed"`）を宣言します。
 `supports_async_refill`は、計画が提案したステップより長く存続することを許すかを宣言し、`sl.strategy.SteadyState`が非同期評価のために有効にします。
 `requires_surrogate`はサロゲートマネージャーと獲得関数を期待するかを宣言します。`sl.strategy.Direct`と`sl.strategy.SteadyState`は`False`、`sl.strategy.IndividualBased`と`sl.strategy.PreSelection`は`True`、`sl.strategy.GenerationBased`は`gen_ctrl > 0`から導きます。
 
-Optimizerコンストラクタは`algorithm`、`surrogate`、`acquisition`引数を戦略の対応する位置に配置します。
+Optimizerコンストラクタは`algorithm`、`surrogate`、`acquisition`引数を戦略の対応する{term}`位置 <position>`に配置します。
 戦略がすでにその子を保持している場合は同じ引数を拒否し、その位置を持たない戦略は配置を拒否します。
 エラーと警告は`Optimizer.validate()`または`Optimizer.diagnose()`で確認します。
 
@@ -31,14 +31,14 @@ Optimizerコンストラクタは`algorithm`、`surrogate`、`acquisition`引数
 
 組み込みコンストラクタは、戦略と既定の方針コンポーネントを組み合わせた省略形です。
 
-- `sl.strategy.IndividualBased(evaluation_ratio)`は`sl.evaluation_planner.Ratio(evaluation_ratio)`と既定のフィードバックビルダーを束ねます。
+- `sl.strategy.IndividualBased(evaluation_ratio)`は`sl.evaluation_planner.Ratio(evaluation_ratio)`と既定の{term}`フィードバック <feedback>`ビルダーを束ねます。
 - `sl.strategy.PreSelection(n_candidates, n_select)`は`sl.evaluation_planner.TopK(min(n_select, n_candidates))`と既定のフィードバックビルダーを束ねます。
 - `sl.strategy.Direct`、`sl.strategy.SteadyState`、`sl.strategy.GenerationBased`は該当箇所で`sl.evaluation_planner.EvaluateAll()`と`sl.feedback.TrueOnly()`を束ねます。
 
-明示的に渡した`algorithm`、`surrogate_manager`、`acquisition`、`evaluation_planner`、`feedback`、`feature_encoder`のコンストラクタ引数は戦略の既定より優先され、provenanceに記録されます。
+明示的に渡した`algorithm`、`surrogate_manager`、`acquisition`、`evaluation_planner`、`feedback`、`feature_encoder`のコンストラクタ引数は戦略の既定より優先され、{term}`provenance <provenance>`に記録されます。
 候補数（`n_candidates`、`n_offspring`）と内側世代数（`gen_ctrl`）は提案の形を決めるため、コンストラクタ引数に留まります。
 
-`pending`、`SetParameter`、コントローラーによる`strategy.evaluation_ratio`のようなruntime parameterの変更は、次のコミットポイントで有効になり、明示的に指定した方針コンポーネントには影響しません。
+`pending`、`SetParameter`、コントローラーによる`strategy.evaluation_ratio`のようなruntime parameterの変更は、次の{term}`コミットポイント <commit point>`で有効になり、明示的に指定した方針コンポーネントには影響しません。
 
 ## 組み込みStrategy
 
@@ -67,7 +67,7 @@ Plannerがスコアを必要とする場合（`sl.evaluation_planner.Ratio`、`s
 
 実行中は、結び付け済みの戦略やその子へ直接書き込みません。
 `runtime.request(ReplaceComponent("strategy", replacement))`、`runtime.request(SetParameter("strategy", "evaluation_ratio", 0.5))`、`component.pending.name = value`で変更を予約するか、`runtime.add_controller()`で`sl.controller.Controller`を登録します。
-受け付けられた変更は次のコミットポイントで適用され、構造が変われば新しいバインディングバージョンが公開されます。
+受け付けられた変更は次のコミットポイントで適用され、構造が変われば新しい{term}`バインディング <binding>`バージョンが公開されます。
 準備済み構成のコンポーネント位置は`Optimizer.describe()`で確認できます。
 
 ## 独自Strategyの実装方法
@@ -151,7 +151,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 print(result.fe)
 ```
 
-`Proposal.candidates`は`id`列を持つ`Population`でなければなりません。例は`self.algorithm.ask()`から候補を返しており、そのロール境界がすべての行に新しい候補IDを割り当てるため、`propose()`はそのIDを`EvaluationPlan`に書けます。独自の`propose()`が未割り当ての目印`-1`の行を自ら組み立てた場合、IDは`propose()`が返った後にだけ割り当てられます。そのため評価を要求する計画には、`sl.algorithm.Algorithm.ask()`が返す行のように、候補行がすでに持つIDを書く必要があります。
+`Proposal.candidates`は`id`列を持つ`Population`でなければなりません。例は`self.algorithm.ask()`から候補を返しており、その{term}`ロール境界 <boundary>`がすべての行に新しい候補IDを割り当てるため、`propose()`はそのIDを`EvaluationPlan`に書けます。独自の`propose()`が未割り当ての目印`-1`の行を自ら組み立てた場合、IDは`propose()`が返った後にだけ割り当てられます。そのため評価を要求する計画には、`sl.algorithm.Algorithm.ask()`が返す行のように、候補行がすでに持つIDを書く必要があります。
 
 ## 関連コンポーネント
 

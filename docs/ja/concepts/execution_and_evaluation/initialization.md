@@ -6,7 +6,7 @@ page_type: concept
 
 # Initializer
 
-実行の開始時に、`Optimizer`は初期候補行の提案を`sl.initializer.Initializer`へ委譲します。
+実行の開始時に、`Optimizer`は初期候補行の{term}`提案 <propose>`を`sl.initializer.Initializer`へ委譲します。
 サンプリング方法を変える場合は、`Optimizer(problem, initializer=...)`に別のInitializerを渡します。
 
 ## Initializerの役割
@@ -32,7 +32,7 @@ Initializerは候補行を返すだけです。評価や評価回数の計上は
 
 | クラス | サンプリング方法 |
 |---|---|
-| `sl.initializer.Genome` | `Problem.space.sample()`でGenomeを生成し検証する |
+| `sl.initializer.Genome` | `Problem.space.sample()`で{term}`Genome <genome>`を生成し検証する |
 | `sl.initializer.LHS` | ベクトル`x`形式で`scipy.stats.qmc.LatinHypercube`を使う |
 | `sl.initializer.Random` | ベクトル`x`形式で`rng.uniform`を使う |
 | `sl.initializer.Sobol` | ベクトル`x`形式で`scipy.stats.qmc.Sobol(scramble=True)`を使う |
@@ -140,10 +140,10 @@ optimizer = sl.Optimizer(
 
 ## 関連コンポーネント
 
-- [OptimizationState](../observation_and_state/optimization_state.md)：各ステップ後に公開される状態
-- [Population](../observation_and_state/population.md)：`Population`/`Archive`/`ParetoArchive`のコレクション
+- [OptimizationState](../observation_and_state/optimization_state.md)：各ステップ後に{term}`公開 <publication>`される状態
+- [Population](../observation_and_state/population.md)：`Population`/`Archive`/`ParetoArchive`の{term}`コレクション <collection>`
 - [sl.evaluator.Evaluator](evaluation.md)：初期候補を評価します
-- [CallbackManager](../observation_and_state/callbacks.md)：`InitialEvaluationStartEvent`/`InitialEvaluationEndEvent`の観測
+- [CallbackManager](../observation_and_state/callbacks.md)：`InitialEvaluationStartEvent`/`InitialEvaluationEndEvent`の{term}`観測 <observation>`
 - [sl.comparator.Comparator](../problem_and_ranking/comparators.md)：初期Archiveを順位付けします
 
 ## 参照

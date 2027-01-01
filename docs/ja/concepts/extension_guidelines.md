@@ -7,7 +7,7 @@ page_type: guide
 # 拡張ガイドライン
 
 このページは、既存コンポーネントの軽量な差し替え、独自コンポーネント、実行時コントローラー、コールバックを扱います。
-拡張は、既存コンポーネントの差し替え、コンポーネントロールの実装、フレームワークの拡張に分かれます。
+拡張は、既存コンポーネントの差し替え、コンポーネント{term}`ロール <role>`の実装、フレームワークの拡張に分かれます。
 
 - 既存ロールのコンポーネントを追加する場合は[既存の契約に独自コンポーネントを追加する](../tutorials/custom_components.md)を参照してください。
 - コントローラーや置換時の遷移を追加する場合は[フレームワークを拡張する](../framework/extensions.md)を参照してください。
@@ -26,7 +26,7 @@ import経路の規則は[標準インポート](../api/imports.md)にまとめ�
 | 予測モデルや学習データを変える | `sl.surrogate.Surrogate`、`sl.surrogate.manager.SurrogateManager` | [sl.surrogate.Surrogate](surrogate_modeling/surrogate.md) | [Surrogate models](../api/surrogate.md) |
 | 候補選択や評価順序を変える | `sl.strategy.OptimizationStrategy`、`sl.evaluation_planner.EvaluationPlanner` | [Strategy](execution_and_evaluation/strategies.md) | [Strategies](../api/strategies.md) |
 | 外部ライブラリを接続する | 明示的なAdapterまたはEvaluator | [Evaluation](execution_and_evaluation/evaluation.md) | [Evaluation](../api/evaluation.md) |
-| 候補表現や変数制約を追加する | `SearchSpace` | [SearchSpace](problem_and_ranking/search_space.md) | [Space](../api/space.md) |
+| 候補{term}`表現 <representation>`や変数制約を追加する | `SearchSpace` | [SearchSpace](problem_and_ranking/search_space.md) | [Space](../api/space.md) |
 | 実行時の判断規則を追加する | `sl.controller.Controller` | [Runtime](../framework/runtime.md) | [Execution reference](../api/execution.md) |
 | 置換時に列書き込みや評価を足す | `Transition` | [Runtime](../framework/runtime.md) | [Execution reference](../api/execution.md) |
 
@@ -69,7 +69,7 @@ class MySelection(sl.parent_selection.ParentSelection):
 独自の上書きでは同じ名前とキーワード専用の種類を宣言します。上書き前に基底クラスのシグネチャを確認してください。ロールメソッドの上書きに既定値の有無にかかわらず`progress`引数があると、クラス定義時に拒否されます。
 `sl.surrogate.training_set.TrainingSet.build`を定義するクラスは、`target_kind`も宣言します。[sl.surrogate.training_set.TrainingSet](surrogate_modeling/training_set.md)を参照してください。
 `sl.surrogate.manager.SurrogateManager.predict`を定義するクラスは、`predicts`と`provides_uncertainty`も宣言します。[sl.surrogate.manager.SurrogateManager](surrogate_modeling/surrogate_manager.md)を参照してください。
-`sl.acquisition.AcquisitionFunction.evaluate`か`sl.acquisition.PointwiseAcquisition.score`を定義するクラスは、`accepts`と`requires_uncertainty`も宣言し、`"objective"`以外の予測量を読むときは`quantities`も宣言します。[sl.acquisition.AcquisitionFunction](surrogate_modeling/acquisition_functions.md)を参照してください。
+`sl.acquisition.AcquisitionFunction.evaluate`か`sl.acquisition.PointwiseAcquisition.score`を定義するクラスは、`accepts`と`requires_uncertainty`も宣言し、`"objective"`以外の{term}`予測量 <predicted quantity>`を読むときは`quantities`も宣言します。[sl.acquisition.AcquisitionFunction](surrogate_modeling/acquisition_functions.md)を参照してください。
 
 純粋な計算であるフック — `sl.surrogate.Surrogate.fit`/`predict`、交叉・変異の本体、`sl.comparator.Comparator`、`sl.decomposition.Decomposition`、`Variable` — は文脈引数を受け取りません。
 
@@ -83,11 +83,11 @@ class MySelection(sl.parent_selection.ParentSelection):
 
 ## コントローラーとランタイムコマンド
 
-公開された観測からパラメータ書き込みやコンポーネント置換を決めるステップには、`sl.controller.Controller`を使います。
+{term}`公開 <publication>`された{term}`観測 <observation>`からパラメータ書き込みやコンポーネント置換を決めるステップには、`sl.controller.Controller`を使います。
 `sl.controller.Controller.decide(state)`はコミット済みステップごとに1回実行され、`SetParameter(position, name, value)`または`ReplaceComponent(position, component, transition=None)`コマンドを返します。`runtime.add_controller(controller)`で登録します。
-位置は`Optimizer.describe()`が示し、例えば`"strategy.algorithm.crossover"`です。
+{term}`位置 <position>`は`Optimizer.describe()`が示し、例えば`"strategy.algorithm.crossover"`です。
 
-一度だけの変更には`runtime.request(SetParameter(...))`や`runtime.request(ReplaceComponent(...))`、保留値には`component.pending.name = value`を使います。
+一度だけの変更には`runtime.request(SetParameter(...))`や`runtime.request(ReplaceComponent(...))`、{term}`保留値 <pending>`には`component.pending.name = value`を使います。
 置換時の遷移はPopulation、Archive、ParetoArchiveの列を準備でき、`EvaluateRows`で真の評価を要求できます。
 置き換えるアルゴリズムが`sl.algorithm.PSO`のとき、値のない粒子は遷移の後にpbestの位置と値で渡されます。遷移が評価した行は、新しい値のまま渡されます。
 
@@ -114,7 +114,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 [CallbackManager](observation_and_state/callbacks.md)は、イベント発火時にハンドラーを呼び出す観測機構です。
 `candidates`のようなイベントフィールドは観測用であり、再代入しても実行の入力は変わりません。
-データフローの後処理には`with_post()` / `with_post_fit()`、構成変更には`sl.controller.Controller`または`runtime.request()`、置換時の列や評価の処理には`Transition`を選びます。
+{term}`データフロー <flow>`の後処理には`with_post()` / `with_post_fit()`、構成変更には`sl.controller.Controller`または`runtime.request()`、置換時の列や評価の処理には`Transition`を選びます。
 
 コールバックは観測専用であり、ハンドラーからランタイムコマンドを返すことはできません。
 コールバックは`runtime.callbacks`に実行前または実行中に登録します。
@@ -181,8 +181,8 @@ sl.registry.to_spec(obj)  # -> {"type": "MyCustomSurrogate", "params": {"alpha":
 
 - [sl.crossover.Crossover](search_algorithms/crossover.md) / [sl.mutation.Mutation](search_algorithms/mutation.md) / [sl.surrogate.Surrogate](surrogate_modeling/surrogate.md)：`with_post`風のフックを持つコンポーネント
 - [CallbackManager](observation_and_state/callbacks.md)：イベント一覧と観測機構
-- [strategies](execution_and_evaluation/strategies.md)：提案と結果適用のロール
-- [Runtime](../framework/runtime.md)：コミットポイント、コントローラー、遷移
+- [strategies](execution_and_evaluation/strategies.md)：{term}`提案 <propose>`と結果適用のロール
+- [Runtime](../framework/runtime.md)：{term}`コミットポイント <commit point>`、コントローラー、遷移
 
 ## 参照
 

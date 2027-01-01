@@ -7,7 +7,7 @@ page_type: guide
 # Extension guidelines
 
 This page covers lightweight swaps of existing components, custom components, runtime controllers, and callbacks.
-Extensions fall into swapping existing components, implementing a component role, and extending the framework.
+Extensions fall into swapping existing components, implementing a component {term}`role <role>`, and extending the framework.
 
 - To add a component within an existing role, see [Implement a custom Component](../tutorials/custom_components.md).
 - To add a controller or replacement transition, see [Extend the framework](../framework/extensions.md).
@@ -26,7 +26,7 @@ Move into the framework only when a new role or runtime behavior is required; im
 | Change a prediction model or training data | `sl.surrogate.Surrogate`, `sl.surrogate.manager.SurrogateManager` | [sl.surrogate.Surrogate](surrogate_modeling/surrogate.md) | [Surrogate models](../api/surrogate.md) |
 | Change candidate selection or evaluation order | `sl.strategy.OptimizationStrategy`, `sl.evaluation_planner.EvaluationPlanner` | [Strategy](execution_and_evaluation/strategies.md) | [Strategies](../api/strategies.md) |
 | Connect an external library | Explicit Adapter or Evaluator | [Evaluation](execution_and_evaluation/evaluation.md) | [Evaluation](../api/evaluation.md) |
-| Add candidate representations or variable constraints | `SearchSpace` | [SearchSpace](problem_and_ranking/search_space.md) | [Space](../api/space.md) |
+| Add candidate {term}`representations <representation>` or variable constraints | `SearchSpace` | [SearchSpace](problem_and_ranking/search_space.md) | [Space](../api/space.md) |
 | Add a runtime decision rule | `sl.controller.Controller` | [Runtime](../framework/runtime.md) | [Execution reference](../api/execution.md) |
 | Column writes or evaluations on replacement | `Transition` | [Runtime](../framework/runtime.md) | [Execution reference](../api/execution.md) |
 
@@ -83,11 +83,11 @@ Each component page's "Extension hooks" section has concrete examples per compon
 
 ## Controllers and runtime commands
 
-Use a `sl.controller.Controller` when a step needs to decide a parameter write or component replacement from the published observation.
+Use a `sl.controller.Controller` when a step needs to decide a parameter write or component replacement from the published {term}`observation <observation>`.
 `sl.controller.Controller.decide(state)` runs once per committed step and returns `SetParameter(position, name, value)` or `ReplaceComponent(position, component, transition=None)` commands. Register it with `runtime.add_controller(controller)`.
-Positions are shown by `Optimizer.describe()`, for example `"strategy.algorithm.crossover"`.
+{term}`Positions <position>` are shown by `Optimizer.describe()`, for example `"strategy.algorithm.crossover"`.
 
-Use `runtime.request(SetParameter(...))` or `runtime.request(ReplaceComponent(...))` for a one-off change, or `component.pending.name = value` for a pending value.
+Use `runtime.request(SetParameter(...))` or `runtime.request(ReplaceComponent(...))` for a one-off change, or `component.pending.name = value` for a {term}`pending value <pending>`.
 A replacement transition can stage population, archive, and Pareto-archive columns and request true evaluations with `EvaluateRows`.
 When the replaced algorithm is a `sl.algorithm.PSO`, a particle without a value is handed over as its personal best after the transition; a row the transition evaluated keeps its new value.
 
@@ -114,11 +114,11 @@ with optimizer.create_runtime(seed=0) as runtime:
 
 [CallbackManager](observation_and_state/callbacks.md) is an observation mechanism that calls handlers when events fire.
 Event fields such as `candidates` are for observation; reassigning them does not change the run's inputs.
-Choose `with_post()` / `with_post_fit()` for data-flow post-processing, a `sl.controller.Controller` or `runtime.request()` for configuration changes, and a `Transition` for replacement-time column or evaluation work.
+Choose `with_post()` / `with_post_fit()` for {term}`data-flow <flow>` post-processing, a `sl.controller.Controller` or `runtime.request()` for configuration changes, and a `Transition` for replacement-time column or evaluation work.
 
 Callbacks are observation-only; handlers cannot return runtime commands.
 Register callbacks on `runtime.callbacks` before or during a run.
-A callback that raises propagates to the caller, and an observer notification such as `ConfigurationCommittedEvent` cannot veto the publication already made.
+A callback that raises propagates to the caller, and an observer notification such as `ConfigurationCommittedEvent` cannot veto the {term}`publication <publication>` already made.
 After a publication, the later handlers of the same event and the remaining events of that publication still run before the first exception is re-raised, with later failures attached as notes; a handler that closes stops the remaining handlers and events.
 Events sent before publication and role-method errors keep fail-fast behavior.
 
@@ -183,7 +183,7 @@ sl.registry.to_spec(obj)  # -> {"type": "MyCustomSurrogate", "params": {"alpha":
 - [sl.crossover.Crossover](search_algorithms/crossover.md) / [sl.mutation.Mutation](search_algorithms/mutation.md) / [sl.surrogate.Surrogate](surrogate_modeling/surrogate.md): Components with `with_post`-style hooks
 - [CallbackManager](observation_and_state/callbacks.md): The event list and observation mechanism
 - [strategies](execution_and_evaluation/strategies.md): Proposal and apply-results roles
-- [Runtime](../framework/runtime.md): Commit point, controllers, and transitions
+- [Runtime](../framework/runtime.md): {term}`Commit point <commit point>`, controllers, and transitions
 
 ## References
 

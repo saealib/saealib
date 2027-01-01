@@ -23,7 +23,7 @@ page_type: entry
 :::{grid-item-card} {fa}`square-root-variable;sd-mr-1` 探索空間
 :link: problem_and_ranking/search_space
 :link-type: doc
-候補の表現と、サンプリングや検証に必要なサービスを定義します。
+候補の{term}`表現 <representation>`と、サンプリングや検証に必要なサービスを定義します。
 :::
 
 :::{grid-item-card} {fa}`filter;sd-mr-1` 制約処理

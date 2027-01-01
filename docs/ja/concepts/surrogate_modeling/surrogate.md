@@ -32,7 +32,7 @@ page_type: concept
 
 | フィールド | 内容 |
 |---|---|
-| `quantities` | 名前付き`PredictedQuantity`の辞書。各予測量は形状`(n_samples, n_output)`の`value`と任意の`std`を保持します。省略できる`kind`は値の中身を表します |
+| `quantities` | 名前付き`PredictedQuantity`の辞書。各{term}`予測量 <predicted quantity>`は形状`(n_samples, n_output)`の`value`と任意の`std`を保持します。省略できる`kind`は値の中身を表します |
 | `label` | 分類モデルのみが持つクラスラベル |
 | `metadata` | SHAP値など実装固有の付加情報を格納する`dict` |
 | `x` | 任意のクエリ点。形状`(n_samples, n_features)` |

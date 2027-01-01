@@ -7,8 +7,8 @@ page_type: entry
 # 観測と状態
 
 CallbackManagerは実行境界でイベントを発行し、外部コードが進行状況と結果を観測できるようにします。
-`OptimizationState`は各ステップ後に公開される読み取り専用の観測であり、`Population`は個体、目的値、制約値などの個体群データを管理します。
-ランタイムコマンド、コントローラー、`pending`ビューがコミットポイントで実行を変更し、公開済みコレクションを直接変更しません。
+`OptimizationState`は各ステップ後に{term}`公開 <publication>`される読み取り専用の{term}`観測 <observation>`であり、`Population`は個体、目的値、制約値などの個体群データを管理します。
+ランタイムコマンド、コントローラー、`pending`ビューが{term}`コミットポイント <commit point>`で実行を変更し、公開済み{term}`コレクション <collection>`を直接変更しません。
 
 ::::{grid} 1 2 2 3
 :gutter: 3

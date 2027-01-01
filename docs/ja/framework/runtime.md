@@ -7,12 +7,12 @@ page_type: concept
 # Runtime
 
 `Optimizer.create_runtime()`は実行を準備し、`Runtime`を返します。
-ランタイムは最適化を1ステップずつ進め、公開された観測、コールバック、結果を提供します。
+ランタイムは最適化を1ステップずつ進め、{term}`公開 <publication>`された{term}`観測 <observation>`、コールバック、結果を提供します。
 
 ## Runtimeの役割
 
-`Runtime`は、オプティマイザーの実行用コピー、評価記録、公開中の`OptimizationState`、コールバックマネージャーを所有します。
-コンポーネントツリーを進めます。ルートのOptimizerは戦略、初期化器、終了条件、比較器、子コンポーネントを持ち、ランタイムはロールメソッドを呼び出し、選択されたEvaluatorで提案を評価し、境界ごとに観測を公開します。
+`Runtime`は、オプティマイザーの実行用コピー、{term}`評価記録 <evaluation record>`、公開中の`OptimizationState`、コールバックマネージャーを所有します。
+コンポーネントツリーを進めます。ルートのOptimizerは戦略、初期化器、終了条件、比較器、子コンポーネントを持ち、ランタイムは{term}`ロール <role>`メソッドを呼び出し、選択されたEvaluatorで{term}`提案 <propose>`を評価し、境界ごとに観測を公開します。
 
 `Runtime`は、`step()`、`iterate()`、`run()`が前進を求めるまで何も評価しません。
 リソースと結び付けを閉じるためにコンテキストマネージャーとして使います。
@@ -61,7 +61,7 @@ print(result.fe, len(seen) > 0)
 `Optimizer.create_runtime(seed=..., evaluator=..., record=..., on_rejection=...)`はオプティマイザーをコピーし、省略されたコンポーネントを組み込み構成と戦略の既定値から補い、`rng`と`problem`を結び付け、構成を検証します。
 元のオプティマイザーは実行によって変更されません。
 
-`validate()`がERRORを報告する構成（必要なコンポーネントの不足、位置に合わないロールのコンポーネントなど）では、`create_runtime()`は評価を始める前に`ConfigurationError`を送出します。各部の問題は`diagnostics`にまとめて入ります。コンポーネント自身の`check_problem()`フックが報告する問題は、各部の問題がなくなってから報告されます。WARNINGでは実行を断りません。`solve()`と`branch()`で始める最適化にも同じ検査が掛かります。
+`validate()`がERRORを報告する構成（必要なコンポーネントの不足、{term}`位置 <position>`に合わないロールのコンポーネントなど）では、`create_runtime()`は評価を始める前に`ConfigurationError`を送出します。各部の問題は`diagnostics`にまとめて入ります。コンポーネント自身の`check_problem()`フックが報告する問題は、各部の問題がなくなってから報告されます。WARNINGでは実行を断りません。`solve()`と`branch()`で始める最適化にも同じ検査が掛かります。
 
 実行を再現するには、同じ環境と同じコンポーネント構成で、同じ`seed`を`create_runtime`（または`minimize`/`maximize`）に渡します。コンポーネントには、実行が渡す生成器だけから乱数を引き、それ以外は決定的に動作するものを使います。目的関数は決定的なもの、評価は直列、終了条件は時間に依存しないものにしてください。
 非同期評価では、直列評価の代わりに、同じ評価結果が同じ順序と同じまとまりで反映されることが条件になります。これはシードでは決まらず、ランタイムは記録も再生もしません。
@@ -74,7 +74,7 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 
 ## 実行中の構成変更
 
-実行中の変更は、現在のステップが完了して次の提案が始まるまでのコミットポイントで適用されます。
+実行中の変更は、現在のステップが完了して次の提案が始まるまでの{term}`コミットポイント <commit point>`で適用されます。
 
 - `runtime.request(SetParameter(position, name, value))`はパラメータ書き込みを予約します。
 - `runtime.request(ReplaceComponent(position, component, transition=None))`は構造置換を予約します。`Transition`はPopulation、Archive、ParetoArchiveの列変更を準備し、`EvaluateRows`でPopulationの行の真の評価を要求できます。
@@ -155,7 +155,7 @@ print(float(runtime.optimizer.comparator.constraint_rule.eps_cv))
 
 `on_rejection`は、コミットポイントで変更が断られたときの動作を選びます。どちらの設定でも、公開済みの構成が有効なまま残り、そのコミットポイントの変更はすべて予約から外れます。進行中の評価を待っている変更は予約に残ります。
 
-- `"continue"`は理由を付けて警告し、次の試行を実行します。
+- `"continue"`は理由を付けて警告し、次の{term}`試行 <trial>`を実行します。
 - `"stop"`は`ReplacementRejectedError`を送出します。次の`step()`は公開済みの構成で続きます。
 
 例外の`diagnostics`には、断られた構成を実際に使わずに分かる理由がすべて入ります。構造に誤りがあると、構造に依存する誤りは報告されません。パラメータ値の適用は最初の失敗で止まります。`commands`には、そのコミットポイントの`SetParameter`と`ReplaceComponent`が、渡したオブジェクトのまま入ります。`pending`への書き込みは、同じ意味のコマンドとして入ります。誤ったコマンドを直し、すべてを同じ順で要求し直してください。
@@ -198,7 +198,7 @@ with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
 
 ### 変更の効果
 
-どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、バインディングバージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに`ConfigurationCommittedEvent`を発火します。
+どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、{term}`バインディング <binding>`バージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに`ConfigurationCommittedEvent`を発火します。
 必要なPopulation列を欠く置換は拒否されることがあります。列を準備する遷移を使うか、`Population.add_columns()`で追加します。
 ロールメソッドの外からコンポーネント属性へ直接代入すると、結び付け済みの間は拒否されます。`pending`またはコマンドを使ってください。
 
@@ -207,7 +207,7 @@ with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
 `runtime.callbacks.register(EventType, handler)`は、`RunStartEvent`、`RunEndEvent`、`GenerationStartEvent`、`GenerationEndEvent`、`PostEvaluationEvent`、`PostEvaluationRequestEvent`、`ConfigurationCommittedEvent`などのライフサイクルイベントを受け取ります。
 ハンドラーは`event.ctx`を持つイベントを受け取ります。`event.ctx`は`archive`、`comparator`、`n_obj`、`gen`、`fe`、`problem`、`population`を公開する読み取り専用の観測プロトコルです。
 `state.population`、`state.archive`、`state.pareto_archive`のような観測フィールドは読み取り専用ビューです。配列は`get_array()`で読みます。
-公開後は、ハンドラーの例外や`KeyboardInterrupt`がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は配信後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。公開から配信完了まで最初のSIGINTは保留され、失敗は配信順に合流し、2回目のSIGINTは即座に中断します。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は[CallbackManager](../concepts/observation_and_state/callbacks.md)を参照してください。
+公開後は、ハンドラーの例外や`KeyboardInterrupt`がその公開の残りのハンドラーとイベントを実行した後に再送出され、公開済みの状態と実行の利用可能性は保たれます。後続の失敗は{term}`配信 <delivery>`後にその例外へ付加され、ノートを付加できない場合は警告で報告されます。公開から配信完了まで最初のSIGINTは保留され、失敗は配信順に合流し、2回目のSIGINTは即座に中断します。クローズを要求したハンドラーは残りのハンドラーとイベントを停止し、公開前のイベントとロールメソッドの例外はフェイルファストのままです。詳細は[CallbackManager](../concepts/observation_and_state/callbacks.md)を参照してください。
 
 ## 関連ページ
 

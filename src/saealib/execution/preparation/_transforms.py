@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 
 from saealib._component_names import _component_name
-from saealib.component._transform_parts import (
+from saealib.component._transform_selection import (
     _NO_OBJECTIVE_TEXT,
     _NOT_APPLICABLE,
     _decide,

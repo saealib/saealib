@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationState &#8212; saealib 0.1.1.dev276+gfeeb17ee8 documentation</title>
+    <title>OptimizationState &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=0dd54a0f"></script>
+    <script src="../../_static/documentation_options.js?v=d5a8e859"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -596,7 +596,7 @@ It carries the run’s counters, working collections, problem view, comparator, 
 <section id="optimizationstate-s-role">
 <h2>OptimizationState’s role<a class="headerlink" href="#optimizationstate-s-role" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code> is a snapshot returned by <code class="docutils literal notranslate"><span class="pre">Runtime.step()</span></code> indirectly through <code class="docutils literal notranslate"><span class="pre">Runtime.iterate()</span></code> or <code class="docutils literal notranslate"><span class="pre">Runtime.run()</span></code>.
-All attributes are read-only: assigning or deleting a field raises <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>. Collections such as <code class="docutils literal notranslate"><span class="pre">population</span></code>, <code class="docutils literal notranslate"><span class="pre">archive</span></code>, and <code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code> are read-only views; read their arrays with <code class="docutils literal notranslate"><span class="pre">get_array()</span></code>.
+All attributes are read-only: assigning or deleting a field raises <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>. Collections such as <code class="docutils literal notranslate"><span class="pre">population</span></code>, <code class="docutils literal notranslate"><span class="pre">archive</span></code>, <code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code>, and the values in <code class="docutils literal notranslate"><span class="pre">archives</span></code> are read-only views; read their arrays with <code class="docutils literal notranslate"><span class="pre">get_array()</span></code>. The <code class="docutils literal notranslate"><span class="pre">archives</span></code> mapping exposes the library archives <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">pareto</span></code>, and <code class="docutils literal notranslate"><span class="pre">evaluations</span></code> plus the declared method archives of that optimization; snapshots keep their own frozen rows and arrays.
 A component does not receive the whole state as a mutable store; a strategy receives the working population and archive as arguments, and a controller receives the observation only to decide commands.</p>
 <p>The runtime creates a new observation at each publication boundary. Use <code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code> to turn the current observation into a <code class="docutils literal notranslate"><span class="pre">Result</span></code> with <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">fe</span></code>, <code class="docutils literal notranslate"><span class="pre">gen</span></code>, <code class="docutils literal notranslate"><span class="pre">history</span></code>, and <code class="docutils literal notranslate"><span class="pre">ctx</span></code>.</p>
 <p>When the main archive holds no true answer inside the bounds, <code class="docutils literal notranslate"><span class="pre">Result.x</span></code> and <code class="docutils literal notranslate"><span class="pre">Result.f</span></code> are <code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">Result.feasible</span></code> is <code class="docutils literal notranslate"><span class="pre">False</span></code>, <code class="docutils literal notranslate"><span class="pre">Result.best()</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">Result.front()</span></code> returns <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code>, and <code class="docutils literal notranslate"><span class="pre">Result.pareto_archive</span></code> is empty. Building such a result emits one <code class="docutils literal notranslate"><span class="pre">RuntimeWarning</span></code> naming the first skipped failure when there is one; the finish reason and evaluation history remain available on the observation and <code class="docutils literal notranslate"><span class="pre">Result.history</span></code>.</p>
@@ -634,49 +634,52 @@ A component does not receive the whole state as a mutable store; a strategy rece
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code></p></td>
 <td><p>Read-only view of the Pareto archive</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">problem</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">archives</span></code></p></td>
+<td><p>Read-only mapping of named archives: <code class="docutils literal notranslate"><span class="pre">main</span></code>, <code class="docutils literal notranslate"><span class="pre">pareto</span></code>, <code class="docutils literal notranslate"><span class="pre">evaluations</span></code>, and declared method archives</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">problem</span></code></p></td>
 <td><p>Read-only <code class="docutils literal notranslate"><span class="pre">ProblemView</span></code>; direct objective entry points are refused and constraints are read-only references</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">direction</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">direction</span></code></p></td>
 <td><p>Read-only objective direction array</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">n_obj</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">n_obj</span></code></p></td>
 <td><p>Number of objectives</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">comparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">comparator</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Comparator</span></code> resolved for the optimization</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tree</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tree</span></code></p></td>
 <td><p>Read-only component tree of the optimization</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code></p></td>
 <td><p>Read-only mapping from component position to reported accuracy</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">key</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">key</span></code></p></td>
 <td><p>Branch or solve key of the optimization, or <code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">position</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">position</span></code></p></td>
 <td><p>Typed position of the optimization in the run</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">seed</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">seed</span></code></p></td>
 <td><p>Immutable seed view</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entropy</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entropy</span></code></p></td>
 <td><p>Root entropy of the run’s stream table</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">derivation_version</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">derivation_version</span></code></p></td>
 <td><p>Version of the random-stream derivation</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">explicit_seeds</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">explicit_seeds</span></code></p></td>
 <td><p>Read-only mapping from component position to explicit seed</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">data</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">data</span></code></p></td>
 <td><p>User data mapping attached to the run</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">resumed</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">resumed</span></code></p></td>
 <td><p>Whether the run continued from saved state</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">finish_reason</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">finish_reason</span></code></p></td>
 <td><p>Reason the optimization finished, or <code class="docutils literal notranslate"><span class="pre">None</span></code> while running</p></td>
 </tr>
 </tbody>

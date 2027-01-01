@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev276+gfeeb17ee8 documentation</title>
+    <title>saealib.execution.commit &#8212; saealib 0.1.1.dev277+g2600997de documentation</title>
   
   
   
@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../../_static/documentation_options.js?v=0dd54a0f"></script>
+    <script src="../../../_static/documentation_options.js?v=d5a8e859"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1534,6 +1534,8 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">staged</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">StagedColumns</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">declared</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">_declared_names</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">other_collections</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">archive_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">completion</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">completion</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">refilling</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">refill</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">facts_changed</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1543,12 +1545,16 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">prepare_facts</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Read the declarations and facts of this optimization&#39;s new tree.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._access</span><span class="w"> </span><span class="kn">import</span> <span class="n">declaration_problem</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._archives</span><span class="w"> </span><span class="kn">import</span> <span class="n">method_archive_names</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_columns</span>
 
         <span class="n">part</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_applied_parts</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">position</span><span class="p">]</span>
-        <span class="n">attributes</span><span class="p">,</span> <span class="n">declared</span><span class="p">,</span> <span class="n">first</span> <span class="o">=</span> <span class="n">_columns</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">part</span><span class="p">,</span> <span class="n">call</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_user_call</span>
-        <span class="p">)</span>
+        <span class="k">with</span> <span class="n">declaration_problem</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">problem_view</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">)):</span>
+            <span class="n">attributes</span><span class="p">,</span> <span class="n">declared</span><span class="p">,</span> <span class="n">first</span> <span class="o">=</span> <span class="n">_columns</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">part</span><span class="p">,</span> <span class="n">call</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_user_call</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">archive_names</span> <span class="o">=</span> <span class="n">method_archive_names</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">declared</span> <span class="o">=</span> <span class="n">declared</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_migrate</span><span class="p">(</span><span class="n">attributes</span><span class="p">,</span> <span class="n">declared</span><span class="p">,</span> <span class="n">first</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_read_facts</span><span class="p">()</span>
@@ -1640,6 +1646,90 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;population&quot;</span><span class="p">,</span> <span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="s2">&quot;pareto_archive&quot;</span><span class="p">):</span>
                 <span class="n">replaced</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">slot</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">slot</span><span class="p">])</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">collections</span> <span class="o">=</span> <span class="n">replaced</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_migrate_named_archives</span><span class="p">(</span><span class="n">attributes</span><span class="p">,</span> <span class="n">first</span><span class="p">,</span> <span class="n">leaving</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_align_named_archive</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">base</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">attributes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span>
+        <span class="n">first</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Position</span><span class="p">],</span>
+        <span class="n">leaving</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">protected_extra</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(),</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return ``base`` with the optimization&#39;s new declared columns.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_copy_collection</span>
+
+        <span class="n">schema</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">schema</span><span class="p">)</span>
+        <span class="n">protected</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_reserved_columns</span><span class="p">()</span> <span class="o">|</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">}</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">protected_extra</span><span class="p">)</span>
+        <span class="n">add</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">attribute</span> <span class="ow">in</span> <span class="n">attributes</span><span class="p">:</span>
+            <span class="n">name</span> <span class="o">=</span> <span class="n">attribute</span><span class="o">.</span><span class="n">name</span>
+            <span class="n">existing</span> <span class="o">=</span> <span class="n">schema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="n">declared_at</span> <span class="o">=</span> <span class="n">first</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">existing</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">declared_at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">same</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_user_call</span><span class="p">(</span>
+                    <span class="n">declared_at</span><span class="p">,</span>
+                    <span class="k">lambda</span> <span class="n">existing</span><span class="o">=</span><span class="n">existing</span><span class="p">,</span> <span class="n">attribute</span><span class="o">=</span><span class="n">attribute</span><span class="p">:</span> <span class="p">(</span>
+                        <span class="n">_same_column_spec</span><span class="p">(</span><span class="n">existing</span><span class="p">,</span> <span class="n">attribute</span><span class="p">)</span>
+                    <span class="p">),</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">same</span><span class="p">:</span>
+                    <span class="n">error</span> <span class="o">=</span> <span class="n">_config_error</span><span class="p">(</span>
+                        <span class="n">declared_at</span><span class="p">,</span>
+                        <span class="sa">f</span><span class="s2">&quot;the declaration of </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> conflicts with the archive &quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;column: </span><span class="si">{</span><span class="n">existing</span><span class="si">}</span><span class="s2"> vs </span><span class="si">{</span><span class="n">attribute</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                        <span class="n">_DECLARATION</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="k">raise</span> <span class="n">_RejectionError</span><span class="p">(</span><span class="n">declared_at</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">protected</span> <span class="ow">and</span> <span class="n">existing</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">add</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">attribute</span><span class="p">)</span>
+        <span class="n">drop</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">leaving</span> <span class="o">-</span> <span class="n">protected</span><span class="p">)</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">schema</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">add</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">drop</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">base</span>
+        <span class="n">copy</span> <span class="o">=</span> <span class="n">_copy_collection</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">attribute</span> <span class="ow">in</span> <span class="n">add</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">commit</span><span class="o">.</span><span class="n">_user_call</span><span class="p">(</span>
+                <span class="n">first</span><span class="p">[</span><span class="n">attribute</span><span class="o">.</span><span class="n">name</span><span class="p">],</span>
+                <span class="k">lambda</span> <span class="n">attribute</span><span class="o">=</span><span class="n">attribute</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="n">copy</span><span class="p">:</span> <span class="n">copy</span><span class="o">.</span><span class="n">add_columns</span><span class="p">([</span><span class="n">attribute</span><span class="p">]),</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">drop</span><span class="p">:</span>
+            <span class="n">copy</span><span class="o">.</span><span class="n">drop_columns</span><span class="p">(</span><span class="n">drop</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">copy</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_migrate_named_archives</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">attributes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span>
+        <span class="n">first</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Position</span><span class="p">],</span>
+        <span class="n">leaving</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Align evaluations and method archives with the new tree.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.execution._driver</span><span class="w"> </span><span class="kn">import</span> <span class="n">_EVALUATION_COLUMNS</span><span class="p">,</span> <span class="n">_empty_archive_like</span>
+
+        <span class="n">published</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">owner</span><span class="o">.</span><span class="n">published</span>
+        <span class="n">evaluations</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;evaluations&quot;</span><span class="p">,</span> <span class="n">published</span><span class="o">.</span><span class="n">evaluations</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">evaluations</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">other_collections</span><span class="p">[</span><span class="s2">&quot;evaluations&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_align_named_archive</span><span class="p">(</span>
+                <span class="n">evaluations</span><span class="p">,</span>
+                <span class="n">attributes</span><span class="p">,</span>
+                <span class="n">first</span><span class="p">,</span>
+                <span class="n">leaving</span><span class="p">,</span>
+                <span class="nb">frozenset</span><span class="p">(</span><span class="n">_EVALUATION_COLUMNS</span><span class="p">),</span>
+            <span class="p">)</span>
+        <span class="n">archives</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_align_named_archive</span><span class="p">(</span><span class="n">archive</span><span class="p">,</span> <span class="n">attributes</span><span class="p">,</span> <span class="n">first</span><span class="p">,</span> <span class="n">leaving</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">archive</span> <span class="ow">in</span> <span class="n">published</span><span class="o">.</span><span class="n">method_archives</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">}</span>
+        <span class="n">template</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">template</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">template</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;archive&quot;</span><span class="p">,</span> <span class="n">published</span><span class="o">.</span><span class="n">archive</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">archive_names</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">archives</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">empty</span> <span class="o">=</span> <span class="n">_empty_archive_like</span><span class="p">(</span><span class="n">template</span><span class="p">)</span>
+            <span class="n">empty</span><span class="o">.</span><span class="n">_clear_aliases</span><span class="p">()</span>
+            <span class="n">archives</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">empty</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">other_collections</span><span class="p">[</span><span class="s2">&quot;method_archives&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">archives</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">other_collections</span><span class="p">[</span><span class="s2">&quot;method_archive_names&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">archive_names</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_apply_staged_operations</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">operations</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">copy</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">declared_now</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
@@ -1844,14 +1934,37 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">publish_normal</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">owner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">owner</span>
         <span class="n">published</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">published</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">:</span>
-            <span class="n">published</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">published</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">)</span>
+        <span class="n">published_before</span> <span class="o">=</span> <span class="n">published</span>
+        <span class="n">changed_others</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">other_collections</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">previous</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">published_before</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">&quot;method_archives&quot;</span><span class="p">:</span>
+                <span class="n">previous_archives</span> <span class="o">=</span> <span class="n">previous</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">previous</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+                <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">previous_archives</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
+                    <span class="n">value</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">previous_archives</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">value</span>
+                <span class="p">):</span>
+                    <span class="n">changed_others</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+            <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">&quot;method_archive_names&quot;</span><span class="p">:</span>
+                <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">previous</span> <span class="ow">or</span> <span class="p">()):</span>
+                    <span class="n">changed_others</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+            <span class="k">elif</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">previous</span><span class="p">:</span>
+                <span class="n">changed_others</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="n">other_changed</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">changed_others</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span> <span class="ow">or</span> <span class="n">other_changed</span><span class="p">:</span>
+            <span class="n">updates</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">,</span> <span class="o">**</span><span class="n">changed_others</span><span class="p">}</span>
+            <span class="n">published</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">published</span><span class="p">,</span> <span class="o">**</span><span class="n">updates</span><span class="p">)</span>
         <span class="n">owner</span><span class="o">.</span><span class="n">_published</span> <span class="o">=</span> <span class="n">published</span>
         <span class="n">owner</span><span class="o">.</span><span class="n">_declared_names</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">declared</span>
         <span class="n">owner</span><span class="o">.</span><span class="n">completion</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">completion</span>
         <span class="n">owner</span><span class="o">.</span><span class="n">refill</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">refilling</span>
         <span class="n">charged</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">ledger</span><span class="o">.</span><span class="n">charged_for</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">problem</span><span class="p">)</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">charged_before</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">tree_changed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">facts_changed</span> <span class="ow">or</span> <span class="n">charged</span><span class="p">:</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">tree_changed</span>
+            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span>
+            <span class="ow">or</span> <span class="n">other_changed</span>
+            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">facts_changed</span>
+            <span class="ow">or</span> <span class="n">charged</span>
+        <span class="p">):</span>
             <span class="n">fe</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">owner</span><span class="o">.</span><span class="n">_owns_run</span><span class="p">:</span>
                 <span class="n">fe</span> <span class="o">=</span> <span class="p">(</span>
@@ -1874,12 +1987,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">publish_values</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">owner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">owner</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">:</span>
-            <span class="n">owner</span><span class="o">.</span><span class="n">_published</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span>
-                <span class="n">owner</span><span class="o">.</span><span class="n">published</span><span class="p">,</span>
-                <span class="n">population</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;population&quot;</span><span class="p">],</span>
-                <span class="n">archive</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;archive&quot;</span><span class="p">],</span>
-                <span class="n">pareto_archive</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;pareto_archive&quot;</span><span class="p">],</span>
-            <span class="p">)</span>
+            <span class="n">updates</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">slot</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">slot</span><span class="p">]</span>
+                <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="p">(</span>
+                    <span class="s2">&quot;population&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;archive&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;pareto_archive&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;evaluations&quot;</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">slot</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span>
+            <span class="p">}</span>
+            <span class="n">owner</span><span class="o">.</span><span class="n">_published</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">owner</span><span class="o">.</span><span class="n">published</span><span class="p">,</span> <span class="o">**</span><span class="n">updates</span><span class="p">)</span>
         <span class="n">published</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">published</span>
         <span class="n">owner</span><span class="o">.</span><span class="n">_observation</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">_observation_for</span><span class="p">(</span>
             <span class="n">step</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">observation</span><span class="o">.</span><span class="n">step</span><span class="p">,</span>
@@ -3203,6 +3321,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="bp">self</span><span class="o">.</span><span class="n">after</span> <span class="o">=</span> <span class="kc">False</span>
                 <span class="k">raise</span>
         <span class="k">if</span> <span class="n">ordered</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._access</span><span class="w"> </span><span class="kn">import</span> <span class="n">clear_access_cache</span>
+
+            <span class="k">for</span> <span class="n">component</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+                <span class="n">clear_access_cache</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_record_value_undo</span><span class="p">(</span><span class="n">snapshots</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">values_applied</span> <span class="o">=</span> <span class="kc">True</span>
 
@@ -3437,6 +3559,12 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Advance the streams, bind the new components, and publish.&quot;&quot;&quot;</span>
         <span class="n">runtime</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">runtime</span>
         <span class="n">published_tree</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">tree</span>
+        <span class="n">old_owners</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">position_owners</span><span class="p">)</span>
+        <span class="n">changed_positions</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">position</span>
+            <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">published_tree</span><span class="p">)</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">published_tree</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
+        <span class="p">]</span>
         <span class="c1"># Objects the publication displaces live until it is over, so that no</span>
         <span class="c1"># finalizer of theirs runs in the middle of it.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">keep</span> <span class="o">=</span> <span class="p">(</span>
@@ -3475,6 +3603,15 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_consume</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">prepared</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepared</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
             <span class="n">prepared</span><span class="o">.</span><span class="n">record_history</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">changed_positions</span><span class="p">:</span>
+            <span class="n">root_position</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">position_owners</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">root_position</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">root_position</span> <span class="o">=</span> <span class="n">old_owners</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">root_position</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">owner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">optimizations</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root_position</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">owner</span><span class="o">.</span><span class="n">_versions</span><span class="o">.</span><span class="n">forget_position</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">version</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_refresh_ancestor_observations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -3587,6 +3724,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">_raise</span><span class="p">(</span><span class="n">rejection</span><span class="p">,</span> <span class="n">secondary</span> <span class="ow">or</span> <span class="n">rejected</span><span class="o">.</span><span class="n">cause</span><span class="p">)</span>
         <span class="n">secondary</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_close_generators</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_undo</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clear_access_caches</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">generator</span><span class="p">,</span> <span class="n">state</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_random_states</span><span class="p">):</span>
             <span class="n">generator</span><span class="o">.</span><span class="n">bit_generator</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">state</span>
         <span class="n">secondary</span> <span class="o">=</span> <span class="n">secondary</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_release_hold</span><span class="p">()</span>
@@ -3769,6 +3907,25 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span>
         <span class="k">if</span> <span class="n">_mapping_changed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">,</span> <span class="n">current</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">after</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_clear_access_caches</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Forget declaration reads that may reflect an undone change.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">saealib.component._access</span><span class="w"> </span><span class="kn">import</span> <span class="n">clear_access_cache</span>
+
+        <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">trees</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="o">.</span><span class="n">tree</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">trees</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">applied_tree</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">tree</span> <span class="ow">in</span> <span class="n">trees</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">component</span> <span class="ow">in</span> <span class="n">tree</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+                <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">component</span><span class="p">)</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">component</span><span class="p">))</span>
+                <span class="n">clear_access_cache</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">component</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">leaving</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">component</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">component</span><span class="p">))</span>
+                <span class="n">clear_access_cache</span><span class="p">(</span><span class="n">component</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_undo</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">error</span><span class="p">:</span> <span class="ne">BaseException</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Write the recorded raw values back in reverse order.&quot;&quot;&quot;</span>
@@ -4220,6 +4377,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">add</span><span class="p">(</span><span class="s2">&quot;archives.main&quot;</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">published</span><span class="p">,</span> <span class="s2">&quot;pareto_archive&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">add</span><span class="p">(</span><span class="s2">&quot;archives.pareto&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">published</span><span class="p">,</span> <span class="s2">&quot;evaluations&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">add</span><span class="p">(</span><span class="s2">&quot;archives.evaluations&quot;</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">archive_name</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">published</span><span class="p">,</span> <span class="s2">&quot;method_archives&quot;</span><span class="p">,</span> <span class="p">{}):</span>
+                <span class="n">add</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;archives.</span><span class="si">{</span><span class="n">archive_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
     <span class="n">view</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">problems</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">runtime</span><span class="o">.</span><span class="n">_tables</span><span class="p">,</span> <span class="s2">&quot;position_problems&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>

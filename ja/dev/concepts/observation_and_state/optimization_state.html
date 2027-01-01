@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>OptimizationState &#8212; saealib 0.1.1.dev276+gfeeb17ee8 ドキュメント</title>
+    <title>OptimizationState &#8212; saealib 0.1.1.dev277+g2600997de ドキュメント</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="../../_static/documentation_options.js?v=94cff1a1"></script>
+    <script src="../../_static/documentation_options.js?v=4cb253f7"></script>
     <script src="../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -597,7 +597,7 @@
 <section id="id1">
 <h2>OptimizationStateの役割<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">OptimizationState</span></code>は、<code class="docutils literal notranslate"><span class="pre">Runtime.iterate()</span></code>や<code class="docutils literal notranslate"><span class="pre">Runtime.run()</span></code>を通じて得られるスナップショットです。
-すべての属性は読み取り専用で、フィールドへの代入や削除は<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>になります。<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code>のようなコレクションも読み取り専用ビューであり、配列は<code class="docutils literal notranslate"><span class="pre">get_array()</span></code>で読みます。
+すべての属性は読み取り専用で、フィールドへの代入や削除は<code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>になります。<code class="docutils literal notranslate"><span class="pre">population</span></code>、<code class="docutils literal notranslate"><span class="pre">archive</span></code>、<code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code>、<code class="docutils literal notranslate"><span class="pre">archives</span></code>の値のようなコレクションも読み取り専用ビューであり、配列は<code class="docutils literal notranslate"><span class="pre">get_array()</span></code>で読みます。<code class="docutils literal notranslate"><span class="pre">archives</span></code>はライブラリの<code class="docutils literal notranslate"><span class="pre">main</span></code>、<code class="docutils literal notranslate"><span class="pre">pareto</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluations</span></code>とその最適化が宣言した手法のアーカイブを公開し、スナップショットは凍結した行と配列を保持します。
 コンポーネントは状態全体を変更可能なストアとして受け取りません。戦略は作業用PopulationとArchiveを引数として受け取り、コントローラーはコマンドを決めるためだけに観測を受け取ります。</p>
 <p>Runtimeは各公開境界で新しい観測を作ります。現在の観測を<code class="docutils literal notranslate"><span class="pre">x</span></code>、<code class="docutils literal notranslate"><span class="pre">f</span></code>、<code class="docutils literal notranslate"><span class="pre">fe</span></code>、<code class="docutils literal notranslate"><span class="pre">gen</span></code>、<code class="docutils literal notranslate"><span class="pre">history</span></code>、<code class="docutils literal notranslate"><span class="pre">ctx</span></code>を持つ<code class="docutils literal notranslate"><span class="pre">Result</span></code>に変換するには<code class="docutils literal notranslate"><span class="pre">runtime.result()</span></code>を使います。</p>
 </section>
@@ -634,49 +634,52 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pareto_archive</span></code></p></td>
 <td><p>ParetoArchiveの読み取り専用ビュー</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">problem</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">archives</span></code></p></td>
+<td><p>名前付きアーカイブ（<code class="docutils literal notranslate"><span class="pre">main</span></code>、<code class="docutils literal notranslate"><span class="pre">pareto</span></code>、<code class="docutils literal notranslate"><span class="pre">evaluations</span></code>と宣言された手法のアーカイブ）の読み取り専用マップ</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">problem</span></code></p></td>
 <td><p>読み取り専用の<code class="docutils literal notranslate"><span class="pre">ProblemView</span></code>。目的評価の直接入口は拒否され、制約は読み取り専用参照です</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">direction</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">direction</span></code></p></td>
 <td><p>読み取り専用の目的方向配列</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">n_obj</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">n_obj</span></code></p></td>
 <td><p>目的数</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">comparator</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">comparator</span></code></p></td>
 <td><p>最適化向けに解決された<code class="docutils literal notranslate"><span class="pre">Comparator</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tree</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tree</span></code></p></td>
 <td><p>最適化の読み取り専用コンポーネントツリー</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">surrogate_accuracy</span></code></p></td>
 <td><p>コンポーネント位置から報告精度への読み取り専用マップ</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">key</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">key</span></code></p></td>
 <td><p>最適化のbranch/solveキー、なければ<code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">position</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">position</span></code></p></td>
 <td><p>実行内での最適化の型付き位置</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">seed</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">seed</span></code></p></td>
 <td><p>不変のシードビュー</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entropy</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entropy</span></code></p></td>
 <td><p>実行のストリーム表のルートエントロピー</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">derivation_version</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">derivation_version</span></code></p></td>
 <td><p>乱数ストリームの導出の版</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">explicit_seeds</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">explicit_seeds</span></code></p></td>
 <td><p>コンポーネント位置から明示 seed への読み取り専用マップ</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">data</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">data</span></code></p></td>
 <td><p>実行に付随するユーザーデータのマップ</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">resumed</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">resumed</span></code></p></td>
 <td><p>保存状態から再開した実行か</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">finish_reason</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">finish_reason</span></code></p></td>
 <td><p>最適化が終了した理由、実行中は<code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
 </tr>
 </tbody>

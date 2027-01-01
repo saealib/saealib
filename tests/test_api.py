@@ -392,7 +392,7 @@ class TestResolvedConfiguration:
         import saealib.registry as registry
         from saealib.algorithm.base import Algorithm
         from saealib.registry import register
-        from saealib.strategy.gb import GenerationBased
+        from saealib.strategy import GenerationBased
 
         builtin_names = ("algorithm.GA", "strategy.GenerationBased")
         saved_registry = {name: registry._REGISTRY.pop(name) for name in builtin_names}

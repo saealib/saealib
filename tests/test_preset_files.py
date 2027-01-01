@@ -1235,7 +1235,7 @@ def test_problem_file_seed_is_refused_but_components_merge_with_preset(
         problem_only
         + textwrap.dedent(
             """
-            from saealib.strategy.gb import GenerationBased
+            from saealib.strategy._gb import GenerationBased
             from saealib.termination import Termination, max_fe
             strategy = GenerationBased(gen_ctrl=7)
             termination = Termination(max_fe(30))

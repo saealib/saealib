@@ -1,6 +1,6 @@
 """Independent strategy configuration checks."""
 
-from saealib.strategy.gb import GenerationBased
+from saealib.strategy import GenerationBased
 from saealib.strategy.ps import PreSelection
 
 

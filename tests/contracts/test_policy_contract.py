@@ -27,8 +27,7 @@ from saealib.feedback import (
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.strategy import Direct
-from saealib.strategy.gb import GenerationBased
+from saealib.strategy import Direct, GenerationBased
 from saealib.strategy.ib import IndividualBased
 from saealib.strategy.ps import PreSelection
 from saealib.surrogate import PredictedQuantity, SurrogatePrediction

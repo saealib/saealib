@@ -23,7 +23,7 @@ from saealib.execution.optimizer import Optimizer
 from saealib.initializer import LHS
 from saealib.problem import Problem
 from saealib.result import Result
-from saealib.strategy.gb import GenerationBased
+from saealib.strategy._gb import GenerationBased
 from saealib.strategy.ib import IndividualBased
 from saealib.strategy.ps import PreSelection
 from saealib.surrogate.manager import SurrogateManager

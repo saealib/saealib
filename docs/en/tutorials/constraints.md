@@ -50,11 +50,11 @@ On a constrained problem the default surrogate learns the objective and all cons
 A constraint is defined with `InequalityConstraint(func, threshold=0.0)` and passed to `Problem`'s `constraints` argument.
 
 ```python
-from saealib import InequalityConstraint, Problem, minimize
+import saealib as sl
 
-constraint = InequalityConstraint(g1, threshold=0.0)
+constraint = sl.InequalityConstraint(g1, threshold=0.0)
 
-problem = Problem(
+problem = sl.Problem(
     func=expensive_func,
     dim=DIM,
     n_obj=1,
@@ -64,7 +64,7 @@ problem = Problem(
     constraints=[constraint],
 )
 
-result = minimize(problem, max_fe=1000, seed=0)
+result = sl.minimize(problem, max_fe=1000, seed=0)
 print(result.x, result.f)
 print(constraint.violation(result.x))  # 0.0 means the constraint is satisfied
 ```
@@ -74,15 +74,14 @@ To impose a constraint of the form `g(x) >= threshold`, pass `func` with its sig
 For an equality constraint `h(x) = 0`, use `EqualityConstraint(func, tolerance=1e-4)` instead of combining two sign-flipped `InequalityConstraint`s; 1e-4 is the default equality tolerance, matching CEC 2006 and pymoo.
 
 ```python
-from saealib import EqualityConstraint
-
+import saealib as sl
 
 def h1(x):
     # require the sum of the design variables to be exactly 1
     return np.sum(x) - 1.0
 
 
-equality = EqualityConstraint(h1, tolerance=1e-4)
+equality = sl.EqualityConstraint(h1, tolerance=1e-4)
 ```
 
 `EqualityConstraint` treats solutions satisfying `|h(x)| <= tolerance` as feasible.
@@ -132,8 +131,8 @@ Return one non-negative value per row; positive infinity is allowed, while NaN, 
 The aggregation contract is `cv == 0` if and only if every violation is zero, and its only role is ordering infeasible solutions.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import InequalityConstraint, Problem, minimize
 
 DIM = 5
 LB = [-5.0] * DIM
@@ -144,9 +143,9 @@ def expensive_func(x):
     return np.sum(x**2)
 
 
-constraint = InequalityConstraint(lambda x: 1.0 - np.sum(x), threshold=0.0)
+constraint = sl.InequalityConstraint(lambda x: 1.0 - np.sum(x), threshold=0.0)
 
-problem = Problem(
+problem = sl.Problem(
     func=expensive_func,
     dim=DIM,
     n_obj=1,
@@ -162,7 +161,7 @@ def squared_inequality(violations, x, g):
     return np.sum(violations**2, axis=1)
 
 
-result = minimize(
+result = sl.minimize(
     problem,
     max_fe=1000,
     seed=0,
@@ -185,9 +184,8 @@ Built-in parts are `sl.repair.BoundReflect`, `sl.repair.BoundReinit`, and `sl.re
 
 ```python
 import saealib as sl
-from saealib import minimize
 
-result = minimize(
+result = sl.minimize(
     problem,
     max_fe=1000,
     seed=0,

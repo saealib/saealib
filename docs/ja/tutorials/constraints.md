@@ -48,11 +48,11 @@ UB = [5.0] * DIM
 制約は`InequalityConstraint(func, threshold=0.0)`で定義し、`Problem`の`constraints`引数に渡します。
 
 ```python
-from saealib import InequalityConstraint, Problem, minimize
+import saealib as sl
 
-constraint = InequalityConstraint(g1, threshold=0.0)
+constraint = sl.InequalityConstraint(g1, threshold=0.0)
 
-problem = Problem(
+problem = sl.Problem(
     func=expensive_func,
     dim=DIM,
     n_obj=1,
@@ -62,7 +62,7 @@ problem = Problem(
     constraints=[constraint],
 )
 
-result = minimize(problem, max_fe=1000, seed=0)
+result = sl.minimize(problem, max_fe=1000, seed=0)
 print(result.x, result.f)
 print(constraint.violation(result.x))  # 0.0 means the constraint is satisfied
 ```
@@ -72,15 +72,14 @@ print(constraint.violation(result.x))  # 0.0 means the constraint is satisfied
 等式制約`h(x) = 0`は、`InequalityConstraint`を符号反転で組み合わせる代わりに`EqualityConstraint(func, tolerance=1e-4)`を使います。`1e-4`は等式の既定の許容幅で、CEC 2006とpymooの既定に合わせています。
 
 ```python
-from saealib import EqualityConstraint
-
+import saealib as sl
 
 def h1(x):
     # require the sum of the design variables to be exactly 1
     return np.sum(x) - 1.0
 
 
-equality = EqualityConstraint(h1, tolerance=1e-4)
+equality = sl.EqualityConstraint(h1, tolerance=1e-4)
 ```
 
 `EqualityConstraint`は、`|h(x)| <= tolerance`を満たす解を実行可能解として扱います。
@@ -130,8 +129,8 @@ Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`�
 集約の契約は「すべての違反が0のとき、かつそのときに限り`cv == 0`」で、役割は実行不可能な解どうしの順位付けだけです。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import InequalityConstraint, Problem, minimize
 
 DIM = 5
 LB = [-5.0] * DIM
@@ -142,9 +141,9 @@ def expensive_func(x):
     return np.sum(x**2)
 
 
-constraint = InequalityConstraint(lambda x: 1.0 - np.sum(x), threshold=0.0)
+constraint = sl.InequalityConstraint(lambda x: 1.0 - np.sum(x), threshold=0.0)
 
-problem = Problem(
+problem = sl.Problem(
     func=expensive_func,
     dim=DIM,
     n_obj=1,
@@ -160,7 +159,7 @@ def squared_inequality(violations, x, g):
     return np.sum(violations**2, axis=1)
 
 
-result = minimize(
+result = sl.minimize(
     problem,
     max_fe=1000,
     seed=0,
@@ -183,9 +182,8 @@ result = minimize(
 
 ```python
 import saealib as sl
-from saealib import minimize
 
-result = minimize(
+result = sl.minimize(
     problem,
     max_fe=1000,
     seed=0,

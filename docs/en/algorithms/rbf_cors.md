@@ -68,11 +68,6 @@ flowchart TD
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-)
-from saealib.termination import max_fe
 
 
 def sphere(x: np.ndarray) -> float:
@@ -81,7 +76,7 @@ def sphere(x: np.ndarray) -> float:
 
 lb = np.asarray([-5.0] * 5)
 ub = np.asarray([5.0] * 5)
-problem = Problem(sphere, dim=5, lb=lb, ub=ub, n_obj=1, direction=[-1])
+problem = sl.Problem(sphere, dim=5, lb=lb, ub=ub, n_obj=1, direction=[-1])
 
 algorithm = sl.algorithm.GA(
     sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
@@ -95,13 +90,13 @@ acquisition = sl.acquisition.CORSDistance(delta=None)
 # n_select=1: source-faithful one-candidate-per-decision cadence
 strategy = sl.strategy.PreSelection(n_candidates=10, n_select=1)
 
-opt = Optimizer(
+opt = sl.Optimizer(
     problem,
     algorithm=algorithm,
     surrogate=surrogate_manager,
     acquisition=acquisition,
     strategy=strategy,
-    termination=max_fe(200),
+    termination=sl.termination.max_fe(200),
 )
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()

@@ -48,14 +48,14 @@ Pareto系Comparatorの内部実装で使われる補助関数も、公開APIと�
 `NonDominatedSorter`はProtocolであるため、`(ranks, fronts)`契約を満たす関数を1つ書くだけで独自実装として使えます。基底クラスを継承する必要はありません。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import non_dominated_sort
 
 
 def logged_non_dominated_sort(f, direction=None, *, dominator=None):
     """The minimal function satisfying the Protocol, simply adding pre-processing to the existing implementation."""
     print(f"sorting {len(f)} individuals")
-    return non_dominated_sort(f, direction, dominator=dominator)
+    return sl.non_dominated_sort(f, direction, dominator=dominator)
 ```
 
 `sl.comparator.Pareto(sorter=logged_non_dominated_sort, ...)`のように渡せば、既存の`sl.comparator.Comparator`実装を変更せずにソート方式を差し替えられます。

@@ -72,30 +72,24 @@ page_type: concept
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    InequalityConstraint,
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     func=lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
     direction=np.asarray([-1.0]),
     lb=[-1.0, -1.0],
     ub=[1.0, 1.0],
-    constraints=[InequalityConstraint(lambda x: float(x[0] + x[1] - 1.0))],
+    constraints=[sl.InequalityConstraint(lambda x: float(x[0] + x[1] - 1.0))],
 )
 manager = sl.surrogate.manager.Global(
     sl.surrogate.RBF(sl.surrogate.rbf_kernel.Gaussian()), targets=["f", "g"]
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.IndividualBased(0.1, surrogate_manager=manager),
     initializer=sl.initializer.LHS(8, 8),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 runtime = optimizer.create_runtime(seed=0)
 runtime.run()
@@ -148,11 +142,6 @@ shared = sl.surrogate.manager.Single(
 ```python
 import numpy as np
 import saealib as sl
-from saealib import AcquisitionResult
-from saealib.surrogate import (
-    PredictedQuantity,
-    SurrogatePrediction,
-)
 
 
 class NearestRankManager(sl.surrogate.manager.SurrogateManager):
@@ -170,8 +159,8 @@ class NearestRankManager(sl.surrogate.manager.SurrogateManager):
         rank = np.argsort(np.argsort(gain)).astype(float)
         distance = np.linalg.norm(candidates_x[:, None] - x[None], axis=2)
         nearest = distance.argmin(axis=1)
-        quantity = PredictedQuantity(value=rank[nearest, None])
-        return SurrogatePrediction(quantities={"rank": quantity})
+        quantity = sl.surrogate.PredictedQuantity(value=rank[nearest, None])
+        return sl.surrogate.SurrogatePrediction(quantities={"rank": quantity})
 
 
 class RankAcquisition(sl.acquisition.AcquisitionFunction):
@@ -190,7 +179,7 @@ class RankAcquisition(sl.acquisition.AcquisitionFunction):
         *,
         prepared=None,
     ):
-        return AcquisitionResult(scores=prediction.quantities["rank"].value[:, 0].copy())
+        return sl.AcquisitionResult(scores=prediction.quantities["rank"].value[:, 0].copy())
 ```
 
 別のマネージャーを包み、予測をそのまま返すマネージャーでは、2つの宣言に`"unknown"`と書きます。内側のマネージャーが返す各予測量には、それぞれの`kind`が付きます。
@@ -223,7 +212,6 @@ class CachedManager(sl.surrogate.manager.SurrogateManager):
 ```python
 import numpy as np
 import saealib as sl
-from saealib import AcquisitionResult
 
 
 class ConstantAcquisition(sl.acquisition.AcquisitionFunction):
@@ -241,7 +229,7 @@ class ConstantAcquisition(sl.acquisition.AcquisitionFunction):
         *,
         prepared=None,
     ):
-        return AcquisitionResult(scores=np.ones(len(candidates_x)))
+        return sl.AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```
 
 `targets`を使う管理部品では、行、モデル、獲得関数も同じ境界で拡張できます。独自の`sl.surrogate.rows.RowSelector`は`select(data)`から`data.x`の行番号を返し、対応する目的列を`data.f`で読めます。`source(data)`を上書きするとアーカイブではなく個体群を使えます。
@@ -267,7 +255,6 @@ class CenterRows(sl.surrogate.rows.RowSelector):
 ```python
 import numpy as np
 import saealib as sl
-from saealib import SurrogatePrediction
 
 
 class MeanSurrogate(sl.surrogate.RegressionSurrogate):
@@ -279,7 +266,7 @@ class MeanSurrogate(sl.surrogate.RegressionSurrogate):
 
     def predict(self, test_x):
         rows = len(np.atleast_2d(test_x))
-        return SurrogatePrediction.objective(np.tile(self.mean, (rows, 1)))
+        return sl.SurrogatePrediction.objective(np.tile(self.mean, (rows, 1)))
 
     def check_fit(self, data):
         return "expects two target columns" if len(data.targets) != 2 else True

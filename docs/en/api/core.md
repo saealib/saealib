@@ -8,6 +8,7 @@ page_type: reference
 
 `sl.core` holds shared framework types and helpers for advanced extensions.
 They have one public path and are not re-exported from the root package.
+`sl.core.CandidateIds` is an alias of `numpy.ndarray` for candidate ID arrays.
 
 ```{eval-rst}
 .. autosummary::
@@ -17,7 +18,6 @@ They have one public path and are not re-exported from the root package.
    saealib.core.ArchiveMixin
    saealib.core.Attribute
    saealib.core.BoundsService
-   saealib.core.CandidateIds
    saealib.core.CloneService
    saealib.core.ComparisonService
    saealib.core.ComponentReference

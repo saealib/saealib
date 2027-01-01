@@ -35,8 +35,19 @@ Use the following public layers when choosing an import path.
   controls used to extend a run.
 
   ```python
-  from saealib.component import Component, Role, runtime_parameters, standalone
-  from saealib.execution import ReplaceComponent, Runtime, SetParameter
+  import saealib as sl
+
+  extension = (
+      sl.component.Component,
+      sl.component.Role,
+      sl.component.runtime_parameters,
+      sl.component.standalone,
+  )
+  runtime = (
+      sl.execution.ReplaceComponent,
+      sl.execution.Runtime,
+      sl.execution.SetParameter,
+  )
   ```
 
 - Implementation modules below these facades are not substitutes for the
@@ -50,6 +61,8 @@ a root export.
 Add a new root export only when it is broadly useful, expected to remain
 stable, and clearly improves common imports.
 Place other names in the corresponding public namespace.
+
+See the [Migration guide](../migration.md) for earlier names and settings.
 
 ```{toctree}
 :maxdepth: 2

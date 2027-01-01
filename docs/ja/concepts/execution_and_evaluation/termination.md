@@ -17,12 +17,8 @@ page_type: concept
 
 ```python
 import saealib as sl
-from saealib import (
-    max_fe,
-    max_gen,
-)
 
-termination = sl.termination.Termination(max_fe(2000), max_gen(100))
+termination = sl.termination.Termination(sl.max_fe(2000), sl.max_gen(100))
 ```
 
 クラスメソッドも用意されています。
@@ -114,11 +110,11 @@ with optimizer.create_runtime(seed=0) as runtime:
 `max_fe`、`max_gen`、`max_steps`、`f_target`の`value`と、`stalled`の`window`/`tol`はruntime parameterです。コントローラーや`runtime.request`が確定点で変更でき、変更はrunが次に参照する観測から適用されます。回数は整数または整数値の浮動小数を受け付けて整数として保存します。`max_fe`、`max_gen`、`max_steps`は0以上、`stalled`は1以上の`window`と0以上の有限の`tol`を要求し、`f_target`はNaNを拒否します。複数パラメータの変更は、どれも代入する前にすべてを検証します。無効な構築値やパラメータ書き込みは、パラメータ名、値、許容範囲を示す`ValidationError`になります。
 
 ```python
-from saealib import SetParameter
+import saealib as sl
 
 # Termination(max_fe(100) | stalled(10)) placed on the root optimizer
-SetParameter("termination.conditions[0].left", "value", 200)
-SetParameter("termination.conditions[0].right", "window", 20)
+sl.SetParameter("termination.conditions[0].left", "value", 200)
+sl.SetParameter("termination.conditions[0].right", "window", 20)
 ```
 
 コマンドは`runtime.request(...)`で予約するか、`sl.controller.Controller.decide()`メソッドから返します。構築時のconfigurationと条件のregistry specは変更に追随します。それ以外の名前への書き込みは拒否され、値も履歴も変わりません。
@@ -131,7 +127,6 @@ SetParameter("termination.conditions[0].right", "window", 20)
 
 ```python
 import saealib as sl
-from saealib import max_fe
 
 
 def my_condition(ctx):
@@ -139,7 +134,7 @@ def my_condition(ctx):
     return f is not None and len(f) > 0 and f.min() < 1e-6
 
 
-termination = sl.termination.Termination(max_fe(2000), my_condition)
+termination = sl.termination.Termination(sl.max_fe(2000), my_condition)
 ```
 
 この例は実行不可能な行を含む全アーカイブ行の目的値を読んでいます。問題に制約があるとき、`f.min()`は最良の実行可能解の目的値ではありません。独自の条件を書くときは、制約の定義（または`ctx.problem.constraints`）から実行可能性を判定してください。
@@ -151,11 +146,11 @@ termination = sl.termination.Termination(max_fe(2000), my_condition)
 演算子の結果も、書いた順にoperandを子として保持するコンポーネントです。平坦化は行わず、2か所で共有されたoperandを複製することもありません。
 
 ```python
-from saealib import max_fe, max_gen, stalled
+import saealib as sl
 
-both = max_fe(2000) & max_gen(100)  # continues until both are met
-either = max_gen(100) | max_fe(2000)  # stops on whichever comes first
-not_stalled = ~stalled(20)  # while not stalled
+both = sl.max_fe(2000) & sl.max_gen(100)  # continues until both are met
+either = sl.max_gen(100) | sl.max_fe(2000)  # stops on whichever comes first
+not_stalled = ~sl.stalled(20)  # while not stalled
 ```
 
 ORは左が偽のときに右のoperandを評価し、ANDは左が真のときに評価します。そのため2か所で共有されたoperand（たとえば`condition | condition`）は、まず左の位置で評価され、右の位置にはORなら左が偽のとき、ANDなら左が真のときに届きます。

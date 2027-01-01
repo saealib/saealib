@@ -68,13 +68,8 @@ foldまたは抜いた行ごとの写しでは`self.rng`、`self.problem`、`sel
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.sum(x**2),
     dim=2,
     n_obj=1,
@@ -87,7 +82,7 @@ primary = sl.surrogate.manager.Global(
     sl.surrogate.SklearnGPR(), sl.surrogate.training_set.ArchiveObjective(), accuracy_evaluator=evaluator
 )
 fallback = sl.surrogate.manager.Global(sl.surrogate.SklearnGPR(), sl.surrogate.training_set.ArchiveObjective())
-optimizer = Optimizer(problem, surrogate=primary, termination=max_fe(30))
+optimizer = sl.Optimizer(problem, surrogate=primary, termination=sl.max_fe(30))
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.add_controller(
         sl.controller.Threshold(
@@ -119,7 +114,6 @@ Switcherクラス`sl.surrogate.switcher.Manager`、`sl.surrogate.switcher.Strate
 
 ```python
 import saealib as sl
-from saealib import ReplaceComponent
 
 
 class SpearmanIntController(sl.controller.Controller):
@@ -135,7 +129,7 @@ class SpearmanIntController(sl.controller.Controller):
         accuracy = observation.surrogate_accuracy.get("strategy.surrogate_manager")
         value = float(accuracy.get("spearman", float("nan"))) if accuracy else float("nan")
         chosen = self.primary if value >= self.threshold else self.fallback
-        return (ReplaceComponent(self.position, chosen),)
+        return (sl.ReplaceComponent(self.position, chosen),)
 ```
 
 `sl.surrogate.switcher.AccuracyBasedSurrogateSwitcher`は再利用可能な`switch(accuracy)`方針の基底として引き続き利用できます。結果をコミットポイントで適用する境界はコントローラーです。

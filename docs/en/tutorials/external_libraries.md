@@ -53,7 +53,6 @@ Keyword arguments to the constructor are passed straight through to the correspo
 ```python
 import numpy as np
 import saealib as sl
-from saealib import minimize
 
 
 def expensive_func(x):
@@ -62,7 +61,7 @@ def expensive_func(x):
 
 DIM = 10
 
-result = minimize(
+result = sl.minimize(
     expensive_func,
     dim=DIM,
     lb=[-5.0] * DIM,
@@ -95,7 +94,6 @@ import numpy as np
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 import saealib as sl
-from saealib import minimize
 
 
 def expensive_func(x):
@@ -104,7 +102,7 @@ def expensive_func(x):
 
 DIM = 10
 
-result = minimize(
+result = sl.minimize(
     expensive_func,
     dim=DIM,
     lb=[-5.0] * DIM,
@@ -126,11 +124,10 @@ result = minimize(
 ```python
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.problems import get_problem
-from saealib import minimize, PymooProblem
 import saealib as sl
 
-problem = PymooProblem(get_problem("zdt1"))
-result = minimize(
+problem = sl.PymooProblem(get_problem("zdt1"))
+result = sl.minimize(
     problem,
     algorithm=sl.algorithm.Pymoo(NSGA2(pop_size=20)),
     strategy=sl.strategy.Direct(),

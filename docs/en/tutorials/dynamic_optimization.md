@@ -46,13 +46,8 @@ Its rank correlation can be far too low for a model that predicts close to the m
 
 ```python
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     func=expensive_func,
     dim=DIM,
     n_obj=1,

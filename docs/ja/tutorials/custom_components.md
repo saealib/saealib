@@ -55,14 +55,13 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 ```python
 import numpy as np
 import saealib as sl
-from saealib.evaluator import EvaluationResult
 
 
 class BatchSphereEvaluator(sl.evaluator.Evaluator):
     def evaluate_batch(self, x, problem):
         x = np.atleast_2d(np.asarray(x, dtype=float))
         values = np.sum(x**2, axis=1)
-        return EvaluationResult(
+        return sl.evaluator.EvaluationResult(
             f=values[:, None],
             g=np.empty((len(x), 0)),
         )
@@ -79,16 +78,16 @@ class BatchSphereEvaluator(sl.evaluator.Evaluator):
 設定ファイルやプリセットが名前でクラスを構築する場合だけ、`@register()`を追加してRegistryに登録します。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import Optimizer, Problem, register, max_fe
 
 
-@register()
+@sl.register()
 class NamedBatchSphereEvaluator(BatchSphereEvaluator):
     pass
 
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.sum(x**2),
     dim=3,
     n_obj=1,
@@ -96,7 +95,7 @@ problem = Problem(
     lb=[-5.0] * 3,
     ub=[5.0] * 3,
 )
-optimizer = Optimizer(problem, termination=max_fe(12))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(12))
 with optimizer.create_runtime(
     seed=0, evaluator=NamedBatchSphereEvaluator()
 ) as runtime:

@@ -133,11 +133,11 @@ The following example is a variable that wraps around at the boundary instead of
 It can be used for a design variable, like an angle, where you want a value exceeding the upper bound to be treated as continuing from the lower bound.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import Variable
 
 
-class PeriodicVariable(Variable):
+class PeriodicVariable(sl.Variable):
     def __init__(self, lb: float, ub: float):
         self._lb = float(lb)
         self._ub = float(ub)

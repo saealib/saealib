@@ -31,9 +31,9 @@ page_type: tutorial
 ここでは例として、`saealib`に組み込まれているZDT1関数を最小化します。
 
 ```python
-from saealib.benchmarks import zdt1
+import saealib as sl
 
-problem = zdt1(n_var=10)
+problem = sl.benchmarks.zdt1(n_var=10)
 ```
 
 `zdt1`は、凸のParetoフロントを持つ2目的ベンチマーク問題を返す`Problem`インスタンスです。
@@ -43,9 +43,9 @@ problem = zdt1(n_var=10)
 `Problem`インスタンスを直接渡すと、その目的数がそのまま使われます。
 
 ```python
-from saealib import minimize
+import saealib as sl
 
-result = minimize(problem, max_fe=200, seed=0)
+result = sl.minimize(problem, max_fe=200, seed=0)
 
 print(result.x.shape)  # (n_pareto, dim)
 print(result.f.shape)  # (n_pareto, n_obj)
@@ -63,9 +63,9 @@ print(result.f.shape)  # (n_pareto, n_obj)
 省略されたコンポーネントは、`create_runtime()`がコピーを準備するときに既定値へ解決されます。
 
 ```python
-from saealib import Optimizer, max_fe
+import saealib as sl
 
-optimizer = Optimizer(problem, termination=max_fe(200))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(200))
 with optimizer.create_runtime(seed=0) as runtime:
     state = runtime.run()
     result = runtime.result()
@@ -95,13 +95,12 @@ Comparatorは`Optimizer(problem, comparator=...)`で渡します。
 明示的に渡したComparatorは既定より優先され、実行状態の`state.comparator`から参照できます。
 
 ```python
-from saealib import Optimizer, max_fe
 import saealib as sl
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     comparator=sl.comparator.Hypervolume(),
-    termination=max_fe(200),
+    termination=sl.max_fe(200),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     state = runtime.run()
@@ -136,10 +135,10 @@ relaxed_x, relaxed_f = result.front(
 任意の目的値配列からParetoフロントを計算するには、`non_dominated_sort`を直接使えます。
 
 ```python
-from saealib.comparator import non_dominated_sort
+import saealib as sl
 
 archive_f = result.ctx.archive.get_array("f")
-ranks, fronts = non_dominated_sort(archive_f, direction=problem.direction)
+ranks, fronts = sl.comparator.non_dominated_sort(archive_f, direction=problem.direction)
 front0_f = archive_f[fronts[0]]  # first non-dominated front
 ```
 

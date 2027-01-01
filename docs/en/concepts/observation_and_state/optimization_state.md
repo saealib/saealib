@@ -73,14 +73,8 @@ Arrays returned by `History.table()`, `History.blocks()`, `History.get()`, and `
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    GenerationEndEvent,
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
@@ -88,15 +82,15 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     initializer=sl.initializer.LHS(8, 4),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 counts = []
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.callbacks.register(
-        GenerationEndEvent,
+        sl.GenerationEndEvent,
         lambda event: counts.append((event.ctx.step, event.ctx.fe, event.ctx.gen)),
     )
     final = runtime.run()

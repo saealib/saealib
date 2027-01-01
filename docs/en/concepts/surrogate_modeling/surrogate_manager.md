@@ -73,30 +73,24 @@ These acquisitions score candidate geometry directly against the archive and do 
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    InequalityConstraint,
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     func=lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
     direction=np.asarray([-1.0]),
     lb=[-1.0, -1.0],
     ub=[1.0, 1.0],
-    constraints=[InequalityConstraint(lambda x: float(x[0] + x[1] - 1.0))],
+    constraints=[sl.InequalityConstraint(lambda x: float(x[0] + x[1] - 1.0))],
 )
 manager = sl.surrogate.manager.Global(
     sl.surrogate.RBF(sl.surrogate.rbf_kernel.Gaussian()), targets=["f", "g"]
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.IndividualBased(0.1, surrogate_manager=manager),
     initializer=sl.initializer.LHS(8, 8),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 runtime = optimizer.create_runtime(seed=0)
 runtime.run()
@@ -149,11 +143,6 @@ Every call of `predict()` during a run applies the declaration to what it return
 ```python
 import numpy as np
 import saealib as sl
-from saealib import AcquisitionResult
-from saealib.surrogate import (
-    PredictedQuantity,
-    SurrogatePrediction,
-)
 
 
 class NearestRankManager(sl.surrogate.manager.SurrogateManager):
@@ -171,8 +160,8 @@ class NearestRankManager(sl.surrogate.manager.SurrogateManager):
         rank = np.argsort(np.argsort(gain)).astype(float)
         distance = np.linalg.norm(candidates_x[:, None] - x[None], axis=2)
         nearest = distance.argmin(axis=1)
-        quantity = PredictedQuantity(value=rank[nearest, None])
-        return SurrogatePrediction(quantities={"rank": quantity})
+        quantity = sl.surrogate.PredictedQuantity(value=rank[nearest, None])
+        return sl.surrogate.SurrogatePrediction(quantities={"rank": quantity})
 
 
 class RankAcquisition(sl.acquisition.AcquisitionFunction):
@@ -191,7 +180,7 @@ class RankAcquisition(sl.acquisition.AcquisitionFunction):
         *,
         prepared=None,
     ):
-        return AcquisitionResult(scores=prediction.quantities["rank"].value[:, 0].copy())
+        return sl.AcquisitionResult(scores=prediction.quantities["rank"].value[:, 0].copy())
 ```
 
 A manager that wraps another manager and returns its predictions unchanged states `"unknown"` for both declarations; every quantity the inner manager returns then carries its own `kind`.
@@ -224,7 +213,6 @@ For a custom archive-based criterion, subclass `sl.acquisition.AcquisitionFuncti
 ```python
 import numpy as np
 import saealib as sl
-from saealib import AcquisitionResult
 
 
 class ConstantAcquisition(sl.acquisition.AcquisitionFunction):
@@ -242,7 +230,7 @@ class ConstantAcquisition(sl.acquisition.AcquisitionFunction):
         *,
         prepared=None,
     ):
-        return AcquisitionResult(scores=np.ones(len(candidates_x)))
+        return sl.AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```
 
 With managers that use `targets`, the same extension points cover rows, models, and acquisitions. A custom `sl.surrogate.rows.RowSelector` returns row numbers into `data.x` from `select(data)`, can read the matching objective columns in `data.f`, and may override `source(data)` to use the population instead of the archive.
@@ -268,7 +256,6 @@ A custom `sl.surrogate.RegressionSurrogate` implements `fit`/`predict`. `check_f
 ```python
 import numpy as np
 import saealib as sl
-from saealib import SurrogatePrediction
 
 
 class MeanSurrogate(sl.surrogate.RegressionSurrogate):
@@ -280,7 +267,7 @@ class MeanSurrogate(sl.surrogate.RegressionSurrogate):
 
     def predict(self, test_x):
         rows = len(np.atleast_2d(test_x))
-        return SurrogatePrediction.objective(np.tile(self.mean, (rows, 1)))
+        return sl.SurrogatePrediction.objective(np.tile(self.mean, (rows, 1)))
 
     def check_fit(self, data):
         return "expects two target columns" if len(data.targets) != 2 else True

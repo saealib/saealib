@@ -19,12 +19,6 @@ import numpy as np
 from opfunu.cec_based import cec2015
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
-from saealib.callback import InitialEvaluationEndEvent, InitialEvaluationStartEvent
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
@@ -32,7 +26,7 @@ logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
 logger = logging.getLogger(__name__)
 
 
-def on_initial_evaluation_start(event: InitialEvaluationStartEvent) -> None:
+def on_initial_evaluation_start(event: sl.callback.InitialEvaluationStartEvent) -> None:
     """Log the number and range of sampled candidates."""
     x = event.candidates_x
     logger.info(
@@ -43,7 +37,7 @@ def on_initial_evaluation_start(event: InitialEvaluationStartEvent) -> None:
     )
 
 
-def on_initial_evaluation_end(event: InitialEvaluationEndEvent) -> None:
+def on_initial_evaluation_end(event: sl.callback.InitialEvaluationEndEvent) -> None:
     """Log archive statistics and count outliers beyond mean + 2*std.
 
     The archive an event carries is read-only; read a column with
@@ -77,7 +71,7 @@ def main():
 
     f1 = cec2015.F12015(ndim=10)
 
-    problem = Problem(
+    problem = sl.Problem(
         func=f1.evaluate,
         dim=dim,
         n_obj=1,
@@ -86,7 +80,7 @@ def main():
         ub=ub,
     )
 
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=sl.initializer.LHS(
             n_init_archive=5 * dim, n_init_population=4 * dim
@@ -97,7 +91,7 @@ def main():
             parent_selection=sl.parent_selection.Sequential(),
             survivor_selection=sl.survivor_selection.Truncation(),
         ),
-        termination=max_fe(200 * dim),
+        termination=sl.max_fe(200 * dim),
         surrogate=sl.surrogate.manager.Local(
             sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()),
             training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=knn),
@@ -109,9 +103,11 @@ def main():
         seed=seed, evaluator=sl.evaluator.Joblib()
     ) as runtime:
         runtime.callbacks.register(
-            InitialEvaluationStartEvent, on_initial_evaluation_start
+            sl.callback.InitialEvaluationStartEvent, on_initial_evaluation_start
         )
-        runtime.callbacks.register(InitialEvaluationEndEvent, on_initial_evaluation_end)
+        runtime.callbacks.register(
+            sl.callback.InitialEvaluationEndEvent, on_initial_evaluation_end
+        )
         runtime.run()
 
 

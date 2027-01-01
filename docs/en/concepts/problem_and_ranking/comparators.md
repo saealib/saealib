@@ -11,10 +11,9 @@ Pass it with `Optimizer(problem, comparator=...)` or replace it at runtime with 
 
 ```python
 import numpy as np
-from saealib import Optimizer, Problem, max_fe
 import saealib as sl
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.array([x[0], 1.0 - x[0]]),
     dim=1,
     n_obj=2,
@@ -22,10 +21,10 @@ problem = Problem(
     lb=[0.0],
     ub=[1.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     comparator=sl.comparator.Hypervolume(),
-    termination=max_fe(5),
+    termination=sl.max_fe(5),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     state = runtime.run()
@@ -79,11 +78,10 @@ A `sl.comparator.Comparator` that derives its full ranking from the population c
 
 ```python
 import numpy as np
-from saealib import Population, PopulationAttribute
 import saealib as sl
 
-population = Population(
-    [PopulationAttribute("f", float, (1,)), PopulationAttribute("cv", float, ())], 3
+population = sl.Population(
+    [sl.PopulationAttribute("f", float, (1,)), sl.PopulationAttribute("cv", float, ())], 3
 )
 population.extend({"f": np.array([[2.0], [1.0], [3.0]]), "cv": np.zeros(3)})
 comparator = sl.comparator.SingleObjective()
@@ -166,12 +164,6 @@ idx_b)` only when the pairwise result cannot be read from the positions in
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    InequalityConstraint,
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 
 class FirstObjectiveComparator(sl.comparator.Comparator):
@@ -186,21 +178,21 @@ class FirstObjectiveComparator(sl.comparator.Comparator):
         return np.argsort(-(values[:, 0] * direction), kind="stable")
 
 
-problem = Problem(
+problem = sl.Problem(
     func=lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
     direction=np.array([-1.0]),
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
-    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+    constraints=[sl.InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.Direct(),
     comparator=FirstObjectiveComparator(),
     initializer=sl.initializer.LHS(12, 8),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     state = runtime.run()

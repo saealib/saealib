@@ -70,16 +70,10 @@ flowchart TD
 
 ```python
 import saealib as sl
-from saealib import (
-    Optimizer,
-    uniform_weight_vectors,
-)
-from saealib.benchmarks import dtlz2
-from saealib.termination import max_fe
 
 
-problem = dtlz2(n_obj=3)
-reference_points = uniform_weight_vectors(n_obj=3, n_divisions=8)
+problem = sl.benchmarks.dtlz2(n_obj=3)
+reference_points = sl.uniform_weight_vectors(n_obj=3, n_divisions=8)
 
 algorithm = sl.algorithm.GA(
     sl.crossover.SBX(prob=1.0, eta=30.0),
@@ -88,12 +82,12 @@ algorithm = sl.algorithm.GA(
     sl.survivor_selection.Truncation(),
 )
 
-opt = Optimizer(
+opt = sl.Optimizer(
     problem,
     comparator=sl.comparator.NSGA3(reference_points),
     algorithm=algorithm,
     strategy=sl.strategy.Direct(),
-    termination=max_fe(3000),
+    termination=sl.termination.max_fe(3000),
 )
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()

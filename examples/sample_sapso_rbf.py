@@ -12,11 +12,6 @@ import logging
 import numpy as np
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
@@ -37,7 +32,7 @@ def main():
     lb = [-5.0] * dim
     ub = [5.0] * dim
 
-    problem = Problem(
+    problem = sl.Problem(
         func=sphere,
         dim=dim,
         n_obj=1,
@@ -50,11 +45,11 @@ def main():
         n_init_population=4 * dim,
     )
     algorithm = sl.algorithm.PSO(w=0.7, c1=1.5, c2=1.5)
-    termination = sl.termination.Termination(max_fe(200 * dim))
+    termination = sl.termination.Termination(sl.max_fe(200 * dim))
     surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
     strategy = sl.strategy.IndividualBased(evaluation_ratio=rsm)
 
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,

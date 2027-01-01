@@ -45,10 +45,9 @@ Evaluatorは独自の非同期統合のために`submit`、`collect`、`acknowle
 Evaluatorは`Optimizer.create_runtime(evaluator=...)`で選択します。
 
 ```python
-from saealib import Optimizer, Problem, max_fe
 import saealib as sl
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float((x[0] - 1.0) ** 2),
     dim=1,
     n_obj=1,
@@ -56,7 +55,7 @@ problem = Problem(
     lb=[-2.0],
     ub=[2.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(12))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(12))
 with optimizer.create_runtime(
     seed=0,
     evaluator=sl.evaluator.Async(sl.evaluator.Serial(), max_workers=2, max_pending=2),
@@ -85,9 +84,9 @@ print(result.fe)
 同じ候補IDを1つの計画の2つのリクエストに含めることはできません。
 
 ```python
-from saealib.evaluation_planner import EvaluationPlan
+import saealib as sl
 
-plan = EvaluationPlan.of(
+plan = sl.evaluation_planner.EvaluationPlan.of(
     [3, 5], replicates=2, metadata={"source": "docs"}
 )
 print(plan.requests[0].candidate_ids.tolist(), plan.requests[0].replicates)
@@ -101,7 +100,6 @@ print(plan.requests[0].candidate_ids.tolist(), plan.requests[0].replicates)
 ```python
 import numpy as np
 import saealib as sl
-from saealib.evaluator import EvaluationResult
 
 
 class ReversedOrderEvaluator(sl.evaluator.Evaluator):
@@ -115,7 +113,7 @@ class ReversedOrderEvaluator(sl.evaluator.Evaluator):
         for i in reversed(range(n)):
             f[i] = problem.evaluate(x[i])
             g[i] = problem.evaluate_constraints(x[i])
-        return EvaluationResult(f=f, g=g)
+        return sl.evaluator.EvaluationResult(f=f, g=g)
 ```
 
 生の値だけを返します。`problem.evaluate()`は生の目的値、`problem.evaluate_constraints()`は生の制約値です。`cv`は実行側が後で最適化の[違反集約](../problem_and_ranking/constraints.md)を使って導出します。

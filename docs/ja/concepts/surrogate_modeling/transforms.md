@@ -30,12 +30,8 @@ page_type: concept
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-)
 
-problem = Problem(
+problem = sl.Problem(
     func=lambda x: (np.log10(x[0]) + 2.0) ** 2 + (x[1] - 3.0) ** 2,
     dim=2,
     n_obj=1,
@@ -44,7 +40,7 @@ problem = Problem(
     ub=[1.0, 10.0],
 )
 surrogate = sl.surrogate.SklearnGPR()
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.IndividualBased(
         surrogate_manager=sl.surrogate.manager.Global(surrogate)

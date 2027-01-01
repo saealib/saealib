@@ -60,15 +60,15 @@ PopulationとArchiveには真偽値の`in_bounds`列もあります。受け取�
 [sl.comparator.NSGA2](../problem_and_ranking/comparators.md)がフロント分割と混雑度距離の計算結果を世代内で使い回す際に、この仕組みを利用しています。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import Population, PopulationAttribute
 
 attrs = [
-    PopulationAttribute("x", np.float64, (2,)),
-    PopulationAttribute("f", np.float64, (1,)),
-    PopulationAttribute("cv", np.float64, ()),
+    sl.PopulationAttribute("x", np.float64, (2,)),
+    sl.PopulationAttribute("f", np.float64, (1,)),
+    sl.PopulationAttribute("cv", np.float64, ()),
 ]
-pop = Population(attrs, init_capacity=4)
+pop = sl.Population(attrs, init_capacity=4)
 pop.append(x=np.array([0.1, 0.2]), f=np.array([1.0]), cv=0.0)
 pop.append(x=np.array([0.3, 0.4]), f=np.array([2.0]), cv=0.0)
 
@@ -98,9 +98,9 @@ pop[0:1]  # a Population containing only the first individual
 `get_knn(x, k)`はkd-tree（初回呼び出し時に遅延構築される）による近傍検索を、問題の単位で行います。[sl.surrogate.manager.Local](../surrogate_modeling/surrogate_manager.md)の既定`training_set`は、変数を[変換しない](../surrogate_modeling/transforms.md)ときにこれを使います。
 
 ```python
-from saealib import Archive
+import saealib as sl
 
-arc = Archive(attrs, init_capacity=4, key_attr="x")
+arc = sl.Archive(attrs, init_capacity=4, key_attr="x")
 arc.add(x=np.array([0.1, 0.2]), f=np.array([1.0]), cv=0.0)
 arc.add(
     x=np.array([0.1, 0.2]), f=np.array([1.0]), cv=0.0

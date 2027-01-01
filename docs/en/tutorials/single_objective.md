@@ -50,9 +50,9 @@ The objective function is defined as a `Callable` that takes a `DIM`-dimensional
 `minimize` is a high-level API that runs an optimization just by specifying `dim`, `lb`, and `ub`.
 
 ```python
-from saealib import minimize
+import saealib as sl
 
-result = minimize(expensive_func, dim=DIM, lb=LB, ub=UB, seed=0)
+result = sl.minimize(expensive_func, dim=DIM, lb=LB, ub=UB, seed=0)
 
 print(result.x)  # optimal design variables  shape: (dim,)
 print(result.f)  # optimal objective value  shape: (n_obj,)

@@ -17,12 +17,8 @@ Passing multiple conditions to the constructor is equivalent to `any_of`, descri
 
 ```python
 import saealib as sl
-from saealib import (
-    max_fe,
-    max_gen,
-)
 
-termination = sl.termination.Termination(max_fe(2000), max_gen(100))
+termination = sl.termination.Termination(sl.max_fe(2000), sl.max_gen(100))
 ```
 
 Class methods are also available.
@@ -114,11 +110,11 @@ with optimizer.create_runtime(seed=0) as runtime:
 `value` (on `max_fe`, `max_gen`, `max_steps`, `f_target`) and `window`/`tol` (on `stalled`) are runtime parameters: a controller or `runtime.request` can change them at a commit point, and the change applies from the next observation the run consults. Counts accept an integer or integral float and are stored as integers: `max_fe`, `max_gen`, and `max_steps` require >= 0, `stalled` requires `window` >= 1, and `tol` must be finite and >= 0; `f_target` refuses NaN. A change of several parameters validates all of them before assigning any. Invalid constructor values and parameter writes raise `ValidationError` naming the parameter, value, and allowed range.
 
 ```python
-from saealib import SetParameter
+import saealib as sl
 
 # Termination(max_fe(100) | stalled(10)) placed on the root optimizer
-SetParameter("termination.conditions[0].left", "value", 200)
-SetParameter("termination.conditions[0].right", "window", 20)
+sl.SetParameter("termination.conditions[0].left", "value", 200)
+sl.SetParameter("termination.conditions[0].right", "window", 20)
 ```
 
 Queue the command with `runtime.request(...)` or return it from a `sl.controller.Controller.decide()` method. The construction configuration and the registry spec of the condition follow the change; a write to any other name is refused and leaves the values and the history untouched.
@@ -131,7 +127,6 @@ A plain function returning `OptimizationState -> bool` is automatically converte
 
 ```python
 import saealib as sl
-from saealib import max_fe
 
 
 def my_condition(ctx):
@@ -139,7 +134,7 @@ def my_condition(ctx):
     return f is not None and len(f) > 0 and f.min() < 1e-6
 
 
-termination = sl.termination.Termination(max_fe(2000), my_condition)
+termination = sl.termination.Termination(sl.max_fe(2000), my_condition)
 ```
 
 The example reads every archived objective value, including infeasible rows; when the problem has constraints, `f.min()` is not the best feasible objective. Decide feasibility from the constraint definitions (or from `ctx.problem.constraints`) when writing a custom condition.
@@ -151,11 +146,11 @@ Multiple conditions can be combined declaratively via operators.
 Each operator result is a component that holds its operands as children, in the order written; there is no flattening, and an operand shared between two positions is not copied.
 
 ```python
-from saealib import max_fe, max_gen, stalled
+import saealib as sl
 
-both = max_fe(2000) & max_gen(100)  # continues until both are met
-either = max_gen(100) | max_fe(2000)  # stops on whichever comes first
-not_stalled = ~stalled(20)  # while not stalled
+both = sl.max_fe(2000) & sl.max_gen(100)  # continues until both are met
+either = sl.max_gen(100) | sl.max_fe(2000)  # stops on whichever comes first
+not_stalled = ~sl.stalled(20)  # while not stalled
 ```
 
 OR evaluates the right operand when the left is false, and AND evaluates it when the left is true, so an operand shared by two positions (for example `condition | condition`) is evaluated in the left position first and in the right position only when OR finds the left false or AND finds it true.

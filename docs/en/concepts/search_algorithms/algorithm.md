@@ -147,11 +147,6 @@ The following example implements a minimal algorithm that proposes copies of the
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 
 class Requeue(sl.algorithm.Algorithm):
@@ -178,7 +173,7 @@ class Requeue(sl.algorithm.Algorithm):
         return offspring.extract(order)
 
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
@@ -186,11 +181,11 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     algorithm=Requeue(),
     initializer=sl.initializer.LHS(8, 4),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.run()

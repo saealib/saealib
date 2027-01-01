@@ -69,18 +69,13 @@ $\mu(x)$ を最小化空間に変換したうえで符号反転すると $-(\mu(
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-)
-from saealib.termination import max_fe
 
 
 def sphere(x: np.ndarray) -> float:
     return np.sum(x**2)
 
 
-problem = Problem(sphere, dim=5, lb=[-5] * 5, ub=[5] * 5, n_obj=1, direction=[-1])
+problem = sl.Problem(sphere, dim=5, lb=[-5] * 5, ub=[5] * 5, n_obj=1, direction=[-1])
 
 algorithm = sl.algorithm.GA(
     sl.crossover.BLXAlpha(prob=0.7, alpha=0.4),
@@ -91,13 +86,13 @@ algorithm = sl.algorithm.GA(
 surrogate_manager = sl.surrogate.manager.Global(sl.surrogate.SklearnGPR())
 strategy = sl.strategy.IndividualBased(evaluation_ratio=0.2)
 
-opt = Optimizer(
+opt = sl.Optimizer(
     problem,
     algorithm=algorithm,
     surrogate=surrogate_manager,
     acquisition=sl.acquisition.LowerConfidenceBound(kappa=2.0),
     strategy=strategy,
-    termination=max_fe(200),
+    termination=sl.termination.max_fe(200),
 )
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()

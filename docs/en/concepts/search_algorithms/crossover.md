@@ -131,7 +131,6 @@ The example uses `PermutationBatch` rows:
 ```python
 import numpy as np
 import saealib as sl
-from saealib.population.genome import PermutationBatch
 
 
 class ReverseParentsCrossover(sl.crossover.Crossover):
@@ -142,10 +141,10 @@ class ReverseParentsCrossover(sl.crossover.Crossover):
 
     def crossover_genomes(self, parents, *, n_pair, n_parents, rng=None):
         rows = parents.array.reshape(n_pair, n_parents, -1)[:, ::-1, :]
-        return PermutationBatch(rows.reshape(-1, rows.shape[-1]), length=parents.length)
+        return sl.population.genome.PermutationBatch(rows.reshape(-1, rows.shape[-1]), length=parents.length)
 
 
-parents = PermutationBatch([[0, 1, 2], [2, 1, 0]], length=3)
+parents = sl.population.genome.PermutationBatch([[0, 1, 2], [2, 1, 0]], length=3)
 children = ReverseParentsCrossover().crossover_genomes(
     parents, n_pair=1, n_parents=2, rng=None
 )

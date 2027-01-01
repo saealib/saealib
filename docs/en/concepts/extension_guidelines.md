@@ -93,15 +93,8 @@ When the replaced algorithm is a `sl.algorithm.PSO`, a particle without a value 
 
 ```python
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    ReplaceComponent,
-    max_fe,
-)
-from saealib.execution.step_status import StepStatus
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(sum(v * v for v in x)),
     dim=2,
     n_obj=1,
@@ -109,11 +102,11 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(12))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(12))
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.step()
-    runtime.request(ReplaceComponent("strategy.algorithm", sl.algorithm.PSO()))
-    while runtime.step() is not StepStatus.FINISHED:
+    runtime.request(sl.ReplaceComponent("strategy.algorithm", sl.algorithm.PSO()))
+    while runtime.step() is not sl.execution.step_status.StepStatus.FINISHED:
         pass
 ```
 
@@ -141,11 +134,10 @@ Adding `@register()` to a custom `sl.algorithm.Algorithm`/`sl.surrogate.Surrogat
 A name that another class holds raises `ValidationError`. Defining the same class again, for example by running a notebook cell twice, replaces the entry.
 
 ```python
-from saealib import register
 import saealib as sl
 
 
-@register()
+@sl.register()
 class MyCustomSurrogate(sl.surrogate.Surrogate):
     def __init__(self, alpha: float = 1.0):
         self.alpha = alpha
@@ -153,7 +145,7 @@ class MyCustomSurrogate(sl.surrogate.Surrogate):
     ...
 ```
 
-`get`/`build`/`to_spec` are not exposed from saealib's top level; import them directly from `saealib.registry`.
+`get`, `build`, and `to_spec` are not exposed at the top level; use `sl.registry.get`, `sl.registry.build`, and `sl.registry.to_spec`.
 
 **`get(name)`**: Resolves a registered name, a built-in public module-qualified name, or, if unregistered, a dotted path in `"module.submodule.ClassName"` form.
 
@@ -169,11 +161,11 @@ For an `Optimizer`, `to_spec()` and `save_preset()` write the shared start value
 Saved preset YAML documents use `schema_version: 4`. `load_preset()`, `minimize()`, `maximize()`, and experiment configuration read saved schema versions 1 to 3 and replace component names and the `feedback_builder` key used in those versions with the current names once at the read boundary before validation; everything after that step sees only the current form and the `$literal` wrappers written by `save_preset()`. Saving a preset always writes schema version 4. Only names are repaired: an argument or behaviour that has changed still raises its normal error.
 
 ```python
-from saealib.registry import build, get, to_spec
+import saealib as sl
 
-obj = build({"type": "MyCustomSurrogate", "params": {"alpha": 2.0}})
-get("MyCustomSurrogate")  # -> the MyCustomSurrogate class
-to_spec(obj)  # -> {"type": "MyCustomSurrogate", "params": {"alpha": 2.0}}
+obj = sl.registry.build({"type": "MyCustomSurrogate", "params": {"alpha": 2.0}})
+sl.registry.get("MyCustomSurrogate")  # -> the MyCustomSurrogate class
+sl.registry.to_spec(obj)  # -> {"type": "MyCustomSurrogate", "params": {"alpha": 2.0}}
 ```
 
 ## Which mechanism to use

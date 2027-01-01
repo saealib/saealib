@@ -67,12 +67,9 @@ flowchart TD
 
 ```python
 import saealib as sl
-from saealib import Optimizer
-from saealib.benchmarks import zdt1
-from saealib.termination import max_fe
 
 
-problem = zdt1(n_var=10)
+problem = sl.benchmarks.zdt1(n_var=10)
 
 algorithm = sl.algorithm.GA(
     sl.crossover.SBX(prob=0.9, eta=20.0),
@@ -82,12 +79,12 @@ algorithm = sl.algorithm.GA(
 )
 evaluator = sl.evaluator.Serial()
 
-opt = Optimizer(
+opt = sl.Optimizer(
     problem,
     comparator=sl.comparator.Hypervolume(),
     algorithm=algorithm,
     strategy=sl.strategy.SteadyState(),
-    termination=max_fe(2000),
+    termination=sl.termination.max_fe(2000),
 )
 with opt.create_runtime(seed=0, evaluator=evaluator) as runtime:
     runtime.run()

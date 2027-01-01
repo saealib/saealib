@@ -46,13 +46,8 @@ SEED = 0
 
 ```python
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     func=expensive_func,
     dim=DIM,
     n_obj=1,

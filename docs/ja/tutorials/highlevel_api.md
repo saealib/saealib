@@ -20,15 +20,15 @@ page_type: tutorial
 目的関数を受け取る高レベルAPIでは、`dim`、`lb`、`ub` を同時に渡します。 目的関数は、設計変数の配列を受け取り、スカラーまたは目的数に対応する配列を返します。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-result = minimize(
+result = sl.minimize(
     objective,
     dim=3,
     lb=[-5.0, -5.0, -5.0],

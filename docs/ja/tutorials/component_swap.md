@@ -38,15 +38,15 @@ importの方針は[Canonical Imports](../api/imports.md)にまとめています
 高レベルAPIでは、`algorithm`、`surrogate`、`strategy`に文字列またはインスタンスを渡します。利用できる文字列は、アルゴリズムが`"GA"`と`"PSO"`、Surrogateが`"rbf"`、Strategyが`"ib"`、`"gb"`、`"ps"`です。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-result = minimize(
+result = sl.minimize(
     objective,
     dim=3,
     lb=[-5.0] * 3,
@@ -68,18 +68,13 @@ Surrogate単体のインスタンスは内部で既定のサロゲートマネ�
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-problem = Problem(
+problem = sl.Problem(
     objective,
     dim=3,
     n_obj=1,
@@ -89,11 +84,11 @@ problem = Problem(
 )
 manager = sl.surrogate.manager.Global(sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()))
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     surrogate=manager,
     acquisition=sl.acquisition.MeanPrediction(),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 ```
 

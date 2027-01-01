@@ -77,15 +77,12 @@ flowchart TD
 
 ```python
 import saealib as sl
-from saealib import Optimizer
-from saealib.benchmarks import zdt1
-from saealib.termination import max_fe
 
 
 N = 30  # offspring per generation, and the initial candidate pool size
 N_BAR = 20  # SPEA2 external archive size
 
-problem = zdt1(n_var=10)
+problem = sl.benchmarks.zdt1(n_var=10)
 
 algorithm = sl.algorithm.GA(
     sl.crossover.SBX(prob=0.9, eta=20.0),
@@ -94,13 +91,13 @@ algorithm = sl.algorithm.GA(
     sl.survivor_selection.Truncation(),
 )
 
-opt = Optimizer(
+opt = sl.Optimizer(
     problem,
     comparator=sl.comparator.SPEA2(),
     initializer=sl.initializer.LHS(n_init_archive=N, n_init_population=N_BAR),
     algorithm=algorithm,
     strategy=sl.strategy.Direct(n_offspring=N),
-    termination=max_fe(2000),
+    termination=sl.termination.max_fe(2000),
 )
 with opt.create_runtime(seed=0) as runtime:
     runtime.run()

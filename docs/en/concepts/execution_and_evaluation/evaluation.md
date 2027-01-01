@@ -49,10 +49,9 @@ The runtime enforces `max_pending`: it reads the limit from `evaluation_limits` 
 Select the evaluator with `Optimizer.create_runtime(evaluator=...)`:
 
 ```python
-from saealib import Optimizer, Problem, max_fe
 import saealib as sl
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float((x[0] - 1.0) ** 2),
     dim=1,
     n_obj=1,
@@ -60,7 +59,7 @@ problem = Problem(
     lb=[-2.0],
     ub=[2.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(12))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(12))
 with optimizer.create_runtime(
     seed=0,
     evaluator=sl.evaluator.Async(sl.evaluator.Serial(), max_workers=2, max_pending=2),
@@ -87,9 +86,9 @@ A successful evaluation from a step whose application later fails is not discard
 The same candidate ID cannot appear in two requests of one plan.
 
 ```python
-from saealib.evaluation_planner import EvaluationPlan
+import saealib as sl
 
-plan = EvaluationPlan.of(
+plan = sl.evaluation_planner.EvaluationPlan.of(
     [3, 5], replicates=2, metadata={"source": "docs"}
 )
 print(plan.requests[0].candidate_ids.tolist(), plan.requests[0].replicates)
@@ -103,7 +102,6 @@ For non-vector Genomes, define the payload passed to the evaluation function wit
 ```python
 import numpy as np
 import saealib as sl
-from saealib.evaluator import EvaluationResult
 
 
 class ReversedOrderEvaluator(sl.evaluator.Evaluator):
@@ -117,7 +115,7 @@ class ReversedOrderEvaluator(sl.evaluator.Evaluator):
         for i in reversed(range(n)):
             f[i] = problem.evaluate(x[i])
             g[i] = problem.evaluate_constraints(x[i])
-        return EvaluationResult(f=f, g=g)
+        return sl.evaluator.EvaluationResult(f=f, g=g)
 ```
 
 Return raw values only: `problem.evaluate()` is the raw objective and `problem.evaluate_constraints()` is the raw constraint vector. The runtime derives `cv` later with the optimizer's [violation aggregator](../problem_and_ranking/constraints.md).

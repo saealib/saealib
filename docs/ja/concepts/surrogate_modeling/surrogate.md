@@ -143,7 +143,6 @@ logged = base.with_post_fit(log_fit)
 ```python
 import numpy as np
 import saealib as sl
-from saealib import SurrogatePrediction
 
 
 class NearestNeighborSurrogate(sl.surrogate.RegressionSurrogate):
@@ -158,7 +157,7 @@ class NearestNeighborSurrogate(sl.surrogate.RegressionSurrogate):
         dists = np.linalg.norm(self.train_x[None, :, :] - test_x[:, None, :], axis=2)
         nearest = dists.argmin(axis=1)
         value = self.train_y[nearest]
-        return SurrogatePrediction.objective(value)
+        return sl.SurrogatePrediction.objective(value)
 ```
 
 ## 不確実性対応表

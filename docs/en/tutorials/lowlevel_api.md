@@ -24,15 +24,15 @@ Every component is optional.
 Nothing runs when the `Optimizer` is built: `create_runtime()` copies it, fills in what is missing, and validates the configuration, and the run starts when you step the runtime.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import Optimizer, Problem, max_fe
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-problem = Problem(
+problem = sl.Problem(
     objective,
     dim=3,
     n_obj=1,
@@ -41,7 +41,7 @@ problem = Problem(
     ub=[5.0] * 3,
 )
 
-optimizer = Optimizer(problem, termination=max_fe(100))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(100))
 ```
 
 The constructor takes `strategy`, `initializer`, `termination`, and `comparator`.
@@ -61,15 +61,10 @@ The acquisition function is a separate argument; do not treat the two as the sam
 import numpy as np
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 DIM = 10
 
-problem = Problem(
+problem = sl.Problem(
     objective,
     dim=DIM,
     n_obj=1,
@@ -90,14 +85,14 @@ surrogate_manager = sl.surrogate.manager.Local(
     training_set=sl.surrogate.training_set.KNNObjective(n_neighbors=50),
 )
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     initializer=sl.initializer.LHS(n_init_archive=5 * DIM, n_init_population=4 * DIM),
     algorithm=algorithm,
     surrogate=surrogate_manager,
     acquisition=sl.acquisition.MeanPrediction(),
     strategy=sl.strategy.IndividualBased(evaluation_ratio=0.1),
-    termination=max_fe(500),
+    termination=sl.max_fe(500),
 )
 
 with optimizer.create_runtime(seed=0) as runtime:
@@ -121,12 +116,8 @@ The run ends as soon as any one of the listed conditions is met (logical OR).
 
 ```python
 import saealib as sl
-from saealib import (
-    max_fe,
-    max_gen,
-)
 
-termination = sl.termination.Termination(max_fe(500), max_gen(200))
+termination = sl.termination.Termination(sl.max_fe(500), sl.max_gen(200))
 ```
 
 You can also add a custom condition with a lambda.

@@ -22,15 +22,15 @@ The high-level API accepts `dim`, `lb`, and `ub` together with the objective fun
 The objective function receives an array of design variables and returns a scalar or an array with one value per objective.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-result = minimize(
+result = sl.minimize(
     objective,
     dim=3,
     lb=[-5.0, -5.0, -5.0],

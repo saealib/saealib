@@ -4,11 +4,6 @@ import numpy as np
 from opfunu.cec_based import cec2015
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
@@ -27,7 +22,7 @@ def main():
     # benchmark function
     f1 = cec2015.F12015(ndim=10)
 
-    problem = Problem(
+    problem = sl.Problem(
         func=f1.evaluate,
         dim=dim,
         n_obj=1,
@@ -45,11 +40,11 @@ def main():
         parent_selection=sl.parent_selection.Sequential(),
         survivor_selection=sl.survivor_selection.Truncation(),
     )
-    termination = sl.termination.Termination(max_fe(200 * dim))
+    termination = sl.termination.Termination(sl.max_fe(200 * dim))
     surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
     strategy = sl.strategy.IndividualBased(evaluation_ratio=rsm)
 
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,

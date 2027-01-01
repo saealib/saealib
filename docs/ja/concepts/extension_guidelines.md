@@ -93,15 +93,8 @@ class MySelection(sl.parent_selection.ParentSelection):
 
 ```python
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    ReplaceComponent,
-    max_fe,
-)
-from saealib.execution.step_status import StepStatus
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(sum(v * v for v in x)),
     dim=2,
     n_obj=1,
@@ -109,11 +102,11 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(12))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(12))
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.step()
-    runtime.request(ReplaceComponent("strategy.algorithm", sl.algorithm.PSO()))
-    while runtime.step() is not StepStatus.FINISHED:
+    runtime.request(sl.ReplaceComponent("strategy.algorithm", sl.algorithm.PSO()))
+    while runtime.step() is not sl.execution.step_status.StepStatus.FINISHED:
         pass
 ```
 
@@ -141,11 +134,10 @@ with optimizer.create_runtime(seed=0) as runtime:
 別のクラスが使っている名前を登録すると`ValidationError`が発生します。ノートブックのセルの再実行のように同じクラスを定義し直した場合は、登録が置き換わります。
 
 ```python
-from saealib import register
 import saealib as sl
 
 
-@register()
+@sl.register()
 class MyCustomSurrogate(sl.surrogate.Surrogate):
     def __init__(self, alpha: float = 1.0):
         self.alpha = alpha
@@ -153,7 +145,7 @@ class MyCustomSurrogate(sl.surrogate.Surrogate):
     ...
 ```
 
-`get`/`build`/`to_spec`はトップレベルには公開されていないため、`saealib.registry`から直接importします。
+`get`、`build`、`to_spec`はトップレベルには公開されていないため、`sl.registry.get`、`sl.registry.build`、`sl.registry.to_spec`を使います。
 
 **`get(name)`**：登録済みの名前、組み込みの公開モジュール修飾名、または未登録なら`"module.submodule.ClassName"`形式のドット付きパスを解決します。
 
@@ -168,11 +160,11 @@ spec内の値が入れ子のspecなら再帰的に構築します。
 保存するプリセットYAMLは`schema_version: 4`を使います。`load_preset()`、`minimize()`、`maximize()`、実験設定は、保存されたスキーマバージョン1〜3を読み込み、検証の前に読み込み境界で、そのバージョンで使われていたコンポーネント名と`feedback_builder`キーを現在の名前に一度だけ置き換えます。その後の処理は現在の形と`save_preset()`が書く`$literal`ラッパーだけを扱います。プリセットの保存は常にスキーマバージョン4を書きます。直すのは名前だけで、変更された引数や振る舞いは従来どおり通常のエラーになります。
 
 ```python
-from saealib.registry import build, get, to_spec
+import saealib as sl
 
-obj = build({"type": "MyCustomSurrogate", "params": {"alpha": 2.0}})
-get("MyCustomSurrogate")  # -> the MyCustomSurrogate class
-to_spec(obj)  # -> {"type": "MyCustomSurrogate", "params": {"alpha": 2.0}}
+obj = sl.registry.build({"type": "MyCustomSurrogate", "params": {"alpha": 2.0}})
+sl.registry.get("MyCustomSurrogate")  # -> the MyCustomSurrogate class
+sl.registry.to_spec(obj)  # -> {"type": "MyCustomSurrogate", "params": {"alpha": 2.0}}
 ```
 
 ## どの機構を使うか

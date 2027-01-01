@@ -11,11 +11,6 @@ from contextlib import ExitStack
 import numpy as np
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 DIMENSION = 4
 COORDINATE_BLOCKS = ((0, 1), (2, 3))
@@ -45,13 +40,15 @@ class SharedVector:
         self.values[list(coordinates)] = values
 
 
-def make_block_problem(shared: SharedVector, coordinates: tuple[int, ...]) -> Problem:
+def make_block_problem(
+    shared: SharedVector, coordinates: tuple[int, ...]
+) -> sl.Problem:
     """Build a block problem that evaluates candidates in shared context."""
 
     def evaluate(row):
         return np.array([sphere_value(shared.candidate(coordinates, row))], np.float64)
 
-    return Problem(
+    return sl.Problem(
         func=evaluate,
         dim=len(coordinates),
         n_obj=1,
@@ -63,13 +60,13 @@ def make_block_problem(shared: SharedVector, coordinates: tuple[int, ...]) -> Pr
 
 def make_block_optimizer(
     shared: SharedVector, coordinates: tuple[int, ...], seed: int
-) -> Optimizer:
+) -> sl.Optimizer:
     """Build one optimizer for a disjoint coordinate block."""
-    return Optimizer(
+    return sl.Optimizer(
         make_block_problem(shared, coordinates),
         initializer=sl.initializer.LHS(4, len(coordinates), seed),
         strategy=sl.strategy.Direct(n_offspring=4, algorithm=sl.algorithm.PSO()),
-        termination=max_fe(EVALUATION_BUDGET),
+        termination=sl.max_fe(EVALUATION_BUDGET),
     )
 
 

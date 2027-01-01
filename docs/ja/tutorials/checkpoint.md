@@ -24,11 +24,6 @@ page_type: guide
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 
 def expensive_func(x):
@@ -38,7 +33,7 @@ def expensive_func(x):
 DIM = 10
 SEED = 0
 
-problem = Problem(
+problem = sl.Problem(
     func=expensive_func,
     dim=DIM,
     n_obj=1,
@@ -62,13 +57,13 @@ def build_optimizer(max_fe_value):
         surrogate_manager=manager,
         acquisition=sl.acquisition.MeanPrediction(),
     )
-    return Optimizer(
+    return sl.Optimizer(
         problem,
         strategy=strategy,
         initializer=sl.initializer.LHS(
             n_init_archive=5 * DIM, n_init_population=4 * DIM, seed=SEED
         ),
-        termination=max_fe(max_fe_value),
+        termination=sl.max_fe(max_fe_value),
     )
 
 

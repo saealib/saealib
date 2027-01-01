@@ -31,10 +31,9 @@ Componentは、設定可能なオブジェクトと、それを実行する側�
 ```python
 import numpy as np
 import saealib as sl
-from saealib import runtime_parameters
 
 
-@runtime_parameters("step_scale")
+@sl.runtime_parameters("step_scale")
 class ScaledMutation(sl.mutation.Mutation):
     def __init__(self, base_scale=0.1):
         self.base_scale = base_scale
@@ -164,7 +163,6 @@ with optimizer.create_runtime(seed=0) as runtime:
 ```python
 import numpy as np
 import saealib as sl
-from saealib.strategy import Proposal
 
 
 class OffsetMutation(sl.mutation.Polynomial):
@@ -207,7 +205,7 @@ class LocalSearch(sl.strategy.OptimizationStrategy):
                 given.tree.root.strategy.algorithm.mutation.last_offset,
                 kept.tree.root.strategy.algorithm.mutation.last_offset,
             )
-        return Proposal(candidates=population.empty_like())
+        return sl.strategy.Proposal(candidates=population.empty_like())
 
     def apply_results(self, results, population, archive, *, comparator=None):
         return population

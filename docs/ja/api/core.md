@@ -8,6 +8,7 @@ page_type: reference
 
 `sl.core`は高度な拡張向けの共有フレームワーク型と補助関数をまとめます。
 公開経路はここだけで、ルートパッケージからは再公開されません。
+`sl.core.CandidateIds`は候補ID配列のための`numpy.ndarray`の別名です。
 
 ```{eval-rst}
 .. autosummary::
@@ -17,7 +18,6 @@ page_type: reference
    saealib.core.ArchiveMixin
    saealib.core.Attribute
    saealib.core.BoundsService
-   saealib.core.CandidateIds
    saealib.core.CloneService
    saealib.core.ComparisonService
    saealib.core.ComponentReference

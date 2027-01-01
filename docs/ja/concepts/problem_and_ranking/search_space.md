@@ -18,7 +18,7 @@ page_type: concept
 `FeatureEncoder` は `saealib.space.FeatureEncoder` として公開される `Protocol` です。
 `FeatureEncoder` は `SearchSpace.services` にサービスとして登録・解決され、代理モデルが学習できる特徴を決めます。
 `FeatureEncoder` はAdapterインスタンスではありません。
-公開importは `from saealib.space import FeatureEncoder` です。
+`sl.space.FeatureEncoder`を使います。
 
 ## SearchSpaceが保持するもの
 
@@ -41,7 +41,7 @@ page_type: concept
 `PermutationSpace`と`SequenceSpace`は組み込みの既定エンコーダを使い、エンコーディングがサロゲートの学習対象を決めることを示して、明示選択を勧めるWARNINGを報告します。
 このWARNINGは実行を妨げません。
 `ObjectSpace`と独自の空間にはエンコーダを推測して割り当てないため、選択した戦略が必要とする場合は空間が提供します。
-`encode_features()`を直接呼ぶ場合も、組み込み空間では同じ既定値を使い、その選択をPythonの`UserWarning`で知らせます。対応する既定値がない独自空間では、引き続き明示エンコーダが必要です。
+対応する既定値がない独自空間では、引き続き明示エンコーダが必要です。
 構造化診断は`optimizer.diagnose()`で確認できます。`Optimizer.validate()`はERRORだけを返すため、INFOとWARNINGは診断ストリームで確認します。
 
 ## SearchSpaceの拡張

@@ -142,8 +142,6 @@ The example reverses each permutation row:
 ```python
 import numpy as np
 import saealib as sl
-from saealib.population.genome import PermutationBatch
-from saealib.space import PermutationSpace
 
 
 class ReverseMutation(sl.mutation.Mutation):
@@ -158,12 +156,12 @@ class ReverseMutation(sl.mutation.Mutation):
 
     def mutate_genomes(self, candidates, *, rng=None, space):
         rows = candidates.array[:, ::-1]
-        return PermutationBatch(rows, length=space.length)
+        return sl.population.genome.PermutationBatch(rows, length=space.length)
 
 
-candidates = PermutationBatch([[0, 1, 2], [2, 1, 0]], length=3)
+candidates = sl.population.genome.PermutationBatch([[0, 1, 2], [2, 1, 0]], length=3)
 mutated = ReverseMutation().mutate_genomes(
-    candidates, rng=None, space=PermutationSpace(3)
+    candidates, rng=None, space=sl.space.PermutationSpace(3)
 )
 print(mutated.array.tolist())
 ```

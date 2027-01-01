@@ -56,15 +56,19 @@ Review algorithm configurations and sources.
 :link-type: doc
 Browse the public API.
 :::
+:::{grid-item-card} {fa}`arrow-right-arrow-left;sd-mr-1` Migration guide
+:link: migration
+:link-type: doc
+Map earlier names, arguments, and settings to the current API.
+:::
 ::::
 
 ## Minimal example
 
 ```python
-from saealib import minimize
-from saealib.benchmarks import rastrigin
+import saealib as sl
 
-result = minimize(rastrigin(n_var=10), max_fe=300, seed=0)
+result = sl.minimize(sl.benchmarks.rastrigin(n_var=10), max_fe=300, seed=0)
 print(result.x, result.f)
 ```
 
@@ -82,6 +86,7 @@ tutorials/index
 concepts/index
 framework/index
 algorithms/index
+migration
 references
 api/index
 ```

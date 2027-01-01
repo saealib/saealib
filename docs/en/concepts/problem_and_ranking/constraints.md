@@ -31,7 +31,6 @@ Per-constraint classification models are not bundled; write a `sl.surrogate.trai
 ```python
 import numpy as np
 import saealib as sl
-from saealib.surrogate.training_set import TrainingData
 
 
 class ConstraintFeasibilitySet(sl.surrogate.training_set.TrainingSet):
@@ -58,7 +57,7 @@ class ConstraintFeasibilitySet(sl.surrogate.training_set.TrainingSet):
         labels = np.array(
             [float(constraint.violation_from_value(value) == 0.0) for value in values]
         )
-        return TrainingData(
+        return sl.surrogate.training_set.TrainingData(
             train_x=archive.get_array("x"),
             train_y=labels[:, None],
         )
@@ -118,21 +117,15 @@ A plain function works:
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    InequalityConstraint,
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     func=lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
     direction=np.array([-1.0]),
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
-    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+    constraints=[sl.InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
 )
 
 
@@ -141,11 +134,11 @@ def squared_sum(violations, x, g):
     return np.sum(violations**2, axis=1)
 
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.Direct(),
     initializer=sl.initializer.LHS(12, 8),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
     violation_aggregator=squared_sum,
 )
 with optimizer.create_runtime(seed=0) as runtime:
@@ -173,13 +166,6 @@ Because `violations` already applies the equality tolerance, an equality inside 
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    EqualityConstraint,
-    InequalityConstraint,
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 
 class EpsilonAggregation(sl.problem.ViolationAggregator):
@@ -188,14 +174,14 @@ class EpsilonAggregation(sl.problem.ViolationAggregator):
         total = np.zeros(len(g))
         for column, constraint in enumerate(self.problem.constraints):
             raw = g[:, column]
-            if isinstance(constraint, EqualityConstraint):
+            if isinstance(constraint, sl.EqualityConstraint):
                 total += np.abs(raw)
             else:
                 total += np.maximum(0.0, raw - constraint.threshold) ** 2
         return total
 
 
-problem = Problem(
+problem = sl.Problem(
     func=lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
@@ -203,15 +189,15 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
     constraints=[
-        InequalityConstraint(lambda x: 1.0 - float(np.sum(x))),
-        EqualityConstraint(lambda x: float(x[0] - x[1]), tolerance=1e-4),
+        sl.InequalityConstraint(lambda x: 1.0 - float(np.sum(x))),
+        sl.EqualityConstraint(lambda x: float(x[0] - x[1]), tolerance=1e-4),
     ],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.Direct(),
     initializer=sl.initializer.LHS(12, 8),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
     violation_aggregator=EpsilonAggregation(),
 )
 ```
@@ -294,21 +280,15 @@ one-objective problem with an extra violation column runs as a two-objective Par
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    InequalityConstraint,
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     func=lambda x: np.asarray([float(np.sum(np.asarray(x) ** 2))]),
     dim=2,
     n_obj=1,
     direction=np.array([-1.0]),
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
-    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+    constraints=[sl.InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
 )
 
 
@@ -321,14 +301,14 @@ class ViolationAsObjective(sl.comparator.constraint_rule.ConstraintRule):
         return np.zeros(len(cv)), np.column_stack([f, cv])
 
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.Direct(),
     comparator=sl.comparator.NSGA2(
         constraint_rule=ViolationAsObjective(),
     ),
     initializer=sl.initializer.LHS(12, 8),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     state = runtime.run()
@@ -349,28 +329,19 @@ updates them at commit points with `SetParameter` on
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    InequalityConstraint,
-    Optimizer,
-    Problem,
-    SetParameter,
-    max_fe,
-)
-from saealib.core import Position
-from saealib.component import runtime_parameters
 
-problem = Problem(
+problem = sl.Problem(
     func=lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
     direction=np.array([-1.0]),
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
-    constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+    constraints=[sl.InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
 )
 
 
-@runtime_parameters("lam", "mu")
+@sl.component.runtime_parameters("lam", "mu")
 class AugmentedLagrangian(sl.comparator.constraint_rule.ConstraintRule):
     def __init__(self, lam, mu=1.0):
         self.lam = np.asarray(lam, dtype=float)
@@ -393,23 +364,23 @@ class UpdateMultipliers(sl.controller.Controller):
     def decide(self, state):
         if state.gen == 0 or state.gen % self.every:
             return ()
-        rule = state.tree[Position.parse("comparator.constraint_rule")]
+        rule = state.tree[sl.core.Position.parse("comparator.constraint_rule")]
         archive = state.archive.extract(np.arange(len(state.archive)))
         best = int(state.comparator.sort_population(archive)[0])
         g = np.asarray(archive.get_array("g")[best], dtype=float)
         thresholds = np.array([c.threshold for c in state.problem.constraints])
         lam = np.maximum(0.0, rule.lam + rule.mu * (g - thresholds))
-        return (SetParameter("comparator.constraint_rule", "lam", lam),)
+        return (sl.SetParameter("comparator.constraint_rule", "lam", lam),)
 
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.Direct(),
     comparator=sl.comparator.SingleObjective(
         constraint_rule=AugmentedLagrangian([0.0]),
     ),
     initializer=sl.initializer.LHS(20, 20),
-    termination=max_fe(400),
+    termination=sl.max_fe(400),
 )
 runtime = optimizer.create_runtime(seed=0)
 runtime.add_controller(UpdateMultipliers(every=1))

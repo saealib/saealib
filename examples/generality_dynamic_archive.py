@@ -9,10 +9,6 @@ problem evaluates them again.
 import numpy as np
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    max_fe,
-)
 
 try:
     from examples._support import reference_problem
@@ -36,11 +32,11 @@ class StoredSolutions(sl.initializer.Initializer):
 
 def run_environment(shift: float, seed: int, budget: int, initializer):
     """Optimize one environment and return its final archive columns."""
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         reference_problem(shift=shift),
         initializer=initializer,
         strategy=sl.strategy.Direct(n_offspring=2, algorithm=sl.algorithm.PSO()),
-        termination=max_fe(budget),
+        termination=sl.max_fe(budget),
     )
     with optimizer.create_runtime(seed=seed) as runtime:
         runtime.run()

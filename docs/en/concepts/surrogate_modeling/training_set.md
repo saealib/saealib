@@ -116,7 +116,6 @@ The following example is an implementation that uses only the most recently adde
 
 ```python
 import saealib as sl
-from saealib import TrainingData
 
 
 class RecentKSet(sl.surrogate.training_set.TrainingSet):
@@ -138,7 +137,7 @@ class RecentKSet(sl.surrogate.training_set.TrainingSet):
     ):
         x = archive.get_array("x")[-self.k :]
         y = archive.get_array("f")[-self.k :]
-        return TrainingData(train_x=x, train_y=y)
+        return sl.TrainingData(train_x=x, train_y=y)
 ```
 
 `target_kind` follows from what `train_y` holds. Here a regression surrogate learns labels, and larger predictions are preferred on every problem:
@@ -146,7 +145,6 @@ class RecentKSet(sl.surrogate.training_set.TrainingSet):
 ```python
 import numpy as np
 import saealib as sl
-from saealib import TrainingData
 
 
 class BetterHalfSet(sl.surrogate.training_set.ArchiveObjective):
@@ -166,7 +164,7 @@ class BetterHalfSet(sl.surrogate.training_set.ArchiveObjective):
         data = super().build(archive, population, feature_encoder=feature_encoder)
         gain = data.train_y[:, 0] * self.problem.direction[0]
         labels = (gain >= np.median(gain)).astype(float)
-        return TrainingData(train_x=data.train_x, train_y=labels[:, None])
+        return sl.TrainingData(train_x=data.train_x, train_y=labels[:, None])
 ```
 
 ## Related components

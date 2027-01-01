@@ -40,15 +40,14 @@ saealib全体の規約どおり、スコアは高いほど良いです。
 ```python
 import numpy as np
 import saealib as sl
-from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 class ValueMean(sl.acquisition.MeanPrediction):
     quantities = ("value",)
     accepts = ("objective", "score")
 
-prediction = SurrogatePrediction({
-    "objective": PredictedQuantity(np.array([[10.0], [20.0]])),
-    "value": PredictedQuantity(np.array([[2.0], [1.0]])),
+prediction = sl.surrogate.SurrogatePrediction({
+    "objective": sl.surrogate.PredictedQuantity(np.array([[10.0], [20.0]])),
+    "value": sl.surrogate.PredictedQuantity(np.array([[2.0], [1.0]])),
 })
 scores = ValueMean().evaluate(
     np.zeros((2, 1)), prediction, None, rng=np.random.default_rng(0)
@@ -96,15 +95,8 @@ print(scores)  # [-2. -1.]
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    InequalityConstraint,
-    Optimizer,
-    Problem,
-    max_fe,
-)
-from saealib.surrogate.manager import product_combine
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.sum(x**2),
     dim=2,
     n_obj=1,
@@ -112,8 +104,8 @@ problem = Problem(
     lb=[-5.0, -5.0],
     ub=[5.0, 5.0],
     constraints=[
-        InequalityConstraint(lambda x: x[0] - 1.0),
-        InequalityConstraint(lambda x: x[1] - 1.0),
+        sl.InequalityConstraint(lambda x: x[0] - 1.0),
+        sl.InequalityConstraint(lambda x: x[1] - 1.0),
     ],
 )
 gp_surrogate = sl.surrogate.SklearnGPR()
@@ -124,16 +116,16 @@ pof_manager = sl.surrogate.manager.Global(
     sl.surrogate.PerObjective([gp_g1, gp_g2]),
     sl.surrogate.training_set.ConstraintObjective(),
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     surrogate=sl.surrogate.manager.Composite(
         {"objective": ei_manager, "feasibility": pof_manager}
     ),
     acquisition=sl.acquisition.Composite(
         {"objective": sl.acquisition.ExpectedImprovement(), "feasibility": sl.acquisition.ProductOfFeasibility()},
-        product_combine,
+        sl.surrogate.manager.product_combine,
     ),
-    termination=max_fe(10),
+    termination=sl.max_fe(10),
 )
 ```
 

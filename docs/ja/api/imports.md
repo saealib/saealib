@@ -50,53 +50,53 @@ strategy = sl.strategy.IndividualBased(0.1)
 コンポーネント基底クラス、ロール、パラメータ、`standalone`には`saealib.component`を使います。
 
 ```python
-from saealib.component import (
-    Component,
-    Role,
-    RoleMethod,
-    runtime_parameters,
-    standalone,
-)
+import saealib as sl
+
+component = sl.component.Component
+role = sl.component.Role
+role_method = sl.component.RoleMethod
+runtime_parameters = sl.component.runtime_parameters
+standalone = sl.component.standalone
 ```
 
 位置、構成値、コンポーネントツリー、観測状態、問題ビュー、アーカイブのミックスイン、ID割り当て、空間のサービスプロトコルなどの共有フレームワーク型には`saealib.core`を使います。
 
 ```python
-from saealib.core import (
-    OptimizationState,
-    Position,
-    ProblemView,
-    RoleCallEvent,
-)
+import saealib as sl
+
+state = sl.core.OptimizationState
+position = sl.core.Position
+view = sl.core.ProblemView
+call_event = sl.core.RoleCallEvent
 ```
 
 ランタイムハンドルとコミットポイントのコマンドには`saealib.execution`を使います。
 
 ```python
-from saealib.execution import (
-    History,
-    Islands,
-    ReplaceComponent,
-    Runtime,
-    SetParameter,
-)
+import saealib as sl
+
+history = sl.execution.History
+islands = sl.execution.Islands
+runtime = sl.execution.Runtime
+replace = sl.execution.ReplaceComponent
+set_parameter = sl.execution.SetParameter
 ```
 
 置換時の遷移に使う基底クラスと補助関数には`saealib.transition`を使います。
 
 ```python
-from saealib.transition import (
-    Chain,
-    EvaluateRows,
-    EvaluatedRows,
-    StagedColumns,
-    Transition,
-    TransitionContext,
-    chain,
-)
+import saealib as sl
+
+transition = sl.transition.Transition
+context = sl.transition.TransitionContext
+chain = sl.transition.chain
+evaluate_rows = sl.transition.EvaluateRows
+evaluated_rows = sl.transition.EvaluatedRows
+staged_columns = sl.transition.StagedColumns
 ```
 
 `Runtime`は`Optimizer.create_runtime()`が返すもので、直接構築しません。
+以前の名前と設定は[移行ガイド](../migration.md)を参照してください。
 
 ## 4. 深い実装パス
 

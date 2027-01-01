@@ -34,7 +34,7 @@ SearchSpace APIは、候補表現と空間固有サービスの公開ファサ�
 `FeatureEncoder`はAdapterインスタンスではありません。
 `FeatureEncoder`を使う戦略は、実行準備時に`SearchSpace.services`の明示設定を優先してエンコーダを選びます。明示設定がない場合、`VectorSpace`は恒等エンコーディングを選び、選択元と理由をINFOで報告します。`PermutationSpace`と`SequenceSpace`は組み込みの既定エンコーダを使い、明示選択を勧めるWARNINGを報告します。エンコーディングはサロゲートの学習対象を決めますが、このWARNINGは実行を妨げません。
 `ObjectSpace`と独自の空間にはエンコーダを推測して割り当てません。選択した戦略が必要とする場合は、空間が`FeatureEncoder`を提供します。診断は`optimizer.diagnose()`で確認できます。`Optimizer.validate()`はERRORの診断だけを返し、`optimizer.diagnose()`はすべての重大度を返します。
-`encode_features(space, genomes)`を直接呼ぶ場合も、エンコーダが未登録なら同じ組み込み既定値を使い、Pythonの`UserWarning`を出します。明示エンコーダがあれば警告なしで使い、対応する既定値がない独自空間では`ValidationError`になります。このヘルパーは既定エンコーダを空間へ登録しません。
+明示エンコーダがあれば警告なしで使い、対応する既定値がない独自空間では戦略がエンコーディングを必要とするときに`ValidationError`になります。
 
 ```{eval-rst}
 .. autosummary::

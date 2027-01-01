@@ -59,14 +59,14 @@ Because `NonDominatedSorter` is a Protocol, writing a single function that satis
 There's no need to inherit from a base class.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import non_dominated_sort
 
 
 def logged_non_dominated_sort(f, direction=None, *, dominator=None):
     """The minimal function satisfying the Protocol, simply adding pre-processing to the existing implementation."""
     print(f"sorting {len(f)} individuals")
-    return non_dominated_sort(f, direction, dominator=dominator)
+    return sl.non_dominated_sort(f, direction, dominator=dominator)
 ```
 
 Passing it as `sl.comparator.Pareto(sorter=logged_non_dominated_sort, ...)` lets you swap the sorting scheme without changing an existing `sl.comparator.Comparator` implementation.

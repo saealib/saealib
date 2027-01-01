@@ -21,7 +21,7 @@ The space that needs them exposes sampling, validation, cloning, equivalence, di
 `FeatureEncoder` is a `Protocol` exposed as `saealib.space.FeatureEncoder`.
 `FeatureEncoder` is registered and resolved as a service in `SearchSpace.services`, and determines the features the surrogate can learn.
 `FeatureEncoder` is not an Adapter instance.
-The public import is `from saealib.space import FeatureEncoder`.
+Use `sl.space.FeatureEncoder`.
 
 ## What SearchSpace holds
 
@@ -46,7 +46,7 @@ An encoder explicitly registered in `SearchSpace.services` always takes preceden
 `VectorSpace` uses identity encoding and reports INFO with the selection source and reason; `PermutationSpace` and `SequenceSpace` use their built-in default encodings and report a non-blocking WARNING recommending explicit selection because encoding shapes what the surrogate learns.
 This WARNING does not prevent execution.
 `ObjectSpace` and custom spaces do not receive an inferred encoder, so they must provide one when the selected strategy consumes it.
-Direct calls to `encode_features()` use the same defaults for built-in spaces and emit a Python `UserWarning` when they do; custom spaces without a supported default still require an explicit encoder.
+Custom spaces without a supported default still require an explicit encoder.
 Use `optimizer.diagnose()` to inspect the structured stream. `Optimizer.validate()` returns ERROR findings only; INFO and WARNING selections remain in the diagnostic stream.
 
 ## Extending SearchSpace

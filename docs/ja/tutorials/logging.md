@@ -24,8 +24,8 @@ page_type: guide
 ただし、このハンドラーは`logging.getLogger(__name__).info(...)`を呼ぶだけなので、Pythonの`logging`モジュールでINFOレベルの出力を有効にしない限り何も表示されません。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def expensive_func(x):
@@ -35,7 +35,7 @@ def expensive_func(x):
 DIM = 5
 
 # nothing is printed here since logging.basicConfig has not been called yet
-result = minimize(
+result = sl.minimize(
     expensive_func, dim=DIM, lb=[-5.0] * DIM, ub=[5.0] * DIM, max_fe=100, seed=0
 )
 ```
@@ -95,25 +95,18 @@ result = minimize(
 多目的問題では、`logging_generation_hv(reference_point)`が返すハンドラーを登録すると、世代ごとのハイパーボリュームを記録します。フロントと参照点は問題の方向に合わせて変換されるため、`reference_point`は目的空間でフロントより悪い側の値として渡します。形状は`(n_obj,)`でなければならず（1目的ではスカラーまたは0次元配列も受理します）、INFOログが有効なときに別の形状なら両方の形状を示す`ValidationError`になります。ログが無効なときは何もしません。範囲内の行が無い場合も何も記録しません。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import (
-    GenerationStartEvent,
-    Optimizer,
-    logging_generation,
-    logging_generation_hv,
-    max_fe,
-)
-from saealib.benchmarks import zdt1
 
-problem = zdt1(n_var=5)
-optimizer = Optimizer(problem, termination=max_fe(200))
+problem = sl.benchmarks.zdt1(n_var=5)
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(200))
 
 with optimizer.create_runtime(seed=0) as runtime:
     # remove the default logging_generation and swap in the HV-based one
-    runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
+    runtime.callbacks.unregister(sl.GenerationStartEvent, sl.logging_generation)
     runtime.callbacks.register(
-        GenerationStartEvent,
-        logging_generation_hv(reference_point=np.array([1.1, 1.1])),
+        sl.GenerationStartEvent,
+        sl.logging_generation_hv(reference_point=np.array([1.1, 1.1])),
     )
     runtime.run()
 # Generation 0. fe: 25. HV: 0.612345

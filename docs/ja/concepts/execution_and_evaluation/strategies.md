@@ -78,16 +78,6 @@ Plannerがスコアを必要とする場合（`sl.evaluation_planner.Ratio`、`s
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
-from saealib.evaluator import EvaluationResult
-from saealib.strategy import (
-    Proposal,
-    ProposalResults,
-)
 
 
 class MyDirectStrategy(sl.strategy.OptimizationStrategy):
@@ -108,16 +98,16 @@ class MyDirectStrategy(sl.strategy.OptimizationStrategy):
     def propose(self, population, archive, *, limit, comparator=None):
         count = len(population) if limit is None else min(len(population), limit)
         if count == 0:
-            return Proposal(candidates=population.empty_like(capacity=0), generations=0)
+            return sl.strategy.Proposal(candidates=population.empty_like(capacity=0), generations=0)
         candidates = self.algorithm.ask(
             population, archive, n_offspring=count, comparator=comparator
         )
-        return Proposal(
+        return sl.strategy.Proposal(
             candidates=candidates,
             plan=self.evaluation_planner.plan(candidates, None),
         )
 
-    def apply_results(self, results: ProposalResults, population, archive, *, comparator=None):
+    def apply_results(self, results: sl.strategy.ProposalResults, population, archive, *, comparator=None):
         if not results.final:
             return population
         candidates = results.candidates
@@ -125,7 +115,7 @@ class MyDirectStrategy(sl.strategy.OptimizationStrategy):
         rows = np.flatnonzero(np.asarray(results.evaluated, dtype=bool))
         evaluation = None
         if len(rows):
-            evaluation = EvaluationResult(
+            evaluation = sl.evaluator.EvaluationResult(
                 candidates.get_array("f")[rows],
                 candidates.get_array("g")[rows],
                 candidate_ids=ids[rows],
@@ -141,7 +131,7 @@ class MyDirectStrategy(sl.strategy.OptimizationStrategy):
         return population
 
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
@@ -149,11 +139,11 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=MyDirectStrategy(),
     initializer=sl.initializer.LHS(8, 4),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.run()

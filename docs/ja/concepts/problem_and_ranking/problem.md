@@ -108,11 +108,11 @@ Problem(
 次の例は、値を切り詰めるのではなく境界で折り返す変数です。 角度のように、上限を超えた値が下限側から連続しているとみなしたい設計変数に使えます。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import Variable
 
 
-class PeriodicVariable(Variable):
+class PeriodicVariable(sl.Variable):
     def __init__(self, lb: float, ub: float):
         self._lb = float(lb)
         self._ub = float(ub)

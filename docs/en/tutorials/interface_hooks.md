@@ -59,14 +59,8 @@ The change is queued and applied at the next commit point; direct writes to a bo
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    ReplaceComponent,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.sum(x**2),
     dim=3,
     n_obj=1,
@@ -74,14 +68,14 @@ problem = Problem(
     lb=[-5.0] * 3,
     ub=[5.0] * 3,
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     initializer=sl.initializer.LHS(10, 5),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.add_controller(
-        sl.controller.FixedSchedule({1: [ReplaceComponent("strategy.algorithm", sl.algorithm.PSO())]})
+        sl.controller.FixedSchedule({1: [sl.ReplaceComponent("strategy.algorithm", sl.algorithm.PSO())]})
     )
     runtime.run()
     result = runtime.result()
@@ -100,19 +94,13 @@ The `event.ctx` read by the handler is the public read boundary for generation a
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    GenerationEndEvent,
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-problem = Problem(
+problem = sl.Problem(
     objective,
     dim=3,
     n_obj=1,
@@ -120,10 +108,10 @@ problem = Problem(
     lb=[-5.0] * 3,
     ub=[5.0] * 3,
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     initializer=sl.initializer.LHS(10, 5),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 
 history = []
@@ -134,7 +122,7 @@ def record(event):
 
 
 with optimizer.create_runtime(seed=0) as runtime:
-    runtime.callbacks.register(GenerationEndEvent, record)
+    runtime.callbacks.register(sl.GenerationEndEvent, record)
     runtime.run()
 print(len(history) > 0)
 ```

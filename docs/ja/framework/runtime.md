@@ -20,14 +20,8 @@ page_type: concept
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    GenerationEndEvent,
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
@@ -35,14 +29,14 @@ problem = Problem(
     lb=[-2.0, -2.0],
     ub=[2.0, 2.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     initializer=sl.initializer.LHS(8, 4),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 seen = []
 with optimizer.create_runtime(seed=0) as runtime:
-    runtime.callbacks.register(GenerationEndEvent, lambda event: seen.append(event.ctx.gen))
+    runtime.callbacks.register(sl.GenerationEndEvent, lambda event: seen.append(event.ctx.gen))
     runtime.run()
     result = runtime.result()
 print(result.fe, len(seen) > 0)
@@ -109,18 +103,12 @@ branchごとに独立したストリームが必要なら、コンポーネン�
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    SetParameter,
-    max_gen,
-)
 
 
 class RandomRelaxation(sl.controller.Controller):
     def decide(self, state):
         return (
-            SetParameter(
+            sl.SetParameter(
                 "comparator.constraint_rule",
                 "eps_cv",
                 float(self.rng.uniform(0.0, 0.1)),
@@ -128,7 +116,7 @@ class RandomRelaxation(sl.controller.Controller):
         )
 
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: float(np.sum(np.asarray(x) ** 2)),
     dim=2,
     n_obj=1,
@@ -136,11 +124,11 @@ problem = Problem(
     lb=[-1.0, -1.0],
     ub=[1.0, 1.0],
 )
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     strategy=sl.strategy.Direct(),
     initializer=sl.initializer.LHS(4, 2),
-    termination=max_gen(2),
+    termination=sl.max_gen(2),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.add_controller(RandomRelaxation())
@@ -174,33 +162,27 @@ print(float(runtime.optimizer.comparator.constraint_rule.eps_cv))
 
 ```python
 import saealib as sl
-from saealib import (
-    ReplaceComponent,
-    SetParameter,
-    max_gen,
-)
-from saealib.exceptions import ReplacementRejectedError
 
 optimizer = Optimizer(
     problem,
     strategy=sl.strategy.Direct(4),
     initializer=sl.initializer.Random(8, 8),
-    termination=max_gen(3),
+    termination=sl.max_gen(3),
 )
 with optimizer.create_runtime(seed=0, on_rejection="stop") as runtime:
     runtime.step()
-    runtime.request(SetParameter("strategy", "n_offspring", 6))
+    runtime.request(sl.SetParameter("strategy", "n_offspring", 6))
     runtime.request(
-        ReplaceComponent("strategy.algorithm.parent_selection", sl.survivor_selection.Truncation())
+        sl.ReplaceComponent("strategy.algorithm.parent_selection", sl.survivor_selection.Truncation())
     )
     try:
         runtime.step()
-    except ReplacementRejectedError as error:
+    except sl.exceptions.ReplacementRejectedError as error:
         for diagnostic in error.diagnostics:
             print(diagnostic.path, diagnostic.message)
         for command in error.commands:
-            if isinstance(command, ReplaceComponent):
-                command = ReplaceComponent(command.position, sl.parent_selection.Sequential())
+            if isinstance(command, sl.ReplaceComponent):
+                command = sl.ReplaceComponent(command.position, sl.parent_selection.Sequential())
             runtime.request(command)
     runtime.run()
     print(runtime.optimizer.strategy.n_offspring)

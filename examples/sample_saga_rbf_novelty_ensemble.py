@@ -13,12 +13,6 @@ import numpy as np
 from opfunu.cec_based import cec2015
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
-from saealib.surrogate.manager import rank_weighted_combine
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
@@ -38,7 +32,7 @@ def main():
     # benchmark function
     f1 = cec2015.F12015(ndim=10)
 
-    problem = Problem(
+    problem = sl.Problem(
         func=f1.evaluate,
         dim=dim,
         n_obj=1,
@@ -56,7 +50,7 @@ def main():
         parent_selection=sl.parent_selection.Sequential(),
         survivor_selection=sl.survivor_selection.Truncation(),
     )
-    termination = sl.termination.Termination(max_fe(200 * dim))
+    termination = sl.termination.Termination(sl.max_fe(200 * dim))
     strategy = sl.strategy.IndividualBased(evaluation_ratio=rsm)
 
     surrogate_manager = sl.surrogate.manager.Composite(
@@ -74,12 +68,12 @@ def main():
             "objective": sl.acquisition.MeanPrediction(),
             "novelty": sl.acquisition.Novelty(k=novelty_k),
         },
-        combine_fn=rank_weighted_combine(
+        combine_fn=sl.surrogate.manager.rank_weighted_combine(
             np.array([1.0 - novelty_weight, novelty_weight])
         ),
     )
 
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,

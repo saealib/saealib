@@ -90,10 +90,10 @@ Register any handler with `runtime.callbacks.register(EventType, handler)`.
 To record convergence history, register a handler holding a list accumulated via closure.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import GenerationEndEvent, Optimizer, Problem, max_fe
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.array([x[0], 1.0 - x[0]]),
     dim=2,
     n_obj=2,
@@ -101,7 +101,7 @@ problem = Problem(
     lb=[0.0, 0.0],
     ub=[1.0, 1.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(20))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(20))
 
 history = []
 
@@ -112,7 +112,7 @@ def record_best(event):
 
 
 with optimizer.create_runtime(seed=0) as runtime:
-    runtime.callbacks.register(GenerationEndEvent, record_best)
+    runtime.callbacks.register(sl.GenerationEndEvent, record_best)
     runtime.run()
 print(len(history) > 0)
 ```
@@ -122,16 +122,10 @@ print(len(history) > 0)
 `logging_generation_hv(reference_point)` returns a handler that logs the first front's hypervolume relative to the specified reference point, every generation. When INFO logging is disabled the handler does nothing; otherwise the reference point must have shape `(n_obj,)` (a scalar or 0-d array is accepted for one objective), and another shape raises `ValidationError` naming both shapes.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import (
-    GenerationStartEvent,
-    Optimizer,
-    Problem,
-    logging_generation_hv,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.array([x[0], 1.0 - x[0]]),
     dim=1,
     n_obj=2,
@@ -139,12 +133,12 @@ problem = Problem(
     lb=[0.0],
     ub=[1.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(20))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(20))
 
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.callbacks.register(
-        GenerationStartEvent,
-        logging_generation_hv(reference_point=np.array([1.1, 1.1])),
+        sl.GenerationStartEvent,
+        sl.logging_generation_hv(reference_point=np.array([1.1, 1.1])),
     )
     runtime.run()
 ```
@@ -154,16 +148,10 @@ with optimizer.create_runtime(seed=0) as runtime:
 You can remove the auto-registered `logging_generation` with `unregister(event_type, func)`, or replace it with a different handler via `replace(event_type, old, new)`.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import (
-    GenerationStartEvent,
-    Optimizer,
-    Problem,
-    logging_generation,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.array([x[0], 1.0 - x[0]]),
     dim=1,
     n_obj=2,
@@ -171,10 +159,10 @@ problem = Problem(
     lb=[0.0],
     ub=[1.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(20))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(20))
 
 with optimizer.create_runtime(seed=0) as runtime:
-    runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
+    runtime.callbacks.unregister(sl.GenerationStartEvent, sl.logging_generation)
     runtime.run()
 ```
 

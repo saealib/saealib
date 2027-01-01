@@ -42,16 +42,16 @@ def func(x):
 | `CategoricalVariable(categories)` | カテゴリのリストから1つを選ぶ |
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import Problem, ContinuousVariable, IntegerVariable, CategoricalVariable
 
 variables = [
-    ContinuousVariable(-5.0, 5.0),
-    IntegerVariable(0, 10),
-    CategoricalVariable([0, 1, 2]),
+    sl.ContinuousVariable(-5.0, 5.0),
+    sl.IntegerVariable(0, 10),
+    sl.CategoricalVariable([0, 1, 2]),
 ]
 
-problem = Problem(
+problem = sl.Problem(
     func=func,
     dim=3,
     n_obj=1,
@@ -65,9 +65,9 @@ problem = Problem(
 ## minimizeを実行する
 
 ```python
-from saealib import minimize
+import saealib as sl
 
-result = minimize(problem, max_fe=500, seed=0)
+result = sl.minimize(problem, max_fe=500, seed=0)
 print(result.x, result.f)
 ```
 

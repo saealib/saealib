@@ -90,10 +90,10 @@ CallbackManagerは、ログ記録、収束履歴の収集、条件付きの判�
 収束履歴を記録するには、クロージャでリストを蓄積するハンドラーを登録します。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import GenerationEndEvent, Optimizer, Problem, max_fe
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.array([x[0], 1.0 - x[0]]),
     dim=2,
     n_obj=2,
@@ -101,7 +101,7 @@ problem = Problem(
     lb=[0.0, 0.0],
     ub=[1.0, 1.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(20))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(20))
 
 history = []
 
@@ -112,7 +112,7 @@ def record_best(event):
 
 
 with optimizer.create_runtime(seed=0) as runtime:
-    runtime.callbacks.register(GenerationEndEvent, record_best)
+    runtime.callbacks.register(sl.GenerationEndEvent, record_best)
     runtime.run()
 print(len(history) > 0)
 ```
@@ -122,16 +122,10 @@ print(len(history) > 0)
 `logging_generation_hv(reference_point)`は、指定したreference pointに対する第一フロントのhypervolumeを世代ごとにログへ出力するハンドラーを返します。INFOログが無効なときは何もしません。有効なときは参照点の形状が`(n_obj,)`である必要があり（1目的ではスカラーまたは0次元配列も受理します）、別の形状は両方の形状を示す`ValidationError`になります。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import (
-    GenerationStartEvent,
-    Optimizer,
-    Problem,
-    logging_generation_hv,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.array([x[0], 1.0 - x[0]]),
     dim=1,
     n_obj=2,
@@ -139,12 +133,12 @@ problem = Problem(
     lb=[0.0],
     ub=[1.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(20))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(20))
 
 with optimizer.create_runtime(seed=0) as runtime:
     runtime.callbacks.register(
-        GenerationStartEvent,
-        logging_generation_hv(reference_point=np.array([1.1, 1.1])),
+        sl.GenerationStartEvent,
+        sl.logging_generation_hv(reference_point=np.array([1.1, 1.1])),
     )
     runtime.run()
 ```
@@ -154,16 +148,10 @@ with optimizer.create_runtime(seed=0) as runtime:
 自動登録された`logging_generation`は`unregister(event_type, func)`で削除でき、`replace(event_type, old, new)`で別のハンドラーに置き換えられます。
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import (
-    GenerationStartEvent,
-    Optimizer,
-    Problem,
-    logging_generation,
-    max_fe,
-)
 
-problem = Problem(
+problem = sl.Problem(
     lambda x: np.array([x[0], 1.0 - x[0]]),
     dim=1,
     n_obj=2,
@@ -171,10 +159,10 @@ problem = Problem(
     lb=[0.0],
     ub=[1.0],
 )
-optimizer = Optimizer(problem, termination=max_fe(20))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(20))
 
 with optimizer.create_runtime(seed=0) as runtime:
-    runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
+    runtime.callbacks.unregister(sl.GenerationStartEvent, sl.logging_generation)
     runtime.run()
 ```
 

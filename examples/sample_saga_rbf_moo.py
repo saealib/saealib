@@ -20,12 +20,6 @@ import logging
 import numpy as np
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-    non_dominated_sort,
-)
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
@@ -50,7 +44,7 @@ def main():
     lb = [0.0] * dim
     ub = [1.0] * dim
 
-    problem = Problem(
+    problem = sl.Problem(
         func=zdt1,
         dim=dim,
         n_obj=2,
@@ -68,11 +62,11 @@ def main():
         parent_selection=sl.parent_selection.Sequential(),
         survivor_selection=sl.survivor_selection.Truncation(),
     )
-    termination = sl.termination.Termination(max_fe(200 * dim))
+    termination = sl.termination.Termination(sl.max_fe(200 * dim))
     surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
     strategy = sl.strategy.IndividualBased(evaluation_ratio=rsm)
 
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,
@@ -89,7 +83,7 @@ def main():
 
     # --- post-processing: extract the Pareto front ---
     archive_f = result.archive.get_array("f")  # (n_archive, 2)
-    _ranks, fronts = non_dominated_sort(archive_f)
+    _ranks, fronts = sl.non_dominated_sort(archive_f)
 
     pareto_f = archive_f[fronts[0]]  # front 0 = non-dominated solutions
     pareto_f_sorted = pareto_f[np.argsort(pareto_f[:, 0])]

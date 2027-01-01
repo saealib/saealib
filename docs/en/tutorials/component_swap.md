@@ -40,15 +40,15 @@ The high-level API accepts strings or instances for `algorithm`, `surrogate`, an
 The available strings are `"GA"` and `"PSO"` for algorithms, `"rbf"` for Surrogate, and `"ib"`, `"gb"`, and `"ps"` for Strategy.
 
 ```python
+import saealib as sl
 import numpy as np
-from saealib import minimize
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-result = minimize(
+result = sl.minimize(
     objective,
     dim=3,
     lb=[-5.0] * 3,
@@ -72,18 +72,13 @@ For example, `surrogate=` and `acquisition=` are separate arguments; `surrogate`
 ```python
 import numpy as np
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 
 def objective(x):
     return np.sum(x**2)
 
 
-problem = Problem(
+problem = sl.Problem(
     objective,
     dim=3,
     n_obj=1,
@@ -93,11 +88,11 @@ problem = Problem(
 )
 manager = sl.surrogate.manager.Global(sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian()))
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     surrogate=manager,
     acquisition=sl.acquisition.MeanPrediction(),
-    termination=max_fe(20),
+    termination=sl.max_fe(20),
 )
 ```
 

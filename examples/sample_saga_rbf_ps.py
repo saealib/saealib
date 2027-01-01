@@ -4,11 +4,6 @@ import numpy as np
 from opfunu.cec_based import cec2015
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    Problem,
-    max_fe,
-)
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("saealib.surrogate._rbf").setLevel(logging.CRITICAL)
@@ -26,7 +21,7 @@ def main():
 
     f1 = cec2015.F12015(ndim=10)
 
-    problem = Problem(
+    problem = sl.Problem(
         func=f1.evaluate,
         dim=dim,
         n_obj=1,
@@ -44,13 +39,13 @@ def main():
         parent_selection=sl.parent_selection.Sequential(),
         survivor_selection=sl.survivor_selection.Truncation(),
     )
-    termination = sl.termination.Termination(max_fe(200 * dim))
+    termination = sl.termination.Termination(sl.max_fe(200 * dim))
     surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
     # n_candidates=40: screen 40 candidates with surrogate each generation
     # n_select=5: evaluate only the top 5 with the true objective
     strategy = sl.strategy.PreSelection(n_candidates=n_candidates, n_select=n_select)
 
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=initializer,
         algorithm=algorithm,

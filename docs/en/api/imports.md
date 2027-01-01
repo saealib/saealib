@@ -66,13 +66,13 @@ Use `saealib.component` for the component base class, roles, parameters,
 and `standalone`:
 
 ```python
-from saealib.component import (
-    Component,
-    Role,
-    RoleMethod,
-    runtime_parameters,
-    standalone,
-)
+import saealib as sl
+
+component = sl.component.Component
+role = sl.component.Role
+role_method = sl.component.RoleMethod
+runtime_parameters = sl.component.runtime_parameters
+standalone = sl.component.standalone
 ```
 
 Use `saealib.core` for shared framework types such as positions,
@@ -80,41 +80,41 @@ configuration values, component trees, observation states, problem views,
 archive mixins, identity helpers, and space service protocols:
 
 ```python
-from saealib.core import (
-    OptimizationState,
-    Position,
-    ProblemView,
-    RoleCallEvent,
-)
+import saealib as sl
+
+state = sl.core.OptimizationState
+position = sl.core.Position
+view = sl.core.ProblemView
+call_event = sl.core.RoleCallEvent
 ```
 
 Use `saealib.execution` for runtime handles and commit commands:
 
 ```python
-from saealib.execution import (
-    History,
-    Islands,
-    ReplaceComponent,
-    Runtime,
-    SetParameter,
-)
+import saealib as sl
+
+history = sl.execution.History
+islands = sl.execution.Islands
+runtime = sl.execution.Runtime
+replace = sl.execution.ReplaceComponent
+set_parameter = sl.execution.SetParameter
 ```
 
 Use `saealib.transition` for replacement-transition base types and helpers:
 
 ```python
-from saealib.transition import (
-    Chain,
-    EvaluateRows,
-    EvaluatedRows,
-    StagedColumns,
-    Transition,
-    TransitionContext,
-    chain,
-)
+import saealib as sl
+
+transition = sl.transition.Transition
+context = sl.transition.TransitionContext
+chain = sl.transition.chain
+evaluate_rows = sl.transition.EvaluateRows
+evaluated_rows = sl.transition.EvaluatedRows
+staged_columns = sl.transition.StagedColumns
 ```
 
 `Runtime` is created by `Optimizer.create_runtime()`, not constructed directly.
+See the [Migration guide](../migration.md) for earlier names and settings.
 
 ## 4. Deep implementation paths
 

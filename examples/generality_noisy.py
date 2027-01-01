@@ -1,11 +1,6 @@
 import numpy as np
 
 import saealib as sl
-from saealib import (
-    Optimizer,
-    max_fe,
-)
-from saealib.evaluator import EvaluationResult
 
 try:
     from examples._support import reference_problem
@@ -31,7 +26,7 @@ class SeededNoiseEvaluator(sl.evaluator.Serial):
         """Evaluate through the standard serial evaluator and add noise."""
         result = super().evaluate_batch(x, problem)
         noise = self.rng.normal(0.0, self.scale, size=result.f.shape)
-        return EvaluationResult(
+        return sl.evaluator.EvaluationResult(
             f=result.f + noise,
             g=result.g,
             cost=result.cost,
@@ -44,13 +39,15 @@ def main():
     """Run repeated evaluations through the standard evaluation plan."""
     problem = reference_problem()
     evaluator = SeededNoiseEvaluator(seed=17, scale=0.02)
-    optimizer = Optimizer(
+    optimizer = sl.Optimizer(
         problem,
         initializer=sl.initializer.LHS(2, 2, 17),
         strategy=sl.strategy.Direct(
-            n_offspring=2, algorithm=sl.algorithm.PSO(), evaluation_planner=sl.evaluation_planner.Repeated(3)
+            n_offspring=2,
+            algorithm=sl.algorithm.PSO(),
+            evaluation_planner=sl.evaluation_planner.Repeated(3),
         ),
-        termination=max_fe(8),
+        termination=sl.max_fe(8),
     )
     with optimizer.create_runtime(seed=17, evaluator=evaluator) as runtime:
         state = runtime.run()

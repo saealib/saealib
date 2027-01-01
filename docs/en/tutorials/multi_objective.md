@@ -31,9 +31,9 @@ Under this relationship, the set of solutions not dominated by any other solutio
 Here, as an example, we minimize the ZDT1 function built into `saealib`.
 
 ```python
-from saealib.benchmarks import zdt1
+import saealib as sl
 
-problem = zdt1(n_var=10)
+problem = sl.benchmarks.zdt1(n_var=10)
 ```
 
 `zdt1` is a `Problem` instance returning a two-objective benchmark problem with a convex Pareto front.
@@ -43,9 +43,9 @@ problem = zdt1(n_var=10)
 Passing a `Problem` instance directly carries over the number of objectives from it.
 
 ```python
-from saealib import minimize
+import saealib as sl
 
-result = minimize(problem, max_fe=200, seed=0)
+result = sl.minimize(problem, max_fe=200, seed=0)
 
 print(result.x.shape)  # (n_pareto, dim)
 print(result.f.shape)  # (n_pareto, n_obj)
@@ -63,9 +63,9 @@ With `Optimizer(problem, ...)`, you configure each component through constructor
 Omitted components resolve to their defaults when `create_runtime()` prepares the copy.
 
 ```python
-from saealib import Optimizer, max_fe
+import saealib as sl
 
-optimizer = Optimizer(problem, termination=max_fe(200))
+optimizer = sl.Optimizer(problem, termination=sl.max_fe(200))
 with optimizer.create_runtime(seed=0) as runtime:
     state = runtime.run()
     result = runtime.result()
@@ -95,13 +95,12 @@ Pass the comparator to `Optimizer(problem, comparator=...)`.
 An explicitly passed comparator takes precedence over the default, and the comparator is available on the run state as `state.comparator`.
 
 ```python
-from saealib import Optimizer, max_fe
 import saealib as sl
 
-optimizer = Optimizer(
+optimizer = sl.Optimizer(
     problem,
     comparator=sl.comparator.Hypervolume(),
-    termination=max_fe(200),
+    termination=sl.max_fe(200),
 )
 with optimizer.create_runtime(seed=0) as runtime:
     state = runtime.run()
@@ -136,10 +135,10 @@ relaxed_x, relaxed_f = result.front(
 To compute the Pareto front from an arbitrary array of objective values, you can use `non_dominated_sort` directly.
 
 ```python
-from saealib.comparator import non_dominated_sort
+import saealib as sl
 
 archive_f = result.ctx.archive.get_array("f")
-ranks, fronts = non_dominated_sort(archive_f, direction=problem.direction)
+ranks, fronts = sl.comparator.non_dominated_sort(archive_f, direction=problem.direction)
 front0_f = archive_f[fronts[0]]  # first non-dominated front
 ```
 

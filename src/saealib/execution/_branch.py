@@ -27,7 +27,6 @@ from saealib.execution._derivation import (
     hand_over_personal_bests,
     handover_columns,
 )
-from saealib.execution._ledger import _EvaluationLedger
 from saealib.execution._optimization_parts import (
     _carries_optimization_role,
     _carries_role,
@@ -36,6 +35,7 @@ from saealib.execution._random_streams import (
     _branch_seed,
     _RandomStreams,
 )
+from saealib.execution._true_evaluations import _EvaluationLedger
 from saealib.execution.commit import _check_child_problem, _refuses_injected_rows
 from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import (

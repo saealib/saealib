@@ -72,7 +72,7 @@ PRIVATE_MODULES = (
     "saealib.execution._step_execution",
     "saealib.execution._event_translation",
     "saealib.execution._events",
-    "saealib.execution._ledger",
+    "saealib.execution._true_evaluations",
     "saealib.execution._random_streams",
     "saealib.execution._row_recording",
     "saealib.execution.preparation._components",

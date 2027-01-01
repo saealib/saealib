@@ -45,7 +45,8 @@ from saealib.evaluator import (
     EvaluationStatus,
 )
 from saealib.exceptions import EvaluationError, EvaluationFatalError
-from saealib.execution._ledger import (
+from saealib.execution._step_execution import _Plan, _Publication, _Runtime
+from saealib.execution._true_evaluations import (
     _ClosingReason,
     _EvaluationLedger,
     _PlanTicket,
@@ -53,7 +54,6 @@ from saealib.execution._ledger import (
     _RetryFailure,
     _TicketState,
 )
-from saealib.execution._step_execution import _Plan, _Publication, _Runtime
 from saealib.execution.step_status import StepStatus
 
 
@@ -1705,7 +1705,7 @@ def test_the_commit_stage_reraises_an_interrupt_with_its_own_type(
 
 
 def test_arrivals_and_suspended_failures_serialize_error_details_the_same() -> None:
-    from saealib.execution._ledger import (
+    from saealib.execution._true_evaluations import (
         _export_error_info,
         _export_retry_failure,
     )

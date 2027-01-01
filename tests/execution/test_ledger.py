@@ -53,7 +53,7 @@ from saealib.exceptions import (
     EvaluationProtocolError,
     ValidationError,
 )
-from saealib.execution._ledger import (
+from saealib.execution._true_evaluations import (
     _EvaluationLedger,
     _PlanTicket,
     _TicketState,
@@ -747,7 +747,9 @@ def test_a_result_without_a_completion_time_is_collected_before_a_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clock = SimpleNamespace(now=0.0)
-    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
+    monkeypatch.setattr(
+        "saealib.execution._true_evaluations.time.monotonic", lambda: clock.now
+    )
     evaluator = LedgerScriptedEvaluator()
     evaluator.steps[1] = [("partial", 1)]
     ledger = checked_ledger(evaluator, timeout=0.1)
@@ -775,7 +777,9 @@ def test_a_completed_request_collected_after_its_timeout_is_accepted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clock = SimpleNamespace(now=0.0)
-    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
+    monkeypatch.setattr(
+        "saealib.execution._true_evaluations.time.monotonic", lambda: clock.now
+    )
     evaluator = LedgerScriptedEvaluator()
     evaluator.completion_times = {1: 0.05}
     ledger = checked_ledger(evaluator, timeout=0.1)
@@ -799,7 +803,9 @@ def test_a_settled_request_times_out_by_its_recorded_completion_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clock = SimpleNamespace(now=0.0)
-    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
+    monkeypatch.setattr(
+        "saealib.execution._true_evaluations.time.monotonic", lambda: clock.now
+    )
     evaluator = LedgerScriptedEvaluator()
     evaluator.completion_times = {1: 0.05}
     evaluator.ack_failures[1] = 1
@@ -831,7 +837,7 @@ def test_a_terminal_result_completed_at_or_after_its_timeout_is_timed_out(
     def poll_completion(at: float) -> tuple[Any, Any, list[Any]]:
         clock = SimpleNamespace(now=0.0)
         monkeypatch.setattr(
-            "saealib.execution._ledger.time.monotonic", lambda: clock.now
+            "saealib.execution._true_evaluations.time.monotonic", lambda: clock.now
         )
         evaluator = LedgerScriptedEvaluator()
         evaluator.completion_times = {1: at}
@@ -2074,7 +2080,13 @@ def test_a_restored_arrival_keeps_the_record_it_was_delivered_for() -> None:
 
 
 def test_the_ledger_module_imports_no_runtime_state() -> None:
-    module = Path(__file__).parents[2] / "src" / "saealib" / "execution" / "_ledger.py"
+    module = (
+        Path(__file__).parents[2]
+        / "src"
+        / "saealib"
+        / "execution"
+        / "_true_evaluations.py"
+    )
     tree = ast.parse(module.read_text())
     package = "saealib.execution"
     imported: set[str] = set()

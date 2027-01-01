@@ -21,7 +21,7 @@ from saealib.evaluator import (
     EvaluationUpdate,
     Evaluator,
 )
-from saealib.execution._ledger import _EvaluationLedger
+from saealib.execution._true_evaluations import _EvaluationLedger
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 

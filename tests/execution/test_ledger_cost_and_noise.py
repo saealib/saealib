@@ -27,9 +27,7 @@ from saealib.evaluator import (
     EvaluationUpdate,
 )
 from saealib.exceptions import CheckpointError, ValidationError
-from saealib.execution._ledger import (
-    _EvaluationLedger,
-)
+from saealib.execution._true_evaluations import _EvaluationLedger
 from saealib.problem import Problem
 
 

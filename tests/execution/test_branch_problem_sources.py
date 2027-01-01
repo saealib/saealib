@@ -24,9 +24,7 @@ from saealib.core import Position
 from saealib.evaluation_planner import EvaluateAll, EvaluationPlan
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._ledger import (
-    _EvaluationLedger,
-)
+from saealib.execution._true_evaluations import _EvaluationLedger
 from saealib.execution.optimizer import (
     Optimizer,
 )

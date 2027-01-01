@@ -21,10 +21,8 @@ from saealib.core import Position
 from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.exceptions import ValidationError
-from saealib.execution._ledger import (
-    _EvaluationLedger,
-)
 from saealib.execution._step_execution import _StepMemory
+from saealib.execution._true_evaluations import _EvaluationLedger
 from saealib.execution.commit import _AppendUnevaluatedRows
 from saealib.execution.optimizer import (
     Optimizer,

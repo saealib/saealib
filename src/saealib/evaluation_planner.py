@@ -30,7 +30,7 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import register
 
 if TYPE_CHECKING:
-    from saealib.execution._ledger import (
+    from saealib.execution._true_evaluations import (
         _PlanTicket,
         _Request,
     )

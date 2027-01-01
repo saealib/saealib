@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from saealib._component_names import _component_name
 from saealib._preparation_vocabulary import (
     COMPLETE_BATCH,
     COMPLETION_MODES,
@@ -197,7 +198,7 @@ def _lifecycle_diagnostics(
                 _lifecycle_diagnostic(
                     Severity.WARNING,
                     "The feedback completion requirement for "
-                    f"{type(component).__name__} cannot be read: {unreadable}.",
+                    f"{_component_name(component)} cannot be read: {unreadable}.",
                     position,
                     strategy_position,
                     f"Declare {_COMPLETE_BATCH_DECLARATION} as a boolean when the "
@@ -212,7 +213,7 @@ def _lifecycle_diagnostics(
                 _lifecycle_diagnostic(
                     Severity.WARNING,
                     "Feedback delivery for the complete-batch consumer "
-                    f"{type(component).__name__} at {position} cannot be verified "
+                    f"{_component_name(component)} at {position} cannot be verified "
                     "because the strategy completion mode cannot be determined.",
                     position,
                     strategy_position,
@@ -233,7 +234,7 @@ def _lifecycle_diagnostics(
                 Severity.ERROR,
                 f"Feedback delivery at {strategy_position} may deliver partial "
                 "batches, which is incompatible with the complete-batch consumer "
-                f"{type(component).__name__} at {position} on: completion.",
+                f"{_component_name(component)} at {position} on: completion.",
                 position,
                 strategy_position,
                 "Configure the feedback consumer to accept partial feedback, or "

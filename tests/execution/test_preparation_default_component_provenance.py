@@ -19,6 +19,7 @@ from _support.strategy_builders import (
     strategy_of_kind,
 )
 
+from saealib._component_names import _component_name
 from saealib.comparator import default_comparator
 from saealib.component._bindings import _binding_of
 from saealib.core import Position, build_tree, capture_configuration
@@ -82,8 +83,8 @@ def _explicit_strategy(kind: str, problem: Any) -> Any:
 @pytest.mark.parametrize(
     ("problem_factory", "n_obj", "comparator_name"),
     (
-        (optional_constraint_sphere_problem, 1, "SingleObjective"),
-        (identical_objective_sphere_problem, 2, "NSGA2"),
+        (optional_constraint_sphere_problem, 1, "comparator.SingleObjective"),
+        (identical_objective_sphere_problem, 2, "comparator.NSGA2"),
     ),
     ids=(
         "_problem-1-SingleObjective",
@@ -130,10 +131,10 @@ def test_default_comparator_records_component_binding_selected(
 @pytest.mark.parametrize(
     ("kind", "strategy_name"),
     (
-        ("direct", "Direct"),
-        ("ib", "IndividualBased"),
-        ("ps", "PreSelection"),
-        ("gb", "GenerationBased"),
+        ("direct", "strategy.Direct"),
+        ("ib", "strategy.IndividualBased"),
+        ("ps", "strategy.PreSelection"),
+        ("gb", "strategy.GenerationBased"),
     ),
 )
 def test_driven_strategies_record_default_planner_and_feedback(
@@ -155,14 +156,14 @@ def test_driven_strategies_record_default_planner_and_feedback(
     ]
     by_path = {item.path: item for item in selected}
     assert by_path[planner_path].message.startswith(
-        f"evaluation_planner selected {type(tree[planner_path]).__name__} "
+        f"evaluation_planner selected {_component_name(tree[planner_path])} "
         "from framework default: "
     )
     assert by_path[planner_path].message.endswith(
         f"default evaluation planner for {strategy_name}."
     )
     assert by_path[feedback_path].message.startswith(
-        f"feedback selected {type(tree[feedback_path]).__name__} "
+        f"feedback selected {_component_name(tree[feedback_path])} "
         "from framework default: "
     )
     assert by_path[feedback_path].message.endswith(
@@ -186,7 +187,9 @@ def test_one_explicit_strategy_child_records_only_the_default_child() -> None:
     assert [(item.severity, item.path) for item in selected] == [
         (Severity.INFO, Position.parse("strategy.feedback"))
     ]
-    assert selected[0].message.endswith("default feedback builder for IndividualBased.")
+    assert selected[0].message.endswith(
+        "default feedback builder for strategy.IndividualBased."
+    )
 
 
 def test_preparation_with_default_provenance_has_no_side_effects() -> None:

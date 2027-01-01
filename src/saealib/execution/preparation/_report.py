@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any, NamedTuple, TypeGuard
 
+from saealib._component_names import _component_name
 from saealib._rules import _kind_is_read, _uncertainty_arrives, _weights_fit
 from saealib._weights import _validate_weights
 from saealib.acquisition.pof import (
@@ -47,8 +48,8 @@ from saealib.surrogate.prediction import (
 )
 
 _PAIRWISE_PAIR = (
-    "For example, use PreSelection or IndividualBased with its "
-    "default feedback builder and WinRate."
+    "For example, use strategy.PreSelection or strategy.IndividualBased with its "
+    "default feedback builder and acquisition.WinRate."
 )
 _OWN_WIN_RATE = (
     f"Declare {_QUANTITY_ATTRIBUTE} = ('win_rate',) in an acquisition function of your "
@@ -93,8 +94,8 @@ _QUANTITY_UNREACHABLE = _Text(
     "missing_acquisition_quantity",
     "An acquisition inside {owner} requires prediction quantity {name!r}, but it "
     "gets only quantity {quantity!r}, under the name 'objective'.",
-    "Inside {owner}, name the part of a nested Composite 'objective' and "
-    "use acquisition functions that read the quantity 'objective'.",
+    "Inside {owner}, name the part of a nested acquisition.Composite "
+    "'objective' and use acquisition functions that read the quantity 'objective'.",
 )
 _UNCERTAINTY_MISSING = _Text(
     Severity.ERROR,
@@ -157,7 +158,7 @@ def _kind_mismatch(
     return Diagnostic(
         severity=Severity.ERROR,
         code="prediction_kind_mismatch",
-        message=_mismatch_message(text, type(provider).__name__, kind, advice, reads),
+        message=_mismatch_message(text, _component_name(provider), kind, advice, reads),
         path=path,
         related=(manager,),
         resolutions=(advice,),
@@ -176,7 +177,7 @@ def _check_predictions(
             for path, readings in flow.readings
             for reading in readings
             for found in _missing_diagnostics(
-                type(part.tree[path]).__name__, path, flow, reading
+                _component_name(part.tree[path]), path, flow, reading
             )
         ),
         *_declaration_diagnostics(facts),
@@ -214,10 +215,10 @@ def _missing_diagnostics(
         yield found(_QUANTITY_UNREACHABLE, name=name)
     if not reading.present:
         text = _QUANTITY_UNKNOWN if reading.present is None else _QUANTITY_MISSING
-        yield found(text, manager=type(flow.manager).__name__)
+        yield found(text, manager=_component_name(flow.manager))
         return
     if reading.lacks_objective is not None:
-        nested = type(reading.lacks_objective).__name__
+        nested = _component_name(reading.lacks_objective)
         yield found(_NESTED_QUANTITY_MISSING, nested=nested)
         return
     required, unreadable = _uncertainty_requirement(
@@ -236,7 +237,7 @@ def _missing_diagnostics(
     if not arrives:
         yield found(
             _UNCERTAINTY_UNKNOWN if arrives is None else _UNCERTAINTY_MISSING,
-            reader=type(reading.acquisition).__name__,
+            reader=_component_name(reading.acquisition),
             source=reading.uncertainty_from,
         )
 
@@ -288,7 +289,7 @@ def _objective_reader_diagnostics(
     strategy, at = flow.strategy, flow.manager_position
     if isinstance(strategy, GenerationBased) and strategy.gen_ctrl > 0:
         reads = (
-            f"{type(strategy).__name__} with gen_ctrl > 0 selects survivors by "
+            f"{_component_name(strategy)} with gen_ctrl > 0 selects survivors by "
             "predicted objective values"
         )
         yield _kind_mismatch(flow.position, reads, flow.manager, kind, at)
@@ -309,7 +310,7 @@ def _objective_reader_diagnostics(
     for path in flow.feedback:
         builder = part.tree[path]
         if _declares(builder, "_requires_predictions", ("build",)):
-            reads = f"{type(builder).__name__} feeds predicted objective values back"
+            reads = f"{_component_name(builder)} feeds predicted objective values back"
             yield _kind_mismatch(path, reads, flow.manager, kind, at)
 
 
@@ -373,7 +374,7 @@ def _weight_count_diagnostics(
             _WEIGHT_COUNT,
             path,
             unit=unit,
-            reader=type(reader).__name__,
+            reader=_component_name(reader),
             count=count,
             name=name,
             expected=expected,

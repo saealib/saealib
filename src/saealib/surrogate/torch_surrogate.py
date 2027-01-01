@@ -81,14 +81,14 @@ class Torch(RegressionSurrogate):
             import torch  # noqa: F401
         except ImportError as e:
             raise ImportError(
-                "PyTorch is required for Torch. "
+                "PyTorch is required for surrogate.Torch. "
                 "Install it with: pip install saealib[torch]"
             ) from e
         try:
             copy.deepcopy(model)
         except Exception as e:
             raise ValidationError(
-                "Torch requires a model that can be deep-copied, but "
+                "surrogate.Torch requires a model that can be deep-copied, but "
                 f"copying the 'model' argument failed: {e}"
             ) from e
         self.model = model

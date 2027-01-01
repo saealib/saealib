@@ -10,6 +10,7 @@ from typing import Any, ClassVar, NamedTuple, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.algorithm.base import _require_role
 from saealib.component._transformed_calls import _search_transform
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -169,7 +170,7 @@ def _configure_targeted(
         Surrogate, _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
     )
     if targets is None:
-        raise ValidationError(f"{type(manager).__name__} needs targets")
+        raise ValidationError(f"{_component_name(manager)} needs targets")
     specs = []
     for target in targets:
         try:
@@ -180,7 +181,7 @@ def _configure_targeted(
             ) from error
         specs.append(spec)
     if not specs:
-        raise ValidationError(f"{type(manager).__name__} needs at least one target")
+        raise ValidationError(f"{_component_name(manager)} needs at least one target")
     manager.targets = list(targets)
     if len(set(manager.targets)) != len(manager.targets):
         raise ValidationError(
@@ -191,7 +192,7 @@ def _configure_targeted(
     manager.fit_scope = fit_scope
     if accuracy_evaluator is not None and not manager.fit_scope.one_fit:
         raise ConfigurationError(
-            f"{type(manager.fit_scope).__name__} does not have one_fit=True, so "
+            f"{_component_name(manager.fit_scope)} does not have one_fit=True, so "
             "accuracy_evaluator cannot be used with it; use a fit_scope with "
             "one_fit=True or omit accuracy_evaluator"
         )
@@ -199,7 +200,7 @@ def _configure_targeted(
         spec.quantity(0).accuracy_target for spec in specs
     ):
         raise ConfigurationError(
-            f"{type(manager).__name__} cannot use accuracy_evaluator: "
+            f"{_component_name(manager)} cannot use accuracy_evaluator: "
             f"targets={manager.targets!r} have no accuracy target; "
             "include 'f' or omit accuracy_evaluator"
         )
@@ -282,8 +283,8 @@ class _ConstraintShapeFallbackError(Exception):
 
 
 _CONSTRAINT_FALLBACK_ADVICE = (
-    "Use Local(model) to keep objective-only learning without the "
-    "warning, or PerObjective([...]) to learn the constraints too."
+    "Use surrogate.manager.Local(model) to keep objective-only learning without the "
+    "warning, or surrogate.PerObjective([...]) to learn the constraints too."
 )
 
 
@@ -478,8 +479,8 @@ def _warn_constraint_fallback(manager: Any, reason: str) -> None:
         manager.surrogate
     )
     warnings.warn(
-        f"{type(manager).__name__} cannot learn the problem's constraints with "
-        f"{type(manager.surrogate).__name__}: {reason}; learning objective values "
+        f"{_component_name(manager)} cannot learn the problem's constraints with "
+        f"{_component_name(manager.surrogate)}: {reason}; learning objective values "
         f"only. {_CONSTRAINT_FALLBACK_ADVICE}",
         RuntimeWarning,
         stacklevel=3,
@@ -519,8 +520,8 @@ def _remember_constraint_fallback(manager: Any, reason: str) -> None:
 def _warn_constraint_fit_failure(manager: Any, error: Exception) -> None:
     with contextlib.suppress(Warning):
         warnings.warn(
-            f"{type(manager).__name__} could not fit the problem's constraints with "
-            f"{type(manager.surrogate).__name__}: {error}; "
+            f"{_component_name(manager)} could not fit the problem's constraints with "
+            f"{_component_name(manager.surrogate)}: {error}; "
             f"{_CONSTRAINT_FALLBACK_ADVICE}",
             RuntimeWarning,
             stacklevel=3,
@@ -866,7 +867,7 @@ def _fit_targeted(manager: Any, archive, population, comparator, feature_encoder
         return
     if manager.rows.needs_candidates:
         raise ConfigurationError(
-            f"{type(manager.rows).__name__} needs candidates; give "
+            f"{_component_name(manager.rows)} needs candidates; give "
             'fit_scope="candidate"'
         )
     table = _table_of(manager, archive, population, feature_encoder)

@@ -1144,7 +1144,7 @@ def test_non_copyable_deap_strategy_is_refused_at_run_construction() -> None:
     assert error.diagnostics[0].code == "pristine_copy_unavailable"
     assert error.diagnostics[0].path == Position.parse("strategy.algorithm")
     assert error.diagnostics[0].message == (
-        "DeapGenerateUpdate cannot keep a private working copy "
+        "algorithm.DeapGenerateUpdate cannot keep a private working copy "
         "of its strategy "
         "because the strategy cannot be deep-copied."
     )

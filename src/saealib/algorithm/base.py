@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -165,7 +166,7 @@ def _require_role(component: object, name: str, *, owner: str) -> object:
     """
     if not any(role.name == name for role in roles_of(type(component))):
         raise ConfigurationError(
-            f"{type(component).__name__} cannot take the {name!r} position of "
+            f"{_component_name(component)} cannot take the {name!r} position of "
             f"{owner}: it does not carry that role"
         )
     return component

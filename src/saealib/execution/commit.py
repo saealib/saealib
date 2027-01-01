@@ -59,6 +59,7 @@ from weakref import WeakKeyDictionary
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.callback import (
     ConfigurationChange,
     ConfigurationCommittedEvent,
@@ -243,7 +244,7 @@ class ReplaceComponent:
         if self.transition is not None and not isinstance(self.transition, Transition):
             raise ValidationError(
                 "a transition must be a Transition, not "
-                f"{type(self.transition).__name__}"
+                f"{_component_name(self.transition)}"
             )
 
 
@@ -279,7 +280,7 @@ class ReplaceInPopulation:
         if not isinstance(self.rows, Population):
             raise ValidationError(
                 "ReplaceInPopulation rows must be a Population, not "
-                f"{type(self.rows).__name__}"
+                f"{_component_name(self.rows)}"
             )
         raw_ids = np.asarray(self.ids)
         if raw_ids.ndim != 1:
@@ -941,7 +942,7 @@ class _PreparedOptimization:
                 break
             if not isinstance(value, EvaluateRows):
                 error = ConfigurationError(
-                    f"Transition {type(transition).__name__} yielded {value!r}; a "
+                    f"Transition {_component_name(transition)} yielded {value!r}; a "
                     "transition may yield only an EvaluateRows"
                 )
                 raise _RejectionError(record.position, error) from error
@@ -1216,7 +1217,7 @@ class _CommitPoint:
             for index, controller in enumerate(list(runtime._controllers)):
                 runtime._check_close()
                 self.controller_source = (
-                    f"controller {index} ({type(controller).__name__})"
+                    f"controller {index} ({_component_name(controller)})"
                 )
                 self.current = []
                 self.refusals = []
@@ -1250,7 +1251,7 @@ class _CommitPoint:
             return
         source = self.controller_source
         refusal = ValidationError(
-            f"{source} returned {type(returned).__name__}, which is not an iterable "
+            f"{source} returned {_component_name(returned)}, which is not an iterable "
             "of commands"
         )
         if _protocol_entry(type(returned), "__iter__") is MISSING:
@@ -1278,7 +1279,7 @@ class _CommitPoint:
                     self._accept_controller_command(command)
                 elif not self.refusals:
                     raise ValidationError(
-                        f"{source} returned {type(command).__name__}, which is "
+                        f"{source} returned {_component_name(command)}, which is "
                         "not a SetParameter or ReplaceComponent"
                     )
         except BaseException:
@@ -1615,7 +1616,7 @@ class _CommitPoint:
             known[id(part)] = earlier.copied
             if earlier.arguments[0] != held[id(part)][0]:
                 message = (
-                    f"{type(part).__name__} was edited after the run copied it; "
+                    f"{_component_name(part)} was edited after the run copied it; "
                     "write the value with SetParameter, or hand in a new object"
                 )
                 edited.append(_diagnostic(placed, message, _UNSUITABLE))
@@ -1636,8 +1637,8 @@ class _CommitPoint:
             if (part is component or made is not None) and not _is_component(made):
                 _reject(
                     Position(*position.parts, *inside.parts),
-                    f"{type(part).__name__} cannot be copied for the run: its copy "
-                    f"is a {type(made).__name__}, not a component",
+                    f"{_component_name(part)} cannot be copied for the run: its copy "
+                    f"is a {_component_name(made)}, not a component",
                     _UNSUITABLE,
                 )
         placed_parts = _tree_at(copied, position)
@@ -1646,8 +1647,8 @@ class _CommitPoint:
             if id(part) in passed:
                 _reject(
                     Position(*position.parts, *inside.parts),
-                    f"{type(component).__name__} cannot be copied for the run: its "
-                    f"copy holds a {type(part).__name__} that was passed in",
+                    f"{_component_name(component)} cannot be copied for the run: its "
+                    f"copy holds a {_component_name(part)} that was passed in",
                     _UNSUITABLE,
                 )
         memo[id(component)] = copied
@@ -1677,7 +1678,7 @@ class _CommitPoint:
                 raise
             refusal = _config_error(
                 position,
-                f"{type(value).__name__} cannot be copied for the run: "
+                f"{_component_name(value)} cannot be copied for the run: "
                 f"{type(error.cause).__name__}: {error.cause}",
                 _UNSUITABLE,
             )
@@ -1825,7 +1826,7 @@ class _CommitPoint:
         target = (
             "no component"
             if component is None
-            else f"{type(component).__name__}, which does not declare it"
+            else f"{_component_name(component)}, which does not declare it"
         )
         self._orphaned_writes.append(
             f"{position}: skipped write of {name!r}: a replacement left {target}"
@@ -1861,7 +1862,7 @@ class _CommitPoint:
                             self._refusal_at(
                                 record.position,
                                 f"{record.position} no longer places "
-                                f"{type(old_component).__name__}, which the change "
+                                f"{_component_name(old_component)}, which the change "
                                 "targets",
                             )
                         )
@@ -1880,7 +1881,7 @@ class _CommitPoint:
                             self._refusal_at(
                                 record.position,
                                 f"{record.position} no longer places "
-                                f"{type(old_component).__name__}, which the change "
+                                f"{_component_name(old_component)}, which the change "
                                 "targets",
                             )
                         )
@@ -1904,7 +1905,7 @@ class _CommitPoint:
                         refusals.append(
                             self._refusal_at(
                                 record.position,
-                                f"{type(component).__name__}.{name} holds a "
+                                f"{_component_name(component)}.{name} holds a "
                                 "component, so the change alters the component tree",
                             )
                         )
@@ -2100,7 +2101,7 @@ class _CommitPoint:
                 if _aggregator_position(owner, position) is not None:
                     refuse_aggregator(
                         position,
-                        f"{type(component).__name__}.{_record_name(record)}",
+                        f"{_component_name(component)}.{_record_name(record)}",
                         record.source,
                     )
                 elif under_rule(position, owner) or isinstance(
@@ -2108,7 +2109,7 @@ class _CommitPoint:
                 ):
                     refuse(
                         position,
-                        f"cannot change {type(component).__name__}."
+                        f"cannot change {_component_name(component)}."
                         f"{_record_name(record)} while a {engine} run is active",
                         "pymoo_constraint_rule_locked",
                         rule_resolution,
@@ -2142,8 +2143,10 @@ class _CommitPoint:
                 and not _pymoo_rule_supported(new_rule)
             ):
                 message = (
-                    "Pymoo supports only FeasibilityFirst and Penalty "
-                    f"constraint rules, not {type(new_rule).__name__}"
+                    "algorithm.Pymoo "
+                    "supports only comparator.constraint_rule.FeasibilityFirst and "
+                    "comparator.constraint_rule.Penalty constraint rules, not "
+                    f"{_component_name(new_rule)}"
                 )
             else:
                 message = (
@@ -3331,7 +3334,7 @@ def _rebuild_component_or_error(
     except Exception as error:
         raise _config_error(
             position,
-            f"{position}: rebuilding {type(component).__name__} for {name!r} "
+            f"{position}: rebuilding {_component_name(component)} for {name!r} "
             f"failed: {type(error).__name__}: {error}",
             _REFUSED,
         ) from error
@@ -3411,7 +3414,7 @@ def _refuse_staged_constructor_conflict(
         if _in_subtree(record.position, position):
             raise _config_error(
                 position,
-                f"{position}: cannot rebuild {type(component).__name__} for "
+                f"{position}: cannot rebuild {_component_name(component)} for "
                 f"constructor argument {name!r}, because {record.position} "
                 "already has a staged replacement, transition, or rebuild in "
                 "this step",
@@ -3422,7 +3425,7 @@ def _refuse_staged_constructor_conflict(
         ):
             raise _config_error(
                 position,
-                f"{position}: cannot rebuild {type(component).__name__} for "
+                f"{position}: cannot rebuild {_component_name(component)} for "
                 f"constructor argument {name!r}, because {record.position} "
                 "already has a staged replacement that changes the component "
                 f"at {position}",
@@ -3481,7 +3484,7 @@ def _refuse_dropped_declared_child(
             continue
         raise _config_error(
             position,
-            f"{position}: cannot rebuild {type(component).__name__} for "
+            f"{position}: cannot rebuild {_component_name(component)} for "
             f"constructor argument {name!r}, because {child_position} is not a "
             "constructor argument and would be lost",
             _REFUSED,
@@ -3496,7 +3499,7 @@ def _refuse_strategy_owned_constructor_argument(
     if hint is not None:
         raise _config_error(
             position,
-            f"{position}: {type(component).__name__} cannot change constructor "
+            f"{position}: {_component_name(component)} cannot change constructor "
             f"argument {name!r}: {hint}",
             _REFUSED,
         )
@@ -3594,7 +3597,7 @@ def _warn_rebuilt_reset(
         frame = frame.f_back
     warnings.warn(
         f"{position}: changing undeclared configuration {name!r} of "
-        f"{type(old).__name__} rebuilt it and reset attributes {reset_text} to "
+        f"{_component_name(old)} rebuilt it and reset attributes {reset_text} to "
         f"their initial values; retained shared data and archives: {retained_text}. "
         "Declare runtime parameters with @runtime_parameters or @updates to keep "
         "their state, and expect undeclared changes to reset state.",
@@ -3648,7 +3651,7 @@ def _parameter_change_record(
     if _binding_of(component) is None:
         raise _config_error(
             position,
-            f"{type(component).__name__} is not bound to a run",
+            f"{_component_name(component)} is not bound to a run",
             _UNBOUND,
         )
     if name in _RESERVED_PARAMETER_NAMES:
@@ -3673,7 +3676,7 @@ def _parameter_change_record(
 
 def _outside_tree_message(component: Any) -> str:
     return (
-        f"{type(component).__name__} is outside the run's tree, as a copy made by "
+        f"{_component_name(component)} is outside the run's tree, as a copy made by "
         "branch() or solve() is, so it takes no pending change; a component keeps "
         "what it adapts in its own attributes"
     )
@@ -3724,13 +3727,13 @@ def _check_declared_parameter(component: Any, position: Position, name: str) -> 
     if name in _RESERVED_PARAMETER_NAMES:
         raise _config_error(
             position,
-            f"{type(component).__name__} cannot change {name!r} during a run: "
+            f"{_component_name(component)} cannot change {name!r} during a run: "
             "the component base reserves it",
             "reserved_attribute",
         )
     if name not in settable_parameters(type(component)):
         error = diagnostic_for(type(component), (name,), position)
-        message = f"{type(component).__name__} does not declare {name!r} settable"
+        message = f"{_component_name(component)} does not declare {name!r} settable"
         hint = _parameter_advice(type(component), name)
         if hint is not None:
             message += f"; {name!r}: {hint}"
@@ -3746,7 +3749,7 @@ def _check_value_target(component: Any, position: Position, name: str) -> None:
     if _binding_of(component) is None:
         raise _config_error(
             position,
-            f"{type(component).__name__} is not bound to a run",
+            f"{_component_name(component)} is not bound to a run",
             _UNBOUND,
         )
     _check_declared_parameter(component, position, name)
@@ -3765,7 +3768,7 @@ def _value_record(
     if _structural(runtime, position, name, value):
         raise _config_error(
             position,
-            f"{type(component).__name__}.{name} holds a component, so the "
+            f"{_component_name(component)}.{name} holds a component, so the "
             "change alters the component tree",
             _STRUCTURAL,
             (
@@ -3852,7 +3855,7 @@ def _structural(runtime: Any, position: Position, name: str, value: Any) -> bool
 def _reserved_error(component: Any, name: str) -> ConfigurationError:
     """Return the refusal of a reserved parameter name."""
     message = (
-        f"{type(component).__name__} cannot change {name!r} during a run: the "
+        f"{_component_name(component)} cannot change {name!r} during a run: the "
         "component base reserves it"
     )
     position = getattr(_binding_of(component), "position", None)
@@ -4045,7 +4048,8 @@ def _check_place_roles(
             return
         _reject(
             position,
-            f"{cls.__name__}.{name} holds a {type(held[0]).__name__} and cannot be "
+            f"{_component_name(cls)}.{name} "
+            f"holds a {_component_name(held[0])} and cannot be "
             "empty",
             "missing_required_component",
         )
@@ -4057,8 +4061,8 @@ def _check_place_roles(
         if roles.isdisjoint(role.name for role in roles_of(type(component))):
             _reject(
                 position,
-                f"{type(component).__name__} does not carry the {expected} role of "
-                f"the component it replaces in {cls.__name__}.{name}",
+                f"{_component_name(component)} does not carry the {expected} role of "
+                f"the component it replaces in {_component_name(cls)}.{name}",
                 _UNSUITABLE,
             )
 
@@ -4259,7 +4263,8 @@ def _position_of(position: Any, error: str) -> Position:
         return Position.parse(_exact_text(position))
     if type(position) is not Position:
         raise ValidationError(
-            f"{error} needs a Position or a path string, not {type(position).__name__}"
+            f"{error} "
+            f"needs a Position or a path string, not {_component_name(position)}"
         )
     return position
 
@@ -4528,8 +4533,8 @@ def _declares_assumption_false(component: Any, name: str) -> bool:
         value = assumptions.get(name, True)
         if type(value) is not bool:
             raise ConfigurationError(
-                f"{type(component).__name__}._assumptions[{name!r}] must be a "
-                f"boolean, not {type(value).__name__}",
+                f"{_component_name(component)}._assumptions[{name!r}] must be a "
+                f"boolean, not {_component_name(value)}",
                 code="invalid_assumption_value",
             )
         if value is False:
@@ -4538,8 +4543,8 @@ def _declares_assumption_false(component: Any, name: str) -> bool:
         value = getattr(component, "accepts_population_change", True)
         if type(value) is not bool:
             raise ConfigurationError(
-                f"{type(component).__name__}.accepts_population_change must be a "
-                f"boolean, not {type(value).__name__}",
+                f"{_component_name(component)}.accepts_population_change must be a "
+                f"boolean, not {_component_name(value)}",
                 code="invalid_population_change_declaration",
             )
         return value is False
@@ -4555,7 +4560,7 @@ def _portable_checkpointing_refusal(
         if _declares_assumption_false(component, "state.checkpointable"):
             message = (
                 "Portable checkpointing requires state.checkpointable=True; "
-                f"{type(component).__name__} declares state.checkpointable=False."
+                f"{_component_name(component)} declares state.checkpointable=False."
             )
             diagnostic = Diagnostic(
                 severity=Severity.ERROR,
@@ -4587,7 +4592,7 @@ def _injected_rows_refusal(
         return None
     root_label = str(part.root) or "<root>"
     position_label = str(position) or "<root>"
-    component_name = type(part.tree[position]).__name__
+    component_name = _component_name(part.tree[position])
     if position == part.root:
         message = (
             f"{component_name} at {position_label} keeps no rows of its own in "

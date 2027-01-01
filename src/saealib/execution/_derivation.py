@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.exceptions import ValidationError
 from saealib.problem.constraint import (
     ViolationAggregator,
@@ -31,17 +32,18 @@ def aggregate_violations(
     if aggregator is not None and not isinstance(aggregator, ViolationAggregator):
         if not callable(aggregator):
             raise ValidationError(
-                "violation_aggregator must be a ViolationAggregator or callable, "
-                f"not {type(aggregator).__name__}"
+                "violation_aggregator "
+                "must be a problem.ViolationAggregator or callable, "
+                f"not {_component_name(aggregator)}"
             )
         aggregator = _FunctionViolationAggregator(aggregator)
     g_values = _constraint_matrix(g, len(constraints))
     violations = violation_amounts(constraints, g_values)
     function = getattr(aggregator, "function", None)
     name = (
-        "ViolationAggregator"
+        "problem.ViolationAggregator"
         if aggregator is None
-        else getattr(function, "__name__", type(aggregator).__name__)
+        else getattr(function, "__name__", _component_name(aggregator))
     )
     try:
         if aggregator is None:

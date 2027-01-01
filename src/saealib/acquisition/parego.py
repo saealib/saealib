@@ -168,7 +168,7 @@ class ParEGO(PointwiseAcquisition):
         _require_comparable(self, prediction)
         if not prediction.has_uncertainty:
             raise TypeError(
-                "ParEGO requires uncertainty estimates "
+                "acquisition.ParEGO requires uncertainty estimates "
                 "(prediction.std must not be None)."
             )
         if reference is None:

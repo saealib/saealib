@@ -107,7 +107,7 @@ class PymooProblem(Problem):
     ) -> None:
         if pymoo_problem.xl is None or pymoo_problem.xu is None:
             raise ValidationError(
-                "PymooProblem requires the wrapped pymoo problem to define "
+                "problem.PymooProblem requires the wrapped pymoo problem to define "
                 "finite xl/xu bounds; got xl="
                 f"{pymoo_problem.xl!r}, xu={pymoo_problem.xu!r}."
             )

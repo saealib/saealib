@@ -113,7 +113,7 @@ def _resolve_algorithm(
         if name not in ("GA", "PSO"):
             raise ValidationError(
                 f"Unknown algorithm: {algorithm!r}. "
-                "Use 'GA', 'PSO', or an Algorithm instance."
+                "Use 'GA', 'PSO', or an algorithm.Algorithm instance."
             )
         type_name = f"algorithm.{name}"
         spec = preset.get("algorithm")
@@ -131,7 +131,8 @@ def _resolve_surrogate(
     if surrogate is None:
         raise ValidationError(
             "surrogate=None is not supported. "
-            "Use 'rbf' or a Surrogate/SurrogateManager instance."
+            "Use 'rbf' or a surrogate.Surrogate/"
+            "surrogate.manager.SurrogateManager instance."
         )
     if isinstance(surrogate, SurrogateManager):
         from saealib.registry import build
@@ -148,7 +149,8 @@ def _resolve_surrogate(
             )
         raise ValidationError(
             f"Unknown surrogate: {surrogate!r}. "
-            "Use 'rbf' or a Surrogate/SurrogateManager instance."
+            "Use 'rbf' or a surrogate.Surrogate/"
+            "surrogate.manager.SurrogateManager instance."
         )
     return _build_components_from_spec_static(
         preset["surrogate_manager"],
@@ -172,7 +174,7 @@ def _resolve_strategy(
     if type_name is None:
         raise ValidationError(
             f"Unknown strategy: {strategy!r}. "
-            "Use 'ib', 'gb', 'ps', or an OptimizationStrategy instance."
+            "Use 'ib', 'gb', 'ps', or a strategy.OptimizationStrategy instance."
         )
     spec = preset.get("strategy")
     if isinstance(spec, dict) and spec.get("type") == type_name:
@@ -517,7 +519,7 @@ def minimize(
     if fidelity is not _UNSET:
         raise ValidationError(
             "fidelity= is not accepted; pass one objective function and use "
-            "EvaluationPlan for evaluation requests"
+            "evaluation_planner.EvaluationPlan for evaluation requests"
         )
     problem = _ensure_problem(
         func, dim, lb, ub, n_obj, direction, default_direction=-1.0
@@ -668,7 +670,7 @@ def maximize(
     if fidelity is not _UNSET:
         raise ValidationError(
             "fidelity= is not accepted; pass one objective function and use "
-            "EvaluationPlan for evaluation requests"
+            "evaluation_planner.EvaluationPlan for evaluation requests"
         )
     problem = _ensure_problem(
         func, dim, lb, ub, n_obj, direction, default_direction=+1.0

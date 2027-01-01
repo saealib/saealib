@@ -391,7 +391,9 @@ class Result:
         if criterion is None:
             return Pareto()
         if not isinstance(criterion, Comparator):
-            raise ValidationError("criterion must be a Comparator instance or None.")
+            raise ValidationError(
+                "criterion must be a comparator.Comparator instance or None."
+            )
         return criterion
 
     def _ranking_in_problem_direction(

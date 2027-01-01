@@ -1,0 +1,70 @@
+"""User-facing component names in messages use public module paths."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+import saealib as sl
+from saealib._component_names import _component_name
+from saealib.crossover import Crossover
+from saealib.exceptions import ValidationError
+
+
+@pytest.mark.parametrize(
+    ("component", "expected"),
+    [
+        (sl.crossover.Uniform, "crossover.Uniform"),
+        (sl.mutation.Uniform, "mutation.Uniform"),
+        (sl.crossover.Categorical, "crossover.Categorical"),
+        (sl.mutation.Categorical, "mutation.Categorical"),
+        (sl.crossover.Deap, "crossover.Deap"),
+        (sl.mutation.Deap, "mutation.Deap"),
+        (sl.crossover.Post, "crossover.Post"),
+        (sl.mutation.Post, "mutation.Post"),
+        (sl.algorithm.Pymoo, "algorithm.Pymoo"),
+        (sl.crossover.Pymoo, "crossover.Pymoo"),
+        (sl.mutation.Pymoo, "mutation.Pymoo"),
+        (sl.comparator.Decomposition, "comparator.Decomposition"),
+        (sl.decomposition.Decomposition, "decomposition.Decomposition"),
+        (sl.comparator.WeightedSum, "comparator.WeightedSum"),
+        (sl.decomposition.WeightedSum, "decomposition.WeightedSum"),
+        (sl.comparator.Pareto, "comparator.Pareto"),
+        (sl.comparator.dominator.Pareto, "comparator.dominator.Pareto"),
+        (sl.mutation.Gaussian, "mutation.Gaussian"),
+        (sl.surrogate.rbf_kernel.Gaussian, "surrogate.rbf_kernel.Gaussian"),
+        (sl.surrogate.manager.Local, "surrogate.manager.Local"),
+    ],
+)
+def test_library_components_have_public_kind_paths(
+    component: type, expected: str
+) -> None:
+    assert _component_name(component) == expected
+    assert "saealib." not in expected
+    assert "sl." not in expected
+
+
+def test_custom_component_keeps_its_class_name() -> None:
+    class MyCrossover(Crossover):
+        def crossover_batch(
+            self,
+            parents_batch: np.ndarray,
+            bounds: tuple[np.ndarray, np.ndarray] | None = None,
+            rng: np.random.Generator | None = None,
+        ) -> np.ndarray:
+            return parents_batch
+
+    assert _component_name(MyCrossover) == "MyCrossover"
+    assert _component_name(MyCrossover()) == "MyCrossover"
+
+
+def test_error_messages_use_public_component_paths() -> None:
+    with pytest.raises(TypeError, match=r"^mutation\.Uniform takes prob="):
+        sl.mutation.Uniform(0.5)
+    with pytest.raises(ValidationError, match=r"^acquisition\.MeanPrediction\.weights"):
+        sl.acquisition.MeanPrediction(weights=[-1.0])
+    with pytest.raises(
+        ValidationError,
+        match=r"^surrogate\.rbf_kernel\.Gaussian\.length_scale is unresolved",
+    ):
+        sl.surrogate.rbf_kernel.Gaussian().evaluate(np.zeros((1, 1)))

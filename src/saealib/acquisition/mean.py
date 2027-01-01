@@ -188,20 +188,24 @@ class CORSDistance(PointwiseAcquisition):
                 valid_delta = False
             if not valid_delta:
                 raise ValidationError(
-                    "CORSDistance.delta must be finite and greater than 0"
+                    "acquisition.CORSDistance.delta must be finite and greater than 0"
                 )
         self.delta = delta
         try:
             pattern = tuple(float(beta) for beta in search_pattern)
         except (TypeError, ValueError) as exc:
             raise ValidationError(
-                "CORSDistance.search_pattern must be a sequence of finite beta values"
+                "acquisition.CORSDistance.search_pattern "
+                "must be a sequence of finite beta values"
             ) from exc
         if not pattern:
-            raise ValidationError("CORSDistance.search_pattern must not be empty")
+            raise ValidationError(
+                "acquisition.CORSDistance.search_pattern must not be empty"
+            )
         if any(not np.isfinite(beta) or not 0.0 <= beta <= 1.0 for beta in pattern):
             raise ValidationError(
-                "CORSDistance.search_pattern beta values must be finite and "
+                "acquisition.CORSDistance.search_pattern "
+                "beta values must be finite and "
                 "between 0 and 1"
             )
         self.search_pattern = pattern
@@ -311,7 +315,8 @@ class CORSDistance(PointwiseAcquisition):
         """
         if not isinstance(reference, CORSReference):
             raise ValidationError(
-                "CORSDistance.score() requires a CORSReference from "
+                "acquisition.CORSDistance.score() "
+                "requires an acquisition.CORSReference from "
                 "prepare() or compute_reference()."
             )
         evaluated_x = reference.evaluated_x
@@ -346,7 +351,7 @@ class CORSDistance(PointwiseAcquisition):
         x = prediction.x
         if x is None:
             raise ValidationError(
-                "CORSDistance requires prediction.x (the candidate design "
+                "acquisition.CORSDistance requires prediction.x (the candidate design "
                 "vectors) to evaluate the distance constraint; the "
                 "surrogate's predict() must populate it."
             )

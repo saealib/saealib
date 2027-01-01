@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.acquisition.base import (
     _UNSET,
     AcquisitionFunction,
@@ -76,7 +77,7 @@ class WinRate(AcquisitionFunction):
             If ``prediction is None``.
         """
         if prediction is None:
-            raise TypeError(f"{type(self).__name__} requires a prediction, got None")
+            raise TypeError(f"{_component_name(self)} requires a prediction, got None")
         return AcquisitionResult(
             scores=np.array(
                 prediction.quantities[_quantity_read(self)].value[:, 0],

@@ -42,6 +42,7 @@ from saealib._argument_checks import (
     _positive_int,
     _probability,
 )
+from saealib._component_names import _component_name
 from saealib.component._declared import Declared, _stating_class
 from saealib.component._transformed_calls import (
     _running_source,
@@ -429,7 +430,7 @@ def _knn_data(
     exclude_nonfinite: bool = True,
 ) -> TrainingData:
     """Return k nearest-neighbour rows in raw or encoded feature space."""
-    owner = type(component).__name__
+    owner = _component_name(component)
     space = component.problem.space
     if candidate_x is None:
         raise ValidationError(f"{owner} requires candidate_x.")
@@ -673,7 +674,8 @@ def _reference_point_data(
     if ref_source == "population_best":
         if population is None:
             raise ValidationError(
-                "ReferencePointComparison: ref_source='population_best' "
+                "surrogate.training_set.ReferencePointComparison: "
+                "ref_source='population_best' "
                 "requires population."
             )
         valued = _valued_rows(population)
@@ -682,13 +684,15 @@ def _reference_point_data(
         ref_src = archive
     if len(ref_src) == 0:
         raise ValidationError(
-            "ReferencePointComparison: the reference collection has no rows."
+            "surrogate.training_set.ReferencePointComparison: "
+            "the reference collection has no rows."
         )
     n = len(archive)
     inside = np.flatnonzero(_in_bounds_rows(ref_src))
     if not len(inside):
         raise ValidationError(
-            "ReferencePointComparison: the reference collection has no row "
+            "surrogate.training_set.ReferencePointComparison: "
+            "the reference collection has no row "
             "inside the bounds."
         )
     ranked = ref_src if len(inside) == len(ref_src) else ref_src.extract(inside)
@@ -839,9 +843,11 @@ class ConstraintObjective(TrainingSet):
     target_kind = _CONSTRAINT_TARGET
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        g_full = _constraint_values(archive, "ConstraintObjective")
+        g_full = _constraint_values(
+            archive, "surrogate.training_set.ConstraintObjective"
+        )
         columns = _learned_constraint_columns(
-            self.problem, g_full.shape[1], "ConstraintObjective"
+            self.problem, g_full.shape[1], "surrogate.training_set.ConstraintObjective"
         )
         g = g_full[:, columns]
         mask = (
@@ -878,7 +884,7 @@ class KNNConstraintObjective(TrainingSet):
 class FeasibilityClassification(TrainingSet):
     """Label feasible and infeasible rows of the selected collection."""
 
-    _label = "FeasibilityClassification"
+    _label = "surrogate.training_set.FeasibilityClassification"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -893,7 +899,7 @@ class FeasibilityClassification(TrainingSet):
 class TopKBipartition(TrainingSet):
     """Label the top fraction of comparator-sorted rows."""
 
-    _label = "TopKBipartition"
+    _label = "surrogate.training_set.TopKBipartition"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -910,7 +916,7 @@ class TopKBipartition(TrainingSet):
 class LevelBased(TrainingSet):
     """Label comparator-sorted rows in equal quality levels."""
 
-    _label = "LevelBased"
+    _label = "surrogate.training_set.LevelBased"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -927,7 +933,7 @@ class LevelBased(TrainingSet):
 class PairwiseComparison(TrainingSet):
     """Pairwise comparison labels over encoded feature pairs."""
 
-    _label = "PairwiseComparison"
+    _label = "surrogate.training_set.PairwiseComparison"
     target_kind = _SCORE_TARGET
     learns_constraints = True
 
@@ -951,8 +957,12 @@ class ReferencePointComparison(TrainingSet):
         self.ref_source = ref_source
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
-        comparator = _require_comparator(comparator, "ReferencePointComparison")
-        _require_archive_rows(archive, "ReferencePointComparison")
+        comparator = _require_comparator(
+            comparator, "surrogate.training_set.ReferencePointComparison"
+        )
+        _require_archive_rows(
+            archive, "surrogate.training_set.ReferencePointComparison"
+        )
         train_x = _usable_features(archive, self.problem.space, feature_encoder)
         return _reference_point_data(
             archive, train_x, population, self.ref_source, comparator

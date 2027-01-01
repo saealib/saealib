@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from saealib._component_names import _component_name
 from saealib._rules import _kind_is_read
 from saealib.component._declared import _stating_class
 
@@ -16,20 +17,25 @@ _KIND_NAMES = {
 _COMPARES = "compares predictions with the objective values of the archive"
 _WORKING_PAIRS = {
     "": (
-        "For example, add a manager named 'objective' that trains on ArchiveObjective."
+        "For example, add a manager named 'objective' that trains on "
+        "surrogate.training_set.ArchiveObjective."
     ),
     "score": (
-        "For example, use PreSelection or IndividualBased with its "
-        "default feedback builder and MeanPrediction, or train the surrogate on "
-        "ArchiveObjective."
+        "For example, use strategy.PreSelection or strategy.IndividualBased with its "
+        "default feedback builder and acquisition.MeanPrediction, or train the "
+        "surrogate on surrogate.training_set.ArchiveObjective."
     ),
     "constraint": (
-        "For example, use PreSelection or IndividualBased with its "
-        "default feedback builder, SklearnGPR, and ProbabilityOfFeasibility, "
-        "or train the surrogate on ArchiveObjective."
+        "For example, use strategy.PreSelection or strategy.IndividualBased with its "
+        "default feedback builder, surrogate.SklearnGPR, and "
+        "acquisition.ProbabilityOfFeasibility, or train the surrogate on "
+        "surrogate.training_set.ArchiveObjective."
     ),
 }
-_BUNDLED_SETS = {"score": "TopKBipartition", "constraint": "ConstraintObjective"}
+_BUNDLED_SETS = {
+    "score": "surrogate.training_set.TopKBipartition",
+    "constraint": "surrogate.training_set.ConstraintObjective",
+}
 
 # The attributes an acquisition function uses to state its prediction quantities.
 _QUANTITY_ATTRIBUTE = "quantities"
@@ -43,7 +49,7 @@ def _quantities(acquisition: Any) -> tuple[str, ...]:
         value = getattr(acquisition, _QUANTITY_ATTRIBUTE, ("objective",))
     except Exception as error:
         raise ConfigurationError(
-            f"{type(acquisition).__name__}.quantities cannot be read "
+            f"{_component_name(acquisition)}.quantities cannot be read "
             f"({type(error).__name__}: {error})",
             code="unknown_declared_value",
         ) from error
@@ -54,7 +60,7 @@ def _quantities(acquisition: Any) -> tuple[str, ...]:
         or any(not isinstance(name, str) or not name for name in value)
     ):
         raise ConfigurationError(
-            f"{type(acquisition).__name__}.quantities must be a non-empty tuple "
+            f"{_component_name(acquisition)}.quantities must be a non-empty tuple "
             f"of distinct strings, or a property, not {value!r}",
             code="unknown_declared_value",
         )
@@ -120,12 +126,12 @@ def _misreading(
         and getattr(acquisition, "reference", None) is None
         and _kind_is_read(("objective",), kind) is False
     ):
-        return f"{type(acquisition).__name__} {_COMPARES}", ("objective",)
+        return f"{_component_name(acquisition)} {_COMPARES}", ("objective",)
     reads = _reads(acquisition, quantity)
     if reads is None or _kind_is_read(reads, kind) is not False:
         return None
     names = " and ".join(_KIND_NAMES[read] for read in reads)
-    return f"{type(acquisition).__name__} reads only {names}", reads
+    return f"{_component_name(acquisition)} reads only {names}", reads
 
 
 def _mismatch_message(
@@ -157,7 +163,7 @@ def _quantity_hint(acquisition: Any, reads: Sequence[str]) -> str:
     name = _quantity_read(acquisition)
     if name == "objective":
         return (
-            f" If {type(acquisition).__name__} reads another prediction quantity, "
+            f" If {_component_name(acquisition)} reads another prediction quantity, "
             f"write {_QUANTITY_ATTRIBUTE} = ('<name>',) in it."
         )
     return (

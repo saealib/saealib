@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 import yaml
 
+from saealib._component_names import _component_name
 from saealib._migration import (
     _NESTED_PRESET_KEYS,
     _PRESET_TOP_LEVEL_KEYS,
@@ -98,9 +99,10 @@ class _PresetWritePolicy:
     def unknown_value(self, value: object, position: Position | None) -> dict[str, str]:
         """Record an unwritable value and return its unknown marker."""
         type_name = type(value).__name__
+        shown = _component_name(value)
         where = self._position_text(position)
         message = (
-            f"Cannot write the value at {where} ({type_name}); wrote "
+            f"Cannot write the value at {where} ({shown}); wrote "
             f'{{unknown: "{type_name}"}}.'
         )
         self.events.append(message)
@@ -112,14 +114,15 @@ class _PresetWritePolicy:
     ) -> dict[str, str]:
         """Record an unwritable component and return its unknown marker."""
         type_name = type(obj).__name__
+        shown = _component_name(obj)
         where = self._position_text(position)
         self.events.append(
-            f"Cannot write the component at {where} ({type_name}): {reason} Wrote "
+            f"Cannot write the component at {where} ({shown}): {reason} Wrote "
             f'{{unknown: "{type_name}"}} without that component\'s settings; '
             "rebuild the component and supply it with fill, keyed by this position."
         )
         self._unwritten_events.append(
-            f"Cannot write the component at {where} ({type_name}): {reason} Wrote "
+            f"Cannot write the component at {where} ({shown}): {reason} Wrote "
             f'{{unknown: "{type_name}"}}.'
         )
         return self._placeholder(type_name)
@@ -228,7 +231,7 @@ def _missing_strategy_child(
     kind = "surrogate" if deferred else "child"
     return ValidationError(
         f"Cannot write the strategy {kind} at {child_position} "
-        f"({type(child).__name__}): the saved {type(strategy).__name__} "
+        f"({_component_name(child)}): the saved {_component_name(strategy)} "
         "specification does not reproduce it"
     )
 
@@ -423,9 +426,10 @@ def save_preset(opt: Any, path: str | Path) -> Path:
             elif policy.events:
                 reason = policy.events[-1]
             else:
-                reason = f"cannot serialize {type(opt).__name__}"
+                reason = f"cannot serialize {_component_name(opt)}"
             raise ValidationError(
-                f"Cannot save preset for root optimizer {type(opt).__name__}: {reason}"
+                "Cannot save preset for root optimizer "
+                f"{_component_name(opt)}: {reason}"
             )
         preset["optimizer"] = _strip_params(root_spec, *_STRIPPED_PARAMS)
     else:
@@ -512,9 +516,13 @@ def _read_mapping(source: str | Path | Mapping[str, Any]) -> dict[str, Any]:
     elif isinstance(source, Mapping):
         loaded = dict(source)
     else:
-        raise ValidationError(f"Preset must be a mapping, got {type(source).__name__}.")
+        raise ValidationError(
+            f"Preset must be a mapping, got {_component_name(source)}."
+        )
     if not isinstance(loaded, dict):
-        raise ValidationError(f"Preset must be a mapping, got {type(loaded).__name__}.")
+        raise ValidationError(
+            f"Preset must be a mapping, got {_component_name(loaded)}."
+        )
     return loaded
 
 
@@ -714,7 +722,7 @@ def _checked_specs(
             fill_values[position] = value
     else:
         raise ValidationError(
-            f"Preset fill must be a mapping, got {type(fill).__name__}."
+            f"Preset fill must be a mapping, got {_component_name(fill)}."
         )
     ordered = sorted(fill_values)
     for index, position in enumerate(ordered):

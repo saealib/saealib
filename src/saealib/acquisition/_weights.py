@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib._weights import _validate_weights
 from saealib.acquisition.base import _scoring_direction, _scoring_kind
 from saealib.exceptions import ValidationError
@@ -26,7 +27,7 @@ def _weights_for(
         return None
     if len(weights) != values.shape[1]:
         raise ValidationError(
-            f"{type(acquisition).__name__}.weights has {len(weights)} entries, but "
+            f"{_component_name(acquisition)}.weights has {len(weights)} entries, but "
             f"the prediction has {values.shape[1]} columns"
         )
     columns = slice(None) if weights.all() else weights > 0

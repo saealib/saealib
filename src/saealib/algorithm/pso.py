@@ -151,7 +151,7 @@ def _pso_problem_refusal(problem: Problem | ProblemView) -> str | None:
         )
     if problem.integer_mask.any() or problem.categorical_mask.any():
         return (
-            "a driven PSO moves continuous particle positions, and the "
+            "a driven algorithm.PSO moves continuous particle positions, and the "
             "problem has integer or categorical variables"
         )
     return None
@@ -252,7 +252,8 @@ class PSO(Algorithm):
                     message=refusal,
                     path=ContractPath(components=("algorithm",)),
                     resolutions=(
-                        "Use a single-objective continuous problem for a driven PSO.",
+                        "Use a single-objective continuous problem for a driven "
+                        "algorithm.PSO.",
                     ),
                 ),
             )

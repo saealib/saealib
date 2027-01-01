@@ -110,7 +110,7 @@ class ExpectedImprovement(PointwiseAcquisition):
         _require_comparable(self, prediction)
         if not prediction.has_uncertainty:
             raise TypeError(
-                "ExpectedImprovement requires a surrogate with uncertainty "
+                "acquisition.ExpectedImprovement requires a surrogate with uncertainty "
                 "estimates (prediction.std must not be None)."
             )
         assert prediction.std is not None

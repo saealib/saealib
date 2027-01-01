@@ -27,6 +27,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.execution._random_streams import _DERIVATION_VERSION
@@ -479,9 +480,10 @@ class _StopPredicate:
             return
         if not callable(termination):
             raise ValidationError(
-                "termination must be a termination condition, a Termination, a "
-                "callable that takes the observation, or None, not "
-                f"{type(termination).__name__}"
+                "termination must be a termination condition, a "
+                "termination.Termination, a callable that takes the observation, "
+                "or None, not "
+                f"{_component_name(termination)}"
             )
         self._evaluate = termination
 

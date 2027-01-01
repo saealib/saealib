@@ -38,8 +38,9 @@ def _bound_constraints(component: Component) -> tuple[Any, ...]:
 
 _DEFAULT_INTERVALS: tuple[tuple[float, float], ...] = ((-np.inf, 0.0),)
 _LABEL_ADVICE = (
-    "Use a classification model for feasibility with MeanPrediction, or train a "
-    "regression surrogate on ConstraintObjective."
+    "Use a classification model for feasibility with acquisition.MeanPrediction "
+    "or train a regression surrogate on "
+    "surrogate.training_set.ConstraintObjective."
 )
 
 
@@ -55,8 +56,9 @@ def _refuse_objectives(kind: str | None, argument: str) -> None:
     if kind == _OBJECTIVE_TARGET:
         raise ValidationError(
             "the surrogate predicts objective values, not the constraints. Train it "
-            "on ConstraintObjective, read the quantity that holds the constraints, "
-            f"or pass {argument} if the predicted objective is itself constrained"
+            "on surrogate.training_set.ConstraintObjective, read the quantity that "
+            f"holds the constraints, or pass {argument} if the predicted objective "
+            "is itself constrained"
         )
 
 
@@ -301,7 +303,8 @@ class ProbabilityOfFeasibility(PointwiseAcquisition):
         """
         if not prediction.has_uncertainty:
             raise TypeError(
-                "ProbabilityOfFeasibility requires a surrogate with uncertainty "
+                "acquisition.ProbabilityOfFeasibility "
+                "requires a surrogate with uncertainty "
                 "estimates (prediction.std must not be None)."
             )
         assert prediction.std is not None
@@ -416,8 +419,8 @@ class ProductOfFeasibility(PointwiseAcquisition):
             raise ValidationError(
                 f"the surrogate predicts {n_columns} columns for {len(constraints)} "
                 "constraints; pass constraint_indices to name the constraint of each "
-                "column, or use ProbabilityOfFeasibility for one column that combines "
-                "constraints with the same feasible intervals"
+                "column, or use acquisition.ProbabilityOfFeasibility for one column "
+                "that combines constraints with the same feasible intervals"
             )
         return _intervals_for_columns(constraints)
 
@@ -464,7 +467,8 @@ class ProductOfFeasibility(PointwiseAcquisition):
         """
         if not prediction.has_uncertainty:
             raise TypeError(
-                "ProductOfFeasibility requires a surrogate with uncertainty "
+                "acquisition.ProductOfFeasibility "
+                "requires a surrogate with uncertainty "
                 "estimates (prediction.std must not be None)."
             )
         assert prediction.std is not None

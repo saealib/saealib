@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from math import ceil
 from typing import Any
 
+from saealib._component_names import _component_name
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 
@@ -116,7 +117,7 @@ def _clone_default(value: object) -> object:
             return copy(value)
         except Exception as error:
             raise ConfigurationError(
-                f"Cannot create a plan-owned {type(value).__name__} default"
+                f"Cannot create a plan-owned {_component_name(value)} default"
             ) from error
 
 
@@ -181,7 +182,7 @@ def _feature_encoder_default_diagnostic(
         message = (
             "A default encoder was selected. Encoding affects what the "
             "surrogate learns; an explicit choice is recommended. "
-            f"Selected {type(encoder).__name__} from {source}: {reason}"
+            f"Selected {_component_name(encoder)} from {source}: {reason}"
         )
         severity = Severity.WARNING
     return Diagnostic(
@@ -266,7 +267,7 @@ def _resolve_composition(
             strategy_defaults = default_components()
         except Exception as error:
             raise ConfigurationError(
-                f"{type(resolved_strategy).__name__}._default_components() failed: "
+                f"{_component_name(resolved_strategy)}._default_components() failed: "
                 f"{type(error).__name__}: {error}"
             ) from error
     for slot, value in strategy_defaults.items():
@@ -274,7 +275,8 @@ def _resolve_composition(
             candidates[slot] = _Candidate(
                 _strategy_default(resolved_strategy, value),
                 "strategy default",
-                f"Provided by {type(resolved_strategy).__name__} for the {slot} slot.",
+                f"Provided "
+                f"by {_component_name(resolved_strategy)} for the {slot} slot.",
             )
     manager = slots.get("surrogate_manager")
     if (
@@ -432,7 +434,7 @@ def _place_strategy_children(
     from saealib.surrogate.base import Surrogate
     from saealib.surrogate.manager import SurrogateManager
 
-    strategy_name = type(strategy).__name__
+    strategy_name = _component_name(strategy)
     slot_for_arg = {
         "algorithm": ("algorithm", "algorithm"),
         "acquisition": ("acquisition", "acquisition"),
@@ -465,8 +467,9 @@ def _place_strategy_children(
                     updates.append((slot, _wrap_surrogate_argument(value, problem)))
             else:
                 raise ConfigurationError(
-                    f"surrogate must be a Surrogate or SurrogateManager instance "
-                    f"for {strategy_name}, got {type(value).__name__}."
+                    "surrogate must be a surrogate.Surrogate or "
+                    "surrogate.manager.SurrogateManager instance for "
+                    f"{strategy_name}, got {_component_name(value)}."
                 )
         else:
             checked = _require_role(value, role, owner=f"Optimizer({strategy_name})")

@@ -12,6 +12,7 @@ import numpy as np
 from typing_extensions import Self
 
 from saealib._argument_checks import _probability, _variable_probability
+from saealib._component_names import _component_name
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -270,7 +271,7 @@ def _keyword_only_prob_init(init: Callable[..., None]) -> Callable[..., None]:
     def checked(self: Any, *args: Any, **kwargs: Any) -> None:
         if args:
             raise TypeError(
-                f"{type(self).__name__} takes prob= as the share of individuals "
+                f"{_component_name(self)} takes prob= as the share of individuals "
                 "and prob_var= as the chance per variable; pass them by keyword"
             )
         return init(self, **kwargs)
@@ -916,7 +917,7 @@ class Post(Mutation):
             )
         self.inner = cast(
             Mutation,
-            _require_role(inner, "mutation", owner=f"a {type(self).__name__}"),
+            _require_role(inner, "mutation", owner=f"a {_component_name(self)}"),
         )
         self.hooks = tuple(hooks)
         _copy_declarations(self, inner)

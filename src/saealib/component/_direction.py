@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Final, TypeVar, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component._bindings import _binding_of
 from saealib.exceptions import ConfigurationError, ValidationError
 
@@ -128,7 +129,7 @@ def _direction_key(direction: Any) -> bytes | None:
 
 def _refuse_assignment(component: Any) -> None:
     raise ConfigurationError(
-        f"{type(component).__name__}.direction is read-only: it is the direction of "
+        f"{_component_name(component)}.direction is read-only: it is the direction of "
         "the Problem being solved. Set it on the Problem, or pass direction= to the "
         "method in a call outside a run.",
         code="reserved_attribute",
@@ -161,7 +162,8 @@ class _Directed:
         super().__init_subclass__(**kwargs)
         if inspect.getattr_static(cls, "direction") is not _DIRECTION:
             raise ConfigurationError(
-                f"{cls.__name__} cannot define 'direction': it is the direction of "
+                f"{_component_name(cls)} "
+                f"cannot define 'direction': it is the direction of "
                 "the Problem being solved. Use another name for a separate setting.",
                 code="reserved_attribute",
             )
@@ -197,7 +199,7 @@ def _refuse_direction(position: int | None = None) -> Callable[[_F], _F]:
             if given is None and position is not None and len(rest) == position + 1:
                 given = rest[position]
             if given is not None:
-                name = type(args[0]).__name__ if method else function_name
+                name = _component_name(args[0]) if method else function_name
                 raise ValidationError(
                     f"{name} does not take a direction (got {given!r}). Set it on "
                     "the Problem; in a call outside a run, pass direction= to the "

@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.exceptions import ValidationError
 
 
@@ -25,7 +26,7 @@ def _validate_weights(component: Any, weights: Any) -> np.ndarray | None:
         or not values.any()
     ):
         raise ValidationError(
-            f"{type(component).__name__}.weights must hold one finite, non-negative "
+            f"{_component_name(component)}.weights must hold one finite, non-negative "
             f"importance per objective, at least one of them positive; "
             f"got {weights!r}. "
             "Whether an objective is minimized or maximized is the direction of the "

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.algorithm.base import (
     Algorithm,
     _copy_population_rows,
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
 
 __all__ = ["GenomeGA"]
 
-_OWNER = "a driven GenomeGA"
+_OWNER = "a driven algorithm.GenomeGA"
 
 
 def _crossover_genomes(
@@ -127,9 +128,9 @@ def _require_genome_codec(problem: Problem | ProblemView) -> None:
     codec = problem.space.services.require("GenomeCodec")
     if not callable(getattr(codec, "encode", None)):
         raise ConfigurationError(
-            "a driven GenomeGA reuses the rows of a retried plan, so the "
+            "a driven algorithm.GenomeGA reuses the rows of a retried plan, so the "
             f"GenomeCodec of the problem's search space must encode genomes, "
-            f"and {type(codec).__name__} offers no encode method",
+            f"and {_component_name(codec)} offers no encode method",
             code="missing_genome_codec",
         )
 
@@ -247,6 +248,6 @@ def _require_genome_operator(
     ):
         return
     raise ConfigurationError(
-        f"a driven GenomeGA varies genomes with {genome_method}() or apply(), and "
-        f"{type(operator).__name__} offers neither"
+        f"a driven algorithm.GenomeGA varies genomes with {genome_method}() or "
+        f"apply(), and {_component_name(operator)} offers neither"
     )

@@ -7,6 +7,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
 
@@ -96,9 +97,9 @@ def _missing_quantity_diagnostics(
                 found.append(
                     _diagnostic(
                         "missing_acquisition_quantity",
-                        f"{type(part.tree[path]).__name__} requires prediction "
+                        f"{_component_name(part.tree[path])} requires prediction "
                         f"quantity {reading.quantity!r}, but "
-                        f"{type(component).__name__} does not provide it.",
+                        f"{_component_name(component)} does not provide it.",
                         path,
                         related=(position,),
                         resolutions=(
@@ -120,7 +121,7 @@ def _selection_diagnostics(component: Any, position: Any) -> list[Diagnostic]:
         found.append(
             _diagnostic(
                 "rows_need_candidates",
-                f"{type(rows).__name__} needs candidates; give "
+                f"{_component_name(rows)} needs candidates; give "
                 'fit_scope="candidate" or use rows centered on the population.',
                 position,
                 resolutions=(
@@ -133,7 +134,7 @@ def _selection_diagnostics(component: Any, position: Any) -> list[Diagnostic]:
         found.append(
             _diagnostic(
                 "all_rows_with_candidate",
-                f"{type(rows).__name__} selects every row for each candidate; "
+                f"{_component_name(rows)} selects every row for each candidate; "
                 'use fit_scope="shared" or a local row selector.',
                 position,
                 severity=Severity.WARNING,
@@ -159,7 +160,7 @@ def _diagnostic_from_fit_decision(
         error = decision.error
         return _diagnostic(
             "check_fit_error",
-            f"{type(surrogate).__name__}.check_fit failed for {text}: "
+            f"{_component_name(surrogate)}.check_fit failed for {text}: "
             f"{type(error).__name__}: {error}",
             position,
             resolutions=("Return True, a reason string, or None from check_fit().",),
@@ -167,7 +168,7 @@ def _diagnostic_from_fit_decision(
     if decision.kind == "refused":
         return _diagnostic(
             "check_fit_refused",
-            f"{type(surrogate).__name__} cannot fit {text}: {decision.reason}",
+            f"{_component_name(surrogate)} cannot fit {text}: {decision.reason}",
             position,
             resolutions=(
                 "Choose a surrogate that supports these target columns, or "
@@ -176,7 +177,7 @@ def _diagnostic_from_fit_decision(
         )
     return _diagnostic(
         "invalid_check_fit_answer",
-        "Surrogate.check_fit: expected True, a non-empty reason string, "
+        "surrogate.Surrogate.check_fit: expected True, a non-empty reason string, "
         f"or None, got {decision.answer!r}.",
         position,
         resolutions=(
@@ -275,8 +276,8 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
                 found.append(
                     _diagnostic(
                         "unsupported_surrogate_targets",
-                        f"{type(component).__name__} with targets is not supported "
-                        f"inside {type(part.tree[parent]).__name__} yet.",
+                        f"{_component_name(component)} with targets is not supported "
+                        f"inside {_component_name(part.tree[parent])} yet.",
                         position,
                         resolutions=(
                             "Use the manager with targets directly, or keep "
@@ -291,7 +292,7 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
             found.append(
                 _diagnostic(
                     "constraints_not_learned",
-                    f"{type(component).__name__} does not learn the problem's "
+                    f"{_component_name(component)} does not learn the problem's "
                     "constraints; an explicit manager is used as configured. The "
                     "default manager learns the objective and all constraints.",
                     position,
@@ -316,7 +317,7 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
             found.append(
                 _diagnostic(
                     "empty_targets",
-                    f"{type(component).__name__} targets "
+                    f"{_component_name(component)} targets "
                     f"{list(getattr(component, 'targets', ()))!r} select no "
                     "columns for this problem.",
                     position,
@@ -369,8 +370,8 @@ def _targeted_checks(part: _OptimizationPart, problem: Any) -> tuple[Diagnostic,
             found.append(
                 _diagnostic(
                     "constraint_learning_fallback",
-                    f"{type(component).__name__} cannot learn the problem's "
-                    f"constraints with {type(surrogate).__name__}: "
+                    f"{_component_name(component)} cannot learn the problem's "
+                    f"constraints with {_component_name(surrogate)}: "
                     f"{decision.reason}. Learning objective values only. "
                     f"{_CONSTRAINT_FALLBACK_ADVICE}",
                     position,

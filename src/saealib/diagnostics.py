@@ -262,7 +262,8 @@ for _name, _description in (
     ),
     (
         "inconsistent_evaluator_lifecycle",
-        "Evaluator submit, collect, and acknowledge methods are not consistently "
+        "evaluator.Evaluator "
+        "submit, collect, and acknowledge methods are not consistently "
         "implemented.",
     ),
     (
@@ -307,7 +308,7 @@ DIAGNOSTIC_CODES.register(
     VocabularyDescriptor(
         name="pymoo_partial_feedback_unsupported",
         description=(
-            "A Pymoo feedback consumer requires complete batches but the "
+            "An algorithm.Pymoo feedback consumer requires complete batches but the "
             "runtime may deliver partial feedback."
         ),
     ),
@@ -447,7 +448,7 @@ DIAGNOSTIC_CODES.register(
         name="pymoo_constraint_rule_locked",
         description=(
             "A change to the constraint rule or its parameters was refused "
-            "while a Pymoo takes part in the run."
+            "while an algorithm.Pymoo takes part in the run."
         ),
     ),
 )
@@ -456,7 +457,9 @@ DIAGNOSTIC_CODES.register(
     VocabularyDescriptor(
         name="pymoo_unsupported_constraint_rule",
         description=(
-            "A Pymoo run requires a FeasibilityFirst or Penalty constraint rule."
+            "An algorithm.Pymoo run requires a "
+            "comparator.constraint_rule.FeasibilityFirst or "
+            "comparator.constraint_rule.Penalty constraint rule."
         ),
     ),
 )
@@ -519,11 +522,13 @@ DIAGNOSTIC_CODES.register(
     DiagnosticCodeDescriptor(
         name="gradient_repair_integer_only",
         description=(
-            "Gradient finite-difference gradients cannot be used on an "
+            "repair.Gradient finite-difference gradients cannot be used on an "
             "integer-only problem."
         ),
         severity=Severity.ERROR,
-        resolution=("Drop Gradient, or use continuous variables for the problem."),
+        resolution=(
+            "Drop repair.Gradient, or use continuous variables for the problem."
+        ),
     ),
 )
 DIAGNOSTIC_CODES.register(
@@ -775,9 +780,9 @@ for _role_name, _role_description, _role_resolution in (
     ),
     (
         "role_base_not_component",
-        "A role was registered for a class that is not a Component subclass.",
-        "Register the role for the Component subclass that declares the role "
-        "methods; the component base and a mixin cannot carry a role.",
+        "A role was registered for a class that is not a component.Component subclass.",
+        "Register the role for the component.Component subclass that declares "
+        "the role methods; the component base and a mixin cannot carry a role.",
     ),
     (
         "role_has_descendants",

@@ -122,7 +122,8 @@ class LowerConfidenceBound(PointwiseAcquisition):
         beta = self.beta_schedule(t)
         if not math.isfinite(beta) or beta < 0:
             raise ValidationError(
-                f"LowerConfidenceBound.beta_schedule({t}) returned {beta!r}; "
+                f"acquisition.LowerConfidenceBound.beta_schedule({t}) "
+                f"returned {beta!r}; "
                 "expected a finite, non-negative beta_t."
             )
         return math.sqrt(beta)
@@ -161,14 +162,16 @@ class LowerConfidenceBound(PointwiseAcquisition):
         """
         if not prediction.has_uncertainty:
             raise TypeError(
-                "LowerConfidenceBound requires a surrogate with uncertainty "
+                "acquisition.LowerConfidenceBound "
+                "requires a surrogate with uncertainty "
                 "estimates (prediction.std must not be None)."
             )
         assert prediction.std is not None
         if self.beta_schedule is not None:
             if reference is None:
                 raise ValidationError(
-                    "LowerConfidenceBound.beta_schedule is set but score() was "
+                    "acquisition.LowerConfidenceBound.beta_schedule "
+                    "is set but score() was "
                     "called without a prepare()-resolved reference; call "
                     "evaluate() with a prepared reference, not score() directly."
                 )

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping
 from inspect import getattr_static
 
+from saealib._component_names import _component_name
 from saealib.component.base import Component
 from saealib.component.position import Attribute, Position
 from saealib.crossover.crossover import Post as _CrossoverPost
@@ -40,7 +41,7 @@ def _declared_flag(component: object, name: str) -> tuple[bool | None, str | Non
         return None, None
     if isinstance(value, bool):
         return value, None
-    return None, f"{name} is not a boolean, but {type(value).__name__}"
+    return None, f"{name} is not a boolean, but {_component_name(value)}"
 
 
 def _uncertainty_requirement(
@@ -72,19 +73,19 @@ def _uncertainty_requirement(
         if not value or any(not isinstance(name, str) for name in value):
             return None, (
                 "requires_uncertainty is not a boolean, a tuple of target names, "
-                f"or a mapping, but {type(value).__name__}"
+                f"or a mapping, but {_component_name(value)}"
             )
         return (quantity in value) or (kind is not None and kind in value), None
     return (
         None,
         "requires_uncertainty is not a boolean, a tuple of names, or a mapping, "
-        f"but {type(value).__name__}",
+        f"but {_component_name(value)}",
     )
 
 
 def _string_sequence(value: object, name: str) -> tuple[tuple[str, ...], str | None]:
     if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Iterable):
-        return (), f"{name} is not a sequence of strings, but {type(value).__name__}"
+        return (), f"{name} is not a sequence of strings, but {_component_name(value)}"
     try:
         names = tuple(value)
     except Exception as error:
@@ -112,7 +113,7 @@ def _declaration(
         return (value,), None
     elif mapping:
         if not isinstance(value, Mapping):
-            reason = f"{name} is not a mapping, but {type(value).__name__}"
+            reason = f"{name} is not a mapping, but {_component_name(value)}"
         else:
             try:
                 keys = tuple(value)
@@ -177,7 +178,7 @@ def _cannot_verify_requirement(
     declaration: str,
     unreadable: str | None,
 ) -> Diagnostic:
-    name = type(component).__name__
+    name = _component_name(component)
     if unreadable is None:
         message = (
             f"The {requirement} for {name} cannot be verified because it does not "

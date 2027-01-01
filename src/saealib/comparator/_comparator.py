@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib._weights import _validate_weights
 from saealib.comparator._nds import (
     NonDominatedSorter,
@@ -462,7 +463,7 @@ class Comparator(_Directed, Component, ABC):
             result = rule.apply(population)
         if not isinstance(result, (tuple, list)) or len(result) != 2:
             raise ValidationError(
-                f"{type(rule).__name__}.apply() must return a (tier, values) pair"
+                f"{_component_name(rule)}.apply() must return a (tier, values) pair"
             )
         raw_tier, raw_values = result
         values_are_f = f_arr is not None and _same_array_view(raw_values, f_arr)
@@ -470,38 +471,40 @@ class Comparator(_Directed, Component, ABC):
         tier = np.asarray(raw_tier)
         if tier.ndim != 1 or len(tier) != n_rows:
             raise ValidationError(
-                f"{type(rule).__name__}.apply() returned tier of shape "
+                f"{_component_name(rule)}.apply() returned tier of shape "
                 f"{tier.shape}; expected ({n_rows},)"
             )
         if tier.dtype.kind not in "biuf":
             raise ValidationError(
-                f"{type(rule).__name__}.apply() returned a non-numeric tier "
+                f"{_component_name(rule)}.apply() returned a non-numeric tier "
                 f"of dtype {tier.dtype}"
             )
         if np.isnan(tier).any():
-            raise ValidationError(f"{type(rule).__name__}.apply() returned a NaN tier")
+            raise ValidationError(
+                f"{_component_name(rule)}.apply() returned a NaN tier"
+            )
         try:
             values = np.asarray(raw_values, dtype=float)
         except (TypeError, ValueError) as error:
             raise ValidationError(
-                f"{type(rule).__name__}.apply() returned non-numeric values"
+                f"{_component_name(rule)}.apply() returned non-numeric values"
             ) from error
         if values.ndim != 2 or values.shape[0] != n_rows:
             raise ValidationError(
-                f"{type(rule).__name__}.apply() returned values of shape "
+                f"{_component_name(rule)}.apply() returned values of shape "
                 f"{values.shape}; expected ({n_rows}, n_cols)"
             )
         if values.shape[1] < n_obj:
             raise ValidationError(
-                f"{type(rule).__name__}.apply() returned {values.shape[1]} value "
+                f"{_component_name(rule)}.apply() returned {values.shape[1]} value "
                 f"column(s); expected at least {n_obj}"
             )
         if not self.accepts_extra_values and values.shape[1] != n_obj:
             raise ValidationError(
-                f"{type(self).__name__} cannot rank the extra value column(s) "
-                f"returned by {type(rule).__name__}.apply(): got "
+                f"{_component_name(self)} cannot rank the extra value column(s) "
+                f"returned by {_component_name(rule)}.apply(): got "
                 f"{values.shape[1]} columns for {n_obj} objective(s); set "
-                f"{type(self).__name__}.accepts_extra_values = True if its "
+                f"{_component_name(self)}.accepts_extra_values = True if its "
                 "order() and compare() use them"
             )
         nan_mask = np.isnan(values)
@@ -512,7 +515,7 @@ class Comparator(_Directed, Component, ABC):
                 allowed[:, :shared] = np.isnan(f_arr[:, :shared])
             if np.any(nan_mask & ~allowed):
                 raise ValidationError(
-                    f"{type(rule).__name__}.apply() returned NaN in values"
+                    f"{_component_name(rule)}.apply() returned NaN in values"
                 )
         return tier, values, values_are_f
 
@@ -705,7 +708,7 @@ class Comparator(_Directed, Component, ABC):
             result = np.asarray(order)
         except Exception as error:
             raise ValidationError(
-                f"{type(self).__name__}.order() must return row indices"
+                f"{_component_name(self)}.order() must return row indices"
             ) from error
         rows = len(group)
         if (
@@ -715,7 +718,7 @@ class Comparator(_Directed, Component, ABC):
             or not np.array_equal(np.sort(result), np.arange(rows))
         ):
             raise ValidationError(
-                f"{type(self).__name__}.order() must return a permutation of "
+                f"{_component_name(self)}.order() must return a permutation of "
                 f"the {rows} group rows as a one-dimensional integer array"
             )
         return result.astype(np.intp, copy=False)
@@ -850,7 +853,7 @@ class Comparator(_Directed, Component, ABC):
         array = np.asarray(values, dtype=float)
         if array.ndim != 2:
             raise ValidationError(
-                f"{type(self).__name__} rank_objectives expects a 2-D array"
+                f"{_component_name(self)} rank_objectives expects a 2-D array"
             )
         n = len(array)
         attrs = [
@@ -867,7 +870,7 @@ class Comparator(_Directed, Component, ABC):
         except KeyError as error:
             missing = error.args[0] if error.args else "unknown"
             raise ValidationError(
-                f"{type(self).__name__}.order() requested column {missing!r}; "
+                f"{_component_name(self)}.order() requested column {missing!r}; "
                 "rank_objectives() provides only the columns 'f' and 'cv'"
             ) from error
         ranks = np.empty(n, dtype=np.intp)
@@ -979,7 +982,7 @@ class SingleObjective(Comparator):
         if f.ndim != 2 or f.shape[1] != 1:
             columns = f.shape[1] if f.ndim == 2 else 0
             raise ValidationError(
-                f"SingleObjective cannot rank {columns} value columns; "
+                f"comparator.SingleObjective cannot rank {columns} value columns; "
                 "use a multi-objective comparator for extra columns"
             )
         return f
@@ -1078,7 +1081,7 @@ class WeightedSum(Comparator):
             expected is not None and values.shape[1] != len(expected)
         ):
             raise ValidationError(
-                f"{type(self).__name__} expects "
+                f"{_component_name(self)} expects "
                 f"{'some' if expected is None else len(expected)} value "
                 f"column(s), got {values.shape[1] if values.ndim == 2 else 0}"
             )
@@ -1088,7 +1091,7 @@ class WeightedSum(Comparator):
             return values @ direction
         if len(weights) != values.shape[1]:
             raise ValidationError(
-                f"{type(self).__name__}.weights has {len(weights)} entries, but "
+                f"{_component_name(self)}.weights has {len(weights)} entries, but "
                 f"there are {values.shape[1]} objectives"
             )
         if weights.all():

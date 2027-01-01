@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from saealib._component_names import _component_name
 from saealib.component._representation import _component_representation_requirement
 from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
@@ -62,7 +63,7 @@ def _incompatible_representation(
         severity=Severity.ERROR,
         code="incompatible_representation",
         message=(
-            f"{type(component).__name__} requires representation kind "
+            f"{_component_name(component)} requires representation kind "
             f"{required!r}, {relation}: {mismatch}."
         ),
         path=position,

@@ -11,7 +11,7 @@ from saealib.feedback import TrueOnly
 from saealib.registry import register
 from saealib.strategy.ib import _ScoredStrategyComponent
 
-_OWNER = "a driven PreSelection"
+_OWNER = "a driven strategy.PreSelection"
 
 
 @register("strategy.PreSelection")
@@ -54,7 +54,8 @@ class PreSelection(_ScoredStrategyComponent):
                 (
                     "evaluation_planner",
                     "framework default",
-                    "TopK is the default evaluation planner for PreSelection.",
+                    "evaluation_planner.TopK "
+                    "is the default evaluation planner for strategy.PreSelection.",
                     id(evaluation_planner),
                 )
             )
@@ -64,7 +65,8 @@ class PreSelection(_ScoredStrategyComponent):
                 (
                     "feedback",
                     "framework default",
-                    "TrueOnly is the default feedback builder for PreSelection.",
+                    "feedback.TrueOnly "
+                    "is the default feedback builder for strategy.PreSelection.",
                     id(feedback),
                 )
             )

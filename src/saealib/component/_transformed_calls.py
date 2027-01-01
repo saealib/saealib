@@ -17,6 +17,7 @@ from typing import Any, Final
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component._transform_parts import (
     _ENCODED_TEXT,
     _NOT_APPLICABLE,
@@ -169,7 +170,7 @@ def _parts_of(component: Any, binding: Any, source: _Source | None) -> dict[str,
     for part in parts.values():
         if part.refusal is not None:
             raise ConfigurationError(
-                f"{type(component).__name__} at {key}: {part.refusal}.",
+                f"{_component_name(component)} at {key}: {part.refusal}.",
                 code=_NOT_APPLICABLE,
             )
     if source is not None and key is not None:
@@ -537,7 +538,7 @@ def _warn_unbound(component: Any, role: str, method: str) -> None:
     """Say that a setting does not count in a call outside a run."""
     if _own_setting(component) is not None and (role, method) in _ADAPTERS:
         warnings.warn(
-            f"{type(component).__name__}.{method}() was called outside a run, so "
+            f"{_component_name(component)}.{method}() was called outside a run, so "
             "its with_transform() setting is not applied: the values are used as "
             "they are given.",
             UserWarning,

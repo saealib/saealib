@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping, Sized
 from typing import Any, cast
 
+from saealib._component_names import _component_name
 from saealib.component._access import (
     effective_reads,
     effective_writes,
@@ -122,7 +123,7 @@ def _role_mismatch(
         severity=Severity.ERROR,
         code="component_protocol_mismatch",
         message=(
-            f"{type(component).__name__} in the {name} position does not carry "
+            f"{_component_name(component)} in the {name} position does not carry "
             f"the required {role!r} role."
         ),
         path=position,
@@ -187,11 +188,14 @@ def _protocol_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                     severity=Severity.ERROR,
                     code="component_protocol_mismatch",
                     message=(
-                        f"{type(rule).__name__} in the constraint_rule position "
+                        f"{_component_name(rule)} in the constraint_rule position "
                         "does not carry the required 'constraint_rule' role."
                     ),
                     path=rule_position,
-                    resolutions=("Place a ConstraintRule at constraint_rule.",),
+                    resolutions=(
+                        "Place a comparator.constraint_rule.ConstraintRule at "
+                        "constraint_rule.",
+                    ),
                 )
             )
     return tuple(diagnostics)
@@ -209,7 +213,7 @@ def _empty_place(owner: Component, name: str, role: str, path: Position) -> Diag
         severity=Severity.ERROR,
         code="missing_required_component",
         message=(
-            f"{type(owner).__name__}.{name} is empty, but it needs a component "
+            f"{_component_name(owner)}.{name} is empty, but it needs a component "
             f"with the {role!r} role."
         ),
         path=path,
@@ -224,7 +228,7 @@ def _form_diagnostic(
         severity=Severity.ERROR,
         code="component_protocol_mismatch",
         message=(
-            f"{type(owner).__name__}.{name} holds a {type(value).__name__}, but it "
+            f"{_component_name(owner)}.{name} holds a {_component_name(value)}, but it "
             f"needs {needed} with the {role!r} role."
         ),
         path=path,
@@ -356,7 +360,7 @@ def _length_diagnostic(
             severity=Severity.ERROR,
             code=code,
             message=(
-                f"{type(component).__name__} {attribute} ({length}) does not "
+                f"{_component_name(component)} {attribute} ({length}) does not "
                 f"match problem.n_obj ({n_obj})."
             ),
             path=position,
@@ -444,7 +448,7 @@ def _evaluator_diagnostics(evaluator: object | None) -> tuple[Diagnostic, ...]:
                 severity=Severity.WARNING,
                 code="cannot_verify_component_requirement",
                 message=(
-                    f"The lifecycle consistency of {type(evaluator).__name__} "
+                    f"The lifecycle consistency of {_component_name(evaluator)} "
                     "cannot be verified because it does not provide a lifecycle "
                     "verification method."
                 ),
@@ -491,7 +495,10 @@ def _pymoo_constraint_rule_diagnostics(
             code="pymoo_unsupported_constraint_rule",
             message=str(error),
             path=path,
-            resolutions=("Use FeasibilityFirst or Penalty for a Pymoo run.",),
+            resolutions=(
+                "Use comparator.constraint_rule.FeasibilityFirst or "
+                "comparator.constraint_rule.Penalty for an algorithm.Pymoo run.",
+            ),
         ),
     )
 
@@ -521,7 +528,7 @@ def _access_declaration(
     return (), Diagnostic(
         severity=Severity.ERROR,
         code="unknown_declared_value",
-        message=f"{type(component).__name__}.{attribute} {reason}",
+        message=f"{_component_name(component)}.{attribute} {reason}",
         path=position,
         resolutions=(
             f"Set {attribute} to a tuple of dotted names, or make its property "
@@ -558,7 +565,7 @@ def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]
                     severity=Severity.ERROR,
                     code="unknown_shared_value",
                     message=(
-                        f"{type(component).__name__} uses the shared value "
+                        f"{_component_name(component)} uses the shared value "
                         f"{name!r}, and the optimization has no start value for "
                         f"it; {advice}"
                     ),
@@ -586,7 +593,7 @@ def _shared_value_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]
             Diagnostic(
                 severity=Severity.INFO,
                 code="shared_access",
-                message=f"{type(component).__name__} {'; '.join(parts)}",
+                message=f"{_component_name(component)} {'; '.join(parts)}",
                 path=position,
                 resolutions=(),
             )
@@ -618,7 +625,7 @@ def _archive_diagnostics(
                     severity=Severity.ERROR,
                     code="reserved_archive_name",
                     message=(
-                        f"{type(component).__name__} writes the library archive "
+                        f"{_component_name(component)} writes the library archive "
                         f"'archives.{name}'; only the library writes "
                         f"{', '.join(LIBRARY_ARCHIVES)}"
                     ),
@@ -639,7 +646,7 @@ def _archive_diagnostics(
                     severity=Severity.ERROR,
                     code="missing_archive_writer",
                     message=(
-                        f"{type(component).__name__} reads archives.{name}, but "
+                        f"{_component_name(component)} reads archives.{name}, but "
                         "the optimization has no writer for it; add a writer "
                         f"declaring 'archives.{name}' in writes on the component "
                         "that replaces it"
@@ -677,7 +684,7 @@ def _archive_diagnostics(
             Diagnostic(
                 severity=Severity.INFO,
                 code="archive_access",
-                message=f"{type(component).__name__} {'; '.join(parts)}",
+                message=f"{_component_name(component)} {'; '.join(parts)}",
                 path=position,
                 resolutions=(),
             )
@@ -709,7 +716,7 @@ def _evaluation_column_diagnostics(
                     severity=Severity.ERROR,
                     code="reserved_column_name",
                     message=(
-                        f"{type(component).__name__} declares the column {name!r}, "
+                        f"{_component_name(component)} declares the column {name!r}, "
                         "which the library evaluations archive uses; choose "
                         "another name"
                     ),
@@ -775,13 +782,14 @@ def _repair_interval_diagnostics(
                     severity=Severity.ERROR,
                     code="gradient_repair_integer_only",
                     message=(
-                        "Gradient cannot repair an integer-only problem: "
+                        "repair.Gradient cannot repair an integer-only problem: "
                         "constraint functions receive integer arrays and "
                         "finite-difference gradients need fractional perturbations."
                     ),
                     path=position,
                     resolutions=(
-                        "Drop Gradient, or use continuous variables for the problem.",
+                        "Drop repair.Gradient, or use continuous variables for the "
+                        "problem.",
                     ),
                 )
             )
@@ -827,7 +835,7 @@ def _max_fe_diagnostics(
                     severity=Severity.ERROR,
                     code="unknown_max_fe",
                     message=(
-                        f"{type(component).__name__} reads max_fe, and the "
+                        f"{_component_name(component)} reads max_fe, and the "
                         "optimization's evaluation bound is unknown; add "
                         "max_fe(...) to the termination or set hard_max_fe on the "
                         "problem"
@@ -869,7 +877,7 @@ def _access_declaration_diagnostics(
                     severity=Severity.WARNING,
                     code="missing_access_declaration",
                     message=(
-                        f"{type(component).__name__} uses {names} without "
+                        f"{_component_name(component)} uses {names} without "
                         "declaring it in reads or writes"
                     ),
                     path=position,
@@ -886,7 +894,7 @@ def _access_declaration_diagnostics(
                     severity=Severity.WARNING,
                     code="missing_access_declaration",
                     message=(
-                        f"{type(component).__name__} assigns {names} without "
+                        f"{_component_name(component)} assigns {names} without "
                         "declaring it in writes"
                     ),
                     path=position,

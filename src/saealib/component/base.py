@@ -94,6 +94,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final, NoReturn, cast
 
 from typing_extensions import Self
 
+from saealib._component_names import _component_name
 from saealib.component._access import (
     clear_access_cache,
     declaration_problem_value,
@@ -143,7 +144,7 @@ _RESERVED_ATTRIBUTE: Final = "reserved_attribute"
 
 def _refuse_reserved(action: str, component: Component, name: str) -> NoReturn:
     raise ConfigurationError(
-        f"{type(component).__name__} cannot {action} {name!r}: a run binds the "
+        f"{_component_name(component)} cannot {action} {name!r}: a run binds the "
         "reserved attribute and it is read-only",
         code=_RESERVED_ATTRIBUTE,
     )
@@ -151,7 +152,7 @@ def _refuse_reserved(action: str, component: Component, name: str) -> NoReturn:
 
 def _refuse_construction(action: str, component: Component) -> NoReturn:
     raise ConfigurationError(
-        f"{type(component).__name__} cannot {action} {_CONSTRUCTION_KEY!r}: the "
+        f"{_component_name(component)} cannot {action} {_CONSTRUCTION_KEY!r}: the "
         "name holds the arguments recorded for its construction",
         code=_RESERVED_ATTRIBUTE,
     )
@@ -225,7 +226,7 @@ def _declared_read(component: Component, name: str) -> None:
     position = _DECLARING.get()
     if position is not None:
         raise ConfigurationError(
-            f"{type(component).__name__} reads {name!r} while it declares its "
+            f"{_component_name(component)} reads {name!r} while it declares its "
             f"columns at {position}; a declaration reads the configuration and "
             "receives the problem as its argument, so use that argument",
             code="declaration_reads_bound_name",
@@ -237,7 +238,7 @@ def _bound_component(component: Component, name: str) -> Any:
     binding = _binding_of(component)
     if binding is None:
         raise ConfigurationError(
-            f"{type(component).__name__} is not bound to a run, so {name} is "
+            f"{_component_name(component)} is not bound to a run, so {name} is "
             "unavailable; a standalone call binds rng and problem for the "
             "duration of the call",
             code="component_unbound",
@@ -257,7 +258,7 @@ def _reserved_value(component: Component, name: str) -> Any:
     value = getattr(binding, name)
     if name == "problem" and value is None:
         raise ConfigurationError(
-            f"{type(component).__name__} is bound without a problem; pass "
+            f"{_component_name(component)} is bound without a problem; pass "
             "problem= to standalone(...)",
             code="component_unbound",
         )
@@ -287,7 +288,7 @@ def _progress_property() -> property:
         binding = _binding_of(component)
         if binding is None:
             raise ConfigurationError(
-                f"{type(component).__name__} is not bound to a run, so progress is "
+                f"{_component_name(component)} is not bound to a run, so progress is "
                 "unavailable; read self.progress inside a run or standalone(component, "
                 "...)",
                 code="component_unbound",
@@ -295,7 +296,7 @@ def _progress_property() -> property:
         read = None if binding.hooks is None else binding.hooks.progress_at
         if read is None:
             raise ConfigurationError(
-                f"{type(component).__name__} is bound without progress; use "
+                f"{_component_name(component)} is bound without progress; use "
                 "standalone(component, ...)",
                 code="component_unbound",
             )
@@ -325,7 +326,7 @@ def _shared_property() -> property:
         read = None if binding.hooks is None else binding.hooks.shared_at
         if read is None:
             raise ConfigurationError(
-                f"{type(component).__name__} is bound without shared values; use "
+                f"{_component_name(component)} is bound without shared values; use "
                 "standalone(component, ...)",
                 code="component_unbound",
             )
@@ -351,7 +352,7 @@ def _archives_property() -> property:
         read = None if binding.hooks is None else binding.hooks.archives_at
         if read is None:
             raise ConfigurationError(
-                f"{type(component).__name__} is bound without named archives; "
+                f"{_component_name(component)} is bound without named archives; "
                 "use named archives inside a run",
                 code="component_unbound",
             )
@@ -433,11 +434,14 @@ def _refuse_reserved_in_mro(cls: type, *, base: bool) -> None:
             if declared is descriptor and (declared_in is not cls or base):
                 continue
             if declared_in is cls:
-                message = f"{cls.__name__} declares the reserved attribute {reserved!r}"
+                message = (
+                    f"{_component_name(cls)} "
+                    f"declares the reserved attribute {reserved!r}"
+                )
             else:
                 message = (
-                    f"{cls.__name__} takes the reserved attribute {reserved!r} "
-                    f"from {declared_in.__name__}"
+                    f"{_component_name(cls)} takes the reserved attribute {reserved!r} "
+                    f"from {_component_name(declared_in)}"
                 )
             raise ConfigurationError(
                 message + "; a run binds it, so a component cannot define it",
@@ -446,12 +450,14 @@ def _refuse_reserved_in_mro(cls: type, *, base: bool) -> None:
         if _CONSTRUCTION_KEY in declared_in.__dict__:
             if declared_in is cls:
                 message = (
-                    f"{cls.__name__} declares the reserved name {_CONSTRUCTION_KEY!r}"
+                    f"{_component_name(cls)} "
+                    f"declares the reserved name {_CONSTRUCTION_KEY!r}"
                 )
             else:
                 message = (
-                    f"{cls.__name__} takes the reserved name {_CONSTRUCTION_KEY!r} "
-                    f"from {declared_in.__name__}"
+                    f"{_component_name(cls)} "
+                    f"takes the reserved name {_CONSTRUCTION_KEY!r} "
+                    f"from {_component_name(declared_in)}"
                 )
             _refuse_construction_declaration(message)
 
@@ -476,9 +482,9 @@ class _HandlerDeclaration:
 
     def __set_name__(self, owner: type, name: str) -> None:
         raise ConfigurationError(
-            f"{owner.__name__}.{name} declares runtime parameter updates, but "
-            f"{owner.__name__} was not created by ComponentMeta; declare the "
-            "handler in a Component subclass body"
+            f"{_component_name(owner)}.{name} declares runtime parameter updates, but "
+            f"{_component_name(owner)} was not created by ComponentMeta; declare the "
+            "handler in a component.Component subclass body"
         )
 
 
@@ -578,7 +584,7 @@ class ComponentMeta(ABCMeta):
             if type(declared) is not _HandlerDeclaration:
                 raise ConfigurationError(
                     f"{name}.{declared_name} wraps a runtime parameter handler in "
-                    f"{type(declared).__name__}; declare @updates on the method "
+                    f"{_component_name(declared)}; declare @updates on the method "
                     "itself"
                 )
             declarations.append((declared_name, marker))
@@ -605,7 +611,8 @@ class ComponentMeta(ABCMeta):
     def __setattr__(cls, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
             raise ConfigurationError(
-                f"{cls.__name__} cannot assign the reserved attribute {name!r}; "
+                f"{_component_name(cls)} "
+                f"cannot assign the reserved attribute {name!r}; "
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
@@ -634,20 +641,21 @@ class ComponentMeta(ABCMeta):
                 _validate_declaration_assignment(cls, name, value)
         if name == _CONSTRUCTION_KEY:
             _refuse_construction_declaration(
-                f"{cls.__name__} cannot assign the reserved name {name!r}"
+                f"{_component_name(cls)} cannot assign the reserved name {name!r}"
             )
         super().__setattr__(name, value)
 
     def __delattr__(cls, name: str) -> None:
         if name in _RESERVED_NAMES:
             raise ConfigurationError(
-                f"{cls.__name__} cannot delete the reserved attribute {name!r}; "
+                f"{_component_name(cls)} "
+                f"cannot delete the reserved attribute {name!r}; "
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
         if name == _CONSTRUCTION_KEY:
             _refuse_construction_declaration(
-                f"{cls.__name__} cannot delete the reserved name {name!r}"
+                f"{_component_name(cls)} cannot delete the reserved name {name!r}"
             )
         if name in ("reads", "writes"):
             clear_access_cache(cls)
@@ -932,7 +940,8 @@ class Component(metaclass=ComponentMeta):
         binding = _binding_of(self)
         if binding is not None and binding.problem is not None:
             raise ConfigurationError(
-                f"{type(self).__name__}.with_transform() cannot be called while a run "
+                f"{_component_name(self)}.with_transform() "
+                f"cannot be called while a run "
                 "holds the component. Build a new component, call with_transform() on "
                 "it, and hand it over with ReplaceComponent.",
                 code="transform_during_run",

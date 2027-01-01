@@ -66,6 +66,7 @@ from typing import Any, NamedTuple, NoReturn
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib._identity import IDAllocator
 from saealib.callback import (
     CallbackManager,
@@ -401,7 +402,7 @@ def _pending_error(
     component: Any, names: tuple[str, ...], tables: Any
 ) -> ConfigurationError:
     """Return the refusal of a bound write outside the pending view."""
-    inside = type(component).__name__
+    inside = _component_name(component)
     try:
         position = tables.tree.position_of(component)
     except KeyError:
@@ -497,7 +498,7 @@ def _require_caller_component(
     binding = _binding_of(component)
     if binding is None:
         raise ConfigurationError(
-            f"{type(component).__name__} is not bound to a run",
+            f"{_component_name(component)} is not bound to a run",
             code="component_unbound",
         )
     position = Position.root() if binding.position is None else binding.position
@@ -524,7 +525,7 @@ def _take_from_component(component: Any, result: Any) -> None:
     if not isinstance(result, OptimizationState):
         raise ValidationError(
             f"{position}: take() needs an OptimizationState, not "
-            f"{type(result).__name__}"
+            f"{_component_name(result)}"
         )
     if result.data is not run.data:
         raise ValidationError(f"{position}: the observation belongs to another run")
@@ -654,7 +655,7 @@ def _check_initial_budgets(
             continue
         if budget is not None and 0 < budget < required:
             raise ConfigurationError(
-                f"{label}: {type(initializer).__name__} needs {required} "
+                f"{label}: {_component_name(initializer)} needs {required} "
                 f"initial evaluations and the hard evaluation budget is {budget}"
             )
 
@@ -716,7 +717,7 @@ def _parse_record(tree: Any, record: Any) -> dict[Position, tuple[str, ...]]:
         if not isinstance(key, (str, re.Pattern)):
             raise ValidationError(
                 "record keys must be a position string or "
-                f"re.compile(...) pattern, not {type(key).__name__}"
+                f"re.compile(...) pattern, not {_component_name(key)}"
             )
     selected: dict[Position, tuple[str, ...]] = {}
     used: set[int] = set()
@@ -995,7 +996,7 @@ class _OptimizationTables:
             position = self.tree.position_of(component)
         except KeyError as error:
             raise ConfigurationError(
-                f"{type(component).__name__} is not bound to a run",
+                f"{_component_name(component)} is not bound to a run",
                 code="component_unbound",
             ) from error
         if position == self.root_position:
@@ -1006,7 +1007,7 @@ class _OptimizationTables:
         parts = _optimization_parts(self.tree)
         if position not in parts or self.tree[position] is not component:
             raise ConfigurationError(
-                f"{type(component).__name__} is not an optimization of this run",
+                f"{_component_name(component)} is not an optimization of this run",
                 code="component_unbound",
             )
         problems = position_problems(self.tree, self.optimization.problem)
@@ -1179,7 +1180,7 @@ class _Runtime:
         if not _carries_optimization_role(root):
             raise ConfigurationError(
                 f"a driven run needs a root component with the {_ROLE!r} role, "
-                f"not {type(root).__name__}"
+                f"not {_component_name(root)}"
             )
         limits = _read_evaluation_limits(evaluator)
         completion, refill, failure = _mode_facts(
@@ -1781,7 +1782,7 @@ class _Runtime:
         ):
             raise ValidationError(
                 f"a run accepts SetParameter and ReplaceComponent requests, not "
-                f"{type(command).__name__}"
+                f"{_component_name(command)}"
             )
         self._refuse_unusable_request()
         self._refuse_finished()
@@ -1976,7 +1977,7 @@ class _Runtime:
         if not callable(getattr(controller, "decide", None)):
             raise ValidationError(
                 f"a controller needs a callable decide(observation), not "
-                f"{type(controller).__name__}"
+                f"{_component_name(controller)}"
             )
         from saealib.component.parameters import settable_parameters
         from saealib.controller import EpsilonSchedule
@@ -1985,9 +1986,10 @@ class _Runtime:
             rule_position = Position.parse("comparator.constraint_rule")
             rule = self.tree.get(rule_position)
             if rule is None or "eps_cv" not in settable_parameters(type(rule)):
-                name = type(rule).__name__ if rule is not None else "no rule"
+                name = _component_name(rule) if rule is not None else "no rule"
                 raise ConfigurationError(
-                    "EpsilonSchedule writes eps_cv on comparator.constraint_rule, "
+                    "controller.EpsilonSchedule "
+                    "writes eps_cv on comparator.constraint_rule, "
                     f"but the rule at {rule_position} ({name}) does not declare "
                     "eps_cv"
                 )
@@ -2061,7 +2063,7 @@ class _Runtime:
         if steps >= 100:
             self._idle = (charged, steps, True)
             strategy = getattr(self.optimization.root, "strategy", None)
-            label = "" if strategy is None else f"{type(strategy).__name__}: "
+            label = "" if strategy is None else f"{_component_name(strategy)}: "
             warnings.warn(
                 f"{label}{steps} consecutive steps evaluated nothing and the run "
                 "may not end; bound it with max_steps(...) or max_gen(...)",
@@ -2306,7 +2308,7 @@ class _Optimization:
         collection = self._named_archive(name)
         if collection is None:
             raise ConfigurationError(
-                f"{type(component).__name__} reads the named archive {name!r}, "
+                f"{_component_name(component)} reads the named archive {name!r}, "
                 "which this optimization does not hold",
                 code="unknown_archive_name",
             )
@@ -2322,21 +2324,21 @@ class _Optimization:
         """Replace one method archive with an independent copy of ``rows``."""
         if name in LIBRARY_ARCHIVES:
             raise ConfigurationError(
-                f"{type(component).__name__} cannot write the library archive "
+                f"{_component_name(component)} cannot write the library archive "
                 f"{name!r}; only the library updates {', '.join(LIBRARY_ARCHIVES)}",
                 code="reserved_archive_name",
             )
         journal = self.tables.hooks.journal
         if journal is None or not _write_is_internal(component):
             raise ConfigurationError(
-                f"{type(component).__name__} can write the archive {name!r} only "
+                f"{_component_name(component)} can write the archive {name!r} only "
                 "inside the methods the run calls while a step runs",
                 code="archive_write_outside_step",
             )
         trial = self._trial
         if trial is None:
             raise ConfigurationError(
-                f"{type(component).__name__} can write the archive {name!r} only "
+                f"{_component_name(component)} can write the archive {name!r} only "
                 "while a step runs",
                 code="archive_write_outside_step",
             )
@@ -2466,7 +2468,7 @@ class _Optimization:
         """Apply a population edit command to this child optimization at once."""
         if not isinstance(command, ReplaceInPopulation):
             raise ValidationError(
-                f"request() accepts ReplaceInPopulation, not {type(command).__name__}"
+                f"request() accepts ReplaceInPopulation, not {_component_name(command)}"
             )
         self._require_child_call("request()")
         self._check_takes_rows(_POPULATION_TARGET)
@@ -2743,9 +2745,9 @@ class _Optimization:
             return
         strategy = getattr(self.root, "strategy", None)
         name = (
-            type(strategy).__name__
+            _component_name(strategy)
             if strategy is not None
-            else type(self.root).__name__
+            else _component_name(self.root)
         )
         raise ConfigurationError(
             f"{name}: the archive or the population is empty and no candidates "
@@ -3086,8 +3088,9 @@ class _Optimization:
             )
             if not isinstance(proposal, Proposal):
                 raise ValidationError(
-                    f"the root component returned {type(proposal).__name__} from "
-                    f"role {_ROLE!r} method {role!r}; it must return a Proposal"
+                    f"the root component returned {_component_name(proposal)} from "
+                    f"role "
+                    f"{_ROLE!r} method {role!r}; it must return a strategy.Proposal"
                 )
             candidates = proposal.candidates
             if not isinstance(candidates, Population) or "id" not in candidates.schema:
@@ -4554,7 +4557,8 @@ class _Optimization:
             hook = getattr(component, "on_population_change", None)
             if hook is not None and not callable(hook):
                 raise ConfigurationError(
-                    f"{type(component).__name__}.on_population_change must be callable",
+                    f"{_component_name(component)}.on_population_change "
+                    f"must be callable",
                     code="invalid_population_change_declaration",
                 )
             if callable(hook):
@@ -4568,9 +4572,9 @@ class _Optimization:
                 )
                 if type(assumption_value) is not bool:
                     raise ConfigurationError(
-                        f"{type(component).__name__}._assumptions"
+                        f"{_component_name(component)}._assumptions"
                         "['population.accepts_injected_rows'] must be a boolean, "
-                        f"not {type(assumption_value).__name__}",
+                        f"not {_component_name(assumption_value)}",
                         code="invalid_assumption_value",
                     )
                 if assumption_value is False:
@@ -4578,8 +4582,8 @@ class _Optimization:
             accepts_change = getattr(component, "accepts_population_change", True)
             if type(accepts_change) is not bool:
                 raise ConfigurationError(
-                    f"{type(component).__name__}.accepts_population_change must be "
-                    f"a boolean, not {type(accepts_change).__name__}",
+                    f"{_component_name(component)}.accepts_population_change must be "
+                    f"a boolean, not {_component_name(accepts_change)}",
                     code="invalid_population_change_declaration",
                 )
             if accepts_change is False:
@@ -4600,7 +4604,7 @@ class _Optimization:
 
                 listed = ", ".join(repr(name) for name in names)
                 warnings.warn(
-                    f"{type(component).__name__} keeps running state {listed} "
+                    f"{_component_name(component)} keeps running state {listed} "
                     "that was not rebuilt after rows of the population were "
                     "replaced from outside; implement "
                     "on_population_change(population, removed, added) to rebuild "
@@ -6649,7 +6653,7 @@ def _archive_source_collection(rows: Any) -> Any:
         return rows.extract(np.arange(len(rows), dtype=np.intp))
     raise ValidationError(
         "a named archive can be replaced only by a Population or a named "
-        f"archive view, not {type(rows).__name__}"
+        f"archive view, not {_component_name(rows)}"
     )
 
 

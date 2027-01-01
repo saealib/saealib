@@ -485,11 +485,11 @@ def _optimizer(strategy: Any, n_obj: int = 1, **options: Any) -> Optimizer:
 
 
 ADVICE = {
-    "labels": "MeanPrediction",
-    "pairs": "MeanPrediction",
-    "nested": "MeanPrediction",
-    "constraints": "SklearnGPR, and ProbabilityOfFeasibility",
-    "win_rate": "WinRate",
+    "labels": "acquisition.MeanPrediction",
+    "pairs": "acquisition.MeanPrediction",
+    "nested": "acquisition.MeanPrediction",
+    "constraints": "surrogate.SklearnGPR, and acquisition.ProbabilityOfFeasibility",
+    "win_rate": "acquisition.WinRate",
     "no_objective_quantity": "a manager named 'objective'",
 }
 
@@ -1245,13 +1245,13 @@ def _own_build(base: Any, **attributes: Any) -> Any:
         (TrainingSet, ""),
         (
             ArchiveObjective,
-            "\nIf it keeps what ArchiveObjective does, copy the parent's line: "
-            "target_kind = 'objective'",
+            "\nIf it keeps what surrogate.training_set.ArchiveObjective does, "
+            "copy the parent's line: target_kind = 'objective'",
         ),
         (
             TopKBipartition,
-            "\nIf it keeps what TopKBipartition does, copy the parent's line: "
-            "target_kind = 'score'",
+            "\nIf it keeps what surrogate.training_set.TopKBipartition does, "
+            "copy the parent's line: target_kind = 'score'",
         ),
     ),
 )
@@ -1319,8 +1319,9 @@ def test_build_and_target_kind_of_two_sets_need_a_declaration() -> None:
         type("Mixed", (TopKBipartition, objective), {})
     assert refusal.value.code == "missing_declaration"
     assert str(refusal.value).startswith(
-        "Mixed takes build() from Own and target_kind from TopKBipartition, "
-        "so it does not declare what train_y holds."
+        "Mixed takes build() from Own and target_kind from "
+        "surrogate.training_set.TopKBipartition, so it does not declare what "
+        "train_y holds."
     )
     first = type("First", (objective, TopKBipartition), {})
     stated = type("Stated", (TopKBipartition, objective), {"target_kind": "objective"})
@@ -1387,7 +1388,7 @@ def _nothing_built() -> TrainingSet:
         (
             _mixed_later,
             "Own takes build() from Other and target_kind from "
-            "TopKBipartition, so it does not",
+            "surrogate.training_set.TopKBipartition, so it does not",
         ),
     ),
 )
@@ -1934,7 +1935,10 @@ def test_the_returned_quantity_is_checked_when_the_manager_does_not_tell(
     )
     with (
         _optimizer(strategy).create_runtime(seed=0) as runtime,
-        pytest.raises(ConfigurationError, match="For example, use PreSel") as refusal,
+        pytest.raises(
+            ConfigurationError,
+            match=r"For example, use strategy\.PreSelection",
+        ) as refusal,
     ):
         runtime.run()
     assert refusal.value.code == "prediction_kind_mismatch"

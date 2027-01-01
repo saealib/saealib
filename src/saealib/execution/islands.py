@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Diagnostic, Severity
@@ -119,7 +120,7 @@ class Islands(Optimizer):
             if not _is_optimization(island):
                 raise ValidationError(
                     f"island {index} must carry the optimization role, not "
-                    f"{type(island).__name__}"
+                    f"{_component_name(island)}"
                 )
         if isinstance(migration_interval, (bool, np.bool_)) or not isinstance(
             migration_interval, (int, np.integer)
@@ -305,7 +306,7 @@ class Islands(Optimizer):
                 )
                 component = tree[refusal_path]
                 message = (
-                    f"{type(component).__name__} at {refusal_path} declares "
+                    f"{_component_name(component)} at {refusal_path} declares "
                     "population.accepts_injected_rows=False or "
                     "accepts_population_change=False, so the optimization "
                     f"at {island_position} cannot take rows from outside"

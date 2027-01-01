@@ -10,6 +10,7 @@ from typing import Any, NoReturn
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.base import Component
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.tree import build_tree
@@ -32,7 +33,7 @@ def _refuse_joint(model: Any, covariance: Any, samples: Any, reason: str) -> NoR
         if value is not None
     )
     raise ValidationError(
-        f"{type(model).__name__} returned {returned} while {reason}; use targets "
+        f"{_component_name(model)} returned {returned} while {reason}; use targets "
         "of one kind or have the model return std only."
     )
 
@@ -80,7 +81,7 @@ def _slot_state(component: Component) -> tuple[str, str] | None:
                 value.__get__(component, type(component))
             except AttributeError:
                 continue
-            return type(component).__name__, name
+            return _component_name(component), name
     return None
 
 
@@ -142,7 +143,7 @@ class _PredictionShapeError(ValidationError):
     def __init__(
         self, model: Any, got: tuple[int, ...], expected: tuple[int, ...]
     ) -> None:
-        self.model_name = model if isinstance(model, str) else type(model).__name__
+        self.model_name = model if isinstance(model, str) else _component_name(model)
         self.got = got
         self.expected = expected
         super().__init__(

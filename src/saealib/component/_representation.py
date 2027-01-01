@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from saealib._component_names import _component_name
 from saealib.exceptions import ValidationError
 from saealib.space.representation import (
     RepresentationSpec,
@@ -30,8 +31,8 @@ def _component_representation_requirement(
         return requirement
     raise ValidationError(
         "_representation_requirement must be a RepresentationSpec or None, "
-        f"but {type(component).__name__} declares "
-        f"{type(requirement).__name__}"
+        f"but {_component_name(component)} declares "
+        f"{_component_name(requirement)}"
     )
 
 

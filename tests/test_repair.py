@@ -326,7 +326,7 @@ def test_gradient_repair_leaves_equalities_within_tolerance() -> None:
 
 
 def test_repair_that_is_not_a_part_is_refused_at_construction() -> None:
-    with pytest.raises(ValidationError, match="must be a Repair component"):
+    with pytest.raises(ValidationError, match=r"must be a repair\.Repair component"):
         Optimizer(_problem(), repair=lambda x: x)  # type: ignore[arg-type]
 
 

@@ -6,6 +6,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
+from saealib._component_names import _component_name
+
 __all__ = ["standalone"]
 
 
@@ -135,7 +137,7 @@ def standalone(
 
     if rng is not None and not isinstance(rng, np.random.Generator):
         raise ValidationError(
-            f"rng must be a numpy.random.Generator or None, not {type(rng).__name__}"
+            f"rng must be a numpy.random.Generator or None, not {_component_name(rng)}"
         )
     max_fe = _hard_max_fe_value(max_fe)
     values = _shared_values(shared)

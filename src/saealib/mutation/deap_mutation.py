@@ -52,7 +52,8 @@ class Deap(Mutation):
             del _deap
         except ImportError as exc:
             raise ImportError(
-                "Deap requires DEAP; install it with pip install 'saealib[deap]'"
+                "mutation.Deap requires DEAP; install it with "
+                "pip install 'saealib[deap]'"
             ) from exc
         self.operator = operator
         self.prob = _probability("prob", prob)
@@ -93,9 +94,9 @@ class Deap(Mutation):
         try:
             candidates = np.asarray(candidates_batch, dtype=float)
         except (TypeError, ValueError) as exc:
-            raise ValidationError("Deap candidates must be numeric.") from exc
+            raise ValidationError("mutation.Deap candidates must be numeric.") from exc
         if candidates.ndim != 2:
-            raise ValidationError("Deap expects shape (n, dim).")
+            raise ValidationError("mutation.Deap expects shape (n, dim).")
         n, dim = candidates.shape
         result = candidates.copy()
         gated = rng.random(n) < self.prob
@@ -113,11 +114,15 @@ class Deap(Mutation):
     def _validate_result(result: object, dim: int) -> np.ndarray:
         """Validate and coerce the individual returned by DEAP."""
         if not isinstance(result, tuple) or len(result) != 1:
-            raise ValidationError("Deap operator must return a 1-tuple.")
+            raise ValidationError("mutation.Deap operator must return a 1-tuple.")
         try:
             individual = np.asarray(result[0], dtype=float)
         except (TypeError, ValueError) as exc:
-            raise ValidationError("Deap returned a non-numeric individual.") from exc
+            raise ValidationError(
+                "mutation.Deap returned a non-numeric individual."
+            ) from exc
         if individual.shape != (dim,):
-            raise ValidationError("Deap returned an individual with the wrong shape.")
+            raise ValidationError(
+                "mutation.Deap returned an individual with the wrong shape."
+            )
         return individual

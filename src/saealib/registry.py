@@ -60,6 +60,7 @@ from typing import Any, Protocol, TypeVar, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component._direction import _Directed
 from saealib.component._transforms import _given_steps, _own_setting
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
@@ -195,20 +196,20 @@ def register(name: str | None = None) -> Callable[[T], T]:
         if held is not None and held is not cls and _origin(held) != _origin(cls):
             raise ValidationError(
                 f"the name {key!r} is already registered for "
-                f"{'.'.join(_origin(held))}; register "
-                f"{'.'.join(_origin(cls))} under another name with "
+                f"{_component_name(held)}; register "
+                f"{_component_name(cls)} under another name with "
                 "register(name=...)"
             )
         if held is None and key in _BUILTIN_REGISTRY:
-            module_path, attr_name = _builtin_origin(key)
+            _module_path, attr_name = _builtin_origin(key)
             origin = _origin(cls)
             if origin[0].startswith("saealib.") and origin[1] == attr_name:
                 _REGISTRY[key] = cls
                 return cls
             raise ValidationError(
                 f"the name {key!r} is already registered for "
-                f"{module_path}.{attr_name}; register "
-                f"{'.'.join(origin)} under another name with register(name=...)"
+                f"{key}; register "
+                f"{_component_name(cls)} under another name with register(name=...)"
             )
         _REGISTRY[key] = cls
         return cls
@@ -238,8 +239,8 @@ def _builtin_target(name: str) -> Any:
     elif registered is not target:
         raise ValidationError(
             f"the name {name!r} is already registered for "
-            f"{'.'.join(_origin(registered))}; register "
-            f"{'.'.join(_origin(target))} under another name with "
+            f"{_component_name(registered)}; register "
+            f"{_component_name(target)} under another name with "
             "register(name=...)"
         )
     return target
@@ -524,7 +525,7 @@ def _validate_importable_type(
     if not importable:
         raise ValidationError(
             f"Cannot serialize {_path_text(path, root)}: "
-            f"type {type_path!r} is not importable"
+            f"type {_component_name(cls)!r} is not importable"
         )
 
 
@@ -618,7 +619,7 @@ def _shared_value_spec(
     raise _shared_not_serializable(
         location,
         entry,
-        f"a {type(value).__name__} cannot be written",
+        f"a {_component_name(value)} cannot be written",
         "use a number, string, None, numeric array, or tuple of them",
     )
 
@@ -748,14 +749,14 @@ def _require_same_shared_values(
             else getattr(policy, "shared_values_not_checked", None)
         )
         if callable(warn):
-            warn(cls.__name__, location)
+            warn(_component_name(cls), location)
         return
     type_name = _find_registered_name(cls) or _dotted_path(cls)
     try:
         again = _construct_from_params(cls, type_name, params)
     except Exception as error:
         refusal = ConfigurationError(
-            f"Cannot serialize {location}: constructing {cls.__name__} from "
+            f"Cannot serialize {location}: constructing {_component_name(cls)} from "
             "the arguments to write failed "
             f"({type(error).__name__}: {error}); its shared start values would "
             "not be reproduced (shared_values_not_serializable); pass the "
@@ -766,7 +767,7 @@ def _require_same_shared_values(
         raise refusal from error
     if not _same_shared_values(getattr(again, "_shared_values", None), held):
         raise ConfigurationError(
-            f"Cannot serialize {location}: constructing {cls.__name__} from "
+            f"Cannot serialize {location}: constructing {_component_name(cls)} from "
             "the arguments to write gives other shared start values "
             "(shared_values_not_serializable); pass the shared values through "
             "the shared argument unchanged or define _registry_spec",
@@ -851,7 +852,7 @@ def _constructor_spec(
         if recorded is None:
             raise ValidationError(
                 f"Cannot serialize {_path_text(path, root)}: "
-                f"{type(obj).__name__} has no construction record"
+                f"{_component_name(obj)} has no construction record"
             )
     if policy is not None:
         hook = _shadowed_instance_member(
@@ -1213,7 +1214,7 @@ def _to_spec(
                     "it has no recorded registry specification.",
                 )
             raise ValidationError(
-                f"Cannot serialize {_path_text(path, root)}: {type(obj).__name__} "
+                f"Cannot serialize {_path_text(path, root)}: {_component_name(obj)} "
                 "instance has no recorded spec and "
                 "cannot be serialized."
             )

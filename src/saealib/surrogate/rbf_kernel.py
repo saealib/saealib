@@ -112,7 +112,7 @@ class Gaussian(RBFKernel):
         """Evaluate the Gaussian kernel ``exp(-0.5 * (r / length_scale)**2)``."""
         if self.length_scale is None:
             raise ValidationError(
-                "Gaussian.length_scale is unresolved (None); call "
+                "surrogate.rbf_kernel.Gaussian.length_scale is unresolved (None); call "
                 "resolve(train_x) first, or construct with an explicit length_scale."
             )
         q = r / self.length_scale
@@ -209,7 +209,8 @@ class Multiquadric(RBFKernel):
         """Evaluate the multiquadric kernel ``sqrt(r**2 + length_scale**2)``."""
         if self.length_scale is None:
             raise ValidationError(
-                "Multiquadric.length_scale is unresolved (None); call "
+                "surrogate.rbf_kernel.Multiquadric.length_scale "
+                "is unresolved (None); call "
                 "resolve(train_x) first, or construct with an explicit length_scale."
             )
         return np.sqrt(r**2 + self.length_scale**2)
@@ -254,7 +255,7 @@ class Matern(RBFKernel):
         """Evaluate the Matérn kernel's nu-dependent radial profile."""
         if self.length_scale is None:
             raise ValidationError(
-                "Matern.length_scale is unresolved (None); call "
+                "surrogate.rbf_kernel.Matern.length_scale is unresolved (None); call "
                 "resolve(train_x) first, or construct with an explicit length_scale."
             )
         length_scale = self.length_scale

@@ -289,7 +289,7 @@ class GenCtrl(AccuracyBasedSurrogateSwitcher[int]):
         checked_rate = _positive_probability("update_rate", update_rate)
         checked_error = _probability("initial_error", initial_error)
         warn_deprecated(
-            "GenCtrl",
+            "surrogate.switcher.GenCtrl",
             since="0.2.0",
             replacement="Smoothed(position='strategy', name='gen_ctrl')",
             stacklevel=_stacklevel_outside_package(),

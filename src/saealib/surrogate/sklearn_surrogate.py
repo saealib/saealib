@@ -172,7 +172,7 @@ class SklearnSurrogate(RegressionSurrogate):
             import sklearn  # noqa: F401
         except ImportError as e:
             raise ImportError(
-                "scikit-learn is required for SklearnSurrogate. "
+                "scikit-learn is required for surrogate.SklearnSurrogate. "
                 "Install it with: pip install saealib[sklearn]"
             ) from e
         self.estimator = estimator
@@ -400,7 +400,7 @@ class SklearnXGB(SklearnSurrogate):
             from xgboost import XGBRegressor
         except ImportError as e:
             raise ImportError(
-                "xgboost is required for SklearnXGB. "
+                "xgboost is required for surrogate.SklearnXGB. "
                 "Install it with: pip install saealib[xgboost]"
             ) from e
         self.kwargs = kwargs
@@ -430,7 +430,7 @@ class SklearnLGBM(SklearnSurrogate):
             from lightgbm import LGBMRegressor
         except ImportError as e:
             raise ImportError(
-                "lightgbm is required for SklearnLGBM. "
+                "lightgbm is required for surrogate.SklearnLGBM. "
                 "Install it with: pip install saealib[lightgbm]"
             ) from e
         self.kwargs = kwargs
@@ -483,7 +483,8 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
             import sklearn  # noqa: F401
         except ImportError as e:
             raise ImportError(
-                "scikit-learn is required for SklearnClassificationSurrogate. "
+                "scikit-learn is required for "
+                "surrogate.SklearnClassificationSurrogate. "
                 "Install it with: pip install saealib[sklearn]"
             ) from e
         self.estimator = estimator

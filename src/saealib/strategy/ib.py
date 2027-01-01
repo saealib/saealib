@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _probability
+from saealib._component_names import _component_name
 from saealib.algorithm.base import (
     _population_size_of,
     _require_role,
@@ -53,7 +54,7 @@ if TYPE_CHECKING:
     from saealib.problem import Problem
     from saealib.problem.view import ProblemView
 
-_OWNER = "a driven IndividualBased"
+_OWNER = "a driven strategy.IndividualBased"
 
 
 def _require_feature_encoder(encoder: Any, owner: str) -> None:
@@ -77,7 +78,7 @@ def _select_feature_encoder(space: Any, feature_encoder: Any) -> tuple[Any, str 
     default = _feature_encoder_default(space)
     if default is None:
         raise ConfigurationError(
-            f"no FeatureEncoder is configured for {type(space).__name__} and "
+            f"no FeatureEncoder is configured for {_component_name(space)} and "
             "the space has no framework default; provide a FeatureEncoder on "
             "the strategy or the search space",
             code="unresolved_service",
@@ -135,14 +136,14 @@ def _needs_every_candidate(strategy: Any) -> bool:
 
 
 def _unevaluated_rows_message(algorithm: Any) -> str:
-    name = type(algorithm).__name__
+    name = _component_name(algorithm)
     return (
         f"{name} needs a value for every candidate, but candidates that are not "
         "evaluated get none when the surrogate predicts no objective values. "
         "Evaluate every candidate (evaluation_ratio=1.0 without an evaluation "
-        "planner of your own, or EvaluateAll()), pass "
+        "planner of your own, or evaluation_planner.EvaluateAll()), pass "
         f"allow_partial_tell=True to {name}, or use "
-        "feedback=ComparatorWorstFallback()."
+        "feedback=feedback.ComparatorWorstFallback()."
     )
 
 
@@ -338,7 +339,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             problem=self.problem,
         )
         plan = self._plan(candidates, acquisition_result)
-        _require_plan(plan, owner=f"a driven {type(self).__name__}")
+        _require_plan(plan, owner=f"a driven {_component_name(self)}")
         return Proposal(
             candidates=candidates,
             plan=plan,
@@ -414,7 +415,8 @@ class IndividualBased(_ScoredStrategyComponent):
                 (
                     "evaluation_planner",
                     "framework default",
-                    "Ratio is the default evaluation planner for IndividualBased.",
+                    "evaluation_planner.Ratio "
+                    "is the default evaluation planner for strategy.IndividualBased.",
                     id(evaluation_planner),
                 )
             )
@@ -424,7 +426,8 @@ class IndividualBased(_ScoredStrategyComponent):
                 (
                     "feedback",
                     "framework default",
-                    "Mixed is the default feedback builder for IndividualBased.",
+                    "feedback.Mixed is the default feedback builder for "
+                    "strategy.IndividualBased.",
                     id(feedback),
                 )
             )

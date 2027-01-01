@@ -1828,7 +1828,7 @@ class _ScaledSum(ViolationAggregator):
                 SingleObjective(constraint_rule=StochasticRanking()),
             ),
             "pymoo_constraint_rule_locked",
-            "not StochasticRanking",
+            "not comparator.constraint_rule.StochasticRanking",
         ),
         (
             ReplaceComponent(

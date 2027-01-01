@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from saealib._argument_checks import _positive_int
+from saealib._component_names import _component_name
 from saealib.algorithm.base import (
     _population_size_of,
     _require_role,
@@ -35,10 +36,10 @@ from saealib.surrogate._prediction_meaning import _declares
 def _refill_algorithm_refusal(strategy: Any) -> str:
     """Return why a refilling strategy refuses an algorithm."""
     return (
-        f"a refilling {type(strategy).__name__} lets a plan outlive the step "
+        f"a refilling {_component_name(strategy)} lets a plan outlive the step "
         "that proposed it and cannot run an algorithm that has a single "
         "pending ask or updates every row of the working population; "
-        "Direct() waits for its proposal and can run such an algorithm"
+        "strategy.Direct() waits for its proposal and can run such an algorithm"
     )
 
 
@@ -74,8 +75,8 @@ class Direct(OptimizationStrategy):
     ) -> None:
         if n_offspring is not None:
             n_offspring = _positive_int("n_offspring", n_offspring)
-        owner = f"a driven {type(self).__name__}"
-        strategy_name = type(self).__name__
+        owner = f"a driven {_component_name(self)}"
+        strategy_name = _component_name(self)
         provenance: list[tuple[str, str, str, int]] = []
         if algorithm is not None:
             algorithm = _require_role(algorithm, "algorithm", owner=owner)
@@ -87,7 +88,8 @@ class Direct(OptimizationStrategy):
                 (
                     "evaluation_planner",
                     "framework default",
-                    f"EvaluateAll is the default evaluation planner for "
+                    f"evaluation_planner.EvaluateAll "
+                    f"is the default evaluation planner for "
                     f"{strategy_name}.",
                     id(evaluation_planner),
                 )
@@ -102,7 +104,8 @@ class Direct(OptimizationStrategy):
                 (
                     "feedback",
                     "framework default",
-                    f"TrueOnly is the default feedback builder for {strategy_name}.",
+                    f"feedback.TrueOnly "
+                    f"is the default feedback builder for {strategy_name}.",
                     id(feedback),
                 )
             )
@@ -139,7 +142,7 @@ class Direct(OptimizationStrategy):
         """Return the proposal of one step."""
         if comparator is None:
             raise ConfigurationError(
-                f"a driven {type(self).__name__} ranks its survivors with the "
+                f"a driven {_component_name(self)} ranks its survivors with the "
                 "root's comparator, and the run holds none"
             )
         full = _requires_full_population(self.algorithm)
@@ -175,7 +178,7 @@ class Direct(OptimizationStrategy):
                 if _needs_every_value(self.algorithm)
                 else None
             ),
-            owner=f"a driven {type(self).__name__}",
+            owner=f"a driven {_component_name(self)}",
         )
         return Proposal(candidates=candidates, plan=plan, generations=1)
 
@@ -191,7 +194,7 @@ class Direct(OptimizationStrategy):
         del archive
         if comparator is None:
             raise ConfigurationError(
-                f"a driven {type(self).__name__} selects its survivors with the "
+                f"a driven {_component_name(self)} selects its survivors with the "
                 "root's comparator, and the run holds none"
             )
         candidates = results.candidates
@@ -292,7 +295,8 @@ def _require_plan(
     for request in plan.requests:
         if not len(request.candidate_ids):
             raise ValidationError(
-                f"{owner} returns EvaluationPlan() when its proposal has "
+                f"{owner} "
+                f"returns evaluation_planner.EvaluationPlan() when its proposal has "
                 "nothing to evaluate, so a request cannot carry an empty "
                 "candidate ID list"
             )
@@ -337,13 +341,13 @@ def _require_next_population(owner: Any, result: Any, population: Any) -> Any:
 
     if result is None:
         raise ConfigurationError(
-            f"{type(owner).__name__} returned None instead of the next "
+            f"{_component_name(owner)} returned None instead of the next "
             "population; return the population unchanged when nothing changes",
             code="population_not_returned",
         )
     if not isinstance(result, Population):
         raise ConfigurationError(
-            f"{type(owner).__name__} returned {type(result).__name__} instead of "
+            f"{_component_name(owner)} returned {_component_name(result)} instead of "
             "the next Population",
             code="population_not_returned",
         )
@@ -353,7 +357,7 @@ def _require_next_population(owner: Any, result: Any, population: Any) -> Any:
         ids = np.asarray(result.get_array("id")[: len(result)], dtype=np.int64)
         if ids.ndim != 1 or np.any(ids < 0) or len(np.unique(ids)) != len(ids):
             raise ConfigurationError(
-                f"{type(owner).__name__} returned a population whose candidate IDs "
+                f"{_component_name(owner)} returned a population whose candidate IDs "
                 "are missing or repeated; repeated seats belong in the method's "
                 "state, not as duplicate population rows",
                 code="duplicate_population_ids",
@@ -402,11 +406,11 @@ def _warn_dropped_generation(algorithm: Any, missing: int, total: int) -> None:
             return
         run._dropped_generation_warned = True
     warnings.warn(
-        f"{type(algorithm).__name__} needs a value for every candidate, and "
+        f"{_component_name(algorithm)} needs a value for every candidate, and "
         f"{missing} of {total} candidates got none, so the population stays as it "
         "was; later generations of this run are not reported. Evaluate every "
         "candidate and retry failed evaluations, or use "
-        "feedback=ComparatorWorstFallback() with a surrogate strategy.",
+        "feedback=feedback.ComparatorWorstFallback() with a surrogate strategy.",
         RuntimeWarning,
         stacklevel=2,
     )

@@ -12,6 +12,7 @@ from dataclasses import Field
 from types import FunctionType
 from typing import Any
 
+from saealib._component_names import _component_name
 from saealib.exceptions import ConfigurationError
 
 _MISSING_CODE = "missing_declaration"
@@ -101,7 +102,7 @@ class Declared:
     def _unusable(self, cls: type, problem: str) -> ConfigurationError:
         use = "a tuple of" if self.several else "one of"
         return ConfigurationError(
-            f"{cls.__name__}.{self.name} {problem}; "
+            f"{_component_name(cls)}.{self.name} {problem}; "
             f"use {use} {', '.join(map(repr, self.values))}"
             + (
                 ", or a mapping from quantity names to them" if self.by_quantity else ""
@@ -159,13 +160,13 @@ class Declared:
 
     def missing(self, cls: type) -> str:
         """Return the message for a class that does not state the value."""
-        subject = cls.__name__
+        subject = _component_name(cls)
         other = _stating_class(cls, self.name, self.about)
         provider = self._provider(cls)
         if other is not None and provider is not None:
             subject += (
-                f" takes {provider[1]}() from {provider[0].__name__} and "
-                f"{self.name} from {other.__name__}, so it"
+                f" takes {provider[1]}() from {_component_name(provider[0])} and "
+                f"{self.name} from {_component_name(other)}, so it"
             )
             return self._request(subject, cls)
         for definer in cls.__mro__:
@@ -177,7 +178,7 @@ class Declared:
                 subject += (
                     f" defines {methods}"
                     if definer is cls
-                    else f" takes {methods} from {definer.__name__}"
+                    else f" takes {methods} from {_component_name(definer)}"
                 )
                 subject += " but"
                 break
@@ -207,7 +208,8 @@ class Declared:
         if inherited is not None:
             base, value = inherited
             text += (
-                f"\nIf it keeps what {base.__name__} does, copy the parent's line: "
+                f"\nIf "
+                f"it keeps what {_component_name(base)} does, copy the parent's line: "
                 f"{self.name} = {value}"
             )
         return text
@@ -219,7 +221,7 @@ class Declared:
             if raw is _MISSING or isinstance(raw, Declared) or raw is None:
                 continue
             if isinstance(raw, property):
-                return base, f"{base.__name__}.{self.name}"
+                return base, f"{_component_name(base)}.{self.name}"
             if _is_computed(raw):
                 continue
             if self.accepts(raw):

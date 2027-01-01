@@ -11,6 +11,7 @@ import numpy as np
 from typing_extensions import Self
 
 from saealib._argument_checks import _probability, _variable_probability
+from saealib._component_names import _component_name
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -1107,7 +1108,7 @@ class Post(Crossover):
             )
         self.inner = cast(
             Crossover,
-            _require_role(inner, "crossover", owner=f"a {type(self).__name__}"),
+            _require_role(inner, "crossover", owner=f"a {_component_name(self)}"),
         )
         self.hooks = tuple(hooks)
         _copy_declarations(self, inner)

@@ -574,8 +574,9 @@ class EvaluationPlan:
         """
         if "fidelity" in request:
             raise ValidationError(
-                "fidelity= is not accepted; EvaluationPlan.of does not carry a "
-                "fidelity level"
+                "fidelity= is not accepted; "
+                "evaluation_planner.EvaluationPlan.of does not carry a fidelity "
+                "level"
             )
         return cls(
             requests=(PlannedEvaluation(candidate_ids=candidate_ids, **request),),
@@ -1489,7 +1490,7 @@ class _EvaluationLedger:
         """
         self._ensure_not_fatal()
         if not isinstance(plan, EvaluationPlan):
-            raise ValidationError("issue requires an EvaluationPlan")
+            raise ValidationError("issue requires an evaluation_planner.EvaluationPlan")
         if not isinstance(owner, Position):
             raise ValidationError("owner must be a Position")
         if isinstance(step, bool) or not isinstance(step, (int, np.integer)):
@@ -1604,7 +1605,9 @@ class _EvaluationLedger:
             genomes cannot be encoded.
         """
         if not isinstance(plan, EvaluationPlan):
-            raise ValidationError("identities requires an EvaluationPlan")
+            raise ValidationError(
+                "identities requires an evaluation_planner.EvaluationPlan"
+            )
         if not isinstance(owner, Position):
             raise ValidationError("owner must be a Position")
         if isinstance(step, bool) or not isinstance(step, (int, np.integer)):

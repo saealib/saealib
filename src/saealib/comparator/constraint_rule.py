@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component._direction import _Directed, _unpassed_direction
 from saealib.component.base import Component
 from saealib.component.parameters import runtime_parameters, updates
@@ -75,7 +76,7 @@ def _value_key(
     if _seen is None:
         _seen = set()
     if value is None or isinstance(value, (bool, int, float, str, bytes)):
-        return (type(value).__name__, value)
+        return (_component_name(value), value)
     if isinstance(value, np.ndarray):
         contiguous = np.ascontiguousarray(value)
         return ("array", contiguous.dtype.str, contiguous.shape, contiguous.tobytes())
@@ -99,12 +100,12 @@ def _value_key(
         )
     if isinstance(value, (list, tuple)):
         return (
-            type(value).__name__,
+            _component_name(value),
             tuple(_value_key(item, _seen, _objects) for item in value),
         )
     if isinstance(value, (set, frozenset)):
         return (
-            type(value).__name__,
+            _component_name(value),
             tuple(
                 sorted((_value_key(item, _seen, _objects) for item in value), key=repr)
             ),
@@ -220,7 +221,7 @@ class ConstraintRule(_Directed, Component):
         comparator = _active_comparator()
         if comparator is None:
             raise ConfigurationError(
-                f"{type(self).__name__}.rank_objectives() is available only "
+                f"{_component_name(self)}.rank_objectives() is available only "
                 "while a comparator applies the rule"
             )
         return comparator._rank_objective_values(values)
@@ -302,7 +303,7 @@ def _rule_binding(
 
     bound_problem = problem
     if bound_problem is None:
-        bound_problem = _UnboundRuleProblem(type(rule).__name__, direction, n_obj)
+        bound_problem = _UnboundRuleProblem(_component_name(rule), direction, n_obj)
     binding = _binding_of(rule)
     if binding is not None:
         if binding.problem is not None:
@@ -383,7 +384,9 @@ def _checked_pf(value: Any) -> float:
     """Return a valid stochastic-ranking probability."""
     pf_value = float(value)
     if not 0.0 <= pf_value <= 1.0:
-        raise ConfigurationError("StochasticRanking pf must be in [0, 1]")
+        raise ConfigurationError(
+            "comparator.constraint_rule.StochasticRanking pf must be in [0, 1]"
+        )
     return pf_value
 
 

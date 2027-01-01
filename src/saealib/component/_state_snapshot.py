@@ -16,6 +16,7 @@ from typing import Any, Literal, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib._rng import _is_python_random
 from saealib.exceptions import ConfigurationError
 
@@ -595,7 +596,7 @@ class _SkippedState:
 
     def notice(self) -> str:
         return (
-            f"{type(self.owner).__name__}.{self.name} ({self.module}) "
+            f"{_component_name(self.owner)}.{self.name} ({self.module}) "
             "was not restored and may have changed"
         )
 
@@ -1270,7 +1271,7 @@ def _probe_deepcopy(value: Any, owner: Any, name: str) -> None:
         copied = copy.deepcopy(value)
     except Exception as error:
         raise ConfigurationError(
-            f"{type(owner).__name__}.{name} cannot be copied for the "
+            f"{_component_name(owner)}.{name} cannot be copied for the "
             f"state snapshot: {type(error).__name__}: {error}",
             code="uncopyable_attribute",
         ) from error
@@ -1278,7 +1279,7 @@ def _probe_deepcopy(value: Any, owner: Any, name: str) -> None:
         getattr(value, "__dict__", None) is not None or _slot_names(type(value))
     ):
         raise ConfigurationError(
-            f"{type(owner).__name__}.{name} cannot be copied for the "
+            f"{_component_name(owner)}.{name} cannot be copied for the "
             "state snapshot: its copy shares the same opaque object",
             code="uncopyable_attribute",
         )

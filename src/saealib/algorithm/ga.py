@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 import numpy as np
 
 from saealib._argument_checks import _positive_int, _probability, _variable_probability
+from saealib._component_names import _component_name
 from saealib._rng import _operator_rng
 from saealib.algorithm.base import (
     Algorithm,
@@ -473,7 +474,7 @@ def _select_survivors(
     returned = len(survivor_idx)
     if returned != asked:
         raise ValidationError(
-            f"{type(survivor_selection).__name__} returned {returned} survivor(s) "
+            f"{_component_name(survivor_selection)} returned {returned} survivor(s) "
             f"for {asked} asked"
         )
 
@@ -636,7 +637,7 @@ class GA(Algorithm):
         mutation rates or the integer crossover's ``prob_var``.
         """
         super().__init__()
-        owner = f"a driven {type(self).__name__}"
+        owner = f"a driven {_component_name(self)}"
         self.crossover = cast(
             Crossover, _require_role(crossover, "crossover", owner=owner)
         )
@@ -760,10 +761,10 @@ class GA(Algorithm):
             if not accepted:
                 value = self.mutation.prob_var
                 targets = ", ".join(
-                    f"{option} ({cls.__name__})" for option, cls in affected
+                    f"{option} ({_component_name(cls)})" for option, cls in affected
                 )
                 warnings.warn(
-                    f"{type(self.mutation).__name__}.prob_var={value!r} could not be "
+                    f"{_component_name(self.mutation)}.prob_var={value!r} could not be "
                     f"passed to the default {targets}, which use prob_var=None; set "
                     "integer_mutation= or categorical_mutation= on GA to set the "
                     "per-variable mutation rate",
@@ -824,7 +825,7 @@ class GA(Algorithm):
                 )
                 if duplicate.shape != (target,):
                     raise ValidationError(
-                        f"{type(elimination).__name__}.find_duplicates() returned "
+                        f"{_component_name(elimination)}.find_duplicates() returned "
                         f"shape {duplicate.shape}; expected ({target},)"
                     )
                 indices = np.flatnonzero(duplicate)

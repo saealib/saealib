@@ -432,7 +432,7 @@ def test_a_declaration_of_objectives_does_not_overwrite_a_marked_quantity(
         ) as refusal:
             _run(manager, MeanPrediction(), checked_runtime)
         assert refusal.value.code == "prediction_kind_mismatch"
-        assert "new PredictedQuantity" in str(refusal.value)
+        assert "new surrogate.PredictedQuantity" in str(refusal.value)
 
 
 def test_training_set_is_the_first_suggested_declaration() -> None:

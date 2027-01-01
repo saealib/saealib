@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib._external import (
     _deepcopy_or_none,
     _external_settings,
@@ -126,7 +127,7 @@ class Pymoo(Algorithm):
         if _deepcopy_or_none(self.pymoo_algorithm) is None:
             return (
                 _pristine_copy_diagnostic(
-                    f"{type(self).__name__} cannot deep-copy its wrapped engine, "
+                    f"{_component_name(self)} cannot deep-copy its wrapped engine, "
                     "so the adapter cannot keep a private working copy.",
                     ("Construct the adapter with an engine that can be copied.",),
                 ),
@@ -203,7 +204,7 @@ class Pymoo(Algorithm):
         engine = self._working_engine
         pending = self._infills
         if pending is None:
-            raise ConfigurationError("Pymoo.tell() called before ask()")
+            raise ConfigurationError("algorithm.Pymoo.tell() called before ask()")
         problem = self.problem
         idx = _validate_idx(offspring.get_array("pymoo_idx"), len(pending))
         infills = _tell_targets(
@@ -269,10 +270,11 @@ def _pymoo_rule_supported(rule: Any) -> bool:
 
 def _pymoo_rule_error(rule: Any) -> ConfigurationError:
     """Return the refusal of a constraint rule pymoo cannot rank with."""
-    name = type(rule).__name__ if rule is not None else "None"
+    name = _component_name(rule) if rule is not None else "None"
     return ConfigurationError(
-        "Pymoo supports only FeasibilityFirst and Penalty constraint "
-        f"rules (with FeasibilityFirst's eps_cv), not {name}"
+        "algorithm.Pymoo supports only comparator.constraint_rule.FeasibilityFirst "
+        "and comparator.constraint_rule.Penalty constraint rules "
+        f"(with comparator.constraint_rule.FeasibilityFirst's eps_cv), not {name}"
     )
 
 
@@ -295,7 +297,7 @@ def _rule_values_and_tier(
     values = np.asarray(values, dtype=float)
     if values.shape[1] != problem.n_obj:
         raise ConfigurationError(
-            f"{type(rule).__name__}.apply() returned {values.shape[1]} value "
+            f"{_component_name(rule)}.apply() returned {values.shape[1]} value "
             f"column(s) for a pymoo problem with {problem.n_obj} objective(s)"
         )
     return np.asarray(tier, dtype=float), values
@@ -379,13 +381,13 @@ def _tell_targets(
         return pymoo_pop
     if not allow_partial_tell:
         raise ConfigurationError(
-            f"Pymoo.tell() received {len(idx)} of "
+            f"algorithm.Pymoo.tell() received {len(idx)} of "
             f"{len(pymoo_pop)} candidates ask() produced. This happens "
-            "with PreSelection's top-k truncation; index-coupled "
+            "with strategy.PreSelection's top-k truncation; index-coupled "
             "pymoo algorithms (e.g. differential evolution) would silently "
             "misalign parents and offspring under a partial tell. Pass "
             "allow_partial_tell=True to opt in anyway, or use "
-            "Direct/IndividualBased instead."
+            "strategy.Direct or strategy.IndividualBased instead."
         )
     infills = pymoo_pop[idx]  # type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy's full __getitem__ overload set in the Protocol
     infills.set("X", x)
@@ -650,7 +652,7 @@ def _population_size_diagnostics(
                 severity=Severity.WARNING,
                 code="pymoo_pop_size_unverified",
                 message=(
-                    f"{type(component).__name__} declares no population size and "
+                    f"{_component_name(component)} declares no population size and "
                     "its first population could not be determined, so the "
                     "running population size cannot be checked."
                 ),
@@ -664,7 +666,7 @@ def _population_size_diagnostics(
             severity=Severity.ERROR,
             code="pymoo_pop_size_mismatch",
             message=(
-                f"{type(component).__name__}'s initial population size ({size}) "
+                f"{_component_name(component)}'s initial population size ({size}) "
                 f"does not match the running population size ({population_size})."
             ),
             path=ContractPath(components=("algorithm",)),

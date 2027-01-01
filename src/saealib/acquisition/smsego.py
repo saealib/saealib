@@ -142,7 +142,7 @@ class SMSEGO(PointwiseAcquisition):
         _require_comparable(self, prediction)
         if not prediction.has_uncertainty:
             raise TypeError(
-                "SMSEGO requires uncertainty estimates "
+                "acquisition.SMSEGO requires uncertainty estimates "
                 "(prediction.std must not be None)."
             )
         if reference is None:

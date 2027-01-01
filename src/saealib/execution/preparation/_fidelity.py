@@ -7,6 +7,7 @@ from collections.abc import Iterator, Mapping
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.position import Position
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.diagnostics import Diagnostic, Severity
@@ -98,7 +99,7 @@ def _fidelity_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
         if id(value) in reported:
             continue
         reported.add(id(value))
-        name = _fidelity_planner_name(value) or type(value).__name__
+        name = _fidelity_planner_name(value) or _component_name(value)
         diagnostics.append(
             Diagnostic(
                 severity=Severity.ERROR,
@@ -106,8 +107,8 @@ def _fidelity_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
                 message=_fidelity_planner_message(name),
                 path=path,
                 resolutions=(
-                    "Use a custom EvaluationPlanner until the new way to name "
-                    "evaluation functions is available.",
+                    "Use a custom evaluation_planner.EvaluationPlanner until the "
+                    "new way to name evaluation functions is available.",
                 ),
             )
         )

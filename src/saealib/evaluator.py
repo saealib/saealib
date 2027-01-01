@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.exceptions import (
     EvaluationError,
     EvaluationProtocolError,
@@ -174,7 +175,9 @@ class EvaluationResult:
         self.g = _owned_array(self.g, dtype=np.dtype(np.float64), ndim=2, name="g")
         n = len(self.f)
         if len(self.g) != n:
-            raise ValidationError("EvaluationResult channel lengths must match")
+            raise ValidationError(
+                "evaluator.EvaluationResult channel lengths must match"
+            )
         if self.candidate_ids is not None:
             self.candidate_ids = _owned_array(
                 self.candidate_ids,
@@ -524,10 +527,12 @@ class EvaluationRequest:
             raise ValidationError("request_id must be scalar")
         if x is not None:
             if payload is not None:
-                raise ValidationError("EvaluationRequest accepts either payload or x")
+                raise ValidationError(
+                    "evaluator.EvaluationRequest accepts either payload or x"
+                )
             payload = x
         if payload is None:
-            raise ValidationError("EvaluationRequest requires a payload")
+            raise ValidationError("evaluator.EvaluationRequest requires a payload")
         if isinstance(payload, np.ndarray):
             payload = DenseVectorBatch(
                 _owned_array(
@@ -539,7 +544,8 @@ class EvaluationRequest:
             )
         if not isinstance(payload, GenomeBatch):
             raise ValidationError(
-                "EvaluationRequest payload must implement the GenomeBatch protocol"
+                "evaluator.EvaluationRequest "
+                "payload must implement the GenomeBatch protocol"
             )
         object.__setattr__(self, "request_id", np.int64(request_id))
         ids = _owned_array(
@@ -562,9 +568,9 @@ class EvaluationRequest:
         if isinstance(self.payload, DenseVectorBatch):
             return self.payload.array
         raise ValidationError(
-            "EvaluationRequest.x requires a DenseNumericView-compatible "
+            "evaluator.EvaluationRequest.x requires a DenseNumericView-compatible "
             "DenseVectorBatch payload; this request carries a non-dense "
-            f"{type(self.payload).__name__} payload"
+            f"{_component_name(self.payload)} payload"
         )
 
 
@@ -894,12 +900,14 @@ class Async(_BundledEvaluator):
             inner_limits = evaluator.evaluation_limits
             if not isinstance(inner_limits, EvaluationLimits):
                 raise ValidationError(
-                    "an evaluator's evaluation_limits must be an EvaluationLimits, "
-                    f"not {type(inner_limits).__name__}"
+                    "an evaluator's evaluation_limits must be an "
+                    "evaluator.EvaluationLimits, "
+                    f"not {_component_name(inner_limits)}"
                 )
             if inner_limits != EvaluationLimits():
                 raise ValidationError(
-                    "Async cannot wrap an evaluator that sets evaluation limits itself"
+                    "evaluator.Async cannot wrap an evaluator that sets "
+                    "evaluation limits itself"
                 )
         self._max_workers = int(max_workers)
         self.evaluation_limits = EvaluationLimits(
@@ -920,7 +928,7 @@ class Async(_BundledEvaluator):
     ) -> EvaluationResult:
         """Evaluate one batch on the wrapped evaluator."""
         if self._evaluator is None:
-            raise EvaluationProtocolError("Async requires a batch evaluator")
+            raise EvaluationProtocolError("evaluator.Async requires a batch evaluator")
         return self._evaluator.evaluate_batch(x, problem)
 
     def supports_batch_rollback(self) -> bool:
@@ -939,7 +947,7 @@ class Async(_BundledEvaluator):
         handle.backend_token = job
         with self._condition:
             if self._closed:
-                raise EvaluationProtocolError("Async is closed")
+                raise EvaluationProtocolError("evaluator.Async is closed")
             self._queue.append(job)
             self._dispatch_locked()
         return handle
@@ -1311,7 +1319,8 @@ class Joblib(_BundledEvaluator):
             import joblib as _joblib  # noqa: F401
         except ImportError as exc:
             raise ImportError(
-                "Joblib requires joblib. Install it with: pip install saealib[parallel]"
+                "evaluator.Joblib "
+                "requires joblib. Install it with: pip install saealib[parallel]"
             ) from exc
         self._n_jobs = n_jobs
         self._backend = backend
@@ -1461,8 +1470,8 @@ def _read_evaluation_limits(evaluator: Any) -> EvaluationLimits:
     limits = evaluator.evaluation_limits
     if not isinstance(limits, EvaluationLimits):
         raise ValidationError(
-            "evaluator.evaluation_limits must be an EvaluationLimits, not "
-            f"{type(limits).__name__}"
+            "evaluator.evaluation_limits must be an evaluator.EvaluationLimits, not "
+            f"{_component_name(limits)}"
         )
     if (
         limits.timeout is not None

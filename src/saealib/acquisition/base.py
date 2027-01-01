@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib._rng import _operator_rng
 from saealib.component._declared import Declared
 from saealib.component._direction import (
@@ -141,7 +142,8 @@ def _require_readable(acquisition: Any, prediction: SurrogatePrediction | None) 
             if _reads(acquisition, name) in (None, ()):
                 continue
             raise ConfigurationError(
-                f"{type(acquisition).__name__} reads prediction quantity {name!r}, but "
+                f"{_component_name(acquisition)} "
+                f"reads prediction quantity {name!r}, but "
                 f"the prediction has only {sorted(prediction.quantities)}. Write "
                 "quantities = ('<name>',) in the acquisition function to read "
                 "another one",
@@ -177,7 +179,7 @@ def _require_comparable(
                 kind = read_kind
     if kind != _OBJECTIVE_TARGET:
         _refuse_kind(
-            f"{type(acquisition).__name__} {_COMPARES}", kind, (_OBJECTIVE_TARGET,)
+            f"{_component_name(acquisition)} {_COMPARES}", kind, (_OBJECTIVE_TARGET,)
         )
 
 
@@ -345,7 +347,7 @@ class _Accepts(Declared):
 
     def _unusable(self, cls: type, problem: str) -> ConfigurationError:
         return ConfigurationError(
-            f"{cls.__name__}.accepts {problem}; use a tuple of kinds from "
+            f"{_component_name(cls)}.accepts {problem}; use a tuple of kinds from "
             f"{', '.join(map(repr, _KIND_NAMES))}, or a mapping from prediction "
             "quantity names to such tuples",
             code="unknown_declared_value",
@@ -391,7 +393,8 @@ class _RequiresUncertainty(Declared):
 
     def _unusable(self, cls: type, problem: str) -> ConfigurationError:
         return ConfigurationError(
-            f"{cls.__name__}.requires_uncertainty {problem}; use True, False, a "
+            f"{_component_name(cls)}.requires_uncertainty "
+            f"{problem}; use True, False, a "
             "non-empty tuple of distinct kinds, or a mapping from quantity names",
             code="unknown_declared_value",
         )
@@ -466,7 +469,7 @@ def _validate_quantities_value(cls: type, value: Any) -> None:
         or any(not isinstance(name, str) or not name for name in value)
     ):
         raise ConfigurationError(
-            f"{cls.__name__}.quantities must be a non-empty tuple of distinct "
+            f"{_component_name(cls)}.quantities must be a non-empty tuple of distinct "
             f"strings, or a property, not {value!r}",
             code="unknown_declared_value",
         )
@@ -484,7 +487,8 @@ def _validate_effective_acquisitions(cls: type) -> None:
             quantities_value
         ):
             raise ConfigurationError(
-                f"{cls.__name__}.accepts names quantities {sorted(accepted)}, but "
+                f"{_component_name(cls)}.accepts "
+                f"names quantities {sorted(accepted)}, but "
                 f"quantities is {quantities_value!r}",
                 code="unknown_declared_value",
             )
@@ -494,7 +498,8 @@ def _validate_effective_acquisitions(cls: type) -> None:
         and len(quantities_value) > 1
     ):
         raise ConfigurationError(
-            f"{cls.__name__}.quantities names {quantities_value!r}; with more than "
+            f"{_component_name(cls)}.quantities "
+            f"names {quantities_value!r}; with more than "
             "one quantity, accepts must map each quantity to its kinds",
             code="unknown_declared_value",
         )
@@ -513,7 +518,7 @@ def _validate_declaration_assignment(cls: type, name: str, value: Any) -> None:
     """Validate a declaration assigned after class creation."""
     if name in ("reads_targets", "channel"):
         raise ConfigurationError(
-            f"{cls.__name__} cannot assign the retired acquisition attribute "
+            f"{_component_name(cls)} cannot assign the retired acquisition attribute "
             f"{name!r}; use accepts = (kinds...) and quantities = (names...)",
             code="unknown_declared_value",
         )
@@ -525,13 +530,15 @@ def _validate_declaration_assignment(cls: type, name: str, value: Any) -> None:
         if isinstance(accepted, Mapping):
             if set(accepted) != set(value):
                 raise ConfigurationError(
-                    f"{cls.__name__}.accepts names quantities {sorted(accepted)}, "
+                    f"{_component_name(cls)}.accepts "
+                    f"names quantities {sorted(accepted)}, "
                     f"but quantities is {value!r}",
                     code="unknown_declared_value",
                 )
         elif isinstance(accepted, tuple) and len(value) > 1:
             raise ConfigurationError(
-                f"{cls.__name__}.quantities names {value!r}; with more than one "
+                f"{_component_name(cls)}.quantities "
+                f"names {value!r}; with more than one "
                 "quantity, accepts must map each quantity to its kinds",
                 code="unknown_declared_value",
             )
@@ -542,7 +549,8 @@ def _validate_declaration_assignment(cls: type, name: str, value: Any) -> None:
             if isinstance(value, Mapping) and isinstance(quantities_value, tuple):
                 if set(value) != set(quantities_value):
                     raise ConfigurationError(
-                        f"{cls.__name__}.accepts names quantities {sorted(value)}, "
+                        f"{_component_name(cls)}.accepts "
+                        f"names quantities {sorted(value)}, "
                         f"but quantities is {quantities_value!r}",
                         code="unknown_declared_value",
                     )
@@ -552,7 +560,8 @@ def _validate_declaration_assignment(cls: type, name: str, value: Any) -> None:
                 and len(quantities_value) > 1
             ):
                 raise ConfigurationError(
-                    f"{cls.__name__}.quantities names {quantities_value!r}; with "
+                    f"{_component_name(cls)}.quantities "
+                    f"names {quantities_value!r}; with "
                     "more than one quantity, accepts must map each quantity to "
                     "its kinds",
                     code="unknown_declared_value",
@@ -633,7 +642,7 @@ class AcquisitionFunction(_Directed, Component):
         if retired:
             names = ", ".join(repr(name) for name in retired)
             raise ConfigurationError(
-                f"{cls.__name__} declares the retired acquisition attribute(s) "
+                f"{_component_name(cls)} declares the retired acquisition attribute(s) "
                 f"{names}; use accepts = (kinds...) and quantities = (names...) on "
                 "the class",
                 code="unknown_declared_value",
@@ -916,7 +925,7 @@ class PointwiseAcquisition(AcquisitionFunction):
         if len(candidates_x) == 0:
             return AcquisitionResult(scores=np.empty(0, dtype=np.float64))
         if prediction is None:
-            raise TypeError(f"{type(self).__name__} requires a prediction, got None")
+            raise TypeError(f"{_component_name(self)} requires a prediction, got None")
         rng = _operator_rng(self, rng)
         prediction = _scoring_view(self, prediction, direction)
         with _reading(self, prediction):
@@ -927,7 +936,7 @@ class PointwiseAcquisition(AcquisitionFunction):
         scores = np.array(scores, dtype=np.float64, order="C", copy=True)
         if scores.shape != (len(candidates_x),):
             raise ValidationError(
-                f"{type(self).__name__}.score() returned shape {scores.shape}, "
+                f"{_component_name(self)}.score() returned shape {scores.shape}, "
                 f"expected ({len(candidates_x)},)"
             )
         return AcquisitionResult(scores=scores)
@@ -967,7 +976,9 @@ class Composite(AcquisitionFunction):
         combine_fn: Callable[[list[np.ndarray]], np.ndarray],
     ):
         if not acquisitions:
-            raise ValidationError("Composite requires at least one acquisition.")
+            raise ValidationError(
+                "acquisition.Composite requires at least one acquisition."
+            )
         self.acquisitions = acquisitions
         self.combine_fn = combine_fn
 
@@ -1080,13 +1091,13 @@ class Composite(AcquisitionFunction):
         if len(candidates_x) == 0:
             return AcquisitionResult(scores=np.empty(0, dtype=np.float64))
         if prediction is None:
-            raise TypeError(f"{type(self).__name__} requires a prediction, got None")
+            raise TypeError(f"{_component_name(self)} requires a prediction, got None")
         n = len(candidates_x)
         projections: dict[str, SurrogatePrediction] = {}
         for name in self.acquisitions:
             if name not in prediction.quantities:
                 raise ValidationError(
-                    f"Composite: missing configured quantity {name!r}"
+                    f"acquisition.Composite: missing configured quantity {name!r}"
                 )
             projections[name] = prediction.select_quantity(name)
         passed = self._passed_on()
@@ -1115,18 +1126,18 @@ class Composite(AcquisitionFunction):
                 )
             if result.scores is None:
                 raise ValidationError(
-                    f"Composite: acquisition {name!r} returned no scores"
+                    f"acquisition.Composite: acquisition {name!r} returned no scores"
                 )
             if result.scores.shape != (n,):
                 raise ValidationError(
-                    f"Composite: acquisition {name!r} returned scores of "
+                    f"acquisition.Composite: acquisition {name!r} returned scores of "
                     f"shape {result.scores.shape}, expected ({n},)"
                 )
             score_list.append(result.scores)
         combined = np.array(self.combine_fn(score_list), dtype=np.float64, copy=True)
         if combined.shape != (n,):
             raise ValidationError(
-                f"Composite: combine_fn returned shape {combined.shape}, "
+                f"acquisition.Composite: combine_fn returned shape {combined.shape}, "
                 f"expected ({n},)"
             )
         return AcquisitionResult(scores=combined)

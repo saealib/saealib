@@ -170,7 +170,10 @@ def test_only_declared_kinds_reach_an_acquisition(
 
 @pytest.mark.parametrize(
     ("kind", "bundled"),
-    [("score", "TopKBipartition"), ("constraint", "ConstraintObjective")],
+    [
+        ("score", "surrogate.training_set.TopKBipartition"),
+        ("constraint", "surrogate.training_set.ConstraintObjective"),
+    ],
 )
 def test_the_advice_names_a_training_set_of_the_kind_that_is_read(
     kind: str, bundled: str
@@ -206,7 +209,7 @@ def _arguments() -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("reads", "advice"),
     [
-        (("objective", "score"), "and WinRate."),
+        (("objective", "score"), "and acquisition.WinRate."),
         (("score",), "Declare quantities = ('win_rate',)"),
     ],
 )
@@ -472,8 +475,10 @@ def test_a_composite_missing_declaration_names_the_parent_property() -> None:
             {"evaluate": _sl_acquisition.Composite.evaluate},
         )
     message = str(refusal.value)
-    assert "accepts = Composite.accepts" in message
-    assert "requires_uncertainty = Composite.requires_uncertainty" in message
+    assert "acquisition.Composite.accepts" in message
+    assert (
+        "requires_uncertainty = acquisition.Composite.requires_uncertainty" in message
+    )
 
 
 def test_an_acquisition_that_reads_nothing_has_no_quantity_warning() -> None:

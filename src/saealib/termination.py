@@ -21,6 +21,7 @@ from saealib._argument_checks import (
     _non_negative_int,
     _not_nan_real,
 )
+from saealib._component_names import _component_name
 from saealib.component.base import Component as _Component
 from saealib.component.parameters import updates as _updates
 from saealib.component.roles import ParameterSpec as _ParameterSpec
@@ -119,7 +120,8 @@ class TerminationCondition(_Component):
     ) -> None:
         if not callable(func):
             raise TypeError(
-                f"Termination condition must be callable, got {type(func).__name__}."
+                f"termination.Termination "
+                f"condition must be callable, got {_component_name(func)}."
             )
         self._func = func
         self.__qualname__ = (
@@ -379,8 +381,8 @@ class Termination(_Component):
         for cond in conditions:
             if not callable(cond):
                 raise TypeError(
-                    "Termination condition must be callable, "
-                    f"got {type(cond).__name__}."
+                    "termination.Termination condition must be callable, "
+                    f"got {_component_name(cond)}."
                 )
         # The only place the children are stored, so Registry.to_spec() can
         # serialize each original condition and the tree places them once.

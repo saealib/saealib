@@ -9,6 +9,7 @@ import weakref
 from collections.abc import Generator
 from typing import Any
 
+from saealib._component_names import _component_name
 from saealib.exceptions import ConfigurationError
 
 __all__ = [
@@ -47,10 +48,7 @@ def declaration_problem_value() -> Any:
 
 
 def _safe_name(cls: type) -> str:
-    try:
-        return type.__dict__["__name__"].__get__(cls, type)
-    except Exception:
-        return "Component"
+    return _component_name(cls)
 
 
 def validate_access_names(value: Any, label: str) -> tuple[str, ...]:
@@ -150,7 +148,7 @@ def _library_declarations(cls: type, attribute: str) -> tuple[str, ...]:
         raw = vars(base).get(attribute, _MISSING)
         if raw is _MISSING or isinstance(raw, property):
             continue
-        for name in validate_access_names(raw, f"{base.__name__}.{attribute}"):
+        for name in validate_access_names(raw, f"{_component_name(base)}.{attribute}"):
             if name not in names:
                 names.append(name)
     result = tuple(names)

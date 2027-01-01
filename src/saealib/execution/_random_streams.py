@@ -30,6 +30,7 @@ from typing import Any, Final, NamedTuple, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.position import (
     Attribute,
     Index,
@@ -382,7 +383,7 @@ def _normalize_seed(value: object) -> _Seed:
         return tuple(_seed_element(element) for element in value)
     raise _invalid_seed(
         "A seed must be a non-negative integer or a sequence of them, not "
-        f"{type(value).__name__}"
+        f"{_component_name(value)}"
     )
 
 

@@ -115,14 +115,18 @@ class SurrogatePrediction:
 
     def __post_init__(self) -> None:
         if not isinstance(self.quantities, dict):
-            raise ValidationError("SurrogatePrediction.quantities must be a dict")
+            raise ValidationError(
+                "surrogate.SurrogatePrediction.quantities must be a dict"
+            )
         for name, quantity in self.quantities.items():
             if not isinstance(name, str) or not name:
                 raise ValidationError(
                     "prediction quantity names must be non-empty strings"
                 )
             if not isinstance(quantity, PredictedQuantity):
-                raise ValidationError(f"quantity {name!r} is not a PredictedQuantity")
+                raise ValidationError(
+                    f"quantity {name!r} is not a surrogate.PredictedQuantity"
+                )
         n = (
             next(iter(self.quantities.values())).value.shape[0]
             if self.quantities

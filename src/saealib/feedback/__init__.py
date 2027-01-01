@@ -864,7 +864,7 @@ class Predicted(FeedbackBuilder):
     ):
         """Build predicted feedback."""
         if prediction is None or "objective" not in prediction.quantities:
-            raise ValidationError("Predicted requires an objective quantity")
+            raise ValidationError("feedback.Predicted requires an objective quantity")
         ids = _ids(candidates)
         n = len(ids)
         values = prediction.value

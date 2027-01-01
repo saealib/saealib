@@ -58,6 +58,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Final, NamedTuple, cast
 
+from saealib._component_names import _component_name
 from saealib.exceptions import ConfigurationError, ValidationError
 
 __all__ = [
@@ -138,7 +139,6 @@ _REMOVED_ROLE_PARAMETERS: Final = {
 
 _CLASS_DICT_DESCRIPTOR: Final[Any] = type.__dict__["__dict__"]
 _MRO_DESCRIPTOR: Final[Any] = type.__dict__["__mro__"]
-_CLASS_NAME_DESCRIPTOR: Final[Any] = type.__dict__["__name__"]
 _COMPONENT_BASE: type | None = None
 _ROLE_LOCK: Final = threading.RLock()
 _CREATED_CLASSES: dict[int, weakref.ref[type]] = {}
@@ -161,8 +161,8 @@ def _class_dict(cls: type) -> Mapping[str, Any]:
 
 
 def _class_name(cls: type) -> str:
-    """Return the class name without a metaclass attribute."""
-    return cast(str, _CLASS_NAME_DESCRIPTOR.__get__(cls, type))
+    """Return the user-facing class name without a metaclass attribute."""
+    return _component_name(cls)
 
 
 def _is_component_class(cls: type) -> bool:
@@ -905,7 +905,8 @@ def _require_registration_base(base: type) -> None:
     if not _is_component_class(base) or base is _COMPONENT_BASE:
         raise ConfigurationError(
             f"{_class_name(base)} cannot carry a role; register the role for a "
-            "Component subclass, not for the component base or another class",
+            "component.Component subclass, not for the component base or another "
+            "class",
             code=_ROLE_BASE,
         )
     descendants = [cls for cls in _descendants(base) if _is_created(cls)]

@@ -104,7 +104,8 @@ class MaxUncertainty(PointwiseAcquisition):
         """
         if not prediction.has_uncertainty:
             raise TypeError(
-                "MaxUncertainty requires a surrogate with uncertainty estimates "
+                "acquisition.MaxUncertainty "
+                "requires a surrogate with uncertainty estimates "
                 "(prediction.std must not be None)."
             )
         std = prediction.std  # (n_samples, n_obj)

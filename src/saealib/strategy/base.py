@@ -114,7 +114,7 @@ register_role(
                         default=None,
                     ),
                 ),
-                returns="the Proposal of one step",
+                returns="the strategy.Proposal of one step",
             ),
             RoleMethod(
                 name="apply_results",

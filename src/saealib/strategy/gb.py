@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _non_negative_int
+from saealib._component_names import _component_name
 from saealib.acquisition.base import _reading
 from saealib.algorithm.base import (
     _population_size_of,
@@ -47,7 +48,7 @@ from saealib.surrogate.training_set import _archive_like_candidates
 if TYPE_CHECKING:
     from saealib.problem.view import ProblemView
 
-_OWNER = "a driven GenerationBased"
+_OWNER = "a driven strategy.GenerationBased"
 _EMPTY_IDS = np.empty(0, dtype=np.int64)
 
 
@@ -151,8 +152,9 @@ class GenerationBased(OptimizationStrategy):
                 (
                     "evaluation_planner",
                     "framework default",
-                    "EvaluateAll is the default evaluation planner for "
-                    "GenerationBased.",
+                    "evaluation_planner.EvaluateAll "
+                    "is the default evaluation planner for "
+                    "strategy.GenerationBased.",
                     id(evaluation_planner),
                 )
             )
@@ -166,7 +168,8 @@ class GenerationBased(OptimizationStrategy):
                 (
                     "feedback",
                     "framework default",
-                    "TrueOnly is the default feedback builder for GenerationBased.",
+                    "feedback.TrueOnly "
+                    "is the default feedback builder for strategy.GenerationBased.",
                     id(feedback),
                 )
             )
@@ -368,7 +371,7 @@ class GenerationBased(OptimizationStrategy):
             ids=np.asarray(candidates.get_array("id"), dtype=np.int64)
             if _needs_every_value(self.algorithm)
             else None,
-            owner=f"a driven {type(self).__name__}",
+            owner=f"a driven {_component_name(self)}",
         )
         return Proposal(
             candidates=candidates,

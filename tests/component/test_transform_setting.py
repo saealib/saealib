@@ -44,7 +44,10 @@ def test_it_returns_the_component_and_keeps_parts_that_are_not_given() -> None:
 @pytest.mark.parametrize(
     "given, message",
     [
-        ({"x": 3}, r"x takes None, one step such as BoundsScaling\(\), or a list"),
+        (
+            {"x": 3},
+            r"x takes None, one step such as transform\.BoundsScaling\(\), or a list",
+        ),
         ({"x": BoundsScaling}, r"got <class .*BoundsScaling'> \(call the class\)"),
         ({"x": [BoundsScaling(), "log"]}, "got 'log'"),
         ({"f": Log()}, "cannot be changed back exactly"),

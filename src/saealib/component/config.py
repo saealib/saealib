@@ -75,6 +75,7 @@ import numpy as np
 # module: importing its names here would see it half initialized when a caller
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
+from saealib._component_names import _component_name
 from saealib.component._bindings import _binding_of
 from saealib.component._direction import _DIRECTION
 from saealib.component._transforms import _given_steps, _own_setting, _store_setting
@@ -741,20 +742,20 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
     record = _construction_of(component)
     if record is None:
         raise ValidationError(
-            f"{_type_name(type(component))} has no construction record, so its "
+            f"{_component_name(type(component))} has no construction record, so its "
             "arguments cannot be rebuilt"
         )
     cls = type(component)
     signature = _init_signature(cls)
     if signature is None:
         raise ValidationError(
-            f"{_type_name(cls)} has no constructor signature to rebuild from"
+            f"{_component_name(cls)} has no constructor signature to rebuild from"
         )
     parameters = _recordable_parameters(signature)
     recorded = {argument.name: argument for argument in record.arguments}
     if name not in {parameter.name for parameter in parameters} or name not in recorded:
         raise ValidationError(
-            f"{_type_name(cls)} does not take the constructor argument {name!r}"
+            f"{_component_name(cls)} does not take the constructor argument {name!r}"
         )
     arguments: list[Any] = []
     keywords: dict[str, Any] = {}
@@ -765,13 +766,13 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
         else:
             if parameter_name not in recorded:
                 raise ValidationError(
-                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
+                    f"{_component_name(cls)} cannot be rebuilt for {name!r}: its "
                     f"constructor parameter {parameter_name!r} was not recorded"
                 )
             found, live = _live_public_argument(component, parameter_name)
             if not found:
                 raise ValidationError(
-                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
+                    f"{_component_name(cls)} cannot be rebuilt for {name!r}: its "
                     f"constructor parameter {parameter_name!r} has no readable "
                     "public attribute, so the construction record cannot be "
                     "mapped to the public configuration"
@@ -789,7 +790,7 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
         elif kind is inspect.Parameter.VAR_POSITIONAL:
             if type(supplied) is not list and type(supplied) is not tuple:
                 raise ValidationError(
-                    f"{_type_name(cls)} takes {parameter_name!r} as a sequence"
+                    f"{_component_name(cls)} takes {parameter_name!r} as a sequence"
                 )
             arguments.extend(supplied)
         elif kind is inspect.Parameter.KEYWORD_ONLY:
@@ -797,7 +798,7 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
         else:
             if type(supplied) is not dict:
                 raise ValidationError(
-                    f"{_type_name(cls)} takes {parameter_name!r} as a dictionary"
+                    f"{_component_name(cls)} takes {parameter_name!r} as a dictionary"
                 )
             keywords.update(supplied)
     rebuilt = cls(*arguments, **keywords)
@@ -810,7 +811,8 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
 
             if not _same_shared_values(getattr(rebuilt, "_shared_values", None), held):
                 raise ValidationError(
-                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its shared "
+                    f"{_component_name(cls)} "
+                    f"cannot be rebuilt for {name!r}: its shared "
                     "values would change"
                 )
     _store_setting(rebuilt, _own_setting(component))
@@ -1025,7 +1027,7 @@ def _encode_plain(value: Any) -> bytes:
         pairs.sort()
         return _frame(b"dict", *[part for pair in pairs for part in pair])
     raise ValidationError(
-        f"A spec value of type {_type_name(value_type)} is not plain data"
+        f"A spec value of type {_component_name(value_type)} is not plain data"
     )
 
 
@@ -1205,7 +1207,7 @@ def _external_value(
 ) -> _Value:
     """Return the canonical value of an external value whose hook answered."""
     label = (
-        f"{_type_name(component_type)} at {_position_label(position)} "
+        f"{_component_name(component_type)} at {_position_label(position)} "
         f"argument {parameter!r}"
     )
     if type(configured) is not tuple or len(configured) != 2:
@@ -1622,10 +1624,11 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
     for position in tree:
         component = tree[position]
         class_name = _type_name(type(component))
+        message_name = _component_name(type(component))
         required_importable = _required_importable_parameters(type(component))
         record = _construction_of(component)
         if record is None:
-            diagnostics.append(_uncaptured(position, class_name))
+            diagnostics.append(_uncaptured(position, message_name))
             entries.append(
                 ConfigurationEntry(
                     position=position,
@@ -2167,13 +2170,13 @@ def _call_arguments(
     """Return the call arguments one decoded parameter mapping describes."""
     signature = _init_signature(cls)
     if signature is None:
-        raise ValidationError(f"{_type_name(cls)} has no signature to build from")
+        raise ValidationError(f"{_component_name(cls)} has no signature to build from")
     parameters = _recordable_parameters(signature)
     names = {parameter.name for parameter in parameters}
     unknown = sorted(set(params) - names)
     if unknown:
         raise ValidationError(
-            f"{_type_name(cls)} does not take the parameter {unknown[0]!r}"
+            f"{_component_name(cls)} does not take the parameter {unknown[0]!r}"
         )
     args: list[Any] = []
     kwargs: dict[str, Any] = {}
@@ -2188,7 +2191,9 @@ def _call_arguments(
             elif parameter.default is not inspect.Parameter.empty:
                 args.append(parameter.default)
             else:
-                raise ValidationError(f"{_type_name(cls)} needs the parameter {name!r}")
+                raise ValidationError(
+                    f"{_component_name(cls)} needs the parameter {name!r}"
+                )
             continue
         if name not in params:
             continue

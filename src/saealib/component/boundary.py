@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib._identity import IDAllocator
 from saealib.component._bindings import (
     _binding_of,
@@ -747,15 +748,15 @@ def _checked_result(contract: _Contract, component: Any, result: Any) -> Any:
 
     if result is None:
         raise ConfigurationError(
-            f"{type(component).__name__}.{contract.method}() returned None "
+            f"{_component_name(component)}.{contract.method}() returned None "
             "instead of the next population; return the population unchanged "
             "when nothing changes",
             code="population_not_returned",
         )
     if not isinstance(result, Population):
         raise ConfigurationError(
-            f"{type(component).__name__}.{contract.method}() returned "
-            f"{type(result).__name__} instead of the next Population",
+            f"{_component_name(component)}.{contract.method}() returned "
+            f"{_component_name(result)} instead of the next Population",
             code="population_not_returned",
         )
     return result
@@ -769,7 +770,7 @@ def _checked_result_ids(contract: _Contract, component: Any, result: Any) -> Non
     ids = np.asarray(result.get_array("id")[: len(result)], dtype=np.int64)
     if ids.ndim != 1 or np.any(ids < 0) or len(np.unique(ids)) != len(ids):
         raise ConfigurationError(
-            f"{type(component).__name__}.{contract.method}() returned a "
+            f"{_component_name(component)}.{contract.method}() returned a "
             "population whose candidate IDs are missing or repeated; repeated "
             "seats belong in the method's state, not as duplicate population rows",
             code="duplicate_population_ids",

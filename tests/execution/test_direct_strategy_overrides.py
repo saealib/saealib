@@ -261,7 +261,7 @@ def test_refill_refusals_name_the_strategy_and_the_working_alternative() -> None
     assert "SteadyState" in message
     assert "Direct()" in message
     assert "Direct strategy" not in message
-    assert "refilling SteadyState" in message
+    assert "refilling strategy.SteadyState" in message
 
     strategy = SteadyState(algorithm=_ga())
     strategy.algorithm = PSO()

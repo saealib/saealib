@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.comparator import Comparator
 from saealib.component.base import Component, _suspended_role_context
 from saealib.component.position import Position
@@ -101,7 +102,7 @@ def _optimizer_runtime(component: Any) -> Any:
     runtime = None if reference is None else reference()
     if runtime is None or getattr(runtime, "closed", False):
         raise ConfigurationError(
-            f"{type(component).__name__} is not bound to a run, or the step "
+            f"{_component_name(component)} is not bound to a run, or the step "
             "that created its branch is over",
             code="component_unbound",
         )
@@ -177,7 +178,7 @@ def _set_comparator_default_provenance(
                 "comparator",
                 "framework default",
                 "Selected from the number of objectives: n_obj = "
-                f"{problem.n_obj} uses {type(selected).__name__}.",
+                f"{problem.n_obj} uses {_component_name(selected)}.",
                 id(optimizer.comparator),
             ),
         ),
@@ -290,7 +291,7 @@ class Optimizer(Component):
     )
     _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
         "termination": (
-            "wrap a plain condition in Termination(fn) and replace the "
+            "wrap a plain condition in termination.Termination(fn) and replace the "
             "termination component with it (ReplaceComponent)"
         )
     }
@@ -327,8 +328,8 @@ class Optimizer(Component):
             repair_value = _repair_parts(repair)
         else:
             raise ValidationError(
-                "repair must be a Repair component or a sequence of them, not "
-                f"{type(repair).__name__}"
+                "repair must be a repair.Repair component or a sequence of them, not "
+                f"{_component_name(repair)}"
             )
 
         omitted: set[str] = set()
@@ -369,8 +370,9 @@ class Optimizer(Component):
             aggregator_value = _FunctionViolationAggregator(violation_aggregator)
         else:
             raise ValidationError(
-                "violation_aggregator must be a ViolationAggregator or callable, "
-                f"not {type(violation_aggregator).__name__}"
+                "violation_aggregator "
+                "must be a problem.ViolationAggregator or callable, "
+                f"not {_component_name(violation_aggregator)}"
             )
         self.comparator: Any = comparator
         self.repair: Any = repair_value
@@ -550,13 +552,13 @@ class Optimizer(Component):
                 continue
             if not isinstance(component, expected):
                 expected_name = (
-                    expected[0].__name__
+                    _component_name(expected[0])
                     if isinstance(expected, tuple)
-                    else expected.__name__
+                    else _component_name(expected)
                 )
                 raise ValidationError(
                     f"{path}: top-level '{name}' must be a {expected_name} "
-                    f"instance, got {type(component).__name__}"
+                    f"instance, got {_component_name(component)}"
                 )
             components[name] = component
         nested = _read_nested(preset) if preset is not None else {}
@@ -952,7 +954,7 @@ OPTIMIZATION_ROLE = Role(
                 ParameterSpec("pareto_archive"),
                 ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
             ),
-            returns="the first Proposal of the run",
+            returns="the first strategy.Proposal of the run",
         ),
         RoleMethod(
             name="propose",
@@ -962,7 +964,7 @@ OPTIMIZATION_ROLE = Role(
                 ParameterSpec("pareto_archive"),
                 ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
             ),
-            returns="the Proposal of one step",
+            returns="the strategy.Proposal of one step",
         ),
         RoleMethod(
             name="apply_results",
@@ -1046,7 +1048,7 @@ def _check_stored_rows(problem: Any, candidates: Population, rows: Any) -> None:
         if misfit.any():
             raise ValidationError(
                 f"a stored row with 'f' holds {values[misfit][0]!r} for variable "
-                f"{index}, which {type(variable).__name__} cannot take; correct the "
+                f"{index}, which {_component_name(variable)} cannot take; correct the "
                 "row, or drop its 'f' to have it repaired and evaluated"
             )
 

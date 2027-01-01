@@ -388,7 +388,8 @@ def test_undeclared_quantity_names_emit_cannot_verify_warning() -> None:
     assert "'secondary'" in warning.message
     assert "does not declare its quantity names" in warning.message
     assert warning.resolutions == (
-        "If Global defines predict(), name every quantity it returns, "
+        "If surrogate.manager.Global defines predict(), name every quantity it "
+        "returns, "
         "as in predicts = {'objective': 'objective', 'secondary': 'score'}. "
         "Otherwise check that its surrogate returns this quantity.",
     )

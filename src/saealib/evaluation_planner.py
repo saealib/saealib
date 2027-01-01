@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 
 from saealib._argument_checks import _integer_count, _non_negative_int, _positive_int
+from saealib._component_names import _component_name
 from saealib.acquisition.base import AcquisitionResult
 from saealib.component.base import Component
 from saealib.component.parameters import updates
@@ -292,7 +293,7 @@ def _fidelity_planner_message(name: str) -> str:
     return (
         f"{name} cannot be used in this beta: a lower fidelity level could be "
         "returned as the answer. A new way to name evaluation functions will "
-        "replace it; use a custom EvaluationPlanner instead."
+        "replace it; use a custom evaluation_planner.EvaluationPlanner instead."
     )
 
 
@@ -311,7 +312,7 @@ def _fidelity_planner_error(value: object) -> ConfigurationError | None:
     found = _find_fidelity_planner(value)
     if found is None:
         return None
-    name = _fidelity_planner_name(found) or type(found).__name__
+    name = _fidelity_planner_name(found) or _component_name(found)
     return ConfigurationError(
         _fidelity_planner_message(name), code="fidelity_planner_unavailable"
     )

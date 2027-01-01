@@ -155,7 +155,8 @@ class EHVI(PointwiseAcquisition):
         _require_comparable(self, prediction)
         if not prediction.has_uncertainty:
             raise TypeError(
-                "EHVI requires uncertainty estimates (prediction.std must not be None)."
+                "acquisition.EHVI requires uncertainty estimates "
+                "(prediction.std must not be None)."
             )
         if reference is None:
             return _scores_without_reference(prediction)

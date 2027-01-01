@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component._access import (
     effective_reads,
     require_read,
@@ -74,7 +75,7 @@ class AccessVersions:
         current = int(self.versions.get(path, 0))
         if int(self.last_read[key]) != current:
             raise ConfigurationError(
-                f"{type(component).__name__} replaces {path!r}, which another "
+                f"{_component_name(component)} replaces {path!r}, which another "
                 "component changed after this component last read it; read the "
                 "value again and build the replacement from the current value",
                 code="stale_access_write",
@@ -290,7 +291,7 @@ class ArchivesView:
         path = f"archives.{name}"
         if name in LIBRARY_ARCHIVES:
             raise ConfigurationError(
-                f"{type(self._component).__name__} cannot write the library "
+                f"{_component_name(self._component)} cannot write the library "
                 f"archive {name!r}; only the library updates "
                 f"{', '.join(LIBRARY_ARCHIVES)}",
                 code="reserved_archive_name",
@@ -387,7 +388,7 @@ class _TemporaryArchiveStore:
         values = self._collections()
         if name not in values:
             raise ConfigurationError(
-                f"{type(component).__name__} reads the named archive {name!r}, "
+                f"{_component_name(component)} reads the named archive {name!r}, "
                 "which this optimization does not hold",
                 code="unknown_archive_name",
             )
@@ -406,7 +407,7 @@ class _TemporaryArchiveStore:
         journal = self._journal()
         if journal is None or not _write_is_internal(component):
             raise ConfigurationError(
-                f"{type(component).__name__} can write the archive {name!r} only "
+                f"{_component_name(component)} can write the archive {name!r} only "
                 "inside the methods the run calls while a step runs",
                 code="archive_write_outside_step",
             )

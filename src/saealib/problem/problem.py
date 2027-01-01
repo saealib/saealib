@@ -145,25 +145,25 @@ class Problem:
     _REMOVED_ARGUMENTS: ClassVar[dict[str, str]] = {
         "handler": (
             "use Optimizer(problem, repair=..., violation_aggregator=..., "
-            "comparator=...) and register EpsilonSchedule with "
+            "comparator=...) and register controller.EpsilonSchedule with "
             "Runtime.add_controller() for a moving relaxation"
         ),
         "cv_aggregator": (
             "use Optimizer(problem, violation_aggregator=...) with "
-            "fn(violations, x, g) or ViolationAggregator"
+            "fn(violations, x, g) or problem.ViolationAggregator"
         ),
         "comparator": "use Optimizer(problem, comparator=...)",
         "eps_cv": (
-            "use FeasibilityFirst(eps_cv=...) in the comparator rule of "
-            "Optimizer(problem, comparator=...), or register EpsilonSchedule "
-            "with Runtime.add_controller()"
+            "use comparator.constraint_rule.FeasibilityFirst(eps_cv=...) in the "
+            "comparator rule of Optimizer(problem, comparator=...), or register "
+            "controller.EpsilonSchedule with Runtime.add_controller()"
         ),
         "eps_obj": (
             "use Optimizer(problem, comparator=...) with eps_obj=... on the comparator"
         ),
         "fidelity": (
             "fidelity is not accepted; pass one objective function and use "
-            "EvaluationPlan for evaluation requests"
+            "evaluation_planner.EvaluationPlan for evaluation requests"
         ),
     }
 

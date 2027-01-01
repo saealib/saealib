@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 import numpy as np
 
 from saealib._argument_checks import _positive_int
+from saealib._component_names import _component_name
 from saealib.algorithm.base import _require_role
 from saealib.component._declared import _MISSING_CODE, _UNKNOWN_CODE, Declared
 from saealib.component._transformed_calls import _search_transform
@@ -440,7 +441,7 @@ _PREDICTS = Declared(
     {
         _FROM_TRAINING_SET: "what the training set holds",
         **_KIND_NAMES,
-        _NOT_STATED: "each PredictedQuantity states its kind",
+        _NOT_STATED: "each surrogate.PredictedQuantity states its kind",
     },
     about=("predict",),
     meaning="what its predictions hold",
@@ -530,9 +531,9 @@ class SurrogateManager(Component):
         if len(data.train_x) == 0:
             if kind in (_OBJECTIVE_TARGET, _CONSTRAINT_TARGET):
                 _require_finite_training_rows(
-                    archive, type(self.training_set).__name__, kind, built > 0
+                    archive, _component_name(self.training_set), kind, built > 0
                 )
-            _require_archive_rows(archive, type(self.training_set).__name__)
+            _require_archive_rows(archive, _component_name(self.training_set))
         return data
 
     def _fit_batch(self, archive, population, comparator, feature_encoder):
@@ -619,7 +620,7 @@ class SurrogateManager(Component):
         training_set = getattr(self, "training_set", None)
         if training_set is None:
             raise ConfigurationError(
-                f"{type(self).__name__}.{_PREDICTS.name} is {_FROM_TRAINING_SET!r}, "
+                f"{_component_name(self)}.{_PREDICTS.name} is {_FROM_TRAINING_SET!r}, "
                 "but the manager holds no training set. State 'unknown' if it returns "
                 "the predictions of another manager",
                 code=_UNKNOWN_CODE,
@@ -876,7 +877,7 @@ def _recorded(manager: Any, prediction: Any) -> Any:
         statement = _stated_kind(stated, name, quantity_kind)
         if statement.named is False:
             raise ConfigurationError(
-                f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
+                f"{_component_name(manager)} declares {_PREDICTS.name} = {stated!r}, "
                 f"but returns prediction quantity {name!r}, which the mapping does "
                 f"not name. Add {name!r} with what it holds: "
                 f"{', '.join(map(repr, _KIND_NAMES))}",
@@ -885,9 +886,10 @@ def _recorded(manager: Any, prediction: Any) -> Any:
         if statement.needs_mark:
             if quantity_kind is None:
                 raise ConfigurationError(
-                    f"{type(manager).__name__} declares {_PREDICTS.name} = "
+                    f"{_component_name(manager)} declares {_PREDICTS.name} = "
                     f"{stated!r}, but its quantity {name!r} does not state what it "
-                    "holds. Return PredictedQuantity(value, kind=...) with one of "
+                    "holds. Return surrogate.PredictedQuantity(value, kind=...) "
+                    "with one of "
                     f"{', '.join(map(repr, _KIND_NAMES))}",
                     code=_MISSING_CODE,
                 )
@@ -901,10 +903,11 @@ def _recorded(manager: Any, prediction: Any) -> Any:
             kind == _OBJECTIVE_TARGET or quantity_kind != _OBJECTIVE_TARGET
         ):
             raise ConfigurationError(
-                f"{type(manager).__name__} declares {_PREDICTS.name} = {stated!r}, "
+                f"{_component_name(manager)} declares {_PREDICTS.name} = {stated!r}, "
                 f"but its quantity {name!r} holds {_KIND_NAMES[quantity_kind]}. Write "
                 f"{_PREDICTS.name} = {_FROM_TRAINING_SET!r} if predict() passes on "
-                "a prediction, or return a new PredictedQuantity if it converts one",
+                "a prediction, or return a new surrogate.PredictedQuantity if it "
+                "converts one",
                 code="prediction_kind_mismatch",
             )
         kinds[name] = kind
@@ -1150,7 +1153,7 @@ class Local(_SingleSurrogateManagerComponent):
         rows_y = archive.f if kind == _OBJECTIVE_TARGET else archive.g
         if kind == _CONSTRAINT_TARGET:
             columns = _learned_constraint_columns(
-                self.problem, rows_y.shape[1], type(self.training_set).__name__
+                self.problem, rows_y.shape[1], _component_name(self.training_set)
             )
             rows_y = rows_y[:, columns]
         data = _finite_training_data(TrainingData(train_x=rows_x, train_y=rows_y))
@@ -1202,7 +1205,9 @@ class Composite(SurrogateManager):
 
     def __init__(self, managers: dict[str, SurrogateManager]) -> None:
         if not managers:
-            raise ValidationError("Composite requires at least one manager.")
+            raise ValidationError(
+                "surrogate.manager.Composite requires at least one manager."
+            )
         self.managers = {
             name: cast(
                 SurrogateManager,
@@ -1377,21 +1382,21 @@ def _uncertainty_of_provider(
     declared, error = _field(provider, "provides_uncertainty")
     if isinstance(declared, Mapping):
         if quantity not in declared:
-            return None, type(provider).__name__
+            return None, _component_name(provider)
         declared = declared[quantity]
     if error is not None or (declared is not _MISSING_FIELD and declared is not None):
         known = declared if isinstance(declared, bool) else None
-        return known, type(provider).__name__
+        return known, _component_name(provider)
     surrogate, error = _field(provider, "surrogate")
     if error is None and surrogate is not _MISSING_FIELD:
         declared, _ = _field(surrogate, "provides_uncertainty")
-        return (declared if isinstance(declared, bool) else None), type(
+        return (declared if isinstance(declared, bool) else None), _component_name(
             surrogate
-        ).__name__
+        )
     managers, error = _field(provider, "managers")
     if error is None and isinstance(managers, Mapping) and "objective" in managers:
         return _uncertainty_of_provider(managers["objective"])
-    return None, type(provider).__name__
+    return None, _component_name(provider)
 
 
 def _lacking_objective_in(manager: Any) -> Any:

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._argument_checks import _non_negative_int
+from saealib._component_names import _component_name
 from saealib.component.base import Component
 from saealib.component.parameters import updates
 from saealib.component.roles import (
@@ -196,8 +197,9 @@ class BoundReinit(Repair):
             return result
         if (np.isinf(low_b) | np.isinf(high_b))[outside].any():
             raise ValidationError(
-                "BoundReinit cannot draw an out-of-bounds value into an infinite "
-                "bound; use finite bounds or BoundReflect"
+                "repair.BoundReinit "
+                "cannot draw an out-of-bounds value into an infinite "
+                "bound; use finite bounds or repair.BoundReflect"
             )
         draws = self._generator().uniform(low_b[outside], high_b[outside])
         result[outside] = draws
@@ -261,9 +263,9 @@ class Gradient(Repair):
         binding = _binding_of(self)
         if binding is not None and _integer_only_problem(binding.problem):
             raise ValidationError(
-                "Gradient cannot repair an integer-only problem: constraint "
+                "repair.Gradient cannot repair an integer-only problem: constraint "
                 "functions receive integer arrays and finite-difference gradients "
-                "need fractional perturbations; drop Gradient or use "
+                "need fractional perturbations; drop repair.Gradient or use "
                 "continuous variables"
             )
         checked = [
@@ -313,7 +315,7 @@ class Gradient(Repair):
 
 
 def _part_name(part: Any) -> str:
-    return type(part).__name__
+    return _component_name(part)
 
 
 def _repair_parts(repair: Any) -> tuple[Any, ...]:
@@ -326,12 +328,13 @@ def _repair_parts(repair: Any) -> tuple[Any, ...]:
         for part in parts:
             if not isinstance(part, Repair):
                 raise ValidationError(
-                    f"repair parts must be Repair components, not {type(part).__name__}"
+                    "repair parts must be repair.Repair components, not "
+                    f"{_component_name(part)}"
                 )
         return parts
     raise ValidationError(
-        f"repair must be a Repair component or a sequence of them, not "
-        f"{type(repair).__name__}"
+        f"repair must be a repair.Repair component or a sequence of them, not "
+        f"{_component_name(repair)}"
     )
 
 
@@ -364,9 +367,9 @@ def repair_candidates(
 
         if _integer_only_problem(problem):
             raise ValidationError(
-                "Gradient cannot repair an integer-only problem: constraint "
+                "repair.Gradient cannot repair an integer-only problem: constraint "
                 "functions receive integer arrays and finite-difference gradients "
-                "need fractional perturbations; drop Gradient or use "
+                "need fractional perturbations; drop repair.Gradient or use "
                 "continuous variables"
             )
     array = np.asarray(x, dtype=float)

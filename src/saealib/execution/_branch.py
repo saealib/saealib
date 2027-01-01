@@ -6,6 +6,7 @@ from typing import Any, Final, cast
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component._shared import _shared_values
 from saealib.component._transforms import _setting_above_copy
 from saealib.component.base import Component
@@ -127,7 +128,7 @@ def _start_rows(
     if not hasattr(population, "extract"):
         raise ValidationError(
             f"{position}: population must be a Population or the population of an "
-            f"observation, not {type(population).__name__}"
+            f"observation, not {_component_name(population)}"
         )
     rows = population.extract(np.arange(len(population), dtype=np.intp))
     columns = handover_columns(rows.schema)
@@ -262,7 +263,7 @@ def _create_branch(
     if not isinstance(resolved, Problem):
         raise ValidationError(
             f"{template_position}: problem must be a Problem, not "
-            f"{type(resolved).__name__}"
+            f"{_component_name(resolved)}"
         )
     rows = None
     if population is not None:

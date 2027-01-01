@@ -9,6 +9,7 @@ from typing import Any, ClassVar, Protocol
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib._external import (
     _deepcopy_or_none,
     _external_settings,
@@ -52,11 +53,11 @@ class _DeapIndividual(np.ndarray):
 def _check_problem(problem: Problem | ProblemView) -> None:
     if problem.n_constraints:
         raise ConfigurationError(
-            "DeapGenerateUpdate supports unconstrained problems only"
+            "algorithm.DeapGenerateUpdate supports unconstrained problems only"
         )
     if problem.n_obj != 1:
         raise ConfigurationError(
-            "DeapGenerateUpdate supports single-objective problems only"
+            "algorithm.DeapGenerateUpdate supports single-objective problems only"
         )
 
 
@@ -116,7 +117,7 @@ def _told_individuals(
         raise ConfigurationError("deap_idx contains duplicate positions")
     if len(idx) != len(last_individuals) and not allow_partial_tell:
         raise ConfigurationError(
-            f"DeapGenerateUpdate.tell() received {len(idx)} of "
+            f"algorithm.DeapGenerateUpdate.tell() received {len(idx)} of "
             f"{len(last_individuals)} generated candidates"
         )
     f = offspring.get_array("f")
@@ -189,7 +190,7 @@ class DeapGenerateUpdate(Algorithm):
             import deap  # noqa: F401
         except ImportError as exc:
             raise ImportError(
-                "DeapGenerateUpdate requires DEAP; install it with "
+                "algorithm.DeapGenerateUpdate requires DEAP; install it with "
                 "pip install 'saealib[deap]'"
             ) from exc
         self.strategy = strategy
@@ -215,7 +216,7 @@ class DeapGenerateUpdate(Algorithm):
         if _deepcopy_or_none(self.strategy) is None:
             return (
                 _pristine_copy_diagnostic(
-                    f"{type(self).__name__} cannot keep a private working "
+                    f"{_component_name(self)} cannot keep a private working "
                     "copy of its strategy because the strategy cannot be "
                     "deep-copied.",
                     ("Construct the adapter with a strategy that can be copied.",),
@@ -287,7 +288,9 @@ class DeapGenerateUpdate(Algorithm):
         """Set fitness by generation index, update the strategy, adopt offspring."""
         del feedback, comparator
         if self._last_individuals is None:
-            raise ConfigurationError("DeapGenerateUpdate.tell() called before ask()")
+            raise ConfigurationError(
+                "algorithm.DeapGenerateUpdate.tell() called before ask()"
+            )
         source: Any = (
             self._working_strategy
             if self._working_strategy is not None

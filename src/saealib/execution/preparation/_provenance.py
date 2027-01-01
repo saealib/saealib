@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from saealib._component_names import _component_name
 from saealib.comparator._comparator import _is_framework_default_comparator
 from saealib.component.base import Component
 from saealib.component.tree import _instance_dictionary
@@ -42,7 +43,7 @@ def _check_default_component_provenance(
                     severity=Severity.INFO,
                     code="component_binding_selected",
                     message=(
-                        f"{attribute} selected {type(selected).__name__} "
+                        f"{attribute} selected {_component_name(selected)} "
                         f"from {source}: {reason}"
                     ),
                     path=selected_position,

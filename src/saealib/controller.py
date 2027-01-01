@@ -55,6 +55,7 @@ from saealib._argument_checks import (
     _positive_probability,
     _probability,
 )
+from saealib._component_names import _component_name
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 
@@ -120,7 +121,7 @@ class Controller(ABC):
         super().__init_subclass__(**kwargs)
         if cls.rng is not Controller.rng:
             raise ConfigurationError(
-                f"{cls.__name__} defines rng; a run provides every controller "
+                f"{_component_name(cls)} defines rng; a run provides every controller "
                 "its random stream inside decide()",
                 code="reserved_attribute",
             )
@@ -131,7 +132,7 @@ class Controller(ABC):
         stream = _STREAM.get()
         if stream is None:
             raise ConfigurationError(
-                f"{type(self).__name__}.rng is available only while a run "
+                f"{_component_name(self)}.rng is available only while a run "
                 "calls decide()",
                 code="component_unbound",
             )
@@ -140,7 +141,7 @@ class Controller(ABC):
     @rng.setter
     def rng(self, value: Any) -> None:
         raise ConfigurationError(
-            f"{type(self).__name__} cannot assign 'rng': a run gives every "
+            f"{_component_name(self)} cannot assign 'rng': a run gives every "
             "controller its random stream",
             code="reserved_attribute",
         )
@@ -148,7 +149,7 @@ class Controller(ABC):
     @rng.deleter
     def rng(self) -> None:
         raise ConfigurationError(
-            f"{type(self).__name__} cannot delete 'rng': a run gives every "
+            f"{_component_name(self)} cannot delete 'rng': a run gives every "
             "controller its random stream",
             code="reserved_attribute",
         )
@@ -234,7 +235,9 @@ class EpsilonSchedule(Controller):
 
     def __init__(self, schedule: Callable[[int], float]) -> None:
         if not callable(schedule):
-            raise ValidationError("EpsilonSchedule requires a callable schedule")
+            raise ValidationError(
+                "controller.EpsilonSchedule requires a callable schedule"
+            )
         self.schedule = schedule
 
     def decide(
@@ -283,20 +286,27 @@ class ParameterSchedule(Controller):
             schedule = value
         elif value is not None:
             raise ValidationError(
-                "ParameterSchedule takes one callable, not both schedule and value"
+                "controller.ParameterSchedule "
+                "takes one callable, not both schedule and value"
             )
         if not callable(schedule):
-            raise ValidationError("ParameterSchedule requires a callable schedule")
+            raise ValidationError(
+                "controller.ParameterSchedule requires a callable schedule"
+            )
         if not isinstance(name, str) or not name:
-            raise ValidationError("ParameterSchedule requires a non-empty name")
+            raise ValidationError(
+                "controller.ParameterSchedule requires a non-empty name"
+            )
         if max_fe is not None:
             if isinstance(max_fe, bool) or not isinstance(max_fe, (int, float)):
                 raise ValidationError(
-                    "ParameterSchedule max_fe must be a positive finite number"
+                    "controller.ParameterSchedule "
+                    "max_fe must be a positive finite number"
                 )
             if not math.isfinite(float(max_fe)) or float(max_fe) <= 0.0:
                 raise ValidationError(
-                    "ParameterSchedule max_fe must be a positive finite number"
+                    "controller.ParameterSchedule "
+                    "max_fe must be a positive finite number"
                 )
         self.position = position
         self.name = name
@@ -340,7 +350,9 @@ class FixedSchedule(Controller):
         key: str = "step",
     ) -> None:
         if key not in {"step", "gen"}:
-            raise ValidationError("FixedSchedule key must be 'step' or 'gen'")
+            raise ValidationError(
+                "controller.FixedSchedule key must be 'step' or 'gen'"
+            )
         self.schedule = dict(schedule)
         self.key = key
 
@@ -389,10 +401,12 @@ class Threshold(Controller):
         source: str = "strategy.surrogate_manager",
     ) -> None:
         if not levels:
-            raise ValidationError("Threshold levels must not be empty")
+            raise ValidationError("controller.Threshold levels must not be empty")
         bounds = [float(bound) for bound, _ in levels]
         if any(later <= earlier for earlier, later in itertools.pairwise(bounds)):
-            raise ValidationError("Threshold levels must be in ascending order")
+            raise ValidationError(
+                "controller.Threshold levels must be in ascending order"
+            )
         self.position = position
         self.levels = tuple((float(bound), component) for bound, component in levels)
         self.metric = metric
@@ -494,7 +508,7 @@ class Smoothed(Controller):
     ) -> Sequence[SetParameter | ReplaceComponent]:
         """Update the smoothed error and write the mapped parameter value."""
         accuracy = state.surrogate_accuracy.get(self.source)
-        _require_known_metric(accuracy, self.metric, type(self).__name__)
+        _require_known_metric(accuracy, self.metric, _component_name(self))
         value = _metric_from_accuracy(accuracy, self.metric)
         smoothed = self.smoothed_error
         if math.isfinite(value):

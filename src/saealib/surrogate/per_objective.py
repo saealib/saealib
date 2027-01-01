@@ -39,7 +39,9 @@ class PerObjective(RegressionSurrogate):
 
     def __init__(self, surrogates: list[Surrogate]) -> None:
         if not surrogates:
-            raise ValidationError("PerObjective requires at least one surrogate.")
+            raise ValidationError(
+                "surrogate.PerObjective requires at least one surrogate."
+            )
         self.surrogates = surrogates
 
     @property

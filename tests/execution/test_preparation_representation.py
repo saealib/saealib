@@ -231,7 +231,7 @@ def test_unreadable_requirement_is_cannot_verify_warning() -> None:
     assert diagnostic.severity is Severity.WARNING
     assert diagnostic.code == "cannot_verify_component_requirement"
     assert diagnostic.path == Position.parse("strategy.extra")
-    assert "The representation requirement for Uniform" in (diagnostic.message)
+    assert "The representation requirement for mutation.Uniform" in (diagnostic.message)
     assert "cannot be read: ValidationError:" in diagnostic.message
     assert validate_preparation(root, problem) == []
 

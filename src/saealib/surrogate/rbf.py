@@ -1,5 +1,4 @@
-"""
-RBF surrogate model module.
+"""RBF surrogate model module.
 
 This module defines the Radial Basis Function (RBF) surrogate model.
 RBF supports multi-objective problems by maintaining one
@@ -11,6 +10,7 @@ from typing import Any, Literal
 
 import numpy as np
 
+from saealib._component_names import _component_name
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ValidationError
 from saealib.registry import register
@@ -38,7 +38,7 @@ def _resolve_polynomial_degree(
         polynomial_degree is None or polynomial_degree < kernel.min_polynomial_degree
     ):
         raise ValidationError(
-            f"{type(kernel).__name__} requires polynomial_degree >= "
+            f"{_component_name(kernel)} requires polynomial_degree >= "
             f"{kernel.min_polynomial_degree}, got {polynomial_degree!r}"
         )
     return polynomial_degree
@@ -62,7 +62,7 @@ def _require_linear_basis_rank(train_x: np.ndarray) -> None:
 
 def _validate_kernel(value: RBFKernel) -> None:
     if not isinstance(value, RBFKernel):
-        raise ValidationError("kernel must be an RBFKernel")
+        raise ValidationError("kernel must be a surrogate.rbf_kernel.RBFKernel")
 
 
 def _validate_solver(value: str) -> None:
@@ -465,7 +465,7 @@ class RBF(RegressionSurrogate):
         """
         if self._models is None:
             raise RuntimeError(
-                "RBF must be fitted before predict() can be called, "
+                "surrogate.RBF must be fitted before predict() can be called, "
                 "or re-fitted after changing kernel configuration."
             )
         try:

@@ -144,7 +144,7 @@ class Tournament(ParentSelection):
         n_pop = len(population)
         if n_pop < self.tournament_size:
             raise ValidationError(
-                f"Tournament(tournament_size={self.tournament_size}) "
+                f"parent_selection.Tournament(tournament_size={self.tournament_size}) "
                 f"needs at least {self.tournament_size} candidates, but the "
                 f"population has {n_pop}; lower tournament_size to at most {n_pop}"
             )

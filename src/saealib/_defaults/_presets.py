@@ -21,7 +21,7 @@ from saealib._migration import (
     _is_unknown,
     _nested_from_flat_keys,
 )
-from saealib.acquisition.pof import ProbabilityOfFeasibility
+from saealib.acquisition._pof import ProbabilityOfFeasibility
 from saealib.component._direction import _Directed
 from saealib.component.base import Component
 from saealib.component.position import Position

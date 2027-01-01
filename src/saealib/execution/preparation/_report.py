@@ -8,7 +8,7 @@ from typing import Any, NamedTuple, TypeGuard
 from saealib._component_names import _component_name
 from saealib._rules import _kind_is_read, _uncertainty_arrives, _weights_fit
 from saealib._weights import _validate_weights
-from saealib.acquisition.pof import (
+from saealib.acquisition._pof import (
     _LABEL_ADVICE,
     ProbabilityOfFeasibility,
     ProductOfFeasibility,

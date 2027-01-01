@@ -31,13 +31,14 @@ from saealib.acquisition import (
     MeanPrediction,
     Novelty,
     ParEGO,
+    ProbabilityOfFeasibility,
+    ProductOfFeasibility,
 )
 from saealib.acquisition.base import (
     AcquisitionFunction,
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.pof import ProbabilityOfFeasibility, ProductOfFeasibility
 from saealib.acquisition.smsego import SMSEGO
 from saealib.acquisition.uncertainty import MaxUncertainty
 from saealib.acquisition.winrate import WinRate

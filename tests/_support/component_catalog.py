@@ -123,7 +123,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "SMSEGO",
         "WinRate",
     ),
-    "algorithm": ("DeapGenerateUpdate", "GA", "PSO", "Pymoo"),
+    "algorithm": ("DeapGenerateUpdate", "ES", "GA", "PSO", "Pymoo"),
     "comparator": (
         "Decomposition",
         "NSGA2",
@@ -191,7 +191,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "Pairwise",
         "Single",
     ),
-    "survivor_selection": ("Truncation",),
+    "survivor_selection": ("OffspringTruncation", "Truncation"),
     "training_set": (
         "ArchiveObjective",
         "ConstraintObjective",

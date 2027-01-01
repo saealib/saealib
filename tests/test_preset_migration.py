@@ -66,7 +66,17 @@ def _old_ga_document() -> dict:
 def test_old_registered_names_cover_the_current_builtin_registry() -> None:
     pairs = _old_registered_names()
     assert len(pairs) == 62
-    assert set(pairs.values()) == set(_registry._BUILTIN_REGISTRY)
+    added = {
+        "algorithm.ES",
+        "algorithm.es.CSAStepSize",
+        "algorithm.es.DominantRecombination",
+        "algorithm.es.IntermediateRecombination",
+        "algorithm.es.OneFifthStepSize",
+        "algorithm.es.SelfAdaptationStepSize",
+        "algorithm.es.WeightedRecombination",
+        "survivor_selection.OffspringTruncation",
+    }
+    assert set(pairs.values()) == set(_registry._BUILTIN_REGISTRY) - added
     assert frozenset(pairs) == _migration._OLD_REGISTERED_NAMES
 
 

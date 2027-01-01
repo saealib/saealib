@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from saealib._argument_checks import _non_negative_int
 from saealib._rng import _operator_rng
 from saealib.component.base import Component
 from saealib.component.roles import (
@@ -16,6 +17,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.exceptions import ValidationError
 from saealib.population import Population
 from saealib.registry import register
 
@@ -176,7 +178,99 @@ class Truncation(SurvivorSelection):
         return result[:n_survivors]
 
 
+@register("survivor_selection.OffspringTruncation")
+class OffspringTruncation(SurvivorSelection):
+    """Select survivors by truncating the offspring rows only.
+
+    This selection implements comma replacement: parents are not candidates
+    for survival, and the ranking includes only the rows that start at
+    ``first_child``. The algorithm places the parents first and the offspring
+    after them in the pool.
+
+    Notes
+    -----
+    The selection refuses a pool with fewer offspring rows than the requested
+    number of survivors, because comma replacement cannot keep a parent row in
+    place of a missing offspring.
+    """
+
+    def __init__(self) -> None:
+        """Initialize offspring truncation selection."""
+        pass
+
+    def select(
+        self,
+        pool: Population,
+        n_survivors: int,
+        rng: np.random.Generator | None = None,
+        *,
+        first_child: int | None = None,
+        comparator: Comparator,
+    ) -> np.ndarray:
+        """Select the best offspring rows from the selection pool.
+
+        Parameters
+        ----------
+        pool : Population
+            Selection pool whose rows from ``first_child`` onward are offspring.
+        n_survivors : int
+            Number of offspring survivors to select.
+        rng : numpy.random.Generator or None, optional
+            Random number generator, unused; offspring truncation draws
+            nothing.
+        first_child : int or None, optional
+            Row index in ``pool`` where the offspring begin. ``None`` is
+            refused because the offspring boundary defines comma selection.
+        comparator : Comparator
+            Comparator the selection ranks the offspring with.
+
+        Returns
+        -------
+        np.ndarray
+            Indices of the selected offspring in the pool, best first.
+
+        Raises
+        ------
+        ValidationError
+            If ``first_child`` is missing or outside the pool, or the pool
+            holds fewer offspring rows than ``n_survivors``.
+        """
+        del rng
+        if first_child is None:
+            raise ValidationError(
+                "survivor_selection.OffspringTruncation needs first_child, the "
+                "pool row where offspring begin; pass first_child from the "
+                "algorithm, or use survivor_selection.Truncation for plus selection"
+            )
+        if isinstance(first_child, (bool, np.bool_)) or not isinstance(
+            first_child, (int, np.integer)
+        ):
+            raise ValidationError(
+                f"first_child must be an integer row index, got {first_child!r}"
+            )
+        start = int(first_child)
+        if start < 0 or start > len(pool):
+            raise ValidationError(
+                f"first_child must be between 0 and the pool size {len(pool)}, "
+                f"got {start}"
+            )
+        wanted = _non_negative_int("n_survivors", n_survivors)
+        available = len(pool) - start
+        if wanted > available:
+            raise ValidationError(
+                f"survivor_selection.OffspringTruncation needs {wanted} offspring "
+                f"rows to select survivors, but only {available} of {len(pool)} "
+                "pool rows are offspring; evaluate at least "
+                f"{wanted} offspring candidates, or lower mu to at most the "
+                "number of evaluated offspring"
+            )
+        order = np.asarray(comparator.rank_population(pool), dtype=np.intp)
+        offspring_order = order[order >= start]
+        return offspring_order[:wanted]
+
+
 __all__ = [
+    "OffspringTruncation",
     "SurvivorSelection",
     "Truncation",
 ]

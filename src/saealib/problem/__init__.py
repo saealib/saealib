@@ -17,3 +17,9 @@ __all__ = [
     "exponential_epsilon_schedule",
     "linear_epsilon_schedule",
 ]
+
+
+def __getattr__(name: str) -> object:
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

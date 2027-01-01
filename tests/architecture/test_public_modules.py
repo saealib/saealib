@@ -532,7 +532,9 @@ def test_core_names_are_public_only_from_core():
         ):
             package = importlib.import_module(f"saealib.{package_name}")
             assert name not in getattr(package, "__all__", ()), (package_name, name)
-    assert importlib.util.find_spec("saealib.identity") is None
+    with pytest.raises(ImportError) as raised:
+        importlib.util.find_spec("saealib.identity")
+    assert "saealib.core" in str(raised.value)
     space = importlib.import_module("saealib.space")
     assert "FeatureEncoder" in space.__all__
     assert not hasattr(core, "FeatureEncoder")

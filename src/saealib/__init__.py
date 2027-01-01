@@ -3,6 +3,8 @@
 import logging
 from importlib.metadata import version
 
+from saealib._migration import _install_import_finder as _install_import_finder
+
 __version__ = version("saealib")
 
 # Root exports are curated independently from each subpackage's namespace.
@@ -77,6 +79,8 @@ from saealib.variables import (
 
 _logger = logging.getLogger(__name__)
 _logger.addHandler(logging.NullHandler())
+_install_import_finder()
+del _install_import_finder
 
 __all__ = [
     "AcquisitionEndEvent",
@@ -305,7 +309,9 @@ def __getattr__(name: str) -> object:
         obj = getattr(mod, name)
         globals()[name] = obj  # cache to avoid repeated lookup
         return obj
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)
 
 
 def __dir__() -> list[str]:

@@ -1,8 +1,16 @@
-"""Names from earlier releases and saved preset document conversion."""
+"""Names from earlier releases and saved preset document conversion.
+
+Importing a retired path, importing a retired name with ``from``, and reading a
+retired attribute each raise an error naming the current location. Looking up a
+retired path with ``importlib.util.find_spec`` raises the same informative
+``ImportError``; lookups for other modules are left to the normal import
+system.
+"""
 
 from __future__ import annotations
 
 import copy
+import sys
 from collections.abc import Mapping
 from typing import Any
 
@@ -58,13 +66,18 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.ArchiveObjectiveSet": "saealib.surrogate.training_set.ArchiveObjective",
     "saealib.AsyncEvaluator": "saealib.evaluator.Async",
     "saealib.Attribute": "saealib.core.Attribute",
+    "saealib.BEHAVIOR": "literal:behavior",
     "saealib.BatchExpectedImprovement": "saealib.acquisition.BatchExpectedImprovement",
     "saealib.BoundReflect": "saealib.repair.BoundReflect",
     "saealib.BoundReinit": "saealib.repair.BoundReinit",
     "saealib.BoundsScaling": "saealib.transform.BoundsScaling",
     "saealib.BoundsService": "saealib.core.BoundsService",
+    "saealib.CANCELLED": "literal:cancelled",
+    "saealib.CONSTRAINT": "literal:constraint",
     "saealib.CORSDistance": "saealib.acquisition.CORSDistance",
     "saealib.CORSReference": "saealib.acquisition.CORSReference",
+    "saealib.COST": "literal:cost",
+    "saealib.CV": "literal:cv",
     "saealib.CandidateIds": "saealib.core.CandidateIds",
     "saealib.Chain": "saealib.transition.Chain",
     "saealib.CloneService": "saealib.core.CloneService",
@@ -129,6 +142,8 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.Evaluator": "saealib.evaluator.Evaluator",
     "saealib.ExpectedImprovement": "saealib.acquisition.ExpectedImprovement",
     "saealib.F": "saealib.surrogate.training_set.F",
+    "saealib.FAILED": "literal:failed",
+    "saealib.FEATURE": "literal:feature",
     "saealib.FallbackPolicy": "saealib.feedback.FallbackPolicy",
     "saealib.FeasibilityClassificationSet": (
         "saealib.surrogate.training_set.FeasibilityClassification"
@@ -152,10 +167,12 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.GenomeInitializer": "saealib.initializer.Genome",
     "saealib.GlobalSurrogateManager": "saealib.surrogate.manager.Global",
     "saealib.GradientRepair": "saealib.repair.Gradient",
+    "saealib.HUMAN": "literal:human",
     "saealib.HeldOutAccuracyEvaluator": "saealib.surrogate.accuracy_evaluator.HeldOut",
     "saealib.History": "saealib.execution.History",
     "saealib.HypervolumeComparator": "saealib.comparator.Hypervolume",
     "saealib.IDAllocator": "saealib.core.IDAllocator",
+    "saealib.IMPUTED": "literal:imputed",
     "saealib.Index": "saealib.core.Index",
     "saealib.IndividualBasedStrategy": "saealib.strategy.IndividualBased",
     "saealib.Initializer": "saealib.initializer.Initializer",
@@ -195,6 +212,8 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.NearestRows": "saealib.surrogate.rows.Nearest",
     "saealib.NoFeedback": "saealib.feedback.NoFeedback",
     "saealib.NoveltyAcquisition": "saealib.acquisition.Novelty",
+    "saealib.OBJECTIVE": "literal:objective",
+    "saealib.OK": "literal:ok",
     "saealib.ObjectBatch": "saealib.population.ObjectBatch",
     "saealib.ObjectSpace": "saealib.space.ObjectSpace",
     "saealib.OptimizationState": "saealib.core.OptimizationState",
@@ -261,8 +280,10 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.RoleCallEvent": "saealib.core.RoleCallEvent",
     "saealib.RoleMethod": "saealib.component.RoleMethod",
     "saealib.RowSelector": "saealib.surrogate.rows.RowSelector",
+    "saealib.SIMULATOR": "literal:simulator",
     "saealib.SMSEGOAcquisition": "saealib.acquisition.SMSEGO",
     "saealib.SPEA2Comparator": "saealib.comparator.SPEA2",
+    "saealib.SURROGATE": "literal:surrogate",
     "saealib.SamplingService": "saealib.core.SamplingService",
     "saealib.Scaling": "saealib.transform.Scaling",
     "saealib.SearchSpace": "saealib.space.SearchSpace",
@@ -308,6 +329,8 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.SurrogateManager": "saealib.surrogate.manager.SurrogateManager",
     "saealib.SurvivorSelection": "saealib.survivor_selection.SurvivorSelection",
     "saealib.SwapMutation": "saealib.mutation.Swap",
+    "saealib.TIMEOUT": "literal:timeout",
+    "saealib.TRUE": "literal:true",
     "saealib.TchebycheffDecomposition": "saealib.decomposition.Tchebycheff",
     "saealib.Termination": "saealib.termination.Termination",
     "saealib.ThinPlateSplineKernel": "saealib.surrogate.rbf_kernel.ThinPlateSpline",
@@ -393,7 +416,7 @@ _OLD_TO_NEW: dict[str, str] = {
         "saealib.comparator.constraint_rule.StochasticRanking"
     ),
     "saealib.comparators.WeightedSumComparator": "saealib.comparator.WeightedSum",
-    "saealib.comparators.comparators": "saealib.comparator._comparator",
+    "saealib.comparators.comparators": "saealib.comparator",
     "saealib.comparators.crowding_distance": "saealib.crowding_distance",
     "saealib.comparators.crowding_distance_all_fronts": (
         "saealib.crowding_distance_all_fronts"
@@ -401,7 +424,7 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.comparators.dda_non_dominated_sort": "saealib.dda_non_dominated_sort",
     "saealib.comparators.default_comparator": "saealib.comparator.default_comparator",
     "saealib.comparators.dominance": "saealib.comparator.dominator",
-    "saealib.comparators.nds": "saealib.comparator._nds",
+    "saealib.comparators.nds": "saealib.comparator",
     "saealib.comparators.non_dominated_sort": "saealib.non_dominated_sort",
     "saealib.comparators.rules": "saealib.comparator.constraint_rule",
     "saealib.comparators.spea2_fitness": "saealib.spea2_fitness",
@@ -474,10 +497,12 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.execution.position_problems": "saealib.core.position_problems",
     "saealib.execution.refuses_injected_rows": "saealib.core.refuses_injected_rows",
     "saealib.execution.same_evaluated_problem": "saealib.core.same_evaluated_problem",
+    "saealib.execution.transition": "saealib.transition",
     "saealib.f_target": "saealib.termination.f_target",
     "saealib.feedback.MixedFeedback": "saealib.feedback.Mixed",
     "saealib.feedback.PredictedFeedback": "saealib.feedback.Predicted",
     "saealib.feedback.TrueOnlyFeedback": "saealib.feedback.TrueOnly",
+    "saealib.identity": "saealib.core",
     "saealib.identity.CandidateIds": "saealib.core.CandidateIds",
     "saealib.identity.IDAllocator": "saealib.core.IDAllocator",
     "saealib.initializers": "saealib.initializer",
@@ -568,9 +593,6 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.strategies.OptimizationStrategy": "saealib.strategy.OptimizationStrategy",
     "saealib.strategies.PreSelectionStrategy": "saealib.strategy.PreSelection",
     "saealib.strategies.SteadyStateStrategy": "saealib.strategy.SteadyState",
-    "saealib.strategies._predicted_constraints": (
-        "saealib.strategy._predicted_constraints"
-    ),
     "saealib.strategies.base": "saealib.strategy.base",
     "saealib.strategies.direct": "saealib.strategy.direct",
     "saealib.strategies.gb": "saealib.strategy.gb",
@@ -676,7 +698,7 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.surrogate.TrainingData": "saealib.TrainingData",
     "saealib.surrogate.TrainingSet": "saealib.surrogate.training_set.TrainingSet",
     "saealib.surrogate.accuracy": "saealib.surrogate.accuracy_evaluator",
-    "saealib.surrogate.learning": "saealib.surrogate._learning",
+    "saealib.surrogate.learning": "saealib.surrogate",
     "saealib.surrogate.product_combine": "saealib.product_combine",
     "saealib.surrogate.rank_weighted_combine": "saealib.rank_weighted_combine",
     "saealib.surrogate.rbf_kernels": "saealib.surrogate.rbf_kernel",
@@ -693,8 +715,11 @@ _OLD_TO_NEW: dict[str, str] = {
 }
 
 
-def _migrated_path(name: str) -> str | None:
-    """Return the current public path for an earlier name, or ``None``."""
+_LITERAL_PREFIX = "literal:"
+_IMPORT_FINDER_MARK = "_saealib_name_migration_finder"
+
+
+def _replacement_for(name: str) -> str | None:
     if not name:
         return None
     key = name if name.startswith("saealib.") else f"saealib.{name}"
@@ -706,11 +731,65 @@ def _migrated_path(name: str) -> str | None:
         for split in range(len(parts) - 1, 1, -1):
             prefix = ".".join(parts[:split])
             mapped_prefix = _OLD_TO_NEW.get(prefix)
-            if mapped_prefix is None:
+            if mapped_prefix is None or mapped_prefix.startswith(_LITERAL_PREFIX):
                 continue
             suffix = ".".join(parts[split:])
             return f"{mapped_prefix}.{suffix}" if suffix else mapped_prefix
     return None
+
+
+def _migrated_path(name: str) -> str | None:
+    """Return the current public path for an earlier name, or ``None``."""
+    mapped = _replacement_for(name)
+    if mapped is None or mapped.startswith(_LITERAL_PREFIX):
+        return None
+    return mapped
+
+
+def _migration_message(old: str, replacement: str) -> str:
+    if replacement.startswith(_LITERAL_PREFIX):
+        value = replacement.removeprefix(_LITERAL_PREFIX)
+        return f"{old!r} was removed; use the string literal {value!r} instead."
+    targets = [replacement]
+    prefix = f"{old}."
+    for key, value in _OLD_TO_NEW.items():
+        if not key.startswith(prefix) or "." in key[len(prefix) :]:
+            continue
+        if value.startswith(_LITERAL_PREFIX) or value in targets:
+            continue
+        targets.append(value)
+    if len(targets) == 1:
+        return f"{old!r} is no longer available; use {replacement!r} instead."
+    choices = ", ".join(repr(target) for target in targets)
+    return f"{old!r} is no longer available; use one of {choices} instead."
+
+
+def _missing_attribute(module_name: str, name: str) -> AttributeError:
+    old = f"{module_name}.{name}"
+    replacement = _replacement_for(old)
+    if replacement is not None:
+        return AttributeError(_migration_message(old, replacement))
+    return AttributeError(f"module {module_name!r} has no attribute {name!r}")
+
+
+class _NameMigrationFinder:
+    """Report the current location when a retired module path is looked up."""
+
+    def find_spec(self, fullname: str, path: Any = None, target: Any = None):
+        if not fullname.startswith("saealib."):
+            return None
+        replacement = _replacement_for(fullname)
+        if replacement is None:
+            return None
+        raise ImportError(_migration_message(fullname, replacement))
+
+
+def _install_import_finder() -> None:
+    if any(getattr(finder, _IMPORT_FINDER_MARK, False) for finder in sys.meta_path):
+        return
+    finder = _NameMigrationFinder()
+    setattr(finder, _IMPORT_FINDER_MARK, True)
+    sys.meta_path.append(finder)
 
 
 def _current_registry_name(name: str) -> str:

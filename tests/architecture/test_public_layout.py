@@ -11,6 +11,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+import pytest
+
 import saealib
 
 SOURCE_ROOT = Path(saealib.__file__).resolve().parent
@@ -278,7 +280,9 @@ def test_single_public_path_and_removed_alias_routes():
             package = importlib.import_module(f"saealib.{packagename}")
             assert not hasattr(package, alias), f"{packagename}.{alias}"
     assert hasattr(saealib.core, "CandidateIds")
-    assert importlib.util.find_spec("saealib.identity") is None
+    with pytest.raises(ImportError) as raised:
+        importlib.util.find_spec("saealib.identity")
+    assert "saealib.core" in str(raised.value)
     assert not hasattr(saealib.population, "CandidateIds")
     assert not hasattr(
         importlib.import_module("saealib.population.population"), "CandidateIds"
@@ -328,8 +332,15 @@ def test_base_classes_live_beside_their_concrete_components():
 
 def test_private_module_boundaries_and_removed_public_modules():
     assert all(importlib.util.find_spec(name) is not None for name in PRIVATE_MODULES)
+    migration = importlib.import_module("saealib._migration")
     for name in REMOVED_PUBLIC_MODULES:
-        assert not _is_importable_module(name), name
+        replacement = migration._replacement_for(name)
+        if replacement is None:
+            assert not _is_importable_module(name), name
+        else:
+            with pytest.raises(ImportError) as raised:
+                importlib.util.find_spec(name)
+            assert replacement in str(raised.value)
         assert not _removed_module_residue(name), name
     allowed_private_lazy = {"saealib._observations", "saealib._defaults.presets"}
     for name, module_name in saealib._LAZY_EXPORTS.items():

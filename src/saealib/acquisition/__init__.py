@@ -51,3 +51,9 @@ __all__ = [
     "WinRate",
     "gp_ucb_beta_schedule",
 ]
+
+
+def __getattr__(name: str) -> object:
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

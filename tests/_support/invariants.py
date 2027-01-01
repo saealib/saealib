@@ -9,6 +9,7 @@ from _support.values import (
     ValuePolicy,
     Verification,
     check_publication,
+    recorded_problem,
     verify_run,
 )
 from _support.values_recording import (
@@ -99,6 +100,7 @@ def observe_run(
     policy=None,
     aggregate=None,
     verification=None,
+    _runtime_factory=None,
     **options,
 ):
     """Subscribe before the first step and verify cleanup after leaving the run."""
@@ -155,7 +157,10 @@ def observe_run(
         endings.append(event)
         capture(event.ctx)
 
-    with optimizer.create_runtime(**options) as runtime:
+    runtime_factory = (
+        optimizer.create_runtime if _runtime_factory is None else _runtime_factory
+    )
+    with runtime_factory(**options) as runtime:
         runtime.callbacks.register(GenerationEndEvent, generation)
         runtime.callbacks.register(ConfigurationCommittedEvent, configuration)
         runtime.callbacks.register(PostEvaluationRequestEvent, request)
@@ -182,3 +187,35 @@ def observe_run(
     with pytest.raises(ConfigurationError) as exc:
         runtime.step()
     assert exc.value.code == "runtime_closed"
+
+
+@contextmanager
+def checked_public_entry(monkeypatch):
+    """Run public entry points through the shared runtime checks."""
+    from saealib.execution.optimizer import Optimizer
+    from saealib.problem import Problem
+
+    with monkeypatch.context() as patch:
+        original = Optimizer.create_runtime
+
+        @contextmanager
+        def create_runtime(self, **options):
+            problem = getattr(self, "_requested_problem", None)
+            recorder = None
+            if isinstance(problem, Problem):
+                wrapped, recorder = recorded_problem(problem)
+                self._requested_problem = wrapped
+            try:
+                with observe_run(
+                    self,
+                    recorder=recorder,
+                    _runtime_factory=lambda **kwargs: original(self, **kwargs),
+                    **options,
+                ) as runtime:
+                    yield runtime
+            finally:
+                if recorder is not None:
+                    self._requested_problem = problem
+
+        patch.setattr(Optimizer, "create_runtime", create_runtime)
+        yield

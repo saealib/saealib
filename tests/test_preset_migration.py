@@ -10,12 +10,15 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.invariants import checked_public_entry
+from _support.values import recorded_problem
 
 from saealib import (
     Optimizer,
     Problem,
     TerminationCondition,
     load_preset,
+    max_fe,
     minimize,
     save_preset,
 )
@@ -561,7 +564,24 @@ def _saved_preset_problem() -> Problem:
     )
 
 
-def test_saved_ga_preset_with_typed_operators_loads_values_and_runs() -> None:
+def _assert_saved_preset_runs_a_generation(checked_runtime, loaded) -> None:
+    wrapped, recorder = recorded_problem(_saved_preset_problem())
+    optimizer = Optimizer(
+        wrapped,
+        **{**loaded, "termination": max_fe(40)},
+    )
+    with checked_runtime(optimizer, seed=0, recorder=recorder) as runtime:
+        state = runtime.run()
+        result = runtime.result()
+    assert state.gen > 0
+    assert state.fe > 15
+    assert result.f is not None
+    assert np.all(np.isfinite(result.f))
+
+
+def test_saved_ga_preset_with_typed_operators_loads_values_and_runs(
+    checked_runtime, monkeypatch
+) -> None:
     path = _SAVED_PRESETS / "ga_typed_operators.yaml"
     loaded = load_preset(path)
 
@@ -585,14 +605,18 @@ def test_saved_ga_preset_with_typed_operators_loads_values_and_runs() -> None:
     assert algorithm.categorical_mutation.prob == pytest.approx(1.0)
     assert algorithm.categorical_mutation.prob_var is None
 
-    result = minimize(_saved_preset_problem(), preset=path, seed=0)
+    with checked_public_entry(monkeypatch):
+        result = minimize(_saved_preset_problem(), preset=path, seed=0)
     assert result.fe >= 8
     assert result.x is not None
     assert result.f is not None
     assert np.all(np.isfinite(result.f))
+    _assert_saved_preset_runs_a_generation(checked_runtime, loaded)
 
 
-def test_saved_ga_preset_with_tournament_polynomial_loads_values_and_runs() -> None:
+def test_saved_ga_preset_with_tournament_polynomial_loads_values_and_runs(
+    checked_runtime, monkeypatch
+) -> None:
     path = _SAVED_PRESETS / "ga_tournament_polynomial.yaml"
     loaded = load_preset(path)
 
@@ -611,14 +635,18 @@ def test_saved_ga_preset_with_tournament_polynomial_loads_values_and_runs() -> N
     assert type(algorithm.categorical_crossover).__name__ == "Categorical"
     assert algorithm.categorical_crossover.prob == pytest.approx(0.9)
 
-    result = minimize(_saved_preset_problem(), preset=path, seed=0)
+    with checked_public_entry(monkeypatch):
+        result = minimize(_saved_preset_problem(), preset=path, seed=0)
     assert result.fe >= 8
     assert result.x is not None
     assert result.f is not None
     assert np.all(np.isfinite(result.f))
+    _assert_saved_preset_runs_a_generation(checked_runtime, loaded)
 
 
-def test_saved_individual_preset_keeps_feedback_and_runs() -> None:
+def test_saved_individual_preset_keeps_feedback_and_runs(
+    checked_runtime, monkeypatch
+) -> None:
     path = _SAVED_PRESETS / "ga_individual_mixed_feedback.yaml"
     loaded = load_preset(path)
 
@@ -628,11 +656,13 @@ def test_saved_individual_preset_keeps_feedback_and_runs() -> None:
     assert type(strategy.feedback).__name__ == "Mixed"
     assert type(strategy.algorithm.integer_crossover).__name__ == "IntegerSBX"
 
-    result = minimize(_saved_preset_problem(), preset=path, seed=0)
+    with checked_public_entry(monkeypatch):
+        result = minimize(_saved_preset_problem(), preset=path, seed=0)
     assert result.fe >= 8
     assert result.x is not None
     assert result.f is not None
     assert np.all(np.isfinite(result.f))
+    _assert_saved_preset_runs_a_generation(checked_runtime, loaded)
 
 
 @pytest.mark.parametrize(

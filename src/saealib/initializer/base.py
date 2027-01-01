@@ -19,12 +19,50 @@ if TYPE_CHECKING:
 __all__ = ["Initializer"]
 
 
+def _removed_initialize_message(cls: type) -> str:
+    return (
+        f"{cls.__name__} defines initialize(), the removed 0.1.0 "
+        "initializer hook; implement initial_candidates(population, "
+        "archive, *, limit) -> Population instead"
+    )
+
+
+def _initialize_hook_removed(
+    self: Initializer,
+    population: Population,
+    archive: Any,
+    *,
+    limit: int | None,
+) -> Population:
+    del population, archive, limit
+    raise NotImplementedError(_removed_initialize_message(type(self)))
+
+
 class Initializer(Component):
     """The candidates of step 0 of a run.
 
     An initializer produces candidate rows only: it evaluates nothing and
     charges nothing, and the optimizer decides what the run evaluates.
     """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if "initial_candidates" in cls.__dict__:
+            return
+        mro = cls.__mro__
+        initialize_at = next(
+            (index for index, base in enumerate(mro) if "initialize" in base.__dict__),
+            None,
+        )
+        if initialize_at is None:
+            return
+        candidates_at = next(
+            index
+            for index, base in enumerate(mro)
+            if "initial_candidates" in base.__dict__
+        )
+        if initialize_at < candidates_at:
+            setattr(cls, "initial_candidates", _initialize_hook_removed)
 
     def initial_candidates(
         self,
@@ -52,15 +90,8 @@ class Initializer(Component):
             ``Repeated`` planner.
         """
         cls = type(self)
-        for base in cls.__mro__:
-            if base is Initializer:
-                break
-            if "initialize" in base.__dict__:
-                raise NotImplementedError(
-                    f"{cls.__name__} defines initialize(), the removed 0.1.0 "
-                    "initializer hook; implement initial_candidates(population, "
-                    "archive, *, limit) -> Population instead"
-                )
+        if any("initialize" in base.__dict__ for base in cls.__mro__):
+            raise NotImplementedError(_removed_initialize_message(cls))
         raise NotImplementedError(
             f"{cls.__name__} must implement initial_candidates(population, "
             "archive, *, limit) -> Population"

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import importlib
+from pathlib import Path
 
 import pytest
 
 from saealib import TerminationCondition, load_preset
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.registry import to_spec
 
 _migration = importlib.import_module("saealib._migration")
 _registry = importlib.import_module("saealib.registry")
@@ -264,3 +266,212 @@ def test_saved_fidelity_component_name_still_refuses_to_load(version: int) -> No
 def test_unsupported_preset_schema_version_is_refused(version: object) -> None:
     with pytest.raises(ValidationError, match="Unsupported preset schema_version"):
         load_preset({"schema_version": version})
+
+
+_SAVED_PRESETS = Path(__file__).parent / "fixtures" / "saved_presets"
+
+
+@pytest.mark.parametrize(
+    ("file_name", "class_name"),
+    [
+        ("lhs_initializer.yaml", "LHS"),
+        ("random_initializer.yaml", "Random"),
+        ("sobol_initializer.yaml", "Sobol"),
+        ("genome_initializer.yaml", "Genome"),
+    ],
+)
+def test_saved_initializer_preset_files_load_with_current_names(
+    file_name: str, class_name: str
+) -> None:
+    loaded = load_preset(_SAVED_PRESETS / file_name)
+
+    initializer = loaded["initializer"]
+    assert type(initializer).__name__ == class_name
+    assert initializer.n_init_archive == 4
+    assert initializer.n_init_population == 3
+    assert initializer.seed is None
+
+
+def test_saved_transform_preset_file_converts_nested_step_names() -> None:
+    loaded = load_preset(_SAVED_PRESETS / "rbf_log_transform.yaml")
+
+    surrogate = loaded["strategy"].surrogate_manager.surrogate
+    assert type(surrogate).__name__ == "RBF"
+    assert to_spec(surrogate)["transform"] == {
+        "x": [{"type": "transform.Log", "params": {"columns": None}}]
+    }
+
+
+def test_saved_sklearn_surrogate_preset_file_loads_with_current_names() -> None:
+    loaded = load_preset(_SAVED_PRESETS / "sklearn_gpr_surrogate.yaml")
+
+    strategy = loaded["strategy"]
+    assert type(strategy).__name__ == "IndividualBased"
+    assert type(strategy.surrogate_manager).__name__ == "Local"
+    surrogate = strategy.surrogate_manager.surrogate
+    assert type(surrogate).__name__ == "SklearnGPR"
+    assert surrogate.kwargs == {"random_state": 0}
+    assert type(strategy.feedback).__name__ == "Mixed"
+    assert type(strategy.evaluation_planner).__name__ == "_StrategyRatioPlanner"
+
+
+def test_saved_torch_surrogate_preset_file_loads_with_fill() -> None:
+    torch = pytest.importorskip("torch")
+    model = torch.nn.Linear(2, 1)
+    loaded = load_preset(
+        _SAVED_PRESETS / "torch_surrogate.yaml",
+        fill={"strategy.surrogate_manager.surrogate.model": model},
+    )
+
+    surrogate = loaded["strategy"].surrogate_manager.surrogate
+    assert type(surrogate).__name__ == "Torch"
+    assert surrogate.epochs == 3
+    assert isinstance(surrogate.model, torch.nn.Module)
+
+
+@pytest.mark.parametrize(
+    ("old_type", "new_type"),
+    [
+        (
+            "saealib.initializers.initializer.GenomeInitializer",
+            "saealib.initializer.Genome",
+        ),
+        (
+            "saealib.initializers.initializer.LHSInitializer",
+            "saealib.initializer.LHS",
+        ),
+        (
+            "saealib.initializers.initializer.RandomInitializer",
+            "saealib.initializer.Random",
+        ),
+        (
+            "saealib.initializers.initializer.SobolInitializer",
+            "saealib.initializer.Sobol",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnClassificationSurrogate",
+            "saealib.surrogate.SklearnClassificationSurrogate",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnGPRSurrogate",
+            "saealib.surrogate.SklearnGPR",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnLGBMSurrogate",
+            "saealib.surrogate.SklearnLGBM",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnNNSurrogate",
+            "saealib.surrogate.SklearnNN",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnRFCClassificationSurrogate",
+            "saealib.surrogate.SklearnRFCClassification",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnRFRSurrogate",
+            "saealib.surrogate.SklearnRFR",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnSVCClassificationSurrogate",
+            "saealib.surrogate.SklearnSVCClassification",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnSVMSurrogate",
+            "saealib.surrogate.SklearnSVM",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnSurrogate",
+            "saealib.surrogate.SklearnSurrogate",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnXGBSurrogate",
+            "saealib.surrogate.SklearnXGB",
+        ),
+        (
+            "saealib.surrogate.torch_surrogate.TorchSurrogate",
+            "saealib.surrogate.Torch",
+        ),
+    ],
+)
+def test_saved_dotted_adapter_paths_convert_to_current_types(
+    old_type: str, new_type: str
+) -> None:
+    converted = _migration._converted_preset_document(
+        {
+            "schema_version": 2,
+            "termination": {"type": old_type, "params": {}},
+        }
+    )
+
+    assert converted["termination"]["type"] == new_type
+
+
+def test_transform_conversion_rewrites_nested_component_specs() -> None:
+    old = {
+        "schema_version": 2,
+        "strategy": {
+            "type": "DirectStrategy",
+            "params": {
+                "surrogate": {
+                    "type": "RBFSurrogate",
+                    "params": {
+                        "kernel": {"type": "GaussianKernel", "params": {}},
+                    },
+                    "transform": {
+                        "x": [
+                            {"type": "LogTransform", "params": {"columns": [0]}},
+                            {"type": "BoundsScaling", "params": {}},
+                        ]
+                    },
+                    "_registry_stage_metadata": {"type": "keep-me"},
+                }
+            },
+        },
+    }
+
+    converted = _migration._converted_preset_document(old)
+
+    surrogate = converted["strategy"]["params"]["surrogate"]
+    assert surrogate["transform"] == {
+        "x": [
+            {"type": "transform.Log", "params": {"columns": [0]}},
+            {"type": "transform.BoundsScaling", "params": {}},
+        ]
+    }
+    assert surrogate["_registry_stage_metadata"] == {"type": "keep-me"}
+
+
+def test_literal_payload_with_nested_component_spec_is_not_rewritten() -> None:
+    literal = {
+        "meta": {"type": "CrossoverSBX", "params": {"prob": 0.5}},
+        "steps": [{"type": "LogTransform"}],
+    }
+    document = {
+        "schema_version": 3,
+        "strategy": {
+            "type": "strategy.Direct",
+            "params": {
+                "settings": {"type": "$literal", "value": literal},
+            },
+        },
+    }
+
+    converted = _migration._converted_preset_document(document)
+
+    payload = converted["strategy"]["params"]["settings"]["value"]
+    assert payload == literal
+    assert payload is not literal
+    assert literal["meta"]["type"] == "CrossoverSBX"
+
+
+def test_saved_experiment_key_conversion_is_owned_by_migration_module() -> None:
+    source = _migration._converted_saved_document(
+        {"history_channels": ["front", "summary"], "n_workers": 2}
+    )
+    both = _migration._converted_saved_document(
+        {"history_channels": ["front"], "record": ["summary"]}
+    )
+
+    assert source == {"record": ["front", "summary"], "n_workers": 2}
+    assert both == {"record": ["summary"]}

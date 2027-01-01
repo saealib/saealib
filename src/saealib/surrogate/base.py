@@ -372,3 +372,11 @@ _publish_public_module(
         Surrogate,
     ],
 )
+
+
+def __getattr__(name: str) -> object:
+    if name == "__path__":
+        return []
+    from saealib._migration import _missing_attribute
+
+    raise _missing_attribute(__name__, name)

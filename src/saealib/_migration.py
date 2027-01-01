@@ -712,6 +712,495 @@ _OLD_TO_NEW: dict[str, str] = {
     "saealib.transforms.StandardScaling": "saealib.transform.StandardScaling",
     "saealib.transforms.Transform": "saealib.transform.Transform",
     "saealib.updates": "saealib.component.updates",
+    "history_channels": "record",
+    "saealib.acquisition.archive_based": "saealib.acquisition",
+    "saealib.acquisition.archive_based.InverseDensityAcquisition": (
+        "saealib.acquisition.InverseDensity"
+    ),
+    "saealib.acquisition.archive_based.MaximinDistanceAcquisition": (
+        "saealib.acquisition.MaximinDistance"
+    ),
+    "saealib.acquisition.archive_based.NoveltyAcquisition": (
+        "saealib.acquisition.Novelty"
+    ),
+    "saealib.acquisition.base.CompositeAcquisition": ("saealib.acquisition.Composite"),
+    "saealib.acquisition.batch": ("saealib.acquisition.BatchExpectedImprovement"),
+    "saealib.acquisition.batch.BatchExpectedImprovement": (
+        "saealib.acquisition.BatchExpectedImprovement"
+    ),
+    "saealib.acquisition.ehvi": "saealib.acquisition.EHVI",
+    "saealib.acquisition.ehvi.EHVIAcquisition": "saealib.acquisition.EHVI",
+    "saealib.acquisition.ei": "saealib.acquisition.ExpectedImprovement",
+    "saealib.acquisition.ei.ExpectedImprovement": (
+        "saealib.acquisition.ExpectedImprovement"
+    ),
+    "saealib.acquisition.lcb": "saealib.acquisition",
+    "saealib.acquisition.lcb.LowerConfidenceBound": (
+        "saealib.acquisition.LowerConfidenceBound"
+    ),
+    "saealib.acquisition.lcb.gp_ucb_beta_schedule": (
+        "saealib.acquisition.gp_ucb_beta_schedule"
+    ),
+    "saealib.acquisition.mean": "saealib.acquisition",
+    "saealib.acquisition.mean.CORSDistance": ("saealib.acquisition.CORSDistance"),
+    "saealib.acquisition.mean.CORSReference": ("saealib.acquisition.CORSReference"),
+    "saealib.acquisition.mean.MeanPrediction": ("saealib.acquisition.MeanPrediction"),
+    "saealib.acquisition.parego": "saealib.acquisition.ParEGO",
+    "saealib.acquisition.parego.ParEGOAcquisition": ("saealib.acquisition.ParEGO"),
+    "saealib.acquisition.pof": "saealib.acquisition",
+    "saealib.acquisition.pof.ProbabilityOfFeasibility": (
+        "saealib.acquisition.ProbabilityOfFeasibility"
+    ),
+    "saealib.acquisition.pof.ProductOfFeasibility": (
+        "saealib.acquisition.ProductOfFeasibility"
+    ),
+    "saealib.acquisition.smsego": "saealib.acquisition.SMSEGO",
+    "saealib.acquisition.smsego.SMSEGOAcquisition": ("saealib.acquisition.SMSEGO"),
+    "saealib.acquisition.uncertainty": "saealib.acquisition.MaxUncertainty",
+    "saealib.acquisition.uncertainty.MaxUncertainty": (
+        "saealib.acquisition.MaxUncertainty"
+    ),
+    "saealib.acquisition.winrate": "saealib.acquisition.WinRate",
+    "saealib.acquisition.winrate.WinRateAcquisition": ("saealib.acquisition.WinRate"),
+    "saealib.algorithms.base.Algorithm": "saealib.algorithm.Algorithm",
+    "saealib.algorithms.deap_algorithm.DeapGenerateUpdateAlgorithm": (
+        "saealib.algorithm.DeapGenerateUpdate"
+    ),
+    "saealib.algorithms.ga.GA": "saealib.algorithm.GA",
+    "saealib.algorithms.genome_ga.GenomeGA": "saealib.algorithm.GenomeGA",
+    "saealib.algorithms.pso.PSO": "saealib.algorithm.PSO",
+    "saealib.algorithms.pymoo_algorithm.PymooAlgorithm": ("saealib.algorithm.Pymoo"),
+    "saealib.benchmarks.dtlz": "saealib.benchmarks",
+    "saealib.benchmarks.dtlz.dtlz1": "saealib.benchmarks.dtlz1",
+    "saealib.benchmarks.dtlz.dtlz2": "saealib.benchmarks.dtlz2",
+    "saealib.benchmarks.dtlz.dtlz3": "saealib.benchmarks.dtlz3",
+    "saealib.benchmarks.dtlz.dtlz4": "saealib.benchmarks.dtlz4",
+    "saealib.benchmarks.dtlz.dtlz5": "saealib.benchmarks.dtlz5",
+    "saealib.benchmarks.dtlz.dtlz6": "saealib.benchmarks.dtlz6",
+    "saealib.benchmarks.dtlz.dtlz7": "saealib.benchmarks.dtlz7",
+    "saealib.benchmarks.singleobj": "saealib.benchmarks",
+    "saealib.benchmarks.singleobj.ackley": "saealib.benchmarks.ackley",
+    "saealib.benchmarks.singleobj.rastrigin": "saealib.benchmarks.rastrigin",
+    "saealib.benchmarks.singleobj.rosenbrock": "saealib.benchmarks.rosenbrock",
+    "saealib.benchmarks.singleobj.sphere": "saealib.benchmarks.sphere",
+    "saealib.benchmarks.zdt": "saealib.benchmarks",
+    "saealib.benchmarks.zdt.zdt1": "saealib.benchmarks.zdt1",
+    "saealib.benchmarks.zdt.zdt2": "saealib.benchmarks.zdt2",
+    "saealib.benchmarks.zdt.zdt3": "saealib.benchmarks.zdt3",
+    "saealib.benchmarks.zdt.zdt4": "saealib.benchmarks.zdt4",
+    "saealib.benchmarks.zdt.zdt5": "saealib.benchmarks.zdt5",
+    "saealib.benchmarks.zdt.zdt6": "saealib.benchmarks.zdt6",
+    "saealib.callback.events": "saealib.callback",
+    "saealib.callback.events.AcquisitionEndEvent": ("saealib.AcquisitionEndEvent"),
+    "saealib.callback.events.AcquisitionStartEvent": ("saealib.AcquisitionStartEvent"),
+    "saealib.callback.events.ConfigurationChange": ("saealib.ConfigurationChange"),
+    "saealib.callback.events.ConfigurationCommittedEvent": (
+        "saealib.ConfigurationCommittedEvent"
+    ),
+    "saealib.callback.events.Event": "saealib.Event",
+    "saealib.callback.events.GenerationEndEvent": "saealib.GenerationEndEvent",
+    "saealib.callback.events.GenerationStartEvent": ("saealib.GenerationStartEvent"),
+    "saealib.callback.events.InitialEvaluationEndEvent": (
+        "saealib.InitialEvaluationEndEvent"
+    ),
+    "saealib.callback.events.InitialEvaluationStartEvent": (
+        "saealib.InitialEvaluationStartEvent"
+    ),
+    "saealib.callback.events.PostAskEvent": "saealib.PostAskEvent",
+    "saealib.callback.events.PostCrossoverEvent": "saealib.PostCrossoverEvent",
+    "saealib.callback.events.PostEvaluationEvent": ("saealib.PostEvaluationEvent"),
+    "saealib.callback.events.PostEvaluationRequestEvent": (
+        "saealib.PostEvaluationRequestEvent"
+    ),
+    "saealib.callback.events.PostMutationEvent": "saealib.PostMutationEvent",
+    "saealib.callback.events.PostSurrogateFitEvent": ("saealib.PostSurrogateFitEvent"),
+    "saealib.callback.events.RunEndEvent": "saealib.RunEndEvent",
+    "saealib.callback.events.RunStartEvent": "saealib.RunStartEvent",
+    "saealib.callback.events.SurrogateEndEvent": "saealib.SurrogateEndEvent",
+    "saealib.callback.events.SurrogateStartEvent": ("saealib.SurrogateStartEvent"),
+    "saealib.callback.handlers": "saealib.callback",
+    "saealib.callback.handlers.logging_generation": (
+        "saealib.callback.logging_generation"
+    ),
+    "saealib.callback.handlers.logging_generation_hv": (
+        "saealib.callback.logging_generation_hv"
+    ),
+    "saealib.callback.manager": "saealib.callback.CallbackManager",
+    "saealib.callback.manager.CallbackManager": "saealib.CallbackManager",
+    "saealib.comparators.comparators.Comparator": ("saealib.comparator.Comparator"),
+    "saealib.comparators.comparators.EpsilonDominanceComparator": (
+        "saealib.comparator.EpsilonDominance"
+    ),
+    "saealib.comparators.comparators.HypervolumeComparator": (
+        "saealib.comparator.Hypervolume"
+    ),
+    "saealib.comparators.comparators.NSGA2Comparator": ("saealib.comparator.NSGA2"),
+    "saealib.comparators.comparators.NSGA3Comparator": ("saealib.comparator.NSGA3"),
+    "saealib.comparators.comparators.ParetoComparator": ("saealib.comparator.Pareto"),
+    "saealib.comparators.comparators.RNSGA2Comparator": ("saealib.comparator.RNSGA2"),
+    "saealib.comparators.comparators.SPEA2Comparator": ("saealib.comparator.SPEA2"),
+    "saealib.comparators.comparators.SingleObjectiveComparator": (
+        "saealib.comparator.SingleObjective"
+    ),
+    "saealib.comparators.comparators.WeightedSumComparator": (
+        "saealib.comparator.WeightedSum"
+    ),
+    "saealib.comparators.comparators.default_comparator": (
+        "saealib.comparator.default_comparator"
+    ),
+    "saealib.comparators.dominance.Dominator": (
+        "saealib.comparator.dominator.Dominator"
+    ),
+    "saealib.comparators.dominance.EpsilonDominator": (
+        "saealib.comparator.dominator.Epsilon"
+    ),
+    "saealib.comparators.dominance.ParetoDominator": (
+        "saealib.comparator.dominator.Pareto"
+    ),
+    "saealib.comparators.nds.NonDominatedSorter": "saealib.NonDominatedSorter",
+    "saealib.comparators.nds.crowding_distance": "saealib.crowding_distance",
+    "saealib.comparators.nds.crowding_distance_all_fronts": (
+        "saealib.crowding_distance_all_fronts"
+    ),
+    "saealib.comparators.nds.dda_non_dominated_sort": (
+        "saealib.dda_non_dominated_sort"
+    ),
+    "saealib.comparators.nds.non_dominated_sort": "saealib.non_dominated_sort",
+    "saealib.comparators.nds.spea2_fitness": "saealib.spea2_fitness",
+    "saealib.comparators.nds.spea2_truncation_order": "saealib.comparator",
+    "saealib.comparators.rules.ConstraintRule": (
+        "saealib.comparator.constraint_rule.ConstraintRule"
+    ),
+    "saealib.comparators.rules.FeasibilityFirst": (
+        "saealib.comparator.constraint_rule.FeasibilityFirst"
+    ),
+    "saealib.comparators.rules.Penalty": ("saealib.comparator.constraint_rule.Penalty"),
+    "saealib.comparators.rules.StochasticRanking": (
+        "saealib.comparator.constraint_rule.StochasticRanking"
+    ),
+    "saealib.crossover.crossover": "saealib.crossover",
+    "saealib.crossover.crossover.Crossover": "saealib.crossover.Crossover",
+    "saealib.crossover.crossover.CrossoverBLXAlpha": ("saealib.crossover.BLXAlpha"),
+    "saealib.crossover.crossover.CrossoverCategorical": (
+        "saealib.crossover.Categorical"
+    ),
+    "saealib.crossover.crossover.CrossoverIntegerSBX": ("saealib.crossover.IntegerSBX"),
+    "saealib.crossover.crossover.CrossoverOnePoint": ("saealib.crossover.OnePoint"),
+    "saealib.crossover.crossover.CrossoverSBX": "saealib.crossover.SBX",
+    "saealib.crossover.crossover.CrossoverTwoPoint": ("saealib.crossover.TwoPoint"),
+    "saealib.crossover.crossover.CrossoverUniform": ("saealib.crossover.Uniform"),
+    "saealib.crossover.crossover.PostCrossover": "saealib.crossover.Post",
+    "saealib.crossover.deap_crossover": "saealib.crossover.Deap",
+    "saealib.crossover.deap_crossover.DeapCrossover": "saealib.crossover.Deap",
+    "saealib.crossover.order": "saealib.crossover.Order",
+    "saealib.crossover.order.OrderCrossover": "saealib.crossover.Order",
+    "saealib.crossover.pymoo_crossover": "saealib.crossover.Pymoo",
+    "saealib.crossover.pymoo_crossover.PymooCrossover": ("saealib.crossover.Pymoo"),
+    "saealib.evaluators.request_origin_kind": ("saealib.evaluator.request_origin_kind"),
+    "saealib.execution.transition.Chain": "saealib.transition.Chain",
+    "saealib.execution.transition.EvaluateRequest": ("saealib.transition.EvaluateRows"),
+    "saealib.execution.transition.EvaluationOutcome": (
+        "saealib.transition.EvaluatedRows"
+    ),
+    "saealib.execution.transition.StagedColumns": ("saealib.transition.StagedColumns"),
+    "saealib.execution.transition.Transition": "saealib.transition.Transition",
+    "saealib.execution.transition.TransitionContext": (
+        "saealib.transition.TransitionContext"
+    ),
+    "saealib.execution.transition.chain": "saealib.transition.chain",
+    "saealib.indicators.weight_vectors": ("saealib.indicators.uniform_weight_vectors"),
+    "saealib.indicators.weight_vectors.uniform_weight_vectors": (
+        "saealib.indicators.uniform_weight_vectors"
+    ),
+    "saealib.initializers.base.Initializer": "saealib.initializer.Initializer",
+    "saealib.initializers.initializer.GenomeInitializer": (
+        "saealib.initializer.Genome"
+    ),
+    "saealib.initializers.initializer.LHSInitializer": ("saealib.initializer.LHS"),
+    "saealib.initializers.initializer.RandomInitializer": (
+        "saealib.initializer.Random"
+    ),
+    "saealib.initializers.initializer.SobolInitializer": ("saealib.initializer.Sobol"),
+    "saealib.mutation.deap_mutation": "saealib.mutation.Deap",
+    "saealib.mutation.deap_mutation.DeapMutation": "saealib.mutation.Deap",
+    "saealib.mutation.mutation": "saealib.mutation",
+    "saealib.mutation.mutation.Mutation": "saealib.mutation.Mutation",
+    "saealib.mutation.mutation.MutationCategorical": ("saealib.mutation.Categorical"),
+    "saealib.mutation.mutation.MutationGaussian": "saealib.mutation.Gaussian",
+    "saealib.mutation.mutation.MutationIntegerUniform": (
+        "saealib.mutation.IntegerUniform"
+    ),
+    "saealib.mutation.mutation.MutationPolynomial": ("saealib.mutation.Polynomial"),
+    "saealib.mutation.mutation.MutationUniform": "saealib.mutation.Uniform",
+    "saealib.mutation.mutation.PostMutation": "saealib.mutation.Post",
+    "saealib.mutation.pymoo_mutation": "saealib.mutation.Pymoo",
+    "saealib.mutation.pymoo_mutation.PymooMutation": "saealib.mutation.Pymoo",
+    "saealib.mutation.representation": "saealib.mutation",
+    "saealib.mutation.representation.SequenceMutation": ("saealib.mutation.Sequence"),
+    "saealib.mutation.representation.SwapMutation": "saealib.mutation.Swap",
+    "saealib.population.archive": "saealib.population",
+    "saealib.population.archive.Archive": "saealib.Archive",
+    "saealib.population.archive.ArchiveMixin": "saealib.core.ArchiveMixin",
+    "saealib.population.archive.ParetoArchive": "saealib.ParetoArchive",
+    "saealib.population.archive.ParetoMixin": "saealib.core.ParetoMixin",
+    "saealib.population.population": "saealib.population",
+    "saealib.population.population.Individual": "saealib.Individual",
+    "saealib.population.population.Population": "saealib.Population",
+    "saealib.population.population.PopulationAttribute": (
+        "saealib.PopulationAttribute"
+    ),
+    "saealib.population.population.bind_property": ("saealib.population.bind_property"),
+    "saealib.population.population.bind_property_array": (
+        "saealib.population.bind_property_array"
+    ),
+    "saealib.problem.problem": "saealib.Problem",
+    "saealib.problem.problem.Problem": "saealib.Problem",
+    "saealib.problem.pymoo_problem": "saealib.PymooProblem",
+    "saealib.problem.pymoo_problem.PymooProblem": "saealib.PymooProblem",
+    "saealib.problem.view": "saealib.core.ProblemView",
+    "saealib.problem.view.ProblemView": "saealib.core.ProblemView",
+    "saealib.repair.repair": "saealib.repair",
+    "saealib.repair.repair.BoundReflect": "saealib.repair.BoundReflect",
+    "saealib.repair.repair.BoundReinit": "saealib.repair.BoundReinit",
+    "saealib.repair.repair.GradientRepair": "saealib.repair.Gradient",
+    "saealib.repair.repair.Repair": "saealib.repair.Repair",
+    "saealib.repair.repair.repair_candidates": ("saealib.repair.repair_candidates"),
+    "saealib.repair.repair.repair_clipping": "saealib.repair.repair_clipping",
+    "saealib.selection.dedup.DuplicateElimination": (
+        "saealib.algorithm.DuplicateElimination"
+    ),
+    "saealib.selection.selection.LinearRankSelection": (
+        "saealib.parent_selection.LinearRank"
+    ),
+    "saealib.selection.selection.ParentSelection": (
+        "saealib.parent_selection.ParentSelection"
+    ),
+    "saealib.selection.selection.SequentialSelection": (
+        "saealib.parent_selection.Sequential"
+    ),
+    "saealib.selection.selection.SurvivorSelection": (
+        "saealib.survivor_selection.SurvivorSelection"
+    ),
+    "saealib.selection.selection.TournamentSelection": (
+        "saealib.parent_selection.Tournament"
+    ),
+    "saealib.selection.selection.TruncationSelection": (
+        "saealib.survivor_selection.Truncation"
+    ),
+    "saealib.space.object_space": "saealib.space.ObjectSpace",
+    "saealib.space.object_space.ObjectSpace": "saealib.space.ObjectSpace",
+    "saealib.space.permutation": "saealib.space.PermutationSpace",
+    "saealib.space.permutation.PermutationSpace": ("saealib.space.PermutationSpace"),
+    "saealib.space.representation": "saealib.space",
+    "saealib.space.representation.Contained": "saealib.space",
+    "saealib.space.representation.Fixed": "saealib.space",
+    "saealib.space.representation.ParameterSpec": "saealib.space",
+    "saealib.space.representation.Product": "saealib.space",
+    "saealib.space.representation.RepresentationKind": "saealib.space",
+    "saealib.space.representation.RepresentationSpec": "saealib.space",
+    "saealib.space.representation.SchemaConstraint": "saealib.space",
+    "saealib.space.representation.Substitution": "saealib.space",
+    "saealib.space.representation.UnificationResult": "saealib.space",
+    "saealib.space.representation.Var": "saealib.space",
+    "saealib.space.representation.is_set_like": "saealib.space",
+    "saealib.space.representation.unify_bindings": "saealib.space",
+    "saealib.space.representation.unify_representation_specs": "saealib.space",
+    "saealib.space.sequence": "saealib.space.SequenceSpace",
+    "saealib.space.sequence.SequenceSpace": "saealib.space.SequenceSpace",
+    "saealib.space.services": "saealib.core",
+    "saealib.space.services.BoundsService": "saealib.core.BoundsService",
+    "saealib.space.services.CloneService": "saealib.core.CloneService",
+    "saealib.space.services.ComparisonService": ("saealib.core.ComparisonService"),
+    "saealib.space.services.DenseNumericView": "saealib.core.DenseNumericView",
+    "saealib.space.services.DistanceService": "saealib.core.DistanceService",
+    "saealib.space.services.EquivalenceService": ("saealib.core.EquivalenceService"),
+    "saealib.space.services.FeatureEncoder": "saealib.space.FeatureEncoder",
+    "saealib.space.services.FingerprintService": ("saealib.core.FingerprintService"),
+    "saealib.space.services.GenomeCodec": "saealib.core.GenomeCodec",
+    "saealib.space.services.SamplingService": "saealib.core.SamplingService",
+    "saealib.space.services.ServiceDescriptor": "saealib.space",
+    "saealib.space.services.ValidationService": ("saealib.core.ValidationService"),
+    "saealib.space.space": "saealib.space",
+    "saealib.space.space.DerivedSamplingService": (
+        "saealib.core.DerivedSamplingService"
+    ),
+    "saealib.space.space.DerivedValidationService": (
+        "saealib.core.DerivedValidationService"
+    ),
+    "saealib.space.space.SearchSpace": "saealib.space.SearchSpace",
+    "saealib.space.space.ServiceRegistry": "saealib.core.ServiceRegistry",
+    "saealib.space.space.ValidationResult": "saealib.core.ValidationResult",
+    "saealib.space.space.encode_features": "saealib.space",
+    "saealib.space.vector": "saealib.space.VectorSpace",
+    "saealib.space.vector.VectorSpace": "saealib.space.VectorSpace",
+    "saealib.strategies.base.OptimizationStrategy": (
+        "saealib.strategy.OptimizationStrategy"
+    ),
+    "saealib.strategies.direct.DirectStrategy": "saealib.strategy.Direct",
+    "saealib.strategies.direct.SteadyStateStrategy": ("saealib.strategy.SteadyState"),
+    "saealib.strategies.gb.GenerationBasedStrategy": (
+        "saealib.strategy.GenerationBased"
+    ),
+    "saealib.strategies.ib.IndividualBasedStrategy": (
+        "saealib.strategy.IndividualBased"
+    ),
+    "saealib.strategies.ps.PreSelectionStrategy": ("saealib.strategy.PreSelection"),
+    "saealib.surrogate.accuracy.AccuracyEvaluator": (
+        "saealib.surrogate.accuracy_evaluator.AccuracyEvaluator"
+    ),
+    "saealib.surrogate.accuracy.HeldOutAccuracyEvaluator": (
+        "saealib.surrogate.accuracy_evaluator.HeldOut"
+    ),
+    "saealib.surrogate.accuracy.KFoldAccuracyEvaluator": (
+        "saealib.surrogate.accuracy_evaluator.KFold"
+    ),
+    "saealib.surrogate.accuracy.LOOAccuracyEvaluator": (
+        "saealib.surrogate.accuracy_evaluator.LOO"
+    ),
+    "saealib.surrogate.accuracy.R2Score": "saealib.surrogate.metric.R2Score",
+    "saealib.surrogate.accuracy.RMSE": "saealib.surrogate.metric.RMSE",
+    "saealib.surrogate.accuracy.SpearmanCorrelation": (
+        "saealib.surrogate.metric.SpearmanCorrelation"
+    ),
+    "saealib.surrogate.accuracy.SurrogateAccuracy": ("saealib.SurrogateAccuracy"),
+    "saealib.surrogate.accuracy.SurrogateAccuracyMetric": (
+        "saealib.surrogate.metric.SurrogateAccuracyMetric"
+    ),
+    "saealib.surrogate.base.PostFitComparisonSurrogate": (
+        "saealib.surrogate.PostFitComparison"
+    ),
+    "saealib.surrogate.learning.AllRows": "saealib.surrogate.rows.AllRows",
+    "saealib.surrogate.learning.Data": "saealib.surrogate.training_set.Data",
+    "saealib.surrogate.learning.F": "saealib.surrogate.training_set.F",
+    "saealib.surrogate.learning.FitScope": ("saealib.surrogate.fit_scope.FitScope"),
+    "saealib.surrogate.learning.G": "saealib.surrogate.training_set.G",
+    "saealib.surrogate.learning.NearestRows": "saealib.surrogate.rows.Nearest",
+    "saealib.surrogate.learning.PerCandidate": (
+        "saealib.surrogate.fit_scope.PerCandidate"
+    ),
+    "saealib.surrogate.learning.PopulationRows": (
+        "saealib.surrogate.rows.PopulationRows"
+    ),
+    "saealib.surrogate.learning.PredictionTarget": (
+        "saealib.surrogate.training_set.PredictionTarget"
+    ),
+    "saealib.surrogate.learning.RowSelector": ("saealib.surrogate.rows.RowSelector"),
+    "saealib.surrogate.learning.Shared": "saealib.surrogate.fit_scope.Shared",
+    "saealib.surrogate.manager.CompositeSurrogateManager": (
+        "saealib.surrogate.manager.Composite"
+    ),
+    "saealib.surrogate.manager.GlobalSurrogateManager": (
+        "saealib.surrogate.manager.Global"
+    ),
+    "saealib.surrogate.manager.LocalSurrogateManager": (
+        "saealib.surrogate.manager.Local"
+    ),
+    "saealib.surrogate.manager.PairwiseSurrogateManager": (
+        "saealib.surrogate.manager.Pairwise"
+    ),
+    "saealib.surrogate.per_objective": "saealib.surrogate.PerObjective",
+    "saealib.surrogate.per_objective.PerObjectiveSurrogate": (
+        "saealib.surrogate.PerObjective"
+    ),
+    "saealib.surrogate.prediction": "saealib.surrogate",
+    "saealib.surrogate.prediction.PredictionChannel": ("saealib.PredictedQuantity"),
+    "saealib.surrogate.prediction.SurrogatePrediction": ("saealib.SurrogatePrediction"),
+    "saealib.surrogate.rbf": "saealib.surrogate.RBF",
+    "saealib.surrogate.rbf.RBFSurrogate": "saealib.surrogate.RBF",
+    "saealib.surrogate.rbf_kernels.CubicKernel": ("saealib.surrogate.rbf_kernel.Cubic"),
+    "saealib.surrogate.rbf_kernels.GaussianKernel": (
+        "saealib.surrogate.rbf_kernel.Gaussian"
+    ),
+    "saealib.surrogate.rbf_kernels.LinearKernel": (
+        "saealib.surrogate.rbf_kernel.Linear"
+    ),
+    "saealib.surrogate.rbf_kernels.MaternKernel": (
+        "saealib.surrogate.rbf_kernel.Matern"
+    ),
+    "saealib.surrogate.rbf_kernels.MultiquadricKernel": (
+        "saealib.surrogate.rbf_kernel.Multiquadric"
+    ),
+    "saealib.surrogate.rbf_kernels.RBFKernel": (
+        "saealib.surrogate.rbf_kernel.RBFKernel"
+    ),
+    "saealib.surrogate.rbf_kernels.ThinPlateSplineKernel": (
+        "saealib.surrogate.rbf_kernel.ThinPlateSpline"
+    ),
+    "saealib.surrogate.single.SingleSurrogateManager": (
+        "saealib.surrogate.manager.Single"
+    ),
+    "saealib.surrogate.sklearn_surrogate": "saealib.surrogate",
+    "saealib.surrogate.sklearn_surrogate.SklearnClassificationSurrogate": (
+        "saealib.surrogate.SklearnClassificationSurrogate"
+    ),
+    "saealib.surrogate.sklearn_surrogate.SklearnGPRSurrogate": (
+        "saealib.surrogate.SklearnGPR"
+    ),
+    "saealib.surrogate.sklearn_surrogate.SklearnLGBMSurrogate": (
+        "saealib.surrogate.SklearnLGBM"
+    ),
+    "saealib.surrogate.sklearn_surrogate.SklearnNNSurrogate": (
+        "saealib.surrogate.SklearnNN"
+    ),
+    "saealib.surrogate.sklearn_surrogate.SklearnRFCClassificationSurrogate": (
+        "saealib.surrogate.SklearnRFCClassification"
+    ),
+    "saealib.surrogate.sklearn_surrogate.SklearnRFRSurrogate": (
+        "saealib.surrogate.SklearnRFR"
+    ),
+    "saealib.surrogate.sklearn_surrogate.SklearnSVCClassificationSurrogate": (
+        "saealib.surrogate.SklearnSVCClassification"
+    ),
+    "saealib.surrogate.sklearn_surrogate.SklearnSVMSurrogate": (
+        "saealib.surrogate.SklearnSVM"
+    ),
+    "saealib.surrogate.sklearn_surrogate.SklearnSurrogate": (
+        "saealib.surrogate.SklearnSurrogate"
+    ),
+    "saealib.surrogate.sklearn_surrogate.SklearnXGBSurrogate": (
+        "saealib.surrogate.SklearnXGB"
+    ),
+    "saealib.surrogate.switching.AccuracyBasedSurrogateSwitcher": (
+        "saealib.surrogate.switcher.AccuracyBasedSurrogateSwitcher"
+    ),
+    "saealib.surrogate.switching.GenCtrlSwitcher": (
+        "saealib.surrogate.switcher.GenCtrl"
+    ),
+    "saealib.surrogate.switching.ManagerSwitcher": (
+        "saealib.surrogate.switcher.Manager"
+    ),
+    "saealib.surrogate.switching.StrategySwitcher": (
+        "saealib.surrogate.switcher.Strategy"
+    ),
+    "saealib.surrogate.torch_surrogate": "saealib.surrogate",
+    "saealib.surrogate.torch_surrogate.TorchSurrogate": ("saealib.surrogate.Torch"),
+    "saealib.surrogate.training_set.ArchiveObjectiveSet": (
+        "saealib.surrogate.training_set.ArchiveObjective"
+    ),
+    "saealib.surrogate.training_set.ConstraintObjectiveSet": (
+        "saealib.surrogate.training_set.ConstraintObjective"
+    ),
+    "saealib.surrogate.training_set.FeasibilityClassificationSet": (
+        "saealib.surrogate.training_set.FeasibilityClassification"
+    ),
+    "saealib.surrogate.training_set.KNNConstraintObjectiveSet": (
+        "saealib.surrogate.training_set.KNNConstraintObjective"
+    ),
+    "saealib.surrogate.training_set.KNNObjectiveSet": (
+        "saealib.surrogate.training_set.KNNObjective"
+    ),
+    "saealib.surrogate.training_set.LevelBasedSet": (
+        "saealib.surrogate.training_set.LevelBased"
+    ),
+    "saealib.surrogate.training_set.PairwiseComparisonSet": (
+        "saealib.surrogate.training_set.PairwiseComparison"
+    ),
+    "saealib.surrogate.training_set.ReferencePointComparisonSet": (
+        "saealib.surrogate.training_set.ReferencePointComparison"
+    ),
+    "saealib.surrogate.training_set.TopKBipartitionSet": (
+        "saealib.surrogate.training_set.TopKBipartition"
+    ),
 }
 
 
@@ -734,7 +1223,8 @@ def _replacement_for(name: str) -> str | None:
             if mapped_prefix is None or mapped_prefix.startswith(_LITERAL_PREFIX):
                 continue
             suffix = ".".join(parts[split:])
-            return f"{mapped_prefix}.{suffix}" if suffix else mapped_prefix
+            if suffix and suffix.split(".")[0].startswith("_"):
+                return f"{mapped_prefix}.{suffix}"
     return None
 
 
@@ -882,14 +1372,20 @@ def _convert_component_spec(node: Mapping[str, Any]) -> dict[str, Any]:
     if _is_literal_wrapper(node):
         return {
             "type": "$literal",
-            "value": _convert_mapping_values(node["value"]),
+            "value": copy.deepcopy(node["value"]),
         }
     if "callable" in node and "type" not in node:
         callable_name = node["callable"]
         if not isinstance(callable_name, str):
             return _convert_mapping_values(node)
-        converted = dict(node)
-        converted["callable"] = _current_callable_path(callable_name)
+        converted = {}
+        for key, value in node.items():
+            if key == "callable":
+                converted[key] = _current_callable_path(callable_name)
+            elif key == "_registry_stage_metadata":
+                converted[key] = value
+            else:
+                converted[key] = _convert_value(value)
         return converted
     if isinstance(node.get("type"), str):
         converted = {}
@@ -898,8 +1394,10 @@ def _convert_component_spec(node: Mapping[str, Any]) -> dict[str, Any]:
                 converted[key] = _current_registry_name(value)
             elif key == "params":
                 converted[key] = _convert_params(value)
-            else:
+            elif key == "_registry_stage_metadata":
                 converted[key] = value
+            else:
+                converted[key] = _convert_value(value)
         return converted
     return _convert_mapping_values(node)
 
@@ -1056,3 +1554,14 @@ def _converted_preset_document(document: Mapping[str, Any]) -> dict[str, Any]:
             **_convert_document_body(data),
         }
     raise ValidationError(f"Unsupported preset schema_version: {version!r}.")
+
+
+def _converted_saved_document(document: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a copy of a saved experiment document with current keys."""
+    converted: dict[str, Any] = {}
+    for key, value in document.items():
+        moved = _moved_key(key)
+        if moved != key and moved in document:
+            continue
+        converted[moved] = value
+    return converted

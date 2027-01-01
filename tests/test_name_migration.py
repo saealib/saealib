@@ -15,6 +15,7 @@ import saealib
 from saealib._migration import (
     _LITERAL_PREFIX,
     _OLD_TO_NEW,
+    _replacement_for,
 )
 
 _SOURCE_ROOT = Path(saealib.__file__).resolve().parent
@@ -196,3 +197,84 @@ def test_current_imports_pickle_and_inspection_still_work() -> None:
     assert type(copy.copy(component)) is module.SBX
     assert type(copy.deepcopy(component)) is module.SBX
     assert "SBX" in dir(saealib.crossover)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (
+            "saealib.initializers.initializer.LHSInitializer",
+            "saealib.initializer.LHS",
+        ),
+        (
+            "saealib.surrogate.sklearn_surrogate.SklearnGPRSurrogate",
+            "saealib.surrogate.SklearnGPR",
+        ),
+        ("saealib.surrogate.accuracy.RMSE", "saealib.surrogate.metric.RMSE"),
+        ("saealib.space.vector", "saealib.space.VectorSpace"),
+        ("saealib.space.space", "saealib.space"),
+        ("saealib.space.representation", "saealib.space"),
+        ("saealib.space.services", "saealib.core"),
+        ("saealib.acquisition.ehvi", "saealib.acquisition.EHVI"),
+        ("saealib.crossover.order", "saealib.crossover.Order"),
+        ("saealib.benchmarks.dtlz", "saealib.benchmarks"),
+        ("saealib.surrogate.rbf", "saealib.surrogate.RBF"),
+    ],
+)
+def test_retired_dotted_paths_report_their_current_location(old: str, new: str) -> None:
+    assert _replacement_for(old) == new
+
+
+def test_from_import_of_retired_accuracy_name_reports_the_right_module() -> None:
+    with pytest.raises(ImportError) as raised:
+        exec("from saealib.surrogate.accuracy import RMSE", {})
+
+    assert "saealib.surrogate.metric.RMSE" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("module_name", "old_name", "new"),
+    [
+        (
+            "saealib.surrogate.manager",
+            "GlobalSurrogateManager",
+            "saealib.surrogate.manager.Global",
+        ),
+        (
+            "saealib.surrogate.manager",
+            "LocalSurrogateManager",
+            "saealib.surrogate.manager.Local",
+        ),
+        (
+            "saealib.surrogate.training_set",
+            "KNNObjectiveSet",
+            "saealib.surrogate.training_set.KNNObjective",
+        ),
+        (
+            "saealib.surrogate.training_set",
+            "ArchiveObjectiveSet",
+            "saealib.surrogate.training_set.ArchiveObjective",
+        ),
+        (
+            "saealib.acquisition.base",
+            "CompositeAcquisition",
+            "saealib.acquisition.Composite",
+        ),
+        (
+            "saealib.surrogate.base",
+            "PostFitComparisonSurrogate",
+            "saealib.surrogate.PostFitComparison",
+        ),
+    ],
+)
+def test_retired_attributes_on_existing_modules_name_their_current_location(
+    module_name: str, old_name: str, new: str
+) -> None:
+    module = importlib.import_module(module_name)
+    assert not hasattr(module, old_name)
+    with pytest.raises(AttributeError) as attribute:
+        getattr(module, old_name)
+    assert new in str(attribute.value)
+    with pytest.raises(ImportError) as imported:
+        exec(f"from {module_name} import {old_name}", {})
+    assert new in str(imported.value)

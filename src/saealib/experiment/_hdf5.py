@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib._saved_experiment import _converted_saved_document
+from saealib._migration import _converted_saved_document
 
 if TYPE_CHECKING:
     from saealib.result import Result

@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from saealib._migration import _converted_saved_document
 from saealib._public_module import _publish_public_module
-from saealib._saved_experiment import _converted_saved_document
 from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_TABLES

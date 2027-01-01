@@ -224,6 +224,53 @@ def test_old_module_paths_report_their_target_to_find_spec(old: str, new: str) -
     assert str(inspected.value) == str(direct.value)
 
 
+def test_old_module_paths_raise_module_not_found_for_version_fallbacks() -> None:
+    for old, new in (
+        ("saealib.algorithms", "saealib.algorithm"),
+        ("saealib.strategies", "saealib.strategy"),
+    ):
+        with pytest.raises(ModuleNotFoundError) as direct:
+            importlib.import_module(old)
+        assert direct.value.name is None
+        assert new in str(direct.value)
+        with pytest.raises(ModuleNotFoundError) as statement:
+            exec(f"import {old}", {})
+        assert statement.value.name is None
+        with pytest.raises(ModuleNotFoundError) as inspected:
+            importlib.util.find_spec(old)
+        assert inspected.value.name is None
+        assert str(inspected.value) == str(direct.value)
+    try:
+        exec("from saealib.strategies import GenerationBasedStrategy", {})
+    except ModuleNotFoundError as error:
+        assert error.name is None
+        assert "saealib.strategy.GenerationBased" in str(error)
+    else:
+        pytest.fail("from-import did not raise ModuleNotFoundError")
+
+
+@pytest.mark.parametrize(
+    "old",
+    [
+        "saealib.comparator.spea2_truncation_order",
+        "saealib.space.Contained",
+        "saealib.space.representation",
+    ],
+)
+def test_retired_paths_without_destination_raise_module_not_found(old: str) -> None:
+    with pytest.raises(ModuleNotFoundError) as direct:
+        importlib.import_module(old)
+    assert direct.value.name is None
+    assert "no longer public" in str(direct.value)
+    with pytest.raises(ModuleNotFoundError) as statement:
+        exec(f"import {old}", {})
+    assert statement.value.name is None
+    with pytest.raises(ModuleNotFoundError) as inspected:
+        importlib.util.find_spec(old)
+    assert inspected.value.name is None
+    assert str(inspected.value) == str(direct.value)
+
+
 def test_ga_public_path_is_the_algorithm_module() -> None:
     from saealib.algorithm import GA
 

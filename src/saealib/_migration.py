@@ -3,7 +3,7 @@
 Importing a retired path, importing a retired name with ``from``, and reading a
 retired attribute each raise an error naming the current location. Looking up a
 retired path with ``importlib.util.find_spec`` raises the same informative
-``ImportError``; lookups for other modules are left to the normal import
+``ModuleNotFoundError``; lookups for other modules are left to the normal import
 system.
 """
 
@@ -1655,11 +1655,11 @@ class _NameMigrationFinder:
         if not fullname.startswith("saealib."):
             return None
         if fullname in _NO_LONGER_PUBLIC:
-            raise ImportError(_no_longer_public_message(fullname))
+            raise ModuleNotFoundError(_no_longer_public_message(fullname))
         replacement = _replacement_for(fullname)
         if replacement is None:
             return None
-        raise ImportError(_migration_message(fullname, replacement))
+        raise ModuleNotFoundError(_migration_message(fullname, replacement))
 
 
 def _install_import_finder() -> None:

@@ -11,13 +11,13 @@ from saealib.acquisition._archive_based import (
     MaximinDistance,
     Novelty,
 )
+from saealib.acquisition._batch import BatchExpectedImprovement
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.batch import BatchExpectedImprovement
 from saealib.acquisition.ehvi import EHVI
 from saealib.acquisition.ei import ExpectedImprovement
 from saealib.acquisition.lcb import LowerConfidenceBound, gp_ucb_beta_schedule

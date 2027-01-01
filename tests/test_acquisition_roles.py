@@ -20,13 +20,17 @@ from _support.component_doubles import SingleObjectiveProblemStub
 from _support.component_fakes import first_score as _first_score
 
 from saealib import standalone
-from saealib.acquisition import InverseDensity, MaximinDistance, Novelty
+from saealib.acquisition import (
+    BatchExpectedImprovement,
+    InverseDensity,
+    MaximinDistance,
+    Novelty,
+)
 from saealib.acquisition.base import (
     AcquisitionFunction,
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.batch import BatchExpectedImprovement
 from saealib.acquisition.ehvi import EHVI
 from saealib.acquisition.ei import ExpectedImprovement
 from saealib.acquisition.lcb import LowerConfidenceBound

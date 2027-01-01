@@ -6,14 +6,13 @@ import numpy as np
 import pytest
 from _support.surrogate_fixtures import acquisition_call_arguments
 
-from saealib.acquisition import MeanPrediction
+from saealib.acquisition import BatchExpectedImprovement, MeanPrediction
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.batch import BatchExpectedImprovement
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate.manager import Global

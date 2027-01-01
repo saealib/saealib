@@ -24,7 +24,7 @@ from saealib.component.parameters import runtime_parameters
 from saealib.evaluation_planner import EvaluationPlan
 from saealib.evaluator import Serial
 from saealib.execution.driving import Proposal
-from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES
+from saealib.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.initializer import LHS
 from saealib.problem import InequalityConstraint
 from saealib.strategy import OptimizationStrategy
@@ -151,7 +151,7 @@ class AppendingStrategy(OptimizationStrategy):
             guessed = np.arange(count) >= count - self.guesses
             f = np.array(rows.get_array("f"))
             source = np.array(rows.get_array("objective_source"))
-            f[guessed], source[guessed] = GUESS, OBJECTIVE_SOURCE_CODES[IMPUTED]
+            f[guessed], source[guessed] = GUESS, OBJECTIVE_SOURCE_CODES["imputed"]
             rows.update_array("f", f)
             rows.update_array("objective_source", source)
             cv = np.array(rows.get_array("cv"))

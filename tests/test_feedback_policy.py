@@ -2,12 +2,6 @@ import numpy as np
 from _support.feedback_fixtures import feedback_call_arguments
 
 from saealib._observations import (
-    HUMAN,
-    IMPUTED,
-    OK,
-    SIMULATOR,
-    SURROGATE,
-    TRUE,
     ObservationBatch,
     ObservationRecord,
     ObservationRecords,
@@ -81,11 +75,11 @@ def _batch(records):
 
 def _record(
     value,
-    source=SURROGATE,
+    source="surrogate",
     *,
     candidate=10,
     quantity=("objective", 0),
-    status=OK,
+    status="ok",
 ):
     return ObservationRecord(
         subject=("candidate", np.array([candidate], dtype=np.int64)),
@@ -100,11 +94,11 @@ def _record(
 
 def test_j6_default_source_priority_preserves_measured_evidence_order():
     assert SelectionPolicy().source_priority == (
-        TRUE,
-        HUMAN,
-        SIMULATOR,
-        SURROGATE,
-        IMPUTED,
+        "true",
+        "human",
+        "simulator",
+        "surrogate",
+        "imputed",
     )
 
 
@@ -259,8 +253,8 @@ def test_true_infinities_are_usable_but_infinite_predictions_are_not():
 
     batch = _batch(
         [
-            _record(np.inf, source=TRUE, candidate=10),
-            _record(-np.inf, source=TRUE, candidate=11),
+            _record(np.inf, source="true", candidate=10),
+            _record(-np.inf, source="true", candidate=11),
         ]
     )
     observed = Mixed().build(

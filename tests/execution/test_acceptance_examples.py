@@ -29,7 +29,6 @@ from saealib import (
     GA,
     max_gen,
 )
-from saealib._observations import SURROGATE, TRUE
 from saealib.acquisition import MeanPrediction
 from saealib.algorithm.base import Algorithm
 from saealib.algorithm.genome_ga import GenomeGA
@@ -66,8 +65,8 @@ from saealib.surrogate.manager import Global
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import ArchiveObjective
 
-_TRUE = int(OBJECTIVE_SOURCE_CODES[TRUE])
-_SURROGATE = int(OBJECTIVE_SOURCE_CODES[SURROGATE])
+_TRUE = int(OBJECTIVE_SOURCE_CODES["true"])
+_SURROGATE = int(OBJECTIVE_SOURCE_CODES["surrogate"])
 
 
 def _compare_pair(template, first, first_idx, second, second_idx, comparator):

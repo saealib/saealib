@@ -259,3 +259,55 @@ def test_transition_names_are_public_only_from_the_transition_module():
         saealib.SetParameter
         is importlib.import_module("saealib.execution.commit").SetParameter
     )
+
+
+def test_observation_string_constants_are_not_exported_from_root():
+    import importlib
+
+    import saealib
+
+    observations = importlib.import_module("saealib._observations")
+    literals = {
+        "BEHAVIOR": "behavior",
+        "CANCELLED": "cancelled",
+        "CONSTRAINT": "constraint",
+        "COST": "cost",
+        "CV": "cv",
+        "FAILED": "failed",
+        "FEATURE": "feature",
+        "HUMAN": "human",
+        "IMPUTED": "imputed",
+        "OBJECTIVE": "objective",
+        "OK": "ok",
+        "SIMULATOR": "simulator",
+        "SURROGATE": "surrogate",
+        "TIMEOUT": "timeout",
+        "TRUE": "true",
+    }
+    assert observations.OBSERVATION_SOURCES.names() == (
+        "true",
+        "surrogate",
+        "human",
+        "simulator",
+        "imputed",
+        "unknown",
+    )
+    assert observations.OBSERVATION_STATUSES.names() == (
+        "ok",
+        "failed",
+        "cancelled",
+        "timeout",
+    )
+    assert observations.OBSERVATION_QUANTITY_KINDS.names() == (
+        "objective",
+        "constraint",
+        "cv",
+        "feature",
+        "behavior",
+        "cost",
+    )
+    for name in literals:
+        assert name not in saealib.__all__
+        assert name not in saealib._LAZY_EXPORTS
+        assert not hasattr(saealib, name)
+        assert not hasattr(observations, name)

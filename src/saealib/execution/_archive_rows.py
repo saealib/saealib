@@ -8,7 +8,6 @@ from typing import Any
 
 import numpy as np
 
-from saealib._observations import TRUE
 from saealib.exceptions import EvaluationProtocolError, ValidationError
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
@@ -75,7 +74,7 @@ def _validate_true_provenance(owner: Any, rows: Any) -> None:
     schema = getattr(owner, "schema", {})
     if OBJECTIVE_SOURCE_COLUMN in schema:
         source = np.asarray(owner.get_array(OBJECTIVE_SOURCE_COLUMN))[: len(owner)]
-        true_code = OBJECTIVE_SOURCE_CODES[TRUE]
+        true_code = OBJECTIVE_SOURCE_CODES["true"]
         unknown_code = OBJECTIVE_SOURCE_CODES["unknown"]
         bad = [
             int(row)
@@ -331,7 +330,7 @@ def _row_entry(
     if has_id:
         entry["id"] = int(individual.id)
     if has_source:
-        entry[OBJECTIVE_SOURCE_COLUMN] = np.uint8(OBJECTIVE_SOURCE_CODES[TRUE])
+        entry[OBJECTIVE_SOURCE_COLUMN] = np.uint8(OBJECTIVE_SOURCE_CODES["true"])
     if has_constraint_source:
         entry[CONSTRAINT_SOURCE_COLUMN] = np.uint8(_CONSTRAINT_SOURCE_CODES["true"])
     return entry

@@ -31,7 +31,6 @@ from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import StepStatus
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    SURROGATE,
 )
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.transition import (
@@ -306,7 +305,7 @@ def test_two_sequential_requests_keep_the_observation_and_use_the_outcomes() -> 
         assert len(transition.observations) == 1
         assert transition.observations[0] is published
         assert all(
-            set(marks) == {OBJECTIVE_SOURCE_CODES[SURROGATE]}
+            set(marks) == {OBJECTIVE_SOURCE_CODES["surrogate"]}
             for marks in transition.marks
         )
         assert events.live == [True, True]

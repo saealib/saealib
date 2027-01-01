@@ -24,7 +24,7 @@ from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution._derivation import aggregate_violations
 from saealib.execution.commit import RejectedParameterChange, ReplaceComponent
-from saealib.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
+from saealib.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.initializer import LHS
 from saealib.population import Population, PopulationAttribute
 from saealib.strategy import Direct
@@ -375,7 +375,7 @@ def test_aggregator_arrays_are_read_only_and_errors_name_the_aggregator() -> Non
 def test_predicted_rows_keep_cv_when_an_aggregator_is_reapplied() -> None:
     from saealib import PopulationAttribute
     from saealib.execution._derivation import rederive_collection_cv
-    from saealib.feedback import OBJECTIVE_SOURCE_CODES, TRUE
+    from saealib.feedback import OBJECTIVE_SOURCE_CODES
     from saealib.population import Population
     from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
@@ -394,7 +394,7 @@ def test_predicted_rows_keep_cv_when_an_aggregator_is_reapplied() -> None:
             "g": np.array([[-1.0], [2.0]]),
             "cv": np.array([0.0, 99.0]),
             OBJECTIVE_SOURCE_COLUMN: np.array(
-                [OBJECTIVE_SOURCE_CODES[TRUE], OBJECTIVE_SOURCE_CODES["surrogate"]],
+                [OBJECTIVE_SOURCE_CODES["true"], OBJECTIVE_SOURCE_CODES["surrogate"]],
                 dtype=np.uint8,
             ),
         },
@@ -829,17 +829,17 @@ def test_rederivation_keeps_personal_bests_from_predicted_rows() -> None:
             "pbest_cv": np.array([99.0, 88.0, 77.0]),
             "pbest_source": np.array(
                 [
-                    OBJECTIVE_SOURCE_CODES[TRUE],
-                    OBJECTIVE_SOURCE_CODES[SURROGATE],
+                    OBJECTIVE_SOURCE_CODES["true"],
+                    OBJECTIVE_SOURCE_CODES["surrogate"],
                     255,
                 ],
                 dtype=np.uint8,
             ),
             OBJECTIVE_SOURCE_COLUMN: np.array(
                 [
-                    OBJECTIVE_SOURCE_CODES[TRUE],
-                    OBJECTIVE_SOURCE_CODES[SURROGATE],
-                    OBJECTIVE_SOURCE_CODES[TRUE],
+                    OBJECTIVE_SOURCE_CODES["true"],
+                    OBJECTIVE_SOURCE_CODES["surrogate"],
+                    OBJECTIVE_SOURCE_CODES["true"],
                 ],
                 dtype=np.uint8,
             ),

@@ -187,7 +187,7 @@ def test_fresh_interpreter_rejects_no_optional_dependency_and_reaches_public_pac
         "import sys\n"
         "import saealib as sl\n"
         f"{package_checks}\n"
-        "assert sl.TRUE == 'true' and sl.SURROGATE == 'surrogate'\n"
+        "assert not hasattr(sl, 'TRUE') and not hasattr(sl, 'SURROGATE')\n"
         "assert callable(sl.load_preset) and callable(sl.save_preset)\n"
         "optional = ('sklearn', 'pymoo', 'deap', 'torch', 'h5py', "
         "'matplotlib', 'joblib', 'rich', 'tqdm')\n"
@@ -206,7 +206,8 @@ def test_root_exports_stub_and_package_list_are_synchronized():
     assert set(saealib._LAZY_EXPORTS) <= set(exports)
     assert set(saealib._SUBPACKAGES) <= set(exports)
     assert set(saealib._SUBPACKAGES) == set(PUBLIC_PACKAGES)
-    assert set(exports) >= OBSERVATION_CONSTANTS
+    assert set(exports).isdisjoint(OBSERVATION_CONSTANTS)
+    assert all(not hasattr(saealib, name) for name in OBSERVATION_CONSTANTS)
     assert {"load_preset", "save_preset"} <= set(exports)
     assert not any(name.startswith("_") for name in exports)
     for name in exports:

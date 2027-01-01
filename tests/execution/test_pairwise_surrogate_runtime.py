@@ -22,7 +22,6 @@ from saealib.execution.driving import (
 )
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    TRUE,
 )
 from saealib.initializer import Random
 from saealib.strategy.ib import IndividualBased
@@ -101,7 +100,7 @@ def test_pairwise_comparator_training_set_and_surrogate_run_on_driven_runtime() 
         archive = runtime.optimization.observation.archive
         np.testing.assert_array_equal(
             archive.get_array("objective_source"),
-            np.full(len(archive), OBJECTIVE_SOURCE_CODES[TRUE]),
+            np.full(len(archive), OBJECTIVE_SOURCE_CODES["true"]),
         )
     finally:
         runtime.close()

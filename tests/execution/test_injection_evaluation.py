@@ -58,7 +58,6 @@ from saealib.execution.driving import (
 )
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    TRUE,
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
@@ -92,7 +91,7 @@ def _true_ids(runtime: Any) -> set[int]:
     return {
         int(candidate_id)
         for candidate_id, code in zip(_ids(collection), source, strict=True)
-        if int(code) == OBJECTIVE_SOURCE_CODES[TRUE]
+        if int(code) == OBJECTIVE_SOURCE_CODES["true"]
     }
 
 
@@ -102,7 +101,7 @@ def _true_archive_ids(runtime: Any) -> set[int]:
     return {
         int(candidate_id)
         for candidate_id, code in zip(_ids(collection), source, strict=True)
-        if int(code) == OBJECTIVE_SOURCE_CODES[TRUE]
+        if int(code) == OBJECTIVE_SOURCE_CODES["true"]
     }
 
 
@@ -498,7 +497,7 @@ def test_evaluated_rows_join_the_next_trial_with_their_request_ids() -> None:
             )
             assert (
                 int(_column(archive, OBJECTIVE_SOURCE_COLUMN)[index])
-                == (OBJECTIVE_SOURCE_CODES[TRUE])
+                == (OBJECTIVE_SOURCE_CODES["true"])
             )
         assert not set(kept) & _told(runtime)
         assert told <= _told(runtime)
@@ -554,7 +553,7 @@ def test_evaluated_rows_carry_the_constraint_values() -> None:
             assert float(_column(archive, "cv")[index]) == pytest.approx(expected_cv)
             assert (
                 int(_column(archive, OBJECTIVE_SOURCE_COLUMN)[index])
-                == (OBJECTIVE_SOURCE_CODES[TRUE])
+                == (OBJECTIVE_SOURCE_CODES["true"])
             )
     finally:
         runtime.close()

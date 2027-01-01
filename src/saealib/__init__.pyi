@@ -6,24 +6,9 @@ here automatically.
 """
 
 __all__ = [
-    "BEHAVIOR",
-    "CANCELLED",
-    "CONSTRAINT",
-    "COST",
-    "CV",
-    "FAILED",
-    "FEATURE",
     "GA",
-    "HUMAN",
-    "IMPUTED",
-    "OBJECTIVE",
-    "OK",
     "PSO",
     "RMSE",
-    "SIMULATOR",
-    "SURROGATE",
-    "TIMEOUT",
-    "TRUE",
     "AccuracyBasedSurrogateSwitcher",
     "AccuracyEvaluator",
     "AcquisitionEndEvent",
@@ -318,51 +303,6 @@ from saealib._defaults.presets import (
 )
 from saealib._defaults.presets import (
     save_preset as save_preset,
-)
-from saealib._observations import (
-    BEHAVIOR as BEHAVIOR,
-)
-from saealib._observations import (
-    CANCELLED as CANCELLED,
-)
-from saealib._observations import (
-    CONSTRAINT as CONSTRAINT,
-)
-from saealib._observations import (
-    COST as COST,
-)
-from saealib._observations import (
-    CV as CV,
-)
-from saealib._observations import (
-    FAILED as FAILED,
-)
-from saealib._observations import (
-    FEATURE as FEATURE,
-)
-from saealib._observations import (
-    HUMAN as HUMAN,
-)
-from saealib._observations import (
-    IMPUTED as IMPUTED,
-)
-from saealib._observations import (
-    OBJECTIVE as OBJECTIVE,
-)
-from saealib._observations import (
-    OK as OK,
-)
-from saealib._observations import (
-    SIMULATOR as SIMULATOR,
-)
-from saealib._observations import (
-    SURROGATE as SURROGATE,
-)
-from saealib._observations import (
-    TIMEOUT as TIMEOUT,
-)
-from saealib._observations import (
-    TRUE as TRUE,
 )
 from saealib.acquisition import (
     AcquisitionFunction as AcquisitionFunction,

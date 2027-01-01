@@ -54,7 +54,6 @@ from saealib.evaluation_planner import (
 from saealib.exceptions import ConfigurationError
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    TRUE,
     ComparatorWorstFallback,
     Mixed,
     NoFeedback,
@@ -99,7 +98,7 @@ from saealib.surrogate.training_set import (
 
 DIM = 3
 TARGET = np.array([-1.3, 0.4, 1.7])
-TRUE_CODE = OBJECTIVE_SOURCE_CODES[TRUE]
+TRUE_CODE = OBJECTIVE_SOURCE_CODES["true"]
 
 
 def _distance(x: Any) -> np.ndarray:

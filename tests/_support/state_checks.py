@@ -7,7 +7,6 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib import SURROGATE
 from saealib.component.base import Component
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.position import Position
@@ -160,7 +159,7 @@ def mark_predicted_rows(runtime: Any) -> np.ndarray:
     ).copy()
     population.update_array(
         OBJECTIVE_SOURCE_COLUMN,
-        np.full(len(population), OBJECTIVE_SOURCE_CODES[SURROGATE], dtype=np.uint8),
+        np.full(len(population), OBJECTIVE_SOURCE_CODES["surrogate"], dtype=np.uint8),
     )
     optimization._observation = optimization._observation._with_population(population)
     return ids

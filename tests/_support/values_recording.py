@@ -14,12 +14,12 @@ from saealib.evaluator import (
     Async,
     Joblib,
 )
-from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
+from saealib.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.problem import Problem
 
-TRUE_CODE = int(OBJECTIVE_SOURCE_CODES[TRUE])
+TRUE_CODE = int(OBJECTIVE_SOURCE_CODES["true"])
 NON_TRUE_CODES = frozenset(
-    {int(OBJECTIVE_SOURCE_CODES[SURROGATE]), int(OBJECTIVE_SOURCE_CODES[IMPUTED])}
+    {int(OBJECTIVE_SOURCE_CODES["surrogate"]), int(OBJECTIVE_SOURCE_CODES["imputed"])}
 )
 
 

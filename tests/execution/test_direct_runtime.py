@@ -32,7 +32,6 @@ from _support.warnings import allows_skipped_evaluation
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 from saealib import GA
-from saealib._observations import IMPUTED, TRUE
 from saealib._rng import _operator_rng
 from saealib.algorithm.duplicate_elimination import DuplicateElimination
 from saealib.component.config import capture_configuration
@@ -889,7 +888,7 @@ def test_an_explicit_builder_receives_the_successful_rows_of_the_delivery() -> N
         rows = algorithm.rows[0]
         assert rows["ids"] == [5, 6, 7]
         assert np.allclose(np.asarray(rows["f"]), true_values)
-        assert rows["source"] == [OBJECTIVE_SOURCE_CODES[TRUE]] * 3
+        assert rows["source"] == [OBJECTIVE_SOURCE_CODES["true"]] * 3
     finally:
         runtime.close()
 
@@ -905,7 +904,7 @@ def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -
             None,
             None,
             np.asarray(result.evaluated_mask)[order],
-            np.full(len(order), OBJECTIVE_SOURCE_CODES[IMPUTED], dtype=np.uint8),
+            np.full(len(order), OBJECTIVE_SOURCE_CODES["imputed"], dtype=np.uint8),
         )
 
     builder = WatchBuilder(rewrite)
@@ -928,7 +927,7 @@ def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -
         positions = [request["ids"].index(value) for value in (7, 5)]
         assert np.allclose(np.asarray(rows["x"]), payload[positions])
         assert np.allclose(np.asarray(rows["f"]), true_values[positions] + 100.0)
-        assert rows["source"] == [OBJECTIVE_SOURCE_CODES[IMPUTED]] * 2
+        assert rows["source"] == [OBJECTIVE_SOURCE_CODES["imputed"]] * 2
         assert np.array_equal(
             np.asarray(rows["g"]), np.zeros((2, problem.n_constraints))
         )

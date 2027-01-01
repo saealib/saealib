@@ -12,7 +12,6 @@ from saealib.evaluator import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    TRUE,
 )
 from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
@@ -629,7 +628,7 @@ def _truly_evaluated_rows(population: Any) -> np.ndarray:
     if OBJECTIVE_SOURCE_COLUMN not in population.schema:
         return _rows_with_value(population)
     codes = np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))
-    return codes == OBJECTIVE_SOURCE_CODES[TRUE]
+    return codes == OBJECTIVE_SOURCE_CODES["true"]
 
 
 def _generation_summary(

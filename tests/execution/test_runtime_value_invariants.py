@@ -38,7 +38,7 @@ from saealib.evaluator import (
     Serial,
 )
 from saealib.execution.driving import StepStatus
-from saealib.feedback import IMPUTED, OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE, TrueOnly
+from saealib.feedback import OBJECTIVE_SOURCE_CODES, TrueOnly
 from saealib.initializer import LHS
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
@@ -633,7 +633,7 @@ class _FakeRows:
 def test_population_accepts_surrogate_and_imputed_but_archive_requires_true() -> None:
     wrapped, recorder = recorded_problem(_problem())
     wrapped.func(np.array([0.0, 0.0]))
-    true_code = int(OBJECTIVE_SOURCE_CODES[TRUE])
+    true_code = int(OBJECTIVE_SOURCE_CODES["true"])
     columns = {
         "x": [[0.0, 0.0]],
         "g": np.zeros((1, 0)),
@@ -649,8 +649,8 @@ def test_population_accepts_surrogate_and_imputed_but_archive_requires_true() ->
         cv=[0.0, 0.0, 0.0],
         objective_source=[
             true_code,
-            int(OBJECTIVE_SOURCE_CODES[SURROGATE]),
-            int(OBJECTIVE_SOURCE_CODES[IMPUTED]),
+            int(OBJECTIVE_SOURCE_CODES["surrogate"]),
+            int(OBJECTIVE_SOURCE_CODES["imputed"]),
         ],
     )
     observation = SimpleNamespace(archive=archive, population=population, step=1)
@@ -659,7 +659,7 @@ def test_population_accepts_surrogate_and_imputed_but_archive_requires_true() ->
     bad_archive = _FakeRows(
         id=[1],
         f=[[0.0]],
-        objective_source=[int(OBJECTIVE_SOURCE_CODES[SURROGATE])],
+        objective_source=[int(OBJECTIVE_SOURCE_CODES["surrogate"])],
         **columns,
     )
     bad = SimpleNamespace(archive=bad_archive, population=population)

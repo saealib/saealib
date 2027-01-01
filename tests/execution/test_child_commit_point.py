@@ -31,7 +31,6 @@ from saealib.execution.driving import (
 )
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    SURROGATE,
 )
 from saealib.initializer import Random
 from saealib.population import PopulationAttribute
@@ -98,7 +97,7 @@ def _predicted(population: Any) -> np.ndarray:
     ).copy()
     population.update_array(
         OBJECTIVE_SOURCE_COLUMN,
-        np.full(len(population), OBJECTIVE_SOURCE_CODES[SURROGATE], dtype=np.uint8),
+        np.full(len(population), OBJECTIVE_SOURCE_CODES["surrogate"], dtype=np.uint8),
     )
     return ids
 

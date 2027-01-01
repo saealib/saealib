@@ -25,7 +25,6 @@ from saealib.execution.driving import (
 )
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    TRUE,
 )
 from saealib.initializer import Initializer, Random
 from saealib.population import Population
@@ -396,7 +395,7 @@ def _predicted_result(problem: Problem, missing: bool) -> Optimizer:
                 "objective_source": np.uint8(
                     OBJECTIVE_SOURCE_CODES["surrogate"]
                     if not missing
-                    else OBJECTIVE_SOURCE_CODES[TRUE]
+                    else OBJECTIVE_SOURCE_CODES["true"]
                 ),
                 "genome": self.problem.space.sample(1, self.rng).take([0]),
             }
@@ -521,7 +520,7 @@ def test_take_skips_existing_identifier_with_a_different_genome() -> None:
             entry["x"] = x
             entry["f"] = np.asarray([float(np.sum(x * x))])
             entry["id"] = np.int64(target["id"])
-            entry["objective_source"] = np.uint8(OBJECTIVE_SOURCE_CODES[TRUE])
+            entry["objective_source"] = np.uint8(OBJECTIVE_SOURCE_CODES["true"])
             entry["genome"] = self.problem.space.sample(1, self.rng).take([0])
             archive.add(entry)
             return population

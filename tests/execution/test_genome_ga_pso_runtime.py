@@ -37,7 +37,6 @@ from _support.strategy_builders import (
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import GA
-from saealib._observations import TRUE
 from saealib.algorithm.base import Algorithm
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import (
@@ -1787,7 +1786,7 @@ def test_the_true_objective_source_reaches_the_population_and_the_archive() -> N
             ):
                 np.testing.assert_array_equal(
                     np.asarray(collection.get_array(OBJECTIVE_SOURCE_COLUMN)),
-                    np.full(len(collection), OBJECTIVE_SOURCE_CODES[TRUE]),
+                    np.full(len(collection), OBJECTIVE_SOURCE_CODES["true"]),
                 )
         finally:
             runtime.close()

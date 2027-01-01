@@ -63,7 +63,6 @@ from saealib.execution.observation import OptimizationState, _StopPredicate
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
     OBJECTIVE_SOURCE_COLUMN,
-    TRUE,
     UNKNOWN_SOURCE_CODE,
     _set_constraints_true,
     _set_objectives_true,
@@ -940,7 +939,7 @@ class Optimizer(Component):
             source = archive.get_array(OBJECTIVE_SOURCE_COLUMN).copy()
             unknown = rows[source[rows] == UNKNOWN_SOURCE_CODE]
             if len(unknown):
-                source[unknown] = OBJECTIVE_SOURCE_CODES[TRUE]
+                source[unknown] = OBJECTIVE_SOURCE_CODES["true"]
                 archive.update_array(OBJECTIVE_SOURCE_COLUMN, source)
         if CONSTRAINT_SOURCE_COLUMN in archive.schema:
             source = archive.get_array(CONSTRAINT_SOURCE_COLUMN).copy()

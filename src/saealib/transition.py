@@ -45,7 +45,6 @@ from saealib.execution._archive_rows import rows_for
 from saealib.execution._ledger import EvaluationPlan
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    TRUE,
 )
 from saealib.population import PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
@@ -503,7 +502,7 @@ def _not_true(population: Any, rows: np.ndarray) -> np.ndarray:
     if OBJECTIVE_SOURCE_COLUMN not in population.schema:
         return np.ones(len(rows), dtype=bool)
     source = np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))[rows]
-    return np.asarray(source, dtype=np.int64) != OBJECTIVE_SOURCE_CODES[TRUE]
+    return np.asarray(source, dtype=np.int64) != OBJECTIVE_SOURCE_CODES["true"]
 
 
 def _split_request(

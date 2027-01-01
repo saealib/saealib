@@ -9,7 +9,6 @@ from typing import Any
 
 import numpy as np
 
-from saealib._observations import SURROGATE
 from saealib.acquisition.base import AcquisitionResult, _reading
 from saealib.execution._active import _current_optimization
 from saealib.execution._derivation import aggregate_violations, collection_x
@@ -30,7 +29,7 @@ from saealib.surrogate.prediction import (
     _stored_kind,
 )
 
-_PREDICTED_SOURCE = OBJECTIVE_SOURCE_CODES[SURROGATE]
+_PREDICTED_SOURCE = OBJECTIVE_SOURCE_CODES["surrogate"]
 
 
 def _constraint_matrices(prediction: Any) -> list[np.ndarray]:

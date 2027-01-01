@@ -229,7 +229,6 @@ from saealib.execution.observation import (
 from saealib.execution.preparation._components import _required_component_diagnostics
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    TRUE,
 )
 from saealib.identity import IDAllocator
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
@@ -550,7 +549,7 @@ def _take_from_component(component: Any, result: Any) -> None:
             and np.isnan(np.asarray(archive.get_array(name)[:count])).any()
             for name in ("f", "g", "cv")
         )
-        if absent or not np.all(source == OBJECTIVE_SOURCE_CODES[TRUE]) or missing:
+        if absent or not np.all(source == OBJECTIVE_SOURCE_CODES["true"]) or missing:
             raise ConfigurationError(
                 f"{position}: a taken row has no true evaluation or a missing value",
                 code="take_unevaluated",
@@ -4883,7 +4882,7 @@ class _Optimization:
         if OBJECTIVE_SOURCE_COLUMN not in getattr(source, "schema", {}):
             return False
         codes = np.asarray(source.get_array(OBJECTIVE_SOURCE_COLUMN), dtype=np.uint8)
-        if int(codes[position]) != int(OBJECTIVE_SOURCE_CODES[TRUE]):
+        if int(codes[position]) != int(OBJECTIVE_SOURCE_CODES["true"]):
             return False
         for name in ("f", "g", "cv"):
             if name not in source.schema:
@@ -7215,7 +7214,7 @@ def _append_evaluation_arrival(
             values["cv"] = float(arrival.cv[row])
         if OBJECTIVE_SOURCE_COLUMN in archive.schema:
             values[OBJECTIVE_SOURCE_COLUMN] = np.uint8(
-                OBJECTIVE_SOURCE_CODES[TRUE] if valid else UNKNOWN_SOURCE_CODE
+                OBJECTIVE_SOURCE_CODES["true"] if valid else UNKNOWN_SOURCE_CODE
             )
         if CONSTRAINT_SOURCE_COLUMN in archive.schema:
             values[CONSTRAINT_SOURCE_COLUMN] = np.uint8(

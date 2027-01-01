@@ -81,12 +81,12 @@ def collection_x(collection: Any, rows: Any = None) -> Any:
 
 
 def _true_rows(collection: Any, n_rows: int, column: str) -> np.ndarray:
-    from saealib.feedback import OBJECTIVE_SOURCE_CODES, TRUE
+    from saealib.feedback import OBJECTIVE_SOURCE_CODES
 
     if column not in collection.schema:
         return np.ones(n_rows, dtype=bool)
     source = np.asarray(collection.get_array(column))[:n_rows]
-    return source == OBJECTIVE_SOURCE_CODES[TRUE]
+    return source == OBJECTIVE_SOURCE_CODES["true"]
 
 
 def derived_cv_columns(

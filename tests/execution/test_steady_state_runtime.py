@@ -24,7 +24,6 @@ from _support.strategy_builders import GA_OPERATOR_FIELDS, plain_ga
 from _support.warnings import allows_skipped_evaluation
 
 from saealib import GA
-from saealib._observations import TRUE
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import PSO
 from saealib.component.config import capture_configuration
@@ -133,7 +132,7 @@ def _assert_true_values(state: Any) -> None:
         np.testing.assert_allclose(values, [sphere_value(row)[0] for row in genomes])
         np.testing.assert_array_equal(
             np.asarray(collection.get_array(OBJECTIVE_SOURCE_COLUMN)),
-            np.full(len(collection), OBJECTIVE_SOURCE_CODES[TRUE]),
+            np.full(len(collection), OBJECTIVE_SOURCE_CODES["true"]),
         )
         for candidate_id, genome, value in zip(
             candidates, genomes.tolist(), values.tolist()

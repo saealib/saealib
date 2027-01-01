@@ -29,8 +29,6 @@ from saealib.execution.driving import StepStatus
 from saealib.execution.history import History
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
-    SURROGATE,
-    TRUE,
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
@@ -54,7 +52,7 @@ def _attrs(problem: Problem, *, with_source: bool = False) -> list[PopulationAtt
                 OBJECTIVE_SOURCE_COLUMN,
                 np.uint8,
                 (),
-                int(OBJECTIVE_SOURCE_CODES[TRUE]),
+                int(OBJECTIVE_SOURCE_CODES["true"]),
             )
         )
     return attrs
@@ -227,9 +225,9 @@ def test_publication_fills_generation_channels_from_read_only_views() -> None:
         cv=[0.0, 0.0, 0.4],
         ids=[1, 2, 3],
         source=[
-            int(OBJECTIVE_SOURCE_CODES[TRUE]),
-            int(OBJECTIVE_SOURCE_CODES[TRUE]),
-            int(OBJECTIVE_SOURCE_CODES[SURROGATE]),
+            int(OBJECTIVE_SOURCE_CODES["true"]),
+            int(OBJECTIVE_SOURCE_CODES["true"]),
+            int(OBJECTIVE_SOURCE_CODES["surrogate"]),
         ],
     )
     population = _collection(problem, rows)
@@ -318,8 +316,8 @@ def test_publication_summary_reports_nan_without_truly_evaluated_rows() -> None:
         g=[[0.0], [0.3]],
         cv=[0.0, 0.3],
         source=[
-            int(OBJECTIVE_SOURCE_CODES[SURROGATE]),
-            int(OBJECTIVE_SOURCE_CODES[SURROGATE]),
+            int(OBJECTIVE_SOURCE_CODES["surrogate"]),
+            int(OBJECTIVE_SOURCE_CODES["surrogate"]),
         ],
     )
     population = _collection(problem, rows)

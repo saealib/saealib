@@ -9,17 +9,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib._observations import (
-    CONSTRAINT,
-    CV,
-    HUMAN,
-    IMPUTED,
-    OBJECTIVE,
     OBSERVATION_SOURCES,
     OBSERVATION_STATUSES,
-    OK,
-    SIMULATOR,
-    SURROGATE,
-    TRUE,
     ObservationBatch,
     ObservationRecords,
     ObservationSchema,
@@ -126,13 +117,13 @@ class SelectionPolicy:
     # Measured evidence precedes model output; human and simulator sources are
     # ordered before surrogate output.
     source_priority: tuple[str, ...] = (
-        TRUE,
-        HUMAN,
-        SIMULATOR,
-        SURROGATE,
-        IMPUTED,
+        "true",
+        "human",
+        "simulator",
+        "surrogate",
+        "imputed",
     )
-    status_priority: tuple[str, ...] = (OK, "failed", "timeout", "cancelled")
+    status_priority: tuple[str, ...] = ("ok", "failed", "timeout", "cancelled")
     _source_rank_table: np.ndarray = field(init=False, repr=False, compare=False)
     _status_rank_table: np.ndarray = field(init=False, repr=False, compare=False)
 
@@ -220,7 +211,7 @@ class FallbackPolicy:
     """Named policy for values which have no usable observation record."""
 
     name: str = "missing-value-mark-unusable"
-    source: str = IMPUTED
+    source: str = "imputed"
 
     def initialize(
         self, n: int, n_obj: int
@@ -249,8 +240,8 @@ def _legacy_batch(evaluation: EvaluationResult) -> ObservationBatch:
         evaluation.candidate_ids,
         evaluation.f,
         evaluation.g,
-        source=TRUE,
-        status=OK,
+        source="true",
+        status="ok",
     )
 
 
@@ -311,9 +302,9 @@ def _metadata_numbers(
 
 
 OBJECTIVE_SOURCE_CODES = {
-    TRUE: 0,
-    SURROGATE: 1,
-    IMPUTED: 2,
+    "true": 0,
+    "surrogate": 1,
+    "imputed": 2,
     "unknown": UNKNOWN_SOURCE_CODE,
 }
 
@@ -338,7 +329,7 @@ def _set_objectives_true(
     population: Population, values: dict[str, Any], n_rows: int
 ) -> None:
     """Mark the rows of an ``update_rows`` mapping as truly evaluated."""
-    _set_objective_source(population, values, OBJECTIVE_SOURCE_CODES[TRUE], n_rows)
+    _set_objective_source(population, values, OBJECTIVE_SOURCE_CODES["true"], n_rows)
 
 
 def _set_constraint_source(
@@ -374,8 +365,8 @@ def _select_objective_records(
     selection_policy: SelectionPolicy,
 ) -> np.ndarray:
     """Select all objective indices with one columnar quantity filter."""
-    objective_records = records.select(quantity_kind=OBJECTIVE)
-    objective_indices = np.flatnonzero(records.column("quantity_kind") == OBJECTIVE)
+    objective_records = records.select(quantity_kind="objective")
+    objective_indices = np.flatnonzero(records.column("quantity_kind") == "objective")
     objective_valid = valid_ids[objective_indices]
     if not np.all(objective_valid):
         objective_records = objective_records.take(np.flatnonzero(objective_valid))
@@ -437,10 +428,10 @@ def _materialize_legacy_mixed(
             evaluation.candidate_ids,
             evaluation.f,
             np.empty((len(evaluation.f), 0), dtype=np.float64),
-            source=TRUE,
-            status=OK,
+            source="true",
+            status="ok",
         )
-        true_records = true_batch.records.select(quantity_kind=OBJECTIVE)
+        true_records = true_batch.records.select(quantity_kind="objective")
         true_ids = _record_candidate_ids(true_records)
         true_values = np.asarray(true_records.column("value"), dtype=np.float64)
         true_indices = np.asarray(true_records.column("quantity_index"), dtype=np.intp)
@@ -486,8 +477,8 @@ def _materialize_legacy_mixed(
     f[selected_positions[usable], selected_indices[usable]] = selected_values[usable]
     selected_source[selected_positions[usable]] = np.where(
         sources[selected][usable] == 0,
-        OBJECTIVE_SOURCE_CODES[TRUE],
-        OBJECTIVE_SOURCE_CODES[SURROGATE],
+        OBJECTIVE_SOURCE_CODES["true"],
+        OBJECTIVE_SOURCE_CODES["surrogate"],
     ).astype(np.uint8)
     evaluated[selected_positions[usable]] = sources[selected][usable] == 0
     return FeedbackResult(ids, f, None, None, evaluated, selected_source)
@@ -533,8 +524,8 @@ def _materialize_feedback(
                 ids,
                 values,
                 np.empty((len(ids), 0), dtype=np.float64),
-                source=SURROGATE,
-                status=OK,
+                source="surrogate",
+                status="ok",
             )
         )
     if not batches:
@@ -631,7 +622,7 @@ def _materialize_feedback(
     )
     cv = (
         np.full(len(ids), np.nan, dtype=np.float64)
-        if include_constraints and np.any(all_kind[selected] == CV)
+        if include_constraints and np.any(all_kind[selected] == "cv")
         else None
     )
     if len(selected):
@@ -639,14 +630,14 @@ def _materialize_feedback(
         selected_kind = all_kind[selected]
         selected_index = np.asarray(all_index[selected], dtype=np.intp)
         selected_value = all_values[selected]
-        selected_ok = all_status[selected] == OK
-        selected_is_true = all_source[selected] == TRUE
+        selected_ok = all_status[selected] == "ok"
+        selected_is_true = all_source[selected] == "true"
         usable = (
             selected_ok
             & ~np.isnan(selected_value)
             & (selected_is_true | np.isfinite(selected_value))
         )
-        objective = usable & (selected_kind == OBJECTIVE)
+        objective = usable & (selected_kind == "objective")
         if np.any(selected_index[objective] >= n_obj):
             raise ValidationError("feedback objective index exceeds n_obj")
         f[selected_positions[objective], selected_index[objective]] = selected_value[
@@ -657,13 +648,13 @@ def _materialize_feedback(
         fallback_code = OBJECTIVE_SOURCE_CODES.get(fallback_policy.source, 2)
         selected_codes = np.full(len(objective_source), fallback_code, dtype=np.uint8)
         selected_codes = np.where(
-            objective_source == TRUE,
-            OBJECTIVE_SOURCE_CODES[TRUE],
+            objective_source == "true",
+            OBJECTIVE_SOURCE_CODES["true"],
             selected_codes,
         )
         selected_codes = np.where(
-            objective_source == SURROGATE,
-            OBJECTIVE_SOURCE_CODES[SURROGATE],
+            objective_source == "surrogate",
+            OBJECTIVE_SOURCE_CODES["surrogate"],
             selected_codes,
         )
         selected_codes = np.where(
@@ -672,9 +663,9 @@ def _materialize_feedback(
             selected_codes,
         )
         selected_source[selected_positions[objective]] = selected_codes
-        evaluated[selected_positions[objective]] = objective_source == TRUE
+        evaluated[selected_positions[objective]] = objective_source == "true"
         if g is not None:
-            constraint = usable & (selected_kind == CONSTRAINT)
+            constraint = usable & (selected_kind == "constraint")
             if np.any(selected_index[constraint] >= constraint_count):
                 raise ValidationError(
                     "feedback constraint index exceeds constraint_count"
@@ -683,7 +674,7 @@ def _materialize_feedback(
                 selected_value[constraint]
             )
         if cv is not None:
-            cv_mask = usable & (selected_kind == CV)
+            cv_mask = usable & (selected_kind == "cv")
             cv[selected_positions[cv_mask]] = selected_value[cv_mask]
     return FeedbackResult(ids, f, g, cv, evaluated, selected_source)
 
@@ -812,7 +803,7 @@ class TrueOnly(FeedbackBuilder):
         if isinstance(evaluation, ObservationBatch):
             evaluation = ObservationBatch(
                 schema=evaluation.schema,
-                records=evaluation.records.select(source=TRUE),
+                records=evaluation.records.select(source="true"),
             )
         result = _materialize_feedback(
             candidates,
@@ -824,7 +815,7 @@ class TrueOnly(FeedbackBuilder):
             constraint_count=(
                 evaluation.g.shape[1]
                 if isinstance(evaluation, EvaluationResult)
-                else len(evaluation.schema.indices(CONSTRAINT))
+                else len(evaluation.schema.indices("constraint"))
             ),
             include_constraints=True,
         )
@@ -921,7 +912,7 @@ class Mixed(FeedbackBuilder):
         predicted = None if prediction is None else prediction.channels.get("objective")
         if predicted is None:
             if isinstance(evaluation, ObservationBatch):
-                n_obj = len(evaluation.schema.indices(OBJECTIVE))
+                n_obj = len(evaluation.schema.indices("objective"))
             else:
                 n_obj = (
                     evaluation.f.shape[1]
@@ -952,7 +943,7 @@ class Mixed(FeedbackBuilder):
             constraint_count=(
                 evaluation.g.shape[1]
                 if isinstance(evaluation, EvaluationResult)
-                else len(evaluation.schema.indices(CONSTRAINT))
+                else len(evaluation.schema.indices("constraint"))
                 if isinstance(evaluation, ObservationBatch)
                 else 0
             ),

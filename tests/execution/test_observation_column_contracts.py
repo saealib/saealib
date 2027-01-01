@@ -10,8 +10,6 @@ from _support.problems import sphere_problem_bounded_by_five
 from _support.strategy_builders import driven_direct_strategy
 
 from saealib._observations import (
-    OK,
-    TRUE,
     ObservationBatch,
     ObservationRecord,
     ObservationRecords,
@@ -91,8 +89,8 @@ def _record(candidate: int, kind: str, value: float) -> ObservationRecord:
         subject=("candidate", np.array([candidate], dtype=np.int64)),
         quantity=(kind, 0),
         value=value,
-        status=OK,
-        source=TRUE,
+        status="ok",
+        source="true",
     )
 
 
@@ -271,12 +269,12 @@ def test_dense_view_accepts_unknown_and_rejects_failed_status() -> None:
     f = np.array([[1.0, 2.0]])
     g = np.empty((1, 0), dtype=np.float64)
     complete = ObservationBatch.from_dense(
-        schema, ids, f, g, source="unknown", status=OK
+        schema, ids, f, g, source="unknown", status="ok"
     )
     assert complete.records.column("source").tolist() == ["unknown"] * 2
     np.testing.assert_array_equal(complete.f, f)
     failed = ObservationBatch.from_dense(
-        schema, ids, f, g, source=TRUE, status="failed"
+        schema, ids, f, g, source="true", status="failed"
     )
     with pytest.raises(ValidationError, match="statuses"):
         _ = failed.f

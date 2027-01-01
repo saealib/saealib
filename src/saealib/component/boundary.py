@@ -90,7 +90,7 @@ if TYPE_CHECKING:
     from saealib.component._bindings import _Binding
     from saealib.component.base import Component
     from saealib.population import Population
-    from saealib.strategy._types import Progress
+    from saealib.strategy import Progress
 
 _BEFORE: Final = "before"
 _AFTER: Final = "after"

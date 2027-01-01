@@ -547,6 +547,9 @@ def test_strategy_and_evaluation_planner_types_are_public_only_from_their_kind()
     planner = importlib.import_module("saealib.evaluation_planner")
     for name in ("Progress", "Proposal", "ProposalResults"):
         assert name in strategy.__all__
+        value = getattr(strategy, name)
+        assert value.__module__ == strategy.__name__
+        assert repr(value) == f"<class '{strategy.__name__}.{name}'>"
         assert name not in saealib.__all__
         assert not hasattr(saealib, name)
         for module_path in (

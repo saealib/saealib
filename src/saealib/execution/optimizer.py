@@ -69,7 +69,7 @@ from saealib.population.population import (
     _in_bounds_rows,
 )
 from saealib.registry import register
-from saealib.strategy import _types as _strategy_types
+from saealib.strategy import Proposal, ProposalResults
 from saealib.termination import Termination
 from saealib.variables import CategoricalVariable, IntegerVariable
 
@@ -675,7 +675,7 @@ class Optimizer(Component):
         pareto_archive: Any,
         *,
         limit: int | None,
-    ) -> _strategy_types.Proposal:
+    ) -> Proposal:
         """Return the step-0 proposal of the initializer's candidates.
 
         A candidate that already carries an objective value is recorded in the
@@ -686,7 +686,7 @@ class Optimizer(Component):
         with nothing to evaluate or record.
         """
         if self.initializer is None:
-            return _strategy_types.Proposal(
+            return Proposal(
                 candidates=population.extract(np.arange(len(population), dtype=np.intp))
             )
         replicates = _initial_replicates(self)
@@ -698,7 +698,7 @@ class Optimizer(Component):
             )
         self._complete_written_rows(archive)
         if not len(candidates):
-            return _strategy_types.Proposal(candidates=candidates)
+            return Proposal(candidates=candidates)
         ids = np.asarray(candidates.get_array("id")[: len(candidates)], dtype=np.int64)
         values = np.asarray(candidates.get_array("f")[: len(candidates)])
         unstored = np.isnan(values).any(axis=tuple(range(1, values.ndim)))
@@ -723,7 +723,7 @@ class Optimizer(Component):
             columns=None,
             problem=self.problem,
         )
-        return _strategy_types.Proposal(candidates=candidates, plan=plan)
+        return Proposal(candidates=candidates, plan=plan)
 
     def _complete_written_rows(self, archive: Any) -> None:
         """Check and complete the rows an initializer wrote into the archive."""
@@ -796,7 +796,7 @@ class Optimizer(Component):
         pareto_archive: Any,
         *,
         limit: int | None,
-    ) -> _strategy_types.Proposal:
+    ) -> Proposal:
         """Return the strategy's proposal of one step.
 
         The strategy builds its proposal from the population and the archive;
@@ -815,7 +815,7 @@ class Optimizer(Component):
 
     def apply_results(
         self,
-        results: _strategy_types.ProposalResults,
+        results: ProposalResults,
         population: Population,
         archive: Any,
         pareto_archive: Any,

@@ -246,7 +246,7 @@ from saealib.population.population import (
     _same_column_spec,
 )
 from saealib.problem.problem import _problem_identity
-from saealib.strategy._types import Progress, Proposal, ProposalResults
+from saealib.strategy import Progress, Proposal, ProposalResults
 from saealib.surrogate.accuracy_evaluator import SurrogateAccuracy
 from saealib.termination import _known_max_fe
 from saealib.transition import _issue_and_wait, _outcome, _split_request

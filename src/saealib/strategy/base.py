@@ -15,7 +15,7 @@ from saealib.component.roles import (
 
 if TYPE_CHECKING:
     from saealib.population.population import Population
-    from saealib.strategy._types import (
+    from saealib.strategy import (
         Proposal,
         ProposalResults,
     )

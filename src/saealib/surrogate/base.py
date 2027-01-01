@@ -27,7 +27,7 @@ from saealib.component.roles import (
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
-    from saealib.strategy._types import Progress
+    from saealib.strategy import Progress
 
 
 class Surrogate(Component):

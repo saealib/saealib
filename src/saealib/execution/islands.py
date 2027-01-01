@@ -33,7 +33,7 @@ from saealib.execution.step_status import (
 from saealib.population.population import _rows_with_value
 from saealib.problem import Problem
 from saealib.registry import register
-from saealib.strategy._types import Proposal
+from saealib.strategy import Proposal
 
 __all__ = ["Islands"]
 

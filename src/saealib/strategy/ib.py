@@ -34,11 +34,11 @@ from saealib.feedback import (
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
+from saealib.strategy import Proposal
 from saealib.strategy._predicted_constraints import (
     _score_candidates,
     _with_predicted_constraints,
 )
-from saealib.strategy._types import Proposal
 from saealib.strategy.base import OptimizationStrategy
 from saealib.strategy.direct import (
     _require_plan,

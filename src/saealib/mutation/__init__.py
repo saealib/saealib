@@ -8,7 +8,7 @@ from saealib.mutation._mutation import (
     Post,
     Uniform,
 )
-from saealib.mutation.pymoo_mutation import Pymoo
+from saealib.mutation._pymoo_mutation import Pymoo
 from saealib.mutation.representation import Sequence, Swap
 
 __all__ = [

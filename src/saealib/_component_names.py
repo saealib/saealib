@@ -10,6 +10,7 @@ components stay recognisable.
 from __future__ import annotations
 
 import contextlib
+import importlib
 import sys
 import weakref
 from typing import Any
@@ -141,6 +142,23 @@ def _root_exports_class(cls: type) -> bool:
     return False
 
 
+def _core_module() -> tuple[Any | None, bool]:
+    core = sys.modules.get("saealib.core")
+    if core is not None:
+        namespace = getattr(core, "__dict__", None)
+        ready = isinstance(namespace, dict) and isinstance(
+            namespace.get("__all__"), (list, tuple)
+        )
+        return (core if ready else None), ready
+    root = sys.modules.get("saealib")
+    namespace = getattr(root, "__dict__", None)
+    if not isinstance(namespace, dict) or not isinstance(
+        namespace.get("__all__"), (list, tuple)
+    ):
+        return None, False
+    return importlib.import_module("saealib.core"), True
+
+
 def _public_module_name(cls: type) -> str | None:
     cached = _cached(_MODULE_NAMES, cls)
     if cached is not None:
@@ -150,12 +168,14 @@ def _public_module_name(cls: type) -> str | None:
     if _root_exports_class(cls):
         result = "saealib"
     else:
-        core = sys.modules.get("saealib.core")
+        core, core_ready = _core_module()
         if (
             core is not None
             and _exports_class(getattr(core, "__dict__", None), cls) is not None
         ):
             result = "saealib.core"
+        elif not core_ready:
+            return None
         else:
             candidates: list[tuple[int, str]] = []
             for name, module in list(sys.modules.items()):

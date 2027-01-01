@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 
@@ -84,3 +85,47 @@ def test_importing_saealib_does_not_compute_public_class_names() -> None:
         "assert not names._NAMES\n"
     )
     subprocess.run([sys.executable, "-B", "-c", script], check=True, timeout=60)
+
+
+def test_public_class_paths_do_not_depend_on_core_import_order() -> None:
+    script = (
+        "import json, sys\n"
+        "if sys.argv[1] == 'core-first':\n"
+        "    import saealib.core\n"
+        "from saealib import Optimizer\n"
+        "from saealib._component_names import _class_path\n"
+        "from saealib.component.position import Attribute, Position\n"
+        "from saealib.crossover import SBX\n"
+        "print(json.dumps({\n"
+        "    'Attribute': _class_path(Attribute),\n"
+        "    'Optimizer': _class_path(Optimizer),\n"
+        "    'Position': _class_path(Position),\n"
+        "    'SBX': _class_path(SBX),\n"
+        "}))\n"
+    )
+    outputs = [
+        json.loads(
+            subprocess.run(
+                [sys.executable, "-B", "-c", script, order],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            ).stdout
+        )
+        for order in ("no-core-first", "core-first")
+    ]
+    assert outputs == [
+        {
+            "Attribute": "saealib.core.Attribute",
+            "Optimizer": "saealib.Optimizer",
+            "Position": "saealib.core.Position",
+            "SBX": "saealib.crossover.SBX",
+        },
+        {
+            "Attribute": "saealib.core.Attribute",
+            "Optimizer": "saealib.Optimizer",
+            "Position": "saealib.core.Position",
+            "SBX": "saealib.crossover.SBX",
+        },
+    ]

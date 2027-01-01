@@ -9,7 +9,7 @@ from saealib.crossover._crossover import (
     TwoPoint,
     Uniform,
 )
-from saealib.crossover.deap_crossover import Deap
+from saealib.crossover._deap_crossover import Deap
 from saealib.crossover.order import Order
 from saealib.crossover.pymoo_crossover import Pymoo
 

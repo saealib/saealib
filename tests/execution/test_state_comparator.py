@@ -21,7 +21,7 @@ from saealib.comparator import (
     SingleObjective,
 )
 from saealib.execution._driver import _Runtime
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Random
 from saealib.problem import Problem
 

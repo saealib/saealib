@@ -549,7 +549,11 @@ def test_strategy_and_evaluation_planner_types_are_public_only_from_their_kind()
         assert name in strategy.__all__
         assert name not in saealib.__all__
         assert not hasattr(saealib, name)
-        assert name not in importlib.import_module("saealib.execution.driving").__all__
+        for module_path in (
+            "saealib.execution.optimizer",
+            "saealib.execution.step_status",
+        ):
+            assert name not in importlib.import_module(module_path).__all__
     for name in ("EvaluationPlan", "ReplicateSummary", "aggregate_replicates"):
         assert name in planner.__all__
         assert name not in saealib.__all__

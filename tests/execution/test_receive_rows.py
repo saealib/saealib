@@ -32,8 +32,10 @@ from saealib.core import Position
 from saealib.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.initializer import Genome, Random

@@ -407,7 +407,7 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     """
     preset: dict[str, Any] = {}
     policy = _PresetWritePolicy()
-    from saealib.execution.driving import Optimizer as _DrivenOptimizer
+    from saealib.execution.optimizer import Optimizer as _DrivenOptimizer
 
     if type(opt) is not _DrivenOptimizer:
         root_spec = _to_spec_with_unknown(
@@ -462,7 +462,7 @@ def _serialize_spec_values(
     node: Any, position: Position, policy: _PresetWritePolicy
 ) -> Any:
     """Recursively serialize any live components nested inside a ``_registry_spec``."""
-    from saealib.execution.driving import Optimizer as _DrivenOptimizer
+    from saealib.execution.optimizer import Optimizer as _DrivenOptimizer
 
     if isinstance(node, Mapping):
         if _is_component_spec(node) and "params" in node:

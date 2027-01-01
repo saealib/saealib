@@ -22,7 +22,7 @@ from saealib.component.parameters import runtime_parameters
 from saealib.controller import Controller
 from saealib.crossover import BLXAlpha
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential

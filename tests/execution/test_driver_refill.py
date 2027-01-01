@@ -50,7 +50,7 @@ from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.population import Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem

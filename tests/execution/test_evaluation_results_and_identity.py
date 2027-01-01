@@ -39,7 +39,7 @@ from saealib.crossover import SBX
 from saealib.evaluation_planner import EvaluationPlan, Fidelity, FidelityPromotion
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import (
     Genome,
     Initializer,

@@ -386,11 +386,11 @@ from saealib.execution.commit import (
 from saealib.execution.commit import (
     SetParameter as SetParameter,
 )
-from saealib.execution.driving import (
-    Optimizer as Optimizer,
-)
 from saealib.execution.islands import (
     Islands as Islands,
+)
+from saealib.execution.optimizer import (
+    Optimizer as Optimizer,
 )
 from saealib.execution.runtime import (
     Runtime as Runtime,

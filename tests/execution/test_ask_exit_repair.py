@@ -24,7 +24,7 @@ from saealib.algorithm import (
 from saealib.comparator import SingleObjective
 from saealib.crossover import BLXAlpha, Crossover
 from saealib.evaluation_planner import EvaluateAll
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import (
     LHS,
     Random,

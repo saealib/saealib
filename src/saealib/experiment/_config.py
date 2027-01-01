@@ -15,7 +15,7 @@ from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_TABLES
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Optimizer
+    from saealib.execution.optimizer import Optimizer
 
 CONFIG_FILE = "config.yaml"
 INDICATOR_SPECS = {
@@ -311,7 +311,7 @@ class ExperimentConfig:
         Optimizer
             A configured, not-yet-run optimizer.
         """
-        from saealib.execution.driving import Optimizer
+        from saealib.execution.optimizer import Optimizer
 
         preset = trial.algorithm.preset
         preset_data = dict(preset) if isinstance(preset, Mapping) else preset

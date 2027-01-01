@@ -72,6 +72,7 @@ PRIVATE_MODULES = (
     "saealib.execution._events",
     "saealib.execution._ledger",
     "saealib.execution._random_streams",
+    "saealib.execution._row_recording",
     "saealib.execution.preparation._components",
     "saealib.execution.preparation._delivery",
     "saealib.execution.preparation._flow",
@@ -109,6 +110,7 @@ REMOVED_PUBLIC_MODULES = (
     "saealib.component.pending",
     "saealib.component.representation",
     "saealib.execution.driver",
+    "saealib.execution.driving",
     "saealib.execution.ledger",
     "saealib.execution.bindings",
     "saealib.execution.branch",
@@ -319,9 +321,9 @@ def test_base_classes_live_beside_their_concrete_components():
             getattr(saealib.initializer, name), saealib.initializer.Initializer
         )
         assert not hasattr(saealib, name)
-    driving = importlib.import_module("saealib.execution.driving")
-    assert not hasattr(driving, "OptimizationStrategy")
-    assert not hasattr(driving, "Initializer")
+    optimizer = importlib.import_module("saealib.execution.optimizer")
+    assert not hasattr(optimizer, "OptimizationStrategy")
+    assert not hasattr(optimizer, "Initializer")
 
 
 def test_private_module_boundaries_and_removed_public_modules():

@@ -33,7 +33,7 @@ from saealib.controller import (
 from saealib.crossover import BLXAlpha
 from saealib.evaluation_planner import EvaluateAll, Ratio
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     ComparatorWorstFallback,
     Mixed,

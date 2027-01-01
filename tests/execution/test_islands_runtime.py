@@ -46,12 +46,14 @@ from saealib.exceptions import (
 )
 from saealib.execution._driver import _replace_row_values
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import (
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.preparation import validate_preparation
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
-from saealib.execution.preparation import validate_preparation
 from saealib.initializer import (
     Genome,
     Random,

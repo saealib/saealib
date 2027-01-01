@@ -31,8 +31,8 @@ from saealib.core import ProblemView
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution._driver import _Runtime
-from saealib.execution.driving import Optimizer
 from saealib.execution.islands import Islands
+from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Genome, Random
 from saealib.population import Population
 from saealib.space import PermutationSpace

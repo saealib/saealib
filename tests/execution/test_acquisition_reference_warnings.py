@@ -25,8 +25,8 @@ from saealib.acquisition import (
     ExpectedImprovement,
 )
 from saealib.evaluator import Serial
-from saealib.execution.driving import StepStatus
 from saealib.execution.islands import Islands
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import Mixed
 from saealib.population import Archive, PopulationAttribute
 from saealib.strategy import IndividualBased

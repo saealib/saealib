@@ -25,8 +25,8 @@ from saealib.execution._ledger import (
     _Arrival,
     _ProblemRecord,
 )
-from saealib.execution.driving import StepStatus
 from saealib.execution.history import History
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )

@@ -28,7 +28,7 @@ from saealib.exceptions import (
 )
 from saealib.execution._component_streams import _standalone
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import (
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.population import Archive, Population, PopulationAttribute

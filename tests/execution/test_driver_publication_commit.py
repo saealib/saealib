@@ -55,7 +55,7 @@ from saealib.execution._ledger import (
     _RetryFailure,
     _TicketState,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 class DistinctPlans(ScriptedStrategy):

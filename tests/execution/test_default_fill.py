@@ -15,9 +15,9 @@ from saealib.algorithm import PSO
 from saealib.comparator import NSGA3
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError
-from saealib.execution import driving
 from saealib.execution._bindings import _fill_defaults
 from saealib.execution.islands import Islands
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.initializer import (
     LHS,
@@ -112,7 +112,7 @@ def _normalized(spec: Any) -> Any:
 )
 def test_default_composition_and_sizes_are_explicit(problem_factory, expected_sizes):
     problem = problem_factory()
-    optimizer = driving.Optimizer(problem)
+    optimizer = Optimizer(problem)
     _fill_defaults(optimizer, problem)
 
     strategy = optimizer.strategy
@@ -162,7 +162,7 @@ def test_omitted_strategy_children_have_the_expected_defaults(
     strategy_factory, algorithm_type, filled_children
 ):
     problem = _problem()
-    optimizer = driving.Optimizer(problem, strategy=strategy_factory())
+    optimizer = Optimizer(problem, strategy=strategy_factory())
     _fill_defaults(optimizer, problem)
 
     strategy = optimizer.strategy
@@ -181,13 +181,13 @@ def test_omitted_strategy_children_have_the_expected_defaults(
 
 def test_omitted_and_explicit_none_have_distinct_meanings() -> None:
     problem = _problem()
-    omitted = driving.Optimizer(problem)
+    omitted = Optimizer(problem)
     _fill_defaults(omitted, problem)
     assert isinstance(omitted.initializer, LHS)
     assert isinstance(omitted.termination, Termination)
     assert omitted._omitted_components == set()
 
-    explicit = driving.Optimizer(
+    explicit = Optimizer(
         problem,
         strategy=IndividualBased(0.1),
         initializer=None,
@@ -201,7 +201,7 @@ def test_omitted_and_explicit_none_have_distinct_meanings() -> None:
 
 def test_inner_omitted_termination_is_refused_with_its_position() -> None:
     problem = _problem()
-    inner = driving.Optimizer(
+    inner = Optimizer(
         problem,
         strategy=IndividualBased(0.4),
         initializer=Random(6, 4),
@@ -218,7 +218,7 @@ def test_inner_omitted_termination_is_refused_with_its_position() -> None:
     assert container.initializer is None
     assert container.termination is None
 
-    explicit_inner = driving.Optimizer(
+    explicit_inner = Optimizer(
         problem,
         strategy=IndividualBased(0.4),
         initializer=None,
@@ -240,7 +240,7 @@ def test_default_sizes_follow_the_placed_comparator_reference_points() -> None:
         aligns_population_to_reference_points = True
 
     problem = _problem()
-    optimizer = driving.Optimizer(
+    optimizer = Optimizer(
         problem,
         strategy=IndividualBased(0.1),
         comparator=_ReferencePointComparator(),
@@ -255,7 +255,7 @@ def test_nsga3_defaults_align_population_and_archive_to_reference_points() -> No
     points = np.asarray(
         [[1.0, 0.0], [0.8, 0.2], [0.6, 0.4], [0.4, 0.6], [0.2, 0.8], [0.0, 1.0]]
     )
-    optimizer = driving.Optimizer(
+    optimizer = Optimizer(
         problem,
         strategy=IndividualBased(0.1),
         comparator=NSGA3(points),
@@ -269,7 +269,7 @@ def test_nsga3_defaults_align_population_and_archive_to_reference_points() -> No
 
 def test_filled_defaults_are_reported_by_preparation_provenance() -> None:
     problem = _problem()
-    optimizer = driving.Optimizer(problem)
+    optimizer = Optimizer(problem)
     _fill_defaults(optimizer, problem)
     _, diagnostics = preparation_diagnostics(optimizer, problem)
     selected = {
@@ -298,7 +298,7 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
     second_problem = _biobjective_problem()
     shared = IndividualBased(0.1)
 
-    first = driving.Optimizer(first_problem, strategy=shared)
+    first = Optimizer(first_problem, strategy=shared)
     _fill_defaults(first, first_problem)
     assert shared.algorithm is None
     assert first.strategy is not shared
@@ -307,7 +307,7 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
         for name, *_ in getattr(shared, "_default_component_provenance", ())
     )
 
-    second = driving.Optimizer(second_problem, strategy=shared)
+    second = Optimizer(second_problem, strategy=shared)
     _fill_defaults(second, second_problem)
     assert shared.algorithm is None
     assert second.strategy is not shared
@@ -317,15 +317,15 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
     assert first.strategy.acquisition is not second.strategy.acquisition
     assert "direction" not in first_acquisition["params"]
 
-    fresh = driving.Optimizer(second_problem, strategy=IndividualBased(0.1))
+    fresh = Optimizer(second_problem, strategy=IndividualBased(0.1))
     _fill_defaults(fresh, second_problem)
     assert second_acquisition == _normalized(to_spec(fresh.strategy.acquisition))
 
 
 def test_independent_optimizers_receive_independent_default_comparators() -> None:
     problem = _biobjective_problem()
-    first = driving.Optimizer(problem)
-    second = driving.Optimizer(problem)
+    first = Optimizer(problem)
+    second = Optimizer(problem)
 
     _fill_defaults(first, problem)
     _fill_defaults(second, problem)

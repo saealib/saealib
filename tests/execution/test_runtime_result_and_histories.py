@@ -24,7 +24,7 @@ from saealib.callback import (
 )
 from saealib.evaluator import EvaluationStatus, Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random
 from saealib.population import Population
 from saealib.result import Result

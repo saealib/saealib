@@ -67,8 +67,8 @@ from saealib.execution._ledger import (
     PlannedEvaluation,
 )
 from saealib.execution.commit import _CloseRequestedError
-from saealib.execution.driving import StepStatus
 from saealib.execution.observation import _ReadOnlyCollection
+from saealib.execution.step_status import StepStatus
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import InequalityConstraint, Problem
 from saealib.strategy import Proposal

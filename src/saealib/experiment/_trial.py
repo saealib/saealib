@@ -18,7 +18,7 @@ from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_TABLES
 
 if TYPE_CHECKING:
-    from saealib.execution.driving import Optimizer
+    from saealib.execution.optimizer import Optimizer
     from saealib.result import Result
 
 ARCHIVE_FILE = "archive.csv"

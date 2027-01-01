@@ -341,7 +341,7 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
         _mark_framework_default_comparator,
     )
     from saealib.component._bindings import _binding_of
-    from saealib.execution.driving import (
+    from saealib.execution.optimizer import (
         _declare_required_comparator,
         _set_comparator_default_provenance,
         _written_comparator_parameters,

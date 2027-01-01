@@ -19,7 +19,7 @@ from saealib.callback import (
     SurrogateStartEvent,
 )
 from saealib.execution import _event_translation as event_translation
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 def test_role_events_are_built_only_for_registered_handlers(

@@ -179,6 +179,9 @@ from saealib.execution._optimization_parts import (
     position_problems,
 )
 from saealib.execution._random_streams import _RandomStreams
+from saealib.execution._row_recording import (
+    _intake,
+)
 from saealib.execution.commit import (
     _POPULATION_TARGET,
     ReplaceComponent,
@@ -208,13 +211,6 @@ from saealib.execution.commit import (
     _value_key,
     same_evaluated_problem,
 )
-from saealib.execution.driving import (
-    Optimizer,
-    StepStatus,
-    _bind_optimizer_runtime,
-    _initial_replicates,
-    _intake,
-)
 from saealib.execution.history import (
     SUPPORTED_HISTORY_TABLES,
     History,
@@ -225,7 +221,15 @@ from saealib.execution.observation import (
     immutable_seed,
     problem_facts,
 )
+from saealib.execution.optimizer import (
+    Optimizer,
+    _bind_optimizer_runtime,
+    _initial_replicates,
+)
 from saealib.execution.preparation._components import _required_component_diagnostics
+from saealib.execution.step_status import (
+    StepStatus,
+)
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )
@@ -4839,7 +4843,7 @@ class _Optimization:
                         )
                 record_archive_alias(source_id, archive_target)
                 continue
-            from saealib.execution.driving import _intake
+            from saealib.execution._row_recording import _intake
 
             _intake(
                 row,

@@ -568,7 +568,7 @@ def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> N
         _arrival_true_rows,
         _copy_collection,
     )
-    from saealib.execution.driving import _intake
+    from saealib.execution._row_recording import _intake
 
     rows = _arrival_true_rows(arrival)
     population = values["population"]

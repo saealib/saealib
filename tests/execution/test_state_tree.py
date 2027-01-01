@@ -27,8 +27,8 @@ from saealib import (
 from saealib.comparator import SingleObjective
 from saealib.core import ComponentTree, Position, ProblemView
 from saealib.evaluator import Serial
-from saealib.execution.driving import StepStatus
 from saealib.execution.islands import Islands
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random
 
 

@@ -133,7 +133,7 @@ def test_old_optimizer_form_preset_converts_names_and_keyword() -> None:
     converted = _migration._converted_preset_document(old)
 
     optimizer = converted["optimizer"]
-    assert optimizer["type"] == "execution.driving.Optimizer"
+    assert optimizer["type"] == "execution.optimizer.Optimizer"
     strategy = optimizer["params"]["strategy"]
     assert strategy["type"] == "strategy.IndividualBased"
     assert strategy["params"]["feedback"] == {
@@ -141,6 +141,23 @@ def test_old_optimizer_form_preset_converts_names_and_keyword() -> None:
         "params": {},
     }
     assert "feedback_builder" not in strategy["params"]
+
+
+def test_old_public_driving_paths_convert_to_the_split_modules() -> None:
+    assert (
+        _migration._migrated_path("saealib.execution.driving.Optimizer")
+        == "saealib.execution.optimizer.Optimizer"
+    )
+    assert (
+        _migration._migrated_path("saealib.execution.driving.StepStatus")
+        == "saealib.execution.step_status.StepStatus"
+    )
+    old = {
+        "schema_version": 3,
+        "optimizer": {"type": "execution.driving.Optimizer", "params": {}},
+    }
+    converted = _migration._converted_preset_document(old)
+    assert converted["optimizer"]["type"] == "execution.optimizer.Optimizer"
 
 
 def test_literal_user_data_and_shared_values_are_not_rewritten() -> None:

@@ -26,7 +26,7 @@ from saealib.component.parameters import runtime_parameters
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.population import PopulationAttribute
 from saealib.problem import InequalityConstraint
 

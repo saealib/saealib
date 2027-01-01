@@ -52,11 +52,13 @@ from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._optimization_parts import _optimization_parts
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
-    StepStatus,
 )
 from saealib.execution.preparation import _problem_checks, preparation_diagnostics
+from saealib.execution.step_status import (
+    StepStatus,
+)
 from saealib.initializer import Genome
 from saealib.initializer import Random as DrivenRandom
 from saealib.repair import Gradient

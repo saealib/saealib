@@ -58,7 +58,7 @@ from saealib.callback import (
     GenerationEndEvent,
     GenerationStartEvent,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.population import Population
 from saealib.strategy import OptimizationStrategy, Proposal
 from saealib.surrogate import Surrogate

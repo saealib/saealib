@@ -23,7 +23,7 @@ from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._random_streams import _derive_stream
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 def _box(first: Any = None, **options: Any) -> Any:

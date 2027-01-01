@@ -20,7 +20,7 @@ from saealib.component._bindings import _binding_of
 from saealib.component.base import Component
 from saealib.core import Position, build_tree, capture_configuration
 from saealib.diagnostics import ContractPath, Severity
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import validate_preparation
 from saealib.mutation import (
     Post,

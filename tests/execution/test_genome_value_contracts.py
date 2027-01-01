@@ -25,7 +25,7 @@ from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
 from saealib.execution._ledger import _EvaluationLedger
 from saealib.execution._random_streams import _RandomStreams
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Genome
 from saealib.population.genome import DenseVectorBatch, VariableLengthBatch
 from saealib.strategy.direct import SteadyState

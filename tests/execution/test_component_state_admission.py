@@ -27,7 +27,7 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 class Unsavable(NamedChildComponent):

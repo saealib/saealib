@@ -18,7 +18,7 @@ from saealib import (
 from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Initializer
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.strategy import Direct

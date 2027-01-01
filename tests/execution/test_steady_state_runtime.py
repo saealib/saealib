@@ -41,8 +41,10 @@ from saealib.execution._ledger import (
     PlannedEvaluation,
 )
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.feedback import (

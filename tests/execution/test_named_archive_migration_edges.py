@@ -25,7 +25,7 @@ from saealib.algorithm.base import Algorithm
 from saealib.component import Component
 from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError, ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Initializer
 from saealib.population import Population, PopulationAttribute
 from saealib.strategy import Direct

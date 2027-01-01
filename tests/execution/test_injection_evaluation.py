@@ -52,7 +52,7 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     OBJECTIVE_SOURCE_CODES,
 )

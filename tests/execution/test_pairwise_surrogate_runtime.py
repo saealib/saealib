@@ -16,8 +16,10 @@ from saealib.acquisition import (
 from saealib.comparator import SingleObjective
 from saealib.evaluator import Serial
 from saealib.execution._bindings import _fill_defaults
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.feedback import (

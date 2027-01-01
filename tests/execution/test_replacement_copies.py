@@ -40,7 +40,7 @@ from saealib.comparator.dominator import Epsilon
 from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random
 from saealib.mutation import Uniform
 from saealib.strategy import Direct

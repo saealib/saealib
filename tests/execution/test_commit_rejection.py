@@ -41,7 +41,7 @@ from saealib.exceptions import (
 )
 from saealib.execution import commit as commit_module
 from saealib.execution.commit import MISSING, ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.population import PopulationAttribute
 from saealib.problem import ViolationAggregator
 

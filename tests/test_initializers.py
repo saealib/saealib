@@ -185,7 +185,7 @@ def test_a_builtin_initializer_round_trips_through_a_spec_and_a_pickle(initializ
 
 @pytest.mark.parametrize("initializer_type", [Random, Sobol, LHS])
 def test_driven_initializer_sizes_and_bounds(checked_runtime, initializer_type):
-    from saealib.execution.driving import Optimizer
+    from saealib.execution.optimizer import Optimizer
     from saealib.strategy import IndividualBased
 
     algorithm = GA(
@@ -211,7 +211,7 @@ def test_driven_initializer_sizes_and_bounds(checked_runtime, initializer_type):
 
 
 def test_driven_initializer_seed_reproducibility(checked_runtime):
-    from saealib.execution.driving import Optimizer
+    from saealib.execution.optimizer import Optimizer
     from saealib.strategy import IndividualBased
 
     def run_once():

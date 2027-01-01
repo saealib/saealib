@@ -22,7 +22,7 @@ from saealib.algorithm.base import Algorithm
 from saealib.callback import PostAskEvent
 from saealib.component import Component
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Genome, Initializer
 from saealib.population import (
     PermutationBatch,

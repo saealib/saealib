@@ -39,11 +39,13 @@ if TYPE_CHECKING:
         _HistoryEntry,
         _Runtime,
     )
-    from saealib.execution.driving import (
+    from saealib.execution.observation import OptimizationState
+    from saealib.execution.optimizer import (
         Optimizer,
+    )
+    from saealib.execution.step_status import (
         StepStatus,
     )
-    from saealib.execution.observation import OptimizationState
 
 __all__ = ["Runtime"]
 
@@ -71,7 +73,7 @@ class Runtime:
     A runtime drives the run's copy of the optimizer.  It evaluates nothing
     until :meth:`step`, :meth:`iterate`, or :meth:`run` asks the run to
     advance, and it exposes the run's callback manager and optimizer copy.
-    Create it with :meth:`saealib.execution.driving.Optimizer.create_runtime`;
+    Create it with :meth:`saealib.execution.optimizer.Optimizer.create_runtime`;
     users do not construct it directly.
 
     Attributes

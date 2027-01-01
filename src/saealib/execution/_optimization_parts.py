@@ -10,7 +10,7 @@ from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.component.tree import ComponentTree
-from saealib.execution.driving import OPTIMIZATION_ROLE
+from saealib.execution.optimizer import OPTIMIZATION_ROLE
 
 
 @dataclass(frozen=True)

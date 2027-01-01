@@ -22,7 +22,7 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.algorithm import GA
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import ComparatorWorstFallback
 from saealib.initializer import Initializer
 from saealib.population import Population

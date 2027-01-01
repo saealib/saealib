@@ -14,7 +14,7 @@ from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.core import ProblemView
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     ComparatorWorstFallback,
     Mixed,

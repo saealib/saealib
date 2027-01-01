@@ -38,7 +38,7 @@ from saealib.evaluator import (
     Async,
     Serial,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 PROBLEMS = st.sampled_from(("shared", "derived", "other"))
 

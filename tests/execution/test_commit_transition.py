@@ -28,7 +28,7 @@ from saealib.execution._random_streams import (
     _normalize_seed,
 )
 from saealib.execution.commit import MISSING, ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.population import PopulationAttribute
 from saealib.transition import (
     Chain,

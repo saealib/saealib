@@ -14,7 +14,7 @@ from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import PSO
 from saealib.core import OptimizationState
 from saealib.crossover import BLXAlpha, Order
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.initializer import (
     Genome,
     Random,

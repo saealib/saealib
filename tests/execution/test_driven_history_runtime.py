@@ -41,7 +41,7 @@ from saealib.callback import GenerationEndEvent
 from saealib.evaluation_planner import Repeated
 from saealib.evaluator import Serial
 from saealib.exceptions import ReplacementRejectedError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random
 from saealib.result import _result_from_observation
 from saealib.strategy import GenerationBased

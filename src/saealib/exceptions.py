@@ -41,7 +41,7 @@ class StalePlanError(ValidationError):
 class ConfigurationError(SaealibError, ValueError):
     """Raised when an optimizer configuration is invalid.
 
-    :class:`~saealib.execution.driving.Optimizer` raises this error at run
+    :class:`~saealib.execution.optimizer.Optimizer` raises this error at run
     time.
 
     Attributes

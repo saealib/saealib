@@ -11,7 +11,7 @@ import numpy as np
 from _support.driven_runtimes import scripted_runtime
 from _support.strategy_nodes import ScriptedStrategy
 
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.problem.constraint import InequalityConstraint
 from saealib.repair import Gradient
 from saealib.surrogate.per_objective import PerObjective as _SurrogatePerObjective

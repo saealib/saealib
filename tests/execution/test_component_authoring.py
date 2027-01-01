@@ -46,8 +46,8 @@ from saealib.component.roles import ParameterSpec, Role, RoleMethod
 from saealib.core import Position, RoleCallEvent
 from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import StepStatus
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import (
     LHS,
     Random,

@@ -36,7 +36,7 @@ from saealib.evaluator import (
     Joblib,
     Serial,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import OBJECTIVE_SOURCE_CODES, TrueOnly
 from saealib.initializer import LHS, Initializer
 from saealib.mutation import Uniform

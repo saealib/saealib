@@ -20,7 +20,7 @@ from _support.state_checks import mark_predicted_rows as _predicted
 from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.transition import (
     EvaluatedRows,
     EvaluateRows,

@@ -19,7 +19,7 @@ from saealib import (
 from saealib.algorithm import GenomeGA
 from saealib.crossover import Order
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Genome
 from saealib.mutation import Swap
 from saealib.parent_selection import Sequential

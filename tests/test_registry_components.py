@@ -212,7 +212,7 @@ BUILTIN_REGISTRY_NAMES = (
     "evaluation_planner.Repeated",
     "evaluation_planner.TopK",
     "execution.Islands",
-    "execution.driving.Optimizer",
+    "execution.optimizer.Optimizer",
     "feedback.ComparatorWorstFallback",
     "feedback.Mixed",
     "feedback.NoFeedback",

@@ -49,7 +49,7 @@ from saealib.evaluator import (
 )
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import (
     LHS,
     Random,

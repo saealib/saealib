@@ -21,7 +21,7 @@ from saealib.evaluator import (
     Serial,
 )
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.feedback import (
     ComparatorWorstFallback,
     FallbackPolicy,

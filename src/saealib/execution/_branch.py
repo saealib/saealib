@@ -37,7 +37,7 @@ from saealib.execution._random_streams import (
     _RandomStreams,
 )
 from saealib.execution.commit import _check_child_problem, _refuses_injected_rows
-from saealib.execution.driving import Optimizer, StepStatus
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import (
     _checks,
     _configuration_error,
@@ -48,6 +48,7 @@ from saealib.execution.runtime import (
     _pin_problem,
     _pin_reachable_problems,
 )
+from saealib.execution.step_status import StepStatus
 from saealib.population import Population
 from saealib.problem import Problem
 from saealib.problem.view import _unwrap_problem

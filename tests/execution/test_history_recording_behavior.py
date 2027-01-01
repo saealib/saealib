@@ -20,7 +20,7 @@ from saealib.evaluator import (
     EvaluationResult,
     Evaluator,
 )
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Random
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential

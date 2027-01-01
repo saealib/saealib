@@ -22,7 +22,7 @@ from saealib import (
     max_gen,
     runtime_parameters,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random
 from saealib.surrogate.accuracy_evaluator import KFold
 from saealib.surrogate.manager import Global

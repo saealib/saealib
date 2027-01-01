@@ -28,7 +28,7 @@ from saealib.core import (
 )
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.problem import Problem
 
 

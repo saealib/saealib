@@ -42,7 +42,7 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Initializer
 from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament

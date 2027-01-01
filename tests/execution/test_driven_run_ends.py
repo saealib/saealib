@@ -29,11 +29,13 @@ from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,
 )
-from saealib.execution.driving import (
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
 from saealib.initializer import Initializer, Random
 from saealib.population import Population
 from saealib.problem import Problem

@@ -44,7 +44,7 @@ from saealib.exceptions import (
 from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution._ledger import PlannedEvaluation
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.registry import build, to_spec
 from saealib.strategy import Direct
 
@@ -248,7 +248,7 @@ def test_optimizer_form_preset_with_fidelity_planner_is_refused(
     preset = {
         "schema_version": 2,
         "optimizer": {
-            "type": "execution.driving.Optimizer",
+            "type": "execution.optimizer.Optimizer",
             "params": {
                 "strategy": {
                     "type": "strategy.Direct",
@@ -302,7 +302,7 @@ def test_from_problem_file_with_optimizer_form_fidelity_preset_is_refused(
     preset = {
         "schema_version": 2,
         "optimizer": {
-            "type": "execution.driving.Optimizer",
+            "type": "execution.optimizer.Optimizer",
             "params": {
                 "strategy": {
                     "type": "strategy.Direct",

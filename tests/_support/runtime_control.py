@@ -10,7 +10,7 @@ import numpy as np
 from _support.component_fixtures import WriteRecordingComponent
 from _support.sticky import StickyList
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.transition import (
     EvaluatedRows,
     EvaluateRows,

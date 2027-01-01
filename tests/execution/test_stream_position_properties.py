@@ -14,7 +14,7 @@ from saealib import (
 )
 from saealib.component import Component
 from saealib.evaluator import EvaluationResult, Evaluator
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import LHS
 from saealib.strategy import OptimizationStrategy, Proposal
 

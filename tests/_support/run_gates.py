@@ -18,7 +18,7 @@ from saealib import (
     SetParameter,
 )
 from saealib.evaluator import Async
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 WAIT = 5.0
 

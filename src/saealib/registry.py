@@ -91,7 +91,7 @@ _BUILTIN_REGISTRY: dict[str, str] = {
     "evaluation_planner.Repeated": "saealib.evaluation_planner",
     "evaluation_planner.TopK": "saealib.evaluation_planner",
     "execution.Islands": "saealib.execution",
-    "execution.driving.Optimizer": "saealib.execution.driving",
+    "execution.optimizer.Optimizer": "saealib.execution.optimizer",
     "feedback.ComparatorWorstFallback": "saealib.feedback",
     "feedback.Mixed": "saealib.feedback",
     "feedback.NoFeedback": "saealib.feedback",
@@ -832,7 +832,7 @@ def _constructor_spec(
     position: Position | None = None,
     policy: Any = None,
 ) -> dict[str, Any]:
-    from saealib.execution.driving import Optimizer as _Optimizer
+    from saealib.execution.optimizer import Optimizer as _Optimizer
 
     cls = type(obj)
     type_name = _find_registered_name(cls) or _dotted_path(cls)

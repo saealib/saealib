@@ -23,7 +23,7 @@ import saealib.mutation as _sl_mutation
 from saealib.crossover import Crossover
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.mutation import Mutation
 from saealib.surrogate import (
     ComparisonSurrogate,

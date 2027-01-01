@@ -29,7 +29,7 @@ from saealib.evaluation_planner import (
     Ratio,
     TopK,
 )
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import (
     preparation_diagnostics,
     validate_preparation,

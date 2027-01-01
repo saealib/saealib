@@ -19,7 +19,7 @@ from saealib.execution._bindings import (
     _default_acquisition_spec,
     _strategy_accepts_slot,
 )
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.initializer import LHS
 from saealib.problem import Problem
 from saealib.result import Result

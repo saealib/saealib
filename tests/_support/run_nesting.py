@@ -24,7 +24,7 @@ from saealib import (
     Islands,
 )
 from saealib.evaluator import Async
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 GENERATIONS = 2
 

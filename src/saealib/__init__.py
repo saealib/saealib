@@ -40,8 +40,8 @@ from saealib.exceptions import (
     SaealibError,
     ValidationError,
 )
-from saealib.execution.driving import Optimizer
 from saealib.execution.islands import Islands
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.runtime import Runtime
 from saealib.feedback import FeedbackResult
 from saealib.indicators import hypervolume, hypervolume_contributions

@@ -25,8 +25,8 @@ from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
 from saealib.execution import Runtime as ExecutionRuntime
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import Optimizer
 from saealib.execution.islands import Islands
+from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Random
 from saealib.population import Population
 from saealib.problem import Problem

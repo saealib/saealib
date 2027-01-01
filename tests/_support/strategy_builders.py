@@ -19,7 +19,7 @@ from saealib.core import Position
 from saealib.crossover import BLXAlpha, Order
 from saealib.crossover.crossover import Crossover
 from saealib.diagnostics import Severity
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.initializer import Random
 from saealib.mutation import (

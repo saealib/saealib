@@ -30,7 +30,7 @@ from saealib.evaluation_planner import Repeated
 from saealib.evaluator import Serial
 from saealib.execution._driver import _columns
 from saealib.execution._optimization_parts import _optimization_parts
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import validate_preparation
 from saealib.feedback import Predicted
 from saealib.mutation import Swap

@@ -99,7 +99,7 @@ from saealib import (
     ReplaceComponent,
     max_fe,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 problem = Problem(
     lambda x: float(sum(v * v for v in x)),

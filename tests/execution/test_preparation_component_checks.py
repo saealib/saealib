@@ -30,7 +30,7 @@ from saealib.evaluator import (
     Evaluator,
     Serial,
 )
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import (
     validate_preparation,
 )

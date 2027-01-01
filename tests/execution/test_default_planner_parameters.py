@@ -19,7 +19,7 @@ from saealib.evaluation_planner import (
     TopK,
 )
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential

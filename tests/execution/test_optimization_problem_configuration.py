@@ -39,11 +39,13 @@ from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._optimization_parts import _explicit_problem
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
-    StepStatus,
 )
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.execution.step_status import (
+    StepStatus,
+)
 from saealib.initializer import Random
 from saealib.strategy.direct import Direct
 

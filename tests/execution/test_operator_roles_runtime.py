@@ -21,7 +21,7 @@ from saealib.crossover import (
 )
 from saealib.exceptions import ConfigurationError
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.mutation import Uniform
 
 CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4]])

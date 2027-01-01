@@ -15,11 +15,11 @@ from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
-from saealib.execution import driving
 from saealib.execution._bindings import _fill_defaults
 from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.optimizer import Optimizer
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random
 from saealib.mutation import Uniform
 from saealib.parent_selection import Sequential
@@ -58,7 +58,7 @@ def _ga(selection: Sequential | None = None) -> GA:
 
 
 def _runtime(problem: Problem) -> _Runtime:
-    root = driving.Optimizer(
+    root = Optimizer(
         problem,
         strategy=IndividualBased(0.4),
         initializer=Random(6, 4),

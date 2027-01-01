@@ -21,8 +21,8 @@ from saealib.crossover.crossover import Crossover
 from saealib.evaluator import EvaluationQuery
 from saealib.exceptions import ValidationError
 from saealib.execution._driver import _copy_collection
-from saealib.execution.driving import Optimizer as DrivenOptimizer
-from saealib.execution.driving import StepStatus
+from saealib.execution.optimizer import Optimizer as DrivenOptimizer
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Genome
 from saealib.initializer import Random as DrivenRandomInitializer
 from saealib.mutation.mutation import Mutation

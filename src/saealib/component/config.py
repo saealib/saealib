@@ -802,7 +802,7 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
                 )
             keywords.update(supplied)
     rebuilt = cls(*arguments, **keywords)
-    from saealib.execution.driving import Optimizer
+    from saealib.execution.optimizer import Optimizer
 
     if isinstance(component, Optimizer):
         held = getattr(component, "_shared_values", None)

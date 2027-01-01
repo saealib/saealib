@@ -33,7 +33,7 @@ from saealib.exceptions import (
     TrialRollbackError,
 )
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 def _target(command: Any) -> tuple[str, str]:

@@ -23,7 +23,7 @@ from _support.strategy_nodes import ScriptedStrategy
 
 from saealib.acquisition.ehvi import EHVI
 from saealib.acquisition.parego import ParEGO
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 MOO_PREDICTION = SurrogatePrediction(

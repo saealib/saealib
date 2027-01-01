@@ -14,11 +14,13 @@ from saealib.comparator import SingleObjective
 from saealib.evaluator import Serial
 from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import (
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
 from saealib.initializer import Random
 from saealib.population import Population
 from saealib.strategy import OptimizationStrategy, Proposal

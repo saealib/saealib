@@ -51,12 +51,12 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driving import Optimizer as DrivenOptimizer
-from saealib.execution.driving import StepStatus
+from saealib.execution.optimizer import Optimizer as DrivenOptimizer
 from saealib.execution.preparation import (
     preparation_diagnostics,
     validate_preparation,
 )
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import Random as DrivenRandom
 from saealib.parent_selection import Sequential
 from saealib.population import Population

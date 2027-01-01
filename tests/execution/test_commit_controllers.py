@@ -22,7 +22,7 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 
 
 def test_a_command_that_fails_acceptance_drops_that_controller_only() -> None:

@@ -61,7 +61,7 @@ class Repair(Component):
     """One repair step for a single candidate solution.
 
     A repair receives one solution and returns the repaired one.  Parts placed
-    on an :class:`~saealib.execution.driving.Optimizer` run in order, and the
+    on an :class:`~saealib.execution.optimizer.Optimizer` run in order, and the
     runtime then always clips the result to the bounds and rounds integer and
     categorical variables.
     """

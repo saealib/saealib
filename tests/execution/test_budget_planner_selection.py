@@ -24,7 +24,7 @@ from saealib.evaluation_planner import (
 )
 from saealib.evaluator import Serial
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import LHS
 from saealib.population import Population, PopulationAttribute
 from saealib.strategy import (

@@ -35,7 +35,7 @@ from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.problem import Problem
 
 _SHAPES = ("single", "multi", "split", "native_replicate", "metadata_replicate")

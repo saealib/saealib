@@ -18,7 +18,7 @@ from saealib import (
     SetParameter,
 )
 from saealib.exceptions import EvaluationFatalError, ReplacementRejectedError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.transition import (
     EvaluateRows,
     Transition,

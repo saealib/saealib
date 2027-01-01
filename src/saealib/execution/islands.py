@@ -22,12 +22,14 @@ from saealib.execution.commit import (
     refuses_injected_rows,
     same_evaluated_problem,
 )
-from saealib.execution.driving import (
+from saealib.execution.observation import OptimizationState
+from saealib.execution.optimizer import (
     OPTIMIZATION_ROLE,
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.observation import OptimizationState
 from saealib.population.population import _rows_with_value
 from saealib.problem import Problem
 from saealib.registry import register

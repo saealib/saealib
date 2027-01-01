@@ -7,7 +7,7 @@ import textwrap
 import pytest
 
 from saealib.exceptions import ValidationError
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 
 _PROBLEM = """
 import numpy as np

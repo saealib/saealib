@@ -12,7 +12,7 @@ from saealib import (
     max_fe,
 )
 from saealib.algorithm.pso import PSO
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.initializer import LHS
 from saealib.strategy import Direct
 

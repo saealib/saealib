@@ -25,8 +25,10 @@ from saealib.callback import InitialEvaluationStartEvent, RunStartEvent
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution._driver import _Runtime
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driving import (
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
 from saealib.initializer import Random

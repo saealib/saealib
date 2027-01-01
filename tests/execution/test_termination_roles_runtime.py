@@ -20,7 +20,7 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib.core import capture_configuration
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.problem import Problem
 from saealib.problem.constraint import InequalityConstraint
 from saealib.registry import to_spec

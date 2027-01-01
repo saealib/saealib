@@ -12,11 +12,13 @@ from _support.strategy_nodes import ScriptedStrategy
 from saealib import max_gen
 from saealib.core import Position
 from saealib.evaluator import Serial
-from saealib.execution.driving import (
+from saealib.execution.islands import Islands
+from saealib.execution.optimizer import (
     Optimizer,
+)
+from saealib.execution.step_status import (
     StepStatus,
 )
-from saealib.execution.islands import Islands
 from saealib.initializer import Random
 from saealib.population import Population
 from saealib.problem import Problem

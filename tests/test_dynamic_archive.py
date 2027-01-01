@@ -13,7 +13,7 @@ from saealib import (
 )
 from saealib.algorithm.pso import PSO
 from saealib.callback import GenerationStartEvent, logging_generation
-from saealib.execution.driving import Optimizer
+from saealib.execution.optimizer import Optimizer
 from saealib.initializer import Random
 from saealib.strategy import Direct
 

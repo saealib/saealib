@@ -35,7 +35,7 @@ from saealib.callback import (
     SurrogateEndEvent,
     SurrogateStartEvent,
 )
-from saealib.execution.driving import Optimizer as DrivenOptimizer
+from saealib.execution.optimizer import Optimizer as DrivenOptimizer
 from saealib.initializer import Random as DrivenRandom
 from saealib.strategy import (
     Direct,

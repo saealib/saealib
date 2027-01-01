@@ -56,7 +56,7 @@ from saealib.evaluator import (
     Serial,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.experiment import read_hdf5_trial, run_trial
 from saealib.initializer import (
     LHS,

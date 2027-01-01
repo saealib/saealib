@@ -39,7 +39,7 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driving import StepStatus
+from saealib.execution.step_status import StepStatus
 from saealib.initializer import (
     LHS,
     Random,

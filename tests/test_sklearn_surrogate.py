@@ -29,11 +29,7 @@ from saealib.execution._random_streams import (
 )
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
-from saealib.surrogate import SurrogatePrediction
-from saealib.surrogate.accuracy_evaluator import KFold
-from saealib.surrogate.manager import Global
-from saealib.surrogate.metric import RMSE
-from saealib.surrogate.sklearn_surrogate import (
+from saealib.surrogate import (
     SklearnClassificationSurrogate,
     SklearnLGBM,
     SklearnNN,
@@ -43,7 +39,11 @@ from saealib.surrogate.sklearn_surrogate import (
     SklearnSVCClassification,
     SklearnSVM,
     SklearnXGB,
+    SurrogatePrediction,
 )
+from saealib.surrogate.accuracy_evaluator import KFold
+from saealib.surrogate.manager import Global
+from saealib.surrogate.metric import RMSE
 
 # ---------------------------------------------------------------------------
 # Fixtures

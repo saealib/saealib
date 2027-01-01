@@ -25,10 +25,9 @@ from saealib.repair import (
     Gradient,
     Repair,
 )
-from saealib.surrogate import RBF, PerObjective
-from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate, Surrogate
-from saealib.surrogate.rbf_kernel import Gaussian
-from saealib.surrogate.sklearn_surrogate import (
+from saealib.surrogate import (
+    RBF,
+    PerObjective,
     SklearnClassificationSurrogate,
     SklearnGPR,
     SklearnLGBM,
@@ -40,6 +39,8 @@ from saealib.surrogate.sklearn_surrogate import (
     SklearnSVM,
     SklearnXGB,
 )
+from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate, Surrogate
+from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.torch_surrogate import Torch
 
 X = np.array(

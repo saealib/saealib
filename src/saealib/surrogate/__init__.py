@@ -11,14 +11,7 @@ import saealib.surrogate.training_set as training_set
 from saealib.surrogate._per_objective import PerObjective
 from saealib.surrogate._prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate._rbf import RBF
-from saealib.surrogate.base import (
-    ComparisonSurrogate,
-    PostFitComparison,
-    PostFitSurrogate,
-    RegressionSurrogate,
-    Surrogate,
-)
-from saealib.surrogate.sklearn_surrogate import (
+from saealib.surrogate._sklearn_surrogate import (
     SklearnClassificationSurrogate,
     SklearnGPR,
     SklearnLGBM,
@@ -29,6 +22,13 @@ from saealib.surrogate.sklearn_surrogate import (
     SklearnSVCClassification,
     SklearnSVM,
     SklearnXGB,
+)
+from saealib.surrogate.base import (
+    ComparisonSurrogate,
+    PostFitComparison,
+    PostFitSurrogate,
+    RegressionSurrogate,
+    Surrogate,
 )
 from saealib.surrogate.torch_surrogate import Torch
 

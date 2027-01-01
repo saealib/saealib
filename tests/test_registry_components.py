@@ -155,7 +155,7 @@ class TestSklearnSurrogateRoundTrip:
         from sklearn.gaussian_process.kernels import Matern
 
         from saealib.registry import to_spec
-        from saealib.surrogate.sklearn_surrogate import SklearnGPR
+        from saealib.surrogate import SklearnGPR
 
         original = SklearnGPR(kernel=Matern(nu=2.5), normalize_y=True)
         rebuilt = build(to_spec(original))

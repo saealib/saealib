@@ -1000,8 +1000,8 @@ class TestReferencePointComparisonSet:
     def test_e2e_global_surrogate_manager(self) -> None:
         """ReferencePointComparison works end-to-end with Global."""
         from saealib.acquisition import MeanPrediction
+        from saealib.surrogate import SklearnRFR
         from saealib.surrogate.manager import Global
-        from saealib.surrogate.sklearn_surrogate import SklearnRFR
 
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0])
         pop = _make_population_with_cv([0.0, 0.0, 0.0])

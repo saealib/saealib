@@ -9,8 +9,8 @@ from _support.component_fakes import archive_from_rows
 from _support.driven_runtimes import probe_context
 
 from saealib.execution.step_status import StepStatus
+from saealib.surrogate import SklearnSurrogate
 from saealib.surrogate.manager import Global
-from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
 
 
 def _run(*, fail_second: bool):

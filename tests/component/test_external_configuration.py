@@ -163,7 +163,7 @@ class ParamEstimator:
 def test_svr_settings_change_the_fingerprint_and_equal_settings_match() -> None:
     from sklearn.svm import SVR
 
-    from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
+    from saealib.surrogate import SklearnSurrogate
 
     first = _capture(SklearnSurrogate(SVR(C=1.0, kernel="linear")))
     second = _capture(SklearnSurrogate(SVR(C=2.0, kernel="linear")))
@@ -222,7 +222,7 @@ def test_a_nested_gpr_kernel_is_compared_and_round_trips_through_the_spec() -> N
     from sklearn.gaussian_process import GaussianProcessRegressor
     from sklearn.gaussian_process.kernels import RBF
 
-    from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
+    from saealib.surrogate import SklearnSurrogate
 
     two = GaussianProcessRegressor(kernel=RBF(length_scale=2.0), alpha=1e-6)
     three = GaussianProcessRegressor(kernel=RBF(length_scale=3.0), alpha=1e-6)
@@ -244,7 +244,7 @@ def test_a_nested_gpr_kernel_is_compared_and_round_trips_through_the_spec() -> N
 def test_a_svr_round_trips_with_the_same_type_and_parameters() -> None:
     from sklearn.svm import SVR
 
-    from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
+    from saealib.surrogate import SklearnSurrogate
 
     component = SklearnSurrogate(SVR(C=2.0, kernel="linear", epsilon=0.2))
     configuration = _capture(component)
@@ -261,7 +261,7 @@ def test_a_svr_round_trips_with_the_same_type_and_parameters() -> None:
 def test_a_classification_estimator_is_compared_and_round_trips() -> None:
     from sklearn.svm import SVC
 
-    from saealib.surrogate.sklearn_surrogate import SklearnClassificationSurrogate
+    from saealib.surrogate import SklearnClassificationSurrogate
 
     component = SklearnClassificationSurrogate(SVC(C=1.0, probability=True))
     first = _capture(component)
@@ -281,7 +281,7 @@ def test_unwritable_parameters_are_unverified_and_refused_by_to_spec() -> None:
     from sklearn.ensemble import RandomForestRegressor
     from sklearn.svm import SVR
 
-    from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
+    from saealib.surrogate import SklearnSurrogate
 
     def local_kernel(left: np.ndarray, right: np.ndarray) -> float:
         return float(np.dot(left, right))
@@ -357,7 +357,7 @@ def test_external_value_frames_use_their_full_tag_names() -> None:
 
 
 def test_estimator_parameters_with_cycles_capture_as_unverified() -> None:
-    from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
+    from saealib.surrogate import SklearnSurrogate
 
     values: list[Any] = [1]
     values.append(values)
@@ -372,7 +372,7 @@ def test_estimator_parameters_with_cycles_capture_as_unverified() -> None:
 def test_an_estimator_keyed_parameter_mapping_captures_without_crashing() -> None:
     from sklearn.svm import SVR
 
-    from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
+    from saealib.surrogate import SklearnSurrogate
 
     estimator = SVR()
     configuration = _capture(

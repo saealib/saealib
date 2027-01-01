@@ -40,7 +40,12 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
-from saealib.surrogate import RBF, SurrogatePrediction, _manager
+from saealib.surrogate import (
+    RBF,
+    SklearnRFCClassification,
+    SurrogatePrediction,
+    _manager,
+)
 from saealib.surrogate.accuracy_evaluator import (
     LOO,
     KFold,
@@ -59,7 +64,6 @@ from saealib.surrogate.metric import (
     SpearmanCorrelation,
 )
 from saealib.surrogate.rbf_kernel import Gaussian
-from saealib.surrogate.sklearn_surrogate import SklearnRFCClassification
 from saealib.surrogate.training_set import (
     ArchiveObjective,
     KNNConstraintObjective,

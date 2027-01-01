@@ -18,13 +18,12 @@ from saealib.comparator import SingleObjective
 from saealib.exceptions import ValidationError
 from saealib.problem import Problem, ViolationAggregator
 from saealib.repair import BoundReflect
-from saealib.surrogate import RBF
+from saealib.surrogate import RBF, SklearnRFCClassification
 from saealib.surrogate.manager import (
     Local,
     Pairwise,
 )
 from saealib.surrogate.rbf_kernel import Gaussian
-from saealib.surrogate.sklearn_surrogate import SklearnRFCClassification
 from saealib.transform import BoundsScaling
 
 

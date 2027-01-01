@@ -16,11 +16,16 @@ data types remain at the root.
 
 Old Python names have no working aliases: importing or reading one raises an
 error naming the new location. Saved presets are different: schema versions 1
-to 3, earlier component names, the moved `feedback_builder` key, and earlier
-experiment `history_channels` keys are converted once at the read boundary
-before validation. Saving writes the current form and `schema_version: 4`.
-String constants that were exported from the root are replaced by their literal
-values.
+to 3 are converted once at the read boundary before validation, including the
+component names used in those versions and the moved `feedback_builder`
+parameter on the strategy constructors that renamed it; earlier experiment
+`history_channels` keys are converted at the same read boundary. Schema version
+4 documents are used as written, and registered custom components keep their
+own names and parameters. Saving writes the current form and `schema_version: 4`.
+A standalone `Configuration.to_spec()` export has no schema version and
+`build_from_spec()` reads only current public class paths, so it is not converted
+and reports the current destination for an earlier name. String constants that
+were exported from the root are replaced by their literal values.
 
 The tables below are generated from the public API of the baseline commit and
 the current source. They cover changed public modules, names, paths, registry

@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 from saealib import TerminationCondition, load_preset
+from saealib.component import Component
+from saealib.crossover import SBX
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import to_spec
 
@@ -110,6 +112,126 @@ def test_old_preset_with_feedback_builder_keyword_loads(version: int) -> None:
     assert type(algorithm.parent_selection).__name__ == "Sequential"
     assert type(algorithm.survivor_selection).__name__ == "Truncation"
     assert isinstance(loaded["termination"], TerminationCondition)
+
+
+def test_current_preset_keeps_user_registered_component_name() -> None:
+    class User(Component):
+        def __init__(self, k: int = 5) -> None:
+            self.k = k
+
+    missing = object()
+    previous = _registry._REGISTRY.get("GA", missing)
+    try:
+        _registry.register("GA")(User)
+        spec = to_spec(User())
+        assert spec == {"type": "GA", "params": {"k": 5}}
+
+        loaded = load_preset({"schema_version": 4, "strategy": spec})
+
+        assert type(loaded["strategy"]) is User
+        assert loaded["strategy"].k == 5
+    finally:
+        if previous is missing:
+            _registry._REGISTRY.pop("GA", None)
+        else:
+            _registry._REGISTRY["GA"] = previous
+
+
+@pytest.mark.parametrize("version", [1, 3, 4])
+def test_registered_component_keeps_feedback_builder_parameter_in_presets(
+    version: int,
+) -> None:
+    class Custom(Component):
+        def __init__(self, feedback_builder: int = 0) -> None:
+            self.feedback_builder = feedback_builder
+
+    name = "PresetFeedbackParameter"
+    missing = object()
+    previous = _registry._REGISTRY.get(name, missing)
+    try:
+        _registry.register(name)(Custom)
+        if version == 1:
+            document = {
+                "schema_version": version,
+                "strategy": {"type": name, "params": {}},
+                "feedback_builder": 3,
+            }
+        else:
+            document = {
+                "schema_version": version,
+                "strategy": {
+                    "type": name,
+                    "params": {"feedback_builder": 3},
+                },
+            }
+
+        loaded = load_preset(document)
+
+        strategy = loaded["strategy"]
+        assert type(strategy) is Custom
+        assert strategy.feedback_builder == 3
+    finally:
+        if previous is missing:
+            _registry._REGISTRY.pop(name, None)
+        else:
+            _registry._REGISTRY[name] = previous
+
+
+def test_registered_component_keeps_both_feedback_parameters_when_given() -> None:
+    class Custom(Component):
+        def __init__(self, feedback_builder: int = 0, feedback: int = 0) -> None:
+            self.feedback_builder = feedback_builder
+            self.feedback = feedback
+
+    name = "PresetBothFeedbackParameters"
+    missing = object()
+    previous = _registry._REGISTRY.get(name, missing)
+    try:
+        _registry.register(name)(Custom)
+        loaded = load_preset(
+            {
+                "schema_version": 3,
+                "strategy": {
+                    "type": name,
+                    "params": {"feedback_builder": 3, "feedback": 4},
+                },
+            }
+        )
+
+        strategy = loaded["strategy"]
+        assert strategy.feedback_builder == 3
+        assert strategy.feedback == 4
+    finally:
+        if previous is missing:
+            _registry._REGISTRY.pop(name, None)
+        else:
+            _registry._REGISTRY[name] = previous
+
+
+def test_colliding_feedback_parameter_keys_keep_both_entries() -> None:
+    document = {
+        "schema_version": 3,
+        "termination": {"type": "max_fe", "params": {"value": 12}},
+        "strategy": {
+            "type": "IndividualBasedStrategy",
+            "params": {
+                "evaluation_ratio": 0.2,
+                "feedback_builder": {"type": "TrueOnlyFeedback", "params": {}},
+                "feedback": 3,
+            },
+        },
+    }
+
+    converted = _migration._converted_preset_document(document)
+    params = converted["strategy"]["params"]
+
+    assert params["feedback_builder"] == {
+        "type": "feedback.TrueOnly",
+        "params": {},
+    }
+    assert params["feedback"] == 3
+    with pytest.raises(ValidationError, match="feedback_builder"):
+        load_preset(document)
 
 
 def test_old_optimizer_form_preset_converts_names_and_keyword() -> None:
@@ -442,8 +564,10 @@ def test_transform_conversion_rewrites_nested_component_specs() -> None:
     assert surrogate["_registry_stage_metadata"] == {"type": "keep-me"}
 
 
-def test_literal_payload_with_nested_component_spec_is_not_rewritten() -> None:
+def test_literal_payload_keeps_keys_and_strings_but_migrates_nested_specs() -> None:
     literal = {
+        "type": "opaque",
+        "feedback_builder": "CrossoverSBX",
         "meta": {"type": "CrossoverSBX", "params": {"prob": 0.5}},
         "steps": [{"type": "LogTransform"}],
     }
@@ -460,9 +584,34 @@ def test_literal_payload_with_nested_component_spec_is_not_rewritten() -> None:
     converted = _migration._converted_preset_document(document)
 
     payload = converted["strategy"]["params"]["settings"]["value"]
-    assert payload == literal
+    assert payload == {
+        "type": "opaque",
+        "feedback_builder": "CrossoverSBX",
+        "meta": {"type": "saealib.crossover.SBX", "params": {"prob": 0.5}},
+        "steps": [{"type": "transform.Log"}],
+    }
     assert payload is not literal
     assert literal["meta"]["type"] == "CrossoverSBX"
+
+
+def test_escaped_mapping_in_earlier_preset_loads_nested_component() -> None:
+    operation = {
+        "type": "saealib.crossover.crossover.CrossoverSBX",
+        "params": {"prob": 0.9, "eta": 15, "prob_var": 0.5},
+    }
+    strategy = {
+        "type": "$literal",
+        "value": {"type": "opaque", "op": operation},
+    }
+
+    loaded = load_preset({"schema_version": 3, "strategy": strategy})
+
+    value = loaded["strategy"]
+    assert value["type"] == "opaque"
+    assert isinstance(value["op"], SBX)
+    assert value["op"].prob == pytest.approx(0.9)
+    assert value["op"].eta == 15
+    assert value["op"].prob_var == pytest.approx(0.5)
 
 
 def test_saved_experiment_key_conversion_is_owned_by_migration_module() -> None:

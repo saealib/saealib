@@ -157,7 +157,7 @@ spec内の値が入れ子のspecなら再帰的に構築します。
 `sl.termination.TerminationCondition`のように`_registry_spec`属性を持つクラスは、汎用のリフレクションではなくその属性を返します。
 これは`save_preset()`が使う経路です。
 `Optimizer`では`to_spec()`と`save_preset()`が共有値の初期値（実行中の値ではない）を書き、tupleと配列のdtype・shapeをYAMLを通して保ちます。`longdouble`または`clongdouble`の配列は、`shared_values_not_serializable`コードの`ConfigurationError`で拒否されます。自前のコンストラクタと共有値を持つ派生クラスでは保存時にそれを書く引数でもう1回実行し、同じ共有値を戻さなければ`shared_values_not_serializable`で拒否します。`shared`が空の場合や書けなかった引数が引数にある場合は検査を省くため（`fill`にはマーカーの位置をキーとして元の値を渡します）、構築後に変更された引数は読み込み後の共有値を変えることがあります。
-保存するプリセットYAMLは`schema_version: 4`を使います。`load_preset()`、`minimize()`、`maximize()`、実験設定は、保存されたスキーマバージョン1〜3を読み込み、検証の前に読み込み境界で、そのバージョンで使われていたコンポーネント名と`feedback_builder`キーを現在の名前に一度だけ置き換えます。その後の処理は現在の形と`save_preset()`が書く`$literal`ラッパーだけを扱います。プリセットの保存は常にスキーマバージョン4を書きます。直すのは名前だけで、変更された引数や振る舞いは従来どおり通常のエラーになります。
+保存するプリセットYAMLは`schema_version: 4`を使い、スキーマバージョン4の文書は書かれたまま使います。`load_preset()`、`minimize()`、`maximize()`、実験設定は、保存されたスキーマバージョン1〜3を読み込み、検証の前に読み込み境界で以前のコンポーネント名を一度だけ現在の名前に置き換えます。`feedback_builder`引数は、その引数を改名した戦略のコンストラクタだけで`feedback`に改名し、登録した独自コンポーネントは自分の名前と引数を保ちます。その後の処理は現在の形と`save_preset()`が書く`$literal`ラッパーだけを扱います。プリセットの保存は常にスキーマバージョン4を書きます。直すのは名前だけで、変更された引数や振る舞いは従来どおり通常のエラーになります。`Configuration.to_spec()`と`build_from_spec()`はスキーマバージョンを持たない別の単独のconfiguration出力で、現在の公開クラスパスだけを受け付け、以前のコンポーネント名は変換しません。
 
 ```python
 import saealib as sl

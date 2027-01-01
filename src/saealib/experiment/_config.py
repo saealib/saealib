@@ -348,7 +348,12 @@ def build_termination(spec: Mapping[str, Any]):
     conditions = []
     for name, value in spec.items():
         params = dict(value) if isinstance(value, Mapping) else [value]
-        conditions.append(build({"type": f"termination.{name}", "params": params}))
+        type_name = (
+            f"termination.{name}"
+            if name in {"max_fe", "max_gen", "max_steps", "f_target", "stalled"}
+            else name
+        )
+        conditions.append(build({"type": type_name, "params": params}))
     return Termination(*conditions)
 
 

@@ -39,6 +39,8 @@ _FLAT_CHILD_KEYS = (
     "evaluation_planner",
     "feedback",
 )
+_FEEDBACK_BUILDER_KEY = "feedback_builder"
+_FLAT_SCHEMA_CHILD_KEYS = (*_FLAT_CHILD_KEYS, _FEEDBACK_BUILDER_KEY)
 _FLAT_PRESET_KEYS = frozenset(
     {
         "schema_version",
@@ -46,6 +48,16 @@ _FLAT_PRESET_KEYS = frozenset(
         "termination",
         *_PASSTHROUGH_TOP_LEVEL_KEYS,
         *_FLAT_CHILD_KEYS,
+    }
+)
+_FLAT_SCHEMA_PRESET_KEYS = _FLAT_PRESET_KEYS | {_FEEDBACK_BUILDER_KEY}
+_FEEDBACK_PARAMETER_COMPONENTS = frozenset(
+    {
+        "strategy.Direct",
+        "strategy.GenerationBased",
+        "strategy.IndividualBased",
+        "strategy.PreSelection",
+        "strategy.SteadyState",
     }
 )
 _NESTED_PRESET_KEYS = frozenset(
@@ -1351,14 +1363,25 @@ def _moved_key(key: Any) -> Any:
     return key
 
 
-def _convert_params(params: Any) -> Any:
+def _uses_feedback_parameter(component_type: Any) -> bool:
+    if not isinstance(component_type, str):
+        return False
+    current = _current_registry_name(component_type)
+    return current.removeprefix("saealib.") in _FEEDBACK_PARAMETER_COMPONENTS
+
+
+def _convert_params(params: Any, component_type: Any) -> Any:
     if isinstance(params, Mapping):
+        renames_feedback = _uses_feedback_parameter(component_type)
         renamed = {}
         for key, value in params.items():
-            moved = _moved_key(key)
-            if moved != key and moved not in params:
-                renamed[moved] = _convert_value(value)
-            elif key == moved:
+            if (
+                renames_feedback
+                and key == _FEEDBACK_BUILDER_KEY
+                and "feedback" not in params
+            ):
+                renamed["feedback"] = _convert_value(value)
+            else:
                 renamed[key] = _convert_value(value)
         return renamed
     if isinstance(params, list):
@@ -1370,9 +1393,10 @@ def _convert_params(params: Any) -> Any:
 
 def _convert_component_spec(node: Mapping[str, Any]) -> dict[str, Any]:
     if _is_literal_wrapper(node):
+        payload = copy.deepcopy(node["value"])
         return {
             "type": "$literal",
-            "value": copy.deepcopy(node["value"]),
+            "value": {key: _convert_value(value) for key, value in payload.items()},
         }
     if "callable" in node and "type" not in node:
         callable_name = node["callable"]
@@ -1393,7 +1417,7 @@ def _convert_component_spec(node: Mapping[str, Any]) -> dict[str, Any]:
             if key == "type":
                 converted[key] = _current_registry_name(value)
             elif key == "params":
-                converted[key] = _convert_params(value)
+                converted[key] = _convert_params(value, node.get("type"))
             elif key == "_registry_stage_metadata":
                 converted[key] = value
             else:
@@ -1435,13 +1459,13 @@ def _default_strategy_spec() -> dict[str, Any]:
 def _nested_from_flat_keys(
     flat: Mapping[str, Any],
     nested: Mapping[str, Any] | None = None,
+    *,
+    child_keys: tuple[str, ...] = _FLAT_CHILD_KEYS,
 ) -> dict[str, Any]:
     """Map flat component keys into one nested strategy mapping."""
     merged = dict(nested or {})
     children = {
-        key: flat[key]
-        for key in _FLAT_CHILD_KEYS
-        if key in flat and flat[key] is not None
+        key: flat[key] for key in child_keys if key in flat and flat[key] is not None
     }
     if "termination" in flat:
         merged["termination"] = flat["termination"]
@@ -1452,7 +1476,7 @@ def _nested_from_flat_keys(
     if isinstance(strategy, Mapping) and not _is_unknown(strategy):
         params = strategy.get("params")
         if isinstance(params, Mapping):
-            for key in _FLAT_CHILD_KEYS:
+            for key in child_keys:
                 if key in params:
                     existing_children[key] = params[key]
     if "strategy" in flat and flat["strategy"] is not None:
@@ -1525,22 +1549,14 @@ def _converted_preset_document(document: Mapping[str, Any]) -> dict[str, Any]:
     if isinstance(version, bool) or not isinstance(version, int):
         raise ValidationError(f"Unsupported preset schema_version: {version!r}.")
     if version == 1:
-        renamed: dict[str, Any] = {}
-        for key, value in data.items():
-            moved = _moved_key(key)
-            if moved != key and moved not in data:
-                renamed[moved] = value
-            elif key == moved:
-                renamed[key] = value
-        data = renamed
-        unknown = set(data) - _FLAT_PRESET_KEYS
+        unknown = set(data) - _FLAT_SCHEMA_PRESET_KEYS
         if unknown:
             raise ValidationError(
                 f"Unknown preset key(s): {sorted(unknown)}. Allowed keys: "
-                f"{sorted(_FLAT_PRESET_KEYS)}."
+                f"{sorted(_FLAT_SCHEMA_PRESET_KEYS)}."
             )
         flat = {key: value for key, value in data.items() if key != "schema_version"}
-        nested = _nested_from_flat_keys(flat)
+        nested = _nested_from_flat_keys(flat, child_keys=_FLAT_SCHEMA_CHILD_KEYS)
         converted: dict[str, Any] = {}
         for key, value in nested.items():
             if key == "shared":
@@ -1548,7 +1564,9 @@ def _converted_preset_document(document: Mapping[str, Any]) -> dict[str, Any]:
             else:
                 converted[key] = _convert_component_value(value)
         return {"schema_version": PRESET_SCHEMA_VERSION, **converted}
-    if version in (2, 3, 4):
+    if version == 4:
+        return data
+    if version in (2, 3):
         return {
             "schema_version": PRESET_SCHEMA_VERSION,
             **_convert_document_body(data),

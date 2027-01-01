@@ -3,6 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from saealib import max_fe
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.experiment import (
     AlgorithmEntry,
@@ -10,6 +11,7 @@ from saealib.experiment import (
     TrialSpec,
     build_termination,
 )
+from saealib.registry import _REGISTRY, register
 
 PROBLEM_SOURCE = """
 import numpy as np
@@ -313,6 +315,23 @@ def test_build_termination_combines_conditions_with_or():
     assert len(termination.conditions) == 2
     with pytest.raises(ValidationError, match="at least one"):
         build_termination({})
+
+
+def test_build_termination_keeps_registered_and_dotted_condition_names():
+    name = "ExperimentConfiguredBudget"
+    try:
+        register(name)(max_fe)
+        terminations = (
+            build_termination({name: 12}),
+            build_termination({"saealib.max_fe": 12}),
+            build_termination({"termination.max_fe": 12}),
+        )
+    finally:
+        _REGISTRY.pop(name, None)
+
+    for termination in terminations:
+        assert len(termination.conditions) == 1
+        assert getattr(termination.conditions[0], "value") == 12
 
 
 def test_build_optimizer_applies_the_configured_termination(experiment_dir):

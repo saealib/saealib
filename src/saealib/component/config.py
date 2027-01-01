@@ -1797,6 +1797,8 @@ class Configuration:
             value is ``{"opaque": type name}``, an external value is
             ``{"external": descriptor}``, and every other value is one tagged
             mapping such as ``{"int": 1}`` or ``{"dict": [[key, value]]}``.
+            A configuration spec has no schema version and is separate from
+            saved presets: it accepts only current public class paths.
 
         Raises
         ------
@@ -2021,7 +2023,7 @@ def _import_symbol(identity: str) -> Any:
                 found = getattr(found, name)
         except AttributeError as error:
             raise ValidationError(
-                f"{identity!r} does not name an object of its module"
+                f"{identity!r} does not name an object of its module: {error}"
             ) from error
         return found
     raise ValidationError(f"{identity!r} does not name an importable module")
@@ -2240,7 +2242,9 @@ def build_from_spec(spec: Any) -> Component:
     ----------
     spec : dict
         Spec in the shape ``{"type": "module.QualName", "params": {name: value}}``
-        as `Configuration.to_spec` returns it.
+        as `Configuration.to_spec` returns it. A configuration spec has no
+        schema version and is separate from saved presets; it resolves only
+        current public class paths.
 
     Returns
     -------

@@ -15,4 +15,9 @@ related_layers: [layer3]
    saealib.Archive
    saealib.ParetoArchive
    saealib.PopulationAttribute
+   saealib.population.DenseVectorBatch
+   saealib.population.GenomeBatch
+   saealib.population.ObjectBatch
+   saealib.population.PermutationBatch
+   saealib.population.VariableLengthBatch
 ```

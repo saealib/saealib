@@ -10,8 +10,8 @@ related_layers: [layer3]
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.termination.Termination
-   saealib.termination.TerminationCondition
+   saealib.Termination
+   saealib.TerminationCondition
 ```
 
 ```{eval-rst}

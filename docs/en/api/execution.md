@@ -29,4 +29,5 @@ run lifecycle, controller registration, and commit-point commands.
    saealib.transition.EvaluateRows
    saealib.transition.EvaluatedRows
    saealib.transition.StagedColumns
+   saealib.execution.step_status.StepStatus
 ```

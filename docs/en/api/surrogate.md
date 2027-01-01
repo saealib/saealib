@@ -16,6 +16,9 @@ related_layers: [layer3]
    saealib.surrogate.RegressionSurrogate
    saealib.surrogate.ComparisonSurrogate
    saealib.SurrogatePrediction
+   saealib.surrogate.PostFitComparison
+   saealib.surrogate.PostFitSurrogate
+   saealib.PredictedQuantity
 ```
 
 ## Surrogate Managers
@@ -127,6 +130,8 @@ related_layers: [layer3]
    saealib.surrogate.training_set.PairwiseComparison
    saealib.surrogate.training_set.ReferencePointComparison
    saealib.surrogate.training_set.TopKBipartition
+   saealib.surrogate.training_set.F
+   saealib.surrogate.training_set.G
 ```
 
 ## Surrogate Switching

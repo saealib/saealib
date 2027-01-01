@@ -53,4 +53,5 @@ related_layers: [layer3]
    :nosignatures:
 
    saealib.algorithm.Pymoo
+   saealib.algorithm.DeapGenerateUpdate
 ```

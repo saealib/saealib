@@ -42,3 +42,15 @@ A custom Strategy subclasses `sl.strategy.OptimizationStrategy` and implements `
 
    saealib.Islands
 ```
+
+## Proposal types
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _autosummary
+   :nosignatures:
+
+   saealib.strategy.Progress
+   saealib.strategy.Proposal
+   saealib.strategy.ProposalResults
+```

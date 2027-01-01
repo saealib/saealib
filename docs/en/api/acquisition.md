@@ -13,6 +13,8 @@ related_layers: [layer3]
    :nosignatures:
 
    saealib.acquisition.AcquisitionFunction
+   saealib.AcquisitionResult
+   saealib.acquisition.PointwiseAcquisition
 ```
 
 ## Implementations
@@ -34,6 +36,11 @@ related_layers: [layer3]
    saealib.acquisition.EHVI
    saealib.acquisition.ParEGO
    saealib.acquisition.SMSEGO
+   saealib.acquisition.Composite
+   saealib.acquisition.InverseDensity
+   saealib.acquisition.MaximinDistance
+   saealib.acquisition.Novelty
+   saealib.acquisition.WinRate
 ```
 
 ```{eval-rst}

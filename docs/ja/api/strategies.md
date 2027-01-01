@@ -42,3 +42,15 @@ page_type: reference
 
    saealib.Islands
 ```
+
+## 提案型
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _autosummary
+   :nosignatures:
+
+   saealib.strategy.Progress
+   saealib.strategy.Proposal
+   saealib.strategy.ProposalResults
+```

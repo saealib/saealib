@@ -30,6 +30,7 @@ Evaluatorは、payloadが`GenomeBatch`（または密な配列）の`EvaluationR
    saealib.evaluator.PendingEvaluation
    saealib.evaluator.EvaluationErrorInfo
    saealib.evaluator.EvaluationLimits
+   saealib.evaluator.EvaluationStatus
 ```
 
 `sl.evaluator.Async`は別のEvaluatorを包む（または自身で評価する）ことができ、`max_workers`、`max_pending`、`timeout`、`retry_limit`、`on_failure`で送信する処理を制限します。
@@ -50,6 +51,8 @@ Evaluatorは、payloadが`GenomeBatch`（または密な配列）の`EvaluationR
    saealib.evaluation_planner.Repeated
    saealib.evaluation_planner.ReplicateSummary
    saealib.evaluation_planner.aggregate_replicates
+   saealib.evaluation_planner.Fidelity
+   saealib.evaluation_planner.FidelityPromotion
 ```
 
 `sl.evaluation_planner.Fidelity`と`sl.evaluation_planner.FidelityPromotion`は拒否に到達できるよう公開されていますが、このベータではそれらを含む設定は実行前に拒否されます。低い忠実度の段の値が答えとして返る可能性があり、評価関数を指定する新しい方法がこれらを置き換える予定です。

@@ -87,5 +87,9 @@ evaluation
 termination
 callbacks
 utils
+component
+controller
+diagnostics
+experiment
 ../references
 ```

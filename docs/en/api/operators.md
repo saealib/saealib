@@ -20,6 +20,9 @@ related_layers: [layer3]
    saealib.crossover.TwoPoint
    saealib.crossover.IntegerSBX
    saealib.crossover.Categorical
+   saealib.crossover.Deap
+   saealib.crossover.Order
+   saealib.crossover.Post
 ```
 
 ## Mutation
@@ -35,6 +38,10 @@ related_layers: [layer3]
    saealib.mutation.Gaussian
    saealib.mutation.IntegerUniform
    saealib.mutation.Categorical
+   saealib.mutation.Deap
+   saealib.mutation.Post
+   saealib.mutation.Sequence
+   saealib.mutation.Swap
 ```
 
 ## Selection

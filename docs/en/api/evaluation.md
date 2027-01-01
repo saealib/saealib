@@ -30,6 +30,7 @@ When `Problem.evaluation_adapter` is set, `sl.evaluator.Serial` calls `Evaluatio
    saealib.evaluator.PendingEvaluation
    saealib.evaluator.EvaluationErrorInfo
    saealib.evaluator.EvaluationLimits
+   saealib.evaluator.EvaluationStatus
 ```
 
 `sl.evaluator.Async` wraps another evaluator (or evaluates through itself) and limits submitted work with `max_workers`, `max_pending`, `timeout`, `retry_limit`, and `on_failure`.
@@ -50,6 +51,8 @@ A failure covers its own row: rows a request already computed are kept with thei
    saealib.evaluation_planner.Repeated
    saealib.evaluation_planner.ReplicateSummary
    saealib.evaluation_planner.aggregate_replicates
+   saealib.evaluation_planner.Fidelity
+   saealib.evaluation_planner.FidelityPromotion
 ```
 
 `sl.evaluation_planner.Fidelity` and `sl.evaluation_planner.FidelityPromotion` remain exported so the refusal is reachable, but any configuration that contains them is refused before a run in this beta: a lower fidelity level could be returned as the answer, and a new way to name evaluation functions will replace them.

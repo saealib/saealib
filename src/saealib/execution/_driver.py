@@ -6701,10 +6701,10 @@ def _archive_from_rows(base: Any, rows: Any, *, optimization: Any = None) -> Any
         }
         for name, column in columns.items():
             value = column[row]
-            if np.dtype(column.dtype).hasobject:
+            if np.dtype(column.dtype) == np.dtype(object):
                 entry[name] = _deepcopy_object_cell(value, name)
             else:
-                entry[name] = np.array(value, copy=True)
+                entry[name] = np.array(column[row, ...], copy=True)
         before = len(result)
         kept = result.add(entry)
         if (

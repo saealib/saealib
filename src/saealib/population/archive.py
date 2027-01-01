@@ -72,6 +72,7 @@ def _dtype_matches_declaration(dtype: np.dtype[Any], declared: np.dtype[Any]) ->
     declaration of the same kind and width; values that would narrow or change
     kind are refused.
     """
+    declared = np.empty(0, dtype=declared).dtype
     if dtype == declared:
         return True
     if dtype.kind in {"U", "S"} and declared.kind == dtype.kind:
@@ -112,7 +113,7 @@ def _validate_column_data(
         declared = np.dtype(attr.dtype)
         array = np.asarray(column)
         if declared == np.dtype(object):
-            if attr.shape and array.shape[1:] != attr.shape:
+            if array.shape[1:] != attr.shape:
                 raise ValidationError(f"invalid shape for archive column {key!r}")
             continue
         if array.dtype == np.dtype(object) or not _dtype_matches_declaration(

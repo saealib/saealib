@@ -2248,6 +2248,36 @@ def test_string_bytes_and_byte_swapped_columns_flow_through_archives_and_extract
         )
 
 
+def test_variable_length_string_columns_flow_through_archives(
+    checked_runtime: Any,
+) -> None:
+    string_dtype = getattr(getattr(np, "dtypes", None), "StringDType", None)
+    if string_dtype is None:
+        pytest.skip("NumPy 1.x has no StringDType")
+
+    class Named(DirectStrategy):
+        def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+            del problem
+            return [PopulationAttribute("operator", string_dtype(), (), default="")]
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=Named(2),
+        initializer=_RowsInitializer([[0.1, 0.2], [0.3, 0.4]]),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        for archive in (
+            observation.archives["main"],
+            observation.archives["pareto"],
+            observation.archives["evaluations"],
+        ):
+            assert archive.get_array("operator").dtype == string_dtype()
+            assert archive.get_array("operator").tolist() == [""] * len(archive)
+
+
 def test_mutable_object_cells_are_isolated_on_assignment_and_reads(
     checked_runtime: Any,
 ) -> None:

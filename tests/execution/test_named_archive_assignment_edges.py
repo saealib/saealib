@@ -323,6 +323,37 @@ def _mismatched_column_source(
             id="bool-dtype",
         ),
         pytest.param(
+            PopulationAttribute("tag", str, (), default=""),
+            PopulationAttribute("tag", np.dtype("U9"), (), default=""),
+            np.array(["crossover"], dtype="U9"),
+            "invalid dtype for archive column 'tag'",
+            id="bare-str-width",
+        ),
+        pytest.param(
+            PopulationAttribute("tag", bytes, (), default=b""),
+            PopulationAttribute("tag", np.dtype("S9"), (), default=b""),
+            np.array([b"crossover"], dtype="S9"),
+            "invalid dtype for archive column 'tag'",
+            id="bare-bytes-width",
+        ),
+        pytest.param(
+            PopulationAttribute(
+                "tag",
+                np.dtype("datetime64[s]"),
+                (),
+                default=np.datetime64("2000-01-01T00:00:00", "s"),
+            ),
+            PopulationAttribute(
+                "tag",
+                np.dtype("datetime64[D]"),
+                (),
+                default=np.datetime64("2000-01-01", "D"),
+            ),
+            np.array(["2020-01-01"], dtype="datetime64[D]"),
+            "invalid dtype for archive column 'tag'",
+            id="datetime-unit",
+        ),
+        pytest.param(
             PopulationAttribute("tag", np.float64, (2,), default=0.0),
             PopulationAttribute("tag", np.float64, (3,), default=0.0),
             np.array([[1.0, 2.0, 3.0]]),
@@ -396,6 +427,84 @@ def test_archive_assignment_refuses_mismatched_columns_like_row_insertion(
     with pytest.raises(ValidationError, match=message) as row_error:
         row_archive.add(entry)
     assert str(row_error.value) == message
+
+
+@pytest.mark.parametrize(
+    ("dtype", "value", "default"),
+    [
+        (str, "crossover", ""),
+        (bytes, b"crossover", b""),
+    ],
+)
+def test_archive_add_refuses_longer_values_in_unbounded_string_columns(
+    dtype: Any,
+    value: Any,
+    default: Any,
+) -> None:
+    archive = Archive(
+        [
+            PopulationAttribute("x", np.float64, (2,)),
+            PopulationAttribute("operator", dtype, (), default=default),
+        ],
+        4,
+    )
+    with pytest.raises(
+        ValidationError, match="invalid dtype for archive column 'operator'"
+    ):
+        archive.add(x=np.array([0.1, 0.2]), operator=value)
+    assert len(archive) == 0
+
+
+def test_archive_assignment_refuses_object_per_row_shape_for_scalar_declaration(
+    checked_runtime: Any,
+) -> None:
+    class Keeps(Algorithm):
+        writes = ("archives.elite",)
+
+        def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+            del problem
+            return [PopulationAttribute("tag", object, (), default=None)]
+
+        def ask(self, population, archive, *, n_offspring, comparator):
+            del archive, n_offspring, comparator
+            candidates = population.empty_like(capacity=2)
+            candidates.extend({"x": self.rng.random((2, 2))})
+            return candidates
+
+        def tell(self, population, offspring, feedback, *, comparator):
+            del population, feedback, comparator
+            rows = Population(
+                [
+                    PopulationAttribute("id", np.int64, (), default=-1),
+                    PopulationAttribute("x", np.float64, (2,)),
+                    PopulationAttribute("f", np.float64, (1,)),
+                    PopulationAttribute("tag", object, (3,), default=None),
+                ],
+                2,
+            )
+            rows.extend(
+                {
+                    "x": np.array(offspring.get_array("x")),
+                    "f": np.array(offspring.get_array("f")),
+                    "tag": np.array([[1, 2, 3], [4, 5, 6]], dtype=object),
+                }
+            )
+            self.archives["elite"] = rows
+            return offspring
+
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(2, algorithm=Keeps()),
+        initializer=_RowsInitializer([[0.1, 0.2], [0.3, 0.4]]),
+        termination=max_gen(2),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(
+            ValidationError, match="invalid shape for archive column 'tag'"
+        ):
+            runtime.step()
+        assert len(runtime.optimizer.observation.archives["elite"]) == 0
 
 
 def test_archive_assignment_refuses_broadcastable_objective_shape(

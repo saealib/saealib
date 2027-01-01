@@ -317,7 +317,7 @@ def _row_entry(
                     f"({type(error).__name__}: {error})"
                 ) from error
         else:
-            entry[name] = np.asarray(values[row])
+            entry[name] = np.asarray(values[row, ...])
     entry["genome"] = individual.genome
     entry["f"] = individual.f
     if has_constraints:

@@ -24,6 +24,18 @@ position
 role
     コンポーネントの種類が持つ、名前付きのメソッド契約です。交叉、変異、戦略などの種類ごとに、基底クラスが定義するメソッドと引数の約束を表します。公開型は`sl.component.Role`で、`sl.crossover.Crossover`は交叉のロールを持ちます。
 
+evolution strategy
+    親を組み替えてガウス変異を加えた子を生成し、変異の大きさを刻み幅で決め、生き残りを選択するアルゴリズムです。`sl.algorithm.ES`が部品を組み合わせて変種を作り、`sl.algorithm.CMAES`は重み付き組み換え・累積刻み幅適応・共分散適応を既定にした特化です。
+
+recombination
+    親の組を1つの子の行にまとめる規則です。組み込みの部品は`sl.algorithm.es.IntermediateRecombination`、`sl.algorithm.es.WeightedRecombination`、`sl.algorithm.es.DominantRecombination`です。
+
+step size
+    evolution strategyで組み替えた行に加えるガウス変異の大きさです。`sl.algorithm.es.SelfAdaptationStepSize`、`sl.algorithm.es.OneFifthStepSize`、`sl.algorithm.es.CSAStepSize`が提案と適応を行います。
+
+covariance component
+    サンプリング共分散の平方根と逆平方根の変換を供給し、選ばれたステップから共分散を学習するevolution strategyの部品です。`sl.algorithm.es.DiagonalCovariance`はsep-CMA-ES向けに対角共分散だけを適応し、`sl.algorithm.es.FullCovariance`は行列全体を適応します。
+
 observation
     コミットポイントの後や実行の終了時に公開される読み取り専用の`OptimizationState`です。`sl.Runtime.iterate()`は、前進する公開ごとに観測を1つ返します。
 

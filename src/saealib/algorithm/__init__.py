@@ -1,4 +1,5 @@
 from saealib.algorithm import es as es
+from saealib.algorithm._cmaes import CMAES
 from saealib.algorithm._deap_algorithm import DeapGenerateUpdate
 from saealib.algorithm._duplicate_elimination import DuplicateElimination
 from saealib.algorithm._es import ES
@@ -9,6 +10,7 @@ from saealib.algorithm._pymoo_algorithm import Pymoo
 from saealib.algorithm.base import Algorithm
 
 __all__ = [
+    "CMAES",
     "ES",
     "GA",
     "PSO",

@@ -123,7 +123,7 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
         "SMSEGO",
         "WinRate",
     ),
-    "algorithm": ("DeapGenerateUpdate", "ES", "GA", "PSO", "Pymoo"),
+    "algorithm": ("CMAES", "DeapGenerateUpdate", "ES", "GA", "PSO", "Pymoo"),
     "comparator": (
         "Decomposition",
         "NSGA2",

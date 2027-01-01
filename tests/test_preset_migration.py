@@ -67,9 +67,12 @@ def test_old_registered_names_cover_the_current_builtin_registry() -> None:
     pairs = _old_registered_names()
     assert len(pairs) == 62
     added = {
+        "algorithm.CMAES",
         "algorithm.ES",
         "algorithm.es.CSAStepSize",
+        "algorithm.es.DiagonalCovariance",
         "algorithm.es.DominantRecombination",
+        "algorithm.es.FullCovariance",
         "algorithm.es.IntermediateRecombination",
         "algorithm.es.OneFifthStepSize",
         "algorithm.es.SelfAdaptationStepSize",

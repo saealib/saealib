@@ -24,6 +24,18 @@ position
 role
     The named method contract that a component kind carries, such as crossover, mutation, or strategy, together with the methods and parameters its base class defines. `sl.component.Role` is the public role type, and `sl.crossover.Crossover` carries the crossover role.
 
+evolution strategy
+    An algorithm that samples offspring by recombining parents and applying Gaussian mutation scaled by a step size, then selects survivors. `sl.algorithm.ES` assembles variants from parts, and `sl.algorithm.CMAES` specializes it with weighted recombination, cumulative step-size adaptation, and covariance adaptation.
+
+recombination
+    The rule that combines one family of parent rows into a single child row. `sl.algorithm.es.IntermediateRecombination`, `sl.algorithm.es.WeightedRecombination`, and `sl.algorithm.es.DominantRecombination` are the built-in parts.
+
+step size
+    The scale of the Gaussian mutation applied to a recombined row in an evolution strategy. `sl.algorithm.es.SelfAdaptationStepSize`, `sl.algorithm.es.OneFifthStepSize`, and `sl.algorithm.es.CSAStepSize` propose and adapt it.
+
+covariance component
+    The evolution-strategy part that supplies the square-root and inverse square-root transforms of the sampling covariance and learns from selected steps. `sl.algorithm.es.DiagonalCovariance` restricts adaptation to a diagonal covariance for sep-CMA-ES, and `sl.algorithm.es.FullCovariance` adapts the full matrix.
+
 observation
     The read-only `OptimizationState` published after a commit point or at the end of a run. `sl.Runtime.iterate()` yields one observation for every advancing publication.
 

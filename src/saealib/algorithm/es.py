@@ -1042,10 +1042,336 @@ register_role(
 )
 
 
+def _covariance_inputs(
+    steps: Any,
+    weights: Any,
+    shift: Any,
+    dim: int,
+    *,
+    owner: str,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return validated selected steps, normalized weights, and shift."""
+    vectors = np.asarray(steps, dtype=float)
+    if (
+        vectors.ndim != 2
+        or vectors.shape[0] == 0
+        or vectors.shape[1] != dim
+        or not np.all(np.isfinite(vectors))
+    ):
+        raise ValidationError(
+            f"{owner}.learn() needs a non-empty finite step array of shape "
+            f"(n, {dim}), got shape {vectors.shape}"
+        )
+    raw_weights = _weight_array(weights)
+    if len(raw_weights) != vectors.shape[0]:
+        raise ValidationError(
+            f"{owner}.learn() needs one weight per step vector, got "
+            f"{len(raw_weights)} weight(s) for {vectors.shape[0]} step(s)"
+        )
+    normalized_weights = raw_weights / float(np.sum(raw_weights))
+    direction = np.asarray(shift, dtype=float)
+    if direction.shape != (dim,) or not np.all(np.isfinite(direction)):
+        raise ValidationError(
+            f"{owner}.learn() needs a finite shift vector of shape ({dim},), "
+            f"got shape {direction.shape}"
+        )
+    return vectors, normalized_weights, direction
+
+
+def _cma_constants(dim: int, mu_eff: float) -> tuple[float, float, float]:
+    """Return the covariance path and learning constants of CMA-ES."""
+    cc = (4.0 + mu_eff / dim) / (dim + 4.0 + 2.0 * mu_eff / dim)
+    c1 = 2.0 / ((dim + 1.3) ** 2 + mu_eff)
+    cmu = min(
+        1.0 - c1,
+        2.0 * (mu_eff - 2.0 + 1.0 / mu_eff) / ((dim + 2.0) ** 2 + mu_eff),
+    )
+    return cc, c1, cmu
+
+
+@register("algorithm.es.DiagonalCovariance")
+class DiagonalCovariance(Covariance):
+    """Diagonal covariance adaptation for sep-CMA-ES.
+
+    The component keeps one variance per decision variable and supplies
+    diagonal square-root and inverse square-root transforms. Each update
+    applies the CMA-ES covariance path and rank-mu terms to the variances only,
+    ignoring off-diagonal covariance entries.
+
+    Notes
+    -----
+    The covariance path follows
+    ``p <- (1 - c_c) * p + sqrt(c_c * (2 - c_c) * mu_eff) * shift`` with
+    ``c_c = (4 + mu_eff / dim) / (dim + 4 + 2 * mu_eff / dim)``. The variance
+    update is
+    ``diag(C) <- (1 - c_1 - c_mu) * diag(C) + c_1 * p**2
+    + c_mu * sum_i w_i * step_i**2``
+    with
+    ``c_1 = 2 / ((dim + 1.3)**2 + mu_eff)`` and
+    ``c_mu = min(1 - c_1, 2 * (mu_eff - 2 + 1 / mu_eff)
+    / ((dim + 2)**2 + mu_eff))``.
+
+    Examples
+    --------
+    >>> import saealib as sl
+    >>> cma = sl.algorithm.CMAES(covariance=sl.algorithm.es.DiagonalCovariance())
+    >>> cma.step_size.__class__.__name__
+    'CSAStepSize'
+    """
+
+    def __init__(self) -> None:
+        """Initialize diagonal covariance adaptation."""
+        self._dim = 0
+        self._mu_eff = 1.0
+        self._cc = 0.0
+        self._c1 = 0.0
+        self._cmu = 0.0
+        self._variances: np.ndarray | None = None
+        self._path: np.ndarray | None = None
+
+    def start(self, dim: int, mu_eff: float) -> None:
+        """Initialize unit variances, the covariance path, and constants.
+
+        Parameters
+        ----------
+        dim : int
+            Number of decision variables.
+        mu_eff : float
+            Effective number of recombined parents.
+        """
+        dimension = _positive_int("dim", dim)
+        effective = _positive_finite("mu_eff", mu_eff)
+        self._dim = dimension
+        self._mu_eff = effective
+        self._cc, self._c1, self._cmu = _cma_constants(dimension, effective)
+        self._variances = np.ones(dimension, dtype=float)
+        self._path = np.zeros(dimension, dtype=float)
+
+    def _started(self) -> tuple[np.ndarray, np.ndarray]:
+        if self._dim == 0 or self._variances is None or self._path is None:
+            raise ConfigurationError(
+                "algorithm.es.DiagonalCovariance.start(dim, mu_eff) must be "
+                "called before it supplies transforms or learns",
+                code="covariance_not_started",
+            )
+        return self._variances, self._path
+
+    def root(self) -> np.ndarray:
+        """Return the diagonal square root of the covariance matrix.
+
+        Returns
+        -------
+        np.ndarray
+            Diagonal matrix of shape ``(dim, dim)``.
+        """
+        variances, _ = self._started()
+        return np.diag(np.sqrt(variances))
+
+    def inverse(self) -> np.ndarray:
+        """Return the diagonal inverse square root of the covariance matrix.
+
+        Returns
+        -------
+        np.ndarray
+            Diagonal matrix of shape ``(dim, dim)``.
+        """
+        variances, _ = self._started()
+        return np.diag(1.0 / np.sqrt(variances))
+
+    def learn(
+        self,
+        steps: np.ndarray,
+        weights: np.ndarray,
+        shift: np.ndarray,
+    ) -> None:
+        """Update the diagonal covariance from selected normalized steps.
+
+        Parameters
+        ----------
+        steps : np.ndarray
+            Selected normalized step vectors of shape ``(n_selected, dim)``.
+        weights : np.ndarray
+            Non-negative selection weights of length ``n_selected``.
+        shift : np.ndarray
+            Weighted mean selected normalized step of shape ``(dim,)``.
+        """
+        variances, path = self._started()
+        vectors, normalized_weights, direction = _covariance_inputs(
+            steps, weights, shift, self._dim, owner=_component_name(self)
+        )
+        updated_path = (1.0 - self._cc) * path + math.sqrt(
+            self._cc * (2.0 - self._cc) * self._mu_eff
+        ) * direction
+        rank_mu = normalized_weights @ (vectors * vectors)
+        updated = (
+            (1.0 - self._c1 - self._cmu) * variances
+            + self._c1 * updated_path * updated_path
+            + self._cmu * rank_mu
+        )
+        if not np.all(np.isfinite(updated)) or not np.all(np.isfinite(updated_path)):
+            raise ValidationError(
+                "algorithm.es.DiagonalCovariance.learn() produced non-finite "
+                "covariance state"
+            )
+        self._path = updated_path
+        self._variances = np.maximum(updated, 1e-20)
+
+
+@register("algorithm.es.FullCovariance")
+class FullCovariance(Covariance):
+    """Full covariance adaptation for CMA-ES.
+
+    The component keeps a symmetric positive definite covariance matrix and
+    supplies its symmetric square-root and inverse square-root transforms. Each
+    update combines the covariance evolution path with the rank-mu update and
+    refreshes the eigendecomposition.
+
+    Notes
+    -----
+    The path and learning constants follow the diagonal component:
+    ``p <- (1 - c_c) * p + sqrt(c_c * (2 - c_c) * mu_eff) * shift`` and
+    ``C <- (1 - c_1 - c_mu) * C + c_1 * p p^T
+    + c_mu * sum_i w_i * step_i step_i^T``, with
+    ``c_1 = 2 / ((dim + 1.3)**2 + mu_eff)`` and
+    ``c_mu = min(1 - c_1, 2 * (mu_eff - 2 + 1 / mu_eff)
+    / ((dim + 2)**2 + mu_eff))``. Eigenvalues are floored at ``1e-20`` before
+    the square-root transforms are formed.
+
+    Examples
+    --------
+    >>> import saealib as sl
+    >>> cma = sl.algorithm.CMAES()
+    >>> cma.covariance.__class__.__name__
+    'FullCovariance'
+    """
+
+    def __init__(self) -> None:
+        """Initialize full covariance adaptation."""
+        self._dim = 0
+        self._mu_eff = 1.0
+        self._cc = 0.0
+        self._c1 = 0.0
+        self._cmu = 0.0
+        self._covariance: np.ndarray | None = None
+        self._root: np.ndarray | None = None
+        self._inverse: np.ndarray | None = None
+        self._path: np.ndarray | None = None
+
+    def start(self, dim: int, mu_eff: float) -> None:
+        """Initialize the identity covariance, path, and constants.
+
+        Parameters
+        ----------
+        dim : int
+            Number of decision variables.
+        mu_eff : float
+            Effective number of recombined parents.
+        """
+        dimension = _positive_int("dim", dim)
+        effective = _positive_finite("mu_eff", mu_eff)
+        self._dim = dimension
+        self._mu_eff = effective
+        self._cc, self._c1, self._cmu = _cma_constants(dimension, effective)
+        identity = np.eye(dimension, dtype=float)
+        self._covariance = identity.copy()
+        self._root = identity.copy()
+        self._inverse = identity.copy()
+        self._path = np.zeros(dimension, dtype=float)
+
+    def _started(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        if (
+            self._dim == 0
+            or self._covariance is None
+            or self._root is None
+            or self._inverse is None
+            or self._path is None
+        ):
+            raise ConfigurationError(
+                "algorithm.es.FullCovariance.start(dim, mu_eff) must be called "
+                "before it supplies transforms or learns",
+                code="covariance_not_started",
+            )
+        return self._covariance, self._root, self._inverse, self._path
+
+    def root(self) -> np.ndarray:
+        """Return the symmetric square root of the covariance matrix.
+
+        Returns
+        -------
+        np.ndarray
+            Matrix of shape ``(dim, dim)``.
+        """
+        _, root, _, _ = self._started()
+        return root.copy()
+
+    def inverse(self) -> np.ndarray:
+        """Return the symmetric inverse square root of the covariance matrix.
+
+        Returns
+        -------
+        np.ndarray
+            Matrix of shape ``(dim, dim)``.
+        """
+        _, _, inverse, _ = self._started()
+        return inverse.copy()
+
+    def learn(
+        self,
+        steps: np.ndarray,
+        weights: np.ndarray,
+        shift: np.ndarray,
+    ) -> None:
+        """Update the covariance matrix from selected normalized steps.
+
+        Parameters
+        ----------
+        steps : np.ndarray
+            Selected normalized step vectors of shape ``(n_selected, dim)``.
+        weights : np.ndarray
+            Non-negative selection weights of length ``n_selected``.
+        shift : np.ndarray
+            Weighted mean selected normalized step of shape ``(dim,)``.
+        """
+        covariance, _, _, path = self._started()
+        vectors, normalized_weights, direction = _covariance_inputs(
+            steps, weights, shift, self._dim, owner=_component_name(self)
+        )
+        updated_path = (1.0 - self._cc) * path + math.sqrt(
+            self._cc * (2.0 - self._cc) * self._mu_eff
+        ) * direction
+        rank_mu = (normalized_weights[:, None] * vectors).T @ vectors
+        updated = (
+            (1.0 - self._c1 - self._cmu) * covariance
+            + self._c1 * np.outer(updated_path, updated_path)
+            + self._cmu * rank_mu
+        )
+        if not np.all(np.isfinite(updated)) or not np.all(np.isfinite(updated_path)):
+            raise ValidationError(
+                "algorithm.es.FullCovariance.learn() produced non-finite "
+                "covariance state"
+            )
+        symmetric = 0.5 * (updated + updated.T)
+        eigenvalues, eigenvectors = np.linalg.eigh(symmetric)
+        if not np.all(np.isfinite(eigenvalues)) or not np.all(
+            np.isfinite(eigenvectors)
+        ):
+            raise ValidationError(
+                "algorithm.es.FullCovariance.learn() produced a non-finite "
+                "eigendecomposition"
+            )
+        scales = np.sqrt(np.maximum(eigenvalues, 1e-20))
+        self._covariance = symmetric
+        self._path = updated_path
+        self._root = (eigenvectors * scales) @ eigenvectors.T
+        self._inverse = (eigenvectors / scales) @ eigenvectors.T
+
+
 __all__ = [
     "CSAStepSize",
     "Covariance",
+    "DiagonalCovariance",
     "DominantRecombination",
+    "FullCovariance",
     "IntermediateRecombination",
     "OneFifthStepSize",
     "Recombination",

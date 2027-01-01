@@ -23,10 +23,12 @@ from saealib import standalone
 from saealib.acquisition import (
     EHVI,
     BatchExpectedImprovement,
+    CORSDistance,
     ExpectedImprovement,
     InverseDensity,
     LowerConfidenceBound,
     MaximinDistance,
+    MeanPrediction,
     Novelty,
 )
 from saealib.acquisition.base import (
@@ -34,7 +36,6 @@ from saealib.acquisition.base import (
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.mean import CORSDistance, MeanPrediction
 from saealib.acquisition.parego import ParEGO
 from saealib.acquisition.pof import ProbabilityOfFeasibility, ProductOfFeasibility
 from saealib.acquisition.smsego import SMSEGO

@@ -37,6 +37,7 @@ from saealib.acquisition import (
     AcquisitionFunction,
     BatchExpectedImprovement,
     Composite,
+    CORSDistance,
     CORSReference,
     ExpectedImprovement,
     LowerConfidenceBound,
@@ -46,7 +47,6 @@ from saealib.acquisition import (
     ProductOfFeasibility,
     gp_ucb_beta_schedule,
 )
-from saealib.acquisition.mean import CORSDistance
 from saealib.comparator import SingleObjective
 from saealib.comparator.constraint_rule import FeasibilityFirst
 from saealib.exceptions import ConfigurationError, ValidationError

@@ -19,7 +19,7 @@ from saealib import (
     max_gen,
     minimize,
 )
-from saealib.acquisition.mean import MeanPrediction
+from saealib.acquisition import MeanPrediction
 from saealib.algorithm import (
     GA,
     PSO,

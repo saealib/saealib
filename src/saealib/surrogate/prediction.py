@@ -94,7 +94,7 @@ class SurrogatePrediction:
         The query points passed to ``predict()``. shape: (n_samples,
         n_features). None unless the surrogate populates it. Used by
         acquisition functions that have no other quantity to the points
-        being scored (e.g. :class:`~saealib.acquisition.mean.CORSDistance`,
+        being scored (e.g. :class:`~saealib.acquisition._mean.CORSDistance`,
         which otherwise takes the candidate vectors passed to ``evaluate()``).
     label : np.ndarray or None
         Predicted class labels. shape: (n_samples,).

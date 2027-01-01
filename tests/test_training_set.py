@@ -788,7 +788,7 @@ class TestLevelBasedSet:
         assert data.train_y.dtype == float
 
     def test_score_increases_with_quality(self) -> None:
-        from saealib.acquisition.mean import MeanPrediction
+        from saealib.acquisition import MeanPrediction
         from saealib.surrogate.prediction import SurrogatePrediction
 
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
@@ -999,7 +999,7 @@ class TestReferencePointComparisonSet:
 
     def test_e2e_global_surrogate_manager(self) -> None:
         """ReferencePointComparison works end-to-end with Global."""
-        from saealib.acquisition.mean import MeanPrediction
+        from saealib.acquisition import MeanPrediction
         from saealib.surrogate.manager import Global
         from saealib.surrogate.sklearn_surrogate import SklearnRFR
 

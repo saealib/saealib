@@ -10,8 +10,8 @@ import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 from _support.sticky import StickyList
 from _support.strategy_nodes import ScriptedStrategy
+from saealib.acquisition import MeanPrediction
 from saealib.acquisition.base import Composite
-from saealib.acquisition.mean import MeanPrediction
 from saealib.algorithm import GA
 from saealib.algorithm.base import Algorithm
 from saealib.crossover import BLXAlpha

@@ -3,8 +3,7 @@ import pytest
 from _algorithm_boundary import StandaloneState
 from _support.feedback_fixtures import feedback_call_arguments
 
-from saealib.acquisition import AcquisitionResult
-from saealib.acquisition.mean import MeanPrediction
+from saealib.acquisition import AcquisitionResult, MeanPrediction
 from saealib.evaluation_planner import (
     EvaluateAll,
     EvaluationPlan,

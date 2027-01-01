@@ -34,6 +34,7 @@ from saealib import (
     RandomInitializer,
     RBFSurrogate,
     SequentialSelection,
+    SetParameter,
     SingleObjectiveComparator,
     Termination,
     TruncationSelection,
@@ -2921,6 +2922,138 @@ def test_saved_runtime_default_manager_keeps_constraint_fallback(
         live = runtime.optimizer.strategy.surrogate_manager
         assert getattr(live, "targets", None) == ["f", "g"]
     assert result.fe > 0
+
+
+def test_saved_default_manager_before_fallback_keeps_constraint_fallback(
+    tmp_path: Path, checked_runtime: Any
+) -> None:
+    constrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    model = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+    optimizer = driving.Optimizer(
+        constrained,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=model,
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(24),
+    )
+    path = save_preset(optimizer, tmp_path / "before_fallback.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    manager_spec = saved["strategy"]["params"]["surrogate_manager"]
+    assert manager_spec["_registry_stage_metadata"] == {
+        "_default_surrogate_manager": True,
+        "_default_surrogate_targets": True,
+    }
+    reloaded = driving.Optimizer(constrained, **load_preset(path))
+    assert not any(item.code == "check_fit_refused" for item in reloaded.diagnose())
+    with (
+        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        checked_runtime(reloaded, seed=0) as runtime,
+    ):
+        result = runtime.run()
+        live = runtime.optimizer.strategy.surrogate_manager
+        assert live.targets == ["f", "g"]
+    assert result.fe == 24
+
+
+def test_saved_edited_default_manager_keeps_constraint_fallback(
+    tmp_path: Path, checked_runtime: Any
+) -> None:
+    constrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    model = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+    optimizer = driving.Optimizer(
+        constrained,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=model,
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(24),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        with pytest.warns(RuntimeWarning, match="learning objective values only"):
+            runtime.step()
+            runtime.step()
+        with pytest.warns(RuntimeWarning, match="rebuilt it and reset"):
+            runtime.request(SetParameter("strategy.surrogate_manager.rows", "k", 7))
+        runtime.step()
+        path = save_preset(runtime.optimizer, tmp_path / "edited_default.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    manager_spec = saved["strategy"]["params"]["surrogate_manager"]
+    assert manager_spec["_registry_stage_metadata"] == {
+        "_default_surrogate_targets": True
+    }
+    reloaded = driving.Optimizer(constrained, **load_preset(path))
+    assert not any(item.code == "check_fit_refused" for item in reloaded.diagnose())
+    with (
+        pytest.warns(RuntimeWarning, match="learning objective values only"),
+        checked_runtime(reloaded, seed=0) as runtime,
+    ):
+        result = runtime.run()
+        live = runtime.optimizer.strategy.surrogate_manager
+        assert live.targets == ["f", "g"]
+        assert to_spec(live).get("_registry_stage_metadata") == {
+            "_default_surrogate_targets": True
+        }
+    assert result.fe == 24
+
+
+def test_edited_saved_targets_remove_constraint_fallback(
+    tmp_path: Path, checked_runtime: Any
+) -> None:
+    constrained = Problem(
+        lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: float(1.0 - x[0] - x[1]))],
+    )
+    model = PerObjectiveSurrogate([RBFSurrogate(GaussianKernel())])
+    optimizer = driving.Optimizer(
+        constrained,
+        strategy=IndividualBasedStrategy(0.5),
+        surrogate=model,
+        initializer=LHSInitializer(8, 8, 3),
+        termination=max_fe(24),
+    )
+    path = save_preset(optimizer, tmp_path / "library_targets.yaml")
+    modified = yaml.safe_load(path.read_text("utf-8"))
+    manager_spec = modified["strategy"]["params"]["surrogate_manager"]
+    manager_spec["params"]["targets"] = ["f"]
+    modified_path = tmp_path / "written_targets.yaml"
+    modified_path.write_text(yaml.safe_dump(modified, sort_keys=False), "utf-8")
+    loaded = load_preset(modified_path)
+    reloaded = driving.Optimizer(constrained, **loaded)
+    warnings = [
+        item for item in reloaded.diagnose() if item.code == "constraints_not_learned"
+    ]
+    assert len(warnings) == 1
+    with (
+        pytest.warns(RuntimeWarning, match="constraints_not_learned"),
+        checked_runtime(reloaded, seed=0) as runtime,
+    ):
+        result = runtime.run()
+        live = runtime.optimizer.strategy.surrogate_manager
+        assert live.targets == ["f"]
+        assert "_default_surrogate_targets" not in to_spec(live).get(
+            "_registry_stage_metadata", {}
+        )
+    assert result.fe == 24
 
 
 def test_saved_explicit_manager_keeps_training_set_transform(

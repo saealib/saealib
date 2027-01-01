@@ -9,6 +9,7 @@ import numpy as np
 from saealib import IMPUTED, SURROGATE, TRUE
 from saealib.execution.commit import _AppendEvaluatedRows, _AppendUnevaluatedRows
 from saealib.feedback import OBJECTIVE_SOURCE_CODES
+from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import (
     CONSTRAINT_SOURCE_COLUMN,
@@ -37,6 +38,31 @@ def published_snapshot(runtime: Any) -> dict[str, Any]:
         "decision_count": runtime.optimization.decision_count,
         "step": runtime.optimization.step_index,
     }
+
+
+def population_with_ids(ids: tuple[int, ...], *, default_id: int = -1) -> Population:
+    """Return a population carrying explicit IDs that may repeat."""
+    attrs = [
+        PopulationAttribute("id", np.int64, (), default=default_id),
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("vel", np.float64, (), default=1.5),
+        PopulationAttribute("tag", object, (), default="a"),
+    ]
+    population = Population(attrs, init_capacity=max(len(ids), 1))
+    values = np.arange(len(ids), dtype=float)
+    population._extend_internal(
+        {
+            "x": np.zeros((len(ids), 2)),
+            "vel": values + 1.5,
+            "tag": np.array(
+                [chr(ord("a") + index) for index in range(len(ids))], dtype=object
+            ),
+            "id": np.asarray(ids, dtype=np.int64),
+        },
+        preserve_ids=True,
+        allow_duplicate_ids=True,
+    )
+    return population
 
 
 def keep_evaluated_rows(population: Any, source: Any, rows: Any) -> None:

@@ -10,7 +10,7 @@ import hashlib
 import types
 import warnings
 import weakref
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Generator
 from typing import Any, Literal, cast
 
@@ -173,7 +173,7 @@ def _set_copy(value: Any) -> set[Any]:
 
 
 def _deque_items(value: Any) -> list[Any]:
-    return list(deque.copy(value))
+    return list(deque.__iter__(value))
 
 
 def _capture_members(value: Any) -> list[_Member]:
@@ -267,7 +267,6 @@ class _Node:
         "obj",
         "owners",
         "plain",
-        "properties",
         "root_name",
     )
 
@@ -279,7 +278,6 @@ class _Node:
         self.members: list[_Member] = []
         self.owners: set[int] = set()
         self.plain = False
-        self.properties: dict[str, Any] = {}
         self.root_name: str | None = None
 
     def self_changed(self) -> bool:
@@ -302,7 +300,10 @@ class _Node:
             if len(current) != len(backup):
                 return True
             if self.plain:
-                if current != backup:
+                try:
+                    if current != backup:
+                        return True
+                except Exception:
                     return True
             elif any(
                 not _same_slot(a, b) for a, b in zip(current, backup, strict=True)
@@ -321,14 +322,30 @@ class _Node:
                 current_map = dict(current)
                 backup_map = dict(backup)
             except Exception:
-                if current != backup:
+                try:
+                    if current != backup:
+                        return True
+                except Exception:
                     return True
                 return _node_members_changed(self)
-            if list(current_map.keys()) != list(backup_map.keys()):
+            try:
+                current_keys = list(current_map.keys())
+                backup_keys = list(backup_map.keys())
+                same_keys = len(current_keys) == len(backup_keys) and all(
+                    left is right or (left == right) is True
+                    for left, right in zip(current_keys, backup_keys, strict=True)
+                )
+            except Exception:
                 return True
-            if any(
-                not _same_slot(current_map[key], backup_map[key]) for key in backup_map
-            ):
+            if not same_keys:
+                return True
+            try:
+                if any(
+                    not _same_slot(current_map[key], backup_map[key])
+                    for key in backup_map
+                ):
+                    return True
+            except Exception:
                 return True
             return _node_members_changed(self)
         if kind == "set":
@@ -354,15 +371,6 @@ class _Node:
             ):
                 return True
             return _node_members_changed(self)
-        if kind == "property":
-            for key, old in self.properties.items():
-                try:
-                    current = getattr(obj, key)
-                except Exception:
-                    return True
-                if not _same_slot(current, old):
-                    return True
-            return False
         if kind == "object":
             return _node_members_changed(self)
         if kind == "generator":
@@ -397,38 +405,23 @@ class _Node:
                 obj[...] = self.backup
             return
         if kind == "list":
-            try:
-                obj[:] = self.backup
-            except Exception:
-                obj.clear()
-                obj.extend(self.backup)
+            list.__setitem__(obj, slice(None), self.backup)
             _restore_node_members(self)
             return
         if kind == "dict":
-            try:
-                obj.clear()
-            except Exception:
-                cleared = False
-                try:
-                    for key in list(obj):
-                        del obj[key]
-                    cleared = True
-                except Exception:
-                    pass
-                if not cleared:
-                    with contextlib.suppress(Exception):
-                        dict.clear(obj)
-            for key, value in self.backup:
-                try:
-                    obj[key] = value
-                except Exception:
-                    with contextlib.suppress(Exception):
-                        dict.__setitem__(obj, key, value)
+            if isinstance(obj, OrderedDict):
+                OrderedDict.clear(obj)
+                for key, value in self.backup:
+                    OrderedDict.__setitem__(obj, key, value)
+            else:
+                dict.clear(obj)
+                for key, value in self.backup:
+                    dict.__setitem__(obj, key, value)
             _restore_node_members(self)
             return
         if kind == "set":
-            obj.clear()
-            obj.update(self.backup)
+            set.clear(obj)
+            set.update(obj, self.backup)
             _restore_node_members(self)
             return
         if kind == "bytearray":
@@ -439,14 +432,9 @@ class _Node:
             obj.frombytes(self.backup)
             return
         if kind == "deque":
-            obj.clear()
-            obj.extend(self.backup)
+            deque.clear(obj)
+            deque.extend(obj, self.backup)
             _restore_node_members(self)
-            return
-        if kind == "property":
-            for key, old in self.properties.items():
-                with contextlib.suppress(Exception):
-                    setattr(obj, key, old)
             return
         if kind == "generator":
             with contextlib.suppress(Exception):
@@ -616,11 +604,11 @@ class _Snapshot:
     __slots__ = (
         "components",
         "keys",
-        "label_visits",
         "members",
         "node_by_id",
         "nodes",
         "owners",
+        "readonly_arrays",
         "reuse",
         "roots",
         "skipped",
@@ -631,13 +619,13 @@ class _Snapshot:
         self.components: set[int] = set()
         self.owners: dict[int, Any] = {}
         self.keys: dict[int, set[str]] = {}
-        self.label_visits: dict[int, set[tuple[int, str] | None]] = {}
         self.members: dict[int, list[_Member]] = {}
         self.nodes: list[_Node] = []
         self.node_by_id: dict[int, _Node] = {}
+        self.readonly_arrays: dict[int, list[Any]] = {}
         self.reuse = reuse
         self.roots: set[int] = set()
-        self.skipped: list[_SkippedState] = []
+        self.skipped: tuple[_SkippedState, ...] | None = None
         self.visited: set[int] = set()
 
     def _add_node(self, obj: Any, kind: str, owner: int) -> _Node:
@@ -664,20 +652,12 @@ class _Snapshot:
         node.owners.add(owner)
         return node
 
-    def _expand_label(self, marker: int, label: tuple[Any, str] | None) -> bool:
-        key = None if label is None else (id(label[0]), label[1])
-        seen = self.label_visits.setdefault(marker, set())
-        if key in seen:
-            return False
-        seen.add(key)
-        return True
-
-    def _drain(self, stack: list[tuple[Any, int, tuple[Any, str] | None]]) -> None:
+    def _drain(self, stack: list[tuple[Any, int]]) -> None:
         from saealib.component.base import Component
 
         immutable = _IMMUTABLE_TYPES
         while stack:
-            value, owner, label = stack.pop()
+            value, owner = stack.pop()
             if (
                 value is None
                 or _is_immutable(value)
@@ -687,193 +667,182 @@ class _Snapshot:
             if isinstance(value, Component):
                 self._register_component(value, stack, owner)
                 continue
+            marker = id(value)
+            if marker in self.visited:
+                existing = self.node_by_id.get(marker)
+                if existing is not None:
+                    existing.owners.add(owner)
+                continue
             if isinstance(value, np.ndarray):
                 if not value.flags.writeable:
                     if value.dtype.hasobject:
-                        marker = id(value)
-                        if marker not in self.visited:
-                            self.visited.add(marker)
-                        if self._expand_label(marker, label):
-                            tasks = [(item, owner, label) for item in list(value.flat)]
-                            stack.extend(reversed(tasks))
+                        self.visited.add(marker)
+                        items = list(value.flat)
+                        self.readonly_arrays[marker] = items
+                        tasks = [(item, owner) for item in items]
+                        stack.extend(reversed(tasks))
                     continue
                 node = self._add_node(value, "array", owner)
-                marker = id(value)
-                if marker not in self.visited:
-                    self.visited.add(marker)
-                    if not node.initialized:
-                        node.initialized = True
-                        node.backup = _array_copy(value)
-                if value.dtype.hasobject and self._expand_label(marker, label):
-                    tasks = [(item, owner, label) for item in list(value.flat)]
+                self.visited.add(marker)
+                if not node.initialized:
+                    node.initialized = True
+                    node.backup = _array_copy(value)
+                if value.dtype.hasobject:
+                    tasks = [(item, owner) for item in list(value.flat)]
                     stack.extend(reversed(tasks))
                 continue
             if isinstance(value, list):
                 node = self._add_node(value, "list", owner)
-                marker = id(value)
+                self.visited.add(marker)
                 items = _list_copy(value)
-                if marker not in self.visited:
-                    self.visited.add(marker)
-                    if not node.initialized:
-                        node.initialized = True
-                        node.backup = items
-                        node.plain = True
-                        if type(value) is not list:
-                            node.members = _capture_members(value)
-                if self._expand_label(marker, label):
-                    tasks: list[tuple[Any, int, tuple[Any, str] | None]] = []
-                    for item in items:
-                        if item is None or type(item) in immutable:
-                            continue
-                        if type(item) is tuple:
-                            leaf = True
-                            for part in item:
-                                if part is None or type(part) in immutable:
-                                    continue
-                                if type(part) is tuple and _immutable_tuple(part):
-                                    continue
-                                leaf = False
-                                break
-                            if leaf:
+                if not node.initialized:
+                    node.initialized = True
+                    node.backup = items
+                    node.plain = True
+                    if type(value) is not list:
+                        node.members = _capture_members(value)
+                tasks: list[tuple[Any, int]] = []
+                for item in items:
+                    if item is None or type(item) in immutable:
+                        continue
+                    if type(item) is tuple:
+                        leaf = True
+                        for part in item:
+                            if part is None or type(part) in immutable:
                                 continue
-                        node.plain = False
-                        tasks.append((item, owner, label))
-                    for member in node.members:
-                        if not member.present:
+                            if type(part) is tuple and _immutable_tuple(part):
+                                continue
+                            leaf = False
+                            break
+                        if leaf:
                             continue
-                        item = member.orig
-                        if _atomic(item):
-                            continue
-                        if type(item) is tuple and _immutable_tuple(item):
-                            continue
-                        tasks.append((item, owner, label))
-                    stack.extend(reversed(tasks))
+                    node.plain = False
+                    tasks.append((item, owner))
+                for member in node.members:
+                    if not member.present:
+                        continue
+                    item = member.orig
+                    if _atomic(item):
+                        continue
+                    if type(item) is tuple and _immutable_tuple(item):
+                        continue
+                    tasks.append((item, owner))
+                stack.extend(reversed(tasks))
                 continue
             if isinstance(value, dict):
                 node = self._add_node(value, "dict", owner)
-                marker = id(value)
+                self.visited.add(marker)
                 items = _dict_items(value)
-                if marker not in self.visited:
-                    self.visited.add(marker)
-                    if not node.initialized:
-                        node.initialized = True
-                        node.backup = items
-                        if type(value) is not dict:
-                            node.members = _capture_members(value)
-                if self._expand_label(marker, label):
-                    tasks = []
-                    for key, item in items:
-                        if not _atomic(key) and not (
-                            type(key) is tuple and _immutable_tuple(key)
-                        ):
-                            tasks.append((key, owner, label))
-                        if not _atomic(item) and not (
-                            type(item) is tuple and _immutable_tuple(item)
-                        ):
-                            tasks.append((item, owner, label))
-                    for member in node.members:
-                        if not member.present:
-                            continue
-                        member_value = member.orig
-                        if _atomic(member_value):
-                            continue
-                        if type(member_value) is tuple and _immutable_tuple(
-                            member_value
-                        ):
-                            continue
-                        tasks.append((member_value, owner, label))
-                    stack.extend(reversed(tasks))
+                if not node.initialized:
+                    node.initialized = True
+                    node.backup = items
+                    if type(value) is not dict:
+                        node.members = _capture_members(value)
+                tasks = []
+                for key, item in items:
+                    if not _atomic(key) and not (
+                        type(key) is tuple and _immutable_tuple(key)
+                    ):
+                        tasks.append((key, owner))
+                    if not _atomic(item) and not (
+                        type(item) is tuple and _immutable_tuple(item)
+                    ):
+                        tasks.append((item, owner))
+                for member in node.members:
+                    if not member.present:
+                        continue
+                    member_value = member.orig
+                    if _atomic(member_value):
+                        continue
+                    if type(member_value) is tuple and _immutable_tuple(member_value):
+                        continue
+                    tasks.append((member_value, owner))
+                stack.extend(reversed(tasks))
                 continue
             if isinstance(value, set):
                 node = self._add_node(value, "set", owner)
-                marker = id(value)
+                self.visited.add(marker)
                 items = _set_copy(value)
-                if marker not in self.visited:
-                    self.visited.add(marker)
-                    if not node.initialized:
-                        node.initialized = True
-                        node.backup = items
-                        if type(value) is not set:
-                            node.members = _capture_members(value)
-                if self._expand_label(marker, label):
-                    tasks = []
-                    for item in items:
-                        if _atomic(item):
-                            continue
-                        if type(item) is tuple and _immutable_tuple(item):
-                            continue
-                        tasks.append((item, owner, label))
-                    for member in node.members:
-                        if not member.present:
-                            continue
-                        member_value = member.orig
-                        if _atomic(member_value):
-                            continue
-                        if type(member_value) is tuple and _immutable_tuple(
-                            member_value
-                        ):
-                            continue
-                        tasks.append((member_value, owner, label))
-                    stack.extend(reversed(tasks))
+                if not node.initialized:
+                    node.initialized = True
+                    node.backup = items
+                    if type(value) is not set:
+                        node.members = _capture_members(value)
+                tasks = []
+                for item in items:
+                    if _atomic(item):
+                        continue
+                    if type(item) is tuple and _immutable_tuple(item):
+                        continue
+                    tasks.append((item, owner))
+                for member in node.members:
+                    if not member.present:
+                        continue
+                    member_value = member.orig
+                    if _atomic(member_value):
+                        continue
+                    if type(member_value) is tuple and _immutable_tuple(member_value):
+                        continue
+                    tasks.append((member_value, owner))
+                stack.extend(reversed(tasks))
                 continue
             if isinstance(value, (tuple, frozenset)):
                 if type(value) is tuple and _immutable_tuple(value):
                     continue
+                self.visited.add(marker)
                 tasks = []
                 for item in value:
                     if _atomic(item):
                         continue
                     if type(item) is tuple and _immutable_tuple(item):
                         continue
-                    tasks.append((item, owner, label))
+                    tasks.append((item, owner))
                 stack.extend(reversed(tasks))
                 continue
             if isinstance(value, bytearray):
                 node = self._add_node(value, "bytearray", owner)
+                self.visited.add(marker)
                 if not node.initialized:
                     node.initialized = True
                     node.backup = bytes(value)
                 continue
             if isinstance(value, _array_module.array):
                 node = self._add_node(value, "array_module", owner)
+                self.visited.add(marker)
                 if not node.initialized:
                     node.initialized = True
                     node.backup = value.tobytes()
                 continue
             if isinstance(value, deque):
                 node = self._add_node(value, "deque", owner)
-                marker = id(value)
+                self.visited.add(marker)
                 items = _deque_items(value)
-                if marker not in self.visited:
-                    self.visited.add(marker)
-                    if not node.initialized:
-                        node.initialized = True
-                        node.backup = items
-                        if type(value) is not deque:
-                            node.members = _capture_members(value)
-                if self._expand_label(marker, label):
-                    tasks = []
-                    for item in items:
-                        if _atomic(item):
-                            continue
-                        if type(item) is tuple and _immutable_tuple(item):
-                            continue
-                        tasks.append((item, owner, label))
-                    for member in node.members:
-                        if not member.present:
-                            continue
-                        member_value = member.orig
-                        if _atomic(member_value):
-                            continue
-                        if type(member_value) is tuple and _immutable_tuple(
-                            member_value
-                        ):
-                            continue
-                        tasks.append((member_value, owner, label))
-                    stack.extend(reversed(tasks))
+                if not node.initialized:
+                    node.initialized = True
+                    node.backup = items
+                    if type(value) is not deque:
+                        node.members = _capture_members(value)
+                tasks = []
+                for item in items:
+                    if _atomic(item):
+                        continue
+                    if type(item) is tuple and _immutable_tuple(item):
+                        continue
+                    tasks.append((item, owner))
+                for member in node.members:
+                    if not member.present:
+                        continue
+                    member_value = member.orig
+                    if _atomic(member_value):
+                        continue
+                    if type(member_value) is tuple and _immutable_tuple(member_value):
+                        continue
+                    tasks.append((member_value, owner))
+                stack.extend(reversed(tasks))
                 continue
             if isinstance(value, np.random.Generator):
                 node = self._add_node(value, "generator", owner)
+                self.visited.add(marker)
                 if not node.initialized:
                     node.initialized = True
                     node.backup = copy.deepcopy(value.bit_generator.state)
@@ -884,12 +853,14 @@ class _Snapshot:
                 and hasattr(value, "set_state")
             ):
                 node = self._add_node(value, "random_state", owner)
+                self.visited.add(marker)
                 if not node.initialized:
                     node.initialized = True
                     node.backup = copy.deepcopy(value.get_state())
                 continue
             if _is_python_random(value):
                 node = self._add_node(value, "python_random", owner)
+                self.visited.add(marker)
                 if not node.initialized:
                     node.initialized = True
                     node.backup = copy.deepcopy(value.getstate())
@@ -899,51 +870,32 @@ class _Snapshot:
             if (
                 excluded_module is not None or _is_skipped_module(module)
             ) and not isinstance(value, types.SimpleNamespace):
-                if label is not None and excluded_module is not None:
-                    self.skipped.append(
-                        _SkippedState(label[0], label[1], excluded_module)
-                    )
-                if hasattr(type(value), "__get__") and hasattr(type(value), "__set__"):
-                    node = self._add_node(value, "property", owner)
-                    tasks = []
-                    for key in ("_value", "value", "cache", "_cache"):
-                        if hasattr(value, key):
-                            try:
-                                old = getattr(value, key)
-                            except Exception:
-                                continue
-                            node.properties.setdefault(key, old)
-                            tasks.append((old, owner, label))
-                    stack.extend(reversed(tasks))
                 continue
             dictionary = getattr(value, "__dict__", None)
             slots = _slot_names(type(value))
             if dictionary is not None or slots:
                 node = self._add_node(value, "object", owner)
-                marker = id(value)
-                if marker not in self.visited:
-                    self.visited.add(marker)
-                    if not node.initialized:
-                        node.initialized = True
-                        node.members = _capture_members(value)
-                if self._expand_label(marker, label):
-                    tasks = []
-                    for member in node.members:
-                        if not member.present:
-                            continue
-                        item = member.orig
-                        if _atomic(item):
-                            continue
-                        if type(item) is tuple and _immutable_tuple(item):
-                            continue
-                        tasks.append((item, owner, label))
-                    stack.extend(reversed(tasks))
+                self.visited.add(marker)
+                if not node.initialized:
+                    node.initialized = True
+                    node.members = _capture_members(value)
+                tasks = []
+                for member in node.members:
+                    if not member.present:
+                        continue
+                    item = member.orig
+                    if _atomic(item):
+                        continue
+                    if type(item) is tuple and _immutable_tuple(item):
+                        continue
+                    tasks.append((item, owner))
+                stack.extend(reversed(tasks))
                 continue
 
     def _register_component(
         self,
         component: Any,
-        stack: list[tuple[Any, int, tuple[Any, str] | None]],
+        stack: list[tuple[Any, int]],
         owner: int,
     ) -> None:
         marker = id(component)
@@ -955,7 +907,7 @@ class _Snapshot:
             dictionary = vars(component)
             names = set(dictionary) - {"__saealib_construction__"}
             slot_names = set(slots)
-            tasks: list[tuple[Any, int, tuple[Any, str] | None]] = []
+            tasks: list[tuple[Any, int]] = []
             for name in sorted(slot_names):
                 try:
                     present = True
@@ -968,7 +920,7 @@ class _Snapshot:
                 )
                 members.append(member)
                 if present:
-                    tasks.append((current, marker, (component, name)))
+                    tasks.append((current, marker))
             for name in sorted(names - slot_names):
                 current = dictionary.get(name, _MISSING)
                 member = _Member(
@@ -981,7 +933,7 @@ class _Snapshot:
                 )
                 members.append(member)
                 if current is not _MISSING:
-                    tasks.append((current, marker, (component, name)))
+                    tasks.append((current, marker))
             self.members[marker] = members
             self.keys[marker] = set(dictionary)
             node = self._add_node(component, "component", marker)
@@ -991,18 +943,8 @@ class _Snapshot:
         if node is not None:
             node.owners.add(owner)
 
-    def _visit_value(
-        self,
-        value: Any,
-        owner: int,
-        seen: set[int] | None = None,
-        label: tuple[Any, str] | None = None,
-    ) -> None:
-        del seen
-        self._drain([(value, owner, label)])
-
     def _visit_component(self, component: Any) -> None:
-        stack: list[tuple[Any, int, tuple[Any, str] | None]] = []
+        stack: list[tuple[Any, int]] = []
         self._register_component(component, stack, id(component))
         self._drain(stack)
 
@@ -1059,16 +1001,141 @@ class _Snapshot:
                     names.append(member.name)
         return names
 
-    def skipped_notices(self) -> tuple[str, ...]:
-        seen: set[tuple[int, str]] = set()
-        notices: list[str] = []
-        for skipped in self.skipped:
-            key = (id(skipped.owner), skipped.name)
-            if key in seen:
+    def _excluded_under(self, value: Any) -> str | None:
+        """Return the first excluded module reached from one snapshot value."""
+        from saealib.component.base import Component
+
+        stack: list[Any] = [value]
+        seen: set[int] = set()
+        while stack:
+            current = stack.pop()
+            if (
+                current is None
+                or _is_immutable(current)
+                or isinstance(current, BaseException)
+            ):
                 continue
-            seen.add(key)
-            notices.append(skipped.notice())
-        return tuple(notices)
+            if isinstance(current, Component):
+                continue
+            marker = id(current)
+            if marker in seen:
+                continue
+            seen.add(marker)
+            node = self.node_by_id.get(marker)
+            if isinstance(current, np.ndarray):
+                if node is not None and node.kind == "array":
+                    source = node.backup
+                    if source is not None and source.dtype.hasobject:
+                        stack.extend(reversed(list(source.flat)))
+                elif current.dtype.hasobject:
+                    items = self.readonly_arrays.get(marker)
+                    if items is None:
+                        items = list(current.flat)
+                    stack.extend(reversed(items))
+                continue
+            if isinstance(current, list):
+                if node is not None and node.kind == "list":
+                    items = [
+                        *node.backup,
+                        *(member.orig for member in node.members if member.present),
+                    ]
+                else:
+                    items = list(current)
+                stack.extend(reversed(items))
+                continue
+            if isinstance(current, dict):
+                if node is not None and node.kind == "dict":
+                    pairs = list(node.backup)
+                    members = [member.orig for member in node.members if member.present]
+                else:
+                    pairs = list(current.items())
+                    members = []
+                tasks: list[Any] = []
+                for key, item in pairs:
+                    tasks.append(key)
+                    tasks.append(item)
+                tasks.extend(members)
+                stack.extend(reversed(tasks))
+                continue
+            if isinstance(current, set):
+                if node is not None and node.kind == "set":
+                    items = [
+                        *node.backup,
+                        *(member.orig for member in node.members if member.present),
+                    ]
+                else:
+                    items = list(current)
+                stack.extend(reversed(items))
+                continue
+            if isinstance(current, (tuple, frozenset)):
+                if type(current) is tuple and _immutable_tuple(current):
+                    continue
+                stack.extend(reversed(list(current)))
+                continue
+            if isinstance(current, deque):
+                if node is not None and node.kind == "deque":
+                    items = [
+                        *node.backup,
+                        *(member.orig for member in node.members if member.present),
+                    ]
+                else:
+                    items = list(current)
+                stack.extend(reversed(items))
+                continue
+            if isinstance(
+                current, (bytearray, _array_module.array, np.random.Generator)
+            ) or _is_python_random(current):
+                continue
+            if (
+                type(current).__module__.startswith("numpy.random")
+                and hasattr(current, "get_state")
+                and hasattr(current, "set_state")
+            ):
+                continue
+            module = _module_of(current)
+            excluded_module = _excluded_module_of(current)
+            if (
+                excluded_module is not None or _is_skipped_module(module)
+            ) and not isinstance(current, types.SimpleNamespace):
+                if excluded_module is not None:
+                    return excluded_module
+                continue
+            if node is not None and node.kind == "object":
+                items = [member.orig for member in node.members if member.present]
+            else:
+                dictionary = getattr(current, "__dict__", None)
+                slots = _slot_names(type(current))
+                if dictionary is not None or slots:
+                    items = [
+                        member.orig
+                        for member in _capture_members(current)
+                        if member.present
+                    ]
+                else:
+                    items = []
+            stack.extend(reversed(items))
+        return None
+
+    def skipped_notices(self) -> tuple[str, ...]:
+        if self.skipped is None:
+            states: list[_SkippedState] = []
+            seen: set[tuple[int, str]] = set()
+            for marker, members in self.members.items():
+                owner = self.owners.get(marker)
+                if owner is None:
+                    continue
+                for member in members:
+                    if not member.present:
+                        continue
+                    key = (id(owner), member.name)
+                    if key in seen:
+                        continue
+                    module = self._excluded_under(member.orig)
+                    if module is not None:
+                        seen.add(key)
+                        states.append(_SkippedState(owner, member.name, module))
+            self.skipped = tuple(states)
+        return tuple(skipped.notice() for skipped in self.skipped)
 
     def changed_names(self) -> tuple[str, ...]:
         names: list[str] = []
@@ -1111,6 +1178,7 @@ class _Snapshot:
 
     def _restore_nodes_and_components(self, allowed: set[int] | None) -> None:
         # Restore captured object state in place, preserving original identity.
+        failures: list[BaseException] = []
         for node in reversed(self.nodes):
             if node.kind == "component":
                 continue
@@ -1126,33 +1194,41 @@ class _Snapshot:
                         break
                 if not allowed_found:
                     continue
-            node.restore()
+            try:
+                node.restore()
+            except BaseException as error:
+                failures.append(error)
         for marker in list(self.keys):
             if allowed is not None and marker not in allowed:
                 continue
             component = self.owners.get(marker)
             if component is None:
                 continue
-            dictionary = vars(component)
-            keys = self.keys.get(marker, set())
-            for name in list(dictionary):
-                if name not in keys and name != "__saealib_construction__":
-                    dictionary.pop(name, None)
-            for member in reversed(self.members.get(marker, ())):
-                if member.slot:
-                    if _member_changed(member):
+            try:
+                dictionary = vars(component)
+                keys = self.keys.get(marker, set())
+                for name in list(dictionary):
+                    if name not in keys and name != "__saealib_construction__":
+                        dictionary.pop(name, None)
+                for member in reversed(self.members.get(marker, ())):
+                    if member.slot:
+                        if _member_changed(member):
+                            if not member.present:
+                                with contextlib.suppress(Exception):
+                                    object.__delattr__(component, member.name)
+                            else:
+                                _write_member(member, member.orig)
+                    else:
                         if not member.present:
-                            with contextlib.suppress(Exception):
-                                object.__delattr__(component, member.name)
-                        else:
-                            _write_member(member, member.orig)
-                else:
-                    if not member.present:
-                        dictionary.pop(member.name, None)
-                    elif dictionary.get(
-                        member.name, _MISSING
-                    ) is not member.orig or _member_changed(member):
-                        dictionary[member.name] = member.orig
+                            dictionary.pop(member.name, None)
+                        elif dictionary.get(
+                            member.name, _MISSING
+                        ) is not member.orig or _member_changed(member):
+                            dictionary[member.name] = member.orig
+            except BaseException as error:
+                failures.append(error)
+        if failures:
+            raise failures[0]
 
     def _ancestor_owners(self, marker: int) -> set[int]:
         node = self.node_by_id.get(marker)

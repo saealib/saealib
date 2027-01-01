@@ -275,9 +275,9 @@ _CONSTRAINT_FALLBACK_ADVICE = (
 
 
 def _allows_constraint_fallback(manager: Any) -> bool:
-    from saealib.surrogate.manager import _is_default_manager
+    from saealib.surrogate.manager import _has_library_targets
 
-    return _is_default_manager(manager)
+    return _has_library_targets(manager)
 
 
 def _check_fit_targets(

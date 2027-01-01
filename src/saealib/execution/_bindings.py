@@ -66,6 +66,7 @@ def _build_components_from_spec_static(
 
     manager_spec = deepcopy(spec)
     params = manager_spec.setdefault("params", {})
+    library_targets = False
     if (
         default
         and problem is not None
@@ -74,6 +75,7 @@ def _build_components_from_spec_static(
     ):
         params.pop("training_set", None)
         params["targets"] = ["f", "g"]
+        library_targets = True
     if surrogate is None:
         params.setdefault(
             "surrogate",
@@ -94,6 +96,10 @@ def _build_components_from_spec_static(
         from saealib.surrogate.manager import _mark_default_manager
 
         _mark_default_manager(manager)
+    if library_targets:
+        from saealib.surrogate.manager import _mark_library_targets
+
+        _mark_library_targets(manager)
     return manager, build(acquisition_spec)
 
 

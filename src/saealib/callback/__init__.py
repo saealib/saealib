@@ -5,7 +5,7 @@ This module contains event classes and the callback manager for
 the optimization lifecycle.
 """
 
-from saealib.callback.events import (
+from saealib.callback._events import (
     AcquisitionEndEvent,
     AcquisitionStartEvent,
     ConfigurationChange,

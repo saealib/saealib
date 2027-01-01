@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from typing import TypeVar
 
-from saealib.callback.events import Event
+from saealib.callback._events import Event
 from saealib.component.boundary import RoleCallEvent
 
 _CallbackEvent = Event | RoleCallEvent

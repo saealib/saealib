@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 if TYPE_CHECKING:
-    from saealib.callback.events import Event
+    from saealib.callback._events import Event
 
 
 RoleEventBuilder = Callable[

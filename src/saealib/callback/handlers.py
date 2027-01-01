@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from saealib.callback.events import GenerationStartEvent, _EventContext
+from saealib.callback._events import GenerationStartEvent, _EventContext
 from saealib.exceptions import ValidationError
 from saealib.indicators import hypervolume
 from saealib.population import population as _population

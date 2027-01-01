@@ -32,12 +32,12 @@ from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.execution._random_streams import _DERIVATION_VERSION
 from saealib.population import Population
-from saealib.problem.view import (
+from saealib.problem._view import (
     ProblemView,
     _fresh,
     _frozen_array,
 )
-from saealib.problem.view import (
+from saealib.problem._view import (
     _read_only_value as _read_only_array_value,
 )
 from saealib.termination import Termination

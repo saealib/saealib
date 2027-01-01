@@ -31,7 +31,7 @@ from saealib.population._population import (
     _in_bounds_rows,
 )
 from saealib.problem._problem import Problem
-from saealib.problem.view import ProblemView
+from saealib.problem._view import ProblemView
 from saealib.space.representation import RepresentationSpec
 
 if TYPE_CHECKING:

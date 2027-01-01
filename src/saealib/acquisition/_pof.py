@@ -26,7 +26,7 @@ from saealib.surrogate.prediction import (
 if TYPE_CHECKING:
     from saealib.diagnostics import Diagnostic
     from saealib.population import Archive
-    from saealib.problem.view import ProblemView
+    from saealib.problem._view import ProblemView
 
 
 def _bound_constraints(component: Component) -> tuple[Any, ...]:

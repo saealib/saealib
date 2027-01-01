@@ -76,7 +76,7 @@ from saealib.variables import CategoricalVariable, IntegerVariable
 if TYPE_CHECKING:
     from saealib.execution.runtime import Runtime
     from saealib.problem import Problem
-    from saealib.problem.view import ProblemView
+    from saealib.problem._view import ProblemView
 
 _OMITTED: Any = object()
 

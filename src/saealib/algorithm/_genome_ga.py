@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from saealib.parent_selection import ParentSelection
     from saealib.population import Archive, Population
     from saealib.problem import Problem
-    from saealib.problem.view import ProblemView
+    from saealib.problem._view import ProblemView
     from saealib.survivor_selection import SurvivorSelection
 
 __all__ = ["GenomeGA"]

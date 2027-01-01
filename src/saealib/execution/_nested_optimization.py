@@ -51,7 +51,7 @@ from saealib.execution.runtime import (
 from saealib.execution.step_status import StepStatus
 from saealib.population import Population
 from saealib.problem import Problem
-from saealib.problem.view import _unwrap_problem
+from saealib.problem._view import _unwrap_problem
 
 _INVALID_BRANCH_ID: Final = "invalid_branch_id"
 

@@ -16,7 +16,7 @@ from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.problem.view import ProblemView
+from saealib.problem._view import ProblemView
 from saealib.registry import register
 from saealib.space.representation import RepresentationSpec
 

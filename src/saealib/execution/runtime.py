@@ -263,7 +263,7 @@ class Runtime:
         ]
         if not all(_same_aggregator(aggregators[0], item) for item in aggregators[1:]):
             from saealib.execution._violation_values import rederive_collection_cv
-            from saealib.problem.view import _unwrap_problem
+            from saealib.problem._view import _unwrap_problem
 
             warnings.warn(
                 "island aggregators differ; merged archive cv uses the default sum",

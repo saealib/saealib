@@ -98,7 +98,7 @@ def _problem_key(problem: Any) -> int:
     if problem is None:
         return 0
     try:
-        from saealib.problem.view import _unwrap_problem
+        from saealib.problem._view import _unwrap_problem
 
         return id(_unwrap_problem(problem))
     except Exception:

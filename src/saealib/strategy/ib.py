@@ -52,7 +52,7 @@ from saealib.surrogate.training_set import _archive_like_candidates
 
 if TYPE_CHECKING:
     from saealib.problem import Problem
-    from saealib.problem.view import ProblemView
+    from saealib.problem._view import ProblemView
 
 _OWNER = "a driven strategy.IndividualBased"
 

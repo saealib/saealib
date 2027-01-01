@@ -33,7 +33,7 @@ from saealib.execution._optimization_parts import (
 )
 from saealib.execution.preparation import _checks, _components
 from saealib.execution.preparation._problem_hooks import _problem_hook_checks
-from saealib.problem.view import ProblemView
+from saealib.problem._view import ProblemView
 
 if TYPE_CHECKING:
     from saealib.component.base import Component

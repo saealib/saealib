@@ -133,7 +133,7 @@ from saealib.exceptions import ConfigurationError
 
 if TYPE_CHECKING:
     from saealib.diagnostics import Diagnostic
-    from saealib.problem.view import ProblemView
+    from saealib.problem._view import ProblemView
 
 __all__ = ["Component"]
 

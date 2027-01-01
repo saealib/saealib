@@ -450,7 +450,7 @@ class _BindingStore:
 
     def problem_view(self, problem: Any) -> Any:
         """Return the read-only view of ``problem`` shared by this store."""
-        from saealib.problem.view import ProblemView
+        from saealib.problem._view import ProblemView
 
         if isinstance(problem, ProblemView):
             return problem

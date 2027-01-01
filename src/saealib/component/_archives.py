@@ -18,7 +18,7 @@ from saealib.component._access import (
 )
 from saealib.component._bindings import _binding_of
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.problem.view import _frozen_array
+from saealib.problem._view import _frozen_array
 
 LIBRARY_ARCHIVES = ("main", "pareto", "evaluations")
 

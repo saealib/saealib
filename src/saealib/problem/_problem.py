@@ -14,8 +14,8 @@ if TYPE_CHECKING:
     from saealib.space import SearchSpace
 
 from saealib.exceptions import ValidationError
+from saealib.problem._view import _unwrap_problem
 from saealib.problem.constraint import InequalityConstraint
-from saealib.problem.view import _unwrap_problem
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,

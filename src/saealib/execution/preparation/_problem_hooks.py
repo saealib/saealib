@@ -6,7 +6,7 @@ from saealib.component._bindings import _binding_of
 from saealib.diagnostics import Diagnostic
 from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.commit import _component_problem_diagnostics
-from saealib.problem.view import ProblemView
+from saealib.problem._view import ProblemView
 
 
 def _problem_hook_checks(

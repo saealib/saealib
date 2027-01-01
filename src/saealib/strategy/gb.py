@@ -46,7 +46,7 @@ from saealib.surrogate.prediction import _objective_values_only, _reading_quanti
 from saealib.surrogate.training_set import _archive_like_candidates
 
 if TYPE_CHECKING:
-    from saealib.problem.view import ProblemView
+    from saealib.problem._view import ProblemView
 
 _OWNER = "a driven strategy.GenerationBased"
 _EMPTY_IDS = np.empty(0, dtype=np.int64)

@@ -335,7 +335,7 @@ def test_an_arrival_refuses_a_noise_block_of_the_wrong_width() -> None:
     )
     arrival = ledger.poll()[0]
 
-    with pytest.raises(ValidationError, match="arrival noise must have shape"):
+    with pytest.raises(ValidationError, match="delivered result noise must have shape"):
         replace(arrival, noise=np.zeros((2, 2)))
 
 
@@ -351,7 +351,7 @@ def test_an_arrival_refuses_a_cost_column_of_the_wrong_length() -> None:
     )
     arrival = ledger.poll()[0]
 
-    with pytest.raises(ValidationError, match="arrival channel lengths"):
+    with pytest.raises(ValidationError, match="delivered result channel lengths"):
         replace(arrival, cost=np.zeros(1))
 
 

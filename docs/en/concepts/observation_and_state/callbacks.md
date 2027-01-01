@@ -72,7 +72,7 @@ Later failures are collected during delivery and attached as notes to the first 
 The published state stays published, the run stays usable, and the next `step()` advances.
 Registration changes made during delivery affect later handlers as they do in direct `CallbackManager.dispatch(event)`: unregistering a handler before its turn prevents its call.
 
-During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in arrival order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.
+During a publication and the delivery of its events, including configuration publications and a standalone run finish, the default SIGINT handler is deferred: the first SIGINT joins the failures in delivery order, a second SIGINT stops immediately, and the handler is restored before failures are raised. A custom SIGINT handler is left untouched.
 
 A handler that calls `runtime.close()` stops the later handlers of that event and the remaining events. With an ordinary first failure, the caller receives `runtime_closed` with that failure as its cause; if the first failure is a `KeyboardInterrupt` (including a deferred SIGINT), the run still closes but the interrupt propagates unchanged instead of `runtime_closed`.
 Events sent before a publication (for example a translated role event during a trial, a generation start before its trial, or the initial evaluation request before the initial publication) and exceptions raised by role methods keep fail-fast behavior: a trial rolls back, and an initial request handler failure remains fatal.

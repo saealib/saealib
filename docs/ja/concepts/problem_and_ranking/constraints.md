@@ -18,7 +18,7 @@ Historyの`summary`にある`feasible_ratio`と`min_cv`は、`state.population`�
 行を自分で分類する場合は、各行の`g`列に`violation_from_value`を適用し、すべての結果が0なら実行可能と判定します。
 
 `Problem`は生の値だけを保持します。`evaluate_constraints(x)`は生の`g(x)`を、`evaluate(x)`は生の目的値を返します。
-評価器は生の`f`と`g`を返し、実行側がすべての評価経路（初期評価、driver、非同期、islands、transition、再試行、warm start）で1か所だけ`cv`を計算します。
+評価器は生の`f`と`g`を返し、実行側がすべての評価経路（初期評価、ステップ実行、非同期、islands、transition、再試行、warm start）で1か所だけ`cv`を計算します。
 
 ## 制約の学習
 

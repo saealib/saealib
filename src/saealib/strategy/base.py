@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 
 class OptimizationStrategy(Component):
-    """One generation's flow of a driven run.
+    """One generation's flow of a run.
 
     A subclass writes ``propose`` and ``apply_results`` and declares how it
     consumes results through :attr:`completion` and whether it can let a plan

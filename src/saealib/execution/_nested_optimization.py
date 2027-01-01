@@ -79,11 +79,14 @@ def _check_name(value: object, name: str, position: Position) -> None:
             value.encode("utf-8")
         except UnicodeEncodeError as error:
             raise ConfigurationError(
-                f"{position}: a string branch {name} must be encodable as UTF-8",
+                f"{position}: the {name} must be encodable as UTF-8",
                 code=_INVALID_BRANCH_ID,
             ) from error
         return
-    raise ValidationError(f"{position}: a branch {name} must be a string or an integer")
+    raise ValidationError(
+        f"{position}: the {name} of a nested optimization must be a string "
+        "or an integer"
+    )
 
 
 def _check_template(tables: Any, template: Any, position: Position) -> Position:
@@ -189,7 +192,8 @@ def _copy_template(
         copied = _deepcopy_preserving_readonly(template, memo)
     except Exception as error:
         raise ConfigurationError(
-            f"{template_position}: the branch template cannot be copied: {error}",
+            f"{template_position}: the nested optimization template cannot "
+            f"be copied: {error}",
             code="branch_template_copy_failed",
         ) from error
     if without_initializer and hasattr(copied, "initializer"):

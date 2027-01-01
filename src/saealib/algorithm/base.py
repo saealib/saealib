@@ -55,7 +55,7 @@ def _copy_population_rows(population: Any, *, preserve_ids: bool = True) -> Any:
 
 
 class Algorithm(Component):
-    """The candidate generation and survivor selection of a driven run.
+    """The candidate generation and survivor selection of a run.
 
     ``ask`` borrows the parent population and the archive for reading and
     returns new candidates; ``tell`` returns the next population and leaves the
@@ -163,7 +163,7 @@ def _require_role(component: object, name: str, *, owner: str) -> object:
     ------
     ConfigurationError
         If ``component`` does not carry that role.  ``owner`` names the position
-        family in the message, for example ``"a driven GenomeGA"``.
+        family in the message, for example ``"GenomeGA"``.
     """
     if not any(role.name == name for role in roles_of(type(component))):
         raise ConfigurationError(
@@ -174,7 +174,7 @@ def _require_role(component: object, name: str, *, owner: str) -> object:
 
 
 def _driver_bounds(problem: Problem) -> BoundsService:
-    """Return the bounds service a driven algorithm varies against.
+    """Return the bounds service an algorithm varies against.
 
     Resolves the problem's named ``BoundsService`` and ``DenseNumericView`` and
     checks one bound per variable and the dense view contract.

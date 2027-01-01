@@ -76,7 +76,7 @@ class Direct(OptimizationStrategy):
     ) -> None:
         if n_offspring is not None:
             n_offspring = _positive_int("n_offspring", n_offspring)
-        owner = f"a driven {_component_name(self)}"
+        owner = f"{_component_name(self)}"
         strategy_name = _component_name(self)
         provenance: list[tuple[str, str, str, int]] = []
         if algorithm is not None:
@@ -143,7 +143,7 @@ class Direct(OptimizationStrategy):
         """Return the proposal of one step."""
         if comparator is None:
             raise ConfigurationError(
-                f"a driven {_component_name(self)} ranks its survivors with the "
+                f"{_component_name(self)} ranks its survivors with the "
                 "root's comparator, and the run holds none"
             )
         full = _requires_full_population(self.algorithm)
@@ -179,7 +179,7 @@ class Direct(OptimizationStrategy):
                 if _needs_every_value(self.algorithm)
                 else None
             ),
-            owner=f"a driven {_component_name(self)}",
+            owner=f"{_component_name(self)}",
         )
         return Proposal(candidates=candidates, plan=plan, generations=1)
 
@@ -195,7 +195,7 @@ class Direct(OptimizationStrategy):
         del archive
         if comparator is None:
             raise ConfigurationError(
-                f"a driven {_component_name(self)} selects its survivors with the "
+                f"{_component_name(self)} selects its survivors with the "
                 "root's comparator, and the run holds none"
             )
         candidates = results.candidates
@@ -258,7 +258,7 @@ def _require_plan(
     plan: Any,
     ids: np.ndarray | None = None,
     *,
-    owner: str = "a driven strategy",
+    owner: str = "the strategy",
 ) -> None:
     """Refuse a plan the strategy's step cannot run to completion.
 

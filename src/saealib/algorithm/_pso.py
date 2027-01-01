@@ -145,14 +145,12 @@ def _updated_pbest(
 
 
 def _pso_problem_refusal(problem: Problem | ProblemView) -> str | None:
-    """Return why a driven swarm cannot optimise ``problem``, or ``None``."""
+    """Return why PSO cannot optimise ``problem``, or ``None``."""
     if problem.n_obj != 1:
-        return (
-            f"a driven PSO optimises one objective, and the problem has {problem.n_obj}"
-        )
+        return f"PSO optimises one objective, and the problem has {problem.n_obj}"
     if problem.integer_mask.any() or problem.categorical_mask.any():
         return (
-            "a driven algorithm.PSO moves continuous particle positions, and the "
+            "algorithm.PSO moves continuous particle positions, and the "
             "problem has integer or categorical variables"
         )
     return None
@@ -236,13 +234,13 @@ class PSO(Algorithm):
     _representation_requirement = RepresentationSpec(kind="vector")
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        """Return the particle-state columns the driven collections carry."""
+        """Return the particle-state columns the run's collections carry."""
         return _particle_columns(problem)
 
     def check_problem(
         self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
-        """Refuse a bound problem the swarm does not drive before entry."""
+        """Refuse a bound problem PSO does not accept before entry."""
         del population_size
         refusal = _pso_problem_refusal(problem)
         if refusal is not None:
@@ -252,10 +250,7 @@ class PSO(Algorithm):
                     code="component_protocol_mismatch",
                     message=refusal,
                     path=ContractPath(components=("algorithm",)),
-                    resolutions=(
-                        "Use a single-objective continuous problem for a driven "
-                        "algorithm.PSO.",
-                    ),
+                    resolutions=("Use a single-objective continuous problem for PSO.",),
                 ),
             )
         _driver_bounds(cast(Any, problem))
@@ -341,13 +336,13 @@ class PSO(Algorithm):
         ids = np.asarray(offspring.get_array("id"), dtype=np.int64)
         if len(offspring) != len(population):
             raise ValidationError(
-                "a driven particle swarm updates every particle, so a generation "
+                "a particle swarm updates every particle, so a generation "
                 f"covers the {len(population)} particles of the swarm and the "
                 f"feedback covers {len(offspring)} rows"
             )
         if np.any(ids < 0) or np.unique(ids).size != ids.size:
             raise ValidationError(
-                "a driven particle swarm restores the particle order from the "
+                "a particle swarm restores the particle order from the "
                 "candidate ids, so the offspring ids must be assigned and unique"
             )
         particles = offspring.extract(np.argsort(ids))

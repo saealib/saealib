@@ -49,7 +49,7 @@ from saealib.surrogate.training_set import _archive_like_candidates
 if TYPE_CHECKING:
     from saealib.problem._view import ProblemView
 
-_OWNER = "a driven strategy.GenerationBased"
+_OWNER = "strategy.GenerationBased"
 _EMPTY_IDS = np.empty(0, dtype=np.int64)
 
 
@@ -372,7 +372,7 @@ class GenerationBased(OptimizationStrategy):
             ids=np.asarray(candidates.get_array("id"), dtype=np.int64)
             if _needs_every_value(self.algorithm)
             else None,
-            owner=f"a driven {_component_name(self)}",
+            owner=f"{_component_name(self)}",
         )
         return Proposal(
             candidates=candidates,

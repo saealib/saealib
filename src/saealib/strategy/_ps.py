@@ -12,7 +12,7 @@ from saealib.feedback import TrueOnly
 from saealib.registry import register
 from saealib.strategy._ib import _ScoredStrategyComponent
 
-_OWNER = "a driven strategy.PreSelection"
+_OWNER = "strategy.PreSelection"
 
 
 @register("strategy.PreSelection")

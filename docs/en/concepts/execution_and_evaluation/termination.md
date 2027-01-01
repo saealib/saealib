@@ -178,7 +178,7 @@ The `spec` argument on `sl.termination.TerminationCondition`'s constructor is an
 ## Related components
 
 - [OptimizationState](../observation_and_state/optimization_state.md): The state each termination condition receives
-- [Extension guidelines](../extension_guidelines.md): Config-driven construction via `Registry`
+- [Extension guidelines](../extension_guidelines.md): Configuration-based construction via `Registry`
 
 ## References
 

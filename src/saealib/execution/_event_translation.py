@@ -1,4 +1,4 @@
-"""Translation of role boundaries into callback events for driven runs.
+"""Translation of role boundaries into callback events for runs.
 
 The translation table maps role method calls to callback events.  Each
 optimization owns one translator; the trial, generation counter, and candidates

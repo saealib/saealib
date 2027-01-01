@@ -75,7 +75,7 @@ class _PymooAlgorithmLike(Protocol):
 
 
 class Pymoo(Algorithm):
-    """The pymoo adapter as a driven-run algorithm component.
+    """The pymoo adapter as an algorithm component.
 
     Tested with pymoo 0.6.2 within the supported ``>=0.6.2,<0.7`` range.
     The component keeps a private working copy of the passed engine and copies

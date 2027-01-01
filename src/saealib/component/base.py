@@ -769,7 +769,8 @@ class Component(metaclass=ComponentMeta):
         The rows a copy evaluates stay in its own archive until :meth:`take`.
         A copy without a termination condition can still be stepped this way;
         :meth:`solve` refuses it.
-        A copy made by ``branch`` or ``solve`` takes no pending change; a
+        A nested optimization copy made by ``branch`` or ``solve`` takes no pending
+        change; a
         component keeps what it adapts in its own attributes.  Every
         ``Problem`` reachable from the template, the caller's tree, or the
         given problem, together with its ``source`` chain, is shared with the
@@ -796,11 +797,13 @@ class Component(metaclass=ComponentMeta):
             ``max_fe`` cannot solve the calling optimization's problem; give
             the copy a problem from ``derive()`` instead.
         evaluator : Evaluator or None, optional
-            ``None`` evaluates with the run's evaluator through the run's ledger
+            ``None`` evaluates with the run's evaluator through the run's evaluation
+            record
             and counts in the evaluation count of the problem.  An evaluator
             passed here computes at once, in this call; one that overrides
             ``submit`` is refused, and its evaluations are not counted in the
-            run's ledger.  A Problem and its sources are counted by the run or
+            run's evaluation record.  A Problem and its sources are counted by the
+            run or
             by given evaluators, never both.
         common : str, int, or None, optional
             Copies made by one optimization in one step with the same value draw

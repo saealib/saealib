@@ -3039,12 +3039,12 @@ def test_a_record_that_delivered_a_final_arrival_also_produced_it() -> None:
     assert any(item["final"] for item in state["log"])
     record["final_produced"] = False
 
-    with pytest.raises(CheckpointError, match="final arrival does not match"):
+    with pytest.raises(CheckpointError, match="final delivered result does not match"):
         restore_ledger(state, LedgerScriptedEvaluator(), ledger.problem)
 
     record["final_delivered"] = False
 
-    with pytest.raises(CheckpointError, match="logged final arrival"):
+    with pytest.raises(CheckpointError, match="logged final delivered result"):
         restore_ledger(state, LedgerScriptedEvaluator(), ledger.problem)
 
 

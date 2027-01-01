@@ -11,7 +11,7 @@ The `Component` base class defines the reserved runtime attributes and records h
 
 ## Component's role
 
-Component owns the boundary between a configurable object and the run that drives it.
+Component owns the boundary between a configurable object and the run that uses it.
 It does not own the run's collections or callbacks: an optimizer describes the work, while the runtime holds the published population, archive, Pareto archive, and observation.
 
 `Component` reserves six attribute names. `rng` and `problem` are read-only facts the run binds; reading them outside a bound run raises `ConfigurationError` with code `component_unbound`. `pending` is a view that holds a change for the run's next commit point. On a component no running tree binds, reads are ordinary attribute reads and writes are refused with `component_unbound`; inside a run, `component.pending.name = value` and `del component.pending.name` change or cancel a pending value. `progress` is a read-only `Progress` carrying `step`, `fe`, `gen`, and `decision_count`, and exposing the derived `max_fe` and `ratio`, built on each read for the optimization that owns the component's position. Reading `progress` outside a binding, on an optimization that has not started, or while a column declaration runs raises `ConfigurationError` with code `component_unbound` or `declaration_reads_bound_name`; a child optimization starts through `step_once()`, and a separate optimization copy runs through `solve()` or `branch()`, so calling a child optimizer's role methods directly is not supported. `shared` is the view of the values the optimization shares among its components, and `archives` is the view of the optimization's named archives.

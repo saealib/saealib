@@ -21,7 +21,7 @@ __all__ = ["Initializer"]
 
 
 class Initializer(Component):
-    """The candidates of step 0 of a driven run.
+    """The candidates of step 0 of a run.
 
     An initializer produces candidate rows only: it evaluates nothing and
     charges nothing, and the optimizer decides what the run evaluates.

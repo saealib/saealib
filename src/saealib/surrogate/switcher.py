@@ -36,7 +36,7 @@ T = TypeVar("T")
 
 
 class AccuracyBasedSurrogateSwitcher(ABC, Generic[T]):
-    """Abstract base for accuracy-driven module and parameter switching.
+    """Abstract base for accuracy-based module and parameter switching.
 
     Implementations return a replacement surrogate manager, optimization
     strategy, or numeric parameter based on the most recent accuracy snapshot.

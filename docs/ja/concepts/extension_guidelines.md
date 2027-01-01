@@ -134,7 +134,7 @@ with optimizer.create_runtime(seed=0) as runtime:
 `saealib.registry`は、名前（文字列）やspec（`{"type": "Name", "params": {...}}`）から実インスタンスを構築する仕組みです。
 組み込みコンポーネントは`crossover.Uniform`や`surrogate.manager.Local`のような公開モジュール修飾名を使い、初回参照時に名前のモジュールをimportします。エラー、警告、診断、その他のメッセージでも組み込みコンポーネントは同じ経路で示し、独自コンポーネントはクラス名を示します。`@register()`で登録した独自コンポーネントはクラス名、または`register(name=...)`に渡した名前を使います。
 `with_post`/`sl.controller.Controller`/`CallbackManager`が実行中の振る舞いを変える機構であるのに対し、Registryはコンポーネントを文字列や設定ファイルから組み立てるための機構であり、目的が異なります。
-クラスを直接importせず、プリセットYAMLや`minimize`に渡すプリセットで設定駆動構築を行う場面で使います。
+クラスを直接importせず、プリセットYAMLや`minimize`に渡すプリセットで設定に基づく構築を行う場面で使います。
 
 **`register(name=None)`**（デコレーター）：クラスや関数をレジストリに登録します。
 独自の`sl.algorithm.Algorithm`/`sl.surrogate.Surrogate`サブクラスに`@register()`を付けると、クラス名で参照できます。

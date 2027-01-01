@@ -530,7 +530,7 @@ def _evaluation_status_code(status: object) -> int:
 
 
 def _arrival_record_key(arrival: Any) -> tuple[int, int, int, int, int]:
-    """Return the history de-duplication key of one delivered arrival."""
+    """Return the history de-duplication key of one delivered delivered result."""
     return (
         int(arrival.request_id),
         int(arrival.sequence),
@@ -541,7 +541,7 @@ def _arrival_record_key(arrival: Any) -> tuple[int, int, int, int, int]:
 
 
 def _arrival_record_recorded(keys: set[tuple[int, ...]], key: tuple[int, ...]) -> bool:
-    """Return whether an arrival key is already present, including restored rows."""
+    """Return whether a delivered result key is present, including restored rows."""
     return key in keys or key[:4] in keys
 
 

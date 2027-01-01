@@ -55,7 +55,7 @@ if TYPE_CHECKING:
     from saealib.problem import Problem
     from saealib.problem._view import ProblemView
 
-_OWNER = "a driven strategy.IndividualBased"
+_OWNER = "strategy.IndividualBased"
 
 
 def _require_feature_encoder(encoder: Any, owner: str) -> None:
@@ -211,7 +211,7 @@ def _apply_completed_results(
 
 
 class _ScoredStrategyComponent(OptimizationStrategy):
-    """Shared predict-plan-tell base for scored driven strategies."""
+    """Shared predict-plan-tell base for scored strategies."""
 
     _owner: str = ""
     requires_surrogate: bool = True
@@ -340,7 +340,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             problem=self.problem,
         )
         plan = self._plan(candidates, acquisition_result)
-        _require_plan(plan, owner=f"a driven {_component_name(self)}")
+        _require_plan(plan, owner=f"{_component_name(self)}")
         return Proposal(
             candidates=candidates,
             plan=plan,

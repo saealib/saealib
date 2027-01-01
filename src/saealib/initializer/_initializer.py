@@ -28,7 +28,7 @@ def _qmc_seed(rng: np.random.Generator) -> int:
 
 
 def _candidate_count(initializer: Any, limit: int | None) -> int:
-    """Return how many candidates one driven step draws for its archive sample."""
+    """Return how many candidates one step draws for its archive sample."""
     return (
         initializer.n_init_archive
         if limit is None
@@ -101,7 +101,7 @@ class Genome(Initializer):
         *,
         limit: int | None,
     ) -> Population:
-        """Return the sampled genomes a driven run starts from."""
+        """Return the sampled genomes a run starts from."""
         count = _candidate_count(self, limit)
         candidates = population.empty_like(capacity=count)
         if count:
@@ -145,7 +145,7 @@ class LHS(Initializer):
         *,
         limit: int | None,
     ) -> Population:
-        """Return the Latin-hypercube samples a driven run starts from."""
+        """Return the Latin-hypercube samples a run starts from."""
         count = _candidate_count(self, limit)
         candidates = population.empty_like(capacity=count)
         if count:
@@ -188,7 +188,7 @@ class Random(Initializer):
         *,
         limit: int | None,
     ) -> Population:
-        """Return the uniform random samples a driven run starts from."""
+        """Return the uniform random samples a run starts from."""
         count = _candidate_count(self, limit)
         candidates = population.empty_like(capacity=count)
         if count:
@@ -230,7 +230,7 @@ class Sobol(Initializer):
         *,
         limit: int | None,
     ) -> Population:
-        """Return the scrambled Sobol samples a driven run starts from."""
+        """Return the scrambled Sobol samples a run starts from."""
         count = _candidate_count(self, limit)
         candidates = population.empty_like(capacity=count)
         if count:

@@ -34,7 +34,7 @@ declared argument, an array inside the first level of ``*args`` and
 deeper inside another container is not protected.  Candidate IDs are read from
 the ``id`` column of each population the call passes and returns, so a
 population carried across standalone blocks is reconciled with the allocator of
-the block that sees it, and one run processes its components on its driving
+the block that sees it, and one run processes its components on its runtime
 thread.
 """
 

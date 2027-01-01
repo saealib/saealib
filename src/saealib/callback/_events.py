@@ -262,7 +262,7 @@ class ConfigurationCommittedEvent(Event):
       handler that the replacement registered on its own manager observes the
       configuration that now runs, and a manager the replacement replaced does
       not receive the event.
-    - A driven run's commit point dispatches it to the run's callback manager.
+    - A run's commit point dispatches it to the run's callback manager.
       The commit point reports each evaluation request it issued before it
       reports the publication, so a handler of both sees every
       ``PostEvaluationRequestEvent`` of that commit point before its
@@ -286,13 +286,13 @@ class ConfigurationCommittedEvent(Event):
     version : int
         Binding version the publication created.  The optimizer environment
         records the same value on the run state as ``_binding_version``; a
-        driven run counts the commit points that raised the version.
+        run counts the commit points that raised the version.
     changes : tuple of ConfigurationChange
         Slots the publication replaced.  The optimizer environment reports the
         binding slots in ``BINDING_SLOTS`` order, and reports nothing when the
         publication replaced no binding slot, for example when a part inside a
-        published component changed in place; a driven run reports each applied
-        place record in arrival order.
+        published component changed in place; a run reports each applied
+        place record in delivery order.
     """
 
     version: int
@@ -331,7 +331,7 @@ class PostEvaluationRequestEvent(Event):
 
     - the initial evaluation of an initializer, with the request ID the
       reporting runtime gives it (see ``request_id``);
-    - each evaluation request of a driven plan, including the remaining
+    - each evaluation request of a plan, including the remaining
       requests of a multi-request plan;
     - the asynchronous evaluator's commit of a request;
     - an evaluation a transition requested at a component replacement's commit
@@ -344,7 +344,7 @@ class PostEvaluationRequestEvent(Event):
     request_id : numpy.int64 or None
         Evaluation request the event reports.  The optimizer environment's
         initializer reports ``-1`` because no planner issued its initial
-        evaluation; a driven run reports the ledger's request ID, also for
+        evaluation; a run reports the evaluation record's request ID, also for
         step 0.
     candidate_ids : numpy.ndarray or None
         Candidate IDs whose results this request counted.

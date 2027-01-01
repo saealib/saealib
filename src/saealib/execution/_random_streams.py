@@ -226,7 +226,7 @@ def _branch_seed(
     key: object,
     common: object | None,
 ) -> int:
-    """Return the seed of a branch's own stream table.
+    """Return the seed of a nested optimization's own stream table.
 
     ``enclosing_entropy``, the caller position and step enter always; ``common``
     replaces only the template position and key when given.
@@ -566,7 +566,7 @@ class _RandomStreams:
 
     Notes
     -----
-    A table belongs to one run and is driven from one thread; it is not
+    A table belongs to one run and is used from one thread; it is not
     thread-safe.
 
     The generators of a table do not support ``Generator.spawn``: the spawn

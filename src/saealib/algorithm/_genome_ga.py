@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 __all__ = ["GenomeGA"]
 
-_OWNER = "a driven algorithm.GenomeGA"
+_OWNER = "algorithm.GenomeGA"
 
 
 def _crossover_genomes(
@@ -129,7 +129,7 @@ def _require_genome_codec(problem: Problem | ProblemView) -> None:
     codec = problem.space.services.require("GenomeCodec")
     if not callable(getattr(codec, "encode", None)):
         raise ConfigurationError(
-            "a driven algorithm.GenomeGA reuses the rows of a retried plan, so the "
+            "algorithm.GenomeGA reuses the rows of a retried plan, so the "
             f"GenomeCodec of the problem's search space must encode genomes, "
             f"and {_component_name(codec)} offers no encode method",
             code="missing_genome_codec",
@@ -235,7 +235,7 @@ class GenomeGA(Algorithm):
 def _require_genome_operator(
     operator: object, role_name: str, genome_method: str
 ) -> None:
-    """Refuse an operator a driven GenomeGA cannot vary genomes with.
+    """Refuse an operator GenomeGA cannot vary genomes with.
 
     Raises
     ------
@@ -249,7 +249,7 @@ def _require_genome_operator(
     ):
         return
     raise ConfigurationError(
-        f"a driven algorithm.GenomeGA varies genomes with {genome_method}() or "
+        f"algorithm.GenomeGA varies genomes with {genome_method}() or "
         f"apply(), and {_component_name(operator)} offers neither"
     )
 

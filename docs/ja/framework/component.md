@@ -11,7 +11,7 @@ page_type: concept
 
 ## Componentの役割
 
-Componentは、設定可能なオブジェクトと、それを駆動する実行との境界を担います。
+Componentは、設定可能なオブジェクトと、それを実行する側との境界を担います。
 実行のコレクションやコールバックは所有しません。オプティマイザーが作業を記述し、ランタイムが公開するPopulation、Archive、ParetoArchive、観測を保持します。
 
 `Component`は6つの属性名を予約します。`rng`と`problem`は実行が結び付ける読み取り専用の値で、結び付けられていないコンポーネントで読むと`component_unbound`コードの`ConfigurationError`になります。`pending`は次のコミットポイント向けの変更を保持するビューです。実行ツリーに結び付けられていないコンポーネントでは読み取りは通常の属性読み取りになり、書き込みは`component_unbound`で拒否されます。実行中は`component.pending.name = value`と`del component.pending.name`で保留値の変更や取消ができます。`progress`は`step`、`fe`、`gen`、`decision_count`を持ち、派生値の`max_fe`と`ratio`も公開する読み取り専用の`Progress`で、読むたびに、そのコンポーネントの位置を所有する最適化の値として作られます。結び付きの外やまだ始まっていない最適化、列宣言の実行中に`progress`を読むと`component_unbound`または`declaration_reads_bound_name`コードの`ConfigurationError`になります。子の最適化は`step_once()`で、別の最適化の写しは`solve()`または`branch()`で動かすため、子の`Optimizer`のロールメソッドを直接呼び出す形には対応しません。`shared`は最適化がコンポーネント間で共有する値のビューで、`archives`は最適化の名前付きアーカイブのビューです。

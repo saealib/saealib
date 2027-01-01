@@ -486,9 +486,10 @@ def _require_archive_rows(archive: Any, owner: str) -> None:
     if len(archive) == 0:
         raise ValidationError(
             f"{owner} has nothing to train on: the archive holds no evaluated row. "
-            "The rows a branch() or solve() copy starts from with population= do not "
-            "enter its archive; hand rows to the copy's receive() instead, or let the "
-            "template's initializer evaluate them."
+            "The rows a nested optimization copy made by branch() or solve() "
+            "starts from with population= do not enter its archive; hand rows to "
+            "the copy's receive() instead, or let the template's initializer "
+            "evaluate them."
         )
 
 
@@ -730,7 +731,7 @@ _TARGET_KIND = Declared(
 
 
 class TrainingSet(Component):
-    """Build training data for a driven surrogate manager.
+    """Build training data for a surrogate manager.
 
     Attributes
     ----------

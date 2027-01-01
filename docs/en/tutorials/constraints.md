@@ -106,7 +106,7 @@ print(f"feasible: {feasible.sum()} / {len(feasible)}")
 ```
 
 `result.feasible` tells whether the solutions in `result.x`/`result.f` satisfy every constraint; when it is `False`, they are the evaluated solutions with the minimum `cv`.
-The same decision drives `result.x`/`result.f`, the history's `best_f` and `feasible_ratio`, training-set labels, and the Pareto archive.
+The same decision applies to `result.x`/`result.f`, the history's `best_f` and `feasible_ratio`, training-set labels, and the Pareto archive.
 It therefore does not depend on how violations are aggregated into `cv` or on any ε relaxation used during search.
 With `sl.strategy.GenerationBased` and `gen_ctrl > 0`, the final population may contain predicted rows with placeholder `g=0`, depending on the algorithm's `tell()` implementation; for example, GA can retain them.
 The `feasible_ratio` and `min_cv` in History's `summary` are computed only over the rows of `state.population` that were truly evaluated, so these rows are not counted; both are NaN when no row has been truly evaluated.

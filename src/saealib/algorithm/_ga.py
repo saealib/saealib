@@ -392,7 +392,7 @@ def _offspring_genomes(
     categorical_mutation: Mutation,
     gate_rng: np.random.Generator,
 ) -> np.ndarray:
-    """Return the driven offspring genomes, before truncation."""
+    """Return the offspring genomes, before truncation."""
     pop = population.get_array("x")
     popsize = len(pop)
     mixed = bool(problem.integer_mask.any() or problem.categorical_mask.any())
@@ -638,7 +638,7 @@ class GA(Algorithm):
         mutation rates or the integer crossover's ``prob_var``.
         """
         super().__init__()
-        owner = f"a driven {_component_name(self)}"
+        owner = f"{_component_name(self)}"
         self.crossover = cast(
             Crossover, _require_role(crossover, "crossover", owner=owner)
         )

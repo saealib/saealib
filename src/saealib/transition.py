@@ -512,7 +512,7 @@ def _split_request(
 
     The batches are bounded by the pending limit and, when the run reserves a
     positive row count, by the row-reservation limit, including when only that
-    limit is set; the ledger's queue waits when the free capacity is
+    limit is set; the evaluation record's queue waits when the free capacity is
     momentarily empty.
     """
     from saealib.execution._step_execution import _split_plan
@@ -556,7 +556,7 @@ def _copy_values(
 
 
 def _apply_arrival(values: dict[str, Any], arrival: Any, optimization: Any) -> None:
-    """Write the confirmed rows of one arrival into the values copies.
+    """Write the confirmed rows of one delivered result into the values copies.
 
     The next copies are built before any of the references is rebound, so an
     interrupt leaves the copies built so far in place.  Evaluation records keep
@@ -648,15 +648,19 @@ def _issue_and_wait(
     apply: Callable[[Any], None],
     adopt: Any = None,
 ) -> None:
-    """Issue one plan and apply the arrivals of its own ticket as they come.
+    """Issue one plan and apply its submission's delivered results as they come.
 
-    The ticket is appended to *tickets* in issue order, also when the issue
+    The submission is appended to *submissions* in issue order, also when the issue
     raises after registering it.  The run's close condition is checked around
     every non-blocking poll, so a stop request reaches the commit point while it
-    waits, and every arrival the ledger returns advances the consumed serial.
-    Only the arrivals of this ticket reach *apply*, which decides what a failed
-    one means and where the established values go; other tickets' arrivals stay
-    in the ledger's log for the next trial's replay.  The hold is released by the
+    waits, and every delivered result the evaluation record returns advances the
+    consumed serial.
+    Only the delivered results of this submission reach *apply*, which decides what a
+    failed
+    one means and where the established values go; other submissions' delivered
+    results stay
+    in the evaluation record's log for the next trial's replay.  The hold is released
+    by the
     caller.
 
     Parameters
@@ -668,19 +672,19 @@ def _issue_and_wait(
     candidates : object
         Candidate population holding the rows' IDs and genomes.
     owner : Position
-        Position the ticket belongs to; the ticket is issued for the run's
+        Position the submission belongs to; the submission is issued for the run's
         current step.
     hold : _BudgetHold
         Budget rows reserved for the plan.
-    tickets : list
-        Tickets this commit point issued, in issue order.
+    submissions : list
+        Submissions this commit point issued, in issue order.
     apply : callable
-        Called with each own arrival, in arrival order.
+        Called with each own delivered result, in delivery order.
 
     Raises
     ------
     BaseException
-        Whatever the ledger, the evaluator, the run's close condition, or
+        Whatever the evaluation record, the evaluator, the run's close condition, or
         *apply* raises.
     """
     runtime = optimization._run
@@ -763,8 +767,9 @@ def _evaluate_request(
 ) -> EvaluatedRows:
     """Evaluate one transition request at the commit point.
 
-    The request is answered from one budget hold and one ticket.  Every final
-    arrival the ticket receives is applied to the values copies as it comes, so
+    The request is answered from one budget hold and one submission.  Every final
+    delivered result the submission receives is applied to the values copies as it
+    comes, so
     the confirmed rows of a request that later fails stay.  The close condition
     of the run is checked around every non-blocking poll, so a stop request
     reaches the commit point while it waits.
@@ -779,9 +784,9 @@ def _evaluate_request(
         Request to evaluate.
     values : dict
         Values copies of this commit point; filled in place on the first issued
-        request and rebound per arrival.
-    tickets : list
-        Tickets this commit point issued, in issue order; the ticket of this
+        request and rebound per delivered result.
+    submissions : list
+        Submissions this commit point issued, in issue order; the submission of this
         request is appended to it.
 
     Returns
@@ -795,9 +800,11 @@ def _evaluate_request(
     ValidationError
         If the request names a candidate the population does not hold.
     BaseException
-        The evaluation failure of an arrival when the ledger raises it.
+        The evaluation failure of a delivered result when the evaluation record
+        raises it.
     BaseException
-        Whatever the ledger, the evaluator, or the run's close condition raises.
+        Whatever the evaluation record, the evaluator, or the run's close condition
+        raises.
     """
     runtime = optimization._run
     ledger = optimization.tables.ledger
@@ -847,21 +854,22 @@ def _evaluate_request(
 
 
 def _rebuild_values(optimization: Any, tickets: Iterable[Any]) -> dict[str, Any]:
-    """Rebuild the values copies from the published collections and own arrivals.
+    """Rebuild values copies from published collections and own delivered results.
 
     Parameters
     ----------
     optimization : _Optimization
         Optimization whose commit point asks for the evaluation.
-    tickets : iterable
-        Tickets this commit point issued, in issue order; each keeps the
-        arrivals it already received.
+    submissions : iterable
+        Submissions this commit point issued, in issue order; each keeps the
+        delivered results it already received.
 
     Returns
     -------
     dict
         Population, archive, and Pareto archive carrying every confirmed row of
-        those arrivals.  Arrivals of a row request the commit point evaluated
+        those delivered results.  Delivered results of a row request the commit point
+        evaluated
         are left out: the rows never belong to the published collections.
     """
     values: dict[str, Any] = {}

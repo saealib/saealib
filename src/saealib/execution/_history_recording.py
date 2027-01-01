@@ -1,10 +1,10 @@
-"""Record driven publications and ledger arrivals into a History container.
+"""Record committed publications and delivered results into a History container.
 
 The runtime owns a plain :class:`~saealib.execution.history.History` and calls
 the record functions here once a publication is committed and once a commit
 point's own evaluations are committed.  The functions fill the same tables
 and columns as the standard history recorders, with charges read from the
-ledger arrival.
+evaluation record delivered result.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def record_publication(
     decision: Any = None,
     arrivals: Iterable[tuple[Any, Any]] = (),
 ) -> None:
-    """Record one committed publication and its arrivals.
+    """Record one committed publication and its delivered results.
 
     Parameters
     ----------
@@ -53,8 +53,9 @@ def record_publication(
     decision : _Plan or None, optional
         Plan of a newly counted decision.  ``None`` when the publication counted
         no decision.
-    arrivals : iterable of (arrival, plan or None), optional
-        Committed ledger arrivals and the plan entry that owns each arrival.
+    delivered results : iterable of (delivered result, plan or None), optional
+        Committed evaluation record delivered results and the plan entry that owns
+        each delivered result.
     """
     if advances:
         _record_generation(history, observation)
@@ -68,7 +69,7 @@ def record_commit_point(
     observation: Any,
     arrivals: Iterable[Any],
 ) -> None:
-    """Record the arrivals a commit point's own evaluations confirmed."""
+    """Record the delivered results a commit point's own evaluations confirmed."""
     _record_arrivals(history, observation, ((arrival, None) for arrival in arrivals))
 
 

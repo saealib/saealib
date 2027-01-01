@@ -1,4 +1,4 @@
-"""The commit point of a driven run, where pending records land.
+"""The commit point of a run, where pending records land.
 
 A change to a bound component is made through its ``pending`` view:
 ``component.pending.name = value`` holds a value or a place change, and the
@@ -487,11 +487,11 @@ class _RecordStore:
         _apply_operations(self._records, operations)
 
     def take(self) -> list[_Record]:
-        """Return every record in arrival order."""
+        """Return every record in delivery order."""
         return list(self._records.values())
 
     def places(self) -> tuple[Position, ...]:
-        """Return the positions of the place records, in arrival order."""
+        """Return the positions of the place records, in delivery order."""
         return tuple(
             record.position
             for record in self._records.values()
@@ -1477,7 +1477,7 @@ class _CommitPoint:
     # --------------------------------------------------------------- structure
 
     def _apply_structure(self) -> None:
-        """Write every place record in arrival order, recording its undo."""
+        """Write every place record in delivery order, recording its undo."""
         root = self.tables.tree.root
         for record in self.places:
             if record.transition is None:
@@ -2555,7 +2555,7 @@ class _CommitPoint:
     # --------------------------------------------------------- transitions
 
     def _run_transitions(self) -> None:
-        """Run the transition of every applied record, in arrival order."""
+        """Run the transition of every applied record, in delivery order."""
         records = [
             record
             for record, _before, _written in self.events
@@ -2981,11 +2981,12 @@ class _CommitPoint:
     def _cleanup(self, error: BaseException) -> BaseException | None:
         """Release the evaluations of a failed commit point.
 
-        The own tickets are cancelled and what already arrived is applied to the
+        The own submissions are cancelled and what already arrived is applied to the
         values copies, which are then published alone; the active generator is
         closed whether or not anything was charged; the budget hold is released
-        after the publication.  A ledger that already broke is not called: only
-        what its tickets received is used.  The request events are still
+        after the publication.  An evaluation record that already broke is not
+        called: only
+        what its submissions received is used.  The request events are still
         reported when the run was not asked to close.
 
         Returns
@@ -3039,7 +3040,7 @@ class _CommitPoint:
         return secondary
 
     def _release_tickets(self) -> None:
-        """Cancel the unfinished tickets and take what already arrived."""
+        """Cancel the unfinished submissions and take what already arrived."""
         failure: BaseException | None = None
         for prepared in self.prepared.values():
             try:
@@ -3142,7 +3143,7 @@ class _CommitPoint:
         self.taken = []
 
     def _changes(self) -> tuple[Any, ...]:
-        """Return the records this commit point took, in arrival order."""
+        """Return the records this commit point took, in delivery order."""
         previous = {record.key(): old for record, old, _ in self.events}
         changes: list[Any] = []
         for record in self.taken:
@@ -3680,9 +3681,9 @@ def _parameter_change_record(
 
 def _outside_tree_message(component: Any) -> str:
     return (
-        f"{_component_name(component)} is outside the run's tree, as a copy made by "
-        "branch() or solve() is, so it takes no pending change; a component keeps "
-        "what it adapts in its own attributes"
+        f"{_component_name(component)} is outside the run's tree, as a nested "
+        "optimization copy made by branch() or solve() is, so it takes no "
+        "pending change; a component keeps what it adapts in its own attributes"
     )
 
 
@@ -4776,7 +4777,7 @@ def _run_commit_point(optimization: Any) -> None:
 
 
 def _request_payloads(optimization: Any, tickets: list[Any]) -> list[tuple[Any, ...]]:
-    """Return one request event payload and origin per final arrival, in order."""
+    """Return one request payload per final delivered result, in order."""
     from saealib.execution._step_execution import _request_payload
 
     payloads: list[tuple[Any, ...]] = []

@@ -71,7 +71,7 @@ _LEAF = (*_ATOMIC, np.ndarray)
 class Runtime:
     """One run prepared from an optimizer.
 
-    A runtime drives the run's copy of the optimizer.  It evaluates nothing
+    A runtime advances the run's copy of the optimizer.  It evaluates nothing
     until :meth:`step`, :meth:`iterate`, or :meth:`run` asks the run to
     advance, and it exposes the run's callback manager and optimizer copy.
     Create it with :meth:`saealib.execution.optimizer.Optimizer.create_runtime`;
@@ -109,7 +109,7 @@ class Runtime:
         return self._runtime.iterate()
 
     def run(self) -> OptimizationState:
-        """Drive the run to its end and return its last observation."""
+        """Run to its end and return its last observation."""
         return self._runtime.run()
 
     def result(self, optimizer: Any = None) -> Result:
@@ -325,7 +325,8 @@ class Runtime:
             "runtime.result(optimizer) needs an optimization of this run that "
             "lives for the whole run: pass runtime.optimizer, one of its islands "
             "or component-held optimizations, or the optimizer passed to "
-            "create_runtime; a branch()/solve() copy is not part of the run",
+            "create_runtime; a nested optimization copy made by branch()/solve() "
+            "is not part of the run",
             code="component_unbound",
         )
 

@@ -1,6 +1,6 @@
 """The optimizer component at the root of one runtime optimization.
 
-A driven run has one root component that carries the *optimization* role: the
+A run has one root component that carries the *optimization* role: the
 runtime calls it once per step with the working population, archive and Pareto
 archive, and reads the two values it derives from its strategy (``completion``
 and ``refill``).  The collections the run publishes belong to that node: the
@@ -98,7 +98,7 @@ def _optimizer_runtime(component: Any) -> Any:
     if runtime is None or getattr(runtime, "closed", False):
         raise ConfigurationError(
             f"{_component_name(component)} is not bound to a run, or the step "
-            "that created its branch is over",
+            "that created its nested optimization is over",
             code="component_unbound",
         )
     return runtime
@@ -161,7 +161,7 @@ def _set_comparator_default_provenance(
 
 @register("execution.optimizer.Optimizer")
 class Optimizer(Component):
-    """One optimization, managed: the root of a driven run.
+    """One optimization, managed: the root of a run.
 
     The optimizer holds the initializer that produces the candidates of step 0,
     the strategy that describes one generation's flow, and the condition the run
@@ -214,7 +214,7 @@ class Optimizer(Component):
         arrays are copied on entry and handed out read-only.  Write a new array
         as ``self.shared["v"] = self.shared["v"] + 1``.  Every run, island, and
         copy starts from its own running values; these start values do not
-        change, and with asynchronous evaluation the order of arrival decides
+        change, and with asynchronous evaluation the order of delivered result decides
         the order of writes.
 
     Attributes

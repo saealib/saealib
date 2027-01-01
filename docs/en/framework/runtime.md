@@ -11,8 +11,8 @@ The runtime advances the optimization one step at a time and exposes the publish
 
 ## Runtime's role
 
-`Runtime` owns the executing copy of the optimizer, the evaluation ledger, the published `OptimizationState`, and the callback manager.
-It drives a component tree: the root optimizer holds a strategy, initializer, termination, comparator and child components; the runtime calls the role methods, evaluates proposals through the selected evaluator, and publishes an observation at every boundary.
+`Runtime` owns the executing copy of the optimizer, the evaluation record, the published `OptimizationState`, and the callback manager.
+It advances the component tree: the root optimizer holds a strategy, initializer, termination, comparator and child components; the runtime calls the role methods, evaluates proposals through the selected evaluator, and publishes an observation at every boundary.
 
 A `Runtime` does not evaluate anything until `step()`, `iterate()`, or `run()` asks it to advance.
 Use it as a context manager so resources and bindings are closed:
@@ -54,7 +54,7 @@ print(result.fe, len(seen) > 0)
 |---|---|
 | `runtime.step()` | Advances one step and returns a `StepStatus`: `ADVANCED`, `WAITING`, or `FINISHED`. |
 | `runtime.iterate()` | Yields the `OptimizationState` observation of every advancing publication until the run ends. |
-| `runtime.run()` | Drives the run to its end and returns its last observation. |
+| `runtime.run()` | Runs to the end and returns the last observation. |
 | `runtime.result()` | Returns the current `Result` of the outermost optimization or another long-lived optimization given by argument. |
 | `runtime.close()` | Releases the run's resources and bindings. The context manager calls it. An evaluator passed to `create_runtime(evaluator=...)` stays open; close an `sl.evaluator.Async` with its own `close()` when no run needs it any more. |
 
@@ -225,7 +225,7 @@ An explicit assignment to a component attribute from outside its role method is 
 `runtime.callbacks.register(EventType, handler)` receives lifecycle events such as `RunStartEvent`, `RunEndEvent`, `GenerationStartEvent`, `GenerationEndEvent`, `PostEvaluationEvent`, `PostEvaluationRequestEvent`, and `ConfigurationCommittedEvent`.
 Handlers receive an event with `event.ctx`, a read-only observation protocol exposing `archive`, `comparator`, `n_obj`, `gen`, `fe`, `problem`, and `population`.
 Observation fields such as `state.population`, `state.archive`, and `state.pareto_archive` are read-only views; read arrays with `get_array()`.
-After a publication, a handler exception or `KeyboardInterrupt` is re-raised after the remaining handlers and events of that publication, keeping the published state and the run usable; later failures are attached to it after delivery or reported with a warning when notes cannot be attached. A deferred SIGINT from publication through delivery joins failures in arrival order and a second SIGINT stops immediately; a handler that closes stops the remaining handlers and events, and events sent before publication and role-method errors keep fail-fast behavior. See [CallbackManager](../concepts/observation_and_state/callbacks.md) for details.
+After a publication, a handler exception or `KeyboardInterrupt` is re-raised after the remaining handlers and events of that publication, keeping the published state and the run usable; later failures are attached to it after delivery or reported with a warning when notes cannot be attached. A deferred SIGINT from publication through delivery joins failures in delivery order and a second SIGINT stops immediately; a handler that closes stops the remaining handlers and events, and events sent before publication and role-method errors keep fail-fast behavior. See [CallbackManager](../concepts/observation_and_state/callbacks.md) for details.
 
 ## Related pages
 

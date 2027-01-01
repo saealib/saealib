@@ -98,7 +98,7 @@ class LowerConfidenceBound(PointwiseAcquisition):
         direction: np.ndarray | None = None,
     ) -> Any:
         """
-        Resolve the ``beta_schedule``-driven ``kappa`` for this decision, if set.
+        Resolve the ``kappa`` controlled by ``beta_schedule`` for this decision, if set.
 
         Overrides :meth:`PointwiseAcquisition.prepare` (rather than only
         ``compute_reference()``) because resolving ``beta_schedule`` needs

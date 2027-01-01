@@ -1,7 +1,7 @@
 """
 Evaluator abstraction.
 
-An ``Evaluator`` is the single entry point through which the driven runtime
+An ``Evaluator`` is the single entry point through which the runtime
 turns a batch of candidates into raw objective values and raw constraint
 values. Centralizing evaluation here enables
 pluggable execution backends (serial, parallel, asynchronous, ...) without
@@ -80,7 +80,8 @@ def request_origin_kind(request: EvaluationRequest) -> int:
     Parameters
     ----------
     request : EvaluationRequest
-        Request whose metadata carries the origin; an arrival of the ledger's
+        Request whose metadata carries the origin; a delivered result of the
+        evaluation record's
         delivery log carries the same metadata under the same attribute.
 
     Returns
@@ -365,7 +366,7 @@ def _evaluate_row(problem: Problem, row: int, x: np.ndarray) -> tuple[int, Any]:
 
 @dataclass(frozen=True, init=False)
 class EvaluationLimits:
-    """Limits one evaluator asks the driven runtime to apply.
+    """Limits one evaluator asks the runtime to apply.
 
     A failure covers its own row: rows the request already computed are kept
     with their candidate IDs, and only the remaining rows are retried and
@@ -724,7 +725,7 @@ class Evaluator(ABC):
 
     @property
     def evaluation_limits(self) -> EvaluationLimits:
-        """Return the limits this evaluator asks the driven runtime to apply."""
+        """Return the limits this evaluator asks the runtime to apply."""
         return EvaluationLimits()
 
     @abstractmethod

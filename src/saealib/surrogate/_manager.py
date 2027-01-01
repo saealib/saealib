@@ -137,7 +137,7 @@ def rank_weighted_combine(
     return _combine
 
 
-_MANAGER_OWNER = "a driven surrogate manager"
+_MANAGER_OWNER = "a surrogate manager"
 
 _DEFAULT_MANAGER_MARKER = "_default_surrogate_manager"
 _DEFAULT_OWNER_MARKER = "_default_owner_marker"
@@ -463,7 +463,7 @@ _PROVIDES_UNCERTAINTY = Declared(
 
 
 class SurrogateManager(Component):
-    """Fit surrogates and predict candidates for a driven run.
+    """Fit surrogates and predict candidates for a run.
 
     Attributes
     ----------

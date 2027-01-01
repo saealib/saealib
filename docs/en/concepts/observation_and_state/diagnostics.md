@@ -36,7 +36,7 @@ Use History tables for structured numerical records collected across generations
 This keeps data consumers from depending on human-readable log messages.
 
 `CallbackManager` is the observation and extension boundary for execution events.
-It can drive progress handlers, custom logging, and history collection, but it is not a substitute for exceptions or user-facing warnings.
+It can run progress handlers, custom logging, and history collection, but it is not a substitute for exceptions or user-facing warnings.
 See [CallbackManager](callbacks.md) for event registration and observation details.
 
 ## Preparation diagnostics

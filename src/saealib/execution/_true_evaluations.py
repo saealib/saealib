@@ -1,13 +1,14 @@
-"""The ledger through which every true evaluation of a run is issued.
+"""The evaluation record through which every true evaluation of a run is issued.
 
-A component returns an :class:`EvaluationPlan`; the ledger assigns the request
+A component returns an :class:`EvaluationPlan`; the evaluation record assigns the
+request
 IDs, takes an independent genome snapshot of every request, submits within the
 configured capacity and budget, applies the evaluator's updates, and records
 what was charged and what came back.  It owns no optimization state and makes
 no policy decisions: splitting, replicate aggregation, reuse, and publication
 belong to the runtime.
 
-The module is independent of the driven runtime components and the
+The module is independent of the runtime components and the
 evaluation scheduler.
 """
 
@@ -85,7 +86,7 @@ class _RequestState(enum.Enum):
 
 
 class _TicketState(enum.Enum):
-    """Submission state of one plan ticket."""
+    """State of one plan submission."""
 
     OPEN = "open"
     SUSPENDED = "suspended"
@@ -94,7 +95,7 @@ class _TicketState(enum.Enum):
 
 
 class _ClosingReason(enum.Enum):
-    """Reason a record receives a generated final arrival."""
+    """Reason a record receives a generated final delivered result."""
 
     CANCELLED_SUBMITTED = "cancelled-submitted"
     CANCELLED_WAITING = "cancelled-waiting"
@@ -401,7 +402,7 @@ _COUNT_GIVEN = "given"
 
 
 class _ProblemCount:
-    """One mutable count of a problem, shared by ledgers that evaluate it."""
+    """One mutable count of a problem, shared by evaluation records that evaluate it."""
 
     __slots__ = ("owner", "value")
 
@@ -411,7 +412,7 @@ class _ProblemCount:
 
 
 class _ProblemRecord:
-    """Ledger state that belongs to one problem identity."""
+    """Evaluation record state that belongs to one problem identity."""
 
     __slots__ = ("branch", "codec", "count", "key", "problem", "source_record")
 
@@ -498,7 +499,7 @@ class _Arrival:
         Confirmed rows of the block.  Rows the block left without a value
         stay in ``candidate_ids`` with ``valid`` false.
     serial : int
-        Delivery-log serial, ``-1`` until the arrival is returned by ``poll``.
+        Delivery-log serial, ``-1`` until the delivered result is returned by ``poll``.
     cost : numpy.ndarray
         Evaluation cost of each row, float64, 1-D, aligned with
         ``candidate_ids``; NaN where a row carries no value.
@@ -506,10 +507,10 @@ class _Arrival:
         Evaluation noise of each row, float64, shape ``(rows, n_obj)``, aligned
         with ``f``; NaN where a row carries no value.
     retry_failure : _RetryFailure or None
-        Failed-attempt state the arrival was built for when it is given back
+        Failed-attempt state the delivered result was built for when it is given back
         to the step.
     reports_failure : bool
-        Whether this arrival reports a failure the step handles.
+        Whether this delivered result reports a failure the step handles.
     """
 
     ticket: _PlanTicket | None
@@ -574,13 +575,17 @@ class _Arrival:
             or len(self.status) != count
             or len(self.valid) != count
         ):
-            raise ValidationError("arrival channel lengths must match candidate_ids")
+            raise ValidationError(
+                "delivered result channel lengths must match candidate_ids"
+            )
         if noise.shape != f.shape:
-            raise ValidationError("arrival noise must have shape (rows, n_obj)")
+            raise ValidationError(
+                "delivered result noise must have shape (rows, n_obj)"
+            )
         if self.size != sum(1 for flag in self.valid if flag):
-            raise ValidationError("arrival size must count the confirmed rows")
+            raise ValidationError("delivered result size must count the confirmed rows")
         if self.sequence < 0 or self.poll_index < 0 or self.serial < -1:
-            raise ValidationError("arrival counters are invalid")
+            raise ValidationError("delivered result counters are invalid")
         object.__setattr__(self, "candidate_ids", ids)
         object.__setattr__(self, "block_ids", block_ids)
         object.__setattr__(self, "f", f)
@@ -595,7 +600,7 @@ class _Arrival:
 
 @dataclass
 class _Request:
-    """The ledger's record of one logical request."""
+    """The evaluation record's entry for one logical request."""
 
     ticket: _PlanTicket
     request_index: int
@@ -669,22 +674,22 @@ class _PlanTicket:
 
     @property
     def may_submit(self) -> bool:
-        """Return whether the ticket may submit a waiting request."""
+        """Return whether the submission may submit a waiting request."""
         return self.state is _TicketState.OPEN
 
     @property
     def closed(self) -> bool:
-        """Return whether the ticket accepts no new physical work."""
+        """Return whether the submission accepts no new physical work."""
         return self.state in {_TicketState.RELEASED, _TicketState.CANCELLED}
 
     @property
     def settled(self) -> bool:
-        """Return whether every request produced a final arrival."""
+        """Return whether every request produced a final delivered result."""
         return all(request.final_produced for request in self.requests)
 
     @property
     def complete(self) -> bool:
-        """Return whether every request's final arrival was returned by poll."""
+        """Return whether every request's final result was returned by poll."""
         return all(request.final_delivered for request in self.requests)
 
     @property
@@ -699,7 +704,7 @@ class _PlanTicket:
 
 
 class _HandleWalk:
-    """Give back the handles of one ledger operation, each of them once.
+    """Give back the handles of one evaluation record operation, each of them once.
 
     The walk stops calling the evaluator after the first ``BaseException`` that
     is not an ``Exception``: the operation cannot recover from that interrupt,
@@ -737,7 +742,7 @@ class _EvaluationLedger:
     Parameters
     ----------
     evaluator : Evaluator
-        Backend the ledger submits to and collects from.
+        Backend the evaluation record submits to and collects from.
     problem : Problem
         Problem whose search space provides the genome codec and whose
         objective and constraint counts validate the evaluator's results.
@@ -865,10 +870,11 @@ class _EvaluationLedger:
     ) -> None:
         """Register *problem* and its source chain under *position*.
 
-        *scope* names the branch whose table set registers it.  Each problem
+        *scope* names the nested optimization whose table set registers it.  Each
+        problem
         without an active record receives the first free or compatible
         vacated key ``(position, number)`` under that position, in the order
-        of registration along the source chain.  A branch record is vacated
+        of registration along the source chain.  A nested optimization record is vacated
         by its undo without losing its key, and a retry takes it over only
         when evaluation, budget, count, and the source record are the same.
         """
@@ -944,7 +950,7 @@ class _EvaluationLedger:
         problem: Any,
         source_record: _ProblemRecord | None,
     ) -> bool:
-        """Return whether a vacated branch record can take *problem* over."""
+        """Return whether a nested optimization record can take *problem*."""
         from saealib.execution.commit import _same_evaluation_problem
 
         identity = _problem_identity(problem)
@@ -987,11 +993,13 @@ class _EvaluationLedger:
         """Return the record of *problem*, refusing an unregistered problem."""
         record = self._problem_records.get(_problem_identity(problem))
         if record is None:
-            raise ValidationError("the problem is not registered in this ledger")
+            raise ValidationError(
+                "the problem is not registered in this evaluation record"
+            )
         return record
 
     def _knows_problem(self, problem: Any) -> bool:
-        """Return whether the ledger holds *problem*."""
+        """Return whether the evaluation record holds *problem*."""
         return _problem_identity(problem) in self._problem_records
 
     def _record_for_exported_key(self, raw_key: Any) -> _ProblemRecord:
@@ -1019,7 +1027,7 @@ class _EvaluationLedger:
         return self._record_for(problem).charged
 
     def published_charges(self, holder: Any, children: Iterable[Any]) -> int:
-        """Count published charges once per independent evaluation ledger."""
+        """Count published charges once per independent evaluation record."""
         parent = self._record_for(holder.problem)
         counts: dict[_ProblemRecord, int] = {}
         for child in children:
@@ -1039,7 +1047,7 @@ class _EvaluationLedger:
 
     @property
     def fatal(self) -> bool:
-        """Return whether the ledger reached a fatal state."""
+        """Return whether the evaluation record reached a fatal state."""
         return self._fatal is not None
 
     @property
@@ -1049,25 +1057,25 @@ class _EvaluationLedger:
 
     @property
     def events(self) -> tuple[dict[str, Any], ...]:
-        """Return the ledger's audit events, such as reattachments."""
+        """Return the evaluation record's audit events, such as reattachments."""
         return tuple(dict(event) for event in self._events)
 
     def outstanding(self) -> int:
-        """Return how many logical requests have no final arrival yet."""
+        """Return how many logical requests have no final delivered result yet."""
         return sum(1 for request in self._records if not request.final_produced)
 
     def pending_arrivals(self, ticket: _PlanTicket | None = None) -> int:
-        """Return how many applied arrivals wait for the next poll.
+        """Return how many applied delivered results wait for the next poll.
 
         Parameters
         ----------
-        ticket : _PlanTicket, optional
-            Only count the arrivals of this ticket when given.
+        submission : _PlanTicket, optional
+            Only count the delivered results of this submission when given.
 
         Returns
         -------
         int
-            Number of arrivals the next `poll` returns before any new one.
+            Number of delivered results the next `poll` returns before any new one.
         """
         if ticket is None:
             return len(self._pending_delivery)
@@ -1096,11 +1104,11 @@ class _EvaluationLedger:
 
     @property
     def ticket_mark(self) -> int:
-        """Return the next ticket identifier, the mark of tickets not yet issued."""
+        """Return the next submission identifier."""
         return self._next_ticket_id
 
     def mark_left_behind(self, mark: int) -> None:
-        """Mark every ticket issued at or after *mark* as left behind."""
+        """Mark every submission issued at or after *mark* as left behind."""
         for ticket in self._tickets:
             if ticket.ticket_id >= mark:
                 ticket.left_behind = True
@@ -1192,7 +1200,7 @@ class _EvaluationLedger:
         """Release the rows of *hold* that no request has drawn."""
         self._ensure_not_fatal()
         if not isinstance(hold, _BudgetHold) or hold.hold_id not in self._holds:
-            raise ValidationError("hold was not created by this ledger")
+            raise ValidationError("hold was not created by this evaluation record")
         if hold.released:
             raise ValidationError("hold was already released")
         hold.rows = 0
@@ -1203,10 +1211,10 @@ class _EvaluationLedger:
                 request.drawn_rows = 0
 
     def resume_retries(self, ticket: _PlanTicket) -> None:
-        """Reopen a suspended ticket whose retries wait for the next step."""
+        """Reopen a suspended submission whose retries wait for the next step."""
         self._ensure_not_fatal()
         if not isinstance(ticket, _PlanTicket):
-            raise ValidationError("resume_retries requires a ticket")
+            raise ValidationError("resume_retries requires a submission")
         if ticket.state is not _TicketState.SUSPENDED:
             return
         held = [
@@ -1224,17 +1232,17 @@ class _EvaluationLedger:
             self._bind_waiting(request)
 
     def suspend_ticket(self, ticket: _PlanTicket) -> None:
-        """Stop submitting the waiting requests of *ticket*.
+        """Stop submitting the waiting requests of *submission*.
 
-        The flag belongs to the ticket, lasts across steps, and is only
-        cleared when the ticket closes or a record moves to another ticket.
-        Budget holds are left untouched, and a ticket that already closed is
+        The flag belongs to the submission, lasts across steps, and is only
+        cleared when the submission closes or a record moves to another submission.
+        Budget holds are left untouched, and a submission that already closed is
         unchanged.
 
         Parameters
         ----------
-        ticket : _PlanTicket
-            Ticket whose waiting requests must not be submitted.
+        submission : _PlanTicket
+            Submission whose waiting requests must not be submitted.
         """
         self._ensure_not_fatal()
         if ticket.state is _TicketState.OPEN:
@@ -1253,10 +1261,10 @@ class _EvaluationLedger:
         terminal_on_failure: bool = False,
         aggregate: Any = None,
     ) -> _PlanTicket:
-        """Issue *plan* and return its ticket.
+        """Issue *plan* and return its submission.
 
         The whole plan is validated before anything is registered.  Only the
-        ticket's own requests at the head of the waiting queue that fit are
+        submission's own requests at the head of the waiting queue that fit are
         submitted; ``issue`` never collects or acknowledges.
 
         Parameters
@@ -1276,22 +1284,23 @@ class _EvaluationLedger:
         hold : _BudgetHold or None, optional
             Rows of the hard budget reserved for this plan.
         adopt : _Request or iterable of _Request or None, optional
-            Existing records to move to the new ticket without submitting or
+            Existing records to move to the new submission without submitting or
             charging them.
         terminal_on_failure : bool, optional
-            Turn a ``submit`` exception of this ticket's requests, whether at
+            Turn a ``submit`` exception of this submission's requests, whether at
             this issue or when a queued request is submitted by `poll`, into a
-            terminal failed arrival instead of an exception.  A
+            terminal failed delivered result instead of an exception.  A
             ``BudgetExhaustedError`` raised by the evaluator's ``submit`` is
-            such an exception, so it becomes a terminal failed arrival as well;
-            the ledger's own budget refusal is separate and does not depend on
+            such an exception, so it becomes a terminal failed delivered result as well;
+            the evaluation record's own budget refusal is separate and does not
+            depend on
             this flag.  ``EvaluationFatalError`` and a non-``Exception``
-            ``BaseException`` are never turned into an arrival.
+            ``BaseException`` are never turned into a delivered result.
 
         Returns
         -------
         _PlanTicket
-            Ticket of the plan; its physical results are collected by
+            Submission of the plan; its physical results are collected by
             :meth:`poll`.
 
         Raises
@@ -1315,7 +1324,7 @@ class _EvaluationLedger:
         problem_record = self._record_for(problem)
         if hold is not None:
             if not isinstance(hold, _BudgetHold) or hold.hold_id not in self._holds:
-                raise ValidationError("hold was not created by this ledger")
+                raise ValidationError("hold was not created by this evaluation record")
             if hold.released:
                 raise ValidationError("hold was already released")
             if hold.problem_record is not problem_record:
@@ -1444,11 +1453,11 @@ class _EvaluationLedger:
         return tuple(identities)
 
     def poll(self, *, wait: bool = False) -> list[_Arrival]:
-        """Collect, submit what fits, and return the arrivals in order.
+        """Collect, submit what fits, and return the delivered results in order.
 
-        Arrivals applied before or during a failing poll stay pending and are
+        Delivered results applied before or during a failing poll stay pending and are
         returned by the next poll, in their original order, before any new
-        arrival.
+        delivered result.
         """
         self._ensure_not_fatal()
         self._poll_index += 1
@@ -1468,15 +1477,15 @@ class _EvaluationLedger:
             time.sleep(0.001)
 
     def deliver_pending(self) -> list[_Arrival]:
-        """Return the queued arrivals without collecting or submitting.
+        """Return the queued delivered results without collecting or submitting.
 
-        The arrival order and the poll index are the same as a `poll` that
-        found pending arrivals; the evaluator is not called.
+        The delivery order and the poll index are the same as a `poll` that
+        found pending delivered results; the evaluator is not called.
 
         Returns
         -------
         list of _Arrival
-            The arrivals queued before this call, in their original order.
+            The delivered results queued before this call, in their original order.
         """
         self._ensure_not_fatal()
         self._poll_index += 1
@@ -1502,10 +1511,10 @@ class _EvaluationLedger:
         return False, None
 
     def cancel(self, ticket: _PlanTicket, *, walk: _HandleWalk | None = None) -> None:
-        """Cancel a ticket, closing each record in request order."""
+        """Cancel a submission, closing each record in request order."""
         self._ensure_not_fatal()
         if not isinstance(ticket, _PlanTicket):
-            raise ValidationError("cancel requires a ticket")
+            raise ValidationError("cancel requires a submission")
         owner = walk is None
         if owner:
             walk = _HandleWalk()
@@ -1533,7 +1542,7 @@ class _EvaluationLedger:
             raise walk.failure
 
     def _close_release_record(self, request: _Request) -> None:
-        """Close one record of a released ticket."""
+        """Close one record of a released submission."""
         if request.dropped:
             return
         if request.state is _RequestState.WAITING:
@@ -1542,10 +1551,10 @@ class _EvaluationLedger:
             self._close_record(request, _ClosingReason.CANCELLED_SUBMITTED)
 
     def release_ticket(self, ticket: _PlanTicket) -> None:
-        """Release a ticket, closing and returning each record in order."""
+        """Release a submission, closing and returning each record in order."""
         self._ensure_not_fatal()
         if not isinstance(ticket, _PlanTicket):
-            raise ValidationError("release_ticket requires a ticket")
+            raise ValidationError("release_submission requires a submission")
         walk = _HandleWalk()
         if ticket.state is not _TicketState.CANCELLED:
             ticket.state = _TicketState.RELEASED
@@ -1562,7 +1571,7 @@ class _EvaluationLedger:
             raise walk.failure
 
     def release_handles(self, *, walk: _HandleWalk | None = None) -> None:
-        """Return every physical handle this ledger still holds."""
+        """Return every physical handle this evaluation record still holds."""
         owner = walk is None
         if owner:
             walk = _HandleWalk(keep_going=True)
@@ -1581,7 +1590,7 @@ class _EvaluationLedger:
 
     @property
     def delivered_serial(self) -> int:
-        """Return the serial of the last arrival the ledger delivered."""
+        """Return the serial of the last delivered result."""
         return self._delivered_serial
 
     def _close_record(
@@ -1593,9 +1602,9 @@ class _EvaluationLedger:
     ) -> None:
         """Close one record with the values its stored failure holds.
 
-        A record the ledger closes has no further physical attempt: it stops
+        A record the evaluation record closes has no further physical attempt: it stops
         waiting or reserving, keeps the rows it already applied, and receives
-        the final arrival *reason* produces.  A closing reason of an attempt
+        the final delivered result *reason* produces.  A closing reason of an attempt
         that reached the evaluator leaves the record ``UNKNOWN``, because the
         evaluator's state is unknown; any other closes it.
         """
@@ -1636,7 +1645,7 @@ class _EvaluationLedger:
         )
 
     def publish(self, serial: int, *, step: int) -> None:
-        """Publish every step up to *step* and every arrival up to *serial*."""
+        """Publish every step up to *step* and every delivered result up to *serial*."""
         self._ensure_not_fatal()
         if (
             isinstance(serial, bool)
@@ -1677,7 +1686,7 @@ class _EvaluationLedger:
                 del self._key_records[record.key]
 
     def rewind(self) -> list[_Arrival]:
-        """Return the delivered arrivals after the last published mark."""
+        """Return the delivered results after the last published mark."""
         return [arrival for arrival in self._log]
 
     def logged_arrivals(
@@ -1686,10 +1695,10 @@ class _EvaluationLedger:
         *,
         include_published: bool = False,
     ) -> list[_Arrival]:
-        """Return the delivered arrivals of *tickets*, in delivery order.
+        """Return the delivered results of *submissions*, in delivery order.
 
-        By default only the unpublished arrivals are returned; pass
-        ``include_published=True`` to include earlier delivered arrivals.
+        By default only the unpublished delivered results are returned; pass
+        ``include_published=True`` to include earlier delivered results.
         """
         floor = -1 if include_published else self._published_serial
         arrivals: list[_Arrival] = []
@@ -1707,7 +1716,7 @@ class _EvaluationLedger:
     def lookup(self, identity: str | None) -> list[_Request]:
         """Return every unpublished retained record with *identity*, in issue order.
 
-        A record whose ticket was cancelled is not returned: it delivers no
+        A record whose submission was cancelled is not returned: it delivers no
         new values, so a retry submits its request again.
         """
         if identity is None:
@@ -1722,14 +1731,15 @@ class _EvaluationLedger:
         ]
 
     def _holds_handle(self, request: _Request) -> bool:
-        """Return whether the ledger still owns a physical handle for *request*."""
+        """Return whether the evaluation record still owns a handle for *request*."""
         return request.handle is not None or request.handle_pending
 
     def export_state(self) -> dict[str, Any]:
-        """Return the ledger state as primitives and NumPy arrays."""
+        """Return the evaluation record state as primitives and NumPy arrays."""
         if self._fatal is None and self._pending_delivery:
             _checkpoint_error(
-                "evaluation ledger has arrivals collected but not yet returned by poll"
+                "evaluation record has delivered results collected but not yet "
+                "returned by poll"
             )
         if self._fatal is None:
             for request in self._records:
@@ -1812,14 +1822,14 @@ class _EvaluationLedger:
         evaluator: Evaluator,
         problems: Mapping[tuple[str, int], Any],
     ) -> _EvaluationLedger:
-        """Rebuild a ledger from :meth:`export_state` and reattach its work.
+        """Rebuild an evaluation record from :meth:`export_state` and reattach its work.
 
         Parameters
         ----------
         state : mapping
             Portable state returned by :meth:`export_state`.
         evaluator : Evaluator
-            Backend the ledger submits to and collects from.
+            Backend the evaluation record submits to and collects from.
         problems : mapping of (str, int) to Problem
             Problems of the restored configuration keyed by the key stored in
             the state.
@@ -1829,18 +1839,18 @@ class _EvaluationLedger:
         CheckpointError
             When the state or the problem mapping cannot be interpreted.
         EvaluationFatalError
-            When the state records a fatal ledger.
+            When the state records a fatal evaluation record.
         """
         if not isinstance(state, Mapping):
-            _checkpoint_error("evaluation ledger state is malformed")
+            _checkpoint_error("evaluation state is malformed")
         if not isinstance(problems, Mapping):
-            _checkpoint_error("evaluation ledger problems must be a mapping")
+            _checkpoint_error("evaluation state problems must be a mapping")
         try:
             ledger, payloads = cls._restored(state, evaluator, problems)
         except (CheckpointError, EvaluationFatalError):
             raise
         except (KeyError, TypeError, ValueError) as exc:
-            _checkpoint_error("evaluation ledger state is malformed", exc)
+            _checkpoint_error("evaluation state is malformed", exc)
         batches: list[tuple[_Request, GenomeBatch]] = []
         for request, stored in payloads:
             batch = ledger._decode_genomes(stored, request.problem_record.problem)
@@ -1855,7 +1865,7 @@ class _EvaluationLedger:
                 if request.handle_pending
             ]
         except (KeyError, TypeError, ValueError) as exc:
-            _checkpoint_error("evaluation ledger state is malformed", exc)
+            _checkpoint_error("evaluation state is malformed", exc)
         for request, pending in reattaching:
             if not evaluator.can_reattach(pending):
                 _checkpoint_error(
@@ -1879,39 +1889,39 @@ class _EvaluationLedger:
         evaluator: Evaluator,
         problems: Mapping[tuple[str, int], Any],
     ) -> tuple[_EvaluationLedger, list[tuple[_Request, Any]]]:
-        """Return the ledger an exported state describes and its genome payloads."""
+        """Return the evaluation record an exported state describes."""
         version = state.get("version")
         if type(version) is not int or version != _STATE_VERSION:
-            _checkpoint_error("evaluation ledger state is malformed")
+            _checkpoint_error("evaluation state is malformed")
         limits = state.get("limits")
         counters = state.get("counters")
         if not isinstance(limits, Mapping) or not isinstance(counters, Mapping):
-            _checkpoint_error("evaluation ledger state is malformed")
-        _require_fields(state, ("waiting", "problems"), "evaluation ledger state")
+            _checkpoint_error("evaluation state is malformed")
+        _require_fields(state, ("waiting", "problems"), "evaluation state")
         if "published_steps" in state:
-            _checkpoint_error("an evaluation ledger state carries no published_steps")
+            _checkpoint_error("an evaluation state carries no published_steps")
         for item in state.get("tickets", ()):
             _require_fields(
                 item,
                 ("state", "terminal_on_failure"),
-                "evaluation ledger ticket",
+                "evaluation submission",
             )
         for item in state.get("log", ()):
             _require_fields(
                 item,
                 ("block_ids", "block_status", "cost", "noise", "problem"),
-                "evaluation ledger arrival",
+                "delivered evaluation result",
             )
         stored_problems = state["problems"]
         if not isinstance(stored_problems, (list, tuple)):
-            _checkpoint_error("evaluation ledger problems are malformed")
+            _checkpoint_error("evaluation state problems are malformed")
         entries: list[tuple[tuple[str, int], Any, int]] = []
         seen_keys: set[tuple[str, int]] = set()
         for item in stored_problems:
             if not isinstance(item, Mapping):
-                _checkpoint_error("evaluation ledger problems are malformed")
+                _checkpoint_error("evaluation state problems are malformed")
             _require_fields(
-                item, ("key", "fe", "hard_max_fe"), "evaluation ledger problem"
+                item, ("key", "fe", "hard_max_fe"), "evaluation state problem"
             )
             key = _problem_key(item["key"])
             if key in seen_keys:
@@ -1932,7 +1942,7 @@ class _EvaluationLedger:
             entries.append((key, problem, int(charged)))
         root_entry = next((entry for entry in entries if entry[0] == ("", 0)), None)
         if root_entry is None:
-            _checkpoint_error("evaluation ledger state has no root problem")
+            _checkpoint_error("evaluation state has no root problem")
         ledger = cls(
             evaluator,
             root_entry[1],
@@ -1981,7 +1991,7 @@ class _EvaluationLedger:
             _require_fields(
                 item,
                 ("id", "rows", "limits", "problem"),
-                "evaluation ledger hold",
+                "evaluation budget hold",
             )
             hold = _BudgetHold(
                 int(item["id"]),
@@ -2032,18 +2042,20 @@ class _EvaluationLedger:
         for request in ledger._records:
             if request.final_produced != request.final_delivered:
                 _checkpoint_error(
-                    "a record's final arrival does not match its production"
+                    "a record's final delivered result does not match its production"
                 )
         for arrival in ledger._log:
             record = records_by_id.get(int(arrival.request_id))
             if arrival.final and (record is None or not record.final_delivered):
-                _checkpoint_error("a logged final arrival has no delivered record")
+                _checkpoint_error(
+                    "a logged final delivered result has no delivered record"
+                )
         return ledger, payloads
 
     # ----------------------------------------------------------- validation
 
     def _ensure_not_fatal(self) -> None:
-        """Raise the fatal state when the ledger is fatally broken."""
+        """Raise the fatal state when the evaluation record is fatally broken."""
         if self._fatal is None:
             return
         raise EvaluationFatalError(self._fatal.message, self) from self._fatal_cause
@@ -2055,7 +2067,7 @@ class _EvaluationLedger:
             self._fatal_cause = cause
 
     def _malformed(self, message: str) -> None:
-        """Mark the ledger fatal and raise the protocol error."""
+        """Mark the evaluation record fatal and raise the protocol error."""
         error = EvaluationProtocolError(message)
         self._mark_fatal(error)
         raise error
@@ -2074,7 +2086,9 @@ class _EvaluationLedger:
         adopted: dict[tuple[int, int], _Request] = {}
         for record in records:
             if not isinstance(record, _Request):
-                raise ValidationError("adopt requires ledger request records")
+                raise ValidationError(
+                    "adopt requires evaluation record request records"
+                )
             if record.dropped or record not in self._records:
                 raise ValidationError("the adopted record is no longer retained")
             if record.step != step or record.owner != owner:
@@ -2310,7 +2324,7 @@ class _EvaluationLedger:
         return request_record
 
     def _adopt(self, record: _Request, ticket: _PlanTicket) -> None:
-        """Move an existing record to *ticket* without submitting or charging."""
+        """Move an existing record to *submission* without submitting or charging."""
         former = record.ticket
         if record in former.requests:
             former.requests.remove(record)
@@ -2343,7 +2357,7 @@ class _EvaluationLedger:
             self._live.remove(record)
 
     def _retire_failure_arrivals(self, request: _Request) -> None:
-        """Clear the step-failure mark of a record's earlier non-final arrivals."""
+        """Clear the step-failure mark of a record's non-final results."""
 
         def clear(arrival: _Arrival) -> _Arrival:
             if (
@@ -2896,7 +2910,7 @@ class _EvaluationLedger:
         request.acknowledged_sequence = sequence
 
     def _current_attempt_arrivals(self, request: _Request) -> list[_Arrival]:
-        """Return arrivals delivered in the request's active physical attempt."""
+        """Return delivered results of the active physical attempt."""
         return [
             arrival
             for arrival in request.arrivals
@@ -3136,7 +3150,7 @@ class _EvaluationLedger:
         retry_failure: _RetryFailure | None = None,
         reports_failure: bool = False,
     ) -> _Arrival:
-        """Return the arrival of one applied block."""
+        """Return the delivered result of one applied block."""
         block = [int(candidate_id) for candidate_id in valid_ids]
         block.extend(int(candidate_id) for candidate_id in invalid_ids)
         result_ids = (
@@ -3211,7 +3225,7 @@ class _EvaluationLedger:
         *,
         error: EvaluationErrorInfo | None = None,
     ) -> _Arrival:
-        """Return the generated final arrival one closing reason produces."""
+        """Return the generated final delivered result one closing reason produces."""
         request.closing_reason = reason
         failure = request.retry_failure
         submitted_failure = (
@@ -3286,7 +3300,7 @@ class _EvaluationLedger:
         )
 
     def _apply_arrival(self, request: _Request, arrival: _Arrival) -> None:
-        """Record an arrival and queue it for delivery."""
+        """Record a delivered result and queue it for delivery."""
         request.arrivals.append(arrival)
         request.next_sequence = max(request.next_sequence, arrival.sequence + 1)
         self._pending_delivery.append(arrival)
@@ -3294,7 +3308,7 @@ class _EvaluationLedger:
             request.final_produced = True
 
     def _deliver(self) -> list[_Arrival]:
-        """Return the queued arrivals, assigning delivery serials."""
+        """Return the queued delivered results, assigning delivery serials."""
         if not self._pending_delivery:
             return []
         applied = self._pending_delivery
@@ -3407,7 +3421,7 @@ class _EvaluationLedger:
     # ------------------------------------------------------------ retention
 
     def _sweep(self) -> None:
-        """Drop records and tickets that are no longer needed."""
+        """Drop records and submissions that are no longer needed."""
         for request in list(self._records):
             if request.handle is not None:
                 continue
@@ -3588,7 +3602,8 @@ class _EvaluationLedger:
             request.final_produced or request.ticket.closed
         ):
             _checkpoint_error(
-                "a record with a stored failure cannot be final or on a closed ticket"
+                "a record with a stored failure cannot be final or on a "
+                "closed submission"
             )
         if remaining is not None and not remaining:
             _checkpoint_error("a settled record owes a retry with no rows left")
@@ -3596,7 +3611,7 @@ class _EvaluationLedger:
         return request
 
     def _ticket_for(self, step: int, owner: Position, plan_serial: int) -> _PlanTicket:
-        """Return the imported ticket for a portable key, creating it if needed."""
+        """Return the imported submission for a portable key, creating it if needed."""
         key = (step, str(owner), plan_serial)
         ticket = self._tickets_by_key.get(key)
         if ticket is None:
@@ -3695,15 +3710,15 @@ def _record_image(raw: Mapping[str, Any]) -> Mapping[str, Any]:
     _require_fields(
         raw,
         ("closing_reason", "retry_failure", "result_rows", "has_handle", "problem"),
-        "evaluation ledger record",
+        "evaluation record",
     )
     if "pending_retry_rows" in raw:
-        _checkpoint_error("an evaluation ledger record carries no pending_retry_rows")
+        _checkpoint_error("an evaluation record carries no pending_retry_rows")
     return raw
 
 
 def _replace_arrival(arrival: _Arrival, **changes: Any) -> _Arrival:
-    """Return *arrival* with the given fields replaced."""
+    """Return *delivered result* with the given fields replaced."""
     values = {
         field_name: getattr(arrival, field_name)
         for field_name in _Arrival.__dataclass_fields__
@@ -3716,7 +3731,7 @@ def _export_arrival(arrival: _Arrival) -> dict[str, Any]:
     """Return one delivery-log entry of the exported state."""
     ticket = arrival.ticket
     if ticket is None:
-        raise ValidationError("a delivered arrival has no ticket")
+        raise ValidationError("a delivered delivered result has no submission")
     return {
         "key": [ticket.step, str(ticket.owner), ticket.plan_serial],
         "request_index": int(arrival.request_index),
@@ -3802,7 +3817,7 @@ def _import_retry_failure(raw: Any) -> _RetryFailure | None:
 
 
 def _import_arrival_payload(raw: Mapping[str, Any]) -> dict[str, Any]:
-    """Return the keyword fields of one imported arrival."""
+    """Return the keyword fields of one imported delivered result."""
     error = raw["error"]
     return {
         "request_index": int(raw["request_index"]),
@@ -3855,9 +3870,9 @@ def _import_arrival(
 ) -> _Arrival:
     """Rebuild one delivery-log entry and attach the record it names.
 
-    An arrival names its record by request ID, which adoption leaves unchanged;
-    it keeps the ticket it was delivered under even when that record has moved
-    to another ticket.
+    A delivered result names its record by request ID, which adoption leaves unchanged;
+    it keeps the submission it was delivered under even when that record has moved
+    to another submission.
     """
     step, owner, plan_serial = _ticket_key(raw)
     ticket = ledger._ticket_for(step, owner, plan_serial)

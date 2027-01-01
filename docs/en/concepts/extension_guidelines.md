@@ -134,7 +134,7 @@ Events sent before publication and role-method errors keep fail-fast behavior.
 `saealib.registry` is a mechanism for constructing an actual instance from a name (string) or a spec (`{"type": "Name", "params": {...}}`).
 Built-in components use their public module-qualified names, such as `crossover.Uniform` or `surrogate.manager.Local`; the module of a built-in name is imported on first lookup. Errors, warnings, diagnostics, and other messages name built-in components by the same path, and keep the class name of a custom component. Custom components registered with `@register()` use their class name, or the name passed to `register(name=...)`.
 Where `with_post`/`sl.controller.Controller`/`CallbackManager` are mechanisms for changing behavior during a run, Registry serves a different purpose: assembling components from strings or a config file.
-Use it in situations that don't directly import classes, such as config-driven construction via preset YAML or a preset passed to `minimize`.
+Use it in situations that don't directly import classes, such as configuration-based construction via preset YAML or a preset passed to `minimize`.
 
 **`register(name=None)`** (decorator): Registers a class or function with the registry.
 Adding `@register()` to a custom `sl.algorithm.Algorithm`/`sl.surrogate.Surrogate` subclass lets it be referenced by its class name.

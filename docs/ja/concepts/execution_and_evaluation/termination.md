@@ -178,7 +178,7 @@ ORは左が偽のときに右のoperandを評価し、ANDは左が真のとき�
 ## 関連コンポーネント
 
 - [OptimizationState](../observation_and_state/optimization_state.md)：各終了条件が受け取るstate
-- [拡張ガイドライン](../extension_guidelines.md)：`Registry`による設定駆動の構築
+- [拡張ガイドライン](../extension_guidelines.md)：`Registry`による設定に基づく構築
 
 ## 参照
 

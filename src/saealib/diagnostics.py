@@ -683,7 +683,7 @@ for _name, _severity, _description, _resolution in (
         Severity.ERROR,
         "A reserved attribute was read on a component that no run has bound, or "
         "the optimization of the component has not started.",
-        "Read rng, problem, progress, and shared only while a run drives the "
+        "Read rng, problem, progress, and shared only while a run uses the "
         "component, or through a standalone call that binds the component for "
         "the block. Start a child optimization with step_once(), and run a "
         "separate optimization copy with solve() or branch().",
@@ -838,8 +838,8 @@ for _role_name, _role_description, _role_resolution in (
 for _stream_name, _stream_description, _stream_resolution in (
     (
         "invalid_branch_id",
-        "A branch id cannot be encoded as a canonical key.",
-        "Use a branch id that can be encoded as a canonical key.",
+        "A nested optimization id cannot be encoded as a canonical key.",
+        "Use a nested optimization id that can be encoded as a canonical key.",
     ),
     (
         "invalid_stream_position",
@@ -936,13 +936,16 @@ for _runtime_name, _runtime_description in (
         "An initializer was changed after it gave the initial candidates.",
     ),
     ("branch_problem", "A Problem would be counted on both sides."),
-    ("branch_template_copy_failed", "A branch template cannot be copied."),
-    ("branch_evaluator_not_immediate", "A branch evaluator is not immediate."),
-    ("branch_key_reused", "A branch key is used twice for one template."),
+    ("branch_template_copy_failed", "A nested optimization template cannot be copied."),
+    (
+        "branch_evaluator_not_immediate",
+        "An evaluator for a nested optimization is not immediate.",
+    ),
+    ("branch_key_reused", "A nested optimization key is used twice for one template."),
     ("take_problem", "A taken observation solves a different problem."),
     ("take_unevaluated", "A taken observation has a row that was not truly evaluated."),
-    ("template_role", "A branch template lacks the optimization role."),
-    ("template_advanced", "A branch template has advanced or finished."),
+    ("template_role", "A nested optimization template lacks the optimization role."),
+    ("template_advanced", "A nested optimization template has advanced or finished."),
     (
         "runtime_reentered",
         "A call-out of a guarded run region tried to start another guarded region.",

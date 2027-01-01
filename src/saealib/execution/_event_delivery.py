@@ -1,4 +1,4 @@
-"""The delivery path and the runtime views of the driver's callback events.
+"""The delivery path and the runtime views of the runtime's callback events.
 
 The runtime delivers a callback event through one method.  The handlers run
 with the role context suspended and the boundary's active invocation cleared,

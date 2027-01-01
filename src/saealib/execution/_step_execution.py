@@ -1,14 +1,15 @@
-"""The runtime that drives one root optimization node step by step.
+"""The runtime that advances one root optimization node step by step.
 
-A driven run owns one component tree, one set of random streams, one ID
-allocator, one binding store, and one evaluation ledger.  `step` runs one call
+A run owns one component tree, one set of random streams, one ID
+allocator, one binding store, and one evaluation record.  `step` runs one call
 of the root node, issues the plan it returns, collects the results, delivers
 them, and publishes the step.  A step that cannot finish stays open: the next
 call continues collecting it, so a caller can wait without losing work.
 
-Every plan the run issued stays in one collection keyed by its ticket.  That
+Every plan the run issued stays in one collection keyed by its submission.  That
 entry owns the plan's candidates, predictions, plan state, proposing step, the
-chunk count it was split with, and every arrival recorded for it, so an arrival
+chunk count it was split with, and every delivered result recorded for it, so a
+delivered result
 is routed to the trial that proposed it.  A trial waits inside its step for the
 records a retry of the step did not adopt: a released record's delivered rows
 enter the archives under fresh candidate IDs when the step publishes, and
@@ -16,7 +17,8 @@ nothing outlives the step.
 
 Everything a trial changes that the runtime manages is undone when the trial
 raises: the attributes its components wrote, the stream states, the ID
-allocator, and the working collections.  Charges, ledger records, and external
+allocator, and the working collections.  Charges, evaluation record records, and
+external
 IDs stay, so a retried step reuses the evaluations its failed attempt started
 instead of evaluating them again.
 
@@ -37,7 +39,7 @@ A row request is judged, validated, and detached from the caller's objects when
 it is made, and it then waits in the run's row queue.  A trial fixes the head of
 that queue before it calls anything: a fresh trial takes every entry queued now,
 and a retry takes exactly the number that step's first trial took, so it
-allocates the same candidate IDs and its plan matches the one the ledger can
+allocates the same candidate IDs and its plan matches the one the evaluation record can
 adopt.  The rows enter the trial's working collections with the run's allocator,
 a rollback of the trial discards them and rewinds their IDs, its publication
 retires exactly the range it took, entries queued after a trial began wait for a
@@ -763,7 +765,7 @@ class _OptimizationTables:
 
     A set holds the component tree and its position owners, the optimizations
     indexed by position, the binding store and role hooks of its components,
-    the random streams, and the evaluation ledger with the step its tickets
+    the random streams, and the evaluation record with the step its submissions
     issue in.  The runtime owns one set for its tree; attempts, undo, signals,
     callbacks, allocator, commit point, and controllers stay on the runtime.
 
@@ -823,7 +825,7 @@ class _OptimizationTables:
 
     @property
     def ledger_step(self) -> int:
-        """Return the step every ticket of this set is issued in."""
+        """Return the step every submission of this set is issued in."""
         tables = self.run._tables if self.ledger is self.run.ledger else self
         return int(tables.optimization.step_index)
 
@@ -938,7 +940,7 @@ class _OptimizationTables:
             optimization._on_role_event(event)
 
     def _register_problem(self, position: Position, problem: Any) -> None:
-        """Register one Problem and its sources with this set's ledger."""
+        """Register one Problem and its sources with this set's evaluation record."""
         run = self.run
         ledger = self.ledger
         counts = run._problem_counts
@@ -1081,7 +1083,7 @@ class _OptimizationTables:
         return optimization
 
     def _close(self) -> None:
-        """Release the bindings of a branch table set."""
+        """Release the bindings of a nested optimization table set."""
         if self.closed:
             return
         self.closed = True
@@ -1115,7 +1117,7 @@ class _OptimizationTables:
 
 
 class _Runtime:
-    """Drive one optimization node over a component tree.
+    """Run one optimization node over a component tree.
 
     Parameters
     ----------
@@ -1126,11 +1128,12 @@ class _Runtime:
     problem : Problem
         Problem the root optimization evaluates.
     evaluator : Evaluator
-        Backend the ledger submits to and collects from.
+        Backend the evaluation record submits to and collects from.
     seed : int, sequence of int, or None, optional
         Seed of the run's stream table.
     namespace : str, optional
-        External-ID namespace of the ledger; a fresh one per run instance when
+        External-ID namespace of the evaluation record; a fresh one per run instance
+        when
         omitted.  It is an identifier only and takes no part in a plan's logical
         identity.
     failed_trial_results : str, optional
@@ -1161,7 +1164,7 @@ class _Runtime:
         ``portable_checkpointing`` is true and a component of the initial tree
         declares ``state.checkpointable=False``.
     ValidationError
-        If a mode or a ledger option is invalid.
+        If a mode or an evaluation record option is invalid.
     """
 
     def __init__(
@@ -1183,7 +1186,7 @@ class _Runtime:
     ) -> None:
         if not _carries_optimization_role(root):
             raise ConfigurationError(
-                f"a driven run needs a root component with the {_ROLE!r} role, "
+                f"a run needs a root component with the {_ROLE!r} role, "
                 f"not {_component_name(root)}"
             )
         limits = _read_evaluation_limits(evaluator)
@@ -1371,7 +1374,7 @@ class _Runtime:
 
     @property
     def ledger(self) -> _EvaluationLedger:
-        """Return the evaluation ledger of the run's tables."""
+        """Return the evaluation record of the run's tables."""
         return self._tables.ledger
 
     @property
@@ -1380,7 +1383,7 @@ class _Runtime:
         return self._tables.optimizations
 
     def step(self) -> StepStatus:
-        """Run one call of the driver.
+        """Run one call of the runtime.
 
         Returns
         -------
@@ -1395,7 +1398,8 @@ class _Runtime:
             reenters the runtime whose step is still running
             (``runtime_reentered``).
         EvaluationFatalError
-            When the ledger is fatally broken; the check runs before any other
+            When the evaluation record is fatally broken; the check runs before any
+            other
             work, and every later call raises it too.
         TrialRollbackError
             When a failed trial could not be restored exactly; every later call
@@ -1499,7 +1503,7 @@ class _Runtime:
         order while the run stays open; a handler failure does not stop the
         later handlers of that event or later events.  Closing stops the next
         handler and event.  Handler exceptions, ``KeyboardInterrupt``, and a
-        deferred commit interrupt join the scoped failures list in arrival
+        deferred commit interrupt join the scoped failures list in delivered result
         order; the surrounding deferral restores the handler it installed only
         if that handler is still active, then attaches later failures as notes
         and raises the first unchanged.  If a note cannot be attached, a
@@ -1586,7 +1590,7 @@ class _Runtime:
                 return self.optimization._observation
 
     def run(self) -> OptimizationState:
-        """Drive the run to its end and return its last observation.
+        """Run to its end and return its last observation.
 
         Returns
         -------
@@ -1601,7 +1605,7 @@ class _Runtime:
                 return stop.value
 
     def close(self) -> None:
-        """Roll back an open trial, release owned tickets, and drop bindings."""
+        """Roll back an open trial, release owned submissions, and drop bindings."""
         if self._closing:
             return
         if self._guarded:
@@ -1766,7 +1770,8 @@ class _Runtime:
         fixes the head of the queue it takes before it calls anything: it takes the
         evaluated entries up to the first one that still needs its values, and a retry
         of a step takes exactly what that step's first trial took, so it allocates the
-        same candidate IDs and its plan matches the one the ledger can adopt. Entries
+        same candidate IDs and its plan matches the one the evaluation record can
+        adopt. Entries
         queued after a trial began wait for a later trial, the trial's publication
         retires exactly the range it took, and a run that finishes takes every evaluated
         entry that waits and drops the others without a charge. An unevaluated request
@@ -1853,8 +1858,9 @@ class _Runtime:
     def _refuse_unusable_request(self) -> None:
         """Refuse a request the run cannot take, without touching an open trial.
 
-        The stored fatal error and the ledger's fatal state are raised as they
-        are; restoring an open trial is the driving guard's work, not the
+        The stored fatal error and the evaluation record's fatal state are raised as
+        they
+        are; restoring an open trial is the rollback guard's work, not the
         request's.
         """
         if self._closed:
@@ -2004,7 +2010,7 @@ class _Runtime:
         return _SigintDeferral(self)
 
     def _raise_ledger_fatal(self) -> NoReturn:
-        """Roll back an open trial and raise the ledger's fatal error."""
+        """Roll back an open trial and raise the evaluation record's fatal error."""
         error: EvaluationFatalError | None = None
         try:
             self.ledger._ensure_not_fatal()
@@ -2181,7 +2187,7 @@ def _surrogate_accuracy_for(tree: Any, position: Position) -> dict[str, Any]:
 
 
 class _Optimization:
-    """One optimization node, its state, and the operations that drive it."""
+    """One optimization node, its state, and the operations that advance it."""
 
     def __init__(
         self,
@@ -2409,7 +2415,7 @@ class _Optimization:
 
     @property
     def _owns_ledger(self) -> bool:
-        """Return whether this optimization owns a ledger of its own."""
+        """Return whether this optimization owns an evaluation record of its own."""
         return (
             self is self.tables.optimization
             and self.tables.ledger is not self._run.ledger
@@ -2549,7 +2555,7 @@ class _Optimization:
             self._run.open_attempt.journal.record_restore(restore)
 
     def _close_branches(self) -> None:
-        """Close the branches this optimization created and clear its used keys."""
+        """Close the nested optimizations and clear the used keys."""
         branches, self._branches = self._branches, []
         self._used_keys.clear()
         for tables in branches:
@@ -2870,7 +2876,7 @@ class _Optimization:
     def _stop_holds(self) -> bool:
         """Return whether the run stops on its current observation.
 
-        The condition is evaluated against the evaluation count the ledger
+        The condition is evaluated against the evaluation count the evaluation record
         holds at decision time.  Its result is reused once while both the
         published observation and that count are unchanged, and not at all once
         a stop cause is decided; a condition that raised remembers nothing.
@@ -2983,7 +2989,7 @@ class _Optimization:
         a fresh trial takes the evaluated entries at the head, up to the first
         entry that still needs its values, and a retry takes the number that
         step's first trial took, so it allocates the same candidate IDs and its
-        plan matches the one the ledger can adopt.  The count joins the step
+        plan matches the one the evaluation record can adopt.  The count joins the step
         memory only once the trial is registered, so an attempt that fails before
         that leaves none behind and its next attempt takes the head again.  The
         rows enter the trial's copies through the run's allocator and `_intake`,
@@ -3360,7 +3366,7 @@ class _Optimization:
         }
 
     def _attach(self, entry: _Plan, ticket: _PlanTicket) -> None:
-        """Record the ticket of one plan in both directions."""
+        """Record the submission of one plan in both directions."""
         entry.ticket = ticket
         self._ticket_plans[id(ticket)] = entry.key
 
@@ -3370,17 +3376,17 @@ class _Optimization:
         return None if key is None else self._plans.get(key)
 
     def _plan_for_ticket(self, ticket: _PlanTicket) -> _Plan | None:
-        """Return the plan entry one ticket belongs to."""
+        """Return the plan entry one submission belongs to."""
         key = self._ticket_plans.get(id(ticket))
         return None if key is None else self._plans.get(key)
 
     def _arrival_plan(self, arrival: _Arrival) -> _Plan | None:
-        """Return the plan entry one arrival belongs to."""
+        """Return the plan entry one delivered result belongs to."""
         ticket = _arrival_ticket(arrival)
         return None if ticket is None else self._plan_for_ticket(ticket)
 
     def _arrival_owner(self, arrival: _Arrival) -> _Optimization | None:
-        """Return the optimization one arrival belongs to."""
+        """Return the optimization one delivered result belongs to."""
         ticket = _arrival_ticket(arrival)
         if ticket is None or (
             id(ticket) not in self._ticket_plans and id(ticket) not in self._row_tickets
@@ -3461,12 +3467,13 @@ class _Optimization:
         """Handle a failure a poll raised and return the one to keep waiting on.
 
         A submission failure of a plan the trial does not own belongs to that
-        plan's records: the ledger recorded its terminal arrival, so the poll is
-        retried and the arrivals are drained before any delivery is decided.  A
+        plan's records: the evaluation record recorded its terminal delivered result,
+        so the poll is
+        retried and the delivered results are drained before any delivery is decided.  A
         submission failure of the trial's own plan propagates so the trial is
         rolled back.  An interrupt is a poll failure like any other: the caller
         sees the same object and the trial stays open, and nothing reads the
-        exception for the ticket a submission failure leaves behind.
+        exception for the submission a submission failure leaves behind.
         """
         if not isinstance(exc, Exception):
             return _PollFailureError(exc)
@@ -3481,7 +3488,7 @@ class _Optimization:
         return None
 
     def _own_plans(self, step: int | None = None) -> list[_Plan]:
-        """Return the plans whose delivered arrivals this optimization reads."""
+        """Return the plans whose delivered results this optimization reads."""
         if step is None and self._trial is not None and not self._refilling_run:
             step = self._trial.step
         if step is not None:
@@ -3490,7 +3497,7 @@ class _Optimization:
         return list(self._plans.values())
 
     def _next_arrivals(self) -> list[_Arrival]:
-        """Return this optimization's next unseen poll group in the ledger log."""
+        """Return the next unseen poll group in the evaluation record log."""
         arrivals: list[_Arrival] = []
         poll_index: int | None = None
         tickets = [ticket for entry in self._own_plans() for ticket in entry.tickets]
@@ -3507,7 +3514,7 @@ class _Optimization:
         return arrivals
 
     def _active_plan_arrival(self, arrival: _Arrival) -> bool:
-        """Return whether *arrival* belongs to an active plan of this trial."""
+        """Return whether *delivered result* belongs to an active plan of this trial."""
         entry = self._arrival_plan(arrival)
         if entry is None or entry.ignored:
             return False
@@ -3529,7 +3536,7 @@ class _Optimization:
     def _handle_arrival_failure(
         self, arrival: _Arrival, *, active: bool
     ) -> BaseException | None:
-        """Warn for a skipped arrival, record its first error, or return it."""
+        """Warn for a skipped delivered result, record its first error, or return it."""
         if not active:
             return None
         ledger = self.tables.ledger
@@ -3544,7 +3551,7 @@ class _Optimization:
         return error
 
     def _receive(self, trial: _Trial) -> bool:
-        """Incorporate this optimization's next unseen arrival group."""
+        """Incorporate this optimization's next unseen delivered result group."""
         arrivals = self._next_arrivals()
         brought = False
         failure: BaseException | None = None
@@ -3671,7 +3678,7 @@ class _Optimization:
         return tuple(_request_payloads(self, tickets))
 
     def _own_complete(self, trial: _Trial, entry: _Plan) -> bool:
-        """Return whether every arrival the plan needs was incorporated."""
+        """Return whether every delivered result the plan needs was incorporated."""
         return self._final_ready(entry, self._plan_prefix(entry))
 
     def _parent_call(self, call: Any) -> Any:
@@ -3757,8 +3764,8 @@ class _Optimization:
     def _plan_budget_refused(self, entry: _Plan) -> bool:
         """Return whether the hard budget refused a row of one plan's requests.
 
-        Only the primary ticket (the requests the strategy proposed) is read.  A
-        request in the continuation ticket promotes rows whose low-fidelity
+        Only the primary submission (the requests the strategy proposed) is read.  A
+        request in the continuation submission promotes rows whose low-fidelity
         values are already held, so its refusal leaves no proposed row without
         a value and does not end the optimization.
         """
@@ -3882,7 +3889,7 @@ class _Optimization:
         return self._finish(cause)
 
     def _refill_round(self, trial: _Trial) -> tuple[bool, bool]:
-        """Incorporate ready arrivals and one poll, delivering what is due."""
+        """Incorporate ready delivered results and one poll, delivering what is due."""
         brought = False
         delivered = False
         while True:
@@ -3897,7 +3904,7 @@ class _Optimization:
         return brought, delivered
 
     def _poll_arrivals(self, trial: _Trial) -> None:
-        """Poll the ledger once, classifying what it raises."""
+        """Poll the evaluation record once, classifying what it raises."""
         while True:
             try:
                 self.tables.ledger.poll(wait=False)
@@ -3916,8 +3923,8 @@ class _Optimization:
     ) -> _PollFailureError | None:
         """Classify a poll failure of a refilling trial.
 
-        A submission failure belongs to the record it created: the ledger
-        recorded its terminal arrival, so the poll is retried.  An interrupt is
+        A submission failure belongs to the record it created: the evaluation record
+        recorded its terminal delivered result, so the poll is retried.  An interrupt is
         a poll failure too, so the caller sees the same object and the trial
         stays open; anything else is a collect or acknowledge failure the
         caller keeps waiting on.
@@ -3927,7 +3934,7 @@ class _Optimization:
         return None
 
     def _deliver_due(self, trial: _Trial) -> bool:
-        """Deliver every published plan that is due, in making-arrival order."""
+        """Deliver every published plan that is due, in the order they were made."""
         due: list[tuple[int, int]] = []
         for key, entry in self._plans.items():
             if not entry.published or entry.ignored or not entry.records:
@@ -3950,7 +3957,7 @@ class _Optimization:
         return delivered
 
     def _deliver_plan(self, trial: _Trial, entry: _Plan) -> None:
-        """Write one plan's new arrivals and deliver its results once."""
+        """Write one plan's new delivered results and deliver its results once."""
         prefix = self._plan_prefix(entry)
         cursor = trial.delivered.setdefault(entry.key, _Cursor())
         new = prefix[cursor.arrivals :]
@@ -3985,7 +3992,7 @@ class _Optimization:
 
         An advancing publication, or a closing one with ``release``, releases
         the step's unadopted records after everything that can fail before
-        the ledger publishes.  ``finish_reason`` marks the run finished after
+        the evaluation record publishes.  ``finish_reason`` marks the run finished after
         the publication and before its events are delivered.
         """
         publication = self._prepare_refill(
@@ -4019,7 +4026,7 @@ class _Optimization:
         self._prune_arrivals()
 
     def _prune_arrivals(self) -> None:
-        """Forget the incorporated arrivals of plans that are gone."""
+        """Forget the incorporated delivered results of plans that are gone."""
         kept: list[_Arrival] = []
         for arrival in self._arrivals:
             if arrival.record is None or self._arrival_plan(arrival) is not None:
@@ -4049,7 +4056,7 @@ class _Optimization:
             }
 
     def _plan_prefix(self, entry: _Plan) -> list[_Arrival]:
-        """Return the incorporated arrivals of a plan's records, in order."""
+        """Return the incorporated delivered results of a plan's records, in order."""
         if not entry.tickets:
             return []
         return [
@@ -4061,7 +4068,7 @@ class _Optimization:
         ]
 
     def _final_ready(self, entry: _Plan, prefix: list[_Arrival]) -> bool:
-        """Return whether every record of a plan has a final arrival in *prefix*."""
+        """Return whether all records of a plan have a final delivered result."""
         finals = {
             int(arrival.request_id)
             for arrival in prefix
@@ -4090,7 +4097,7 @@ class _Optimization:
         self._continuation_state[int(low.request_id)] = (state, ticket)
 
     def _incorporate(self, arrival: _Arrival) -> bool:
-        """Append one arrival to the incorporated sequence, once."""
+        """Append one delivered result to the incorporated sequence, once."""
         if id(arrival) in self._seen:
             return False
         self._seen.add(id(arrival))
@@ -4132,7 +4139,7 @@ class _Optimization:
     def _write_delivery(
         self, trial: _Trial, entry: _Plan, new: list[_Arrival]
     ) -> set[int]:
-        """Write the values the delivered arrivals establish; return their rows."""
+        """Write the values the delivered results establish; return their rows."""
         working = self._working(trial, entry)
         written: set[int] = set()
         orphans = (
@@ -4212,11 +4219,11 @@ class _Optimization:
         return {int(value) for value in ids}
 
     def _offspring_values(self, entry: _Plan) -> Any:
-        """Return the plan's candidates with the values its arrivals established.
+        """Return the plan's candidates with the values its results established.
 
-        The rows are rebuilt from the incorporated arrivals, so what the
+        The rows are rebuilt from the incorporated delivered results, so what the
         strategy writes or deletes in the working population never reaches
-        them.  A row no arrival established keeps the value the proposal
+        them.  A row no delivered result established keeps the value the proposal
         carried.
         """
         offspring = _copy_collection(entry.candidates)
@@ -4302,7 +4309,7 @@ class _Optimization:
         self._run._check_close()
 
     def _attach_continuation(self, entry: _Plan, ticket: _PlanTicket) -> None:
-        """Record the continuation ticket of one plan in both directions."""
+        """Record the continuation submission of one plan in both directions."""
         earlier = entry.continuation_ticket
         if earlier is not None and earlier is not ticket:
             self._ticket_plans.pop(id(earlier), None)
@@ -4422,10 +4429,10 @@ class _Optimization:
 
         The rows are taken from the delivery log, so they enter in
         delivery-record order and each one enters once.  A promotion or
-        replicate record is folded from every arrival of its records the log
-        holds, including arrivals the trial has not replayed yet.  A replicate
+        replicate record is folded from every delivered result of its records the log
+        holds, including delivered results the trial has not replayed yet.  A replicate
         record a suspension holds back is folded with the status its closing
-        arrival will carry, and a request with a replicate still being computed
+        delivered result will carry, and a request with a replicate still being computed
         keeps no rows.  The target records are enumerated without
         changing them, so a failed publication leaves them adoptable.
         """
@@ -4453,7 +4460,7 @@ class _Optimization:
         record's rows therefore receive an ID of their own, allocated in
         delivery order, and the archived ID of each row is recorded.  The kept
         row keeps every column of the failed attempt's candidate row and takes
-        the arrival's evaluation values.
+        the delivered result's evaluation values.
         """
         ledger_ids, f, g, cv, request_id = rows
         source_rows = rows_for(owner.candidates, ledger_ids)
@@ -4493,7 +4500,7 @@ class _Optimization:
         )
 
     def _record_evaluations(self, trial: _Trial) -> None:
-        """Append every new ledger arrival of this optimization to evaluations."""
+        """Append every new delivered result of this optimization to evaluations."""
         archive = trial.evaluations
         if archive is None:
             return
@@ -4517,7 +4524,7 @@ class _Optimization:
         )
 
     def _take_pending(self, trial: _Trial) -> list[_Arrival]:
-        """Incorporate the arrivals the ledger holds but has not returned yet."""
+        """Incorporate delivered results the evaluation record has not returned."""
         taken: list[_Arrival] = []
         while self.tables.ledger.pending_arrivals():
             taken.extend(self.tables.ledger.deliver_pending())
@@ -5334,7 +5341,7 @@ class _Optimization:
             self._drop_attempts()
 
     def _final_arrivals(self, trial: _Trial) -> list[_Arrival]:
-        """Return the trial's final arrivals from the delivery log."""
+        """Return the trial's final delivered results from the delivery log."""
         final: list[_Arrival] = []
         tickets = [
             ticket for entry in self._own_plans(trial.step) for ticket in entry.tickets
@@ -5698,7 +5705,7 @@ class _StepMemory:
 
 @dataclass
 class _Plan:
-    """One issued plan of an optimization, keyed by its ticket."""
+    """One issued plan of an optimization, keyed by its submission."""
 
     key: int
     step: int
@@ -5722,7 +5729,7 @@ class _Plan:
 
     @property
     def tickets(self) -> tuple[_PlanTicket, ...]:
-        """Return the plan's tickets in issue order."""
+        """Return the plan's submissions in issue order."""
         return tuple(
             ticket
             for ticket in (self.ticket, self.continuation_ticket)
@@ -5735,7 +5742,7 @@ class _Plan:
         return tuple(record for ticket in self.tickets for record in ticket.requests)
 
     def request_groups(self) -> dict[tuple[int, int], tuple[_Request, ...]]:
-        """Return the plan's records grouped by ticket and request index."""
+        """Return the plan's records grouped by submission and request index."""
         groups: dict[tuple[int, int], list[_Request]] = {}
         for record in self.records:
             key = (id(record.ticket), int(record.request_index))
@@ -5756,7 +5763,7 @@ class _Plan:
 
     @property
     def complete(self) -> bool:
-        """Return whether every record has a final arrival in the plan's view."""
+        """Return whether every record has a final delivered result."""
         finals = {int(arrival.request_id) for arrival in self.arrivals if arrival.final}
         return all(int(record.request_id) in finals for record in self.records)
 
@@ -5895,7 +5902,7 @@ def _publication_history_decision(publication: _Publication) -> Any:
 
 
 def _arrival_failure_error(arrival: _Arrival) -> BaseException | None:
-    """Return the failure an arrival reports to its step, or ``None``."""
+    """Return the failure a delivered result reports to its step, or ``None``."""
     if not arrival.reports_failure:
         return None
     error = arrival.error
@@ -5907,7 +5914,7 @@ def _arrival_failure_error(arrival: _Arrival) -> BaseException | None:
 
 
 def _suspended_record(record: _Request) -> bool:
-    """Return whether a suspended ticket holds a record that is not final."""
+    """Return whether a suspended submission holds a record that is not final."""
     ticket = record.ticket
     if ticket is None or ticket.state is not _TicketState.SUSPENDED:
         return False
@@ -5917,7 +5924,7 @@ def _suspended_record(record: _Request) -> bool:
 
 
 def _arrival_update(arrival: _Arrival) -> EvaluationUpdate:
-    """Return the update one arrival carries over its valid rows."""
+    """Return the update one delivered result carries over its valid rows."""
     valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
     ids = np.asarray(arrival.candidate_ids[valid], dtype=np.int64)
     result = None
@@ -5941,7 +5948,7 @@ def _arrival_update(arrival: _Arrival) -> EvaluationUpdate:
 def _arrival_rows(
     arrival: _Arrival,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return the valid rows one arrival establishes, in its own order."""
+    """Return the valid rows one delivered result establishes, in its own order."""
     ids, f, g, _cv = _arrival_true_rows(arrival)
     return ids, f, g
 
@@ -5949,7 +5956,7 @@ def _arrival_rows(
 def _arrival_true_rows(
     arrival: _Arrival,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Return the valid rows and their derived cv, in arrival order."""
+    """Return the valid rows and their derived cv, in delivery order."""
     valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
     return (
         np.asarray(arrival.candidate_ids[valid], dtype=np.int64),
@@ -5960,7 +5967,7 @@ def _arrival_true_rows(
 
 
 class _ReleasedRows(NamedTuple):
-    """The valid rows of one released arrival or folded replicate record."""
+    """The valid rows of one released delivered result or folded replicate record."""
 
     candidate_ids: np.ndarray
     f: np.ndarray
@@ -6015,7 +6022,7 @@ def _plan_rows(
     *,
     final_status: EvaluationStatus | None = None,
 ) -> list[_ReleasedRows]:
-    """Return the row sets one plan's arrivals establish."""
+    """Return the row sets one plan's delivered results establish."""
     from saealib.execution._violation_values import collection_x
 
     def rows_x(ids: np.ndarray) -> Any:
@@ -6064,7 +6071,7 @@ def _plan_rows(
 def _finished_replicate_arrivals(
     entry: _Plan, arrivals: list[_Arrival]
 ) -> list[_Arrival]:
-    """Leave out the arrivals of a request with a replicate still under way."""
+    """Leave out the delivered results of a request with a replicate still under way."""
     finals = {int(arrival.request_id) for arrival in arrivals if arrival.final}
     unfinished: set[int] = set()
     for records in entry.request_groups().values():
@@ -6080,7 +6087,7 @@ def _finished_replicate_arrivals(
 
 
 def _skipped_replicate(arrival: _Arrival) -> bool:
-    """Return whether an arrival closes its replicate as failed or timed out."""
+    """Return whether a delivered result closes its replicate as failed or timed out."""
     record = arrival.record
     return arrival.final and (
         arrival.block_status is EvaluationStatus.FAILED
@@ -6096,7 +6103,7 @@ def _replicate_rows(
 ) -> tuple[np.ndarray, Any, Any] | None:
     """Return the folded rows of one replicated request, or ``None`` when absent.
 
-    The arrivals belong to the replicates of a single request of the plan.
+    The delivered results belong to the replicates of a single request of the plan.
 
     ``final_status`` replaces the status the fold gives its last update, with
     no value; a status other than ``COMPLETED`` therefore leaves no rows.
@@ -6355,13 +6362,13 @@ def _new_pareto_archive(
 
 
 def _arrival_ticket(arrival: _Arrival) -> _PlanTicket | None:
-    """Return the current ticket of one arrival's request record."""
+    """Return the current submission of one delivered result's request record."""
     record = arrival.record
     return arrival.ticket if record is None else record.ticket
 
 
 def _apply_row_arrival(optimization: Any, rows_owner: Any, arrival: _Arrival) -> None:
-    """Apply the confirmed rows of one arrival to a row request owner."""
+    """Apply the confirmed rows of one delivered result to a row request owner."""
     rows = _arrival_true_rows(arrival)
     if len(rows[0]):
         _apply_true_rows(rows_owner, rows)
@@ -7076,7 +7083,7 @@ def _append_evaluation_arrivals(
     orphan_mapping: Mapping[tuple[int, int], int] | None = None,
     journal: Any = None,
 ) -> Any:
-    """Append every new arrival once to the evaluations archive in place."""
+    """Append every new delivered result once to the evaluations archive in place."""
     keys = _evaluation_record_keys(archive)
     if orphan_mapping:
         _remap_evaluation_ids(archive, orphan_mapping, journal=journal)
@@ -7152,7 +7159,7 @@ def _append_evaluation_arrival(
     *,
     orphan_mapping: Mapping[tuple[int, int], int] | None = None,
 ) -> None:
-    """Append every row of one arrival, including failed rows, to evaluations."""
+    """Append every row of one delivered result, including failed rows."""
     entry = optimization._arrival_plan(arrival)
     plan_candidates = None if entry is None else entry.candidates
     plan_rows: dict[int, int] = {}
@@ -7493,7 +7500,7 @@ def _invoke(call: Any, position: Position, fn: Any) -> Any:
 
 
 def _request_payload(arrival: _Arrival) -> tuple[Any, ...]:
-    """Return the request event fields of one final arrival."""
+    """Return the request event fields of one final delivered result."""
     block = borrow_array(np.asarray(arrival.block_ids, dtype=np.int64))
     return (np.int64(arrival.request_id), block, len(block), arrival.block_status)
 
@@ -7504,8 +7511,8 @@ def _plan_payload(
     """Return the plan event fields of one plan delivered final.
 
     The offspring are the proposal's candidates carrying the values the plan's
-    arrivals established.  A standard single-request plan reports only the
-    rows whose result is established, in arrival order.
+    delivered results established.  A standard single-request plan reports only the
+    rows whose result is established, in delivery order.
     """
     ticket = entry.ticket
     assert ticket is not None
@@ -7538,7 +7545,7 @@ def _plan_payload(
 
 
 def _plan_status(arrivals: list[_Arrival]) -> EvaluationStatus:
-    """Return the combined terminal status of one plan's final arrivals."""
+    """Return the combined terminal status of one plan's final delivered results."""
     statuses = [arrival.block_status for arrival in arrivals]
     if not statuses:
         return EvaluationStatus.COMPLETED

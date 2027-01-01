@@ -116,7 +116,7 @@ Multi-objective PSO (MOPSO) requires a dedicated subclass that manages a non-dom
 
 ### External library adapters
 
-`sl.algorithm.Pymoo(pymoo_algorithm, *, allow_partial_tell=False)` wraps an already-constructed [pymoo](https://pymoo.org/) algorithm (e.g. `NSGA2()`, `DE()`) so an existing pymoo algorithm can drive saealib's ask-tell loop and surrogate-assisted strategies unchanged.
+`sl.algorithm.Pymoo(pymoo_algorithm, *, allow_partial_tell=False)` wraps an already-constructed [pymoo](https://pymoo.org/) algorithm (e.g. `NSGA2()`, `DE()`) so an existing pymoo algorithm can run saealib's ask-tell loop and surrogate-assisted strategies unchanged.
 
 Unlike `sl.algorithm.GA`/`sl.algorithm.PSO`, which treat the working population as the source of truth, `sl.algorithm.Pymoo` runs in engine mode: the wrapped pymoo algorithm owns its own population and internal survival state, and the working population is refreshed from it at the end of every `tell()`.
 The wrapped engine receives the comparator's constraint-rule comparison values as `F` (converted to pymoo's minimization sign) and, for a constrained problem, the rule's tiers as the single inequality channel `G`; `H` stays empty. Only the exact built-in `sl.comparator.constraint_rule.FeasibilityFirst` (including its `eps_cv`) and `sl.comparator.constraint_rule.Penalty` types are supported; subclasses and any other constraint rule are refused at preparation with an error naming the rule. Changing the constraint rule, its parameters, or the optimizer's violation aggregator during a run is refused at the commit point. Mirrored survivors keep the receiver's raw `f` and `g` and the runtime-derived `cv` values.

@@ -3,8 +3,8 @@
 A plan asks for a promotion with ``completion_rule="fidelity_promotion"`` and
 one request whose metadata carries ``next_fidelity`` together with the optional
 ``promotion_count`` or ``promotion_fraction`` of the promoted rows.  Once that
-request's final arrival has been delivered, the plan is continued with one
-request at the next fidelity level over the best rows the arrival carried.
+request's final delivered result is available, the plan is continued with one
+request at the next fidelity level over the best rows the delivered result carried.
 
 """
 
@@ -41,9 +41,9 @@ def fidelity_continuation(
     plan : EvaluationPlan
         Plan the trial issued; it must hold the promotion rule and one request.
     updates : mapping of int to iterable of EvaluationUpdate
-        Updates the plan's arrivals carried, keyed by their request ID.
+        Updates the plan's delivered results carried, keyed by their request ID.
     low_request_id : int
-        Request ID the ledger gave the plan's low-fidelity request.
+        Request ID the evaluation record gave the plan's low-fidelity request.
     problem : Problem
         Problem whose objective direction selects the promoted rows.
 

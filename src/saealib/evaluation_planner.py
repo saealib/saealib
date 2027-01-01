@@ -101,7 +101,7 @@ class PlannedEvaluation:
         Candidate rows the request evaluates, int64, 1-D, and unique; owned as
         a read-only copy.  An empty array is a request with nothing to
         evaluate: it is never submitted and settles at once with an empty
-        final arrival.
+        final delivered result.
     replicates : int, optional
         Independent re-evaluations of the same rows.  Each replicate is its
         own physical request and is charged on its own.
@@ -110,7 +110,8 @@ class PlannedEvaluation:
         its fidelity; the evaluator receives it as ``metadata["fidelity"]``
         only when the request is submitted or reattached.
     metadata : Mapping[str, PortableValue], optional
-        Values the ledger returns with the request's arrivals and uses in the
+        Values the evaluation record returns with the request's delivered results and
+        uses in the
         logical identity.  They must be portable and picklable; sequence
         shapes are kept.  The key ``"fidelity"`` is refused, because fidelity
         belongs in the dedicated field.
@@ -171,7 +172,7 @@ class EvaluationPlan:
     completion_rule : str, optional
         Planner vocabulary the component uses to continue the plan once all
         requests settled, ``"all_requests_completed"`` or
-        ``"fidelity_promotion"``.  The ledger carries the rule without acting
+        ``"fidelity_promotion"``.  The evaluation record carries the rule without acting
         on it.
     """
 
@@ -233,9 +234,9 @@ class EvaluationPlan:
 
 
 class EvaluationPlanner(Component):
-    """The evaluation plan of one step of a driven run.
+    """The evaluation plan of one step of a run.
 
-    Returns the ledger's plan for one proposal: the candidate IDs with their
+    Returns the evaluation record's plan for one proposal: the candidate IDs with their
     replicate and fidelity settings, in the order the run issues them.
     """
 
@@ -374,7 +375,7 @@ def _validate_promotion_fraction(value: Any) -> float:
 
 @register("evaluation_planner.Repeated")
 class Repeated(EvaluationPlanner):
-    """Request every candidate with an explicit replicate count on a driven run."""
+    """Request every candidate with an explicit replicate count on a run."""
 
     _requires_acquisition_scores: bool = False
 
@@ -397,7 +398,7 @@ class Repeated(EvaluationPlanner):
 
 @register("evaluation_planner.Fidelity")
 class Fidelity(EvaluationPlanner):
-    """Attach an explicit fidelity level to every candidate on a driven run.
+    """Attach an explicit fidelity level to every candidate on a run.
 
     This planner is exported so the refusal is reachable, but any configuration
     that contains it is refused before a run in this beta: a lower fidelity
@@ -514,7 +515,7 @@ def _fidelity_planner_error(value: object) -> ConfigurationError | None:
 
 @register("evaluation_planner.Ratio")
 class Ratio(EvaluationPlanner):
-    """Evaluate the stable prefix selected by a ratio on a driven run."""
+    """Evaluate the stable prefix selected by a ratio on a run."""
 
     _requires_acquisition_scores: bool = True
 
@@ -544,7 +545,7 @@ class Ratio(EvaluationPlanner):
 
 
 class _StrategyRatioPlanner(Ratio):
-    """Ratio planner a driven individual-based strategy builds by default."""
+    """Ratio planner an individual-based strategy builds by default."""
 
     _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
         "ratio": (
@@ -556,7 +557,7 @@ class _StrategyRatioPlanner(Ratio):
 
 @register("evaluation_planner.TopK")
 class TopK(EvaluationPlanner):
-    """Evaluate the stable top-k acquisition scores on a driven run."""
+    """Evaluate the stable top-k acquisition scores on a run."""
 
     _requires_acquisition_scores: bool = True
 
@@ -588,7 +589,7 @@ class TopK(EvaluationPlanner):
 
 
 class _StrategyTopKPlanner(TopK):
-    """Top-k planner a driven pre-selection strategy builds by default."""
+    """Top-k planner a pre-selection strategy builds by default."""
 
     _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
         "k": (

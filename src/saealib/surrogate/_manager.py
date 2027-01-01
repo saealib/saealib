@@ -49,7 +49,7 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.registry import register
+from saealib.registry import _find_registered_name, register
 from saealib.surrogate._prediction_meaning import _KIND_NAMES
 from saealib.surrogate.accuracy_evaluator import (
     AccuracyEvaluator,
@@ -231,7 +231,7 @@ def _matches_default_manager_settings(manager: Any) -> bool:
     default = _default_composition().get("surrogate_manager")
     if not isinstance(default, Mapping) or not isinstance(default.get("type"), str):
         return False
-    if type(manager).__name__ != default["type"]:
+    if _find_registered_name(type(manager)) != default["type"]:
         return False
     declarations = getattr(manager, "_target_declarations", None)
     if declarations is not None:
@@ -253,7 +253,7 @@ def _matches_default_manager_settings(manager: Any) -> bool:
     if not isinstance(default_set, Mapping):
         return False
     training_set = getattr(manager, "training_set", None)
-    if type(training_set).__name__ != default_set.get("type"):
+    if _find_registered_name(type(training_set)) != default_set.get("type"):
         return False
     default_params = default_set.get("params")
     if not isinstance(default_params, Mapping):
@@ -1068,7 +1068,7 @@ class Global(_SingleSurrogateManagerComponent):
         )
 
 
-@register()
+@register("surrogate.manager.Local")
 class Local(_SingleSurrogateManagerComponent):
     """Fit one local model per candidate and predict each individually.
 

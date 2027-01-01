@@ -73,7 +73,7 @@ def _qei_order(values: np.ndarray, best: float) -> tuple[np.ndarray, np.ndarray]
     return np.asarray(selected, dtype=np.intp), marginal
 
 
-@register()
+@register("acquisition.BatchExpectedImprovement")
 class BatchExpectedImprovement(AcquisitionFunction):
     """Monte Carlo qEI with candidate-joint covariance and greedy set utility."""
 

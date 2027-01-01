@@ -196,7 +196,7 @@ class _RBFModel:
         return np.asarray(preds).flatten()
 
 
-@register()
+@register("surrogate.RBF")
 @runtime_parameters("alpha")
 class RBF(RegressionSurrogate):
     """Radial Basis Function interpolation surrogate model.

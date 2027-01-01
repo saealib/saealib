@@ -14,7 +14,7 @@ from saealib.strategy.ib import _ScoredStrategyComponent
 _OWNER = "a driven PreSelection"
 
 
-@register()
+@register("strategy.PreSelection")
 class PreSelection(_ScoredStrategyComponent):
     """Generate a candidate pool and truly evaluate its top-scoring members.
 

@@ -39,10 +39,10 @@ def test_a_spec_holds_the_setting_and_builds_it_again() -> None:
     spec = to_spec(_surrogate(**SETTING))
     assert spec["transform"] == {
         "x": [
-            {"type": "Log", "params": {"columns": [0]}},
-            {"type": "BoundsScaling", "params": {"columns": None}},
+            {"type": "transform.Log", "params": {"columns": [0]}},
+            {"type": "transform.BoundsScaling", "params": {"columns": None}},
         ],
-        "f": [{"type": "StandardScaling", "params": {"columns": None}}],
+        "f": [{"type": "transform.StandardScaling", "params": {"columns": None}}],
     }
     assert to_spec(build(spec)) == spec
     assert "transform" not in to_spec(_surrogate())
@@ -56,7 +56,7 @@ def test_a_spec_written_by_hand_may_switch_off_the_scaling() -> None:
 
 def test_a_wrong_step_in_a_spec_is_refused() -> None:
     spec = to_spec(_surrogate())
-    spec["transform"] = {"f": {"type": "Log", "params": {}}}
+    spec["transform"] = {"f": {"type": "transform.Log", "params": {}}}
     with pytest.raises(ValidationError, match="cannot be changed back exactly"):
         build(spec)
 

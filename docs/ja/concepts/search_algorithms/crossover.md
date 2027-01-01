@@ -41,7 +41,7 @@ page_type: concept
 変数の型と`sl.crossover.Crossover`の対応づけは[Problem](../problem_and_ranking/problem.md)の`variables`引数で決まります。
 
 ```{note}
-`sl.crossover.BLXAlpha`のみ`@register()`済みで、他の6クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。
+`sl.crossover.BLXAlpha`のみ`@register()`済みで、registry名は`crossover.BLXAlpha`です。他の6クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。
 ```
 
 ### 外部ライブラリアダプタ

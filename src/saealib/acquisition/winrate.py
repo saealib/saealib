@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from saealib.surrogate.prediction import SurrogatePrediction
 
 
-@register()
+@register("acquisition.WinRate")
 class WinRate(AcquisitionFunction):
     """
     Read the aggregated pairwise win rate from a ``"win_rate"`` quantity.

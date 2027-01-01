@@ -20,13 +20,13 @@ def test_bundled_composition_is_available_without_a_preset_file() -> None:
         "evaluation_planner",
         "feedback",
     }
-    assert composition["algorithm"]["type"] == "GA"
+    assert composition["algorithm"]["type"] == "algorithm.GA"
     assert composition["algorithm"]["params"]["crossover"]["params"] == {
         "prob": 0.7,
         "alpha": 0.4,
     }
     assert composition["strategy"] == {
-        "type": "IndividualBased",
+        "type": "strategy.IndividualBased",
         "params": {"evaluation_ratio": 0.1},
     }
     assert composition["surrogate_manager"]["params"]["training_set"]["params"] == {
@@ -36,4 +36,4 @@ def test_bundled_composition_is_available_without_a_preset_file() -> None:
         "ratio": 0.1,
         "sanitize_nonfinite": True,
     }
-    assert composition["feedback"]["params"]["inner"]["type"] == ("Mixed")
+    assert composition["feedback"]["params"]["inner"]["type"] == "feedback.Mixed"

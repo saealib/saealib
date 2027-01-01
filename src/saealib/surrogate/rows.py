@@ -35,7 +35,7 @@ class RowSelector(Component):
 _role(RowSelector, "row_selector", ("source", "source rows"), ("select", "row numbers"))
 
 
-@register()
+@register("surrogate.rows.AllRows")
 class AllRows(RowSelector):
     """Use every row of the selected collection."""
 
@@ -46,7 +46,7 @@ class AllRows(RowSelector):
         return np.arange(len(data.x), dtype=np.intp)
 
 
-@register()
+@register("surrogate.rows.PopulationRows")
 class PopulationRows(AllRows):
     """Use the population instead of the archive as the source collection."""
 
@@ -58,7 +58,7 @@ class PopulationRows(AllRows):
         return population
 
 
-@register()
+@register("surrogate.rows.Nearest")
 class Nearest(RowSelector):
     """Use the ``k`` rows nearest to the candidates or the population."""
 

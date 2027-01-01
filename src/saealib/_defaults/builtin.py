@@ -9,40 +9,40 @@ def ga_rbf_ib() -> dict[str, Any]:
     """Return the bundled GA, RBF surrogate, and individual-based composition."""
     return {
         "algorithm": {
-            "type": "GA",
+            "type": "algorithm.GA",
             "params": {
                 "crossover": {
-                    "type": "BLXAlpha",
+                    "type": "crossover.BLXAlpha",
                     "params": {"prob": 0.7, "alpha": 0.4},
                 },
                 "mutation": {
-                    "type": "Uniform",
+                    "type": "mutation.Uniform",
                     "params": {"prob_var": 0.3},
                 },
-                "parent_selection": {"type": "Sequential"},
-                "survivor_selection": {"type": "Truncation"},
+                "parent_selection": {"type": "parent_selection.Sequential"},
+                "survivor_selection": {"type": "survivor_selection.Truncation"},
             },
         },
         "surrogate_manager": {
-            "type": "Local",
+            "type": "surrogate.manager.Local",
             "params": {
                 "training_set": {
-                    "type": "KNNObjective",
+                    "type": "surrogate.training_set.KNNObjective",
                     "params": {"n_neighbors": 50},
                 },
             },
         },
         "strategy": {
-            "type": "IndividualBased",
+            "type": "strategy.IndividualBased",
             "params": {"evaluation_ratio": 0.1},
         },
         "evaluation_planner": {
-            "type": "Ratio",
+            "type": "evaluation_planner.Ratio",
             "params": {"ratio": 0.1, "sanitize_nonfinite": True},
         },
         "feedback": {
-            "type": "ComparatorWorstFallback",
-            "params": {"inner": {"type": "Mixed"}},
+            "type": "feedback.ComparatorWorstFallback",
+            "params": {"inner": {"type": "feedback.Mixed"}},
         },
     }
 

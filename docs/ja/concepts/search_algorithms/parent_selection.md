@@ -26,7 +26,7 @@ page_type: concept
 `sl.parent_selection.LinearRank`は、生の適応度ではなく`comparator.sort_population`が返す順位を確率に変換します。 これにより、目的関数値が負の値を取ったりスケールが大きく異なったりする問題でも、数値的な問題を起こさずに選択確率を計算できます。
 
 ```{note}
-`sl.parent_selection.Sequential`のみ`@register()`済みで、`sl.parent_selection.Tournament`/`sl.parent_selection.LinearRank`は現状Registry未登録です。 Registry経由でクラスを文字列から解決する使い方をする場合はこの違いに注意してください。
+`sl.parent_selection.Sequential`のみ`@register()`済みで、registry名は`parent_selection.Sequential`です。`sl.parent_selection.Tournament`/`sl.parent_selection.LinearRank`は現状Registry未登録です。 Registry経由でクラスを文字列から解決する使い方をする場合はこの違いに注意してください。
 ```
 
 ## 独自ParentSelectionの実装方法

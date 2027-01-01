@@ -157,13 +157,13 @@ def test_nested_fidelity_planners_are_refused_with_their_position(
     ("planner_spec", "name"),
     (
         (
-            {"type": "Fidelity", "params": {"fidelity": 2}},
+            {"type": "evaluation_planner.Fidelity", "params": {"fidelity": 2}},
             "Fidelity",
         ),
-        ({"type": "Fidelity", "params": [2]}, "Fidelity"),
+        ({"type": "evaluation_planner.Fidelity", "params": [2]}, "Fidelity"),
         (
             {
-                "type": "FidelityPromotion",
+                "type": "evaluation_planner.FidelityPromotion",
                 "params": {
                     "fidelity": 0,
                     "next_fidelity": 1,
@@ -172,7 +172,10 @@ def test_nested_fidelity_planners_are_refused_with_their_position(
             },
             "FidelityPromotion",
         ),
-        ({"type": "FidelityPromotion", "params": [0, 1]}, "FidelityPromotion"),
+        (
+            {"type": "evaluation_planner.FidelityPromotion", "params": [0, 1]},
+            "FidelityPromotion",
+        ),
     ),
     ids=[
         "evaluation-keyword-preset",
@@ -187,14 +190,14 @@ def test_old_presets_with_fidelity_planners_give_the_same_error(
     preset = {
         "schema_version": 2,
         "strategy": {
-            "type": "Direct",
+            "type": "strategy.Direct",
             "params": {
                 "n_offspring": 2,
                 "algorithm": to_spec(baseline_ga(optional_constraint_sphere_problem())),
                 "evaluation_planner": planner_spec,
             },
         },
-        "termination": {"type": "max_gen", "params": {"value": 1}},
+        "termination": {"type": "termination.max_gen", "params": {"value": 1}},
     }
     planner = (
         Fidelity(2)
@@ -223,14 +226,14 @@ def test_flat_preset_with_fidelity_planner_is_refused() -> None:
     preset = {
         "schema_version": 1,
         "strategy": {
-            "type": "Direct",
+            "type": "strategy.Direct",
             "params": {"n_offspring": 2},
         },
         "evaluation_planner": {
-            "type": "Fidelity",
+            "type": "evaluation_planner.Fidelity",
             "params": {"fidelity": 2},
         },
-        "termination": {"type": "max_gen", "params": {"value": 1}},
+        "termination": {"type": "termination.max_gen", "params": {"value": 1}},
     }
     with pytest.raises(
         ConfigurationError, match="Fidelity cannot be used in this beta"
@@ -245,19 +248,19 @@ def test_optimizer_form_preset_with_fidelity_planner_is_refused(
     preset = {
         "schema_version": 2,
         "optimizer": {
-            "type": "Optimizer",
+            "type": "execution.driving.Optimizer",
             "params": {
                 "strategy": {
-                    "type": "Direct",
+                    "type": "strategy.Direct",
                     "params": {
                         "n_offspring": 2,
                         "evaluation_planner": {
-                            "type": "FidelityPromotion",
+                            "type": "evaluation_planner.FidelityPromotion",
                             "params": {"fidelity": 0, "next_fidelity": 1},
                         },
                     },
                 },
-                "termination": {"type": "max_gen", "params": {"value": 1}},
+                "termination": {"type": "termination.max_gen", "params": {"value": 1}},
             },
         },
     }
@@ -299,19 +302,19 @@ def test_from_problem_file_with_optimizer_form_fidelity_preset_is_refused(
     preset = {
         "schema_version": 2,
         "optimizer": {
-            "type": "Optimizer",
+            "type": "execution.driving.Optimizer",
             "params": {
                 "strategy": {
-                    "type": "Direct",
+                    "type": "strategy.Direct",
                     "params": {
                         "n_offspring": 2,
                         "evaluation_planner": {
-                            "type": "Fidelity",
+                            "type": "evaluation_planner.Fidelity",
                             "params": {"fidelity": 2},
                         },
                     },
                 },
-                "termination": {"type": "max_gen", "params": {"value": 1}},
+                "termination": {"type": "termination.max_gen", "params": {"value": 1}},
             },
         },
     }
@@ -326,7 +329,7 @@ def test_fidelity_planner_serialization_keeps_keyword_params() -> None:
     planner = FidelityPromotion(0, 1, promotion_count=2)
     spec = to_spec(planner)
     assert spec == {
-        "type": "FidelityPromotion",
+        "type": "evaluation_planner.FidelityPromotion",
         "params": {
             "fidelity": 0,
             "next_fidelity": 1,

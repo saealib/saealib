@@ -9,6 +9,7 @@ import pytest
 from saealib.algorithm.ga import GA
 from saealib.algorithm.pso import PSO
 from saealib.crossover.crossover import BLXAlpha
+from saealib.exceptions import ValidationError
 from saealib.mutation.mutation import Uniform
 from saealib.parent_selection import Sequential
 from saealib.registry import build, get
@@ -26,21 +27,21 @@ class TestBuiltinComponentsRegistered:
     @pytest.mark.parametrize(
         ("name", "cls"),
         [
-            ("GA", GA),
-            ("PSO", PSO),
-            ("RBF", RBF),
-            ("Local", Local),
-            ("KNNObjective", KNNObjective),
-            ("IndividualBased", IndividualBased),
-            ("GenerationBased", GenerationBased),
-            ("PreSelection", PreSelection),
-            ("BLXAlpha", BLXAlpha),
-            ("Uniform", Uniform),
-            ("Sequential", Sequential),
-            ("Truncation", Truncation),
+            ("algorithm.GA", GA),
+            ("algorithm.PSO", PSO),
+            ("surrogate.RBF", RBF),
+            ("surrogate.manager.Local", Local),
+            ("surrogate.training_set.KNNObjective", KNNObjective),
+            ("strategy.IndividualBased", IndividualBased),
+            ("strategy.GenerationBased", GenerationBased),
+            ("strategy.PreSelection", PreSelection),
+            ("crossover.BLXAlpha", BLXAlpha),
+            ("mutation.Uniform", Uniform),
+            ("parent_selection.Sequential", Sequential),
+            ("survivor_selection.Truncation", Truncation),
         ],
     )
-    def test_registered_under_class_name(self, name, cls):
+    def test_registered_under_public_module_name(self, name, cls):
         assert get(name) is cls
 
 
@@ -49,18 +50,18 @@ class TestBuildMatchesApiResolvers:
 
     def test_ga_default_spec_matches_resolve_algorithm(self):
         spec = {
-            "type": "GA",
+            "type": "algorithm.GA",
             "params": {
                 "crossover": {
-                    "type": "BLXAlpha",
+                    "type": "crossover.BLXAlpha",
                     "params": {"prob": 0.7, "alpha": 0.4},
                 },
                 "mutation": {
-                    "type": "Uniform",
+                    "type": "mutation.Uniform",
                     "params": {"prob_var": 0.3},
                 },
-                "parent_selection": {"type": "Sequential"},
-                "survivor_selection": {"type": "Truncation"},
+                "parent_selection": {"type": "parent_selection.Sequential"},
+                "survivor_selection": {"type": "survivor_selection.Truncation"},
             },
         }
         ga = build(spec)
@@ -76,18 +77,18 @@ class TestBuildMatchesApiResolvers:
 
     def test_rbf_surrogate_manager_spec_matches_resolve_surrogate(self):
         spec = {
-            "type": "Local",
+            "type": "surrogate.manager.Local",
             "params": {
                 "surrogate": {
-                    "type": "RBF",
+                    "type": "surrogate.RBF",
                     "params": {"kernel": Gaussian()},
                 },
                 "acquisition": {
-                    "type": "MeanPrediction",
+                    "type": "acquisition.MeanPrediction",
                     "params": {},
                 },
                 "training_set": {
-                    "type": "KNNObjective",
+                    "type": "surrogate.training_set.KNNObjective",
                     "params": {"n_neighbors": 50},
                 },
             },
@@ -112,20 +113,20 @@ class TestBuildMatchesApiResolvers:
         [
             (
                 {
-                    "type": "IndividualBased",
+                    "type": "strategy.IndividualBased",
                     "params": {"evaluation_ratio": 0.1},
                 },
                 IndividualBased,
                 {"evaluation_ratio": 0.1},
             ),
             (
-                {"type": "GenerationBased", "params": {"gen_ctrl": 5}},
+                {"type": "strategy.GenerationBased", "params": {"gen_ctrl": 5}},
                 GenerationBased,
                 {"gen_ctrl": 5},
             ),
             (
                 {
-                    "type": "PreSelection",
+                    "type": "strategy.PreSelection",
                     "params": {"n_candidates": 40, "n_select": 4},
                 },
                 PreSelection,
@@ -193,3 +194,113 @@ class TestNSGA3ComparatorRoundTrip:
         assert isinstance(rebuilt.dominator, Pareto)
         assert rebuilt.constraint_rule.eps_cv == original.constraint_rule.eps_cv
         assert rebuilt.eps_obj == original.eps_obj
+
+
+BUILTIN_REGISTRY_NAMES = (
+    "acquisition.BatchExpectedImprovement",
+    "acquisition.CORSDistance",
+    "acquisition.MeanPrediction",
+    "acquisition.WinRate",
+    "algorithm.GA",
+    "algorithm.PSO",
+    "crossover.BLXAlpha",
+    "crossover.Order",
+    "evaluation_planner.EvaluateAll",
+    "evaluation_planner.Fidelity",
+    "evaluation_planner.FidelityPromotion",
+    "evaluation_planner.Ratio",
+    "evaluation_planner.Repeated",
+    "evaluation_planner.TopK",
+    "execution.Islands",
+    "execution.driving.Optimizer",
+    "feedback.ComparatorWorstFallback",
+    "feedback.Mixed",
+    "feedback.NoFeedback",
+    "feedback.Predicted",
+    "feedback.TrueOnly",
+    "mutation.Sequence",
+    "mutation.Swap",
+    "mutation.Uniform",
+    "parent_selection.Sequential",
+    "problem.ViolationAggregator",
+    "repair.BoundReflect",
+    "repair.BoundReinit",
+    "repair.Gradient",
+    "strategy.Direct",
+    "strategy.GenerationBased",
+    "strategy.IndividualBased",
+    "strategy.PreSelection",
+    "strategy.SteadyState",
+    "surrogate.RBF",
+    "surrogate.fit_scope.PerCandidate",
+    "surrogate.fit_scope.Shared",
+    "surrogate.manager.Local",
+    "surrogate.manager.Single",
+    "surrogate.rbf_kernel.Cubic",
+    "surrogate.rbf_kernel.Gaussian",
+    "surrogate.rbf_kernel.Linear",
+    "surrogate.rbf_kernel.Matern",
+    "surrogate.rbf_kernel.Multiquadric",
+    "surrogate.rbf_kernel.ThinPlateSpline",
+    "surrogate.rows.AllRows",
+    "surrogate.rows.Nearest",
+    "surrogate.rows.PopulationRows",
+    "surrogate.training_set.F",
+    "surrogate.training_set.G",
+    "surrogate.training_set.KNNObjective",
+    "survivor_selection.Truncation",
+    "termination.Termination",
+    "termination.f_target",
+    "termination.max_fe",
+    "termination.max_gen",
+    "termination.max_steps",
+    "termination.stalled",
+    "transform.BoundsScaling",
+    "transform.Log",
+    "transform.RangeScaling",
+    "transform.StandardScaling",
+)
+
+
+def test_builtin_registry_names_are_unique_and_have_no_short_aliases() -> None:
+    assert len(BUILTIN_REGISTRY_NAMES) == len(set(BUILTIN_REGISTRY_NAMES))
+    targets = [get(name) for name in BUILTIN_REGISTRY_NAMES]
+    assert len(set(targets)) == len(targets)
+    for name, target in zip(BUILTIN_REGISTRY_NAMES, targets, strict=True):
+        assert target.__name__ == name.rpartition(".")[2]
+    for short in ("GA", "RBF", "Uniform", "Sequential", "max_fe", "Termination"):
+        with pytest.raises(ValidationError, match="Unknown name"):
+            get(short)
+
+
+def test_every_builtin_registry_name_resolves_in_a_fresh_process_without_extras() -> (
+    None
+):
+    import subprocess
+    import sys
+
+    script = (
+        "import sys\n"
+        "from saealib.registry import get\n"
+        f"names = {BUILTIN_REGISTRY_NAMES!r}\n"
+        "for name in names:\n"
+        "    target = get(name)\n"
+        "    assert target.__name__ == name.rpartition('.')[2], name\n"
+        "from saealib.exceptions import ValidationError\n"
+        "short_names = ('GA', 'RBF', 'Uniform', 'Sequential',\n"
+        "               'max_fe', 'Termination')\n"
+        "for short in short_names:\n"
+        "    try:\n"
+        "        get(short)\n"
+        "    except ValidationError:\n"
+        "        pass\n"
+        "    else:\n"
+        "        raise AssertionError(short)\n"
+        "optional = ('sklearn', 'pymoo', 'deap', 'torch', 'h5py', "
+        "'matplotlib', 'joblib', 'rich', 'tqdm')\n"
+        "loaded = [name for name in optional if any(\n"
+        "    module == name or module.startswith(name + '.')\n"
+        "    for module in sys.modules)]\n"
+        "assert not loaded, loaded\n"
+    )
+    subprocess.run([sys.executable, "-c", script], check=True, timeout=60)

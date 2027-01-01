@@ -1011,7 +1011,7 @@ def _predict_targeted(
     return SurrogatePrediction(quantities=quantities)
 
 
-@register()
+@register("surrogate.manager.Single")
 class Single(SurrogateManager):
     """Fit one model on full ``"f"`` and ``"g"`` targets and predict quantities.
 

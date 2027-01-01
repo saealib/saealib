@@ -52,7 +52,7 @@ The default batch mode calls each type's `mutate_batch()` on its columns; sequen
 The correspondence between variable types and `sl.mutation.Mutation` is determined by [Problem](../problem_and_ranking/problem.md)'s `variables` argument.
 
 ```{note}
-Only `sl.mutation.Uniform` is currently `@register()`ed; the other 4 classes are not yet registered with the Registry.
+Only `sl.mutation.Uniform` is currently `@register()`ed, under the registry name `mutation.Uniform`; the other 4 classes are not yet registered with the Registry.
 Keep this difference in mind if you resolve classes from strings via the Registry.
 ```
 

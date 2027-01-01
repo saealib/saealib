@@ -31,7 +31,7 @@ It can be paired with any `sl.comparator.Comparator`.
 This lets it compute selection probabilities without numerical issues, even for problems where objective values can be negative or vary wildly in scale.
 
 ```{note}
-Only `sl.parent_selection.Sequential` is currently `@register()`ed; `sl.parent_selection.Tournament`/`sl.parent_selection.LinearRank` are not yet registered with the Registry.
+Only `sl.parent_selection.Sequential` is currently `@register()`ed, under the registry name `parent_selection.Sequential`; `sl.parent_selection.Tournament`/`sl.parent_selection.LinearRank` are not yet registered with the Registry.
 Keep this difference in mind if you resolve classes from strings via the Registry.
 ```
 

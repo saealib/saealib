@@ -77,7 +77,7 @@ def _finished_inner_generations(component: Any, count: int) -> None:
         report(binding.position, count)
 
 
-@register()
+@register("strategy.GenerationBased")
 class GenerationBased(OptimizationStrategy):
     """Generation-based strategy with surrogate inner generations.
 

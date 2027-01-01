@@ -28,7 +28,7 @@ from saealib.space.representation import (
 __all__ = ["Sequence", "Swap"]
 
 
-@register()
+@register("mutation.Swap")
 class Swap(Mutation):
     """Mutation that swaps two positions in selected permutation rows."""
 
@@ -67,7 +67,7 @@ class Swap(Mutation):
         return self.mutate_batch(candidates, rng=rng)
 
 
-@register()
+@register("mutation.Sequence")
 class Sequence(Mutation):
     """Point, insertion, deletion, or swap mutation for finite sequences.
 

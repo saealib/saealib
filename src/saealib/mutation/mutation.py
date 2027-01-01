@@ -278,7 +278,7 @@ def _keyword_only_prob_init(init: Callable[..., None]) -> Callable[..., None]:
     return checked
 
 
-@register()
+@register("mutation.Uniform")
 class Uniform(Mutation):
     """
     Uniform mutation operator.

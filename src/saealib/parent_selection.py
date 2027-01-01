@@ -170,7 +170,7 @@ class Tournament(ParentSelection):
         return selected_idx
 
 
-@register()
+@register("parent_selection.Sequential")
 class Sequential(ParentSelection):
     """Sequential selection operator."""
 

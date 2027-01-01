@@ -90,7 +90,7 @@ register_role(
 )
 
 
-@register()
+@register("survivor_selection.Truncation")
 class Truncation(SurvivorSelection):
     """
     Truncation selection operator.

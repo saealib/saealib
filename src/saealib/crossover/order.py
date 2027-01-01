@@ -15,7 +15,7 @@ from saealib.space.representation import RepresentationSpec
 __all__ = ["Order"]
 
 
-@register()
+@register("crossover.Order")
 class Order(_CheckedProbabilityCrossover):
     """Order crossover (OX) for fixed-length permutations.
 

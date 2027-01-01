@@ -487,7 +487,7 @@ def _checked_population_size(value: int | None) -> int | None:
     return None if value is None else _positive_int("population_size", value)
 
 
-@register()
+@register("algorithm.GA")
 class GA(Algorithm):
     """
     Genetic Algorithm class.

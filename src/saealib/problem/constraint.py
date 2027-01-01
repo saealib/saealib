@@ -471,7 +471,7 @@ def _best_feasible_row(
     return int(feasible[int(np.argmax(scores))])
 
 
-@register()
+@register("problem.ViolationAggregator")
 class ViolationAggregator(Component):
     """Aggregate per-constraint violations into one value per row.
 

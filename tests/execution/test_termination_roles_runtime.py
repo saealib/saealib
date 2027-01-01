@@ -199,7 +199,7 @@ def test_setting_the_stalled_window_after_the_history_keeps_it() -> None:
         assert runtime.optimization.observation.gen == 6
         assert (stall.window, stall.tol) == (4, 0.5)
         assert to_spec(stall) == {
-            "type": "stalled",
+            "type": "termination.stalled",
             "params": {"window": 4, "tol": 0.5},
         }
         captured = {

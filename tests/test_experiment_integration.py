@@ -49,7 +49,7 @@ algorithms:
   - name: pso
     preset:
       algorithm:
-        type: PSO
+        type: algorithm.PSO
 seeds: [0, 1, 2]
 termination: {{max_fe: 20}}
 output_dir: {output_dir}

@@ -52,10 +52,10 @@ _UNSET = _UnsetType()
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-_STRATEGY_TYPE_NAMES = {
-    "ib": "IndividualBased",
-    "gb": "GenerationBased",
-    "ps": "PreSelection",
+_STRATEGY_REGISTRY_NAMES = {
+    "ib": "strategy.IndividualBased",
+    "gb": "strategy.GenerationBased",
+    "ps": "strategy.PreSelection",
 }
 
 
@@ -115,10 +115,11 @@ def _resolve_algorithm(
                 f"Unknown algorithm: {algorithm!r}. "
                 "Use 'GA', 'PSO', or an Algorithm instance."
             )
+        type_name = f"algorithm.{name}"
         spec = preset.get("algorithm")
-        if isinstance(spec, dict) and spec.get("type") == name:
+        if isinstance(spec, dict) and spec.get("type") == type_name:
             return build(_inject_params(spec, dim=problem.dim))
-        return get(name)()
+        return get(type_name)()
     return algorithm
 
 
@@ -167,7 +168,7 @@ def _resolve_strategy(
     if not isinstance(strategy, str):
         return strategy
     name = strategy.lower()
-    type_name = _STRATEGY_TYPE_NAMES.get(name)
+    type_name = _STRATEGY_REGISTRY_NAMES.get(name)
     if type_name is None:
         raise ValidationError(
             f"Unknown strategy: {strategy!r}. "

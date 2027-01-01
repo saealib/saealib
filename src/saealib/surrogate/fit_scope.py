@@ -41,7 +41,7 @@ def _candidate_count(data: Data) -> int:
     return len(candidates)
 
 
-@register()
+@register("surrogate.fit_scope.Shared")
 class Shared(FitScope):
     """Learn one model for all candidates together."""
 
@@ -52,7 +52,7 @@ class Shared(FitScope):
         return np.zeros(_candidate_count(data), dtype=np.intp)
 
 
-@register()
+@register("surrogate.fit_scope.PerCandidate")
 class PerCandidate(FitScope):
     """Learn one model for each candidate."""
 

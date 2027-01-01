@@ -55,7 +55,7 @@ A mismatch for an active variable type raises `ConfigurationError`; operators fo
 The correspondence between variable types and `sl.crossover.Crossover` is determined by [Problem](../problem_and_ranking/problem.md)'s `variables` argument.
 
 ```{note}
-Only `sl.crossover.BLXAlpha` is currently `@register()`ed; the other 6 classes are not yet registered with the Registry.
+Only `sl.crossover.BLXAlpha` is currently `@register()`ed, under the registry name `crossover.BLXAlpha`; the other 6 classes are not yet registered with the Registry.
 Keep this difference in mind if you resolve classes from strings via the Registry.
 ```
 

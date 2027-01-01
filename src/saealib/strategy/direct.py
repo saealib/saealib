@@ -42,7 +42,7 @@ def _refill_algorithm_refusal(strategy: Any) -> str:
     )
 
 
-@register()
+@register("strategy.Direct")
 class Direct(OptimizationStrategy):
     """Plain EA strategy without surrogate scoring.
 
@@ -229,7 +229,7 @@ class Direct(OptimizationStrategy):
         )
 
 
-@register()
+@register("strategy.SteadyState")
 class SteadyState(Direct):
     """Evaluate one candidate per step and refill asynchronous worker slots."""
 

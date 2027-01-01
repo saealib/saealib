@@ -776,7 +776,7 @@ def _builder_problem(builder: FeedbackBuilder, problem: Problem | None) -> Probl
     return builder.problem if problem is None else problem
 
 
-@register()
+@register("feedback.TrueOnly")
 class TrueOnly(FeedbackBuilder):
     """Return completed true objective rows."""
 
@@ -842,7 +842,7 @@ class TrueOnly(FeedbackBuilder):
         )
 
 
-@register()
+@register("feedback.Predicted")
 class Predicted(FeedbackBuilder):
     """Return the objective prediction quantity with ``evaluated_mask`` false."""
 
@@ -881,7 +881,7 @@ class Predicted(FeedbackBuilder):
         )
 
 
-@register()
+@register("feedback.Mixed")
 class Mixed(FeedbackBuilder):
     """Prefer true rows and fill the remainder from objective predictions."""
 
@@ -965,7 +965,7 @@ class Mixed(FeedbackBuilder):
         return result
 
 
-@register()
+@register("feedback.NoFeedback")
 class NoFeedback(FeedbackBuilder):
     """Return an empty feedback batch."""
 
@@ -989,7 +989,7 @@ class NoFeedback(FeedbackBuilder):
         return _empty(_builder_problem(self, problem).n_obj)
 
 
-@register()
+@register("feedback.ComparatorWorstFallback")
 class ComparatorWorstFallback(FeedbackBuilder):
     """Fill missing rows with the comparator's worst finite population objective."""
 

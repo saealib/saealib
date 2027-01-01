@@ -132,11 +132,12 @@ with optimizer.create_runtime(seed=0) as runtime:
 ## Registry
 
 `saealib.registry`は、名前（文字列）やspec（`{"type": "Name", "params": {...}}`）から実インスタンスを構築する仕組みです。
+組み込みコンポーネントは`crossover.Uniform`や`surrogate.manager.Local`のような公開モジュール修飾名を使い、初回参照時に名前のモジュールをimportします。`@register()`で登録した独自コンポーネントはクラス名、または`register(name=...)`に渡した名前を使います。
 `with_post`/`sl.controller.Controller`/`CallbackManager`が実行中の振る舞いを変える機構であるのに対し、Registryはコンポーネントを文字列や設定ファイルから組み立てるための機構であり、目的が異なります。
 クラスを直接importせず、プリセットYAMLや`minimize`に渡すプリセットで設定駆動構築を行う場面で使います。
 
 **`register(name=None)`**（デコレーター）：クラスや関数をレジストリに登録します。
-独自の`sl.algorithm.Algorithm`/`sl.surrogate.Surrogate`サブクラスに`@register()`を付けると、組み込みコンポーネントと同じように短い名前で参照できます。
+独自の`sl.algorithm.Algorithm`/`sl.surrogate.Surrogate`サブクラスに`@register()`を付けると、クラス名で参照できます。
 別のクラスが使っている名前を登録すると`ValidationError`が発生します。ノートブックのセルの再実行のように同じクラスを定義し直した場合は、登録が置き換わります。
 
 ```python
@@ -154,7 +155,7 @@ class MyCustomSurrogate(sl.surrogate.Surrogate):
 
 `get`/`build`/`to_spec`はトップレベルには公開されていないため、`saealib.registry`から直接importします。
 
-**`get(name)`**：登録済みの名前、または未登録なら`"module.submodule.ClassName"`形式のドット付きパスを解決します。
+**`get(name)`**：登録済みの名前、組み込みの公開モジュール修飾名、または未登録なら`"module.submodule.ClassName"`形式のドット付きパスを解決します。
 
 **`build(spec)`**：specを再帰的に実際のインスタンスへ構築します。
 spec内の値が入れ子のspecなら再帰的に構築します。

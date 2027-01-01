@@ -22,7 +22,7 @@ $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu
 
 `randomize_ties=True`を設定すると、打ち切り境界でタイになった個体（`compare_population`が`0`を返す場合）を、打ち切る前にシャッフルします。 既定の`False`では、`rank_population`が返す順序をそのまま使う決定的な打ち切りになります。 このタイブレークは`rng`を消費するため、`randomize_ties=True`の使用はチェックポイント再開時の乱数状態にも影響することに注意してください。
 
-`sl.survivor_selection.Truncation`は`@register()`済みです。
+`sl.survivor_selection.Truncation`は`@register()`済みで、registry名は`survivor_selection.Truncation`です。
 
 ## 独自SurvivorSelectionの実装方法
 

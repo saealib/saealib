@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from saealib.population import Archive
 
 
-@register()
+@register("acquisition.MeanPrediction")
 class MeanPrediction(PointwiseAcquisition):
     """
     Acquisition function based on predicted mean value (exploitation).
@@ -92,7 +92,7 @@ class CORSReference:
     beta: float
 
 
-@register()
+@register("acquisition.CORSDistance")
 class CORSDistance(PointwiseAcquisition):
     """
     CORS distance-constrained predicted-mean acquisition function.

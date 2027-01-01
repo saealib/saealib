@@ -824,10 +824,10 @@ class TestRegistryIntegration:
         "name", ["max_fe", "max_gen", "max_steps", "f_target", "stalled"]
     )
     def test_factories_are_registered(self, name) -> None:
-        assert get(name).__name__ == name
+        assert get(f"termination.{name}").__name__ == name
 
     def test_termination_is_registered(self) -> None:
-        assert get("Termination") is Termination
+        assert get("termination.Termination") is Termination
 
     @pytest.mark.parametrize(
         ("factory", "kwargs"),
@@ -848,18 +848,30 @@ class TestRegistryIntegration:
     @pytest.mark.parametrize(
         ("factory", "params", "expected"),
         [
-            (max_fe, {"value": 100}, {"type": "max_fe", "params": {"value": 100}}),
-            (max_gen, {"value": 50}, {"type": "max_gen", "params": {"value": 50}}),
-            (max_steps, {"value": 7}, {"type": "max_steps", "params": {"value": 7}}),
+            (
+                max_fe,
+                {"value": 100},
+                {"type": "termination.max_fe", "params": {"value": 100}},
+            ),
+            (
+                max_gen,
+                {"value": 50},
+                {"type": "termination.max_gen", "params": {"value": 50}},
+            ),
+            (
+                max_steps,
+                {"value": 7},
+                {"type": "termination.max_steps", "params": {"value": 7}},
+            ),
             (
                 f_target,
                 {"value": 1e-6},
-                {"type": "f_target", "params": {"value": 1e-6}},
+                {"type": "termination.f_target", "params": {"value": 1e-6}},
             ),
             (
                 stalled,
                 {"window": 5, "tol": 0.25},
-                {"type": "stalled", "params": {"window": 5, "tol": 0.25}},
+                {"type": "termination.stalled", "params": {"window": 5, "tol": 0.25}},
             ),
         ],
     )
@@ -926,8 +938,8 @@ class TestRegistryIntegration:
         t = Termination(max_fe(200))
         spec = to_spec(t)
         assert spec == {
-            "type": "Termination",
-            "params": [{"type": "max_fe", "params": {"value": 200}}],
+            "type": "termination.Termination",
+            "params": [{"type": "termination.max_fe", "params": {"value": 200}}],
         }
         rebuilt = build(spec)
         assert isinstance(rebuilt, Termination)

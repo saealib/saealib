@@ -28,7 +28,7 @@ Setting `randomize_ties=True` shuffles individuals tied at the truncation bounda
 With the default `False`, it's a deterministic truncation that uses the order returned by `rank_population` as-is.
 Because this tie-breaking consumes `rng`, note that using `randomize_ties=True` also affects the random state at checkpoint resumption.
 
-`sl.survivor_selection.Truncation` is `@register()`ed.
+`sl.survivor_selection.Truncation` is `@register()`ed, under the registry name `survivor_selection.Truncation`.
 
 ## Implementing a custom SurvivorSelection
 

@@ -203,7 +203,9 @@ class TestBuild:
     def test_build_recurses_through_top_level_lists_and_mappings(self):
         values = build(to_spec([Ratio(0.25)]))
         mapping = build(to_spec({"planner": Ratio(0.5)}))
-        plain_mapping = build({"planner": {"type": "Ratio", "params": {"ratio": 0.75}}})
+        plain_mapping = build(
+            {"planner": {"type": "evaluation_planner.Ratio", "params": {"ratio": 0.75}}}
+        )
 
         assert isinstance(values[0], Ratio)
         assert values[0].ratio == 0.25
@@ -853,14 +855,14 @@ class TestInjectParams:
 def test_a_name_another_class_holds_is_refused():
     from saealib.registry import get
 
-    original = get("RBF")
+    original = get("surrogate.RBF")
 
     class RBF:
         pass
 
-    with pytest.raises(ValidationError, match=r"RBF.*already registered"):
-        register()(RBF)
-    assert get("RBF") is original
+    with pytest.raises(ValidationError, match=r"surrogate\.RBF.*already registered"):
+        register("surrogate.RBF")(RBF)
+    assert get("surrogate.RBF") is original
     register("RenamedRBFSurrogate")(RBF)
     assert get("RenamedRBFSurrogate") is RBF
 

@@ -33,15 +33,20 @@ class _ResolvedConfigurationError(Exception):
 
 
 def _component_type(component: Any) -> str:
+    from saealib.registry import _find_registered_name
+
     name = type(component).__name__
     aliases = {
-        "_StrategyRatioPlanner": "Ratio",
-        "_StrategyTopKPlanner": "TopK",
-        "_MaxFe": "max_fe",
-        "_MaxGen": "max_gen",
+        "_StrategyRatioPlanner": "evaluation_planner.Ratio",
+        "_StrategyTopKPlanner": "evaluation_planner.TopK",
+        "_MaxFe": "termination.max_fe",
+        "_MaxGen": "termination.max_gen",
     }
     if name in aliases:
         return aliases[name]
+    registered = _find_registered_name(type(component))
+    if registered is not None:
+        return registered
     if name.startswith("_") and name.endswith("Component"):
         return name[1:-9]
     return name
@@ -195,17 +200,17 @@ class TestResolvedConfiguration:
     )
     def test_api_resolution_snapshot(self, monkeypatch, case_id):
         ga = {
-            "type": "GA",
-            "crossover": {"type": "BLXAlpha", "prob": 0.7, "alpha": 0.4},
-            "mutation": {"type": "Uniform", "prob": 1.0, "prob_var": 0.3},
-            "parent_selection": {"type": "Sequential"},
+            "type": "algorithm.GA",
+            "crossover": {"type": "crossover.BLXAlpha", "prob": 0.7, "alpha": 0.4},
+            "mutation": {"type": "mutation.Uniform", "prob": 1.0, "prob_var": 0.3},
+            "parent_selection": {"type": "parent_selection.Sequential"},
             "survivor_selection": {
-                "type": "Truncation",
+                "type": "survivor_selection.Truncation",
                 "randomize_ties": False,
             },
         }
         pso = {
-            "type": "PSO",
+            "type": "algorithm.PSO",
             "w": 0.7,
             "c1": 1.5,
             "c2": 1.5,
@@ -216,12 +221,15 @@ class TestResolvedConfiguration:
             "survivor_selection": None,
         }
         local_rbf = {
-            "type": "Local",
-            "training_set": {"type": "KNNObjective", "n_neighbors": 50},
+            "type": "surrogate.manager.Local",
+            "training_set": {
+                "type": "surrogate.training_set.KNNObjective",
+                "n_neighbors": 50,
+            },
             "surrogate": {
-                "type": "RBF",
+                "type": "surrogate.RBF",
                 "alpha": 1e-8,
-                "kernel": {"type": "Gaussian"},
+                "kernel": {"type": "surrogate.rbf_kernel.Gaussian"},
             },
         }
         pairwise = {
@@ -235,7 +243,7 @@ class TestResolvedConfiguration:
                 "n_init_population": 6,
                 "seed": None,
             },
-            "termination": {"type": "max_fe"},
+            "termination": {"type": "termination.max_fe"},
         }
         cases: dict[str, tuple[Any, dict[str, Any], dict[str, Any]]] = {
             "defaults": (
@@ -244,19 +252,22 @@ class TestResolvedConfiguration:
                 {
                     "algorithm": ga,
                     "surrogate_manager": local_rbf,
-                    "acquisition": {"type": "MeanPrediction", "direction": (-1.0,)},
+                    "acquisition": {
+                        "type": "acquisition.MeanPrediction",
+                        "direction": (-1.0,),
+                    },
                     "strategy": {
-                        "type": "IndividualBased",
+                        "type": "strategy.IndividualBased",
                         "evaluation_ratio": 0.1,
                     },
                     "evaluation_planner": {
-                        "type": "Ratio",
+                        "type": "evaluation_planner.Ratio",
                         "ratio": 0.1,
                         "sanitize_nonfinite": True,
                     },
                     "feedback": {
-                        "type": "ComparatorWorstFallback",
-                        "inner": {"type": "Mixed"},
+                        "type": "feedback.ComparatorWorstFallback",
+                        "inner": {"type": "feedback.Mixed"},
                     },
                     **common,
                 },
@@ -267,17 +278,20 @@ class TestResolvedConfiguration:
                 {
                     "algorithm": ga,
                     "surrogate_manager": local_rbf,
-                    "acquisition": {"type": "MeanPrediction", "direction": (-1.0,)},
+                    "acquisition": {
+                        "type": "acquisition.MeanPrediction",
+                        "direction": (-1.0,),
+                    },
                     "strategy": {
-                        "type": "IndividualBased",
+                        "type": "strategy.IndividualBased",
                         "evaluation_ratio": 0.1,
                     },
                     "evaluation_planner": {
-                        "type": "Ratio",
+                        "type": "evaluation_planner.Ratio",
                         "ratio": 0.1,
                         "sanitize_nonfinite": True,
                     },
-                    "feedback": {"type": "Mixed"},
+                    "feedback": {"type": "feedback.Mixed"},
                     **common,
                 },
             ),
@@ -291,10 +305,13 @@ class TestResolvedConfiguration:
                 {
                     "algorithm": pso,
                     "surrogate_manager": local_rbf,
-                    "acquisition": {"type": "MeanPrediction", "direction": (1.0,)},
-                    "strategy": {"type": "GenerationBased", "gen_ctrl": 5},
-                    "evaluation_planner": {"type": "EvaluateAll"},
-                    "feedback": {"type": "TrueOnly"},
+                    "acquisition": {
+                        "type": "acquisition.MeanPrediction",
+                        "direction": (1.0,),
+                    },
+                    "strategy": {"type": "strategy.GenerationBased", "gen_ctrl": 5},
+                    "evaluation_planner": {"type": "evaluation_planner.EvaluateAll"},
+                    "feedback": {"type": "feedback.TrueOnly"},
                     **common,
                 },
             ),
@@ -308,17 +325,20 @@ class TestResolvedConfiguration:
                 {
                     "algorithm": pso,
                     "surrogate_manager": local_rbf,
-                    "acquisition": {"type": "MeanPrediction", "direction": (-1.0,)},
+                    "acquisition": {
+                        "type": "acquisition.MeanPrediction",
+                        "direction": (-1.0,),
+                    },
                     "strategy": {
-                        "type": "PreSelection",
+                        "type": "strategy.PreSelection",
                         "n_candidates": 6,
                         "n_select": 1,
                     },
                     "evaluation_planner": {
-                        "type": "TopK",
+                        "type": "evaluation_planner.TopK",
                         "sanitize_nonfinite": True,
                     },
-                    "feedback": {"type": "TrueOnly"},
+                    "feedback": {"type": "feedback.TrueOnly"},
                     **common,
                 },
             ),
@@ -333,19 +353,19 @@ class TestResolvedConfiguration:
                     "algorithm": ga,
                     "surrogate_manager": pairwise,
                     "acquisition": {
-                        "type": "WinRate",
+                        "type": "acquisition.WinRate",
                         "direction": (-1.0,),
                     },
                     "strategy": {
-                        "type": "IndividualBased",
+                        "type": "strategy.IndividualBased",
                         "evaluation_ratio": 0.1,
                     },
                     "evaluation_planner": {
-                        "type": "Ratio",
+                        "type": "evaluation_planner.Ratio",
                         "ratio": 0.1,
                         "sanitize_nonfinite": True,
                     },
-                    "feedback": {"type": "Mixed"},
+                    "feedback": {"type": "feedback.Mixed"},
                     **common,
                 },
             ),
@@ -374,12 +394,14 @@ class TestResolvedConfiguration:
         from saealib.registry import register
         from saealib.strategy.gb import GenerationBased
 
-        previous = {
-            name: registry._REGISTRY.pop(name) for name in ("GA", "GenerationBased")
+        builtin_names = ("algorithm.GA", "strategy.GenerationBased")
+        saved_registry = {name: registry._REGISTRY.pop(name) for name in builtin_names}
+        saved_builtins = {
+            name: registry._BUILTIN_REGISTRY.pop(name) for name in builtin_names
         }
         try:
 
-            @register("GA")
+            @register("algorithm.GA")
             class _DimensionAwareAlgorithm(Algorithm):
                 def __init__(self, dim: int) -> None:
                     self.dim = dim
@@ -391,16 +413,16 @@ class TestResolvedConfiguration:
                     raise NotImplementedError
                     return population
 
-            @register("GenerationBased")
+            @register("strategy.GenerationBased")
             class _DimensionAwareStrategy(GenerationBased):
                 def __init__(self, dim: int) -> None:
                     super().__init__(gen_ctrl=1)
                     self.dim = dim
 
             bundled_preset = {
-                "algorithm": {"type": "GA", "params": {}},
+                "algorithm": {"type": "algorithm.GA", "params": {}},
                 "strategy": {
-                    "type": "GenerationBased",
+                    "type": "strategy.GenerationBased",
                     "params": {},
                 },
             }
@@ -425,14 +447,15 @@ class TestResolvedConfiguration:
             assert strategy.dim == 3
             assert algorithm.dim == 3
         finally:
-            registry._REGISTRY.update(previous)
+            registry._REGISTRY.update(saved_registry)
+            registry._BUILTIN_REGISTRY.update(saved_builtins)
 
 
 class TestMinimizePreset:
     def test_completes_with_preset_dict(self):
         preset = {
             "strategy": {
-                "type": "GenerationBased",
+                "type": "strategy.GenerationBased",
                 "params": {"gen_ctrl": 2},
             },
         }
@@ -455,7 +478,7 @@ class TestMinimizePreset:
     def test_preset_strategy_is_actually_used(self, monkeypatch):
         preset = {
             "strategy": {
-                "type": "GenerationBased",
+                "type": "strategy.GenerationBased",
                 "params": {"gen_ctrl": 2},
             },
         }
@@ -475,13 +498,13 @@ class TestMinimizePreset:
             verbose=False,
         )
         prepared = captured["prepared"]
-        assert _component_type(prepared.strategy) == "GenerationBased"
+        assert _component_type(prepared.strategy) == "strategy.GenerationBased"
         assert prepared.strategy.gen_ctrl == 2
 
     def test_preset_strategy_and_explicit_strategy_are_refused(self):
         preset = {
             "strategy": {
-                "type": "PreSelection",
+                "type": "strategy.PreSelection",
                 "params": {"n_candidates": 6, "n_select": 2},
             },
         }
@@ -506,7 +529,7 @@ class TestMaximizePreset:
     def test_completes_with_preset_dict(self):
         preset = {
             "strategy": {
-                "type": "GenerationBased",
+                "type": "strategy.GenerationBased",
                 "params": {"gen_ctrl": 2},
             },
         }
@@ -675,7 +698,7 @@ class TestSurrogateResolution:
 
             spec = api._default_acquisition_spec("FactoryMadeManager")
 
-            assert spec == {"type": "MeanPrediction", "params": {}}
+            assert spec == {"type": "acquisition.MeanPrediction", "params": {}}
         finally:
             if previous is missing:
                 registry._REGISTRY.pop("FactoryMadeManager", None)

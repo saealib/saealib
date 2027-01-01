@@ -157,7 +157,7 @@ def _pso_problem_refusal(problem: Problem | ProblemView) -> str | None:
     return None
 
 
-@register()
+@register("algorithm.PSO")
 @runtime_parameters("w")
 class PSO(Algorithm):
     """

@@ -184,7 +184,7 @@ def _set_comparator_default_provenance(
     )
 
 
-@register()
+@register("execution.driving.Optimizer")
 class Optimizer(Component):
     """One optimization, managed: the root of a driven run.
 

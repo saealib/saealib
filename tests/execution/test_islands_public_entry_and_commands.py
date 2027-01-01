@@ -392,8 +392,8 @@ def test_islands_preset_round_trips_and_rejects_mixed_top_level_keys(
 
     bad_preset = {
         "schema_version": 2,
-        "optimizer": {"type": "Islands", "params": {}},
-        "termination": {"type": "max_gen", "params": {"max_gen": 5}},
+        "optimizer": {"type": "execution.Islands", "params": {}},
+        "termination": {"type": "termination.max_gen", "params": {"max_gen": 5}},
     }
     with pytest.raises(ValidationError, match="optimizer"):
         load_preset(bad_preset)
@@ -602,7 +602,8 @@ def test_preset_file_is_read_once_per_entry_point(tmp_path: Path) -> None:
 
     preset_path = (tmp_path / "preset.yaml").resolve()
     preset_path.write_text(
-        "schema_version: 2\ntermination: {type: max_gen, params: {value: 2}}\n",
+        "schema_version: 2\n"
+        "termination: {type: termination.max_gen, params: {value: 2}}\n",
         encoding="utf-8",
     )
     problem_path = (tmp_path / "problem.py").resolve()

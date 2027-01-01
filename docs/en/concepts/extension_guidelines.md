@@ -132,11 +132,12 @@ Events sent before publication and role-method errors keep fail-fast behavior.
 ## Registry
 
 `saealib.registry` is a mechanism for constructing an actual instance from a name (string) or a spec (`{"type": "Name", "params": {...}}`).
+Built-in components use their public module-qualified names, such as `crossover.Uniform` or `surrogate.manager.Local`; the module of a built-in name is imported on first lookup. Custom components registered with `@register()` use their class name, or the name passed to `register(name=...)`.
 Where `with_post`/`sl.controller.Controller`/`CallbackManager` are mechanisms for changing behavior during a run, Registry serves a different purpose: assembling components from strings or a config file.
 Use it in situations that don't directly import classes, such as config-driven construction via preset YAML or a preset passed to `minimize`.
 
 **`register(name=None)`** (decorator): Registers a class or function with the registry.
-Adding `@register()` to a custom `sl.algorithm.Algorithm`/`sl.surrogate.Surrogate` subclass lets it be referenced by a short name just like a built-in component.
+Adding `@register()` to a custom `sl.algorithm.Algorithm`/`sl.surrogate.Surrogate` subclass lets it be referenced by its class name.
 A name that another class holds raises `ValidationError`. Defining the same class again, for example by running a notebook cell twice, replaces the entry.
 
 ```python
@@ -154,7 +155,7 @@ class MyCustomSurrogate(sl.surrogate.Surrogate):
 
 `get`/`build`/`to_spec` are not exposed from saealib's top level; import them directly from `saealib.registry`.
 
-**`get(name)`**: Resolves a registered name, or, if unregistered, a dotted path in `"module.submodule.ClassName"` form.
+**`get(name)`**: Resolves a registered name, a built-in public module-qualified name, or, if unregistered, a dotted path in `"module.submodule.ClassName"` form.
 
 **`build(spec)`**: Recursively builds a spec into an actual instance.
 If a value inside the spec is itself a nested spec, it is built recursively.

@@ -46,8 +46,8 @@ def _default_acquisition_spec(manager_type: str | type | None) -> dict:
     from saealib.surrogate.manager import Pairwise
 
     if isinstance(manager_cls, type) and issubclass(manager_cls, Pairwise):
-        return {"type": "WinRate", "params": {}}
-    return {"type": "MeanPrediction", "params": {}}
+        return {"type": "acquisition.WinRate", "params": {}}
+    return {"type": "acquisition.MeanPrediction", "params": {}}
 
 
 def _build_components_from_spec_static(
@@ -78,7 +78,7 @@ def _build_components_from_spec_static(
         params.setdefault(
             "surrogate",
             {
-                "type": "RBF",
+                "type": "surrogate.RBF",
                 "params": {"kernel": Gaussian()},
             },
         )

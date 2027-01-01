@@ -132,7 +132,7 @@ class PredictionTarget(Component):
 _role(PredictionTarget, "prediction_target", ("values", "one value per row"))
 
 
-@register()
+@register("surrogate.training_set.F")
 class F(PredictionTarget):
     """The ``i``-th objective column of the selected rows."""
 
@@ -151,7 +151,7 @@ class F(PredictionTarget):
         return np.asarray(data.rows.get_array("f"), dtype=float)[:, self.i]
 
 
-@register()
+@register("surrogate.training_set.G")
 class G(PredictionTarget):
     """The ``i``-th constraint column of the selected rows."""
 
@@ -811,7 +811,7 @@ class ArchiveObjective(TrainingSet):
         return TrainingData(train_x=train_x, train_y=train_y)
 
 
-@register()
+@register("surrogate.training_set.KNNObjective")
 class KNNObjective(TrainingSet):
     """Retrieve the nearest archive rows around one candidate in feature space."""
 

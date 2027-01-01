@@ -734,7 +734,7 @@ def test_load_preset_keeps_reading_component_stage_metadata(tmp_path: Path) -> N
             """
             schema_version: 2
             strategy:
-              type: Direct
+              type: strategy.Direct
               params: {}
               _registry_stage_metadata:
                 label: stored
@@ -762,7 +762,7 @@ def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
 
     assert saved["schema_version"] == 2
     assert set(saved) == {"schema_version", "strategy"}
-    assert saved["strategy"]["type"] == "IndividualBased"
+    assert saved["strategy"]["type"] == "strategy.IndividualBased"
     assert saved["strategy"]["params"]["evaluation_ratio"] == 0.25
     assert "initializer" not in saved
     assert "termination" not in saved
@@ -1092,7 +1092,7 @@ def test_loading_unknowns_without_fill_lists_every_position_and_fill_rebuilds(
             {
                 "schema_version": 2,
                 "strategy": {
-                    "type": "IndividualBased",
+                    "type": "strategy.IndividualBased",
                     "params": {
                         "evaluation_ratio": 0.1,
                         "algorithm": {"unknown": "GA"},
@@ -1147,18 +1147,18 @@ def test_flat_schema_preset_loads_nested_components(tmp_path: Path) -> None:
             """
             schema_version: 1
             algorithm:
-              type: GA
+              type: algorithm.GA
               params:
-                crossover: {type: BLXAlpha, params: {prob: 0.7, alpha: 0.4}}
-                mutation: {type: Uniform, params: {prob_var: 0.3}}
-                parent_selection: {type: Sequential}
-                survivor_selection: {type: Truncation}
+                crossover: {type: crossover.BLXAlpha, params: {prob: 0.7, alpha: 0.4}}
+                mutation: {type: mutation.Uniform, params: {prob_var: 0.3}}
+                parent_selection: {type: parent_selection.Sequential}
+                survivor_selection: {type: survivor_selection.Truncation}
             strategy:
-              type: IndividualBased
+              type: strategy.IndividualBased
               params: {evaluation_ratio: 0.2}
             termination:
-              type: Termination
-              params: [{type: max_fe, params: {value: 60}}]
+              type: termination.Termination
+              params: [{type: termination.max_fe, params: {value: 60}}]
             """
         ),
         encoding="utf-8",
@@ -1183,11 +1183,11 @@ def test_flat_schema_algorithm_without_strategy_uses_bundled_strategy(
             """
             schema_version: 1
             algorithm:
-              type: PSO
+              type: algorithm.PSO
               params: {}
             termination:
-              type: Termination
-              params: [{type: max_fe, params: {value: 20}}]
+              type: termination.Termination
+              params: [{type: termination.max_fe, params: {value: 20}}]
             """
         ),
         encoding="utf-8",
@@ -1228,14 +1228,14 @@ def test_problem_file_seed_is_refused_but_components_merge_with_preset(
             """
             schema_version: 1
             algorithm:
-              type: GA
+              type: algorithm.GA
               params:
-                crossover: {type: BLXAlpha, params: {prob: 0.7, alpha: 0.4}}
-                mutation: {type: Uniform, params: {prob_var: 0.3}}
-                parent_selection: {type: Sequential}
-                survivor_selection: {type: Truncation}
+                crossover: {type: crossover.BLXAlpha, params: {prob: 0.7, alpha: 0.4}}
+                mutation: {type: mutation.Uniform, params: {prob_var: 0.3}}
+                parent_selection: {type: parent_selection.Sequential}
+                survivor_selection: {type: survivor_selection.Truncation}
             strategy:
-              type: IndividualBased
+              type: strategy.IndividualBased
               params: {evaluation_ratio: 0.2}
             """
         ),
@@ -1405,8 +1405,8 @@ def test_repair_aggregator_and_comparator_round_trip(tmp_path: Path) -> None:
 
     path = save_preset(optimizer, tmp_path / "optional.yaml")
     saved = yaml.safe_load(path.read_text("utf-8"))
-    assert saved["repair"][1]["type"] == "Gradient"
-    assert saved["violation_aggregator"]["type"] == "ViolationAggregator"
+    assert saved["repair"][1]["type"] == "repair.Gradient"
+    assert saved["violation_aggregator"]["type"] == "problem.ViolationAggregator"
     assert "direction" not in saved["comparator"]["params"]
     reloaded = driving.Optimizer(problem, **load_preset(path))
     assert to_spec(reloaded) == to_spec(optimizer)
@@ -1468,7 +1468,7 @@ def test_saved_preset_keeps_given_children_for_omitted_or_deferred_strategy(
 
     path = save_preset(optimizer, tmp_path / f"{mode}.yaml")
     saved = yaml.safe_load(path.read_text("utf-8"))
-    assert saved["strategy"]["type"] == "IndividualBased"
+    assert saved["strategy"]["type"] == "strategy.IndividualBased"
     if mode == "deferred":
         assert saved["strategy"]["params"]["evaluation_ratio"] == 0.5
     if isinstance(acquisition, Novelty):
@@ -3158,7 +3158,10 @@ def test_edited_surrogate_in_deferred_preset_keeps_default_status(
     if edit == "alpha":
         surrogate["params"]["alpha"] = 0.456
     else:
-        surrogate["params"]["kernel"] = {"type": "Cubic", "params": {}}
+        surrogate["params"]["kernel"] = {
+            "type": "surrogate.rbf_kernel.Cubic",
+            "params": {},
+        }
     modified_path = tmp_path / f"deferred_{edit}.yaml"
     modified_path.write_text(yaml.safe_dump(modified, sort_keys=False), "utf-8")
     loaded = load_preset(modified_path)

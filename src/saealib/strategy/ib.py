@@ -368,7 +368,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         return next_population
 
 
-@register()
+@register("strategy.IndividualBased")
 class IndividualBased(_ScoredStrategyComponent):
     """Individual-based strategy with surrogate scoring of every offspring.
 

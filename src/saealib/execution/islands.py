@@ -39,7 +39,7 @@ def _is_optimization(component: Any) -> bool:
     return any(role is OPTIMIZATION_ROLE for role in roles_of(type(component)))
 
 
-@register()
+@register("execution.Islands")
 class Islands(Optimizer):
     """Run several optimizations as islands and migrate rows between them.
 
@@ -152,8 +152,10 @@ class Islands(Optimizer):
     @property
     def _registry_spec(self) -> dict[str, Any]:
         """Return a serializable spec holding the islands and migration settings."""
+        from saealib.registry import _find_registered_name
+
         return {
-            "type": type(self).__name__,
+            "type": _find_registered_name(type(self)) or type(self).__name__,
             "params": {
                 "optimizers": list(self.islands),
                 "topology": self.topology,

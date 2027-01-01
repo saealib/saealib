@@ -289,7 +289,7 @@ class _CheckedProbabilityCrossover(Crossover):
         self.prob = _probability("prob", prob)
 
 
-@register()
+@register("crossover.BLXAlpha")
 class BLXAlpha(_CheckedProbabilityCrossover):
     """
     BLX-alpha crossover operator.

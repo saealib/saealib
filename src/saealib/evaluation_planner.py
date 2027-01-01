@@ -96,7 +96,7 @@ def _all_plan(candidates: Population, **request: Any) -> EvaluationPlan:
     )
 
 
-@register()
+@register("evaluation_planner.EvaluateAll")
 class EvaluateAll(EvaluationPlanner):
     """Request one true evaluation of every candidate."""
 
@@ -177,7 +177,7 @@ def _validate_promotion_fraction(value: Any) -> float:
     return fraction
 
 
-@register()
+@register("evaluation_planner.Repeated")
 class Repeated(EvaluationPlanner):
     """Request every candidate with an explicit replicate count on a driven run."""
 
@@ -200,7 +200,7 @@ class Repeated(EvaluationPlanner):
         return _all_plan(candidates, replicates=self.replicates)
 
 
-@register()
+@register("evaluation_planner.Fidelity")
 class Fidelity(EvaluationPlanner):
     """Attach an explicit fidelity level to every candidate on a driven run.
 
@@ -225,7 +225,7 @@ class Fidelity(EvaluationPlanner):
         return _all_plan(candidates, fidelity=self.fidelity)
 
 
-@register()
+@register("evaluation_planner.FidelityPromotion")
 class FidelityPromotion(Fidelity):
     """Request every candidate at one fidelity and mark a promotion continuation.
 
@@ -317,7 +317,7 @@ def _fidelity_planner_error(value: object) -> ConfigurationError | None:
     )
 
 
-@register()
+@register("evaluation_planner.Ratio")
 class Ratio(EvaluationPlanner):
     """Evaluate the stable prefix selected by a ratio on a driven run."""
 
@@ -359,7 +359,7 @@ class _StrategyRatioPlanner(Ratio):
     }
 
 
-@register()
+@register("evaluation_planner.TopK")
 class TopK(EvaluationPlanner):
     """Evaluate the stable top-k acquisition scores on a driven run."""
 

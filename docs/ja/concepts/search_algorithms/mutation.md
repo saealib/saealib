@@ -39,7 +39,7 @@ page_type: concept
 設計変数に整数変数とカテゴリ変数が混在する問題では、`sl.algorithm.GA` は変数型ごとに異なる `sl.mutation.Mutation` インスタンスを使います。`sl.algorithm.GA` コンストラクタの `integer_mutation`/`categorical_mutation` 引数を省略すると、`sl.mutation.IntegerUniform`/`sl.mutation.Categorical` が自動的に指定されます（`prob_var` は値が受け付けられるときだけ連続変数用 `mutation` からコピーされ、受け付けられなければ既定値は `None` になり、混合問題でその確率が必要な場合は `check_problem` が警告します）。構築後に連続変数用 `mutation` の確率を直接または `SetParameter` で変更しても、これらの既定演算子には反映されません。型ごとの確率を個別に制御する場合は、その演算子を明示的に渡してください。`sl.algorithm.GA.ask()` は変数型ごとに個体を列へ分け、対応する列だけに各 `sl.mutation.Mutation` を適用して結果を再構成します。既定のバッチモードは各型の列で `mutate_batch()` を呼び、逐次モードは各型の `mutate()` を呼んで、個体ごとの従来の振り分けと乱数列を保持します。変数型と `sl.mutation.Mutation` の対応は [Problem](../problem_and_ranking/problem.md) の `variables` 引数で決まります。
 
 ```{note}
-`sl.mutation.Uniform`のみ`@register()`済みで、他の4クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。
+`sl.mutation.Uniform`のみ`@register()`済みで、registry名は`mutation.Uniform`です。他の4クラスは現状Registry未登録です。Registry経由でクラスを文字列から解決する場合はこの違いに注意してください。
 ```
 
 ### 外部ライブラリアダプタ

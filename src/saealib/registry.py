@@ -30,9 +30,13 @@ presets. A class opts out of this generic serialization by exposing a
 ``_registry_spec`` attribute (a spec, or ``None`` if it cannot be serialized)
 which ``to_spec()`` uses directly instead.
 
-Custom components are registered the same way as builtins, which lets them be
-referenced by a short name from preset YAML files just like ``GA`` or
-``RBF``:
+Built-in components use their public module-qualified names, such as
+``algorithm.GA``, ``crossover.BLXAlpha`` or ``surrogate.manager.Local``.  The
+module of a built-in name is imported on first lookup, so every built-in name
+resolves in a fresh process without importing optional dependencies.
+
+Custom components keep the default class name as their registry name, which
+lets them be referenced from preset YAML files:
 
 >>> from saealib import register
 >>> from saealib.surrogate.base import Surrogate
@@ -69,6 +73,80 @@ from saealib.transform import (
 )
 
 _REGISTRY: dict[str, Any] = {}
+
+_BUILTIN_REGISTRY: dict[str, str] = {
+    "acquisition.BatchExpectedImprovement": "saealib.acquisition",
+    "acquisition.CORSDistance": "saealib.acquisition",
+    "acquisition.MeanPrediction": "saealib.acquisition",
+    "acquisition.WinRate": "saealib.acquisition",
+    "algorithm.GA": "saealib.algorithm",
+    "algorithm.PSO": "saealib.algorithm",
+    "crossover.BLXAlpha": "saealib.crossover",
+    "crossover.Order": "saealib.crossover",
+    "evaluation_planner.EvaluateAll": "saealib.evaluation_planner",
+    "evaluation_planner.Fidelity": "saealib.evaluation_planner",
+    "evaluation_planner.FidelityPromotion": "saealib.evaluation_planner",
+    "evaluation_planner.Ratio": "saealib.evaluation_planner",
+    "evaluation_planner.Repeated": "saealib.evaluation_planner",
+    "evaluation_planner.TopK": "saealib.evaluation_planner",
+    "execution.Islands": "saealib.execution",
+    "execution.driving.Optimizer": "saealib.execution.driving",
+    "feedback.ComparatorWorstFallback": "saealib.feedback",
+    "feedback.Mixed": "saealib.feedback",
+    "feedback.NoFeedback": "saealib.feedback",
+    "feedback.Predicted": "saealib.feedback",
+    "feedback.TrueOnly": "saealib.feedback",
+    "mutation.Sequence": "saealib.mutation",
+    "mutation.Swap": "saealib.mutation",
+    "mutation.Uniform": "saealib.mutation",
+    "parent_selection.Sequential": "saealib.parent_selection",
+    "problem.ViolationAggregator": "saealib.problem",
+    "repair.BoundReflect": "saealib.repair",
+    "repair.BoundReinit": "saealib.repair",
+    "repair.Gradient": "saealib.repair",
+    "strategy.Direct": "saealib.strategy",
+    "strategy.GenerationBased": "saealib.strategy",
+    "strategy.IndividualBased": "saealib.strategy",
+    "strategy.PreSelection": "saealib.strategy",
+    "strategy.SteadyState": "saealib.strategy",
+    "surrogate.RBF": "saealib.surrogate",
+    "surrogate.fit_scope.PerCandidate": "saealib.surrogate.fit_scope",
+    "surrogate.fit_scope.Shared": "saealib.surrogate.fit_scope",
+    "surrogate.manager.Local": "saealib.surrogate.manager",
+    "surrogate.manager.Single": "saealib.surrogate.manager",
+    "surrogate.rbf_kernel.Cubic": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.Gaussian": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.Linear": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.Matern": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.Multiquadric": "saealib.surrogate.rbf_kernel",
+    "surrogate.rbf_kernel.ThinPlateSpline": "saealib.surrogate.rbf_kernel",
+    "surrogate.rows.AllRows": "saealib.surrogate.rows",
+    "surrogate.rows.Nearest": "saealib.surrogate.rows",
+    "surrogate.rows.PopulationRows": "saealib.surrogate.rows",
+    "surrogate.training_set.F": "saealib.surrogate.training_set",
+    "surrogate.training_set.G": "saealib.surrogate.training_set",
+    "surrogate.training_set.KNNObjective": "saealib.surrogate.training_set",
+    "survivor_selection.Truncation": "saealib.survivor_selection",
+    "termination.Termination": "saealib.termination",
+    "termination.f_target": "saealib.termination",
+    "termination.max_fe": "saealib.termination",
+    "termination.max_gen": "saealib.termination",
+    "termination.max_steps": "saealib.termination",
+    "termination.stalled": "saealib.termination",
+    "transform.BoundsScaling": "saealib.transform",
+    "transform.Log": "saealib.transform",
+    "transform.RangeScaling": "saealib.transform",
+    "transform.StandardScaling": "saealib.transform",
+}
+
+
+def _registered_names() -> list[str]:
+    return sorted(set(_REGISTRY) | set(_BUILTIN_REGISTRY))
+
+
+def _builtin_origin(key: str) -> tuple[str, str]:
+    module_path = _BUILTIN_REGISTRY[key]
+    return module_path, key.rpartition(".")[2]
 
 
 class _Named(Protocol):
@@ -107,6 +185,8 @@ def register(name: str | None = None) -> Callable[[T], T]:
     A name that another class or function holds is refused with
     :class:`~saealib.exceptions.ValidationError`.  Defining the same class
     again, as re-running a notebook cell does, replaces the earlier definition.
+    Built-in registry names are public module-qualified names and are reserved
+    for the built-in target.
     """
 
     def _decorator(cls: T) -> T:
@@ -119,20 +199,58 @@ def register(name: str | None = None) -> Callable[[T], T]:
                 f"{'.'.join(_origin(cls))} under another name with "
                 "register(name=...)"
             )
+        if held is None and key in _BUILTIN_REGISTRY:
+            module_path, attr_name = _builtin_origin(key)
+            origin = _origin(cls)
+            if origin[0].startswith("saealib.") and origin[1] == attr_name:
+                _REGISTRY[key] = cls
+                return cls
+            raise ValidationError(
+                f"the name {key!r} is already registered for "
+                f"{module_path}.{attr_name}; register "
+                f"{'.'.join(origin)} under another name with register(name=...)"
+            )
         _REGISTRY[key] = cls
         return cls
 
     return _decorator
 
 
-for _step in (BoundsScaling, Log, RangeScaling, StandardScaling):
-    register()(_step)
+for _key, _step in (
+    ("transform.BoundsScaling", BoundsScaling),
+    ("transform.Log", Log),
+    ("transform.RangeScaling", RangeScaling),
+    ("transform.StandardScaling", StandardScaling),
+):
+    register(_key)(_step)
+
+
+def _builtin_target(name: str) -> Any:
+    module_path, attr_name = _builtin_origin(name)
+    try:
+        module = importlib.import_module(module_path)
+        target = getattr(module, attr_name)
+    except (ImportError, AttributeError) as error:
+        raise ValidationError(f"Cannot resolve {name!r}: {error}") from error
+    registered = _REGISTRY.get(name)
+    if registered is None:
+        _REGISTRY[name] = target
+    elif registered is not target:
+        raise ValidationError(
+            f"the name {name!r} is already registered for "
+            f"{'.'.join(_origin(registered))}; register "
+            f"{'.'.join(_origin(target))} under another name with "
+            "register(name=...)"
+        )
+    return target
 
 
 def get(name: str) -> Any:
-    """Resolve ``name`` to a class/function via the registry, or a dotted path."""
+    """Resolve ``name`` via the registry, a built-in name, or a dotted path."""
     if name in _REGISTRY:
         return _REGISTRY[name]
+    if name in _BUILTIN_REGISTRY:
+        return _builtin_target(name)
     if "." in name:
         module_path, _, cls_name = name.rpartition(".")
         try:
@@ -141,7 +259,7 @@ def get(name: str) -> Any:
         except (ImportError, AttributeError) as e:
             raise ValidationError(f"Cannot resolve {name!r}: {e}") from e
     raise ValidationError(
-        f"Unknown name: {name!r}. Registered names: {sorted(_REGISTRY)}"
+        f"Unknown name: {name!r}. Registered names: {_registered_names()}"
     )
 
 

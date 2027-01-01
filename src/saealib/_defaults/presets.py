@@ -474,7 +474,7 @@ def _optimizer_to_spec(
 ) -> dict[str, Any]:
     """Serialize a plain ``Optimizer`` node to its registry spec."""
     return {
-        "type": type(opt).__name__,
+        "type": _find_registered_name(type(opt)) or type(opt).__name__,
         "params": _optimizer_params(opt, position, policy),
     }
 

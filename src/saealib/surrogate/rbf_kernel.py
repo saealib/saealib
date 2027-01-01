@@ -76,7 +76,7 @@ class RBFKernel(ABC):
         return self.evaluate(r)
 
 
-@register()
+@register("surrogate.rbf_kernel.Gaussian")
 @dataclass(frozen=True, kw_only=True)
 class Gaussian(RBFKernel):
     """Gaussian radial basis function kernel.
@@ -119,7 +119,7 @@ class Gaussian(RBFKernel):
         return np.exp(-0.5 * q**2)
 
 
-@register()
+@register("surrogate.rbf_kernel.ThinPlateSpline")
 @dataclass(frozen=True, kw_only=True)
 class ThinPlateSpline(RBFKernel):
     """Thin-plate spline radial basis function kernel.
@@ -138,7 +138,7 @@ class ThinPlateSpline(RBFKernel):
         return np.nan_to_num(out, nan=0.0)
 
 
-@register()
+@register("surrogate.rbf_kernel.Linear")
 @dataclass(frozen=True, kw_only=True)
 class Linear(RBFKernel):
     """Linear radial basis function kernel.
@@ -156,7 +156,7 @@ class Linear(RBFKernel):
         return r
 
 
-@register()
+@register("surrogate.rbf_kernel.Cubic")
 @dataclass(frozen=True, kw_only=True)
 class Cubic(RBFKernel):
     """Cubic radial basis function kernel.
@@ -174,7 +174,7 @@ class Cubic(RBFKernel):
         return r**3
 
 
-@register()
+@register("surrogate.rbf_kernel.Multiquadric")
 @dataclass(frozen=True, kw_only=True)
 class Multiquadric(RBFKernel):
     """Multiquadric radial basis function kernel.
@@ -215,7 +215,7 @@ class Multiquadric(RBFKernel):
         return np.sqrt(r**2 + self.length_scale**2)
 
 
-@register()
+@register("surrogate.rbf_kernel.Matern")
 @dataclass(frozen=True, kw_only=True)
 class Matern(RBFKernel):
     """Matérn radial basis function kernel.

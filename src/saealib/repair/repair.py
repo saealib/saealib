@@ -113,7 +113,7 @@ register_role(
 )
 
 
-@register()
+@register("repair.BoundReflect")
 class BoundReflect(Repair):
     """Reflect out-of-bounds values back into the bounds."""
 
@@ -153,7 +153,7 @@ class BoundReflect(Repair):
         return result
 
 
-@register()
+@register("repair.BoundReinit")
 class BoundReinit(Repair):
     """Replace out-of-bounds values by uniform draws inside the bounds."""
 
@@ -215,7 +215,7 @@ def _numerical_gradient(constraint: Any, x: np.ndarray, value: float) -> np.ndar
     return gradient
 
 
-@register()
+@register("repair.Gradient")
 class Gradient(Repair):
     """Repair a solution by simultaneous pseudoinverse updates toward feasibility.
 

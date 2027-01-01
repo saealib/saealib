@@ -208,7 +208,7 @@ def test_minimize_duplicate_surrogate_and_strategy_child_names_both() -> None:
         (
             {
                 "schema_version": 2,
-                "termination": {"type": "max_fe", "params": {"value": 5}},
+                "termination": {"type": "termination.max_fe", "params": {"value": 5}},
             },
             {"max_fe": 10},
             ("termination", "max_fe"),
@@ -216,7 +216,7 @@ def test_minimize_duplicate_surrogate_and_strategy_child_names_both() -> None:
         (
             {
                 "schema_version": 2,
-                "termination": {"type": "max_fe", "params": {"value": 5}},
+                "termination": {"type": "termination.max_fe", "params": {"value": 5}},
             },
             {"termination": max_gen(1)},
             ("termination", "termination"),
@@ -230,7 +230,7 @@ def test_minimize_duplicate_surrogate_and_strategy_child_names_both() -> None:
             {
                 "schema_version": 2,
                 "strategy": {
-                    "type": "IndividualBased",
+                    "type": "strategy.IndividualBased",
                     "params": {"evaluation_ratio": 0.2},
                 },
             },
@@ -470,7 +470,7 @@ def test_preset_strategy_without_algorithm_child_accepts_explicit_algorithm() ->
     preset = {
         "schema_version": 2,
         "strategy": {
-            "type": "IndividualBased",
+            "type": "strategy.IndividualBased",
             "params": {"evaluation_ratio": 0.1},
         },
     }

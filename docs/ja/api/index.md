@@ -27,7 +27,7 @@ import経路を選ぶときは、次の公開層を使います。
   import saealib as sl
 
   surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
-  mutation = sl.mutation.Polynomial()
+  mutation = sl.mutation.Polynomial(eta=20)
   strategy = sl.strategy.IndividualBased(0.1)
   ```
 

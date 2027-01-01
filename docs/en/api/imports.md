@@ -40,9 +40,9 @@ import saealib as sl
 
 surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
 acquisition = sl.acquisition.MeanPrediction()
-mutation = sl.mutation.Polynomial()
-crossover = sl.crossover.SBX()
-parent_selection = sl.parent_selection.Tournament()
+mutation = sl.mutation.Polynomial(eta=20)
+crossover = sl.crossover.SBX(prob=0.9, eta=15)
+parent_selection = sl.parent_selection.Tournament(tournament_size=2)
 controller = sl.controller.Threshold
 evaluator = sl.evaluator.Async(sl.evaluator.Serial())
 strategy = sl.strategy.IndividualBased(0.1)

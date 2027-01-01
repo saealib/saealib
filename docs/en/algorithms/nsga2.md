@@ -120,7 +120,7 @@ The paper uses $20$ for both in its real-valued experiments, and the example exp
 
 **$p_m$ (per-variable mutation probability)**: The paper uses $p_m = 1/n$ ($n$ being the number of decision variables).
 This corresponds not to the individual-level `prob`, but to the per-variable application probability `prob_var`.
-For `sl.mutation.Polynomial(prob_var=None)`, saealib automatically sets the default to $\min(0.5,\, 1/\mathrm{dim})$.
+For `sl.mutation.Polynomial(eta=20, prob_var=None)`, saealib automatically sets the default to $\min(0.5,\, 1/\mathrm{dim})$.
 Therefore, the paper's $p_m=1/n$ is a setting from the paper and does not mean that every library configuration uses this value.
 
 ## Related

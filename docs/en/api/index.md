@@ -27,7 +27,7 @@ Use the following public layers when choosing an import path.
   import saealib as sl
 
   surrogate = sl.surrogate.RBF(kernel=sl.surrogate.rbf_kernel.Gaussian())
-  mutation = sl.mutation.Polynomial()
+  mutation = sl.mutation.Polynomial(eta=20)
   strategy = sl.strategy.IndividualBased(0.1)
   ```
 

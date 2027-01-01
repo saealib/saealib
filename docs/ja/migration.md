@@ -8,7 +8,9 @@ page_type: guide
 
 このページは、以前の`0.2.0`ベータ（基準コミット`df97a8bb7`）の公開APIと現在の公開APIの対応を示します。コンポーネント、基底クラス、コントローラーは単数形の種類モジュールに置かれ、`import saealib as sl`を使って`sl.crossover.SBX`のように参照します（以前の`sl.CrossoverSBX`や`sl.crossover.CrossoverSBX`の代わりです）。入口、イベント、コマンド、問題定義、終了条件、例外、共有データ型はルートに残ります。
 
-Pythonの旧名には動作するエイリアスがありません。古いモジュールパスをimportしたり`importlib.util.find_spec()`で調べたりすると、新しい場所を示す`ModuleNotFoundError`になり、移動先がない場合は公開をやめたことを示します。`from`による古い名前のimportも同様です。古い属性やメソッドを読むと`AttributeError`になり、組み込みコンポーネントの古い属性への代入や宣言は`ConfigurationError`、`feedback_builder=`、`history_channels=`、`channels=`のような古いコンストラクタ・関数のキーワード引数は`TypeError`になり、いずれも現在の綴りを示します。レジストリ名の参照やspecの構築は`ValidationError`になり、現在の登録名または移動先を示します。移動先のない名前（以前の`saealib.space.representation`の名前など）は、行き先を示さず公開をやめたことを示すエラーになります。基準で登録されていた62個の短いレジストリ名は歴史的な組み込み名です。修飾のない名前が変換されるのはこの62個だけで、`register()`はそれらを拒否してモジュール修飾された組み込み名を示します。独自コンポーネントは自分のクラス名、モジュールパス、引数、属性を保ちます。
+Pythonの旧名には動作するエイリアスがありません。古いモジュールパスをimportしたり`importlib.util.find_spec()`で調べたりすると、新しい場所を示す`ModuleNotFoundError`になり、移動先がない場合は公開をやめたことを示します。`from`による古い名前のimportも同様です。古い属性やメソッドを読むと`AttributeError`になり、組み込みコンポーネントの古い属性への代入や宣言は`ConfigurationError`、`feedback_builder=`、`history_channels=`、`channels=`のような古いコンストラクタ・関数のキーワード引数は`TypeError`になり、いずれも現在の綴りを示します。レジストリ名の参照やspecの構築は`ValidationError`になり、現在の登録名または移動先を示します。移動先のない名前（以前の`saealib.space.representation`の名前など）は、行き先を示さず公開をやめたことを示すエラーになります。以前の`0.2.0`ベータで登録されていた62個の短いレジストリ名は歴史的な組み込み名です。修飾のない名前が変換されるのはこの62個だけで、`register()`はそれらを拒否してモジュール修飾された組み込み名を示します。独自コンポーネントは自分のクラス名、モジュールパス、引数、属性を保ちます。
+
+組み込みのログメッセージは、公開モジュール名のロガー`saealib.surrogate`（サロゲートの数値警告とデバッグメッセージ）と`saealib.callback`（世代の進捗と警告メッセージ）を使います。これらのロガーを設定してください。以前のモジュール名`saealib.surrogate.rbf`または`saealib.callback.handlers`に設定しても効果はありません。
 
 保存済みプリセットは別です。`load_preset()`、`minimize()`、`maximize()`、`Optimizer.from_problem_file(..., preset=...)`は、`schema_version`が1、2、3のプリセット文書（省略時は1として扱う）を読み込み、検証の前に読み込み境界で一度だけ`schema_version: 4`の現在の形に変換します。変換で直すのは下の生成された表に載る名前だけで、引数を改名した戦略のコンストラクタでは移動した`feedback_builder`キーも`feedback`に移します。通常の文字列値、`$literal`のキーと素の文字列値、利用者のモジュールパス、`shared`の値は書かれたまま残ります。修飾のないコンポーネント名は62個の歴史的な登録名だけを変換するため、改名された名前と似た名前の利用者コンポーネントは自分の名前を保ちます。スキーマバージョン4の文書は書かれたまま使い、登録した独自コンポーネントは自分の名前と引数を保ちます。保存時は現在の形と`schema_version: 4`を書きます。直すのは名前だけで、変更された引数や振る舞いは従来どおり通常のエラーになります。乱数ストリームはコンポーネント木の中の位置から作られるため、乱数を使う独自のフィードバックは、位置が`strategy.feedback_builder`から`strategy.feedback`に変わったことで同じシードでも異なる値を返すことがあります。
 
@@ -25,7 +27,7 @@ from saealib import GA, CrossoverSBX, MutationPolynomial, SequentialSelection, T
 
 algorithm = GA(
     crossover=CrossoverSBX(prob=0.9, eta=15),
-    mutation=MutationPolynomial(prob_var=0.3),
+    mutation=MutationPolynomial(eta=20, prob_var=0.3),
     parent_selection=SequentialSelection(),
     survivor_selection=TruncationSelection(),
 )
@@ -38,7 +40,7 @@ import saealib as sl
 
 algorithm = sl.algorithm.GA(
     crossover=sl.crossover.SBX(prob=0.9, eta=15),
-    mutation=sl.mutation.Polynomial(prob_var=0.3),
+    mutation=sl.mutation.Polynomial(eta=20, prob_var=0.3),
     parent_selection=sl.parent_selection.Sequential(),
     survivor_selection=sl.survivor_selection.Truncation(),
 )

@@ -26,10 +26,16 @@ these name the current spelling. Registry lookups and spec building raise
 `ValidationError` with the current registry name or location. Names with no
 public replacement, such as the former `saealib.space.representation` names,
 report that they are no longer public instead of giving a destination. The 62
-short registry names that the baseline registered are historical built-in names:
+short registry names that earlier `0.2.0` betas registered are historical built-in names:
 unqualified occurrences are converted only for those 62 names, and `register()`
 refuses them and points to their module-qualified built-in names. Custom
 components keep their own class names, module paths, parameters, and attributes.
+
+Built-in log messages use the public module logger names `saealib.surrogate`
+(surrogate numerical warnings and debug messages) and `saealib.callback`
+(generation progress and warning messages). Configure those loggers: settings
+on the earlier module names `saealib.surrogate.rbf` or
+`saealib.callback.handlers` have no effect.
 
 Saved presets are different: `load_preset()`, `minimize()`, `maximize()`, and
 `Optimizer.from_problem_file(..., preset=...)` read preset documents with
@@ -78,7 +84,7 @@ from saealib import GA, CrossoverSBX, MutationPolynomial, SequentialSelection, T
 
 algorithm = GA(
     crossover=CrossoverSBX(prob=0.9, eta=15),
-    mutation=MutationPolynomial(prob_var=0.3),
+    mutation=MutationPolynomial(eta=20, prob_var=0.3),
     parent_selection=SequentialSelection(),
     survivor_selection=TruncationSelection(),
 )
@@ -91,7 +97,7 @@ import saealib as sl
 
 algorithm = sl.algorithm.GA(
     crossover=sl.crossover.SBX(prob=0.9, eta=15),
-    mutation=sl.mutation.Polynomial(prob_var=0.3),
+    mutation=sl.mutation.Polynomial(eta=20, prob_var=0.3),
     parent_selection=sl.parent_selection.Sequential(),
     survivor_selection=sl.survivor_selection.Truncation(),
 )

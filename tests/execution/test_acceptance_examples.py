@@ -27,9 +27,8 @@ from _support.strategy_builders import (
 
 from saealib import max_gen
 from saealib.acquisition import MeanPrediction
-from saealib.algorithm import GA
+from saealib.algorithm import GA, GenomeGA
 from saealib.algorithm.base import Algorithm
-from saealib.algorithm.genome_ga import GenomeGA
 from saealib.component.parameters import runtime_parameters
 from saealib.core import BoundsService, ProblemView
 from saealib.crossover import BLXAlpha

@@ -36,9 +36,8 @@ from _support.strategy_builders import (
 )
 from _support.warnings import allows_skipped_evaluation
 
-from saealib.algorithm import GA
+from saealib.algorithm import GA, GenomeGA
 from saealib.algorithm.base import Algorithm
-from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import (
     PSO,
     _particle_columns,

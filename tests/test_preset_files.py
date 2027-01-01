@@ -32,8 +32,7 @@ from saealib.acquisition import (
     Novelty,
     ProbabilityOfFeasibility,
 )
-from saealib.algorithm import GA
-from saealib.algorithm.pymoo_algorithm import Pymoo
+from saealib.algorithm import GA, Pymoo
 from saealib.comparator import SingleObjective
 from saealib.component import Component
 from saealib.crossover import (

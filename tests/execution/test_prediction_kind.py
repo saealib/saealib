@@ -2174,7 +2174,7 @@ def test_history_records_only_objective_predictions(
 
 def _pymoo(partial: bool, count: int = 8) -> Any:
     ga = pytest.importorskip("pymoo.algorithms.soo.nonconvex.ga")
-    from saealib.algorithm.pymoo_algorithm import Pymoo
+    from saealib.algorithm import Pymoo
 
     return Pymoo(ga.GA(pop_size=8, n_offsprings=count), allow_partial_tell=partial)
 

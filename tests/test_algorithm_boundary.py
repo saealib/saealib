@@ -9,8 +9,8 @@ from saealib.algorithm import (
     PSO,
     Algorithm,
     GenomeGA,
+    Pymoo,
 )
-from saealib.algorithm.pymoo_algorithm import Pymoo
 
 
 def test_builtin_algorithms_expose_only_canonical_ask_tell_signatures() -> None:

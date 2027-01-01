@@ -73,7 +73,7 @@ def test_algorithms_resolve_bounds_once_per_ask() -> None:
     registry = state.problem.space.services
     require = MagicMock(side_effect=registry.require)
     registry.require = require  # type: ignore[assignment]
-    from saealib.algorithm.pymoo_algorithm import _build_pymoo_problem
+    from saealib.algorithm._pymoo_algorithm import _build_pymoo_problem
 
     _build_pymoo_problem(state.problem, (state.problem.lb, state.problem.ub))
     assert not require.called

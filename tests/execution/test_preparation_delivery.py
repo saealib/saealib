@@ -15,8 +15,8 @@ from _support.strategy_builders import (
     strategy_of_kind,
 )
 
+from saealib.algorithm import Pymoo
 from saealib.algorithm.base import Algorithm
-from saealib.algorithm.pymoo_algorithm import Pymoo
 from saealib.component.base import Component
 from saealib.core import Position
 from saealib.diagnostics import Severity

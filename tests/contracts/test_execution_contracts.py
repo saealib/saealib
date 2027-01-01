@@ -6,7 +6,7 @@ from saealib._preparation_vocabulary import RUNTIME_CAPABILITIES
 
 
 def test_pymoo_partial_tell_capability_is_configuration_dependent() -> None:
-    from saealib.algorithm.pymoo_algorithm import Pymoo
+    from saealib.algorithm import Pymoo
 
     baseline = Pymoo(cast(Any, object()), allow_partial_tell=False)
     partial = Pymoo(cast(Any, object()), allow_partial_tell=True)

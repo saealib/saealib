@@ -3,8 +3,8 @@ from saealib.algorithm._duplicate_elimination import DuplicateElimination
 from saealib.algorithm._ga import GA
 from saealib.algorithm._genome_ga import GenomeGA
 from saealib.algorithm._pso import PSO
+from saealib.algorithm._pymoo_algorithm import Pymoo
 from saealib.algorithm.base import Algorithm
-from saealib.algorithm.pymoo_algorithm import Pymoo
 
 __all__ = [
     "GA",

@@ -466,7 +466,7 @@ def _pymoo_constraint_rule_diagnostics(
     part: _OptimizationPart,
 ) -> tuple[Diagnostic, ...]:
     """Refuse a constraint rule a pymoo algorithm cannot rank with."""
-    from saealib.algorithm.pymoo_algorithm import (
+    from saealib.algorithm._pymoo_algorithm import (
         Pymoo,
         _pymoo_rule_error,
         _pymoo_rule_supported,

@@ -42,8 +42,7 @@ from saealib.acquisition import (
     ProbabilityOfFeasibility,
     ProductOfFeasibility,
 )
-from saealib.algorithm import PSO
-from saealib.algorithm.pymoo_algorithm import Pymoo
+from saealib.algorithm import PSO, Pymoo
 from saealib.component._bindings import _observe
 from saealib.component.base import Component
 from saealib.core import Position, build_tree, capture_configuration

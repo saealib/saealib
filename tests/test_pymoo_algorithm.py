@@ -18,8 +18,8 @@ from saealib import (
     max_fe,
     minimize,
 )
-from saealib.algorithm.pymoo_algorithm import (
-    Pymoo,
+from saealib.algorithm import Pymoo
+from saealib.algorithm._pymoo_algorithm import (
     _assign_objectives,
     _build_pymoo_problem,
     _candidate_ids,

@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib.algorithm.ga import GA
+from saealib.algorithm import GA
 from saealib.algorithm.pso import PSO
 from saealib.crossover.crossover import BLXAlpha
 from saealib.exceptions import ValidationError

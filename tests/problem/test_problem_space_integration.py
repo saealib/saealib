@@ -13,7 +13,7 @@ import numpy as np
 from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 
-from saealib.algorithm.ga import GA
+from saealib.algorithm import GA
 from saealib.algorithm.pso import PSO
 from saealib.core import BoundsService
 from saealib.crossover.crossover import SBX

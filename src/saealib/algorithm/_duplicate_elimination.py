@@ -34,7 +34,7 @@ class DuplicateElimination(Component):
         :class:`~saealib.population.archive.ArchiveMixin`.
     max_retries : int
         Maximum number of regeneration attempts per
-        :meth:`~saealib.algorithm.ga.GA.ask` call.
+        :meth:`~saealib.algorithm._ga.GA.ask` call.
     """
 
     atol: float = 1e-16

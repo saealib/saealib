@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 
 from saealib._component_names import _component_name
+from saealib.algorithm._ga import _select_survivors
 from saealib.algorithm.base import (
     Algorithm,
     _copy_population_rows,
     _require_role,
 )
-from saealib.algorithm.ga import _select_survivors
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population.genome import GenomeBatch

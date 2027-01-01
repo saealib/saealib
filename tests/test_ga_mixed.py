@@ -31,7 +31,7 @@ from saealib import (
     max_fe,
 )
 from saealib.algorithm import GA
-from saealib.algorithm.ga import (
+from saealib.algorithm._ga import (
     _crossover_pairs,
     _mutate_candidates,
     _route_crossover,
@@ -1068,7 +1068,7 @@ def test_inner_lifecycle_hooks_cannot_be_hidden_by_wrapper(role):
 
 
 def test_ga_construction_decides_user_probabilities_once(monkeypatch) -> None:
-    import saealib.algorithm.ga as ga_module
+    import saealib.algorithm._ga as ga_module
 
     calls: list[str] = []
     real_probability = ga_module._probability

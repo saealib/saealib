@@ -137,7 +137,7 @@ class TestPymooCrossover:
     def test_unbounded_call_raises(self):
         """pymoo operators such as SBX unconditionally read problem.xl/xu, so
         calling without bounds fails inside pymoo itself. saealib's own GA
-        always supplies bounds (ga.py's _route_crossover); this documents the
+        always supplies bounds (_ga.py's _route_crossover); this documents the
         requirement for direct callers instead of adding a defensive guard."""
         op = _sl_crossover.Pymoo(SBX(eta=5))
         rng = np.random.default_rng(3)

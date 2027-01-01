@@ -255,6 +255,7 @@ def test_single_public_path_and_removed_alias_routes():
     assert duplicates == {
         "Categorical": ["crossover", "mutation"],
         "Deap": ["crossover", "mutation"],
+        "Decomposition": ["comparator", "decomposition"],
         "Post": ["crossover", "mutation"],
         "Pymoo": ["algorithm", "crossover", "mutation"],
         "Uniform": ["crossover", "mutation"],

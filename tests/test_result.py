@@ -150,7 +150,7 @@ def test_multi_objective_best_uses_the_first_row_of_the_default_front():
 
 
 def test_front_uses_the_criterion_sorter_like_best():
-    from saealib.comparator import ParetoComparator
+    from saealib.comparator import Pareto
 
     def inverted_sorter(f, direction=None, *, dominator=None):
         ranks = np.arange(len(f), dtype=int)[::-1]
@@ -158,7 +158,7 @@ def test_front_uses_the_criterion_sorter_like_best():
 
     state = _state([[0, 0], [1, 1], [2, 2]], [0, 0, 0], [-1, -1])
     result = _result_from_observation(state)
-    criterion = ParetoComparator(sorter=inverted_sorter)
+    criterion = Pareto(sorter=inverted_sorter)
 
     best = result.best(criterion)
     assert best is not None
@@ -198,7 +198,7 @@ def test_multi_objective_without_feasible_rows_uses_the_minimum_cv_front():
 
 def test_front_accepts_a_custom_criterion():
     from saealib.comparator import (
-        ParetoComparator,
+        Pareto,
         WeightedSum,
     )
 
@@ -212,7 +212,7 @@ def test_front_accepts_a_custom_criterion():
     from saealib.comparator.constraint_rule import FeasibilityFirst
 
     _, relaxed = result.front(
-        ParetoComparator(
+        Pareto(
             constraint_rule=FeasibilityFirst(eps_cv=0.5),
         )
     )
@@ -226,7 +226,7 @@ def test_front_accepts_a_custom_criterion():
 
 def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
     from saealib.comparator import (
-        ParetoComparator,
+        Pareto,
         SingleObjective,
     )
     from saealib.comparator.constraint_rule import (
@@ -261,7 +261,7 @@ def test_explicit_criterion_narrows_to_the_minimum_rule_tier():
     multi = _result_from_observation(
         _state([[0.0, 0.0], [5.0, 5.0]], [1.0, 0.0], [-1.0, -1.0])
     )
-    strict_front = ParetoComparator(
+    strict_front = Pareto(
         constraint_rule=FeasibilityFirst(eps_cv=0.0),
     )
     _, front_f = multi.front(strict_front)

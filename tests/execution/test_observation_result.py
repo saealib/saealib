@@ -19,7 +19,7 @@ from saealib import (
 )
 from saealib.callback import InitialEvaluationStartEvent
 from saealib.comparator import (
-    ParetoComparator,
+    Pareto,
     WeightedSum,
 )
 from saealib.comparator.constraint_rule import FeasibilityFirst
@@ -212,7 +212,7 @@ def test_result_from_observation_matches_expected_values(case) -> None:
 
     criteria = [
         None,
-        ParetoComparator(
+        Pareto(
             constraint_rule=FeasibilityFirst(eps_cv=0.5),
         ),
         WeightedSum(),

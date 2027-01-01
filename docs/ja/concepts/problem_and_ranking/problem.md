@@ -76,12 +76,12 @@ Problem(
 3つとも`Optimizer`、`minimize`、`maximize`が受け取り、presetに保存でき、実行時の位置（`comparator`、`violation_aggregator`、`repair`、または`repair[0]`、`islands[0].repair`など）から`SetParameter`と`ReplaceComponent`で変更できます。
 
 `direction`は、符号だけを表すsaealib全体で統一された`±1`配列です。
-`sl.decomposition.DecompositionComparator`が受け取る`weights`は、複数の目的をスカラー値へ集約する非負の重みであり、方向とは独立しています。
+`sl.comparator.Decomposition`が受け取る`weights`は、複数の目的をスカラー値へ集約する非負の重みであり、方向とは独立しています。
 `sl.comparator.WeightedSum`と、`weights`を取る獲得関数も同様に、`weights`を負でない重要度として読みます。独自の方向を保持するcomparatorや獲得関数はありません（[sl.comparator.Comparator](comparators.md)を参照）。
 
-`sl.decomposition.DecompositionComparator`では`weights`が集約時の配分を表します。
+`sl.comparator.Decomposition`では`weights`が集約時の配分を表します。
 比較器が使う目的関数値のスケールを調整したい場合は、`func`の内部でスケーリングします。サロゲートと獲得関数では、[部品ごとに変換](../surrogate_modeling/transforms.md)できます。
-`direction`は符号を、`sl.decomposition.DecompositionComparator`の`weights`は集約配分を表します。
+`direction`は符号を、`sl.comparator.Decomposition`の`weights`は集約配分を表します。
 
 ## 読み取り専用のProblemビュー
 

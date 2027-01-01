@@ -13,12 +13,10 @@ from saealib import (
 )
 from saealib.comparator import (
     NSGA2,
+    Decomposition,
     SingleObjective,
 )
-from saealib.decomposition import (
-    DecompositionComparator,
-    Tchebycheff,
-)
+from saealib.decomposition import Tchebycheff
 from saealib.evaluator import Serial
 from saealib.execution._derivation import aggregate_violations, violation_amounts
 from saealib.population import ParetoArchive, PopulationAttribute
@@ -179,7 +177,7 @@ def test_comparator_archive_and_decomposition_share_one_default() -> None:
 
     assert SingleObjective().constraint_rule.eps_cv == pytest.approx(0.0)
     assert NSGA2().constraint_rule.eps_cv == pytest.approx(0.0)
-    comparator = DecompositionComparator(decomposition, np.array([0.5, 0.5]))
+    comparator = Decomposition(decomposition, np.array([0.5, 0.5]))
     assert comparator.constraint_rule.eps_cv == pytest.approx(0.0)
     assert archive.eps_cv == pytest.approx(0.0)
 

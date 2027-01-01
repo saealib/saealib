@@ -86,7 +86,7 @@ import saealib as sl
 
 best_x, best_f = result.best()
 front_x, front_f = result.front()
-custom_x, custom_f = result.best(sl.comparator.ParetoComparator())
+custom_x, custom_f = result.best(sl.comparator.Pareto())
 ```
 
 `result.ctx` は完全な `OptimizationState` です。実行の乱数記録も `result.entropy`、`result.seed`、`result.derivation_version`、コンポーネント位置から明示 seed への読み取り専用マップ `result.explicit_seeds` として取得できます。世代ごとの状態取得、途中の停止、コンポーネントの組み立てが必要になったら [低レベルAPI](lowlevel_api.md) に進みます。

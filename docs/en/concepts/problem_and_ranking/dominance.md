@@ -6,7 +6,7 @@ page_type: concept
 
 # Dominator
 
-Comparators in the [sl.comparator.ParetoComparator](comparators.md) family (`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`) delegate the definition of the dominance relation itself to `sl.comparator.dominator.Dominator`, a swappable component.
+Comparators in the [sl.comparator.Pareto](comparators.md) family (`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`) delegate the definition of the dominance relation itself to `sl.comparator.dominator.Dominator`, a swappable component.
 When you want to use a preference relation other than Pareto dominance, you only need to swap out the `dominator` argument, not the Comparator itself.
 
 ## Dominator's role
@@ -35,7 +35,7 @@ There are two quantization modes.
 
 `eps` is specified as a scalar or an array of shape `(n_obj,)`, and every element must be positive (otherwise `ValueError` at construction time).
 
-[sl.comparator.EpsilonDominance](comparators.md) is a thin wrapper that simply passes `sl.comparator.dominator.Epsilon(eps, mode)` to `sl.comparator.ParetoComparator`'s `dominator` argument.
+[sl.comparator.EpsilonDominance](comparators.md) is a thin wrapper that simply passes `sl.comparator.dominator.Epsilon(eps, mode)` to `sl.comparator.Pareto`'s `dominator` argument.
 
 ```{note}
 For new code, use `sl.comparator.dominator.Pareto().dominates(...)`/`sl.comparator.dominator.Pareto().dominance_matrix(...)` directly.
@@ -75,7 +75,7 @@ As with `sl.comparator.dominator.Epsilon`, delegating to the existing `sl.compar
 
 ## Related components
 
-- [sl.comparator.Comparator](comparators.md): Injects a `sl.comparator.dominator.Dominator` via the `sl.comparator.ParetoComparator` family's `dominator` argument
+- [sl.comparator.Comparator](comparators.md): Injects a `sl.comparator.dominator.Dominator` via the `sl.comparator.Pareto` family's `dominator` argument
 - [NonDominatedSorter](nondominated_sorting.md): The paired swap point that controls how individuals are sorted into fronts, alongside `sl.comparator.dominator.Dominator`
 - [Population](../observation_and_state/population.md): `ParetoArchive` uses `sl.comparator.dominator.Dominator` to determine non-dominated solutions
 

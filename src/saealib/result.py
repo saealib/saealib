@@ -13,7 +13,7 @@ import numpy as np
 
 from saealib.comparator import (
     Comparator,
-    ParetoComparator,
+    Pareto,
     non_dominated_sort,
 )
 from saealib.comparator._comparator import _extended_direction
@@ -98,7 +98,7 @@ def _first_front_indices(
 
 def _default_front_indices(archive: Any, problem: Any) -> np.ndarray:
     """Return the first front rows under the default result criterion."""
-    criterion = ParetoComparator()
+    criterion = Pareto()
     f = np.asarray(archive.get_array("f"), dtype=float)
     pool = _selection_indices(archive, problem)
     with _passing(criterion, problem.direction):
@@ -252,7 +252,7 @@ class Result:
         Raises
         ------
         ValidationError
-            If *criterion* is not a :class:`~saealib.Comparator`.
+            If *criterion* is not a :class:`~saealib.comparator.Comparator`.
 
         Notes
         -----
@@ -336,7 +336,7 @@ class Result:
         Raises
         ------
         ValidationError
-            If *criterion* is not a :class:`~saealib.Comparator`.
+            If *criterion* is not a :class:`~saealib.comparator.Comparator`.
 
         Notes
         -----
@@ -385,11 +385,11 @@ class Result:
     def _resolve_criterion(self, criterion: Comparator | None) -> Comparator:
         from saealib.comparator import (
             Comparator,
-            ParetoComparator,
+            Pareto,
         )
 
         if criterion is None:
-            return ParetoComparator()
+            return Pareto()
         if not isinstance(criterion, Comparator):
             raise ValidationError("criterion must be a Comparator instance or None.")
         return criterion

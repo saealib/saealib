@@ -17,7 +17,7 @@ from saealib import (
 )
 from saealib.comparator import (
     NSGA2,
-    ParetoComparator,
+    Pareto,
     SingleObjective,
 )
 from saealib.execution._driver import _Runtime
@@ -54,7 +54,7 @@ def _runtime(problem: Problem, comparator: Any = None) -> _Runtime:
 
 def test_an_explicit_comparator_is_reported_by_the_state() -> None:
     problem = _problem()
-    explicit = ParetoComparator()
+    explicit = Pareto()
     runtime = _runtime(problem, explicit)
     with closing(runtime):
         runtime.step()
@@ -62,7 +62,7 @@ def test_an_explicit_comparator_is_reported_by_the_state() -> None:
         root_comparator = runtime.optimization.root.comparator
         assert state.comparator is root_comparator
         assert state.comparator is not explicit
-        assert isinstance(state.comparator, ParetoComparator)
+        assert isinstance(state.comparator, Pareto)
         assert state.comparator.direction.tolist() == [-1.0, -1.0]
         assert not hasattr(problem, "comparator")
 

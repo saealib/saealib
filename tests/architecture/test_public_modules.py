@@ -59,7 +59,7 @@ DOCUMENTED_EXCEPTIONS: dict[str, tuple[str, str]] = {
 COMPONENT_ARGUMENT_COMPONENTS: dict[str, tuple[str, ...]] = {
     "acquisition": ("AcquisitionFunction", "ExpectedImprovement"),
     "algorithm": ("Algorithm", "GA", "PSO"),
-    "comparator": ("Comparator", "NSGA2", "ParetoComparator"),
+    "comparator": ("Comparator", "Decomposition", "NSGA2", "Pareto"),
     "constraint_rule": ("ConstraintRule", "FeasibilityFirst", "Penalty"),
     "controller": ("Controller", "Threshold"),
     "crossover": ("Crossover", "SBX", "Uniform"),
@@ -196,6 +196,8 @@ def test_short_component_names_are_not_exported_from_root():
         "LHS",
         "Gaussian",
         "KNNObjective",
+        "Pareto",
+        "Decomposition",
     ):
         assert name not in saealib.__all__
         assert not hasattr(saealib, name)
@@ -311,3 +313,40 @@ def test_observation_string_constants_are_not_exported_from_root():
         assert name not in saealib._LAZY_EXPORTS
         assert not hasattr(saealib, name)
         assert not hasattr(observations, name)
+
+
+def test_comparator_names_are_public_only_from_the_comparator_module():
+    import importlib
+
+    import saealib
+
+    comparator = importlib.import_module("saealib.comparator")
+    dominator = importlib.import_module("saealib.comparator.dominator")
+    decomposition = importlib.import_module("saealib.decomposition")
+    for name in ("Pareto", "Decomposition"):
+        assert name in comparator.__all__
+        assert name not in saealib.__all__
+        assert name not in saealib._LAZY_EXPORTS
+        assert not hasattr(saealib, name)
+    for old_name in ("ParetoComparator", "DecompositionComparator"):
+        assert old_name not in comparator.__all__
+        assert not hasattr(comparator, old_name)
+        assert old_name not in decomposition.__all__
+        assert not hasattr(decomposition, old_name)
+        assert old_name not in saealib.__all__
+        assert not hasattr(saealib, old_name)
+    assert comparator.Pareto is not dominator.Pareto
+    assert "Pareto" in dominator.__all__
+    assert comparator.Decomposition is not decomposition.Decomposition
+    assert "Decomposition" in decomposition.__all__
+    for name, module_name in (
+        ("Comparator", "saealib.comparator"),
+        ("ConstraintRule", "saealib.comparator.constraint_rule"),
+        ("Decomposition", "saealib.decomposition"),
+        ("Dominator", "saealib.comparator.dominator"),
+    ):
+        module = importlib.import_module(module_name)
+        assert getattr(module, name) is not None
+        assert name not in saealib.__all__
+        assert name not in saealib._LAZY_EXPORTS
+        assert not hasattr(saealib, name)

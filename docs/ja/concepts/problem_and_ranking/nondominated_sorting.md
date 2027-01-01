@@ -6,7 +6,7 @@ page_type: concept
 
 # NonDominatedSorter
 
-[sl.comparator.ParetoComparator](comparators.md)系のComparator（`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`）は、個体群をフロントへ振り分ける処理を`sorter`という差し替え可能な引数に委ねています。[sl.comparator.dominator.Dominator](dominance.md)が「2点間の支配関係の定義」を担うのに対し、`sorter`は「その支配関係を使ってどうフロントに割り振るか」というもう1つの独立した差し替え軸です。
+[sl.comparator.Pareto](comparators.md)系のComparator（`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`）は、個体群をフロントへ振り分ける処理を`sorter`という差し替え可能な引数に委ねています。[sl.comparator.dominator.Dominator](dominance.md)が「2点間の支配関係の定義」を担うのに対し、`sorter`は「その支配関係を使ってどうフロントに割り振るか」というもう1つの独立した差し替え軸です。
 
 ## NonDominatedSorterの役割
 
@@ -58,12 +58,12 @@ def logged_non_dominated_sort(f, direction=None, *, dominator=None):
     return non_dominated_sort(f, direction, dominator=dominator)
 ```
 
-`sl.comparator.ParetoComparator(sorter=logged_non_dominated_sort, ...)`のように渡せば、既存の`sl.comparator.Comparator`実装を変更せずにソート方式を差し替えられます。
+`sl.comparator.Pareto(sorter=logged_non_dominated_sort, ...)`のように渡せば、既存の`sl.comparator.Comparator`実装を変更せずにソート方式を差し替えられます。
 
 ## 関連コンポーネント
 
 - [sl.comparator.dominator.Dominator](dominance.md)：`sorter`と対になる、2点間の支配関係の定義
-- [sl.comparator.Comparator](comparators.md)：`sorter`引数を持つ`sl.comparator.ParetoComparator`系のComparator
+- [sl.comparator.Comparator](comparators.md)：`sorter`引数を持つ`sl.comparator.Pareto`系のComparator
 
 ## 参照
 

@@ -30,7 +30,9 @@ from saealib.comparator.constraint_rule import _IdentityKey as _IdentityKey
 from saealib.comparator.dominator import (
     Dominator,
     Epsilon,
-    Pareto,
+)
+from saealib.comparator.dominator import (
+    Pareto as _ParetoDominator,
 )
 from saealib.component._direction import (
     _Directed,
@@ -51,6 +53,7 @@ from saealib.exceptions import ValidationError
 from saealib.population import PopulationAttribute
 
 if TYPE_CHECKING:
+    from saealib.decomposition import Decomposition as Scalarization
     from saealib.population import Population
     from saealib.problem import Problem
 
@@ -60,9 +63,10 @@ __all__ = [
     "RNSGA2",
     "SPEA2",
     "Comparator",
+    "Decomposition",
     "EpsilonDominance",
     "Hypervolume",
-    "ParetoComparator",
+    "Pareto",
     "SingleObjective",
     "WeightedSum",
     "default_comparator",
@@ -129,7 +133,7 @@ def _pair_dominance_signs(
     direction: np.ndarray | None,
 ) -> np.ndarray | None:
     """Return ``-1``, ``1``, or ``0`` for each pair under dominance."""
-    if type(dominator) is Pareto:
+    if type(dominator) is _ParetoDominator:
         quantize = None
     elif type(dominator) is Epsilon:
         quantize = dominator._quantize
@@ -1118,7 +1122,7 @@ class WeightedSum(Comparator):
         )
 
 
-class ParetoComparator(Comparator):
+class Pareto(Comparator):
     """Comparator for multi-objective optimization via non-dominated sorting only.
 
     Implements rank-only Pareto ordering:
@@ -1157,7 +1161,9 @@ class ParetoComparator(Comparator):
     ):
         super().__init__(np.empty(0), eps_obj, constraint_rule=constraint_rule)
         self._sorter = sorter
-        self._dominator: Dominator = dominator if dominator is not None else Pareto()
+        self._dominator: Dominator = (
+            dominator if dominator is not None else _ParetoDominator()
+        )
 
     @property
     def sorter(self) -> NonDominatedSorter:
@@ -1200,13 +1206,13 @@ class ParetoComparator(Comparator):
         )
 
 
-class NSGA2(ParetoComparator):
+class NSGA2(Pareto):
     """Comparator for multi-objective optimization via NSGA-II style ranking.
 
-    Extends ParetoComparator with crowding-distance-based secondary ordering:
+    Extends Pareto with crowding-distance-based secondary ordering:
 
     - sort_population: non-dominated sorting + crowding distance
-    - compare_population: overrides ParetoComparator with Deb et al. (2002)'s
+    - compare_population: overrides Pareto with Deb et al. (2002)'s
       crowded-comparison operator (prec_n): lower rank wins, ties broken by
       higher crowding distance -- see :meth:`compare_population`
 
@@ -1341,7 +1347,8 @@ class SPEA2(Comparator):
     eps_obj : float
         Epsilon for objective-value equality (stored for interface compatibility).
     dominator : Dominator or None
-        Dominance predicate.  ``None`` defaults to :class:`Pareto`.
+        Dominance predicate.  ``None`` defaults to
+        :class:`~saealib.comparator.dominator.Pareto`.
 
     References
     ----------
@@ -1365,7 +1372,9 @@ class SPEA2(Comparator):
         constraint_rule: ConstraintRule | None = None,
     ):
         super().__init__(np.empty(0), eps_obj, constraint_rule=constraint_rule)
-        self._dominator: Dominator = dominator if dominator is not None else Pareto()
+        self._dominator: Dominator = (
+            dominator if dominator is not None else _ParetoDominator()
+        )
 
     @property
     def dominator(self) -> Dominator:
@@ -1569,7 +1578,7 @@ def _hv_default_reference_point(
     return worst + offset
 
 
-class Hypervolume(ParetoComparator):
+class Hypervolume(Pareto):
     """Comparator using front rank and exclusive HV contribution (SMS-EMOA style).
 
     Ordering rules:
@@ -1640,7 +1649,8 @@ class Hypervolume(ParetoComparator):
     sorter : NonDominatedSorter
         Non-dominated sorting callable.
     dominator : Dominator or None
-        Dominance predicate.  ``None`` defaults to :class:`Pareto`.
+        Dominance predicate.  ``None`` defaults to
+        :class:`~saealib.comparator.dominator.Pareto`.
 
     References
     ----------
@@ -1824,13 +1834,13 @@ class Hypervolume(ParetoComparator):
         return signs
 
 
-class EpsilonDominance(ParetoComparator):
+class EpsilonDominance(Pareto):
     """Comparator using ε-box dominance instead of standard Pareto dominance.
 
     Wraps :class:`Epsilon` and injects it into the
-    :class:`ParetoComparator` dominance seam via the ``dominator=`` argument.
+    :class:`Pareto` dominance seam via the ``dominator=`` argument.
     Front ranking, infeasibility handling, and constraint-domination logic are
-    all inherited unchanged from :class:`ParetoComparator`.
+    all inherited unchanged from :class:`Pareto`.
 
     The ε-dominance relation is defined in:
 
@@ -1862,9 +1872,9 @@ class EpsilonDominance(ParetoComparator):
         ``"multiplicative"``: box index = ``floor(log f_i / log(1 + eps_i))``;
         requires strictly positive objective values.
     eps_obj : float
-        See :class:`ParetoComparator`.
+        See :class:`Pareto`.
     sorter : NonDominatedSorter
-        See :class:`ParetoComparator`.
+        See :class:`Pareto`.
     """
 
     accepts_extra_values = False
@@ -2032,13 +2042,13 @@ def _niche_count_select(
     return np.array(selected, dtype=int)
 
 
-class NSGA3(ParetoComparator):
+class NSGA3(Pareto):
     """Comparator for many-objective optimization via NSGA-III style ranking.
 
-    Extends ParetoComparator with reference-point-based niche preservation:
+    Extends Pareto with reference-point-based niche preservation:
 
     - sort_population: non-dominated sorting + normalization + niche preservation
-    - compare_population: inherited from ParetoComparator (Pareto dominance)
+    - compare_population: inherited from Pareto (Pareto dominance)
 
     The NSGA-III selection mechanism (Deb & Jain 2014):
 
@@ -2140,7 +2150,7 @@ class NSGA3(ParetoComparator):
             return (*self._criterion_key(), self.rng)
         return self._criterion_key()
 
-    _fast_pair_signs = ParetoComparator._fast_pair_signs
+    _fast_pair_signs = Pareto._fast_pair_signs
 
     def order(self, group: Population) -> np.ndarray:
         """Order a tier by Pareto fronts and NSGA-III niche preservation."""
@@ -2178,13 +2188,13 @@ class NSGA3(ParetoComparator):
         return np.asarray(sorted_rows, dtype=np.intp)
 
 
-class RNSGA2(ParetoComparator):
+class RNSGA2(Pareto):
     """Comparator for multi-objective optimization via R-NSGA-II style ranking.
 
-    Extends ParetoComparator with reference-point-based secondary ordering:
+    Extends Pareto with reference-point-based secondary ordering:
 
     - sort_population: non-dominated sorting + reference-point proximity ordering
-    - compare_population: overrides ParetoComparator with rank + reference-point
+    - compare_population: overrides Pareto with rank + reference-point
       distance: lower rank wins, ties broken by smaller distance to the
       nearest reference point -- see :meth:`compare_population`
 
@@ -2395,3 +2405,114 @@ def default_comparator(
         eps_obj=eps_obj,
         constraint_rule=constraint_rule,
     )
+
+
+class Decomposition(Comparator):
+    """
+    Comparator that ranks solutions by a scalarization (decomposition) score.
+
+    Feasibility is handled by the comparator's constraint rule.  Within a
+    tier, the individual with the lower aggregate score returned by
+    ``decomposition.aggregate`` is ranked first; scores within ``eps_obj``
+    are considered equal for pairwise comparison.
+
+    **Direction handling**: ``weights`` contains non-negative magnitudes only.
+    Objectives are transformed as ``f_min = f * (-direction)`` before calling
+    ``decomposition.aggregate``.
+
+    **Ideal-point tracking**: when ``ideal_point=None``, the per-objective
+    minimum of the group being ranked is used.
+
+    Parameters
+    ----------
+    decomposition : saealib.decomposition.Decomposition
+        Scalarization function (e.g. :class:`~saealib.decomposition.Tchebycheff`).
+    weights : np.ndarray
+        Importance of each objective, shape ``(n_obj,)``. Values are finite and
+        not negative, and at least one is positive.
+    ideal_point : np.ndarray or None
+        Reference minimum per objective, shape ``(n_obj,)``.  ``None`` (the
+        default) computes it from the rows being ranked.
+    eps_obj : float
+        Score tolerance: differences smaller than this are treated as equal.
+    constraint_rule : ConstraintRule or None
+        Rule mapping rows to tiers and values.
+
+    References
+    ----------
+    :cite:`zhang2007moead`: Zhang, Q., & Li, H. (2007). MOEA/D: A
+    multiobjective evolutionary algorithm based on decomposition. *IEEE
+    Transactions on Evolutionary Computation*, 11(6), 712-731.
+    """
+
+    @_refuse_direction(3)
+    def __init__(
+        self,
+        decomposition: Scalarization,
+        weights: np.ndarray,
+        ideal_point: np.ndarray | None = None,
+        *,
+        eps_obj: float = 1e-6,
+        constraint_rule: ConstraintRule | None = None,
+    ) -> None:
+        super().__init__(
+            _validate_weights(self, weights), eps_obj, constraint_rule=constraint_rule
+        )
+        self._decomposition = decomposition
+        self._ideal_point: np.ndarray | None = (
+            None if ideal_point is None else np.asarray(ideal_point, dtype=float)
+        )
+
+    @property
+    def decomposition(self) -> Scalarization:
+        """The scalarization function used by this comparator."""
+        return self._decomposition
+
+    @property
+    def ideal_point(self) -> np.ndarray | None:
+        """Fixed ideal point, or None for dynamic computation."""
+        return self._ideal_point
+
+    def _to_min_frame(self, f: np.ndarray) -> np.ndarray:
+        if self.direction is None:
+            return f
+        return f * (-self.direction)
+
+    def _scores(self, group: Population) -> np.ndarray:
+        """Return per-row aggregate scores for one tier."""
+
+        def compute() -> np.ndarray:
+            weights = _validate_weights(self, self.weights)
+            if weights is None:
+                raise ValidationError("comparator.Decomposition requires weights")
+            f_arr = np.asarray(group.get_array("f"), dtype=float)
+            if f_arr.ndim != 2 or f_arr.shape[1] != len(weights):
+                raise ValueError(
+                    f"comparator.Decomposition expects {len(weights)} value "
+                    f"column(s), got {f_arr.shape[1] if f_arr.ndim == 2 else 0}"
+                )
+            f_min = self._to_min_frame(f_arr)
+            z = (
+                self._ideal_point
+                if self._ideal_point is not None
+                else f_min.min(axis=0)
+            )
+            return self._decomposition.aggregate(f_min, weights, z)
+
+        return self._group_value(group, "decomp_scores", compute)
+
+    def order(self, group: Population) -> np.ndarray:
+        """Order rows by ascending aggregate score."""
+        scores = self._scores(group)
+        return np.argsort(scores, kind="stable").astype(np.intp)
+
+    def compare(self, group: Population, idx_a: int, idx_b: int) -> int:
+        """Compare two rows by aggregate score within ``eps_obj``."""
+        scores = self._scores(group)
+        sa = float(scores[idx_a])
+        sb = float(scores[idx_b])
+        if sa < sb - self.eps_obj:
+            return -1
+        if sa > sb + self.eps_obj:
+            return 1
+        return 0

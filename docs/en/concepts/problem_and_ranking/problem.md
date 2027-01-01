@@ -101,9 +101,9 @@ All three are accepted by `Optimizer`, `minimize`, and `maximize`, can be saved 
 
 `direction` is a `±1` array, unified across all of saealib, representing sign only.
 No comparator or acquisition function stores a direction of its own; see [sl.comparator.Comparator](comparators.md).
-Weights are a separate concept: `sl.comparator.WeightedSum`, `sl.decomposition.DecompositionComparator`, and the acquisition functions that take `weights` read them as the non-negative importance of each objective.
+Weights are a separate concept: `sl.comparator.WeightedSum`, `sl.comparator.Decomposition`, and the acquisition functions that take `weights` read them as the non-negative importance of each objective.
 
-With `sl.decomposition.DecompositionComparator`, `weights` represents the allocation used for aggregation.
+With `sl.comparator.Decomposition`, `weights` represents the allocation used for aggregation.
 To adjust the scale of objective values for a comparator, scale them inside `func`. Surrogates and acquisition functions can [scale them on their own](../surrogate_modeling/transforms.md).
 
 ## Read-only problem views

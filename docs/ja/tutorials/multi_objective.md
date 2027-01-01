@@ -129,7 +129,7 @@ import saealib as sl
 
 front_x, front_f = result.front()
 relaxed_x, relaxed_f = result.front(
-    sl.comparator.ParetoComparator(constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=1e-3))
+    sl.comparator.Pareto(constraint_rule=sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=1e-3))
 )
 ```
 

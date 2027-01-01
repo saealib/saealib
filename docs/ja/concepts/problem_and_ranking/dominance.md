@@ -6,7 +6,7 @@ page_type: concept
 
 # 支配判定器
 
-[sl.comparator.ParetoComparator](comparators.md)系のComparator（`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`）は、支配関係の定義そのものを`sl.comparator.dominator.Dominator`という差し替え可能なコンポーネントに委ねています。Pareto支配以外の選好関係を使いたいときは、これらのComparator本体ではなく`dominator`引数だけを差し替えればよいです。
+[sl.comparator.Pareto](comparators.md)系のComparator（`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`）は、支配関係の定義そのものを`sl.comparator.dominator.Dominator`という差し替え可能なコンポーネントに委ねています。Pareto支配以外の選好関係を使いたいときは、これらのComparator本体ではなく`dominator`引数だけを差し替えればよいです。
 
 ## Dominatorの役割
 
@@ -28,7 +28,7 @@ page_type: concept
 
 `eps`はスカラーまたはshape `(n_obj,)`の配列で指定し、全要素が正でなければなりません（そうでない場合は構築時に`ValueError`）。
 
-[sl.comparator.EpsilonDominance](comparators.md)は、`sl.comparator.ParetoComparator`の`dominator`引数に`sl.comparator.dominator.Epsilon(eps, mode)`を渡すだけの薄いラッパーです。
+[sl.comparator.EpsilonDominance](comparators.md)は、`sl.comparator.Pareto`の`dominator`引数に`sl.comparator.dominator.Epsilon(eps, mode)`を渡すだけの薄いラッパーです。
 
 ```{note}
 新しいコードでは、`sl.comparator.dominator.Pareto().dominates(...)`または`sl.comparator.dominator.Pareto().dominance_matrix(...)`を直接使ってください。
@@ -67,7 +67,7 @@ class WeightedDominator(sl.comparator.dominator.Dominator):
 
 ## 関連コンポーネント
 
-- [sl.comparator.Comparator](comparators.md)：`sl.comparator.ParetoComparator`系の`dominator`引数から`sl.comparator.dominator.Dominator`を注入する
+- [sl.comparator.Comparator](comparators.md)：`sl.comparator.Pareto`系の`dominator`引数から`sl.comparator.dominator.Dominator`を注入する
 - [NonDominatedSorter](nondominated_sorting.md)：`sl.comparator.dominator.Dominator`と対になる、フロントへの振り分け方の差し替え点
 - [Population](../observation_and_state/population.md)：`ParetoArchive`は`sl.comparator.dominator.Dominator`を使って非劣解を判定します
 

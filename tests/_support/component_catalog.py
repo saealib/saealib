@@ -21,7 +21,6 @@ from saealib import (
     CategoricalVariable,
     ComparatorWorstFallback,
     ContinuousVariable,
-    DecompositionComparator,
     DuplicateElimination,
     EqualityConstraint,
     EvaluateAll,
@@ -31,7 +30,6 @@ from saealib import (
     LowerConfidenceBound,
     MaxUncertainty,
     MeanPrediction,
-    ParetoComparator,
 )
 from saealib.acquisition import (
     EHVI,
@@ -43,6 +41,8 @@ from saealib.algorithm.deap_algorithm import DeapGenerateUpdate
 from saealib.comparator import (
     NSGA2,
     NSGA3,
+    Decomposition,
+    Pareto,
     SingleObjective,
     WeightedSum,
 )
@@ -123,10 +123,10 @@ CATALOG_BY_ROLE: dict[str, tuple[str, ...]] = {
     ),
     "algorithm": ("DeapGenerateUpdate", "GA", "PSO", "Pymoo"),
     "comparator": (
-        "DecompositionComparator",
+        "Decomposition",
         "NSGA2",
         "NSGA3",
-        "ParetoComparator",
+        "Pareto",
         "SingleObjective",
         "WeightedSum",
     ),
@@ -728,12 +728,12 @@ def build_comparator(name: str, problem: Problem) -> Any:
     if name == "weighted":
         return WeightedSum()
     if name == "pareto":
-        return ParetoComparator()
+        return Pareto()
     if name == "nsga2":
         return NSGA2()
     if name == "nsga3":
         return NSGA3(_refs(problem))
-    return DecompositionComparator(Tchebycheff(), _weights(problem))
+    return Decomposition(Tchebycheff(), _weights(problem))
 
 
 def build_initializer(name: str, size: int = 3) -> Any:

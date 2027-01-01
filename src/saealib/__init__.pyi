@@ -27,20 +27,15 @@ __all__ = [
     "CategoricalVariable",
     "CheckpointCallback",
     "CheckpointError",
-    "Comparator",
     "ComparatorWorstFallback",
     "ComparisonSurrogate",
     "ConfigurationChange",
     "ConfigurationCommittedEvent",
     "ConfigurationError",
-    "ConstraintRule",
     "ContinuousVariable",
     "Controller",
     "Crossover",
-    "Decomposition",
-    "DecompositionComparator",
     "Diagnostic",
-    "Dominator",
     "DuplicateElimination",
     "EpsilonSchedule",
     "EqualityConstraint",
@@ -81,7 +76,6 @@ __all__ = [
     "ParameterSchedule",
     "ParentSelection",
     "ParetoArchive",
-    "ParetoComparator",
     "ParetoMixin",
     "Penalty",
     "PerCandidate",
@@ -431,13 +425,7 @@ from saealib.checkpoint import (
     CheckpointCallback as CheckpointCallback,
 )
 from saealib.comparator import (
-    Comparator as Comparator,
-)
-from saealib.comparator import (
     NonDominatedSorter as NonDominatedSorter,
-)
-from saealib.comparator import (
-    ParetoComparator as ParetoComparator,
 )
 from saealib.comparator import (
     crowding_distance as crowding_distance,
@@ -455,9 +443,6 @@ from saealib.comparator import (
     spea2_fitness as spea2_fitness,
 )
 from saealib.comparator.constraint_rule import (
-    ConstraintRule as ConstraintRule,
-)
-from saealib.comparator.constraint_rule import (
     FeasibilityFirst as FeasibilityFirst,
 )
 from saealib.comparator.constraint_rule import (
@@ -465,9 +450,6 @@ from saealib.comparator.constraint_rule import (
 )
 from saealib.comparator.constraint_rule import (
     StochasticRanking as StochasticRanking,
-)
-from saealib.comparator.dominator import (
-    Dominator as Dominator,
 )
 from saealib.component import (
     runtime_parameters as runtime_parameters,
@@ -492,12 +474,6 @@ from saealib.controller import (
 )
 from saealib.crossover import (
     Crossover as Crossover,
-)
-from saealib.decomposition import (
-    Decomposition as Decomposition,
-)
-from saealib.decomposition import (
-    DecompositionComparator as DecompositionComparator,
 )
 from saealib.diagnostics import (
     Diagnostic as Diagnostic,

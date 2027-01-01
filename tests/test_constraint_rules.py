@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 
 from saealib import (
-    ConstraintRule,
     FeasibilityFirst,
     FixedSchedule,
     InequalityConstraint,
@@ -28,17 +27,16 @@ from saealib.comparator import (
     RNSGA2,
     SPEA2,
     Comparator,
+    Decomposition,
     EpsilonDominance,
     Hypervolume,
-    ParetoComparator,
+    Pareto,
     SingleObjective,
     WeightedSum,
 )
+from saealib.comparator.constraint_rule import ConstraintRule
 from saealib.component import Component, standalone
-from saealib.decomposition import (
-    DecompositionComparator,
-    Tchebycheff,
-)
+from saealib.decomposition import Tchebycheff
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.initializer import LHS
@@ -234,7 +232,7 @@ class TestExtraValueColumns:
         assert comp.compare_population(pop, 2, 1) == -1
 
     def test_extra_column_is_smaller_better_with_maximization(self) -> None:
-        comp = ParetoComparator(constraint_rule=_ViolationColumn())
+        comp = Pareto(constraint_rule=_ViolationColumn())
         pop = _population([5.0, 5.0], [10.0, 0.0])
         assert comp.sort_population(pop, direction=[1.0]).tolist() == [1, 0]
         assert comp.compare_population(pop, 1, 0, direction=[1.0]) == -1
@@ -253,12 +251,12 @@ class TestExtraValueColumns:
                 "WeightedSum",
             ),
             (
-                lambda: DecompositionComparator(
+                lambda: Decomposition(
                     Tchebycheff(),
                     np.array([0.5]),
                     constraint_rule=_ViolationColumn(),
                 ),
-                "DecompositionComparator",
+                "Decomposition",
             ),
             (
                 lambda: Hypervolume(constraint_rule=_ViolationColumn()),
@@ -1053,7 +1051,7 @@ def test_vectorized_pairwise_labels_match_the_pair_loop(n_obj: int) -> None:
     pairs = np.array([(i, j) for i in range(n) for j in range(i + 1, n)])
     comparators = [
         WeightedSum(),
-        ParetoComparator(),
+        Pareto(),
         NSGA2(),
         SPEA2(),
         Hypervolume(),
@@ -1095,11 +1093,11 @@ def test_pairwise_fast_path_requires_builtin_public_methods(
         def order(self, group):
             return super().order(group)
 
-    class CustomCompare(ParetoComparator):
+    class CustomCompare(Pareto):
         def compare(self, group, idx_a, idx_b):
             return super().compare(group, idx_a, idx_b)
 
-    class CustomPopulation(ParetoComparator):
+    class CustomPopulation(Pareto):
         def compare_population(self, population, idx_a, idx_b):  # ty: ignore[incompatible-method-override]
             return super().compare_population(population, idx_a, idx_b)
 
@@ -1247,7 +1245,7 @@ def test_problem_free_standalone_rules_match_direct_calls_and_restore_binding() 
     def two_objective_factories():
         return [
             lambda: WeightedSum(np.array([0.4, 0.6]), constraint_rule=Penalty(2.0)),
-            lambda: ParetoComparator(constraint_rule=Penalty(2.0)),
+            lambda: Pareto(constraint_rule=Penalty(2.0)),
             lambda: NSGA2(constraint_rule=Penalty(2.0)),
             lambda: SPEA2(constraint_rule=Penalty(2.0)),
             lambda: Hypervolume(constraint_rule=Penalty(2.0)),
@@ -1256,7 +1254,7 @@ def test_problem_free_standalone_rules_match_direct_calls_and_restore_binding() 
             lambda: RNSGA2(
                 np.array([[0.2, 0.4], [0.8, 0.6]]), constraint_rule=Penalty(2.0)
             ),
-            lambda: DecompositionComparator(
+            lambda: Decomposition(
                 Tchebycheff(),
                 np.array([0.5, 0.5]),
                 constraint_rule=Penalty(2.0),
@@ -1280,10 +1278,8 @@ def test_problem_free_standalone_rules_match_direct_calls_and_restore_binding() 
 
     f = np.array([[1.0, 3.0], [2.0, 1.0], [3.0, 2.0], [0.5, 4.0]])
     cv = np.array([0.0, 2.0, 0.5, 0.0])
-    direct = ParetoComparator(constraint_rule=ReadsNobj()).sort_population(
-        _population(f, cv)
-    )
-    comparator = ParetoComparator(constraint_rule=ReadsNobj())
+    direct = Pareto(constraint_rule=ReadsNobj()).sort_population(_population(f, cv))
+    comparator = Pareto(constraint_rule=ReadsNobj())
     with standalone(comparator):
         inside = comparator.sort_population(_population(f, cv))
     np.testing.assert_array_equal(inside, direct)
@@ -1292,7 +1288,7 @@ def test_problem_free_standalone_rules_match_direct_calls_and_restore_binding() 
         def apply(self, population):
             raise RuntimeError("rule failed")
 
-    comparator = ParetoComparator(constraint_rule=Raising())
+    comparator = Pareto(constraint_rule=Raising())
     rule = comparator.constraint_rule
     block_rng = np.random.default_rng(9)
     with standalone(comparator, rng=block_rng):
@@ -1361,7 +1357,7 @@ _REFERENCE_POINTS = np.array([[1.0, 0.0], [0.0, 1.0], [0.5, 0.5]])
         (1, SingleObjective),
         (1, SPEA2),
         (2, WeightedSum),
-        (2, ParetoComparator),
+        (2, Pareto),
         (2, NSGA2),
         (2, SPEA2),
         (2, Hypervolume),
@@ -1371,7 +1367,7 @@ _REFERENCE_POINTS = np.array([[1.0, 0.0], [0.0, 1.0], [0.5, 0.5]])
         (
             2,
             partial(
-                DecompositionComparator,
+                Decomposition,
                 Tchebycheff(),
                 np.array([0.5, 0.5]),
             ),

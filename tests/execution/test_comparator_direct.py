@@ -8,12 +8,11 @@ from _support.runtime_control import run_runtime_to_end
 
 from saealib import (
     GA,
-    Comparator,
     Optimizer,
     Problem,
     max_gen,
 )
-from saealib.comparator import NSGA3, SingleObjective
+from saealib.comparator import NSGA3, Comparator, SingleObjective
 from saealib.component.position import Position
 from saealib.crossover import BLXAlpha
 from saealib.diagnostics import Severity

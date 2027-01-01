@@ -39,9 +39,10 @@ from saealib.comparator import (
     RNSGA2,
     SPEA2,
     Comparator,
+    Decomposition,
     EpsilonDominance,
     Hypervolume,
-    ParetoComparator,
+    Pareto,
     SingleObjective,
     WeightedSum,
     default_comparator,
@@ -50,10 +51,7 @@ from saealib.comparator.constraint_rule import (
     FeasibilityFirst,
     Penalty,
 )
-from saealib.decomposition import (
-    DecompositionComparator,
-    Tchebycheff,
-)
+from saealib.decomposition import Tchebycheff
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.initializer import LHS
 from saealib.population import Archive, Population, PopulationAttribute
@@ -81,7 +79,7 @@ WEIGHTS = np.array([0.4, 0.6])
 COMPARATORS: dict[str, tuple[int, Any]] = {
     "SingleObjective": (1, lambda sign, **k: SingleObjective(**k)),
     "WeightedSum": (2, lambda sign, **k: WeightedSum(WEIGHTS, **k)),
-    "ParetoComparator": (2, lambda sign, **k: ParetoComparator(**k)),
+    "Pareto": (2, lambda sign, **k: Pareto(**k)),
     "NSGA2": (2, lambda sign, **k: NSGA2(**k)),
     "SPEA2": (2, lambda sign, **k: SPEA2(**k)),
     "Hypervolume": (2, lambda sign, **k: Hypervolume(**k)),
@@ -96,9 +94,9 @@ COMPARATORS: dict[str, tuple[int, Any]] = {
             np.array([[0.2, 0.4]]) if sign > 0 else np.array([[0.8, 0.6]]), **k
         ),
     ),
-    "DecompositionComparator": (
+    "Decomposition": (
         2,
-        lambda sign, **k: DecompositionComparator(Tchebycheff(), WEIGHTS, **k),
+        lambda sign, **k: Decomposition(Tchebycheff(), WEIGHTS, **k),
     ),
 }
 ACQUISITIONS: dict[str, tuple[int, Any]] = {
@@ -226,7 +224,7 @@ def test_an_acquisition_refuses_a_direction(name: str) -> None:
     "build",
     (
         lambda: SingleObjective(-1.0),
-        lambda: ParetoComparator(np.array([-1.0, 1.0])),
+        lambda: Pareto(np.array([-1.0, 1.0])),
         lambda: NSGA3(REFS, np.array([-1.0, 1.0])),
         lambda: default_comparator(1, np.array([-1.0])),  # ty: ignore[too-many-positional-arguments]
         lambda: MeanPrediction(None, None, np.array([1.0])),
@@ -490,7 +488,7 @@ def test_a_decomposition_override_without_direction_reaches_its_rule() -> None:
             seen.append(self.direction.tolist())
             return super().apply(population)
 
-    class Delegating(DecompositionComparator):
+    class Delegating(Decomposition):
         def sort_population(self, population):  # ty: ignore[incompatible-method-override]
             return super().sort_population(population)
 
@@ -498,7 +496,7 @@ def test_a_decomposition_override_without_direction_reaches_its_rule() -> None:
     comparator = Delegating(Tchebycheff(), WEIGHTS, constraint_rule=Rule())
     f = _values(2)
     order = comparator.sort_population(_population(f), direction=[1, 1])
-    plain = DecompositionComparator(Tchebycheff(), WEIGHTS)
+    plain = Decomposition(Tchebycheff(), WEIGHTS)
     assert order.tolist() == plain.sort_population(_population(-f)).tolist()
     assert seen == [[1.0, 1.0]]
 
@@ -710,7 +708,7 @@ def test_comparator_weights_follow_the_rules_of_the_acquisitions(weights: Any) -
     for build in (
         MeanPrediction,
         WeightedSum,
-        lambda w: DecompositionComparator(Tchebycheff(), w),
+        lambda w: Decomposition(Tchebycheff(), w),
     ):
         with pytest.raises(ValidationError, match="weights must hold one finite"):
             build(weights)
@@ -720,7 +718,7 @@ def test_comparator_weights_follow_the_rules_of_the_acquisitions(weights: Any) -
     "build",
     (
         WeightedSum,
-        lambda weights: DecompositionComparator(Tchebycheff(), weights),
+        lambda weights: Decomposition(Tchebycheff(), weights),
     ),
 )
 def test_comparator_weights_are_copied_and_checked_again(build: Any) -> None:
@@ -877,7 +875,7 @@ def test_a_result_ranks_in_the_direction_of_its_problem(name: str, sign: float) 
     criterion = make(1.0)
     first = make(1.0).sort_population(_population(f), direction=direction)[0]
     np.testing.assert_array_equal(result.best(criterion)[1], f[first])
-    front = result.front(ParetoComparator())[1]
+    front = result.front(Pareto())[1]
     dominated = np.array(
         [(np.all(f * sign >= g * sign, axis=1)).sum() > 1 for g in f], dtype=bool
     )

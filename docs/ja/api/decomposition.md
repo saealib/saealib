@@ -26,13 +26,3 @@ related_layers: [layer3]
    saealib.decomposition.Tchebycheff
    saealib.decomposition.PBI
 ```
-
-## Comparator
-
-```{eval-rst}
-.. autosummary::
-   :toctree: _autosummary
-   :nosignatures:
-
-   saealib.decomposition.DecompositionComparator
-```

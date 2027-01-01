@@ -103,7 +103,7 @@ import saealib as sl
 
 best_x, best_f = result.best()
 front_x, front_f = result.front()
-custom_x, custom_f = result.best(sl.comparator.ParetoComparator())
+custom_x, custom_f = result.best(sl.comparator.Pareto())
 ```
 
 `result.ctx` is the complete `OptimizationState`.

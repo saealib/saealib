@@ -6,7 +6,7 @@ page_type: concept
 
 # NonDominatedSorter
 
-Comparators in the [sl.comparator.ParetoComparator](comparators.md) family (`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`) delegate sorting the population into fronts to `sorter`, a swappable argument.
+Comparators in the [sl.comparator.Pareto](comparators.md) family (`sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`) delegate sorting the population into fronts to `sorter`, a swappable argument.
 Where [sl.comparator.dominator.Dominator](dominance.md) handles "the definition of the dominance relation between two points," `sorter` is a second, independent swap axis: "how to use that dominance relation to assign individuals to fronts."
 
 ## NonDominatedSorter's role
@@ -69,12 +69,12 @@ def logged_non_dominated_sort(f, direction=None, *, dominator=None):
     return non_dominated_sort(f, direction, dominator=dominator)
 ```
 
-Passing it as `sl.comparator.ParetoComparator(sorter=logged_non_dominated_sort, ...)` lets you swap the sorting scheme without changing an existing `sl.comparator.Comparator` implementation.
+Passing it as `sl.comparator.Pareto(sorter=logged_non_dominated_sort, ...)` lets you swap the sorting scheme without changing an existing `sl.comparator.Comparator` implementation.
 
 ## Related components
 
 - [sl.comparator.dominator.Dominator](dominance.md): The definition of the dominance relation between two points, paired with `sorter`
-- [sl.comparator.Comparator](comparators.md): The `sl.comparator.ParetoComparator` family of Comparators, which have a `sorter` argument
+- [sl.comparator.Comparator](comparators.md): The `sl.comparator.Pareto` family of Comparators, which have a `sorter` argument
 
 ## References
 

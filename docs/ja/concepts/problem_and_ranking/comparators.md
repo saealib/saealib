@@ -100,7 +100,7 @@ print(comparator.sort_population(population, direction=[+1]))  # [2 0 1]
 |---|---|
 | `sl.comparator.SingleObjective` | 単一目的問題 |
 | `sl.comparator.WeightedSum` | 重み付き線形結合によるスカラー化。単一目的と多目的の両方に対応 |
-| `sl.comparator.ParetoComparator` | 支配関係だけでランク付け（混雑度などの副次的指標なし） |
+| `sl.comparator.Pareto` | 支配関係だけでランク付け（混雑度などの副次的指標なし） |
 | `sl.comparator.NSGA2` | Paretoランク + 混雑度距離 {cite}`deb2002nsga2` |
 | `sl.comparator.SPEA2` | 個体群全体に依存するSPEA2適応度 {cite}`zitzler2001spea2` |
 | `sl.comparator.Hypervolume` | フロントランク + 排他的HV寄与度（SMS-EMOA方式） {cite}`beume2007smsemoa` |
@@ -113,10 +113,10 @@ print(comparator.sort_population(population, direction=[+1]))  # [2 0 1]
 `weights`は各目的の重要度で、[獲得関数](../surrogate_modeling/acquisition_functions.md)の`weights`と同じ規則に従います。目的ごとに1つの、有限で負でない値を渡し、少なくとも1つは正の値にします。重みが`0`の目的は無視し、`weights`を省略すると全目的を等しく扱います。
 緩和の許容幅`eps_cv`は制約規則が持ちます。`sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=0.0)`の既定は`0.0`なので、`cv == 0`が実行可能を表します。`sl.controller.EpsilonSchedule`は毎世代`comparator.constraint_rule.eps_cv`を書き込み、その規則は`eps_cv`を宣言している必要があります。`eps_cv`は比較器を作るときに規則へ渡します。規則が段と比較値を決めるため、規則の引数を変えると比較器のキャッシュの鍵も変わります。
 
-`sl.comparator.ParetoComparator(*, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)`は、各段の中で支配関係のみにより個体群をランク付けします。
+`sl.comparator.Pareto(*, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)`は、各段の中で支配関係のみにより個体群をランク付けします。
 `sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`の共通基底であり、具象クラスとして単独でも使えます。
 `dominator`引数は[sl.comparator.dominator.Dominator](dominance.md)、`sorter`引数は[NonDominatedSorter](nondominated_sorting.md)を注入する差し替え点で、互いに独立した軸です。
-`sl.comparator.NSGA2`は、`sl.comparator.ParetoComparator`に混雑度距離による副次的な順位付けを加えます。
+`sl.comparator.NSGA2`は、`sl.comparator.Pareto`に混雑度距離による副次的な順位付けを加えます。
 ランキングは1つのオブジェクトとして`Population`のキャッシュ（`get_cache`/`set_cache`）に比較器の順序基準全体を鍵として保存され、個体群または基準が変更されるまで世代内で使い回されます。
 
 ### 個体群相対的なComparator
@@ -142,8 +142,8 @@ print(comparator.sort_population(population, direction=[+1]))  # [2 0 1]
 ニッチの同点選択に使う乱数ストリームは`seed=`で制御でき、省略時は実行がストリームを供給します。
 `sl.comparator.NSGA3`とは異なり、`sl.comparator.RNSGA2(reference_points, epsilon=0.001, *, ...)`は参照点が単体シンプレックス上にある必要はなく、ユーザーが望む目的関数値（aspiration point）をそのまま指定できます。
 `epsilon`は、同じ参照点に近い解同士を間引くε-clearingの半径です。
-`sl.comparator.EpsilonDominance(eps, mode="additive", *, ...)`は、`sl.comparator.ParetoComparator`の`dominator`を[sl.comparator.dominator.Epsilon](dominance.md)に差し替えるだけの薄いラッパーです。
-[sl.decomposition.DecompositionComparator](decomposition.md)は、MOEA/D風のスカラー化によるランク付けを行うComparatorです。
+`sl.comparator.EpsilonDominance(eps, mode="additive", *, ...)`は、`sl.comparator.Pareto`の`dominator`を[sl.comparator.dominator.Epsilon](dominance.md)に差し替えるだけの薄いラッパーです。
+[sl.comparator.Decomposition](decomposition.md)は、MOEA/D風のスカラー化によるランク付けを行うComparatorです。
 詳細はそちらのページで扱います。
 
 ## 独自Comparatorの実装方法
@@ -197,9 +197,9 @@ print(len(state.archive))
 
 ## 関連コンポーネント
 
-- [sl.comparator.dominator.Dominator](dominance.md): `sl.comparator.ParetoComparator`系の`dominator`引数
-- [NonDominatedSorter](nondominated_sorting.md): `sl.comparator.ParetoComparator`系の`sorter`引数
-- [sl.decomposition.Decomposition](decomposition.md): `sl.decomposition.DecompositionComparator`が使うスカラー化関数
+- [sl.comparator.dominator.Dominator](dominance.md): `sl.comparator.Pareto`系の`dominator`引数
+- [NonDominatedSorter](nondominated_sorting.md): `sl.comparator.Pareto`系の`sorter`引数
+- [sl.decomposition.Decomposition](decomposition.md): `sl.comparator.Decomposition`が使うスカラー化関数
 - [Problem](problem.md): 生の目的値・制約値の評価と、comparatorを`Optimizer`が持つ理由
 - [sl.parent_selection.ParentSelection](../search_algorithms/parent_selection.md) / [sl.survivor_selection.SurvivorSelection](../search_algorithms/survivor_selection.md): `sl.comparator.Comparator`を使って個体を選択するオペレーター
 - [Population](../observation_and_state/population.md): `get_required_attrs`が拡張する`PopulationAttribute`スキーマ
@@ -209,7 +209,7 @@ print(len(state.archive))
 - {py:class}`sl.comparator.Comparator`
 - {py:class}`saealib.comparator.SingleObjective`
 - {py:class}`saealib.comparator.WeightedSum`
-- {py:class}`sl.comparator.ParetoComparator`
+- {py:class}`sl.comparator.Pareto`
 - {py:class}`saealib.comparator.NSGA2`
 - {py:class}`saealib.comparator.SPEA2`
 - {py:class}`saealib.comparator.Hypervolume`

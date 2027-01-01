@@ -18,7 +18,6 @@ from saealib import (
     BoundReinit,
     MeanPrediction,
     Optimizer,
-    ParetoComparator,
     Population,
     PopulationAttribute,
     ProbabilityOfFeasibility,
@@ -35,6 +34,7 @@ from saealib.acquisition import (
 )
 from saealib.comparator import (
     NSGA3,
+    Pareto,
     SingleObjective,
 )
 from saealib.component import Component, updates
@@ -557,14 +557,14 @@ def test_single_objective_comparator_matches_direct_call_without_a_problem() -> 
 
 def test_comparator_argument_direction_wins_over_the_standalone_problem() -> None:
     f = np.array([[1.0, 2.0], [3.0, 0.5], [2.0, 1.0]])
-    direct = ParetoComparator().sort_population(_population(f), direction=[1.0, -1.0])
-    with standalone(ParetoComparator(), problem=_problem([-1.0, -1.0])) as comparator:
+    direct = Pareto().sort_population(_population(f), direction=[1.0, -1.0])
+    with standalone(Pareto(), problem=_problem([-1.0, -1.0])) as comparator:
         by_argument = comparator.sort_population(_population(f), direction=[1.0, -1.0])
         by_problem = comparator.sort_population(_population(f))
     np.testing.assert_array_equal(by_argument, direct)
     np.testing.assert_array_equal(
         by_problem,
-        ParetoComparator().sort_population(_population(f), direction=[-1.0, -1.0]),
+        Pareto().sort_population(_population(f), direction=[-1.0, -1.0]),
     )
 
 
@@ -761,7 +761,7 @@ def test_comparator_keeps_the_last_direction_inside_a_problem_free_block(
     optimizer = Optimizer(
         _problem([1.0, -1.0]),
         strategy=Direct(algorithm=_ga()),
-        comparator=ParetoComparator(),
+        comparator=Pareto(),
         initializer=Random(2, 2),
         termination=max_steps(1),
     )
@@ -774,9 +774,7 @@ def test_comparator_keeps_the_last_direction_inside_a_problem_free_block(
     np.testing.assert_array_equal(inside, direct)
     assert (
         inside.tolist()
-        == ParetoComparator()
-        .sort_population(_population(f), direction=[1.0, -1.0])
-        .tolist()
+        == Pareto().sort_population(_population(f), direction=[1.0, -1.0]).tolist()
     )
 
 

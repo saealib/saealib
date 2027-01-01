@@ -101,7 +101,7 @@ A comparator that holds another comparator passes `direction=self.direction` on.
 |---|---|
 | `sl.comparator.SingleObjective` | Single-objective problems |
 | `sl.comparator.WeightedSum` | Scalarization via weighted linear combination. Works for both single- and multi-objective |
-| `sl.comparator.ParetoComparator` | Ranks by dominance relation only (no secondary metric such as crowding) |
+| `sl.comparator.Pareto` | Ranks by dominance relation only (no secondary metric such as crowding) |
 | `sl.comparator.NSGA2` | Pareto rank + crowding distance {cite}`deb2002nsga2` |
 | `sl.comparator.SPEA2` | SPEA2 fitness, which depends on the entire population {cite}`zitzler2001spea2` |
 | `sl.comparator.Hypervolume` | Front rank + exclusive HV contribution (SMS-EMOA style) {cite}`beume2007smsemoa` |
@@ -116,11 +116,11 @@ A comparator that holds another comparator passes `direction=self.direction` on.
 
 The relaxation tolerance `eps_cv` belongs to the constraint rule: `sl.comparator.constraint_rule.FeasibilityFirst(eps_cv=0.0)` defaults to `0.0`, so `cv == 0` marks a feasible solution. `sl.controller.EpsilonSchedule` writes `comparator.constraint_rule.eps_cv` at every commit point, and that rule must declare `eps_cv`. Pass `eps_cv` to the rule when the comparator is constructed. A rule decides the tiers and values, so changing its parameters changes the comparator's cache key.
 
-`sl.comparator.ParetoComparator(*, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)` ranks the population by dominance relation alone inside each rule tier.
+`sl.comparator.Pareto(*, eps_obj=1e-6, sorter=non_dominated_sort, dominator=None, constraint_rule=None)` ranks the population by dominance relation alone inside each rule tier.
 It's the common base of `sl.comparator.NSGA2`/`sl.comparator.Hypervolume`/`sl.comparator.NSGA3`/`sl.comparator.RNSGA2`/`sl.comparator.EpsilonDominance`, and can also be used standalone as a concrete class.
 The `dominator` argument injects a [sl.comparator.dominator.Dominator](dominance.md) and the `sorter` argument injects a [NonDominatedSorter](nondominated_sorting.md) — independent swap points from each other.
 
-`sl.comparator.NSGA2` adds secondary ranking by crowding distance on top of `sl.comparator.ParetoComparator`.
+`sl.comparator.NSGA2` adds secondary ranking by crowding distance on top of `sl.comparator.Pareto`.
 The ranking is stored as one object in `Population`'s cache (`get_cache`/`set_cache`) under the comparator's full ordering criterion and reused within the generation until the population or criterion changes.
 
 ### Population-relative Comparators
@@ -149,9 +149,9 @@ Pass `seed=` to control the random stream used for niche tie-breaking; when omit
 Unlike `sl.comparator.NSGA3`, `sl.comparator.RNSGA2(reference_points, epsilon=0.001, *, ...)` doesn't require the reference points to lie on the unit simplex — you can specify the objective values you actually want (an aspiration point) directly.
 `epsilon` is the radius of the ε-clearing that thins out solutions close to the same reference point.
 
-`sl.comparator.EpsilonDominance(eps, mode="additive", *, ...)` is a thin wrapper that simply swaps `sl.comparator.ParetoComparator`'s `dominator` for an [sl.comparator.dominator.Epsilon](dominance.md).
+`sl.comparator.EpsilonDominance(eps, mode="additive", *, ...)` is a thin wrapper that simply swaps `sl.comparator.Pareto`'s `dominator` for an [sl.comparator.dominator.Epsilon](dominance.md).
 
-[sl.decomposition.DecompositionComparator](decomposition.md) is a Comparator that ranks using MOEA/D-style scalarization.
+[sl.comparator.Decomposition](decomposition.md) is a Comparator that ranks using MOEA/D-style scalarization.
 See that page for details.
 
 ## Implementing a custom Comparator
@@ -209,9 +209,9 @@ print(len(state.archive))
 
 ## Related components
 
-- [sl.comparator.dominator.Dominator](dominance.md): The `dominator` argument of the `sl.comparator.ParetoComparator` family
-- [NonDominatedSorter](nondominated_sorting.md): The `sorter` argument of the `sl.comparator.ParetoComparator` family
-- [sl.decomposition.Decomposition](decomposition.md): The scalarization functions used by `sl.decomposition.DecompositionComparator`
+- [sl.comparator.dominator.Dominator](dominance.md): The `dominator` argument of the `sl.comparator.Pareto` family
+- [NonDominatedSorter](nondominated_sorting.md): The `sorter` argument of the `sl.comparator.Pareto` family
+- [sl.decomposition.Decomposition](decomposition.md): The scalarization functions used by `sl.comparator.Decomposition`
 - [Problem](problem.md): Raw objective and constraint evaluation, and why comparator lives on `Optimizer`
 - [sl.parent_selection.ParentSelection](../search_algorithms/parent_selection.md) / [sl.survivor_selection.SurvivorSelection](../search_algorithms/survivor_selection.md): Operators that use `sl.comparator.Comparator` to select individuals
 - [Population](../observation_and_state/population.md): The `PopulationAttribute` schema that `get_required_attrs` extends
@@ -221,7 +221,7 @@ print(len(state.archive))
 - {py:class}`sl.comparator.Comparator`
 - {py:class}`saealib.comparator.SingleObjective`
 - {py:class}`saealib.comparator.WeightedSum`
-- {py:class}`sl.comparator.ParetoComparator`
+- {py:class}`sl.comparator.Pareto`
 - {py:class}`saealib.comparator.NSGA2`
 - {py:class}`saealib.comparator.SPEA2`
 - {py:class}`saealib.comparator.Hypervolume`

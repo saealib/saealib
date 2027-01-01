@@ -6,8 +6,8 @@ page_type: concept
 
 # Decomposition
 
-`sl.decomposition.DecompositionComparator` delegates aggregating multiple objectives into a single scalar value to `sl.decomposition.Decomposition`, a swappable component.
-Approaches like MOEA/D {cite}`zhang2007moead`, which guide the search using a per-subproblem weight vector, are realized by combining `sl.decomposition.Decomposition` with `sl.decomposition.DecompositionComparator`.
+`sl.comparator.Decomposition` delegates aggregating multiple objectives into a single scalar value to `sl.decomposition.Decomposition`, a swappable component.
+Approaches like MOEA/D {cite}`zhang2007moead`, which guide the search using a per-subproblem weight vector, are realized by combining `sl.decomposition.Decomposition` with `sl.comparator.Decomposition`.
 
 ## Decomposition's role
 
@@ -15,7 +15,7 @@ Approaches like MOEA/D {cite}`zhang2007moead`, which guide the search using a pe
 `f` is a matrix of objective values with shape `(N, n_obj)`, `weights` is a non-negative weight vector with shape `(n_obj,)`, and `ideal_point` is the ideal point with shape `(n_obj,)`; it returns a scalar score with shape `(N,)`.
 Scores are unified under the convention that lower is better.
 
-`f` is passed already in a minimization frame, with the caller's `sl.decomposition.DecompositionComparator` having already applied the `direction` conversion.
+`f` is passed already in a minimization frame, with the caller's `sl.comparator.Decomposition` having already applied the `direction` conversion.
 When implementing a custom `sl.decomposition.Decomposition`, you don't need to apply the `direction` conversion again inside `aggregate`.
 
 ## Built-in Decompositions
@@ -34,9 +34,11 @@ All of these are based on the MOEA/D paper {cite}`zhang2007moead`.
 A larger value applies a stronger penalty to solutions that deviate from the weight vector's direction.
 `theta=5.0` is the default in {cite}`zhang2007moead`.
 
-## DecompositionComparator
+## Comparator
 
-`sl.decomposition.DecompositionComparator(decomposition, weights, ideal_point=None, *, eps_obj=1e-6, constraint_rule=None)` implements MOEA/D-style ranking as a subclass of [sl.comparator.Comparator](comparators.md); the constraint rule handles feasibility tiers.
+`sl.comparator.Decomposition` is the comparator; `sl.decomposition.Decomposition` is the scalarization component it ranks with.
+
+`sl.comparator.Decomposition(decomposition, weights, ideal_point=None, *, eps_obj=1e-6, constraint_rule=None)` implements MOEA/D-style ranking as a subclass of [sl.comparator.Comparator](comparators.md); the constraint rule handles feasibility tiers.
 
 The ordering rule prioritizes feasibility (feasibility-first {cite}`deb2000feasibility`), then sorts by ascending aggregated score.
 
@@ -72,7 +74,7 @@ Since `f` is passed already converted to a minimization frame, this implementati
 
 ## Related components
 
-- [sl.comparator.Comparator](comparators.md): The base class `sl.decomposition.DecompositionComparator` inherits from
+- [sl.comparator.Comparator](comparators.md): The base class `sl.comparator.Decomposition` inherits from
 - [Problem](problem.md): The `direction`/`weights` role split
 
 ## References
@@ -81,4 +83,4 @@ Since `f` is passed already converted to a minimization frame, this implementati
 - {py:class}`saealib.decomposition.WeightedSum`
 - {py:class}`saealib.decomposition.Tchebycheff`
 - {py:class}`saealib.decomposition.PBI`
-- {py:class}`sl.decomposition.DecompositionComparator`
+- {py:class}`sl.comparator.Decomposition`

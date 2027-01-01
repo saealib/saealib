@@ -6,14 +6,14 @@ page_type: concept
 
 # Decomposition
 
-`sl.decomposition.DecompositionComparator`は、複数目的を1つのスカラー値へ集約する処理を、`sl.decomposition.Decomposition`という差し替え可能なコンポーネントに委ねています。
-MOEA/D{cite}`zhang2007moead`のようにサブ問題ごとの重みベクトルで探索を誘導する方式は、`sl.decomposition.Decomposition`と`sl.decomposition.DecompositionComparator`を組み合わせて実現します。
+`sl.comparator.Decomposition`は、複数目的を1つのスカラー値へ集約する処理を、`sl.decomposition.Decomposition`という差し替え可能なコンポーネントに委ねています。
+MOEA/D{cite}`zhang2007moead`のようにサブ問題ごとの重みベクトルで探索を誘導する方式は、`sl.decomposition.Decomposition`と`sl.comparator.Decomposition`を組み合わせて実現します。
 
 ## Decompositionの役割
 
 `sl.decomposition.Decomposition`が実装する必要があるメソッドは`aggregate(f, weights, ideal_point) -> np.ndarray`の1つだけです。`f`は形状`(N, n_obj)`の目的値行列、`weights`は形状`(n_obj,)`の非負の重みベクトル、`ideal_point`は形状`(n_obj,)`の理想点であり、形状`(N,)`のスカラー値を返します。スコアは低いほど良いという規約に統一されています。
 
-`f`は、呼び出し側の`sl.decomposition.DecompositionComparator`が`direction`変換を適用済みの、最小化フレームである前提で渡されます。
+`f`は、呼び出し側の`sl.comparator.Decomposition`が`direction`変換を適用済みの、最小化フレームである前提で渡されます。
 独自の`sl.decomposition.Decomposition`を実装する際、`aggregate`の内部で改めて`direction`変換をする必要はありません。
 
 ## 組み込みDecomposition
@@ -32,9 +32,11 @@ MOEA/D{cite}`zhang2007moead`のようにサブ問題ごとの重みベクトル�
 値が大きいほど、重みベクトルの方向から外れた解に強いペナルティがかかります。
 `theta=5.0`は{cite}`zhang2007moead`の既定値です。
 
-## DecompositionComparator
+## 比較器
 
-`sl.decomposition.DecompositionComparator(decomposition, weights, ideal_point=None, *, eps_obj=1e-6, constraint_rule=None)`は、[sl.comparator.Comparator](comparators.md)のサブクラスとしてMOEA/D風の順位付けを実装します。実行可能性の段は制約規則が扱います。
+`sl.comparator.Decomposition`は比較器で、`sl.decomposition.Decomposition`は比較に使うスカラー化の部品です。
+
+`sl.comparator.Decomposition(decomposition, weights, ideal_point=None, *, eps_obj=1e-6, constraint_rule=None)`は、[sl.comparator.Comparator](comparators.md)のサブクラスとしてMOEA/D風の順位付けを実装します。実行可能性の段は制約規則が扱います。
 
 順序付けの規則は、実行可能性を優先（実行可能性優先{cite}`deb2000feasibility`）した上で、集約スコアの昇順で並べます。
 
@@ -71,7 +73,7 @@ class WeightedProductDecomposition(sl.decomposition.Decomposition):
 
 ## 関連コンポーネント
 
-- [sl.comparator.Comparator](comparators.md)：`sl.decomposition.DecompositionComparator`が継承する基底クラス
+- [sl.comparator.Comparator](comparators.md)：`sl.comparator.Decomposition`が継承する基底クラス
 - [Problem](problem.md)：`direction`/`weights`の役割分担
 
 ## 参照
@@ -80,4 +82,4 @@ class WeightedProductDecomposition(sl.decomposition.Decomposition):
 - {py:class}`saealib.decomposition.WeightedSum`
 - {py:class}`saealib.decomposition.Tchebycheff`
 - {py:class}`saealib.decomposition.PBI`
-- {py:class}`sl.decomposition.DecompositionComparator`
+- {py:class}`sl.comparator.Decomposition`

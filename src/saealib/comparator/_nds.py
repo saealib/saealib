@@ -422,10 +422,11 @@ def spea2_fitness(
         Per-objective optimization direction: ``+1`` = maximize,
         ``-1`` = minimize.  ``None`` defaults to minimization for all
         objectives.  Passed directly to the dominator (same convention as
-        :class:`ParetoComparator`).
+        :class:`~saealib.comparator.Pareto`).
     dominator : Dominator or None
         Dominance predicate used to build the dominance matrix.  ``None``
-        defaults to :class:`Pareto` (standard Pareto dominance).
+        defaults to :class:`~saealib.comparator.dominator.Pareto`
+        (standard Pareto dominance).
 
     Returns
     -------

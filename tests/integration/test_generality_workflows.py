@@ -8,7 +8,6 @@ from saealib import (
     BatchExpectedImprovement,
     Evaluator,
     Optimizer,
-    ParetoComparator,
     PredictionChannel,
     Problem,
     ReplicateSummary,
@@ -18,6 +17,7 @@ from saealib import (
 )
 from saealib.acquisition import EHVI
 from saealib.callback import PostEvaluationRequestEvent
+from saealib.comparator import Pareto
 from saealib.evaluator import (
     Async,
     EvaluationRequest,
@@ -350,7 +350,7 @@ def test_public_runtime_invokes_ehvi_acquisition(
         ),
         initializer=LHS(6, 4, seed=5),
         termination=max_fe(8),
-        comparator=ParetoComparator(),
+        comparator=Pareto(),
     )
     optimizer.with_transform(x=None)
     with checked_runtime(optimizer, seed=5) as runtime:

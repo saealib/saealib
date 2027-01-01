@@ -37,7 +37,6 @@ from saealib.comparator import (
     Comparator,
     EpsilonDominance,
     Hypervolume,
-    ParetoComparator,
     SingleObjective,
 )
 from saealib.comparator._comparator import _normalize_objectives
@@ -48,7 +47,6 @@ from saealib.comparator.dominator import (
 )
 from saealib.decomposition import (
     Decomposition,
-    DecompositionComparator,
     Tchebycheff,
 )
 from saealib.exceptions import ValidationError
@@ -536,24 +534,24 @@ class TestSingleObjectiveComparator:
 
 
 # ===========================================================================
-# ParetoComparator Tests
+# _sl_comparator.Pareto Tests
 # ===========================================================================
-class TestParetoComparator:
-    """Tests for ParetoComparator (non-dominated sorting, no crowding distance)."""
+class TestPareto:
+    """Tests for _sl_comparator.Pareto (non-dominated sorting, no crowding distance)."""
 
     def test_is_subclass_of_comparator(self) -> None:
-        from saealib import Comparator
+        from saealib.comparator import Comparator
 
-        assert issubclass(ParetoComparator, Comparator)
+        assert issubclass(_sl_comparator.Pareto, Comparator)
 
     def test_nsga2_is_subclass_of_pareto(self) -> None:
-        assert issubclass(NSGA2, ParetoComparator)
+        assert issubclass(NSGA2, _sl_comparator.Pareto)
 
     def test_sort_population_first_front_first(self) -> None:
         """Non-dominated solutions (front 0) appear before dominated ones."""
         f = np.array([[0.0, 3.0], [3.0, 0.0], [2.0, 2.0]])
         pop = _make_pop(f)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         order = comp.sort_population(pop)
         assert set(order[:2]) == {0, 1}
         assert order[2] == 2
@@ -563,7 +561,7 @@ class TestParetoComparator:
         f = np.array([[10.0, 10.0], [0.0, 0.0], [1.0, 1.0]])
         cv = np.array([1.0, 0.0, 0.0])
         pop = _make_pop(f, cv)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         order = comp.sort_population(pop)
         assert order[-1] == 0
 
@@ -572,15 +570,15 @@ class TestParetoComparator:
         f = np.array([[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]])
         cv = np.array([2.0, 0.5, 1.0])
         pop = _make_pop(f, cv)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         order = comp.sort_population(pop)
         assert list(order) == [1, 2, 0]
 
     def test_sort_population_cached_by_criterion(self) -> None:
-        """ParetoComparator caches its order under the comparator criterion."""
+        """_sl_comparator.Pareto caches its order under the comparator criterion."""
         f = np.array([[0.0, 1.0], [1.0, 0.0]])
         pop = _make_pop(f)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         comp.sort_population(pop)
         assert pop.get_cache(comp._ranking_key()) is not None
 
@@ -588,7 +586,7 @@ class TestParetoComparator:
         """NaN objective rows are placed last within the feasible block."""
         f = np.array([[0.0, 0.0], [np.nan, np.nan], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         order = comp.sort_population(pop)
         assert order[0] == 0
         assert order[-1] == 1
@@ -596,26 +594,26 @@ class TestParetoComparator:
     def test_sort_population_output_is_int_array(self) -> None:
         f = np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])
         pop = _make_pop(f)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         order = comp.sort_population(pop)
         assert np.issubdtype(order.dtype, np.integer)
 
     def test_compare_population_a_dominates_b(self) -> None:
         f = np.array([[0.0, 0.0], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         assert comp.compare_population(pop, 0, 1) == -1
 
     def test_compare_population_b_dominates_a(self) -> None:
         f = np.array([[1.0, 1.0], [0.0, 0.0]])
         pop = _make_pop(f)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         assert comp.compare_population(pop, 0, 1) == 1
 
     def test_compare_population_non_dominated(self) -> None:
         f = np.array([[0.0, 1.0], [1.0, 0.0]])
         pop = _make_pop(f)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         assert comp.compare_population(pop, 0, 1) == 0
 
     def test_compare_infeasible_vs_feasible(self) -> None:
@@ -623,27 +621,27 @@ class TestParetoComparator:
         f = np.array([[0.0, 0.0], [100.0, 100.0]])
         cv = np.array([1.0, 0.0])
         pop = _make_pop(f, cv)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         assert comp.compare_population(pop, 0, 1) == 1
 
     def test_compare_both_infeasible_lower_cv_wins(self) -> None:
         f = np.array([[0.0, 0.0], [0.0, 0.0]])
         cv = np.array([0.5, 2.0])
         pop = _make_pop(f, cv)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         assert comp.compare_population(pop, 0, 1) == -1
 
     def test_weights_direction_affects_ranking(self) -> None:
         """direction sign determines optimization direction."""
         f = np.array([[3.0, 3.0], [1.0, 1.0]])
         pop = _make_pop(f)
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         assert comp.sort_population(pop)[0] == 1  # [1,1] wins under minimization
         assert comp.sort_population(pop, direction=[1.0, 1.0])[0] == 0
 
     def test_no_direction_defaults_to_none(self) -> None:
         """Without direction, comparator.direction is None (all-minimize)."""
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         assert comp.direction is None
 
 
@@ -802,7 +800,7 @@ class TestComparatorDefaultRankingHooks:
                 id="weighted-sum",
             ),
             pytest.param(
-                lambda: ParetoComparator(),
+                lambda: _sl_comparator.Pareto(),
                 lambda: _make_pop(np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])),
                 id="pareto",
             ),
@@ -866,7 +864,7 @@ class TestComparatorDefaultRankingHooks:
         for cls in (
             SingleObjective,
             _sl_comparator.WeightedSum,
-            ParetoComparator,
+            _sl_comparator.Pareto,
             NSGA2,
             SPEA2,
             Hypervolume,
@@ -1081,9 +1079,9 @@ class TestNonDominatedSorterInjection:
     # 1. Spy: verifies the injected sorter is called with the right arguments
     # -----------------------------------------------------------------------
     def test_pareto_comparator_calls_injected_sorter(self) -> None:
-        """ParetoComparator.sort_population invokes the injected sorter."""
+        """_sl_comparator.Pareto.sort_population invokes the injected sorter."""
         call_log, spy = self._make_spy_sorter()
-        comp = ParetoComparator(sorter=spy)
+        comp = _sl_comparator.Pareto(sorter=spy)
 
         f = np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])
         pop = _make_pop(f)
@@ -1112,7 +1110,7 @@ class TestNonDominatedSorterInjection:
     def test_spy_receives_feasible_subset_only(self) -> None:
         """The sorter only receives the feasible-individual rows."""
         call_log, spy = self._make_spy_sorter()
-        comp = ParetoComparator(sorter=spy)
+        comp = _sl_comparator.Pareto(sorter=spy)
 
         # idx=2 is infeasible
         f = np.array([[0.0, 1.0], [1.0, 0.0], [99.0, 99.0]])
@@ -1143,7 +1141,7 @@ class TestNonDominatedSorterInjection:
     # 2. Alternate sorter: honors the ranks/fronts returned by the injected sorter
     # -----------------------------------------------------------------------
     def test_pareto_comparator_honors_injected_ranks(self) -> None:
-        """ParetoComparator.sort_population respects ranks from the injected sorter.
+        """`_sl_comparator.Pareto` sorts by the injected ranks.
 
         We inject a sorter that inverts the natural ranking so that the
         *worst* objective point is declared front-0.
@@ -1164,7 +1162,7 @@ class TestNonDominatedSorterInjection:
             fronts = [[i] for i in range(n - 1, -1, -1)]
             return ranks, fronts
 
-        comp = ParetoComparator(sorter=inverted_sorter)
+        comp = _sl_comparator.Pareto(sorter=inverted_sorter)
         pop = _make_pop(f)
         order = comp.sort_population(pop)
 
@@ -1198,7 +1196,7 @@ class TestNonDominatedSorterInjection:
     # -----------------------------------------------------------------------
     def test_default_sorter_is_non_dominated_sort(self) -> None:
         """When sorter is not specified, non_dominated_sort is used (default)."""
-        comp = ParetoComparator()
+        comp = _sl_comparator.Pareto()
         assert comp.sorter is non_dominated_sort
 
     def test_nsga2_default_sorter_is_non_dominated_sort(self) -> None:
@@ -1214,7 +1212,7 @@ class TestNonDominatedSorterInjection:
     def test_non_dominated_sort_satisfies_protocol(self) -> None:
         """non_dominated_sort can be passed wherever NonDominatedSorter is expected."""
         # Passing the free function as the sorter kwarg should not raise.
-        comp = ParetoComparator(sorter=non_dominated_sort)
+        comp = _sl_comparator.Pareto(sorter=non_dominated_sort)
         f = np.array([[0.0, 1.0], [1.0, 0.0]])
         pop = _make_pop(f)
         order = comp.sort_population(pop)
@@ -1337,7 +1335,7 @@ class TestParetoDominator:
                 dominates = np.ones(len(f_matrix), dtype=bool)
                 return dominates, dominates.copy()
 
-        comp = ParetoComparator(dominator=AllDominatesDominator())
+        comp = _sl_comparator.Pareto(dominator=AllDominatesDominator())
         # Under AllDominatesDominator, fa dominates fb → compare returns -1.
         fa = np.array([5.0, 5.0])
         fb = np.array([0.0, 0.0])
@@ -1368,7 +1366,7 @@ class TestParetoDominator:
 
         f = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
         pop = _make_pop(f)
-        comp = ParetoComparator(dominator=ReverseParetoDominator())
+        comp = _sl_comparator.Pareto(dominator=ReverseParetoDominator())
         order = comp.sort_population(pop)
         # Under reversed dominance, [2,2] becomes "best" (front-0).
         assert order[0] == 2
@@ -1427,15 +1425,15 @@ class TestParetoDominator:
     # 5. Public API: Dominator and Pareto importable from saealib
     # -----------------------------------------------------------------------
     def test_dominator_importable_from_saealib(self) -> None:
-        from saealib import Dominator as ImportedDominator
+        from saealib.comparator.dominator import Dominator as ImportedDominator
         from saealib.comparator.dominator import Pareto as ImportedParetoDominator
 
         assert issubclass(Pareto, Dominator)
         assert issubclass(ImportedParetoDominator, ImportedDominator)
 
     def test_pareto_comparator_dominator_property(self) -> None:
-        """ParetoComparator exposes a .dominator property."""
-        comp = ParetoComparator()
+        """_sl_comparator.Pareto exposes a .dominator property."""
+        comp = _sl_comparator.Pareto()
         assert isinstance(comp.dominator, Pareto)
 
     def test_nsga2_comparator_dominator_property(self) -> None:
@@ -1455,7 +1453,7 @@ class TestParetoDominator:
                 return dominates, dominates.copy()
 
         d = MyDominator()
-        comp = ParetoComparator(dominator=d)
+        comp = _sl_comparator.Pareto(dominator=d)
         assert comp.dominator is d
 
 
@@ -1769,13 +1767,13 @@ class TestEpsilonDominanceComparator:
         np.testing.assert_array_equal(comp.eps, eps_arr)
 
     # -----------------------------------------------------------------------
-    # 3. Tiny eps behaves like standard Pareto (compare matches ParetoComparator)
+    # 3. Tiny eps behaves like standard Pareto (compare matches _sl_comparator.Pareto)
     # -----------------------------------------------------------------------
     def test_tiny_eps_matches_pareto_comparator(self) -> None:
-        """With eps→0, compare_population agrees with ParetoComparator."""
+        """With eps→0, compare_population agrees with _sl_comparator.Pareto."""
         f = np.array([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])
         pop = _make_pop(f)
-        pareto = ParetoComparator()
+        pareto = _sl_comparator.Pareto()
         eps_comp = EpsilonDominance(eps=1e-9)
         for i in range(len(f)):
             for j in range(len(f)):
@@ -1795,7 +1793,7 @@ class TestEpsilonDominanceComparator:
         f = np.array([[0.1, 0.2], [0.9, 0.8]])
         pop = _make_pop(f)
 
-        pareto = ParetoComparator()
+        pareto = _sl_comparator.Pareto()
         assert pareto.compare_population(pop, 0, 1) == -1  # plain Pareto: 0 dominates 1
 
         eps_comp = EpsilonDominance(eps=1.0)
@@ -1866,7 +1864,7 @@ class TestEpsilonDominanceComparator:
     # 7. Subclass relationship
     # -----------------------------------------------------------------------
     def test_is_subclass_of_pareto_comparator(self) -> None:
-        assert issubclass(EpsilonDominance, ParetoComparator)
+        assert issubclass(EpsilonDominance, _sl_comparator.Pareto)
 
 
 # ===========================================================================
@@ -2309,14 +2307,14 @@ class TestSPEA2Comparator:
         assert order[0] == 0  # [3,3] should be first under maximize
 
     def test_is_subclass_of_comparator(self) -> None:
-        """SPEA2 is a direct subclass of Comparator (not ParetoComparator)."""
+        """SPEA2 is a direct subclass of Comparator (not _sl_comparator.Pareto)."""
         from saealib.comparator import (
             SPEA2,
             Comparator,
         )
 
         assert issubclass(SPEA2, Comparator)
-        assert not issubclass(SPEA2, ParetoComparator)
+        assert not issubclass(SPEA2, _sl_comparator.Pareto)
 
     # -----------------------------------------------------------------------
     # 9. Truncation retains boundary/extreme solutions
@@ -2796,7 +2794,7 @@ class TestNSGA3Comparator:
     """Tests for NSGA3 (NSGA-III niche preservation)."""
 
     def test_is_subclass_of_pareto_comparator(self) -> None:
-        assert issubclass(NSGA3, ParetoComparator)
+        assert issubclass(NSGA3, _sl_comparator.Pareto)
 
     def test_sort_population_returns_int_array(self) -> None:
         ref = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
@@ -3091,7 +3089,7 @@ class TestRNSGA2Comparator:
     """Tests for RNSGA2 (R-NSGA-II preference-based ordering)."""
 
     def test_is_subclass_of_pareto_comparator(self) -> None:
-        assert issubclass(RNSGA2, ParetoComparator)
+        assert issubclass(RNSGA2, _sl_comparator.Pareto)
 
     def test_sort_population_returns_int_array(self) -> None:
         ref = np.array([[0.0, 1.0], [1.0, 0.0]])
@@ -3323,7 +3321,7 @@ class TestComparatorCacheCriterionKeys:
         f = np.array([[0.1, 0.1], [0.5, 0.5]])
         cv = np.array([0.3, 0.0])
         pop = _make_pop(f, cv)
-        comparator = DecompositionComparator(Tchebycheff(), np.array([0.5, 0.5]))
+        comparator = _sl_comparator.Decomposition(Tchebycheff(), np.array([0.5, 0.5]))
         order1 = comparator.sort_population(pop)
         assert list(order1) == [1, 0]
         comparator.constraint_rule.eps_cv = 1.0
@@ -3332,7 +3330,7 @@ class TestComparatorCacheCriterionKeys:
         assert list(order2) == [0, 1]
         from saealib.comparator.constraint_rule import FeasibilityFirst
 
-        cold = DecompositionComparator(
+        cold = _sl_comparator.Decomposition(
             Tchebycheff(),
             np.array([0.5, 0.5]),
             constraint_rule=FeasibilityFirst(eps_cv=1.0),
@@ -3340,16 +3338,16 @@ class TestComparatorCacheCriterionKeys:
         assert np.array_equal(order2, cold)
 
     def test_decomposition_cache_not_shared_across_weights(self) -> None:
-        """DecompositionComparators with different weights miss cached scores."""
+        """Comparators with different weights miss cached scores."""
         f = np.array([[0.0, 1.0], [1.0, 0.0]])
         pop = _make_pop(f)
         decomposition = Tchebycheff()
-        first = DecompositionComparator(
+        first = _sl_comparator.Decomposition(
             decomposition,
             np.array([0.9, 0.1]),
             ideal_point=np.zeros(2),
         )
-        second = DecompositionComparator(
+        second = _sl_comparator.Decomposition(
             decomposition,
             np.array([0.1, 0.9]),
             ideal_point=np.zeros(2),
@@ -3358,7 +3356,7 @@ class TestComparatorCacheCriterionKeys:
         order2 = second.sort_population(pop)
         assert list(order1) == [0, 1]
         assert list(order2) == [1, 0]
-        cold = DecompositionComparator(
+        cold = _sl_comparator.Decomposition(
             Tchebycheff(),
             np.array([0.1, 0.9]),
             ideal_point=np.zeros(2),
@@ -3369,12 +3367,12 @@ class TestComparatorCacheCriterionKeys:
         """Different decomposition scalarizations miss each other's scores."""
         f = np.array([[0.1, 0.9], [0.4, 0.6]])
         pop = _make_pop(f)
-        weighted = DecompositionComparator(
+        weighted = _sl_comparator.Decomposition(
             _sl_decomposition.WeightedSum(),
             np.array([0.5, 0.5]),
             ideal_point=np.zeros(2),
         )
-        tchebycheff = DecompositionComparator(
+        tchebycheff = _sl_comparator.Decomposition(
             Tchebycheff(),
             np.array([0.5, 0.5]),
             ideal_point=np.zeros(2),
@@ -3383,7 +3381,7 @@ class TestComparatorCacheCriterionKeys:
         order2 = tchebycheff.sort_population(pop)
         assert list(order1) == [0, 1]
         assert list(order2) == [1, 0]
-        cold = DecompositionComparator(
+        cold = _sl_comparator.Decomposition(
             Tchebycheff(),
             np.array([0.5, 0.5]),
             ideal_point=np.zeros(2),
@@ -3395,12 +3393,12 @@ class TestComparatorCacheCriterionKeys:
         f = np.array([[0.1, 0.9], [0.4, 0.6]])
         pop = _make_pop(f)
         decomposition = Tchebycheff()
-        first = DecompositionComparator(
+        first = _sl_comparator.Decomposition(
             decomposition,
             np.array([0.5, 0.5]),
             ideal_point=np.zeros(2),
         )
-        second = DecompositionComparator(
+        second = _sl_comparator.Decomposition(
             decomposition,
             np.array([0.5, 0.5]),
             ideal_point=np.array([0.1, 0.9]),
@@ -3409,7 +3407,7 @@ class TestComparatorCacheCriterionKeys:
         order2 = second.sort_population(pop)
         assert list(order1) == [1, 0]
         assert list(order2) == [0, 1]
-        cold = DecompositionComparator(
+        cold = _sl_comparator.Decomposition(
             Tchebycheff(),
             np.array([0.5, 0.5]),
             ideal_point=np.array([0.1, 0.9]),
@@ -3578,7 +3576,7 @@ class TestComparatorCacheCriterionKeys:
                 return (f * np.array([1.0, self.rho])).sum(axis=1)
 
         f = np.array([[0.0, 3.0], [3.0, 0.0], [1.0, 1.5]])
-        comparator = DecompositionComparator(_Weighted(), np.ones(2))
+        comparator = _sl_comparator.Decomposition(_Weighted(), np.ones(2))
         pop = _make_pop(f)
         assert list(comparator.sort_population(pop)) == [2, 0, 1]
         comparator.decomposition.rho = 0.01

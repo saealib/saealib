@@ -28,7 +28,8 @@ related_layers: [layer3]
 
    saealib.comparator.SingleObjective
    saealib.comparator.WeightedSum
-   saealib.comparator.ParetoComparator
+   saealib.comparator.Pareto
+   saealib.comparator.Decomposition
    saealib.comparator.NSGA2
    saealib.comparator.NSGA3
    saealib.comparator.RNSGA2

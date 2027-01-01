@@ -69,7 +69,7 @@ from saealib.initializer import (
     Genome,
     Random,
 )
-from saealib.mutation.mutation import Mutation
+from saealib.mutation import Mutation
 from saealib.surrogate import RBF
 from saealib.surrogate.manager import (
     Composite,

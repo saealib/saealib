@@ -22,11 +22,11 @@ from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.initializer import Random
 from saealib.mutation import (
+    Mutation,
     Sequence,
     Swap,
     Uniform,
 )
-from saealib.mutation.mutation import Mutation
 from saealib.parent_selection import (
     Sequential,
     Tournament,

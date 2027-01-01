@@ -1,5 +1,5 @@
 from saealib.mutation._deap_mutation import Deap
-from saealib.mutation.mutation import (
+from saealib.mutation._mutation import (
     Categorical,
     Gaussian,
     IntegerUniform,

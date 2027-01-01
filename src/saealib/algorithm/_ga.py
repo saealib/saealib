@@ -28,8 +28,8 @@ from saealib.crossover._crossover import (
 )
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.mutation.mutation import Categorical as _MutationCategorical
-from saealib.mutation.mutation import (
+from saealib.mutation._mutation import Categorical as _MutationCategorical
+from saealib.mutation._mutation import (
     IntegerUniform,
     Mutation,
 )

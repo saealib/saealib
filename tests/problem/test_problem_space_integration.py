@@ -16,7 +16,7 @@ from _algorithm_boundary import ask as algorithm_ask
 from saealib.algorithm import GA, PSO
 from saealib.core import BoundsService
 from saealib.crossover import SBX
-from saealib.mutation.mutation import Polynomial
+from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament
 from saealib.population import PopulationAttribute
 from saealib.problem.problem import Problem

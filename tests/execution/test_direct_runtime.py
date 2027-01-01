@@ -67,9 +67,9 @@ from saealib.initializer import (
 )
 from saealib.mutation import (
     IntegerUniform,
+    Mutation,
     Uniform,
 )
-from saealib.mutation.mutation import Mutation
 from saealib.parent_selection import Sequential
 from saealib.problem import Problem
 from saealib.problem.constraint import (

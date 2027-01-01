@@ -10,7 +10,7 @@ from saealib._argument_checks import _probability
 from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng
-from saealib.mutation.mutation import Mutation
+from saealib.mutation._mutation import Mutation
 
 
 class _PymooMutationLike(Protocol):

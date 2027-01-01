@@ -35,12 +35,7 @@ from saealib.crossover import (
     Order,
     TwoPoint,
 )
-from saealib.mutation.mutation import (
-    Gaussian,
-    IntegerUniform,
-    Mutation,
-    Polynomial,
-)
+from saealib.mutation import Gaussian, IntegerUniform, Mutation, Polynomial
 from saealib.parent_selection import (
     LinearRank,
     Sequential,
@@ -2487,11 +2482,7 @@ def test_sequence_mutation_refuses_invalid_max_length(bad) -> None:
     ids=["scalar", "zero-d", "per-variable"],
 )
 def test_bundled_variable_probabilities_accept_scalars_and_arrays(value) -> None:
-    from saealib.mutation import Polynomial
-    from saealib.mutation.mutation import (
-        Gaussian,
-        IntegerUniform,
-    )
+    from saealib.mutation import Gaussian, IntegerUniform, Polynomial
 
     operators = [
         (SBX(prob=0.5, eta=2.0, prob_var=value), "prob_var"),

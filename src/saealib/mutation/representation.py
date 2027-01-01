@@ -11,7 +11,7 @@ import numpy as np
 from saealib._argument_checks import _non_negative_int, _probability
 from saealib._rng import _operator_rng
 from saealib.exceptions import ValidationError
-from saealib.mutation.mutation import Mutation
+from saealib.mutation._mutation import Mutation
 from saealib.population.genome import (
     GenomeBatch,
     PermutationBatch,

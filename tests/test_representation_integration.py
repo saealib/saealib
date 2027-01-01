@@ -25,13 +25,13 @@ from saealib.crossover import (
 )
 from saealib.exceptions import ValidationError
 from saealib.mutation import (
-    Sequence as _SequenceMutation,
-)
-from saealib.mutation import (
+    Mutation,
     Swap,
     Uniform,
 )
-from saealib.mutation.mutation import Mutation
+from saealib.mutation import (
+    Sequence as _SequenceMutation,
+)
 from saealib.parent_selection import Sequential
 from saealib.population import ObjectBatch
 from saealib.population.genome import GenomeBatch, PermutationBatch, VariableLengthBatch

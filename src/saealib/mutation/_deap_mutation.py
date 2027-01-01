@@ -12,7 +12,7 @@ from saealib._bounds import _clip_finite
 from saealib._external import _external_settings
 from saealib._rng import _operator_rng, seeded_global_random
 from saealib.exceptions import ValidationError
-from saealib.mutation.mutation import Mutation
+from saealib.mutation._mutation import Mutation
 
 
 class _DeapMutationLike(Protocol):

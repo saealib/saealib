@@ -11,7 +11,7 @@ from saealib.component.position import Attribute, Position
 from saealib.crossover._crossover import Post as _CrossoverPost
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
-from saealib.mutation.mutation import Post as _MutationPost
+from saealib.mutation._mutation import Post as _MutationPost
 from saealib.surrogate.base import PostFitSurrogate
 
 _MISSING = object()

@@ -25,7 +25,7 @@ from saealib.execution.optimizer import Optimizer as DrivenOptimizer
 from saealib.execution.step_status import StepStatus
 from saealib.initializer import Genome
 from saealib.initializer import Random as DrivenRandomInitializer
-from saealib.mutation.mutation import Mutation
+from saealib.mutation import Mutation
 from saealib.parent_selection import Sequential
 from saealib.population.genome import (
     DenseVectorBatch,

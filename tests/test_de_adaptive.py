@@ -468,6 +468,97 @@ def test_shade_control_redraws_nonpositive_scale_from_same_slot() -> None:
     np.testing.assert_allclose(cr_values, [0.8])
 
 
+def test_shade_control_terminal_crossover_option_samples_and_learns() -> None:
+    control = SHADEControl(memory_size=2, terminal_cr=True)
+    control.memory_f = np.array([0.4, 0.6])
+    control.memory_cr = np.array([np.nan, 0.8])
+    problem = _sphere()
+    template = DE(RandomBase(), 1, Binomial(), control=control)
+    population = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 1.0]],
+        [[10.0], [20.0]],
+        template=template,
+    )
+    rng = _SamplingRNG(
+        integers=[[0, 1]],
+        normal=[[0.0]],
+        cauchy=[[0.0, 0.0]],
+    )
+    f_values, cr_values = control.sample(population, np.array([0, 1]), rng=rng)
+    np.testing.assert_allclose(f_values, [0.4, 0.6])
+    np.testing.assert_allclose(cr_values, [0.0, 0.8])
+
+    for bad in (1, 0, "yes", None):
+        with pytest.raises(ValidationError):
+            SHADEControl(terminal_cr=bad)
+    assert SHADEControl().terminal_cr is False
+
+    offspring = _population(
+        problem,
+        [[0.0, 0.0], [1.0, 1.0]],
+        [[4.0], [16.0]],
+        template=template,
+        target_idx=[0, 1],
+        ids=[10, 11],
+    )
+    control.memory_f = np.array([0.4, 0.6])
+    control.memory_cr = np.array([0.2, 0.8])
+    control.memory_index = 0
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        control.learn(
+            population,
+            offspring,
+            parent_indices=np.array([0, 1]),
+            F=np.array([0.5, 0.75]),
+            CR=np.array([0.2, 0.8]),
+            accepted=np.array([True, True]),
+            comparator=SingleObjective(),
+        )
+    assert control.memory_index == 1
+    assert control.memory_f[0] == pytest.approx(0.625)
+    assert control.memory_cr[0] == pytest.approx(0.28 / 0.44)
+
+    zero_cr = _population(
+        problem,
+        [[0.0, 0.0]],
+        [[0.0]],
+        template=template,
+        target_idx=[0],
+        ids=[12],
+    )
+    single = population.extract([0])
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        control.learn(
+            single,
+            zero_cr,
+            parent_indices=np.array([0]),
+            F=np.array([0.4]),
+            CR=np.array([0.0]),
+            accepted=np.array([True]),
+            comparator=SingleObjective(),
+        )
+    assert control.memory_index == 0
+    assert np.isnan(control.memory_cr[1])
+    assert control.memory_f[1] == pytest.approx(0.6)
+    assert not np.isnan(control.memory_cr[0])
+    control.memory_cr[0] = np.nan
+    control.memory_index = 0
+    with standalone(control, problem=problem, rng=np.random.default_rng(0)):
+        control.learn(
+            single,
+            zero_cr,
+            parent_indices=np.array([0]),
+            F=np.array([0.4]),
+            CR=np.array([0.5]),
+            accepted=np.array([True]),
+            comparator=SingleObjective(),
+        )
+    assert np.isnan(control.memory_cr[0])
+    assert control.memory_f[0] == pytest.approx(0.625)
+    assert control.memory_index == 1
+
+
 def test_control_learning_uses_direction_and_partial_feedback() -> None:
     control = _RecordingControl()
     problem = _sphere(direction=1.0)
@@ -902,6 +993,148 @@ def test_ensemble_tell_rejects_malformed_metadata_and_missing_feedback() -> None
         pytest.raises(ValidationError, match="columns"),
     ):
         fresh.tell(plain, plain, None, comparator=SingleObjective())
+
+
+def _lpsr_after_generation(state, n_init: int, n_min: int, max_fe: int) -> int:
+    if state.fe <= n_init:
+        return n_init
+    ratio = min(1.0, max(0.0, float(state.fe) / float(max_fe)))
+    return max(n_min, round(n_init + (n_min - n_init) * ratio))
+
+
+def test_lshade_generation_timed_schedule_recipe_keeps_first_generation_full(
+    checked_runtime,
+) -> None:
+    problem = sphere_problem_bounded_by_five()
+    de = DE(
+        CurrentToPBestBase(p=0.2),
+        1,
+        Binomial(),
+        control=SHADEControl(memory_size=4, terminal_cr=True),
+        mutant_repair=MidpointToParentMutantRepair(),
+        replaced_archive=2.0,
+        population_size=8,
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=Direct(algorithm=de),
+        initializer=sl.initializer.LHS(8, 8),
+        termination=max_fe(56),
+    )
+    sizes: list[int] = []
+    fes: list[int] = []
+    with checked_runtime(optimizer, seed=21) as runtime:
+        runtime.add_controller(
+            ParameterSchedule(
+                "strategy.algorithm",
+                "population_size",
+                lambda state: _lpsr_after_generation(state, 8, 4, 56),
+            )
+        )
+        runtime.step()
+        for _ in range(12):
+            if runtime.optimizer.observation.fe >= 56:
+                break
+            runtime.step()
+            observation = runtime.optimizer.observation
+            sizes.append(len(observation.population))
+            fes.append(int(observation.fe))
+    assert fes[0] == 16
+    assert sizes[0] == 8
+    assert fes[-1] == 59
+    assert sizes[-1] == 4
+    assert all(later <= earlier for earlier, later in pairwise(sizes))
+
+
+def test_real_jade_shade_and_lshade_use_archived_parents_in_trials() -> None:
+    problem = _sphere()
+    algorithms = [
+        (
+            "JADE",
+            DE(
+                CurrentToPBestBase(p=0.5),
+                1,
+                Binomial(),
+                control=JADEControl(c=0.1),
+                replaced_archive=1.0,
+            ),
+        ),
+        (
+            "SHADE",
+            DE(
+                CurrentToPBestBase(p=0.5, random_p=True),
+                1,
+                Binomial(),
+                control=SHADEControl(memory_size=4),
+                mutant_repair=MidpointToParentMutantRepair(),
+                replaced_archive=1.0,
+            ),
+        ),
+        (
+            "L-SHADE",
+            DE(
+                CurrentToPBestBase(p=0.5),
+                1,
+                Binomial(),
+                control=SHADEControl(memory_size=4, terminal_cr=True),
+                mutant_repair=MidpointToParentMutantRepair(),
+                replaced_archive=2.0,
+                population_size=6,
+            ),
+        ),
+    ]
+    xs = np.array(
+        [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [-1.0, 0.0], [0.0, -1.0], [-1.0, -1.0]]
+    )
+    fs = np.array([[1.0], [2.0], [3.0], [4.0], [5.0], [6.0]])
+    for _, algorithm in algorithms:
+        population = _population(problem, xs, fs, template=algorithm)
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(12)):
+            candidates = algorithm.ask(
+                population,
+                Archive(_attrs(problem, algorithm)),
+                n_offspring=None,
+                comparator=SingleObjective(),
+            )
+            candidates.update_array("f", np.zeros((len(candidates), 1)))
+            updated = algorithm.tell(
+                population, candidates, None, comparator=SingleObjective()
+            )
+        archived = algorithm._archive_x.copy()
+        assert len(archived) > 0
+        altered = archived + 0.5
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(99)):
+            algorithm._archive_x = archived
+            first = algorithm.ask(
+                updated,
+                Archive(_attrs(problem, algorithm)),
+                n_offspring=None,
+                comparator=SingleObjective(),
+            ).get_array("x")
+            algorithm._archive_x = altered
+            second = algorithm.ask(
+                updated,
+                Archive(_attrs(problem, algorithm)),
+                n_offspring=None,
+                comparator=SingleObjective(),
+            ).get_array("x")
+        assert not np.array_equal(first, second)
+
+
+def test_de_archive_and_terminal_control_options_serialize_and_rebuild() -> None:
+    base = CurrentToPBestBase(p=0.25, random_p=True)
+    assert get("algorithm.de.CurrentToPBestBase") is CurrentToPBestBase
+    rebuilt_base = build(to_spec(base))
+    assert type(rebuilt_base) is CurrentToPBestBase
+    assert rebuilt_base.p == pytest.approx(0.25)
+    assert rebuilt_base.random_p is True
+
+    control = SHADEControl(memory_size=7, terminal_cr=True)
+    assert get("algorithm.de.SHADEControl") is SHADEControl
+    rebuilt_control = build(to_spec(control))
+    assert type(rebuilt_control) is SHADEControl
+    assert rebuilt_control.memory_size == 7
+    assert rebuilt_control.terminal_cr is True
 
 
 def test_adaptive_de_runtime_runs_and_lshade_shrinks_with_schedule(

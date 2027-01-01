@@ -45,11 +45,11 @@ def _rate_array(name: str, rate: object, count: int) -> np.ndarray:
 class Binomial(Crossover):
     """Binomial crossover for differential evolution.
 
-    Each child coordinate is copied from the donor parent with probability
-    ``rate`` and otherwise from the target parent.  One randomly chosen
-    coordinate is always copied from the donor, so every trial differs from the
-    target in at least one coordinate.  The first parent group row is the target
-    and the second is the donor.
+    Each child coordinate is copied from the donor parent when a uniform draw
+    is less than or equal to ``rate`` and otherwise from the target parent.
+    One randomly chosen coordinate is always copied from the donor, so every
+    trial differs from the target in at least one coordinate.  The first parent
+    group row is the target and the second is the donor.
 
     Parameters
     ----------
@@ -90,7 +90,7 @@ class Binomial(Crossover):
             return target[:, np.newaxis, :].copy()
         forced = generator.integers(0, dim, size=count)
         draws = generator.random((count, dim))
-        mask = draws < rates[:, np.newaxis]
+        mask = draws <= rates[:, np.newaxis]
         mask[np.arange(count), forced] = True
         child = np.where(mask, donor, target)
         return child[:, np.newaxis, :]

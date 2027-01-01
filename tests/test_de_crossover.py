@@ -58,6 +58,31 @@ def test_binomial_forces_one_donor_coordinate_at_zero_rate() -> None:
     assert set(np.unique(child)) <= {0.0, 1.0}
 
 
+class _BoundaryRNG:
+    def __init__(self, forced: int = 0, value: float = 0.5) -> None:
+        self.forced = forced
+        self.value = value
+
+    def integers(self, low, high=None, size=None):
+        del low, high
+        if size is None:
+            return np.int64(self.forced)
+        return np.full(size, self.forced, dtype=np.int64)
+
+    def random(self, size=None):
+        shape = (
+            () if size is None else ((size,) if isinstance(size, int) else tuple(size))
+        )
+        return np.full(shape, self.value, dtype=float)
+
+
+def test_binomial_copies_donor_coordinate_when_draw_equals_rate() -> None:
+    operator = Binomial(rate=0.5)
+    parents = _parents(2, 4)
+    child = operator.crossover_batch(parents, rng=_BoundaryRNG(forced=0, value=0.5))
+    np.testing.assert_array_equal(child[:, 0], np.ones((2, 4)))
+
+
 def test_binomial_copies_all_coordinates_at_full_rate() -> None:
     operator = Binomial(rate=1.0)
     parents = _parents(3, 5)

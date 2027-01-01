@@ -31,6 +31,19 @@ _JDE_LOWER_F = 0.1
 _JDE_SPAN_F = 0.9
 
 
+def _checked_bool(name: str, value: object) -> bool:
+    if not isinstance(value, (bool, np.bool_)):
+        raise ValidationError(f"{name} must be true or false, got {value!r}")
+    return bool(value)
+
+
+def _weighted_lehmer(values: np.ndarray, weights: np.ndarray) -> float:
+    denominator = float(np.sum(weights * values))
+    if denominator > 0.0:
+        return float(np.sum(weights * values**2) / denominator)
+    return float(np.mean(values))
+
+
 def _checked_target_indices(population: Population, parent_indices: Any) -> np.ndarray:
     indices = np.asarray(parent_indices)
     if indices.ndim != 1 or indices.dtype.kind not in "iu":
@@ -445,18 +458,28 @@ class SHADEControl(Control):
     ----------
     memory_size : int, optional
         Positive number of historical memory slots. Default is ``100``.
+    terminal_cr : bool, optional
+        When true, use the weighted Lehmer mean for both successful crossover
+        rates and scales, store a terminal crossover memory value as ``NaN``
+        when the selected cell is already terminal or when every successful
+        crossover rate in the generation is zero, and return crossover rate
+        ``0`` for candidates that select a terminal cell.  The memory index
+        still advances after a successful generation.  When false, keep the
+        weighted arithmetic crossover mean and never store a terminal value.
+        Default is ``False``.
 
     Notes
     -----
     A generation with successful children updates the next slot in cyclic
-    order: the crossover memory receives the improvement-weighted arithmetic
-    mean and the scale memory receives the improvement-weighted Lehmer mean.
-    A generation without a strictly improved accepted child leaves both
-    memories and the slot counter unchanged.
+    order: the crossover memory receives the weighted mean of successful
+    crossover rates and the scale memory receives the weighted Lehmer mean of
+    successful scales.  A generation without a strictly improved accepted child
+    leaves both memories and the slot counter unchanged.
     """
 
-    def __init__(self, memory_size: int = 100) -> None:
+    def __init__(self, memory_size: int = 100, terminal_cr: bool = False) -> None:
         self.memory_size = _positive_int("memory_size", memory_size)
+        self.terminal_cr = _checked_bool("terminal_cr", terminal_cr)
         self.memory_f = np.full(self.memory_size, _INITIAL_F, dtype=float)
         self.memory_cr = np.full(self.memory_size, _INITIAL_F, dtype=float)
         self.memory_index = 0
@@ -484,11 +507,24 @@ class SHADEControl(Control):
             )
         means_cr = self.memory_cr[slots]
         means_f = self.memory_f[slots]
-        cr_values = np.clip(
-            means_cr + 0.1 * np.asarray(rng.standard_normal(count), dtype=float),
-            0.0,
-            1.0,
-        )
+        if self.terminal_cr:
+            terminal = np.isnan(means_cr)
+        else:
+            terminal = np.zeros(count, dtype=bool)
+        cr_values = np.zeros(count, dtype=float)
+        active = ~terminal
+        if np.any(active):
+            active_count = int(np.sum(active))
+            draws = np.asarray(rng.standard_normal(active_count), dtype=float)
+            if draws.shape != (active_count,):
+                raise ValidationError(
+                    "the random generator returned an unexpected number of draws"
+                )
+            cr_values[active] = np.clip(
+                means_cr[active] + 0.1 * draws,
+                0.0,
+                1.0,
+            )
         f_values = np.zeros(count, dtype=float)
         pending = np.arange(count, dtype=np.intp)
         for _ in range(10000):
@@ -552,8 +588,15 @@ class SHADEControl(Control):
         else:
             mean_f = float(np.mean(successful_f))
         slot = self.memory_index
-        self.memory_cr[slot] = mean_cr
-        self.memory_f[slot] = mean_f
+        if self.terminal_cr:
+            if np.isnan(self.memory_cr[slot]) or float(np.max(successful_cr)) == 0.0:
+                self.memory_cr[slot] = np.nan
+            else:
+                self.memory_cr[slot] = _weighted_lehmer(successful_cr, weights)
+                self.memory_f[slot] = _weighted_lehmer(successful_f, weights)
+        else:
+            self.memory_cr[slot] = mean_cr
+            self.memory_f[slot] = mean_f
         self.memory_index = (slot + 1) % self.memory_size
 
 

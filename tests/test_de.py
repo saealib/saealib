@@ -256,10 +256,236 @@ def test_current_to_pbest_base_uses_top_fraction_and_formula() -> None:
     np.testing.assert_allclose(donor[1], expected1)
 
 
+class _ScriptedRNG:
+    def __init__(
+        self,
+        choices: list[list[int]] | None = None,
+        integers: list[list[int]] | None = None,
+        uniforms: list[list[float]] | None = None,
+    ) -> None:
+        self._choices = [list(batch) for batch in (choices or [])]
+        self._integers = [list(batch) for batch in (integers or [])]
+        self._uniforms = [list(batch) for batch in (uniforms or [])]
+
+    def choice(self, a: int, size: int | None = None, replace: bool = True):
+        del a
+        assert not replace
+        batch = self._choices.pop(0)
+        assert len(batch) == size
+        return np.asarray(batch, dtype=np.int64)
+
+    def integers(self, low: int, high: int | None = None, size: int | None = None):
+        del low, high
+        batch = self._integers.pop(0)
+        if size is None:
+            assert len(batch) == 1
+            return np.int64(batch[0])
+        assert len(batch) == size
+        return np.asarray(batch, dtype=np.int64)
+
+    def random(self, size: int | None = None):
+        batch = np.asarray(self._uniforms.pop(0), dtype=float)
+        if size is not None:
+            assert batch.shape == (size,)
+        return batch
+
+
+def test_current_to_pbest_base_uses_archive_for_second_difference_row() -> None:
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [-1.0, -1.0]])
+    archive = np.array([[2.0, 3.0]])
+    targets = np.array([0], dtype=np.int64)
+    ranking = np.array([1, 4, 0, 2, 3], dtype=np.int64)
+    rng = _SequenceRNG(
+        choices=[[1], [3]],
+        integers=[[0]],
+    )
+    donor = _reference_donor(
+        CurrentToPBestBase(p=0.5),
+        x,
+        targets,
+        np.array([0.5]),
+        ranking=ranking,
+        archive=archive,
+        n_differences=1,
+        rng=rng,
+        problem=_sphere(),
+    )
+    expected = x[0] + 0.5 * (x[1] - x[0] + x[2] - archive[0])
+    np.testing.assert_allclose(donor[0], expected)
+
+
+def test_current_to_pbest_base_keeps_distinct_donors_with_archive() -> None:
+    x = np.array([[0.0, 0.0], [1.0, 0.0]])
+    archive = np.array([[5.0, 5.0]])
+    rng = _SequenceRNG(choices=[[0], [0]], integers=[[0]])
+    donor = _reference_donor(
+        CurrentToPBestBase(p=1.0),
+        x,
+        np.array([0], dtype=np.int64),
+        np.array([0.25]),
+        ranking=np.array([1, 0], dtype=np.int64),
+        archive=archive,
+        n_differences=1,
+        rng=rng,
+        problem=_sphere(),
+    )
+    expected = x[0] + 0.25 * (x[1] - x[0] + x[1] - archive[0])
+    np.testing.assert_allclose(donor[0], expected)
+
+    with pytest.raises(ValidationError, match="at least 3 population rows"):
+        _reference_donor(
+            CurrentToPBestBase(p=1.0),
+            x,
+            np.array([0], dtype=np.int64),
+            np.array([0.25]),
+            ranking=np.array([1, 0], dtype=np.int64),
+            archive=np.empty((0, 2)),
+            n_differences=1,
+            rng=_SequenceRNG(choices=[[0]]),
+            problem=_sphere(),
+        )
+    with pytest.raises(ValidationError, match="population rows"):
+        _reference_donor(
+            CurrentToPBestBase(p=1.0),
+            x[:1],
+            np.array([0], dtype=np.int64),
+            np.array([0.25]),
+            ranking=np.array([0], dtype=np.int64),
+            archive=archive,
+            n_differences=1,
+            rng=_ScriptedRNG(),
+            problem=_sphere(),
+        )
+
+
+def test_current_to_pbest_base_archive_validation_and_reproducibility() -> None:
+    x = np.arange(10, dtype=float).reshape(5, 2)
+    targets = np.array([1, 3], dtype=np.int64)
+    ranking = np.array([2, 0, 4, 1, 3], dtype=np.int64)
+    base = CurrentToPBestBase(p=0.5)
+    archive = np.array([[9.0, -9.0], [-8.0, 8.0]])
+    first = _reference_donor(
+        base,
+        x,
+        targets,
+        np.array([0.5, 0.25]),
+        ranking=ranking,
+        archive=archive,
+        n_differences=1,
+        rng=np.random.default_rng(17),
+        problem=_sphere(),
+    )
+    second = _reference_donor(
+        base,
+        x,
+        targets,
+        np.array([0.5, 0.25]),
+        ranking=ranking,
+        archive=archive,
+        n_differences=1,
+        rng=np.random.default_rng(17),
+        problem=_sphere(),
+    )
+    np.testing.assert_array_equal(first, second)
+    with pytest.raises(ValidationError, match="archive must have shape"):
+        _reference_donor(
+            base,
+            x,
+            targets,
+            np.array([0.5, 0.25]),
+            ranking=ranking,
+            archive=np.ones((1, 3)),
+            n_differences=1,
+            rng=np.random.default_rng(18),
+            problem=_sphere(),
+        )
+
+
+def test_current_to_pbest_base_random_p_draws_per_candidate() -> None:
+    x = np.arange(40, dtype=float).reshape(20, 2)
+    ranking = np.arange(20, dtype=np.int64)
+    targets = np.array([0], dtype=np.int64)
+    lower_rng = _ScriptedRNG(
+        choices=[[0, 1]],
+        integers=[[1]],
+        uniforms=[[0.0]],
+    )
+    lower = _reference_donor(
+        CurrentToPBestBase(p=0.1, random_p=True),
+        x,
+        targets,
+        np.array([0.5]),
+        ranking=ranking,
+        archive=np.empty((0, 2)),
+        n_differences=1,
+        rng=lower_rng,
+        problem=_sphere(),
+    )
+    expected_lower = x[0] + 0.5 * (x[1] - x[0] + x[1] - x[2])
+    np.testing.assert_allclose(lower[0], expected_lower)
+
+    upper_rng = _ScriptedRNG(
+        choices=[[0, 1]],
+        integers=[[3]],
+        uniforms=[[1.0]],
+    )
+    upper = _reference_donor(
+        CurrentToPBestBase(p=0.1, random_p=True),
+        x,
+        targets,
+        np.array([0.5]),
+        ranking=ranking,
+        archive=np.empty((0, 2)),
+        n_differences=1,
+        rng=upper_rng,
+        problem=_sphere(),
+    )
+    expected_upper = x[0] + 0.5 * (x[3] - x[0] + x[1] - x[2])
+    np.testing.assert_allclose(upper[0], expected_upper)
+    over_rng = _ScriptedRNG(
+        choices=[[0, 1]],
+        integers=[[4]],
+        uniforms=[[1.0]],
+    )
+    with pytest.raises(ValidationError, match="p-best"):
+        _reference_donor(
+            CurrentToPBestBase(p=0.1, random_p=True),
+            x,
+            targets,
+            np.array([0.5]),
+            ranking=ranking,
+            archive=np.empty((0, 2)),
+            n_differences=1,
+            rng=over_rng,
+            problem=_sphere(),
+        )
+
+    small_x = np.arange(10, dtype=float).reshape(5, 2)
+    small = _reference_donor(
+        CurrentToPBestBase(p=0.1, random_p=True),
+        small_x,
+        targets,
+        np.array([0.5]),
+        ranking=np.arange(5, dtype=np.int64),
+        archive=np.empty((0, 2)),
+        n_differences=1,
+        rng=_ScriptedRNG(choices=[[0, 1]], integers=[[1]], uniforms=[[0.0]]),
+        problem=_sphere(),
+    )
+    expected_small = small_x[0] + 0.5 * (
+        small_x[1] - small_x[0] + small_x[1] - small_x[2]
+    )
+    np.testing.assert_allclose(small[0], expected_small)
+
+
 def test_current_to_pbest_p_is_validated() -> None:
     for bad in (0.0, -0.1, 1.1, float("nan"), True):
         with pytest.raises(ValidationError):
             CurrentToPBestBase(p=bad)
+    for bad in (1, 0, "yes", None):
+        with pytest.raises(ValidationError):
+            CurrentToPBestBase(random_p=bad)
+    assert CurrentToPBestBase().random_p is False
 
 
 def test_midpoint_to_parent_mutant_repair() -> None:

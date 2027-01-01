@@ -85,6 +85,123 @@ def _ranking_array(ranking: np.ndarray, population_size: int) -> np.ndarray:
     return order
 
 
+def _checked_bool(name: str, value: object) -> bool:
+    if not isinstance(value, (bool, np.bool_)):
+        raise ValidationError(f"{name} must be true or false, got {value!r}")
+    return bool(value)
+
+
+def _checked_archive(archive: np.ndarray, dim: int) -> np.ndarray:
+    values = np.asarray(archive, dtype=float)
+    if values.size == 0:
+        return np.empty((0, dim), dtype=float)
+    if values.ndim != 2 or values.shape[1] != dim:
+        raise ValidationError(f"archive must have shape (k, {dim}); got {values.shape}")
+    return values
+
+
+def _difference_sum_with_archive(
+    x: np.ndarray,
+    archive: np.ndarray,
+    indices: np.ndarray,
+    n_differences: int,
+) -> np.ndarray:
+    population_size = len(x)
+    total = np.zeros((indices.shape[0], x.shape[1]), dtype=float)
+    for pair in range(n_differences):
+        left = x[indices[:, 2 * pair]]
+        right_indices = indices[:, 2 * pair + 1]
+        right = np.empty_like(left)
+        in_population = right_indices < population_size
+        if np.any(in_population):
+            right[in_population] = x[right_indices[in_population]]
+        if np.any(~in_population):
+            right[~in_population] = archive[
+                right_indices[~in_population] - population_size
+            ]
+        total += left - right
+    return total
+
+
+def _current_to_pbest_indices(
+    rng: np.random.Generator,
+    population_size: int,
+    archive_size: int,
+    targets: np.ndarray,
+    n_differences: int,
+) -> np.ndarray:
+    size = _checked_population_size(population_size)
+    universe = size + archive_size
+    required_population = n_differences + 1
+    required_universe = 2 * n_differences + 1
+    if size < required_population or universe < required_universe:
+        raise ValidationError(
+            "differential evolution needs at least "
+            f"{required_population} population rows and {required_universe} "
+            "distinct donor rows across the population and archive for "
+            f"{n_differences} difference pair(s); the population has {size} rows "
+            f"and the archive has {archive_size}"
+        )
+    result = np.empty((len(targets), 2 * n_differences), dtype=np.intp)
+    for row, target in enumerate(targets):
+        target_int = int(target)
+        population_rows = np.asarray(
+            [index for index in range(size) if index != target_int],
+            dtype=np.intp,
+        )
+        r1_draws = np.asarray(
+            rng.choice(len(population_rows), size=n_differences, replace=False),
+            dtype=np.intp,
+        )
+        if r1_draws.shape != (n_differences,):
+            raise ValidationError(
+                "the random generator returned an unexpected number of parent indices"
+            )
+        if len(r1_draws) and (
+            r1_draws.min() < 0 or r1_draws.max() >= len(population_rows)
+        ):
+            raise ValidationError(
+                "the random generator returned an invalid parent index"
+            )
+        r1 = population_rows[r1_draws]
+        used = {target_int, *(int(value) for value in r1)}
+        union_rows = np.asarray(
+            [index for index in range(universe) if index not in used],
+            dtype=np.intp,
+        )
+        r2_draws = np.asarray(
+            rng.choice(len(union_rows), size=n_differences, replace=False),
+            dtype=np.intp,
+        )
+        if r2_draws.shape != (n_differences,):
+            raise ValidationError(
+                "the random generator returned an unexpected number of donor indices"
+            )
+        if len(r2_draws) and (r2_draws.min() < 0 or r2_draws.max() >= len(union_rows)):
+            raise ValidationError(
+                "the random generator returned an invalid donor index"
+            )
+        result[row, 0::2] = r1
+        result[row, 1::2] = union_rows[r2_draws]
+    return result
+
+
+def _random_p_values(
+    population_size: int,
+    count: int,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    lower = min(2.0 / population_size, 0.2)
+    draws = np.asarray(rng.random(count), dtype=float)
+    if draws.shape != (count,):
+        raise ValidationError(
+            "the random generator returned an unexpected number of uniforms"
+        )
+    if not np.all(np.isfinite(draws)) or np.any(draws < 0.0) or np.any(draws > 1.0):
+        raise ValidationError("the random generator returned a value outside [0, 1]")
+    return lower + (0.2 - lower) * draws
+
+
 def _difference_sum(
     x: np.ndarray,
     indices: np.ndarray,
@@ -271,15 +388,26 @@ class CurrentToBestBase(Base):
 class CurrentToPBestBase(Base):
     """Current-to-p-best base donor using a random top-``p`` row per target.
 
+    The first difference row comes from the population.  The second difference
+    row comes from the population and the replaced-parent archive together;
+    distinct donor rows stay different from the target and from each other.  An
+    empty archive uses only population rows.
+
     Parameters
     ----------
     p : float, optional
         Fraction of the ranked population from which the p-best row is drawn.
         Default is ``0.1``.
+    random_p : bool, optional
+        When true, draw a separate ``p`` for every target from
+        ``[min(2/N, 0.2), 0.2]``, where ``N`` is the population size, and keep at
+        least two top-ranked rows eligible for the p-best choice.  When false,
+        use the fixed ``p``.  Default is ``False``.
     """
 
-    def __init__(self, p: float = 0.1) -> None:
+    def __init__(self, p: float = 0.1, random_p: bool = False) -> None:
         self.p = _positive_probability("p", p)
+        self.random_p = _checked_bool("random_p", random_p)
 
     def donor(
         self,
@@ -293,23 +421,72 @@ class CurrentToPBestBase(Base):
         rng: np.random.Generator,
     ) -> np.ndarray:
         """Return current-to-p-best donors for the target rows."""
-        del archive
         values = np.asarray(x, dtype=float)
         targets = np.asarray(target_indices, dtype=np.intp)
+        if targets.ndim != 1:
+            raise ValidationError("target_indices must be one-dimensional")
+        size = _checked_population_size(len(values))
+        if len(targets) and (targets.min() < 0 or targets.max() >= size):
+            raise ValidationError(f"target_indices must lie in [0, {size})")
         scale = _checked_scale(F, len(targets))
-        order = _ranking_array(ranking, len(values))
-        drawn = _distinct_indices(rng, len(values), targets, 2 * int(n_differences))
-        differences = _difference_sum(values, drawn, int(n_differences))
-        top = max(1, int(self.p * len(values)))
-        choices = np.asarray(rng.integers(0, top, size=len(targets)), dtype=np.intp)
-        if (
-            choices.shape != (len(targets),)
-            or np.any(choices < 0)
-            or np.any(choices >= top)
-        ):
-            raise ValidationError(
-                "the random generator returned an invalid p-best choice"
+        order = _ranking_array(ranking, size)
+        archive_values = _checked_archive(archive, values.shape[1])
+        if len(archive_values) == 0:
+            drawn = _distinct_indices(rng, size, targets, 2 * int(n_differences))
+            differences = _difference_sum(values, drawn, int(n_differences))
+        else:
+            drawn = _current_to_pbest_indices(
+                rng,
+                size,
+                len(archive_values),
+                targets,
+                int(n_differences),
             )
+            differences = _difference_sum_with_archive(
+                values,
+                archive_values,
+                drawn,
+                int(n_differences),
+            )
+        if self.random_p:
+            p_values = _random_p_values(size, len(targets), rng)
+            tops = np.minimum(
+                size,
+                np.maximum(2, np.floor(p_values * size).astype(np.intp)),
+            )
+            if len(tops) and np.all(tops == tops[0]):
+                raw_choices = rng.integers(0, int(tops[0]), size=len(targets))
+                choices = np.asarray(raw_choices, dtype=np.intp)
+                if choices.shape != (len(targets),):
+                    raise ValidationError(
+                        "the random generator returned an unexpected number of "
+                        "p-best choices"
+                    )
+            else:
+                choices = np.empty(len(targets), dtype=np.intp)
+                for row, top in enumerate(tops):
+                    raw = np.asarray(rng.integers(0, int(top)))
+                    if raw.ndim != 0 or raw.dtype.kind not in "iu":
+                        raise ValidationError(
+                            "the random generator returned an invalid p-best choice"
+                        )
+                    choices[row] = int(raw)
+            if len(choices) and (np.any(choices < 0) or np.any(choices >= tops)):
+                raise ValidationError(
+                    "the random generator returned an invalid p-best choice"
+                )
+        else:
+            top = max(1, int(self.p * size))
+            raw_choices = rng.integers(0, top, size=len(targets))
+            choices = np.asarray(raw_choices, dtype=np.intp)
+            if (
+                choices.shape != (len(targets),)
+                or np.any(choices < 0)
+                or np.any(choices >= top)
+            ):
+                raise ValidationError(
+                    "the random generator returned an invalid p-best choice"
+                )
         pbest = values[order[choices]]
         current = values[targets]
         return current + scale[:, np.newaxis] * (pbest - current + differences)

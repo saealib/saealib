@@ -13,13 +13,13 @@ from saealib.acquisition._archive_based import (
 )
 from saealib.acquisition._batch import BatchExpectedImprovement
 from saealib.acquisition._ehvi import EHVI
+from saealib.acquisition._ei import ExpectedImprovement
 from saealib.acquisition.base import (
     AcquisitionFunction,
     AcquisitionResult,
     Composite,
     PointwiseAcquisition,
 )
-from saealib.acquisition.ei import ExpectedImprovement
 from saealib.acquisition.lcb import LowerConfidenceBound, gp_ucb_beta_schedule
 from saealib.acquisition.mean import CORSDistance, CORSReference, MeanPrediction
 from saealib.acquisition.parego import ParEGO

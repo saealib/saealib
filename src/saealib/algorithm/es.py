@@ -208,7 +208,9 @@ class WeightedRecombination(Recombination):
     Notes
     -----
     When ``weights`` is given, its length must match the recombination mixing
-    number ``rho`` of the evolution strategy that uses this component.
+    number ``rho`` of the evolution strategy that uses this component. The
+    default rank weights use the parent family size ``count``; :class:`CMAES`
+    supplies its own ``lambda``-based CMA-ES rank weights by default.
     """
 
     def __init__(self, weights: Any = None) -> None:
@@ -794,7 +796,7 @@ class CSAStepSize(StepSize):
 
     Notes
     -----
-    The cumulation coefficient and damping follow Hansen (2016) and pycma:
+    The cumulation coefficient and damping follow Hansen (2016):
     ``c = (mu_eff + 2) / (dim + mu_eff + 5)`` and
     ``damping = 1 + 2 * max(0, sqrt((mu_eff - 1) / (dim + 1)) - 1) + c``.
     The path is updated as
@@ -1084,7 +1086,7 @@ def _cma_constants(dim: int, mu_eff: float) -> tuple[float, float, float]:
     c1 = 2.0 / ((dim + 1.3) ** 2 + mu_eff)
     cmu = min(
         1.0 - c1,
-        2.0 * (mu_eff - 2.0 + 1.0 / mu_eff) / ((dim + 2.0) ** 2 + mu_eff),
+        2.0 * (0.25 + mu_eff + 1.0 / mu_eff - 2.0) / ((dim + 2.0) ** 2 + mu_eff),
     )
     return cc, c1, cmu
 
@@ -1108,7 +1110,7 @@ class DiagonalCovariance(Covariance):
     + c_mu * sum_i w_i * step_i**2``
     with
     ``c_1 = 2 / ((dim + 1.3)**2 + mu_eff)`` and
-    ``c_mu = min(1 - c_1, 2 * (mu_eff - 2 + 1 / mu_eff)
+    ``c_mu = min(1 - c_1, 2 * (1/4 + mu_eff + 1 / mu_eff - 2)
     / ((dim + 2)**2 + mu_eff))``.
 
     Examples
@@ -1233,7 +1235,7 @@ class FullCovariance(Covariance):
     ``C <- (1 - c_1 - c_mu) * C + c_1 * p p^T
     + c_mu * sum_i w_i * step_i step_i^T``, with
     ``c_1 = 2 / ((dim + 1.3)**2 + mu_eff)`` and
-    ``c_mu = min(1 - c_1, 2 * (mu_eff - 2 + 1 / mu_eff)
+    ``c_mu = min(1 - c_1, 2 * (1/4 + mu_eff + 1 / mu_eff - 2)
     / ((dim + 2)**2 + mu_eff))``. Eigenvalues are floored at ``1e-20`` before
     the square-root transforms are formed.
 

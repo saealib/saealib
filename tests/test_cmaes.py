@@ -123,9 +123,39 @@ def _constants(dim: int, mu_eff: float) -> tuple[float, float, float]:
     c1 = 2.0 / ((dim + 1.3) ** 2 + mu_eff)
     cmu = min(
         1.0 - c1,
-        2.0 * (mu_eff - 2.0 + 1.0 / mu_eff) / ((dim + 2.0) ** 2 + mu_eff),
+        2.0 * (0.25 + mu_eff + 1.0 / mu_eff - 2.0) / ((dim + 2.0) ** 2 + mu_eff),
     )
     return cc, c1, cmu
+
+
+class _RecordingCovariance(Covariance):
+    def __init__(self) -> None:
+        self.dim = 0
+        self.learned: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+
+    def start(self, dim: int, mu_eff: float) -> None:
+        del mu_eff
+        self.dim = int(dim)
+
+    def root(self) -> np.ndarray:
+        return np.eye(self.dim)
+
+    def inverse(self) -> np.ndarray:
+        return np.eye(self.dim)
+
+    def learn(
+        self,
+        steps: np.ndarray,
+        weights: np.ndarray,
+        shift: np.ndarray,
+    ) -> None:
+        self.learned.append(
+            (
+                np.asarray(steps, dtype=float).copy(),
+                np.asarray(weights, dtype=float).copy(),
+                np.asarray(shift, dtype=float).copy(),
+            )
+        )
 
 
 class TestCovarianceComponents:
@@ -304,6 +334,105 @@ class TestCovarianceComponents:
             covariance.learn(valid_steps, [1.0], np.zeros(3))
         with pytest.raises(ValidationError, match="shift"):
             covariance.learn(valid_steps, [1.0], np.array([math.nan, 0.0]))
+
+
+class TestCMAESFidelityRegressions:
+    def test_covariance_constants_match_hansen_eq58_with_quarter_term(self):
+        dim = 2
+        mu_eff = 2.0
+        cc = (4.0 + mu_eff / dim) / (dim + 4.0 + 2.0 * mu_eff / dim)
+        c1 = 2.0 / ((dim + 1.3) ** 2 + mu_eff)
+        cmu = 2.0 * (0.25 + mu_eff + 1.0 / mu_eff - 2.0) / ((dim + 2.0) ** 2 + mu_eff)
+        assert cmu == pytest.approx(0.08333333333333333, abs=1e-15)
+        steps = np.array([[0.4, -0.2], [0.8, 0.5], [-0.2, 0.3]])
+        weights = np.array([0.5, 0.3, 0.2])
+        shift = weights @ steps
+        path = math.sqrt(cc * (2.0 - cc) * mu_eff) * shift
+        expected_diagonal = (
+            (1.0 - c1 - cmu) * np.ones(dim)
+            + c1 * path * path
+            + cmu * (weights @ (steps * steps))
+        )
+        diagonal = DiagonalCovariance()
+        diagonal.start(dim, mu_eff)
+        diagonal.learn(steps, weights, shift)
+        np.testing.assert_allclose(
+            diagonal.root(), np.diag(np.sqrt(expected_diagonal)), atol=1e-12
+        )
+        expected_full = (
+            (1.0 - c1 - cmu) * np.eye(dim)
+            + c1 * np.outer(path, path)
+            + cmu * (weights[:, None] * steps).T @ steps
+        )
+        full = FullCovariance()
+        full.start(dim, mu_eff)
+        full.learn(steps, weights, shift)
+        np.testing.assert_allclose(
+            full.root() @ full.root().T, expected_full, atol=1e-12
+        )
+
+    @pytest.mark.parametrize("deferred", [False, True])
+    def test_cma_default_rank_weights_follow_lambda_for_odd_lambda(self, deferred):
+        dim = 3
+        problem = Problem(
+            func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+            dim=dim,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0] * dim,
+            ub=[5.0] * dim,
+        )
+        covariance = _RecordingCovariance()
+        algorithm = (
+            CMAES(covariance=covariance, initial_step=0.5)
+            if deferred
+            else CMAES(lam=7, covariance=covariance, initial_step=0.5)
+        )
+        parent_x = np.array([[0.0, 0.0, 0.0], [1.0, -1.0, 0.5], [-0.5, 1.0, -1.0]])
+        population = _population(
+            problem,
+            algorithm,
+            parent_x,
+            [[1.0], [2.0], [3.0]],
+            [1, 2, 3],
+            steps=[[0.5, 0.5, 0.5]] * 3,
+        )
+        raw = np.log((7.0 + 1.0) / 2.0) - np.log(np.arange(1, 4, dtype=float))
+        expected_weights = raw / float(np.sum(raw))
+        generic_weights = WeightedRecombination().weights_for(3)
+        assert np.max(np.abs(expected_weights - generic_weights)) > 1e-2
+        comparator = SingleObjective()
+        with standalone(algorithm, problem=problem, rng=np.random.default_rng(13)):
+            candidates = algorithm.ask(
+                population, None, n_offspring=None, comparator=comparator
+            )
+            child_x = np.asarray(candidates.get_array("x"), dtype=float).copy()
+            normals = np.random.default_rng(13).standard_normal((7, dim))
+            np.testing.assert_allclose(
+                child_x, expected_weights @ parent_x + 0.5 * normals, atol=1e-12
+            )
+            offspring = _offspring_from_candidates(
+                candidates,
+                problem,
+                f=[[0.1], [0.2], [0.3], [4.0], [5.0], [6.0], [7.0]],
+                ids=list(range(100, 107)),
+            )
+            algorithm.tell(population, offspring, None, comparator=comparator)
+        assert (algorithm.lam, algorithm.mu, algorithm.rho) == (7, 3, 3)
+        assert len(covariance.learned) == 1
+        steps, weights, shift = covariance.learned[0]
+        assert steps.shape == (3, dim)
+        np.testing.assert_allclose(weights, expected_weights, atol=1e-12)
+        np.testing.assert_allclose(
+            steps, (child_x[:3] - expected_weights @ parent_x) / 0.5, atol=1e-12
+        )
+        np.testing.assert_allclose(shift, expected_weights @ steps, atol=1e-12)
+
+    def test_generic_weighted_recombination_default_stays_count_based(self):
+        raw = np.log(3.0 + 0.5) - np.log(np.arange(1, 4, dtype=float))
+        np.testing.assert_allclose(
+            WeightedRecombination().weights_for(3), raw / float(np.sum(raw))
+        )
 
 
 class TestCMAESConstruction:

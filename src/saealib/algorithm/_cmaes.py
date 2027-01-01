@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
 from saealib._argument_checks import _positive_int
 from saealib.algorithm._es import ES
 from saealib.algorithm.es import (
@@ -58,9 +60,10 @@ class CMAES(ES):
     Notes
     -----
     ``mu = floor(lam / 2)``, ``rho = mu``, recombination is
-    :class:`~saealib.algorithm.es.WeightedRecombination` with its default rank
-    weights, step size is :class:`~saealib.algorithm.es.CSAStepSize`, and
-    survivor selection is
+    :class:`~saealib.algorithm.es.WeightedRecombination` using the CMA-ES
+    default rank weights ``log((lam + 1) / 2) - log(i)`` normalized over the
+    selected parents (Hansen, 2016, Eq. 49), step size is
+    :class:`~saealib.algorithm.es.CSAStepSize`, and survivor selection is
     :class:`~saealib.survivor_selection.OffspringTruncation` (comma selection).
     Combinations in which comma selection or cumulative step-size adaptation
     cannot apply are refused at construction, and fewer evaluated offspring
@@ -151,6 +154,60 @@ class CMAES(ES):
         self.lam = lam_value
         self.mu = mu_value
         self.rho = mu_value
+
+    def _rank_weights(self, count: int) -> np.ndarray:
+        """Return normalized Hansen (2016) rank weights for ``count`` rows."""
+        parent_count = _positive_int("count", count)
+        lam = self.lam
+        if lam is None:
+            lam = _default_lam(int(self.problem.dim))
+        raw = np.log((lam + 1.0) / 2.0) - np.log(
+            np.arange(1, parent_count + 1, dtype=float)
+        )
+        return raw / float(np.sum(raw))
+
+    def _weights_for_count(self, count: int) -> np.ndarray:
+        """Return CMA-ES default weights or the configured recombination's."""
+        recombination = self.recombination
+        if (
+            isinstance(recombination, WeightedRecombination)
+            and recombination.weights is None
+        ):
+            return self._rank_weights(count)
+        return super()._weights_for_count(count)
+
+    def _combine_row(
+        self,
+        parents: np.ndarray,
+        expected: int,
+        rng: np.random.Generator,
+    ) -> np.ndarray:
+        """Combine a parent family with CMA-ES default rank weights."""
+        recombination = self.recombination
+        if (
+            isinstance(recombination, WeightedRecombination)
+            and recombination.weights is None
+        ):
+            array = np.asarray(parents, dtype=float)
+            if (
+                array.ndim != 2
+                or array.shape[0] == 0
+                or array.shape[1] == 0
+                or not np.all(np.isfinite(array))
+            ):
+                raise ValidationError(
+                    "algorithm.es.WeightedRecombination.combine() needs a "
+                    "non-empty finite two-dimensional parent array, got shape "
+                    f"{array.shape}"
+                )
+            result = self._rank_weights(array.shape[0]) @ array
+            if result.shape != (expected,) or not np.all(np.isfinite(result)):
+                raise ValidationError(
+                    "algorithm.es.WeightedRecombination.combine() returned "
+                    f"shape {result.shape}; expected ({expected},)"
+                )
+            return result
+        return super()._combine_row(parents, expected, rng)
 
     @updates("mu", "lam")
     def _change_sizes(self, mu: Any, lam: Any) -> None:

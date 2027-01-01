@@ -396,9 +396,13 @@ class ES(Algorithm):
             self.covariance.start(dim, mu_eff)
             self._started_covariance_id = covariance_token
 
+    def _weights_for_count(self, count: int) -> np.ndarray:
+        """Return recombination weights for ``count`` parent rows."""
+        return _weights_for(self.recombination, count)
+
     def _mu_eff(self) -> float:
         """Return the effective parent count from recombination weights."""
-        weights = _weights_for(self.recombination, self.rho)
+        weights = self._weights_for_count(self.rho)
         value = 1.0 / float(np.sum(weights * weights))
         if not math.isfinite(value) or value <= 0.0:
             raise ValidationError(
@@ -466,7 +470,7 @@ class ES(Algorithm):
                 "algorithm.ES needs parent rows to compute a generation reference"
             )
         try:
-            weights = _weights_for(self.recombination, parent_count)
+            weights = self._weights_for_count(parent_count)
         except ValidationError:
             if parent_count == self.rho:
                 raise
@@ -476,7 +480,7 @@ class ES(Algorithm):
     def _selection_weights(self, count: int) -> np.ndarray:
         """Return weights for selected offspring in ranked order."""
         try:
-            return _weights_for(self.recombination, count)
+            return self._weights_for_count(count)
         except ValidationError:
             if count == self.rho:
                 raise

@@ -196,7 +196,7 @@ def _copy_template(
         copied.initializer = None
     if "_requested_problem" in getattr(copied, "__dict__", {}):
         copied._requested_problem = problem
-    from saealib.execution._bindings import _ensure_comparator
+    from saealib.execution._composition_defaults import _ensure_comparator
 
     _ensure_comparator(copied, problem)
     tree = build_tree(copied, at=template_position)

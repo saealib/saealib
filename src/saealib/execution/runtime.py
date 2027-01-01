@@ -18,7 +18,7 @@ from saealib.component.tree import _instance_dictionary, _slot_values, build_tre
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._bindings import _fill_defaults
+from saealib.execution._composition_defaults import _fill_defaults
 from saealib.execution._optimization_parts import (
     _carries_optimization_role,
     _explicit_problem,

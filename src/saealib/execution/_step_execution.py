@@ -1218,7 +1218,7 @@ class _Runtime:
         if _carries_optimization_role(root):
             if _binding_of(root) is not None:
                 raise _already_bound(root, Position.root())
-            from saealib.execution._bindings import _ensure_comparator
+            from saealib.execution._composition_defaults import _ensure_comparator
 
             _ensure_comparator(root, problem)
         tree = build_tree(root)

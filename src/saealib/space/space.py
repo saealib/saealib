@@ -138,7 +138,7 @@ def _encode_features_with_default(
     if explicit is not None:
         return _encode_features(space, genomes, explicit)
 
-    from saealib.execution._bindings import _feature_encoder_default
+    from saealib.execution._composition_defaults import _feature_encoder_default
 
     default = _feature_encoder_default(space)
     if default is None:

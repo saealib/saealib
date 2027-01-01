@@ -14,7 +14,7 @@ from saealib.callback import GenerationStartEvent, logging_generation
 from saealib.component.base import Component
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._bindings import (
+from saealib.execution._composition_defaults import (
     _build_components_from_spec_static,
     _default_acquisition_spec,
     _strategy_accepts_slot,

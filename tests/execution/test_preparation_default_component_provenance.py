@@ -100,7 +100,7 @@ def test_default_comparator_records_component_binding_selected(
     )
     assert _binding_diagnostics(root, problem) == []
 
-    from saealib.execution._bindings import _ensure_comparator
+    from saealib.execution._composition_defaults import _ensure_comparator
 
     _ensure_comparator(root, problem)
     _, diagnostics = preparation_diagnostics(root, problem)
@@ -196,7 +196,7 @@ def test_preparation_with_default_provenance_has_no_side_effects() -> None:
     problem = optional_constraint_sphere_problem()
     strategy = individual_strategy(problem)
     root = diagnostics_root(strategy)
-    from saealib.execution._bindings import _ensure_comparator
+    from saealib.execution._composition_defaults import _ensure_comparator
 
     _ensure_comparator(root, problem)
     before_tree = build_tree(root)

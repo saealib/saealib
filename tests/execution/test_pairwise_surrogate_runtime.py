@@ -15,7 +15,7 @@ from saealib.acquisition import (
 )
 from saealib.comparator import SingleObjective
 from saealib.evaluator import Serial
-from saealib.execution._bindings import _fill_defaults
+from saealib.execution._composition_defaults import _fill_defaults
 from saealib.execution.optimizer import (
     Optimizer,
 )

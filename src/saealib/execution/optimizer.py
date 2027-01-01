@@ -285,7 +285,7 @@ class Optimizer(Component):
         shared: Any = None,
     ) -> None:
         from saealib.component._shared import _shared_values
-        from saealib.execution._bindings import _place_strategy_children
+        from saealib.execution._composition_defaults import _place_strategy_children
         from saealib.problem.constraint import (
             ViolationAggregator,
             _FunctionViolationAggregator,

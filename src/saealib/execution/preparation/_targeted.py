@@ -49,7 +49,7 @@ def _feature_width(part: _OptimizationPart, problem: Any) -> int | None:
         if callable(getter):
             encoder = getter("FeatureEncoder")
     if encoder is None and space is not None:
-        from saealib.execution._bindings import _feature_encoder_default
+        from saealib.execution._composition_defaults import _feature_encoder_default
 
         found = _feature_encoder_default(space)
         if found is not None:

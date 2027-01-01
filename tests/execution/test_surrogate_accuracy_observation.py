@@ -24,7 +24,7 @@ from saealib.component import Component
 from saealib.crossover import BLXAlpha
 from saealib.evaluation_planner import Ratio
 from saealib.evaluator import Serial
-from saealib.execution._bindings import _fill_defaults
+from saealib.execution._composition_defaults import _fill_defaults
 from saealib.execution.islands import Islands
 from saealib.execution.optimizer import Optimizer as DrivingOptimizer
 from saealib.feedback import Mixed

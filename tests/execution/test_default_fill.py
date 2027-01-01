@@ -15,7 +15,7 @@ from saealib.algorithm import PSO
 from saealib.comparator import NSGA3
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError
-from saealib.execution._bindings import _fill_defaults
+from saealib.execution._composition_defaults import _fill_defaults
 from saealib.execution.islands import Islands
 from saealib.execution.optimizer import Optimizer
 from saealib.execution.preparation import preparation_diagnostics

@@ -22,7 +22,7 @@ from saealib.evaluation_planner import (
 )
 from saealib.evaluator import EvaluationResult
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._bindings import (
+from saealib.execution._composition_defaults import (
     _feature_encoder_default,
     _feature_encoder_default_diagnostic,
 )

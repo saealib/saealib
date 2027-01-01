@@ -15,7 +15,7 @@ from saealib.algorithm import GA
 from saealib.crossover import BLXAlpha
 from saealib.evaluator import Serial
 from saealib.exceptions import ConfigurationError
-from saealib.execution._bindings import _fill_defaults
+from saealib.execution._composition_defaults import _fill_defaults
 from saealib.execution._step_execution import _Runtime
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.optimizer import Optimizer

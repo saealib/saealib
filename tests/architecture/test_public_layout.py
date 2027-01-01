@@ -64,7 +64,7 @@ PRIVATE_MODULES = (
     "saealib.comparator._comparator",
     "saealib.comparator._nds",
     "saealib.execution._archive_rows",
-    "saealib.execution._bindings",
+    "saealib.execution._composition_defaults",
     "saealib.execution._nested_optimization",
     "saealib.execution._component_streams",
     "saealib.execution._continuation",

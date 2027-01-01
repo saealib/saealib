@@ -322,7 +322,9 @@ def _optimizer_params(
                     getattr(opt, "_requested_problem", None),
                 )
             if pending:
-                from saealib.execution._bindings import _place_strategy_children
+                from saealib.execution._composition_defaults import (
+                    _place_strategy_children,
+                )
 
                 try:
                     placed, deferred = _place_strategy_children(

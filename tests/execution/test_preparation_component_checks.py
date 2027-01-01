@@ -69,7 +69,7 @@ def _root_with_comparator(
         termination=max_gen(2),
         comparator=comparator,
     )
-    from saealib.execution._bindings import _ensure_comparator
+    from saealib.execution._composition_defaults import _ensure_comparator
 
     _ensure_comparator(root, problem)
     return root

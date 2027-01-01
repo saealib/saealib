@@ -9,6 +9,7 @@ import saealib.surrogate.rows as rows
 import saealib.surrogate.switcher as switcher
 import saealib.surrogate.training_set as training_set
 from saealib.surrogate._per_objective import PerObjective
+from saealib.surrogate._prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.base import (
     ComparisonSurrogate,
     PostFitComparison,
@@ -16,7 +17,6 @@ from saealib.surrogate.base import (
     RegressionSurrogate,
     Surrogate,
 )
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.rbf import RBF
 from saealib.surrogate.sklearn_surrogate import (
     SklearnClassificationSurrogate,

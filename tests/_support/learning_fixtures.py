@@ -12,11 +12,12 @@ from saealib.acquisition import AcquisitionFunction
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
 from saealib.surrogate import (
+    PredictedQuantity,
     RegressionSurrogate,
     SklearnGPR,
+    SurrogatePrediction,
 )
 from saealib.surrogate.fit_scope import FitScope
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.rows import (
     Nearest,
     RowSelector,

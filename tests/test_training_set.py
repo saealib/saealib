@@ -789,7 +789,7 @@ class TestLevelBasedSet:
 
     def test_score_increases_with_quality(self) -> None:
         from saealib.acquisition import MeanPrediction
-        from saealib.surrogate.prediction import SurrogatePrediction
+        from saealib.surrogate import SurrogatePrediction
 
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
         problem = _make_problem()

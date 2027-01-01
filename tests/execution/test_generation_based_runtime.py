@@ -116,6 +116,7 @@ from saealib.strategy import (
 from saealib.surrogate import (
     RBF,
     SklearnGPR,
+    SurrogatePrediction,
 )
 from saealib.surrogate.accuracy_evaluator import (
     LOO,
@@ -127,7 +128,6 @@ from saealib.surrogate.manager import (
     Pairwise,
     product_combine,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import (
     ArchiveObjective,

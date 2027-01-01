@@ -9,7 +9,7 @@ import numpy as np
 from saealib._weights import _validate_weights
 from saealib.acquisition._weights import _weights_for
 from saealib.acquisition.base import PointwiseAcquisition
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate._prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
     from saealib.population import Archive

@@ -10,8 +10,8 @@ import numpy as np
 
 from saealib.component._bindings import _binding_of
 from saealib.exceptions import ValidationError
+from saealib.surrogate._prediction import SurrogatePrediction
 from saealib.surrogate.base import RegressionSurrogate, _definition_index, _fit_answer
-from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
     import torch

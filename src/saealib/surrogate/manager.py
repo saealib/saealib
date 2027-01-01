@@ -40,6 +40,12 @@ from saealib.surrogate._manager import (
     product_combine,
     rank_weighted_combine,
 )
+from saealib.surrogate._prediction import (
+    _CONSTRAINT_TARGET,
+    _OBJECTIVE_TARGET,
+    PredictedQuantity,
+    SurrogatePrediction,
+)
 from saealib.surrogate.accuracy_evaluator import (
     AccuracyEvaluator,
     SurrogateAccuracy,
@@ -49,12 +55,6 @@ from saealib.surrogate.fit_scope import (
     FitScope,
     PerCandidate,
     Shared,
-)
-from saealib.surrogate.prediction import (
-    _CONSTRAINT_TARGET,
-    _OBJECTIVE_TARGET,
-    PredictedQuantity,
-    SurrogatePrediction,
 )
 from saealib.surrogate.rows import (
     AllRows,

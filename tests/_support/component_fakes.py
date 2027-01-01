@@ -20,11 +20,12 @@ from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate import (
     RBF,
     PostFitSurrogate,
+    PredictedQuantity,
     RegressionSurrogate,
+    SurrogatePrediction,
 )
 from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.manager import Global
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.rbf_kernel import Gaussian
 
 

@@ -14,12 +14,12 @@ from saealib._component_names import _component_name
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ValidationError
 from saealib.registry import register
+from saealib.surrogate._prediction import SurrogatePrediction
 from saealib.surrogate.base import (
     RegressionSurrogate,
     _fit_answer,
     _regression_targets_check,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernel import RBFKernel
 
 logger = logging.getLogger(__name__)

@@ -37,6 +37,13 @@ from saealib.component.roles import (
 )
 from saealib.component.tree import build_tree
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.surrogate._prediction import (
+    _OBJECTIVE_TARGET,
+    _SCORE_TARGET,
+    _reading_quantity,
+    _stored_kind,
+    _target_kind_of_prediction,
+)
 from saealib.surrogate._prediction_meaning import (
     _COMPARES,
     _KIND_NAMES,
@@ -49,17 +56,10 @@ from saealib.surrogate._prediction_meaning import (
     _quantity_read,
     _reads,
 )
-from saealib.surrogate.prediction import (
-    _OBJECTIVE_TARGET,
-    _SCORE_TARGET,
-    _reading_quantity,
-    _stored_kind,
-    _target_kind_of_prediction,
-)
 
 if TYPE_CHECKING:
     from saealib.population import Archive
-    from saealib.surrogate.prediction import SurrogatePrediction
+    from saealib.surrogate._prediction import SurrogatePrediction
 
 
 def direction_to_minimize_sign(direction: np.ndarray | None) -> np.ndarray | float:

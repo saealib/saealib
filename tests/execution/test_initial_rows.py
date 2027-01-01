@@ -79,12 +79,12 @@ from saealib.strategy import (
 from saealib.surrogate import (
     RBF,
     SklearnGPR,
+    SurrogatePrediction,
 )
 from saealib.surrogate.manager import (
     Global,
     Local,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import (
     ArchiveObjective,

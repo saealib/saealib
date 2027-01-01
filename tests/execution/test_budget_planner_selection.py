@@ -32,8 +32,8 @@ from saealib.strategy import (
     IndividualBased,
     PreSelection,
 )
+from saealib.surrogate import SurrogatePrediction
 from saealib.surrogate.manager import SurrogateManager
-from saealib.surrogate.prediction import SurrogatePrediction
 
 
 @pytest.mark.parametrize(

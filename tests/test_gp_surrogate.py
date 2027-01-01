@@ -24,8 +24,8 @@ from saealib.acquisition import (
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
+from saealib.surrogate import SurrogatePrediction
 from saealib.surrogate.manager import Global
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.sklearn_surrogate import SklearnGPR
 
 # ---------------------------------------------------------------------------

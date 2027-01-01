@@ -67,7 +67,7 @@ from saealib.registry import register
 from saealib.space._space import _encode_features
 from saealib.space._vector import VectorSpace, _VectorFeatureEncoder
 from saealib.surrogate._learning import _role
-from saealib.surrogate.prediction import (
+from saealib.surrogate._prediction import (
     _CONSTRAINT_TARGET,
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,

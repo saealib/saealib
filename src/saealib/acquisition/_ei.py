@@ -15,7 +15,7 @@ from saealib.acquisition.base import (
 )
 from saealib.component._direction import _refuse_direction
 from saealib.population._population import _incumbent_objectives
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate._prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
     from saealib.population import Archive

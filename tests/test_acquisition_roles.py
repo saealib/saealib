@@ -51,7 +51,7 @@ from saealib.core import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, PopulationAttribute
 from saealib.registry import build, to_spec
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]])
 

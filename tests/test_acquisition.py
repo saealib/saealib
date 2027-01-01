@@ -53,8 +53,8 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._component_streams import _standalone
 from saealib.population import Archive, PopulationAttribute
 from saealib.repair import Gradient
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.manager import product_combine
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 # ---------------------------------------------------------------------------
 # Helpers

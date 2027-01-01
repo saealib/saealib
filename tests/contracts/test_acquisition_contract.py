@@ -15,8 +15,8 @@ from saealib.acquisition.base import (
 )
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.manager import Global
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 
 def _archive() -> Archive:

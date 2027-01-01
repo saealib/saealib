@@ -16,7 +16,7 @@ from saealib.acquisition.base import _UNSET, PointwiseAcquisition
 from saealib.component._direction import _refuse_direction
 from saealib.exceptions import ValidationError
 from saealib.registry import register
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate._prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
     from saealib.population import Archive

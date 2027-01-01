@@ -130,6 +130,7 @@ from saealib.surrogate import (
     PredictedQuantity,
     SklearnGPR,
     SklearnRFCClassification,
+    SurrogatePrediction,
 )
 from saealib.surrogate.base import RegressionSurrogate
 from saealib.surrogate.manager import (
@@ -139,7 +140,6 @@ from saealib.surrogate.manager import (
     SurrogateManager,
     product_combine,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import (
     ConstraintObjective,

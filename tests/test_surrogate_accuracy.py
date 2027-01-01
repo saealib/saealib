@@ -29,6 +29,7 @@ from saealib.initializer import Random
 from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament
 from saealib.strategy import IndividualBased
+from saealib.surrogate import SurrogatePrediction
 from saealib.surrogate.accuracy_evaluator import (
     LOO,
     AccuracyEvaluator,
@@ -46,7 +47,6 @@ from saealib.surrogate.metric import (
     R2Score,
     SpearmanCorrelation,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBF
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import KNNObjective

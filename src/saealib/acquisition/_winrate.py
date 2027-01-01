@@ -17,7 +17,7 @@ from saealib.surrogate._prediction_meaning import _quantity_read
 
 if TYPE_CHECKING:
     from saealib.population import Archive
-    from saealib.surrogate.prediction import SurrogatePrediction
+    from saealib.surrogate._prediction import SurrogatePrediction
 
 
 @register("acquisition.WinRate")

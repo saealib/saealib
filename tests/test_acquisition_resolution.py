@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 
 import saealib
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.manager import Pairwise
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 
 DIM = 2
 

@@ -54,9 +54,9 @@ from saealib.space._representation import (
 from saealib.surrogate import (
     PostFitComparison,
     PostFitSurrogate,
+    SurrogatePrediction,
 )
 from saealib.surrogate.base import ComparisonSurrogate
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.survivor_selection import Truncation
 
 

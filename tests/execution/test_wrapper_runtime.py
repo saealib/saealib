@@ -29,8 +29,8 @@ from saealib.surrogate import (
     ComparisonSurrogate,
     PostFitComparison,
     PostFitSurrogate,
+    SurrogatePrediction,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBF
 from saealib.surrogate.rbf_kernel import Gaussian
 

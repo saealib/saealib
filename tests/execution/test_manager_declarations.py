@@ -39,13 +39,12 @@ from saealib.strategy import (
     GenerationBased,
     PreSelection,
 )
-from saealib.surrogate import SklearnGPR
+from saealib.surrogate import PredictedQuantity, SklearnGPR, SurrogatePrediction
 from saealib.surrogate.manager import (
     Global,
     Pairwise,
     SurrogateManager,
 )
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.training_set import (
     ArchiveObjective,
     TopKBipartition,

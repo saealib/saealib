@@ -21,11 +21,11 @@ from saealib.initializer import Random
 from saealib.mutation import Polynomial
 from saealib.parent_selection import Tournament
 from saealib.strategy import IndividualBased
+from saealib.surrogate import SurrogatePrediction
 from saealib.surrogate.accuracy_evaluator import KFold
 from saealib.surrogate.base import Surrogate
 from saealib.surrogate.manager import Global
 from saealib.surrogate.metric import RMSE
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.survivor_selection import Truncation
 
 

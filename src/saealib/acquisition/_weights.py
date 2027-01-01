@@ -10,7 +10,7 @@ from saealib._component_names import _component_name
 from saealib._weights import _validate_weights
 from saealib.acquisition.base import _scoring_direction, _scoring_kind
 from saealib.exceptions import ValidationError
-from saealib.surrogate.prediction import _SCORE_TARGET, SurrogatePrediction
+from saealib.surrogate._prediction import _SCORE_TARGET, SurrogatePrediction
 
 
 def _weights_for(

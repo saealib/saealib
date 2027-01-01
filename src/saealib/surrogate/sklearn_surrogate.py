@@ -10,6 +10,7 @@ import numpy as np
 
 from saealib.component._bindings import _binding_of
 from saealib.component.config import _ExternalRebuild
+from saealib.surrogate._prediction import SurrogatePrediction
 from saealib.surrogate.base import (
     ComparisonSurrogate,
     RegressionSurrogate,
@@ -17,7 +18,6 @@ from saealib.surrogate.base import (
     _label_column_check,
     _regression_targets_check,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.transform import StandardScaling
 
 

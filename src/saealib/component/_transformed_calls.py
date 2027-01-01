@@ -327,7 +327,7 @@ def _change_prediction(
     unless it has other columns than they do. A non-objective quantity without a
     kind follows what the manager around the surrogate declares for its name.
     """
-    from saealib.surrogate.prediction import _OBJECTIVE_TARGET, _quantity_kind
+    from saealib.surrogate._prediction import _OBJECTIVE_TARGET, _quantity_kind
 
     shift, width = fitted.shift_and_width
     changed = copy.copy(prediction)

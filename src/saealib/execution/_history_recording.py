@@ -28,7 +28,7 @@ from saealib.execution.history import (
     _restore_evaluation_keys,
     _restore_surrogate_accuracy_keys,
 )
-from saealib.surrogate.prediction import _objective_values_only
+from saealib.surrogate._prediction import _objective_values_only
 
 
 def record_publication(

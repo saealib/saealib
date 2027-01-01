@@ -51,6 +51,15 @@ from saealib.component.roles import (
 )
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import _find_registered_name, register
+from saealib.surrogate._prediction import (
+    _CONSTRAINT_TARGET,
+    _OBJECTIVE_TARGET,
+    _SCORE_TARGET,
+    PredictedQuantity,
+    SurrogatePrediction,
+    _stored_kind,
+    _with_kinds,
+)
 from saealib.surrogate._prediction_meaning import _KIND_NAMES
 from saealib.surrogate.accuracy_evaluator import (
     AccuracyEvaluator,
@@ -60,15 +69,6 @@ from saealib.surrogate.accuracy_evaluator import (
     _readable_values,
 )
 from saealib.surrogate.base import ComparisonSurrogate, PostFitSurrogate, Surrogate
-from saealib.surrogate.prediction import (
-    _CONSTRAINT_TARGET,
-    _OBJECTIVE_TARGET,
-    _SCORE_TARGET,
-    PredictedQuantity,
-    SurrogatePrediction,
-    _stored_kind,
-    _with_kinds,
-)
 from saealib.surrogate.training_set import (
     ArchiveObjective,
     KNNConstraintObjective,

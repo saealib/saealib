@@ -21,13 +21,13 @@ from saealib.population._population import (
     _CONSTRAINT_SOURCE_CODES,
     CONSTRAINT_SOURCE_COLUMN,
 )
-from saealib.surrogate._prediction_meaning import _quantity_read
-from saealib.surrogate.prediction import (
+from saealib.surrogate._prediction import (
     PredictedQuantity,
     _quantity_kind,
     _reading_quantity,
     _stored_kind,
 )
+from saealib.surrogate._prediction_meaning import _quantity_read
 
 _PREDICTED_SOURCE = OBJECTIVE_SOURCE_CODES["surrogate"]
 

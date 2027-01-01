@@ -47,7 +47,7 @@ from saealib.strategy._predicted_constraints import (
 )
 from saealib.strategy.base import OptimizationStrategy
 from saealib.surrogate._manager import _predicted_for_candidates
-from saealib.surrogate.prediction import _objective_values_only
+from saealib.surrogate._prediction import _objective_values_only
 from saealib.surrogate.training_set import _archive_like_candidates
 
 if TYPE_CHECKING:

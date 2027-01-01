@@ -22,7 +22,7 @@ from saealib.population._population import (
     _finite_in_bounds_objectives,
     _incumbent_objectives,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate._prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
     from saealib.population import Archive

@@ -7,8 +7,8 @@ from typing import Any
 import numpy as np
 
 from saealib.exceptions import ValidationError
+from saealib.surrogate._prediction import SurrogatePrediction
 from saealib.surrogate.base import RegressionSurrogate, Surrogate, _fit_answer
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.training_set import Data
 
 

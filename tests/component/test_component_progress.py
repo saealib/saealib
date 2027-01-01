@@ -45,7 +45,7 @@ from saealib.parent_selection import Tournament
 from saealib.population import Archive
 from saealib.repair import BoundReinit
 from saealib.strategy import Direct, Progress
-from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.surrogate import SurrogatePrediction
 from saealib.survivor_selection import Truncation
 
 CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]])

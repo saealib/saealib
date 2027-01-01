@@ -215,8 +215,8 @@ def _manager_learns_constraints(component: Any, problem: Any) -> bool | None:
         _FROM_TRAINING_SET,
         _PREDICTS,
     )
+    from saealib.surrogate._prediction import _SCORE_TARGET
     from saealib.surrogate.manager import Composite
-    from saealib.surrogate.prediction import _SCORE_TARGET
     from saealib.surrogate.training_set import _target_kind_of
 
     if isinstance(component, Composite):

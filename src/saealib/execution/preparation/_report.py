@@ -32,6 +32,11 @@ from saealib.execution.preparation._flow import (
     _Reading,
     _role_positions,
 )
+from saealib.surrogate._prediction import (
+    _CONSTRAINT_TARGET,
+    _OBJECTIVE_TARGET,
+    _SCORE_TARGET,
+)
 from saealib.surrogate._prediction_meaning import (
     _QUANTITY_ATTRIBUTE,
     _advice,
@@ -41,11 +46,6 @@ from saealib.surrogate._prediction_meaning import (
     _quantity_hint,
 )
 from saealib.surrogate.manager import Pairwise
-from saealib.surrogate.prediction import (
-    _CONSTRAINT_TARGET,
-    _OBJECTIVE_TARGET,
-    _SCORE_TARGET,
-)
 
 _PAIRWISE_PAIR = (
     "For example, use strategy.PreSelection or strategy.IndividualBased with its "

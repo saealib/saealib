@@ -16,7 +16,7 @@ from saealib.acquisition.base import _UNSET, AcquisitionFunction, AcquisitionRes
 
 if TYPE_CHECKING:
     from saealib.population import Archive
-    from saealib.surrogate.prediction import SurrogatePrediction
+    from saealib.surrogate._prediction import SurrogatePrediction
 
 
 class Novelty(AcquisitionFunction):

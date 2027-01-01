@@ -105,6 +105,7 @@ from saealib.surrogate import (
     RBF,
     SklearnGPR,
     SklearnRFCClassification,
+    SurrogatePrediction,
 )
 from saealib.surrogate.manager import (
     Global,
@@ -112,7 +113,6 @@ from saealib.surrogate.manager import (
     Pairwise,
     product_combine,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernel import Gaussian
 from saealib.surrogate.training_set import (
     ConstraintObjective,

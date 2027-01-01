@@ -34,13 +34,12 @@ from saealib.acquisition import (
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError
 from saealib.execution.preparation import preparation_diagnostics
-from saealib.surrogate import SklearnGPR
+from saealib.surrogate import PredictedQuantity, SklearnGPR, SurrogatePrediction
 from saealib.surrogate.manager import (
     Global,
     Pairwise,
     SurrogateManager,
 )
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
 from saealib.surrogate.training_set import (
     ArchiveObjective,
     ConstraintObjective,

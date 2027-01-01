@@ -20,7 +20,7 @@ from saealib.population._population import (
 )
 from saealib.problem.constraint import _best_feasible_row, _feasible_rows
 from saealib.space._services import DenseNumericView
-from saealib.surrogate.prediction import _objective_values_only
+from saealib.surrogate._prediction import _objective_values_only
 
 SUPPORTED_HISTORY_TABLES = frozenset(
     {

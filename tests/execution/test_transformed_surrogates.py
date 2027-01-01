@@ -22,12 +22,12 @@ from saealib import (
     ValidationError,
 )
 from saealib.strategy import PreSelection
+from saealib.surrogate import SurrogatePrediction
 from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.manager import (
     Global,
     Pairwise,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.training_set import PairwiseComparison
 from saealib.transform import (
     BoundsScaling,

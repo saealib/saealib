@@ -40,7 +40,7 @@ from saealib.feedback import (
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.registry import build, to_spec
-from saealib.surrogate.prediction import PredictedQuantity, SurrogatePrediction
+from saealib.surrogate import PredictedQuantity, SurrogatePrediction
 
 
 def _problem(n_obj: int = 1) -> Problem:

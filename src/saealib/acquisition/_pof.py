@@ -16,7 +16,7 @@ from saealib.component._bindings import _binding_of
 from saealib.component.base import Component
 from saealib.exceptions import ValidationError
 from saealib.problem.constraint import _feasible_intervals
-from saealib.surrogate.prediction import (
+from saealib.surrogate._prediction import (
     _OBJECTIVE_TARGET,
     _SCORE_TARGET,
     SurrogatePrediction,

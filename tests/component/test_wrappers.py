@@ -43,9 +43,9 @@ from saealib.mutation import (
 from saealib.surrogate import (
     PostFitComparison,
     PostFitSurrogate,
+    SurrogatePrediction,
 )
 from saealib.surrogate.base import ComparisonSurrogate, Surrogate
-from saealib.surrogate.prediction import SurrogatePrediction
 
 PARENTS = np.array([[0.2, 0.4], [0.6, 0.8]])
 BATCH = np.stack([PARENTS, PARENTS[::-1]], axis=0)

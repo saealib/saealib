@@ -32,8 +32,7 @@ from _support.warnings import allows_skipped_evaluation
 import saealib.crossover as _sl_crossover
 import saealib.mutation as _sl_mutation
 from saealib._rng import _operator_rng
-from saealib.algorithm import GA
-from saealib.algorithm.duplicate_elimination import DuplicateElimination
+from saealib.algorithm import GA, DuplicateElimination
 from saealib.core import Position, ServiceRegistry, build_tree, capture_configuration
 from saealib.crossover import (
     BLXAlpha,

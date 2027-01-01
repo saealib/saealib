@@ -1,6 +1,6 @@
 from saealib.algorithm._deap_algorithm import DeapGenerateUpdate
+from saealib.algorithm._duplicate_elimination import DuplicateElimination
 from saealib.algorithm.base import Algorithm
-from saealib.algorithm.duplicate_elimination import DuplicateElimination
 from saealib.algorithm.ga import GA
 from saealib.algorithm.genome_ga import GenomeGA
 from saealib.algorithm.pso import PSO

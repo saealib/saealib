@@ -12,13 +12,13 @@ import numpy as np
 from saealib._argument_checks import _positive_int, _probability, _variable_probability
 from saealib._component_names import _component_name
 from saealib._rng import _operator_rng
+from saealib.algorithm._duplicate_elimination import DuplicateElimination
 from saealib.algorithm.base import (
     Algorithm,
     _copy_population_rows,
     _driver_bounds,
     _require_role,
 )
-from saealib.algorithm.duplicate_elimination import DuplicateElimination
 from saealib.callback import PostCrossoverEvent, PostMutationEvent
 from saealib.component.parameters import updates
 from saealib.crossover.crossover import Categorical as _CrossoverCategorical

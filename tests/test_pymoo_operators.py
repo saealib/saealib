@@ -23,8 +23,7 @@ from saealib import (
     IntegerVariable,
     minimize,
 )
-from saealib.algorithm import GA
-from saealib.algorithm.duplicate_elimination import DuplicateElimination
+from saealib.algorithm import GA, DuplicateElimination
 from saealib.parent_selection import Tournament
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem

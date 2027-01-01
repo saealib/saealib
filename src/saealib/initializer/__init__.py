@@ -1,10 +1,10 @@
-from saealib.initializer.base import Initializer
-from saealib.initializer.initializer import (
+from saealib.initializer._initializer import (
     LHS,
     Genome,
     Random,
     Sobol,
 )
+from saealib.initializer.base import Initializer
 
 __all__ = [
     "LHS",

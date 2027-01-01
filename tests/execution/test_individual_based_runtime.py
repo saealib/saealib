@@ -347,7 +347,7 @@ def _fixed(monkeypatch) -> list[Any]:
         captured.append(copy.deepcopy(rng.bit_generator.state))
         return SAMPLE_GENOMES[:count].copy()
 
-    monkeypatch.setattr("saealib.initializer.initializer._uniform_samples", sample)
+    monkeypatch.setattr("saealib.initializer._initializer._uniform_samples", sample)
     return captured
 
 

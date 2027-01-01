@@ -7,7 +7,7 @@ import pickle
 import numpy as np
 import pytest
 
-import saealib.initializer.initializer as initializer_module
+import saealib.initializer._initializer as initializer_module
 from saealib import (
     Optimizer,
     max_fe,

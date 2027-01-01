@@ -20,7 +20,7 @@ from _support.scripted_evaluators import ScriptedEvaluator
 from _support.sticky import StickyList
 from _support.warnings import allows_skipped_evaluation
 
-import saealib.initializer.initializer as initializer_module
+import saealib.initializer._initializer as initializer_module
 from saealib.comparator import (
     NSGA3,
     SPEA2,
